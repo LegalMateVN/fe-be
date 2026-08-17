@@ -7,7 +7,10 @@ export enum MessageRole {
 }
 
 export class CreateMessageDto {
-  @ApiProperty({ enum: MessageRole, description: 'Vai trò: user hoặc assistant' })
+  @ApiProperty({
+    enum: MessageRole,
+    description: 'Vai trò: user hoặc assistant',
+  })
   @IsEnum(MessageRole)
   @IsNotEmpty()
   role: MessageRole;

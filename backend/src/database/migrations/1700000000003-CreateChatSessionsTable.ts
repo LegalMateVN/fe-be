@@ -3,9 +3,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // Only ChatSessions lives in Postgres — ChatMessages lives in MongoDB
 // (see src/modules/chat-messages/schemas/chat-message.schema.ts), so there
 // is deliberately no chat_messages table here.
-export class CreateChatSessionsTable1700000000003
-  implements MigrationInterface
-{
+export class CreateChatSessionsTable1700000000003 implements MigrationInterface {
   name = 'CreateChatSessionsTable1700000000003';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

@@ -197,7 +197,8 @@ export class UserController {
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
-    description: 'Không tìm thấy người dùng tương ứng với ID để thực hiện thao tác xóa.',
+    description:
+      'Không tìm thấy người dùng tương ứng với ID để thực hiện thao tác xóa.',
   })
   async remove(
     @Param('id') id: string,

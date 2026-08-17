@@ -1,0 +1,414 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import {
+  AlertCircle,
+  Download,
+  Edit,
+  Loader2,
+  Plus,
+  Search,
+  Trash2,
+  Upload,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import * as documentService from "@/services/document.service";
+import type { DocumentIngestionStatus, LegalDocument } from "@/types/document";
+
+const STATUS_LABEL: Record<DocumentIngestionStatus, string> = {
+  pending: "Chờ xử lý",
+  processing: "Đang xử lý",
+  completed: "Hoàn tất",
+  failed: "Lỗi",
+};
+
+const STATUS_VARIANT: Record<
+  DocumentIngestionStatus,
+  "secondary" | "default" | "destructive"
+> = {
+  pending: "secondary",
+  processing: "secondary",
+  completed: "default",
+  failed: "destructive",
+};
+
+function formatSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString("vi-VN", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+}
+
+export default function DocumentsManagementPage() {
+  const [documents, setDocuments] = useState<LegalDocument[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingDocument, setEditingDocument] = useState<LegalDocument | null>(
+    null,
+  );
+  const [title, setTitle] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const [deletingDocument, setDeletingDocument] =
+    useState<LegalDocument | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [viewingId, setViewingId] = useState<number | null>(null);
+
+  const fetchDocuments = async (searchTerm?: string) => {
+    setIsLoading(true);
+    try {
+      const data = await documentService.getDocuments(searchTerm);
+      setDocuments(data);
+      setError(null);
+    } catch (err: any) {
+      setError(
+        err.response?.data?.message || "Không thể tải danh sách tài liệu",
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchDocuments();
+  }, []);
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    fetchDocuments(search.trim() || undefined);
+  };
+
+  const handleOpenUpload = () => {
+    setEditingDocument(null);
+    setTitle("");
+    setFile(null);
+    setFormError(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEdit = (doc: LegalDocument) => {
+    setEditingDocument(doc);
+    setTitle(doc.title);
+    setFile(null);
+    setFormError(null);
+    setIsModalOpen(true);
+  };
+
+  const handleSubmitForm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    setFormError(null);
+
+    try {
+      if (editingDocument) {
+        await documentService.updateDocumentTitle(editingDocument.id, {
+          title,
+        });
+      } else {
+        if (!file) {
+          setFormError("Vui lòng chọn một tệp để tải lên");
+          setIsSubmitting(false);
+          return;
+        }
+        await documentService.uploadDocument({ title, file });
+      }
+
+      setIsModalOpen(false);
+      fetchDocuments(search.trim() || undefined);
+    } catch (err: any) {
+      const errorData = err.response?.data;
+      const message = Array.isArray(errorData?.message)
+        ? errorData.message.join(", ")
+        : errorData?.message || "Thao tác thất bại";
+      setFormError(message);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleView = async (doc: LegalDocument) => {
+    setViewingId(doc.id);
+    try {
+      const { url } = await documentService.getViewUrl(doc.id);
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Không thể mở tài liệu");
+    } finally {
+      setViewingId(null);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deletingDocument) return;
+    setIsDeleting(true);
+    try {
+      await documentService.deleteDocument(deletingDocument.id);
+      setDeletingDocument(null);
+      fetchDocuments(search.trim() || undefined);
+    } catch (err: any) {
+      setError(err.response?.data?.message || "Xóa thất bại");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  return (
+    <div className="max-w-5xl mx-auto">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold">Quản lý Tài liệu</h1>
+          <p className="text-muted-foreground text-sm mt-1">
+            Tải lên, xem, sửa tên, xóa tài liệu luật (PDF, DOCX, TXT)
+          </p>
+        </div>
+        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+          <DialogTrigger render={<Button onClick={handleOpenUpload} />}>
+            <Plus className="w-4 h-4 mr-2" /> Tải lên
+          </DialogTrigger>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>
+                {editingDocument ? "Sửa tên tài liệu" : "Tải lên tài liệu mới"}
+              </DialogTitle>
+              <DialogDescription>
+                {editingDocument
+                  ? "Chỉ có thể đổi tên hiển thị — muốn thay tệp thì tải lên tài liệu mới."
+                  : "Chọn tệp PDF, DOCX hoặc TXT, tối đa 10MB."}
+              </DialogDescription>
+            </DialogHeader>
+
+            <form
+              id="document-form"
+              onSubmit={handleSubmitForm}
+              className="space-y-4"
+            >
+              {formError && (
+                <div className="p-3 bg-red-50 text-red-600 border border-red-200 rounded-lg text-sm flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <p>{formError}</p>
+                </div>
+              )}
+
+              <div className="space-y-2">
+                <Label htmlFor="title">Tên hiển thị</Label>
+                <Input
+                  id="title"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder="Ví dụ: Bộ luật Dân sự 2015"
+                />
+              </div>
+
+              {!editingDocument && (
+                <div className="space-y-2">
+                  <Label htmlFor="file">Tệp tài liệu</Label>
+                  <Input
+                    id="file"
+                    ref={fileInputRef}
+                    type="file"
+                    required
+                    accept=".pdf,.doc,.docx,.txt"
+                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  />
+                </div>
+              )}
+            </form>
+
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setIsModalOpen(false)}
+              >
+                Hủy
+              </Button>
+              <Button
+                type="submit"
+                form="document-form"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Upload className="w-4 h-4 mr-2" />
+                )}
+                {editingDocument ? "Cập nhật" : "Tải lên"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
+      <form onSubmit={handleSearchSubmit} className="mb-4 relative max-w-sm">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Tìm theo tên tài liệu..."
+          className="pl-9"
+        />
+      </form>
+
+      {error && (
+        <div className="mb-4 p-4 bg-red-50 text-red-600 border border-red-200 rounded-lg flex items-center gap-2">
+          <AlertCircle className="w-5 h-5" /> {error}
+        </div>
+      )}
+
+      <div className="bg-card rounded-xl border overflow-hidden">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Tên tài liệu</TableHead>
+              <TableHead>Kích thước</TableHead>
+              <TableHead>Trạng thái</TableHead>
+              <TableHead>Ngày tải lên</TableHead>
+              <TableHead className="text-right">Thao tác</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {isLoading ? (
+              <TableRow>
+                <TableCell colSpan={5} className="text-center py-12">
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-500" />
+                  Đang tải dữ liệu...
+                </TableCell>
+              </TableRow>
+            ) : documents.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={5}
+                  className="text-center py-12 text-muted-foreground"
+                >
+                  Chưa có tài liệu nào.
+                </TableCell>
+              </TableRow>
+            ) : (
+              documents.map((doc) => (
+                <TableRow key={doc.id}>
+                  <TableCell className="font-medium">
+                    <div>{doc.title}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {doc.originalFileName}
+                    </div>
+                  </TableCell>
+                  <TableCell>{formatSize(doc.size)}</TableCell>
+                  <TableCell>
+                    <Badge variant={STATUS_VARIANT[doc.ingestionStatus]}>
+                      {STATUS_LABEL[doc.ingestionStatus]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{formatDate(doc.uploadedAt)}</TableCell>
+                  <TableCell className="text-right">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-gray-600 hover:bg-gray-100"
+                      onClick={() => handleView(doc)}
+                      disabled={viewingId === doc.id}
+                    >
+                      {viewingId === doc.id ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <Download className="w-4 h-4" />
+                      )}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-blue-600 hover:bg-blue-50"
+                      onClick={() => handleOpenEdit(doc)}
+                    >
+                      <Edit className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="text-red-600 hover:bg-red-50 ml-1"
+                      onClick={() => setDeletingDocument(doc)}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      <AlertDialog
+        open={!!deletingDocument}
+        onOpenChange={(open) => !open && setDeletingDocument(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xóa tài liệu?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Bạn có chắc chắn muốn xóa tài liệu{" "}
+              <strong>{deletingDocument?.title}</strong>? Hành động này không
+              thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDelete}
+              disabled={isDeleting}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {isDeleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              Xóa
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

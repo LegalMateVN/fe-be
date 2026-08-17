@@ -11,13 +11,17 @@ import {
   Post,
   Query,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiExtraModels, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
 import { ResponseData } from 'src/global/globalClass';
-import { HttpMessage } from 'src/global/globalEnum';
+import { HttpMessage, Role } from 'src/global/globalEnum';
+import { Roles } from 'src/decorators/roles.decorator';
+import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
+import { RolesGuard } from 'src/guards/roles.guard';
 import { DocumentService } from './document.service';
 import { CreateDocumentDto } from './dtos/create-document.dto';
 import { QueryDocumentDto } from './dtos/query-document.dto';
@@ -31,8 +35,14 @@ import {
   ApiUploadDocument,
 } from './swagger/document.swagger';
 
+// Quản lý tài liệu luật là nghiệp vụ của Admin (theo yêu cầu chức năng gốc:
+// chỉ Admin được tải lên/cập nhật/xóa tài liệu) — guard áp dụng cho toàn bộ
+// controller, không có endpoint nào public.
 @Controller('documents')
 @ApiTags('Document')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.ADMIN)
+@ApiBearerAuth()
 @ApiExtraModels(CreateDocumentDto, QueryDocumentDto, UpdateDocumentDto)
 export class DocumentController {
   constructor(private readonly documentService: DocumentService) {}

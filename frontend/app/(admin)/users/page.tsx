@@ -199,7 +199,7 @@ export default function UsersManagementPage() {
               className="space-y-4"
             >
               {formError && (
-                <div className="p-3 bg-red-50 text-red-600 border border-red-200 rounded-lg text-sm flex items-center gap-2">
+                <div className="p-3 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
                   <p>{formError}</p>
                 </div>
@@ -325,7 +325,7 @@ export default function UsersManagementPage() {
       </div>
 
       {error && (
-        <div className="mb-4 p-4 bg-red-50 text-red-600 border border-red-200 rounded-lg flex items-center gap-2">
+        <div className="mb-4 p-4 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg flex items-center gap-2">
           <AlertCircle className="w-5 h-5" /> {error}
         </div>
       )}
@@ -346,7 +346,7 @@ export default function UsersManagementPage() {
             {isLoading ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-center py-12">
-                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-500" />
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
                   Đang tải dữ liệu...
                 </TableCell>
               </TableRow>
@@ -379,7 +379,7 @@ export default function UsersManagementPage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="text-blue-600 hover:bg-blue-50"
+                      className="text-primary hover:bg-primary/10"
                       onClick={() => handleOpenEdit(user)}
                     >
                       <Edit className="w-4 h-4" />
@@ -387,7 +387,7 @@ export default function UsersManagementPage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="text-red-600 hover:bg-red-50 ml-1"
+                      className="text-destructive hover:bg-destructive/10 ml-1"
                       onClick={() => setDeletingUser(user)}
                     >
                       <Trash2 className="w-4 h-4" />
@@ -418,7 +418,7 @@ export default function UsersManagementPage() {
             <AlertDialogAction
               onClick={handleConfirmDelete}
               disabled={isDeleting}
-              className="bg-red-600 hover:bg-red-700 text-white"
+              className="bg-destructive hover:bg-destructive/90 text-white"
             >
               {isDeleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               Xóa

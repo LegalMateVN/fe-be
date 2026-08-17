@@ -60,14 +60,18 @@ export default function AdminLayout({
   };
 
   return (
-    <SidebarProvider>
+    <SidebarProvider
+      style={{ "--sidebar-width": "18rem" } as React.CSSProperties}
+    >
       <Sidebar>
-        <SidebarHeader>
-          <div className="flex items-center gap-2 px-2 py-1.5">
-            <div className="bg-blue-600 p-1.5 rounded-lg">
-              <Scale className="text-white w-4 h-4" />
+        <SidebarHeader className="p-0">
+          <div className="flex items-center gap-3 p-4 h-16">
+            <div className="bg-primary p-1.5 rounded-lg">
+              <Scale className="text-primary-foreground w-5 h-5" />
             </div>
-            <span className="font-bold text-base">Legal AI Admin</span>
+            <span className="font-bold text-lg text-foreground">
+              Legal AI Admin
+            </span>
           </div>
         </SidebarHeader>
         <SidebarContent>
@@ -79,6 +83,7 @@ export default function AdminLayout({
                   <SidebarMenuButton
                     isActive={pathname === "/users"}
                     render={<Link href="/users" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
                   >
                     <UsersIcon />
                     <span>Người dùng</span>
@@ -88,6 +93,7 @@ export default function AdminLayout({
                   <SidebarMenuButton
                     isActive={pathname === "/documents"}
                     render={<Link href="/documents" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
                   >
                     <FileText />
                     <span>Tài liệu</span>
@@ -97,16 +103,22 @@ export default function AdminLayout({
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter>
+        <SidebarFooter className="p-4 border-t border-border">
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton render={<Link href="/" />}>
+              <SidebarMenuButton
+                render={<Link href="/" />}
+                className="h-10 text-[15px] [&_svg]:size-4.5"
+              >
                 <MessageSquare />
                 <span>Quay lại Chat</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
-              <SidebarMenuButton onClick={handleLogout}>
+              <SidebarMenuButton
+                onClick={handleLogout}
+                className="h-10 text-[15px] [&_svg]:size-4.5"
+              >
                 <LogOut />
                 <span>Đăng xuất</span>
               </SidebarMenuButton>

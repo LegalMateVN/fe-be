@@ -5,7 +5,6 @@ import React, { useState, useEffect, useRef } from "react";
 import {
   Send,
   User,
-  Bot,
   Loader2,
   Scale,
   ChevronDown,
@@ -139,7 +138,7 @@ export default function ChatInterface() {
   const avatarChar = userName.charAt(0).toUpperCase();
 
   return (
-    <div className="flex h-[100dvh] bg-white font-sans text-gray-800 overflow-hidden w-full relative">
+    <div className="flex h-[100dvh] bg-background font-sans text-foreground overflow-hidden w-full relative">
       {isSidebarOpen && (
         <div
           className="fixed inset-0 bg-black/30 z-20 md:hidden transition-opacity"
@@ -148,7 +147,7 @@ export default function ChatInterface() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-30 flex flex-col bg-gray-50 border-r border-gray-200 transition-[width,transform] duration-300 ease-in-out overflow-hidden ${
+        className={`fixed inset-y-0 left-0 z-30 flex flex-col bg-muted border-r border-border transition-[width,transform] duration-300 ease-in-out overflow-hidden ${
           isSidebarOpen
             ? "w-72 translate-x-0"
             : "w-72 -translate-x-full md:w-0 md:translate-x-0 md:border-none"
@@ -157,15 +156,15 @@ export default function ChatInterface() {
         <div className="w-72 flex flex-col h-full">
           <div className="flex items-center justify-between p-4 h-16">
             <div className="flex items-center gap-3">
-              <div className="bg-blue-600 p-1.5 rounded-lg">
-                <Scale className="text-white w-5 h-5" />
+              <div className="bg-primary p-1.5 rounded-lg">
+                <Scale className="text-primary-foreground w-5 h-5" />
               </div>
-              <span className="font-bold text-lg text-gray-800">Legal AI</span>
+              <span className="font-bold text-lg text-foreground">Legal AI</span>
             </div>
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden h-8 w-8 text-gray-500 hover:bg-gray-200"
+              className="md:hidden h-8 w-8 text-muted-foreground hover:bg-muted-foreground/10"
               onClick={() => setIsSidebarOpen(false)}
             >
               <X className="w-5 h-5" />
@@ -176,20 +175,20 @@ export default function ChatInterface() {
             <Button
               onClick={createNewSession}
               variant="outline"
-              className="w-full justify-start rounded-full bg-white border-gray-200 text-gray-700 hover:bg-gray-100 shadow-sm font-medium h-11"
+              className="w-full justify-start rounded-full bg-background border-border text-foreground hover:bg-muted shadow-sm font-medium h-11"
             >
-              <Plus className="w-5 h-5 mr-2 text-gray-500" />
+              <Plus className="w-5 h-5 mr-2 text-muted-foreground" />
               Cuộc trò chuyện mới
             </Button>
           </div>
 
           <div className="px-4 mb-4">
             <div className="relative flex items-center">
-              <Search className="absolute left-3 w-4 h-4 text-gray-400" />
+              <Search className="absolute left-3 w-4 h-4 text-muted-foreground" />
               <Input
                 type="text"
                 placeholder="Tìm kiếm..."
-                className="pl-9 bg-gray-200/50 border-none rounded-lg text-gray-800 h-10 focus-visible:ring-blue-500/50 focus-visible:ring-2"
+                className="pl-9 bg-muted-foreground/10 border-transparent rounded-lg text-foreground h-10 focus-visible:ring-primary/50 focus-visible:ring-2"
               />
             </div>
           </div>
@@ -197,7 +196,7 @@ export default function ChatInterface() {
           <div className="flex-1 overflow-y-auto px-3 space-y-4 custom-scrollbar pb-2">
             {pinnedChats.length > 0 && (
               <div className="space-y-1">
-                <p className="text-xs font-semibold text-gray-400 px-3 py-1 uppercase tracking-wider flex items-center gap-1.5">
+                <p className="text-xs font-semibold text-muted-foreground px-3 py-1 uppercase tracking-wider flex items-center gap-1.5">
                   <Pin className="w-3.5 h-3.5" />
                   Đã ghim
                 </p>
@@ -208,22 +207,22 @@ export default function ChatInterface() {
                     onClick={() => selectSession(chat.id)}
                     className={`w-full justify-between px-3 py-6 rounded-lg font-normal group transition-colors ${
                       activeSessionId === chat.id
-                        ? "bg-blue-50 text-blue-700"
-                        : "hover:bg-gray-200/70 text-gray-700"
+                        ? "bg-primary/10 text-primary"
+                        : "hover:bg-accent text-foreground"
                     }`}
                   >
                     <div className="flex items-center gap-3 overflow-hidden">
                       <MessageSquare
-                        className={`w-4 h-4 flex-shrink-0 ${activeSessionId === chat.id ? "text-blue-500" : "text-gray-400 group-hover:text-gray-600"}`}
+                        className={`w-4 h-4 flex-shrink-0 ${activeSessionId === chat.id ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
                       />
                       <span className="truncate text-sm">{chat.title}</span>
                     </div>
                     <div
                       onClick={(e) => togglePin(chat.id, e)}
-                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-gray-300 rounded text-gray-500 transition-all"
+                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-accent rounded text-muted-foreground transition-all"
                       title="Bỏ ghim"
                     >
-                      <Pin className="w-4 h-4 fill-current text-blue-600" />
+                      <Pin className="w-4 h-4 fill-current text-primary" />
                     </div>
                   </Button>
                 ))}
@@ -232,7 +231,7 @@ export default function ChatInterface() {
 
             {recentChats.length > 0 && (
               <div className="space-y-1">
-                <p className="text-xs font-semibold text-gray-400 px-3 py-1 uppercase tracking-wider mt-2">
+                <p className="text-xs font-semibold text-muted-foreground px-3 py-1 uppercase tracking-wider mt-2">
                   Gần đây
                 </p>
                 {recentChats.map((chat) => (
@@ -242,19 +241,19 @@ export default function ChatInterface() {
                     onClick={() => selectSession(chat.id)}
                     className={`w-full justify-between px-3 py-6 rounded-lg font-normal group transition-colors ${
                       activeSessionId === chat.id
-                        ? "bg-blue-50 text-blue-700"
-                        : "hover:bg-gray-200/70 text-gray-700"
+                        ? "bg-primary/10 text-primary"
+                        : "hover:bg-accent text-foreground"
                     }`}
                   >
                     <div className="flex items-center gap-3 overflow-hidden">
                       <MessageSquare
-                        className={`w-4 h-4 flex-shrink-0 ${activeSessionId === chat.id ? "text-blue-500" : "text-gray-400 group-hover:text-gray-600"}`}
+                        className={`w-4 h-4 flex-shrink-0 ${activeSessionId === chat.id ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
                       />
                       <span className="truncate text-sm">{chat.title}</span>
                     </div>
                     <div
                       onClick={(e) => togglePin(chat.id, e)}
-                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-gray-300 rounded text-gray-500 transition-all"
+                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-accent rounded text-muted-foreground transition-all"
                       title="Ghim"
                     >
                       <Pin className="w-4 h-4" />
@@ -267,22 +266,22 @@ export default function ChatInterface() {
 
           <div
             ref={userMenuRef}
-            className="p-4 border-t border-gray-200 mt-auto relative"
+            className="p-4 border-t border-border mt-auto relative"
           >
             {showUserMenu && (
-              <div className="absolute bottom-20 left-4 right-4 bg-white border border-gray-200 rounded-xl shadow-xl p-2 z-50 animate-in fade-in slide-in-from-bottom-2">
-                <div className="px-3 py-3 border-b border-gray-100 mb-1">
+              <div className="absolute bottom-20 left-4 right-4 bg-popover border border-border rounded-xl shadow-xl p-2 z-50 animate-in fade-in slide-in-from-bottom-2">
+                <div className="px-3 py-3 border-b border-border mb-1">
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10">
-                      <AvatarFallback className="bg-blue-600 text-white font-bold text-xs">
+                      <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
                         {avatarChar}
                       </AvatarFallback>
                     </Avatar>
                     <div>
-                      <p className="text-sm font-semibold text-gray-800">
+                      <p className="text-sm font-semibold text-foreground">
                         {userName}
                       </p>
-                      <p className="text-xs text-gray-500">
+                      <p className="text-xs text-muted-foreground">
                         {user?.role === "admin" ? "Admin" : "Người dùng"}
                       </p>
                     </div>
@@ -292,7 +291,7 @@ export default function ChatInterface() {
                   <Button
                     variant="ghost"
                     onClick={() => router.push("/users")}
-                    className="w-full justify-start gap-3 text-gray-700"
+                    className="w-full justify-start gap-3 text-foreground"
                   >
                     <Settings className="w-4 h-4" />
                     Quản trị hệ thống
@@ -301,7 +300,7 @@ export default function ChatInterface() {
                 <Button
                   variant="ghost"
                   onClick={handleLogout}
-                  className="w-full justify-start gap-3 text-red-600 hover:text-red-700 hover:bg-red-50"
+                  className="w-full justify-start gap-3 text-destructive hover:bg-destructive/10"
                 >
                   <LogOut className="w-4 h-4" />
                   Đăng xuất
@@ -312,15 +311,15 @@ export default function ChatInterface() {
             <div className="flex items-center justify-between p-2 -mx-2 rounded-lg transition-colors">
               <div className="flex items-center gap-3">
                 <Avatar className="h-9 w-9">
-                  <AvatarFallback className="bg-blue-600 text-white font-bold text-xs">
+                  <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
                     {avatarChar}
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex flex-col">
-                  <span className="text-sm font-semibold text-gray-800">
+                  <span className="text-sm font-semibold text-foreground">
                     {userName}
                   </span>
-                  <span className="text-xs text-gray-500">
+                  <span className="text-xs text-muted-foreground">
                     {user?.role === "admin" ? "Admin" : "Người dùng"}
                   </span>
                 </div>
@@ -331,8 +330,8 @@ export default function ChatInterface() {
                 onClick={() => setShowUserMenu((prev) => !prev)}
                 className={`h-9 w-9 rounded-lg transition-colors ${
                   showUserMenu
-                    ? "bg-gray-200 text-gray-700"
-                    : "text-gray-400 hover:bg-gray-200/70 hover:text-gray-700"
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
                 }`}
               >
                 <Settings className="w-5 h-5" />
@@ -342,22 +341,22 @@ export default function ChatInterface() {
         </div>
       </aside>
 
-      <div className="flex-1 flex flex-col min-w-0 h-full relative bg-white">
-        <header className="bg-white/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center gap-3 z-10 w-full absolute top-0">
+      <div className="flex-1 flex flex-col min-w-0 h-full relative bg-background">
+        <header className="bg-background/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center gap-3 z-10 w-full absolute top-0">
           <Button
             variant="ghost"
             size="icon"
-            className="-ml-2 text-gray-600 hover:bg-gray-100 rounded-lg h-10 w-10 md:hidden"
+            className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10 md:hidden"
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
           >
             <Menu className="w-6 h-6" />
           </Button>
           <div
-            className={`font-bold text-gray-800 text-lg flex items-center gap-2 transition-opacity duration-300 ${
+            className={`font-bold text-foreground text-lg flex items-center gap-2 transition-opacity duration-300 ${
               isSidebarOpen ? "opacity-0 md:hidden" : "opacity-100 block"
             }`}
           >
-            <Scale className="text-blue-600 w-5 h-5 hidden md:block" />
+            <Scale className="text-primary w-5 h-5 hidden md:block" />
             Legal AI
           </div>
         </header>
@@ -368,63 +367,41 @@ export default function ChatInterface() {
           className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 pt-16 md:pt-16"
         >
           <div className="w-full max-w-3xl mx-auto space-y-6">
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`flex gap-3 sm:gap-4 ${
-                  msg.role === "user" ? "flex-row-reverse" : "flex-row"
-                }`}
-              >
-                <Avatar
-                  className={`w-8 h-8 sm:w-10 sm:h-10 border border-gray-200 ${
-                    msg.role === "user" ? "bg-gray-100" : "bg-blue-100"
-                  }`}
-                >
-                  <AvatarFallback
-                    className={
-                      msg.role === "user" ? "bg-gray-100" : "bg-blue-100"
-                    }
-                  >
-                    {msg.role === "user" ? (
-                      <User className="w-5 h-5 sm:w-6 sm:h-6 text-gray-500" />
-                    ) : (
-                      <Bot className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600" />
-                    )}
-                  </AvatarFallback>
-                </Avatar>
+            {messages.map((msg) =>
+              msg.role === "user" ? (
+                <div key={msg.id} className="flex gap-3 sm:gap-4 flex-row-reverse">
+                  <Avatar className="w-8 h-8 sm:w-10 sm:h-10 border border-border bg-primary">
+                    <AvatarFallback className="bg-primary">
+                      <User className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
+                    </AvatarFallback>
+                  </Avatar>
 
-                <div
-                  className={`max-w-[85%] sm:max-w-[80%] px-4 sm:px-5 py-3 rounded-2xl ${
-                    msg.role === "user"
-                      ? "bg-gray-100 text-gray-800 rounded-tr-sm"
-                      : "bg-white text-gray-800 border border-gray-200 rounded-tl-sm shadow-sm"
-                  }`}
-                >
-                  <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
-                    {msg.content}
-                  </p>
-                  {msg.role === "user" && (
-                    <span className="text-[10px] sm:text-xs mt-2 block text-gray-400 text-right">
+                  <div className="max-w-[85%] sm:max-w-[80%] px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
+                    <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
+                      {msg.content}
+                    </p>
+                    <span className="text-[10px] sm:text-xs mt-2 block text-primary-foreground/80 text-right">
                       {msg.timestamp}
                     </span>
-                  )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ) : (
+                // Trả lời AI hiển thị dạng văn bản thường, không bong bóng/avatar
+                // (theo phong cách các AI chat hiện đại như Claude).
+                <div key={msg.id} className="pr-2 sm:pr-8">
+                  <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left text-foreground">
+                    {msg.content}
+                  </p>
+                </div>
+              ),
+            )}
 
             {isLoading && (
-              <div className="flex gap-3 sm:gap-4 flex-row">
-                <Avatar className="w-8 h-8 sm:w-10 sm:h-10 border border-gray-200">
-                  <AvatarFallback className="bg-blue-100">
-                    <Bot className="w-5 h-5 sm:w-6 sm:h-6 text-blue-600" />
-                  </AvatarFallback>
-                </Avatar>
-                <div className="bg-white border border-gray-200 shadow-sm rounded-2xl rounded-tl-sm px-4 sm:px-5 py-3 flex items-center gap-2">
-                  <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 text-blue-500 animate-spin" />
-                  <span className="text-xs sm:text-sm text-gray-500 font-medium">
-                    AI đang suy nghĩ...
-                  </span>
-                </div>
+              <div className="flex items-center gap-2 pr-2 sm:pr-8">
+                <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 text-primary animate-spin" />
+                <span className="text-xs sm:text-sm text-muted-foreground font-medium">
+                  AI đang suy nghĩ...
+                </span>
               </div>
             )}
             <div ref={messagesEndRef} className="h-1" />
@@ -437,16 +414,16 @@ export default function ChatInterface() {
             onClick={() =>
               messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
             }
-            className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-white border border-gray-200 text-gray-600 hover:bg-gray-50 rounded-full shadow-lg transition-all z-20 flex items-center justify-center h-10 w-10"
+            className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-background border border-border text-muted-foreground hover:bg-muted rounded-full shadow-lg transition-all z-20 flex items-center justify-center h-10 w-10"
           >
             <ChevronDown className="w-5 h-5" />
           </Button>
         )}
 
-        <footer className="bg-gradient-to-t from-white via-white to-transparent pt-2 pb-4 px-4 sm:px-6 w-full">
+        <footer className="bg-gradient-to-t from-background via-background to-transparent pt-2 pb-4 px-4 sm:px-6 w-full">
           <div className="w-full max-w-3xl mx-auto relative">
             {error && (
-              <div className="mb-3 px-4 py-2.5 bg-red-50 text-red-600 border border-red-200 rounded-lg text-sm flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2">
+              <div className="mb-3 px-4 py-2.5 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2">
                 <AlertCircle className="w-4 h-4" />
                 <p>{error}</p>
               </div>
@@ -454,14 +431,14 @@ export default function ChatInterface() {
 
             <form
               onSubmit={onSubmit}
-              className="flex items-end gap-1 sm:gap-2 bg-gray-50 border border-gray-300 rounded-3xl p-1.5 sm:p-2 focus-within:bg-white focus-within:ring-2 focus-within:ring-blue-500/30 focus-within:border-blue-500 transition-all shadow-sm"
+              className="flex items-end gap-1 sm:gap-2 bg-muted border border-border rounded-3xl p-1.5 sm:p-2 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary transition-all shadow-sm"
             >
               <div className="flex items-center gap-0.5 sm:gap-1 pb-1 sm:pb-1 pl-1">
                 <Button
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="rounded-full text-gray-500 hover:text-gray-800 hover:bg-gray-200/70 h-10 w-10"
+                  className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
                 >
                   <Paperclip className="w-5 h-5" />
                 </Button>
@@ -469,7 +446,7 @@ export default function ChatInterface() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="rounded-full text-gray-500 hover:text-gray-800 hover:bg-gray-200/70 hidden sm:flex h-10 w-10"
+                  className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent hidden sm:flex h-10 w-10"
                 >
                   <ImageIcon className="w-5 h-5" />
                 </Button>
@@ -477,7 +454,7 @@ export default function ChatInterface() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="rounded-full text-gray-500 hover:text-gray-800 hover:bg-gray-200/70 hidden sm:flex h-10 w-10"
+                  className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent hidden sm:flex h-10 w-10"
                 >
                   <Camera className="w-5 h-5" />
                 </Button>
@@ -490,7 +467,7 @@ export default function ChatInterface() {
                 onKeyDown={handleKeyDown}
                 autoFocus
                 placeholder="Hỏi tôi bất cứ điều gì..."
-                className="min-h-0 w-full max-h-32 bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-3 text-sm sm:text-base text-gray-800 outline-none leading-relaxed shadow-none"
+                className="min-h-0 w-full max-h-32 bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-3 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none"
                 rows={1}
                 disabled={isLoading}
               />
@@ -500,7 +477,7 @@ export default function ChatInterface() {
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="rounded-full text-gray-500 hover:text-gray-800 hover:bg-gray-200/70 h-10 w-10"
+                  className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
                 >
                   <Mic className="w-5 h-5" />
                 </Button>
@@ -508,7 +485,7 @@ export default function ChatInterface() {
                   type="submit"
                   disabled={!inputValue.trim() || isLoading}
                   size="icon"
-                  className="rounded-full bg-black text-white hover:bg-gray-800 h-10 w-10 transition-colors"
+                  className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
                 >
                   <Send className="w-5 h-5" />
                 </Button>
@@ -516,7 +493,7 @@ export default function ChatInterface() {
             </form>
 
             <div className="text-center mt-3">
-              <span className="text-[11px] sm:text-xs text-gray-400">
+              <span className="text-[11px] sm:text-xs text-muted-foreground">
                 AI có thể tạo ra thông tin không chính xác. Hãy xác minh các
                 thông tin quan trọng.
               </span>

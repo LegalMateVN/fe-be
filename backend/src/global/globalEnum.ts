@@ -9,3 +9,8 @@ export enum HttpMessage {
   TOO_MANY_REQUESTS = 'Too many requests',
   INTERNAL_SERVER_ERROR = 'Internal server error',
 }
+
+export enum Role {
+  USER = 'user',
+  ADMIN = 'admin',
+}

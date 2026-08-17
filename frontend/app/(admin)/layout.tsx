@@ -3,7 +3,13 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
-import { Scale, Users as UsersIcon, LogOut, MessageSquare } from "lucide-react";
+import {
+  Scale,
+  Users as UsersIcon,
+  FileText,
+  LogOut,
+  MessageSquare,
+} from "lucide-react";
 
 import { useAuthStore } from "@/store/auth-store";
 import {
@@ -76,6 +82,15 @@ export default function AdminLayout({
                   >
                     <UsersIcon />
                     <span>Người dùng</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/documents"}
+                    render={<Link href="/documents" />}
+                  >
+                    <FileText />
+                    <span>Tài liệu</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>

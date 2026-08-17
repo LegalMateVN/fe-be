@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import { Repository } from 'typeorm';
+import { AiService } from '../ai/ai.service';
 import { MinioService } from '../minio/minio.service';
 import { CreateDocumentDto } from './dtos/create-document.dto';
 import { UpdateDocumentDto } from './dtos/update-document.dto';
@@ -26,6 +27,7 @@ export class DocumentService {
     private readonly documentRepository: Repository<Document>,
 
     private readonly minioService: MinioService,
+    private readonly aiService: AiService,
   ) {}
 
   async uploadDocument(
@@ -70,9 +72,41 @@ export class DocumentService {
       isDeleted: false,
     });
 
-    this.logger.log(`Document uploaded title=${document.title}`);
+    const savedDocument = await this.documentRepository.save(document);
 
-    return this.documentRepository.save(document);
+    this.logger.log(`Document uploaded title=${savedDocument.title}`);
+
+    savedDocument.ingestionStatus = DocumentIngestionStatus.PROCESSING;
+    savedDocument.ingestionError = undefined;
+    await this.documentRepository.save(savedDocument);
+
+    try {
+      await this.aiService.ingestDocument({
+        documentId: savedDocument.id,
+        objectKey: savedDocument.objectKey,
+        originalFileName: savedDocument.originalFileName,
+        title: savedDocument.title,
+      });
+
+      savedDocument.ingestionStatus = DocumentIngestionStatus.COMPLETED;
+      savedDocument.processedAt = new Date();
+      savedDocument.ingestionError = undefined;
+
+      return this.documentRepository.save(savedDocument);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : 'Ingestion failed';
+
+      this.logger.error(
+        `Document ingestion failed id=${savedDocument.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+
+      savedDocument.ingestionStatus = DocumentIngestionStatus.FAILED;
+      savedDocument.ingestionError = message;
+
+      return this.documentRepository.save(savedDocument);
+    }
   }
 
   async findAll(search?: string): Promise<Document[]> {

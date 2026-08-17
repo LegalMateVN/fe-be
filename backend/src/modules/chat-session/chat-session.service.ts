@@ -20,7 +20,7 @@ export class ChatSessionService {
   ): Promise<ChatSession> {
     const session = this.sessionRepository.create({
       title,
-      user: { id: userId } as any,
+      user: { id: userId },
     });
     return this.sessionRepository.save(session);
   }
@@ -44,7 +44,9 @@ export class ChatSessionService {
 
     if (!session) throw new NotFoundException('Không tìm thấy phiên chat');
     if (session.user.id !== userId)
-      throw new ForbiddenException('Bạn không có quyền truy cập phiên chat này');
+      throw new ForbiddenException(
+        'Bạn không có quyền truy cập phiên chat này',
+      );
 
     return session;
   }

@@ -1,4 +1,11 @@
-import { Body, Controller, Get, HttpStatus, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpStatus,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ChatSessionService } from './chat-session.service';
 import { CreateSessionDto } from './dto/create-session.dto';
@@ -16,10 +23,7 @@ export class ChatSessionController {
 
   @Post()
   @ApiOperation({ summary: 'Tạo một phiên chat mới' })
-  async createSession(
-    @CurrentUser() user: any,
-    @Body() dto: CreateSessionDto,
-  ) {
+  async createSession(@CurrentUser() user: any, @Body() dto: CreateSessionDto) {
     try {
       const data = await this.chatSessionService.createSession(
         user.id,
@@ -36,7 +40,9 @@ export class ChatSessionController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Lấy danh sách các phiên chat của User đang đăng nhập' })
+  @ApiOperation({
+    summary: 'Lấy danh sách các phiên chat của User đang đăng nhập',
+  })
   async getUserSessions(@CurrentUser() user: any) {
     try {
       const data = await this.chatSessionService.getUserSessions(user.id);

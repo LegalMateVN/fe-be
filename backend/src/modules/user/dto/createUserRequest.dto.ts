@@ -38,7 +38,8 @@ export class CreateUserDto {
   phone: string;
 
   @ApiProperty({
-    description: 'Mật khẩu tài khoản (tối thiểu 8 ký tự, sẽ được mã hóa bằng bcrypt)',
+    description:
+      'Mật khẩu tài khoản (tối thiểu 8 ký tự, sẽ được mã hóa bằng bcrypt)',
     example: 'MậtKhẩu123@',
   })
   @IsNotEmpty({ message: 'Password is required' })

@@ -1,0 +1,70 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpStatus,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ChatMessagesService } from './chat-messages.service';
+import { CreateMessageDto } from './dto/create-message.dto';
+import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
+import { CurrentUser } from 'src/decorators/current-user.decorator';
+import { ResponseData } from 'src/global/globalClass';
+import { HttpMessage } from 'src/global/globalEnum';
+
+@ApiTags('Quản lý Chat Messages')
+@UseGuards(JwtAuthGuard)
+@ApiBearerAuth()
+@Controller('chats/sessions/:sessionId/messages')
+export class ChatMessagesController {
+  constructor(private readonly chatMessagesService: ChatMessagesService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Lấy toàn bộ tin nhắn trong một phiên chat' })
+  async getMessages(
+    @Param('sessionId') sessionId: string,
+    @CurrentUser() user: any,
+  ) {
+    try {
+      const data = await this.chatMessagesService.getSessionMessages(
+        +sessionId,
+        user.id,
+      );
+      return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
+    } catch (error: any) {
+      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
+      return new ResponseData(
+        null,
+        status,
+        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Gửi tin nhắn vào phiên chat' })
+  async addMessage(
+    @Param('sessionId') sessionId: string,
+    @CurrentUser() user: any,
+    @Body() dto: CreateMessageDto,
+  ) {
+    try {
+      const data = await this.chatMessagesService.addMessage(
+        +sessionId,
+        user.id,
+        dto,
+      );
+      return new ResponseData(data, HttpStatus.CREATED, HttpMessage.CREATED);
+    } catch (error: any) {
+      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
+      return new ResponseData(
+        null,
+        status,
+        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+}

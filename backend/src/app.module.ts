@@ -1,14 +1,16 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { MongooseModule } from '@nestjs/mongoose';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { UserModule } from './modules/user/user.module';
+import { AiModule } from './modules/ai/ai.module';
 import { AuthModule } from './modules/auth/auth.module';
-import { ChatSessionModule } from './modules/chat-session/chat-session.module';
 import { ChatMessagesModule } from './modules/chat-messages/chat-messages.module';
+import { ChatSessionModule } from './modules/chat-session/chat-session.module';
 import { DocumentModule } from './modules/document/document.module';
+import { DocumentChunkModule } from './modules/document_chunk/document-chunk.module';
+import { UserModule } from './modules/user/user.module';
 
 @Module({
   imports: [
@@ -48,6 +50,8 @@ import { DocumentModule } from './modules/document/document.module';
     ChatSessionModule,
     ChatMessagesModule,
     DocumentModule,
+    DocumentChunkModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],

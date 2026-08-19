@@ -20,6 +20,17 @@ export interface IngestDocumentResult {
   title?: string | null;
 }
 
+export interface AskChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface AskResult {
+  answer: string;
+  citations: Record<string, any>[];
+  status: string;
+}
+
 @Injectable()
 export class AiService {
   constructor(
@@ -37,6 +48,19 @@ export class AiService {
         `${baseUrl}/ingestions/documents`,
         payload,
       ),
+    );
+
+    return response.data;
+  }
+
+  async ask(question: string, history: AskChatTurn[]): Promise<AskResult> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.post<AskResult>(`${baseUrl}/ask`, {
+        question,
+        history,
+      }),
     );
 
     return response.data;

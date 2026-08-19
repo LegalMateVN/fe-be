@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { AlertCircle, Edit, Loader2, Plus, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  Loader2,
+  LockKeyhole,
+  LockKeyholeOpen,
+  Search,
+} from "lucide-react";
 
 import {
   AlertDialog,
@@ -15,17 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -36,40 +32,44 @@ import {
 } from "@/components/ui/table";
 import { getApiErrorMessage } from "@/lib/api-error";
 import * as userService from "@/services/user.service";
-import type { CreateUserPayload, UpdateUserPayload, User } from "@/types/user";
+import type { User } from "@/types/user";
 
-interface FormState {
-  email: string;
-  password: string;
-  name: string;
-  phone: string;
-  dateOfBirth: string;
+type AccountAction = "lock" | "unlock";
+
+function formatDate(date?: string) {
+  if (!date) {
+    return "-";
+  }
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return "-";
+  }
+
+  return new Intl.DateTimeFormat("vi-VN").format(parsedDate);
 }
-
-const emptyForm: FormState = {
-  email: "",
-  password: "",
-  name: "",
-  phone: "",
-  dateOfBirth: "",
-};
 
 export default function UsersManagementPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState<User | null>(null);
-  const [formData, setFormData] = useState<FormState>(emptyForm);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [accountAction, setAccountAction] = useState<AccountAction>("lock");
+  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
-  const [deletingUser, setDeletingUser] = useState<User | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-
-  // Hệ thống chỉ dự định có 1 admin duy nhất — tab này chỉ để quản lý user thường.
+  // Hệ thống chỉ dự định có 1 admin duy nhất, tab này chỉ để quản lý user thường.
   const regularUsers = users.filter((user) => user.role !== "admin");
+  const normalizedSearch = search.trim().toLowerCase();
+  const filteredUsers = normalizedSearch
+    ? regularUsers.filter((user) =>
+        [user.name, user.email, user.phone].some((value) =>
+          value?.toLowerCase().includes(normalizedSearch),
+        ),
+      )
+    : regularUsers;
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -79,7 +79,7 @@ export default function UsersManagementPage() {
       setUsers(data);
       setError(null);
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err) || "Cannot load users");
+      setError(getApiErrorMessage(err) || "Không thể tải danh sách người dùng.");
     } finally {
       setIsLoading(false);
     }
@@ -91,218 +91,58 @@ export default function UsersManagementPage() {
     });
   }, []);
 
-  const handleOpenAdd = () => {
-    setEditingUser(null);
-    setFormData(emptyForm);
-    setFormError(null);
-    setIsModalOpen(true);
+  const handleOpenStatusDialog = (user: User, action: AccountAction) => {
+    setSelectedUser(user);
+    setAccountAction(action);
   };
 
-  const handleOpenEdit = (user: User) => {
-    setEditingUser(user);
-    const formattedDate = user.dateOfBirth
-      ? new Date(user.dateOfBirth).toISOString().split("T")[0]
-      : "";
+  const handleConfirmStatusChange = async () => {
+    if (!selectedUser) {
+      return;
+    }
 
-    setFormData({
-      email: user.email,
-      password: "",
-      name: user.name || "",
-      phone: user.phone || "",
-      dateOfBirth: formattedDate,
-    });
-    setFormError(null);
-    setIsModalOpen(true);
-  };
-
-  const handleSubmitForm = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
-    setFormError(null);
+    setIsUpdatingStatus(true);
 
     try {
-      const dateOfBirth = formData.dateOfBirth
-        ? new Date(formData.dateOfBirth).toISOString()
-        : formData.dateOfBirth;
-
-      if (editingUser) {
-        const payload: UpdateUserPayload = {
-          name: formData.name,
-          phone: formData.phone,
-          dateOfBirth,
-        };
-        await userService.updateUser(editingUser.id, payload);
-      } else {
-        const payload: CreateUserPayload = {
-          ...formData,
-          dateOfBirth,
-        };
-        await userService.createUser(payload);
-      }
-
-      setIsModalOpen(false);
+      await userService.updateUser(selectedUser.id, {
+        isActive: accountAction === "unlock",
+      });
+      setSelectedUser(null);
       await fetchUsers();
     } catch (err: unknown) {
-      setFormError(getApiErrorMessage(err) || "Action failed");
+      const fallbackMessage =
+        accountAction === "lock"
+          ? "Không thể khóa tài khoản."
+          : "Không thể mở khóa tài khoản.";
+      setError(getApiErrorMessage(err) || fallbackMessage);
     } finally {
-      setIsSubmitting(false);
+      setIsUpdatingStatus(false);
     }
   };
 
-  const handleConfirmDelete = async () => {
-    if (!deletingUser) return;
-
-    setIsDeleting(true);
-
-    try {
-      await userService.deleteUser(deletingUser.id);
-      setDeletingUser(null);
-      await fetchUsers();
-    } catch (err: unknown) {
-      setError(getApiErrorMessage(err) || "Delete failed");
-    } finally {
-      setIsDeleting(false);
-    }
-  };
+  const isLockAction = accountAction === "lock";
 
   return (
     <div className="mx-auto max-w-5xl">
-      <div className="mb-6 flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">User Management</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage regular account profile data.
-          </p>
-        </div>
-        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-          <DialogTrigger render={<Button onClick={handleOpenAdd} />}>
-            <Plus className="mr-2 size-4" /> Add user
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>
-                {editingUser ? "Edit user" : "Add new user"}
-              </DialogTitle>
-              <DialogDescription>
-                {editingUser
-                  ? "Update profile fields. Role, email, and password are not changed here."
-                  : "Create a regular user account. Role is assigned by the server."}
-              </DialogDescription>
-            </DialogHeader>
-
-            <form
-              id="user-form"
-              onSubmit={handleSubmitForm}
-              className="space-y-4"
-            >
-              {formError && (
-                <div className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
-                  <AlertCircle className="size-4 shrink-0" />
-                  <p>{formError}</p>
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="email">
-                  Email{" "}
-                  {editingUser && (
-                    <span className="text-xs text-muted-foreground font-normal">
-                      (không thể thay đổi)
-                    </span>
-                  )}
-                </Label>
-                <Input
-                  id="email"
-                  type="email"
-                  required
-                  disabled={!!editingUser}
-                  value={formData.email}
-                  onChange={(e) =>
-                    setFormData({ ...formData, email: e.target.value })
-                  }
-                  placeholder="admin@legal.com"
-                />
-              </div>
-
-              {!editingUser && (
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <Input
-                    id="password"
-                    type="password"
-                    required
-                    value={formData.password}
-                    onChange={(e) =>
-                      setFormData({ ...formData, password: e.target.value })
-                    }
-                    placeholder="Enter password"
-                  />
-                </div>
-              )}
-
-              <div className="space-y-2">
-                <Label htmlFor="name">Display name</Label>
-                <Input
-                  id="name"
-                  required
-                  value={formData.name}
-                  onChange={(e) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                  placeholder="Nguyen Duc Hung"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label htmlFor="phone">Phone</Label>
-                  <Input
-                    id="phone"
-                    type="tel"
-                    required
-                    value={formData.phone}
-                    onChange={(e) =>
-                      setFormData({ ...formData, phone: e.target.value })
-                    }
-                    placeholder="0912345678"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="dateOfBirth">Birth date</Label>
-                  <Input
-                    id="dateOfBirth"
-                    type="date"
-                    required
-                    value={formData.dateOfBirth}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        dateOfBirth: e.target.value,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-            </form>
-
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setIsModalOpen(false)}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" form="user-form" disabled={isSubmitting}>
-                {isSubmitting && (
-                  <Loader2 className="mr-2 size-4 animate-spin" />
-                )}
-                {editingUser ? "Update" : "Save"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+      <div className="mb-6">
+        <h1 className="text-2xl font-bold">Quản lý người dùng</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Theo dõi tài khoản người dùng và khóa các tài khoản không còn hoạt động.
+        </p>
       </div>
+
+      <form
+        onSubmit={(e) => e.preventDefault()}
+        className="relative mb-4 max-w-sm"
+      >
+        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Tìm theo tên, email hoặc SĐT..."
+          className="pl-9"
+        />
+      </form>
 
       {error && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive">
@@ -314,12 +154,12 @@ export default function UsersManagementPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>ID</TableHead>
+              <TableHead>Tên</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>SĐT</TableHead>
+              <TableHead>Ngày sinh</TableHead>
+              <TableHead>Trạng thái</TableHead>
+              <TableHead className="text-right">Thao tác</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -327,80 +167,114 @@ export default function UsersManagementPage() {
               <TableRow>
                 <TableCell colSpan={6} className="py-12 text-center">
                   <Loader2 className="mx-auto mb-2 size-6 animate-spin text-primary" />
-                  Loading users...
+                  Đang tải danh sách người dùng...
                 </TableCell>
               </TableRow>
-            ) : regularUsers.length === 0 ? (
+            ) : filteredUsers.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={6}
                   className="py-12 text-center text-muted-foreground"
                 >
-                  No users yet.
+                  {normalizedSearch
+                    ? "Không tìm thấy người dùng phù hợp."
+                    : "Chưa có người dùng nào."}
                 </TableCell>
               </TableRow>
             ) : (
-              regularUsers.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell className="text-muted-foreground">
-                    #{user.id}
-                  </TableCell>
-                  <TableCell className="font-medium">{user.email}</TableCell>
-                  <TableCell>{user.name || "-"}</TableCell>
-                  <TableCell>{user.phone || "-"}</TableCell>
-                  <TableCell>
-                    <Badge
-                      variant={user.role === "admin" ? "default" : "secondary"}
-                    >
-                      {user.role || "user"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-primary hover:bg-primary/10"
-                      onClick={() => handleOpenEdit(user)}
-                    >
-                      <Edit className="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="ml-1 text-destructive hover:bg-destructive/10"
-                      onClick={() => setDeletingUser(user)}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))
+              filteredUsers.map((user) => {
+                const isActive = user.isActive !== false;
+
+                return (
+                  <TableRow key={user.id}>
+                    <TableCell className="font-medium">
+                      {user.name || "-"}
+                    </TableCell>
+                    <TableCell>{user.email}</TableCell>
+                    <TableCell>{user.phone || "-"}</TableCell>
+                    <TableCell>{formatDate(user.dateOfBirth)}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={isActive ? "outline" : "destructive"}
+                        className={
+                          isActive
+                            ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+                            : undefined
+                        }
+                      >
+                        {isActive ? "Đang hoạt động" : "Đã khóa"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={
+                          isActive
+                            ? "min-w-32 border-destructive/25 bg-destructive/5 text-destructive shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+                            : "min-w-32 border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm hover:border-emerald-300 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+                        }
+                        onClick={() =>
+                          handleOpenStatusDialog(
+                            user,
+                            isActive ? "lock" : "unlock",
+                          )
+                        }
+                      >
+                        {isActive ? (
+                          <LockKeyhole className="mr-2 size-4" />
+                        ) : (
+                          <LockKeyholeOpen className="mr-2 size-4" />
+                        )}
+                        {isActive ? "Khóa" : "Mở khóa"}
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>
       </div>
 
       <AlertDialog
-        open={!!deletingUser}
-        onOpenChange={(open) => !open && setDeletingUser(null)}
+        open={!!selectedUser}
+        onOpenChange={(open) => !open && setSelectedUser(null)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete user?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {isLockAction ? "Khóa tài khoản?" : "Mở khóa tài khoản?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This will remove <strong>{deletingUser?.email}</strong>. This
-              action cannot be undone.
+              {isLockAction ? (
+                <>
+                  Tài khoản <strong>{selectedUser?.email}</strong> sẽ không thể
+                  đăng nhập sau khi bị khóa.
+                </>
+              ) : (
+                <>
+                  Tài khoản <strong>{selectedUser?.email}</strong> sẽ có thể
+                  đăng nhập lại sau khi được mở khóa.
+                </>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
             <AlertDialogAction
-              onClick={handleConfirmDelete}
-              disabled={isDeleting}
-              className="bg-destructive text-white hover:bg-destructive/90"
+              onClick={handleConfirmStatusChange}
+              disabled={isUpdatingStatus}
+              className={
+                isLockAction
+                  ? "bg-destructive text-white hover:bg-destructive/90"
+                  : "bg-emerald-600 text-white hover:bg-emerald-700"
+              }
             >
-              {isDeleting && <Loader2 className="mr-2 size-4 animate-spin" />}
-              Delete
+              {isUpdatingStatus && (
+                <Loader2 className="mr-2 size-4 animate-spin" />
+              )}
+              {isLockAction ? "Khóa tài khoản" : "Mở khóa tài khoản"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

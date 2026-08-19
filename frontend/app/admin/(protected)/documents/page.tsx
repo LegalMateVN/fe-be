@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Edit,
@@ -122,7 +122,7 @@ export default function DocumentsManagementPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [viewingId, setViewingId] = useState<number | null>(null);
 
-  const fetchDocuments = async (searchTerm?: string) => {
+  const fetchDocuments = useCallback(async (searchTerm?: string) => {
     setIsLoading(true);
     try {
       const data = await documentService.getDocuments(searchTerm);
@@ -135,13 +135,15 @@ export default function DocumentsManagementPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    queueMicrotask(() => {
-      void fetchDocuments();
-    });
-  }, []);
+    const searchTimer = window.setTimeout(() => {
+      void fetchDocuments(search.trim() || undefined);
+    }, 300);
+
+    return () => window.clearTimeout(searchTimer);
+  }, [fetchDocuments, search]);
 
   useEffect(() => {
     return () => {
@@ -191,11 +193,6 @@ export default function DocumentsManagementPage() {
         };
       });
     }, 1800);
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    fetchDocuments(search.trim() || undefined);
   };
 
   const handleOpenUpload = () => {
@@ -543,7 +540,7 @@ export default function DocumentsManagementPage() {
         </div>
       )}
 
-      <form onSubmit={handleSearchSubmit} className="mb-4 relative max-w-sm">
+      <form onSubmit={(e) => e.preventDefault()} className="mb-4 relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
           value={search}

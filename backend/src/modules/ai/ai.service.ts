@@ -43,6 +43,10 @@ export interface AskResult {
   status: string;
 }
 
+export interface GenerateTitleResult {
+  title: string;
+}
+
 @Injectable()
 export class AiService {
   constructor(
@@ -106,5 +110,18 @@ export class AiService {
     );
 
     return response.data;
+  }
+
+  async generateTitle(question: string, answer: string): Promise<string> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.post<GenerateTitleResult>(`${baseUrl}/titles`, {
+        question,
+        answer,
+      }),
+    );
+
+    return response.data.title;
   }
 }

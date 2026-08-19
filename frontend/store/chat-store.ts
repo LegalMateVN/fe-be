@@ -233,10 +233,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       const draftId = get().activeSessionId;
       let sessionId = draftId;
+      let isNewSession = false;
 
       // Chưa có session thật (lần đầu chat, hoặc đang ở phiên nháp) — tạo
       // session trên BE trước khi lưu tin nhắn.
       if (!sessionId || sessionId < 0) {
+        isNewSession = true;
+
         const words = trimmed.split(" ");
         let title = words.slice(0, 6).join(" ");
         if (words.length > 6) title += "...";
@@ -260,6 +263,28 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
 
       const messageDto = await chatService.sendMessage(sessionId, trimmed);
+
+      // Tên tạm (vài từ đầu câu hỏi) chỉ là placeholder — sau khi có câu trả
+      // lời đầu tiên, BE đã nhờ AI đặt lại tên phù hợp hơn. Lấy lại tên mới
+      // đó cho đúng, không tự bịa tên ở FE.
+      if (isNewSession) {
+        chatService
+          .getSessions()
+          .then((sessions) => {
+            const updated = sessions.find((s) => s.id === sessionId);
+            if (!updated) return;
+            set((state) => ({
+              chatHistory: state.chatHistory.map((chat) =>
+                chat.id === sessionId
+                  ? { ...chat, title: updated.title }
+                  : chat,
+              ),
+            }));
+          })
+          .catch((err) => {
+            console.error("Lỗi khi làm mới tên phiên chat:", err);
+          });
+      }
 
       // BE gọi AI Service thật và trả về message role="assistant". Chỉ rơi
       // về mock khi BE trả null/thiếu content (lỗi bất thường, không phải

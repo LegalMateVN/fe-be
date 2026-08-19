@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import * as chatService from "@/services/chat.service";
-import { getMockAssistantReply } from "@/lib/mock-chat";
 import type { ChatHistoryItem, ChatMessageDto, Message } from "@/types/chat";
 
 interface ChatState {
@@ -224,8 +223,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
       content: trimmed,
       timestamp: now(),
     };
+    // Bong bóng trả lời rỗng, sẽ được điền dần theo từng chunk SSE nhận về.
+    const botMessageId = `bot-${Date.now()}`;
+    const botMessage: Message = {
+      id: botMessageId,
+      role: "assistant",
+      content: "",
+      timestamp: now(),
+    };
+
     set((state) => ({
-      messages: [...state.messages, userMessage],
+      messages: [...state.messages, userMessage, botMessage],
       isLoading: true,
       error: null,
     }));
@@ -257,55 +265,62 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 )
               : [{ id: newSession.id, title: newSession.title }, ...state.chatHistory],
         }));
-        // skipFetch: ta sẽ tự thêm message vào state ngay bên dưới, không
-        // cần load lại lịch sử (session vừa tạo chưa có message nào).
+        // skipFetch: chỉ set activeSessionId, không đụng `messages` — user
+        // message + bong bóng trả lời rỗng ở trên vẫn còn nguyên.
         await get().selectSession(sessionId, { skipFetch: true });
       }
 
-      const messageDto = await chatService.sendMessage(sessionId, trimmed);
+      // Tên tạm (vài từ đầu câu hỏi) chỉ là placeholder — token đầu tiên của
+      // title_chunk sẽ THAY THẾ nó (không phải nối thêm), các token sau đó
+      // mới nối tiếp, tạo hiệu ứng gõ dần cho tên phiên chat.
+      let titleStarted = false;
 
-      // Tên tạm (vài từ đầu câu hỏi) chỉ là placeholder — sau khi có câu trả
-      // lời đầu tiên, BE đã nhờ AI đặt lại tên phù hợp hơn. Lấy lại tên mới
-      // đó cho đúng, không tự bịa tên ở FE.
-      if (isNewSession) {
-        chatService
-          .getSessions()
-          .then((sessions) => {
-            const updated = sessions.find((s) => s.id === sessionId);
-            if (!updated) return;
-            set((state) => ({
-              chatHistory: state.chatHistory.map((chat) =>
-                chat.id === sessionId
-                  ? { ...chat, title: updated.title }
-                  : chat,
-              ),
-            }));
-          })
-          .catch((err) => {
-            console.error("Lỗi khi làm mới tên phiên chat:", err);
+      await chatService.sendMessageStream(sessionId, trimmed, {
+        onChunk: (chunk) => {
+          set((state) => ({
+            messages: state.messages.map((m) =>
+              m.id === botMessageId ? { ...m, content: m.content + chunk } : m,
+            ),
+          }));
+        },
+        onMessageSaved: (messageId) => {
+          set((state) => ({
+            messages: state.messages.map((m) =>
+              m.id === botMessageId ? { ...m, id: messageId } : m,
+            ),
+          }));
+        },
+        onTitleChunk: (chunk) => {
+          if (!isNewSession) return;
+          set((state) => ({
+            chatHistory: state.chatHistory.map((chat) =>
+              chat.id === sessionId
+                ? { ...chat, title: titleStarted ? chat.title + chunk : chunk }
+                : chat,
+            ),
+          }));
+          titleStarted = true;
+        },
+        onTitleDone: (title) => {
+          if (!isNewSession) return;
+          set((state) => ({
+            chatHistory: state.chatHistory.map((chat) =>
+              chat.id === sessionId ? { ...chat, title } : chat,
+            ),
+          }));
+        },
+        onError: (message) => {
+          set({
+            error: message || "Lỗi mạng: Không thể gửi tin nhắn đến máy chủ.",
           });
-      }
-
-      // BE gọi AI Service thật và trả về message role="assistant". Chỉ rơi
-      // về mock khi BE trả null/thiếu content (lỗi bất thường, không phải
-      // luồng chính).
-      const assistantContent =
-        messageDto?.role === "assistant" && messageDto?.content
-          ? messageDto.content
-          : getMockAssistantReply(trimmed);
-
-      const botMessage: Message = {
-        id: messageDto?.id ?? messageDto?._id ?? `bot-${Date.now()}`,
-        role: "assistant",
-        content: assistantContent,
-        timestamp: now(),
-      };
-      set((state) => ({ messages: [...state.messages, botMessage] }));
+        },
+      });
     } catch (err: any) {
       console.error("Lỗi khi gửi tin nhắn:", err);
       set({
         error:
           err.response?.data?.message ||
+          err.message ||
           "Lỗi mạng: Không thể gửi tin nhắn đến máy chủ.",
       });
     } finally {

@@ -164,7 +164,7 @@ function ChatListItem({
         />
         <span className="truncate text-sm">{chat.title}</span>
       </div>
-      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-all flex-shrink-0">
+      <div className="hidden group-hover:flex items-center gap-0.5 flex-shrink-0">
         <div
           onClick={startEditing}
           className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
@@ -316,6 +316,12 @@ export default function ChatInterface() {
 
   const pinnedChats = chatHistory.filter((chat) => chat.isPinned);
   const recentChats = chatHistory.filter((chat) => !chat.isPinned);
+  const lastMessage = messages[messages.length - 1];
+  // Bong bóng trả lời được tạo rỗng ngay từ đầu rồi điền dần theo SSE — chỉ
+  // hiện spinner trước khi có token đầu tiên, tránh spinner nằm thừa dưới
+  // chữ đang chảy vào.
+  const isWaitingForFirstToken =
+    isLoading && lastMessage?.role === "assistant" && lastMessage.content === "";
   const avatarChar = userName.charAt(0).toUpperCase();
 
   return (
@@ -550,7 +556,7 @@ export default function ChatInterface() {
               ),
             )}
 
-            {isLoading && (
+            {isWaitingForFirstToken && (
               <div className="flex items-center gap-2 pr-2 sm:pr-8">
                 <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 text-primary animate-spin" />
                 <span className="text-xs sm:text-sm text-muted-foreground font-medium">

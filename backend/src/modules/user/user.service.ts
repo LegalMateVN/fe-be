@@ -1,30 +1,48 @@
-import { Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import { Role } from 'src/global/globalEnum';
 import { Repository } from 'typeorm';
 import { CreateUserDto } from './dto/createUserRequest.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
-import { Role } from 'src/global/globalEnum';
 
 @Injectable()
 export class UserService {
+  private readonly logger = new Logger(UserService.name);
+
   constructor(
     @InjectRepository(User)
     private userRepository: Repository<User>,
   ) {}
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    const newUser = this.userRepository.create(createUserDto);
+    this.logger.log(`Creating user email=${createUserDto.email}`);
+
+    const existingUser = await this.userRepository.findOneBy({
+      email: createUserDto.email,
+    });
+
+    if (existingUser) {
+      throw new ConflictException('Email already exists');
+    }
+
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
-    newUser.password = hashedPassword;
-    return this.userRepository.save(newUser);
+    const newUser = this.userRepository.create({
+      email: createUserDto.email,
+      name: createUserDto.name,
+      phone: createUserDto.phone,
+      dateOfBirth: createUserDto.dateOfBirth,
+      password: hashedPassword,
+      role: Role.USER,
+    });
+
+    const savedUser = await this.userRepository.save(newUser);
+    return this.withoutPassword(savedUser);
   }
 
-  // Used by the public /auth/register endpoint — role is always forced to
-  // USER server-side so nobody can self-assign ADMIN via the register form.
   async registerAsUser(createUserDto: CreateUserDto): Promise<User> {
-    return this.create({ ...createUserDto, role: Role.USER });
+    return this.create(createUserDto);
   }
 
   async findAll(): Promise<User[]> {
@@ -36,11 +54,20 @@ export class UserService {
   }
 
   async update(id: number, updateUserDto: UpdateUserDto): Promise<User | null> {
-    if (updateUserDto.password) {
-      const hashedPassword = await bcrypt.hash(updateUserDto.password, 10);
-      updateUserDto.password = hashedPassword;
+    const user = await this.userRepository.findOneBy({ id });
+
+    if (!user) {
+      return null;
     }
-    await this.userRepository.update(id, updateUserDto);
+
+    const updateData = Object.fromEntries(
+      Object.entries(updateUserDto).filter(([, value]) => value !== undefined),
+    ) as Partial<Pick<User, 'name' | 'phone' | 'dateOfBirth' | 'isActive'>>;
+
+    if (Object.keys(updateData).length > 0) {
+      await this.userRepository.update(id, updateData);
+    }
+
     return this.userRepository.findOneBy({ id });
   }
 
@@ -50,18 +77,38 @@ export class UserService {
   }
 
   async findByEmail(email: string): Promise<User | null> {
-    return await this.userRepository.findOneBy({ email });
+    return this.userRepository.findOneBy({ email });
+  }
+
+  async findByEmailWithPassword(email: string): Promise<User | null> {
+    return this.userRepository
+      .createQueryBuilder('user')
+      .addSelect('user.password')
+      .where('user.email = :email', { email })
+      .getOne();
   }
 
   async validateUser(email: string, password: string): Promise<User | null> {
-    const user = await this.findByEmail(email);
+    const user = await this.findByEmailWithPassword(email);
+
     if (!user) {
       return null;
     }
-    const status = bcrypt.compareSync(password, user.password);
-    if (!status) {
+
+    const isPasswordValid = await bcrypt.compare(password, user.password);
+
+    if (!isPasswordValid) {
       return null;
     }
+
     return user;
+  }
+
+  private withoutPassword(user: User): User {
+    const { password: _password, ...safeUser } = user as User & {
+      password?: string;
+    };
+
+    return safeUser as User;
   }
 }

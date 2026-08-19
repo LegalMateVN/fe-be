@@ -1,12 +1,10 @@
 import {
   IsBoolean,
   IsDateString,
-  IsEnum,
   IsOptional,
   IsPhoneNumber,
   MinLength,
 } from 'class-validator';
-import { Role } from 'src/global/globalEnum';
 
 export class UpdateUserDto {
   @IsOptional()
@@ -20,18 +18,10 @@ export class UpdateUserDto {
   phone?: string;
 
   @IsOptional()
-  @MinLength(8, { message: 'Password must be at least 8 characters long' })
-  password?: string;
-
-  @IsOptional()
   @IsDateString({}, { message: 'Date of birth must be a valid ISO date' })
   dateOfBirth?: string;
 
   @IsOptional()
-  @IsBoolean({ message: 'isActive phải là kiểu boolean (true/false)' })
+  @IsBoolean({ message: 'isActive must be a boolean' })
   isActive?: boolean;
-
-  @IsOptional()
-  @IsEnum(Role, { message: 'Role phải là user hoặc admin' })
-  role?: Role;
 }

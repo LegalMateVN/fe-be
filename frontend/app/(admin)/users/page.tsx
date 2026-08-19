@@ -1,46 +1,15 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Plus, Trash2, Edit, Loader2, AlertCircle } from "lucide-react";
+import { AlertCircle, Edit, Loader2, Plus, Trash2 } from "lucide-react";
 
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import * as userService from "@/services/user.service";
 import type { User } from "@/types/user";
 
@@ -48,7 +17,6 @@ interface FormState {
   email: string;
   password: string;
   name: string;
-  role: "user" | "admin";
   phone: string;
   dateOfBirth: string;
 }
@@ -57,7 +25,6 @@ const emptyForm: FormState = {
   email: "",
   password: "",
   name: "",
-  role: "user",
   phone: "",
   dateOfBirth: "",
 };
@@ -78,14 +45,13 @@ export default function UsersManagementPage() {
 
   const fetchUsers = async () => {
     setIsLoading(true);
+
     try {
       const data = await userService.getUsers();
       setUsers(data);
       setError(null);
     } catch (err: any) {
-      setError(
-        err.response?.data?.message || "Không thể tải danh sách người dùng",
-      );
+      setError(err.response?.data?.message || "Cannot load users");
     } finally {
       setIsLoading(false);
     }
@@ -112,7 +78,6 @@ export default function UsersManagementPage() {
       email: user.email,
       password: "",
       name: user.name || "",
-      role: (user.role as "user" | "admin") || "user",
       phone: user.phone || "",
       dateOfBirth: formattedDate,
     });
@@ -127,27 +92,31 @@ export default function UsersManagementPage() {
 
     try {
       const isEditMode = !!editingUser;
-      const submitData: any = { ...formData };
-      if (isEditMode && !submitData.password) delete submitData.password;
-      if (submitData.dateOfBirth) {
-        submitData.dateOfBirth = new Date(
-          submitData.dateOfBirth,
-        ).toISOString();
+      const payload: any = isEditMode
+        ? {
+            name: formData.name,
+            phone: formData.phone,
+            dateOfBirth: formData.dateOfBirth,
+          }
+        : { ...formData };
+
+      if (payload.dateOfBirth) {
+        payload.dateOfBirth = new Date(payload.dateOfBirth).toISOString();
       }
 
       if (isEditMode) {
-        await userService.updateUser(editingUser.id, submitData);
+        await userService.updateUser(editingUser.id, payload);
       } else {
-        await userService.createUser(submitData);
+        await userService.createUser(payload);
       }
 
       setIsModalOpen(false);
-      fetchUsers();
+      await fetchUsers();
     } catch (err: any) {
       const errorData = err.response?.data;
       const message = Array.isArray(errorData?.message)
         ? errorData.message.join(", ")
-        : errorData?.message || "Thao tác thất bại";
+        : errorData?.message || "Action failed";
       setFormError(message);
     } finally {
       setIsSubmitting(false);
@@ -156,40 +125,42 @@ export default function UsersManagementPage() {
 
   const handleConfirmDelete = async () => {
     if (!deletingUser) return;
+
     setIsDeleting(true);
+
     try {
       await userService.deleteUser(deletingUser.id);
       setDeletingUser(null);
-      fetchUsers();
+      await fetchUsers();
     } catch (err: any) {
-      setError(err.response?.data?.message || "Xóa thất bại");
+      setError(err.response?.data?.message || "Delete failed");
     } finally {
       setIsDeleting(false);
     }
   };
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <div className="flex items-center justify-between mb-6">
+    <div className="mx-auto max-w-5xl">
+      <div className="mb-6 flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Quản lý Người dùng</h1>
-          <p className="text-muted-foreground text-sm mt-1">
-            Xem, thêm, sửa, xóa tài khoản hệ thống
+          <h1 className="text-2xl font-bold">User Management</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Manage regular account profile data.
           </p>
         </div>
         <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
           <DialogTrigger render={<Button onClick={handleOpenAdd} />}>
-            <Plus className="w-4 h-4 mr-2" /> Thêm mới
+            <Plus className="mr-2 size-4" /> Add user
           </DialogTrigger>
           <DialogContent>
             <DialogHeader>
               <DialogTitle>
-                {editingUser ? "Sửa thông tin" : "Thêm người dùng mới"}
+                {editingUser ? "Edit user" : "Add new user"}
               </DialogTitle>
               <DialogDescription>
                 {editingUser
-                  ? "Cập nhật thông tin tài khoản người dùng."
-                  : "Tạo một tài khoản người dùng mới trong hệ thống."}
+                  ? "Update profile fields. Role, email, and password are not changed here."
+                  : "Create a regular user account. Role is assigned by the server."}
               </DialogDescription>
             </DialogHeader>
 
@@ -199,8 +170,8 @@ export default function UsersManagementPage() {
               className="space-y-4"
             >
               {formError && (
-                <div className="p-3 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                <div className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+                  <AlertCircle className="size-4 shrink-0" />
                   <p>{formError}</p>
                 </div>
               )}
@@ -211,50 +182,47 @@ export default function UsersManagementPage() {
                   id="email"
                   type="email"
                   required
+                  disabled={!!editingUser}
                   value={formData.email}
                   onChange={(e) =>
                     setFormData({ ...formData, email: e.target.value })
                   }
-                  placeholder="vd: admin@legal.com"
+                  placeholder="admin@legal.com"
                 />
               </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="password">
-                  Mật khẩu{" "}
-                  {editingUser && (
-                    <span className="text-xs text-muted-foreground font-normal">
-                      (bỏ trống nếu không muốn đổi)
-                    </span>
-                  )}
-                </Label>
-                <Input
-                  id="password"
-                  type="password"
-                  required={!editingUser}
-                  value={formData.password}
-                  onChange={(e) =>
-                    setFormData({ ...formData, password: e.target.value })
-                  }
-                  placeholder="Nhập mật khẩu..."
-                />
-              </div>
+              {!editingUser && (
+                <div className="space-y-2">
+                  <Label htmlFor="password">Password</Label>
+                  <Input
+                    id="password"
+                    type="password"
+                    required
+                    value={formData.password}
+                    onChange={(e) =>
+                      setFormData({ ...formData, password: e.target.value })
+                    }
+                    placeholder="Enter password"
+                  />
+                </div>
+              )}
 
               <div className="space-y-2">
-                <Label htmlFor="name">Tên hiển thị</Label>
+                <Label htmlFor="name">Display name</Label>
                 <Input
                   id="name"
+                  required
                   value={formData.name}
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
                   }
-                  placeholder="Ví dụ: Nguyễn Đức Hùng"
+                  placeholder="Nguyen Duc Hung"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="phone">Số điện thoại</Label>
+                  <Label htmlFor="phone">Phone</Label>
                   <Input
                     id="phone"
                     type="tel"
@@ -267,7 +235,7 @@ export default function UsersManagementPage() {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="dateOfBirth">Ngày sinh</Label>
+                  <Label htmlFor="dateOfBirth">Birth date</Label>
                   <Input
                     id="dateOfBirth"
                     type="date"
@@ -282,27 +250,6 @@ export default function UsersManagementPage() {
                   />
                 </div>
               </div>
-
-              <div className="space-y-2">
-                <Label>Vai trò</Label>
-                <Select
-                  value={formData.role}
-                  onValueChange={(value) =>
-                    setFormData({
-                      ...formData,
-                      role: value as "user" | "admin",
-                    })
-                  }
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Chọn vai trò" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="user">User</SelectItem>
-                    <SelectItem value="admin">Admin</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
             </form>
 
             <DialogFooter>
@@ -311,13 +258,13 @@ export default function UsersManagementPage() {
                 variant="outline"
                 onClick={() => setIsModalOpen(false)}
               >
-                Hủy
+                Cancel
               </Button>
               <Button type="submit" form="user-form" disabled={isSubmitting}>
                 {isSubmitting && (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  <Loader2 className="mr-2 size-4 animate-spin" />
                 )}
-                {editingUser ? "Cập nhật" : "Lưu dữ liệu"}
+                {editingUser ? "Update" : "Save"}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -325,38 +272,38 @@ export default function UsersManagementPage() {
       </div>
 
       {error && (
-        <div className="mb-4 p-4 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg flex items-center gap-2">
-          <AlertCircle className="w-5 h-5" /> {error}
+        <div className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive">
+          <AlertCircle className="size-5" /> {error}
         </div>
       )}
 
-      <div className="bg-card rounded-xl border overflow-hidden">
+      <div className="overflow-hidden rounded-xl border bg-card">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>ID</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead>Tên</TableHead>
-              <TableHead>SĐT</TableHead>
-              <TableHead>Vai trò</TableHead>
-              <TableHead className="text-right">Thao tác</TableHead>
+              <TableHead>Name</TableHead>
+              <TableHead>Phone</TableHead>
+              <TableHead>Role</TableHead>
+              <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12">
-                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
-                  Đang tải dữ liệu...
+                <TableCell colSpan={6} className="py-12 text-center">
+                  <Loader2 className="mx-auto mb-2 size-6 animate-spin text-primary" />
+                  Loading users...
                 </TableCell>
               </TableRow>
             ) : users.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={6}
-                  className="text-center py-12 text-muted-foreground"
+                  className="py-12 text-center text-muted-foreground"
                 >
-                  Chưa có người dùng nào.
+                  No users yet.
                 </TableCell>
               </TableRow>
             ) : (
@@ -382,15 +329,15 @@ export default function UsersManagementPage() {
                       className="text-primary hover:bg-primary/10"
                       onClick={() => handleOpenEdit(user)}
                     >
-                      <Edit className="w-4 h-4" />
+                      <Edit className="size-4" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="text-destructive hover:bg-destructive/10 ml-1"
+                      className="ml-1 text-destructive hover:bg-destructive/10"
                       onClick={() => setDeletingUser(user)}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="size-4" />
                     </Button>
                   </TableCell>
                 </TableRow>
@@ -406,22 +353,21 @@ export default function UsersManagementPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa người dùng?</AlertDialogTitle>
+            <AlertDialogTitle>Delete user?</AlertDialogTitle>
             <AlertDialogDescription>
-              Bạn có chắc chắn muốn xóa tài khoản{" "}
-              <strong>{deletingUser?.email}</strong>? Hành động này không thể
-              hoàn tác.
+              This will remove <strong>{deletingUser?.email}</strong>. This
+              action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
               disabled={isDeleting}
-              className="bg-destructive hover:bg-destructive/90 text-white"
+              className="bg-destructive text-white hover:bg-destructive/90"
             >
-              {isDeleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Xóa
+              {isDeleting && <Loader2 className="mr-2 size-4 animate-spin" />}
+              Delete
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

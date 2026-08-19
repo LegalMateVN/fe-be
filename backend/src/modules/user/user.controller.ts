@@ -4,7 +4,9 @@ import {
   Delete,
   Get,
   HttpStatus,
+  NotFoundException,
   Param,
+  ParseIntPipe,
   Patch,
   Post,
   UseGuards,
@@ -16,216 +18,171 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { Roles } from 'src/decorators/roles.decorator';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage, Role } from 'src/global/globalEnum';
+import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
+import { RolesGuard } from 'src/guards/roles.guard';
 import { CreateUserDto } from './dto/createUserRequest.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
-import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
-import { RolesGuard } from 'src/guards/roles.guard';
-import { Roles } from 'src/decorators/roles.decorator';
 
-@ApiTags('Quản lý người dùng (Users)')
+@ApiTags('Users')
 @Controller('users')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.ADMIN)
+@ApiBearerAuth()
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Post()
   @ApiOperation({
-    summary: 'Tạo mới một người dùng (tự đăng ký)',
+    summary: 'Create a regular user account',
     description:
-      'Endpoint công khai, dùng cho self-signup. Mật khẩu được băm bằng Bcrypt; role luôn bị ép về USER bất kể client gửi gì — muốn gán quyền admin phải dùng PATCH /users/:id (Admin only).',
+      'Admin-only endpoint. The server always stores new users with role USER.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
-    description: 'Tạo tài khoản người dùng thành công.',
+    description: 'User created successfully.',
     type: ResponseData,
   })
   async create(
     @Body() createUserDto: CreateUserDto,
   ): Promise<ResponseData<User>> {
-    try {
-      const newUser = await this.userService.registerAsUser(createUserDto);
-      return new ResponseData<User>(
-        newUser,
-        HttpStatus.CREATED,
-        HttpMessage.CREATED,
-      );
-    } catch (error) {
-      console.error('Lỗi khi tạo user:', error);
-      return new ResponseData<User>(
-        null,
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const newUser = await this.userService.create(createUserDto);
+
+    return new ResponseData<User>(
+      newUser,
+      HttpStatus.CREATED,
+      HttpMessage.CREATED,
+    );
   }
 
   @Get()
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN)
-  @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Lấy danh sách tất cả người dùng (Admin)',
-    description:
-      'Truy vấn toàn bộ danh sách người dùng đang có trong hệ thống. Chỉ Admin mới được phép (dùng cho trang Admin Dashboard).',
+    summary: 'Get all users',
+    description: 'Admin-only endpoint for the user management dashboard.',
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Lấy dữ liệu thành công.',
+    description: 'Users loaded successfully.',
   })
-  async findAll(): Promise<ResponseData<User>> {
-    try {
-      const users = await this.userService.findAll();
-      return new ResponseData<User>(users, HttpStatus.OK, HttpMessage.OK);
-    } catch (error) {
-      console.log(error);
-      return new ResponseData<User>(
-        null,
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+  async findAll(): Promise<ResponseData<User[]>> {
+    const users = await this.userService.findAll();
+
+    return new ResponseData<User[]>(users, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Get(':id')
-  @UseGuards(JwtAuthGuard)
-  @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Lấy thông tin chi tiết một người dùng theo ID',
+    summary: 'Get user details by ID',
   })
   @ApiParam({
     name: 'id',
-    description: 'Mã số định danh (ID) của người dùng trong hệ thống',
+    description: 'User ID',
     example: 1,
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Tìm thấy thông tin người dùng.',
+    description: 'User found.',
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
-    description: 'Không tìm thấy người dùng tương ứng với ID đã truyền.',
+    description: 'User not found.',
   })
-  async findOne(@Param('id') id: string): Promise<ResponseData<User>> {
-    try {
-      const user = await this.userService.findOne(+id);
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<User>> {
+    const user = await this.userService.findOne(id);
 
-      if (!user) {
-        return new ResponseData<User>(
+    if (!user) {
+      throw new NotFoundException(
+        new ResponseData<User>(
           null,
           HttpStatus.NOT_FOUND,
           HttpMessage.NOT_FOUND,
-        );
-      }
-
-      return new ResponseData<User>(user, HttpStatus.OK, HttpMessage.OK);
-    } catch (error) {
-      console.error(`Lỗi lấy user ID ${id}:`, error);
-      return new ResponseData<User>(
-        null,
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        HttpMessage.INTERNAL_SERVER_ERROR,
+        ),
       );
     }
+
+    return new ResponseData<User>(user, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN)
-  @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Cập nhật thông tin người dùng (Admin)',
+    summary: 'Update safe user profile fields',
     description:
-      'Cập nhật một hoặc nhiều trường thông tin của người dùng. Chỉ Admin mới được phép.',
+      'Admin-only endpoint. Role, email, and password are intentionally not accepted here.',
   })
   @ApiParam({
     name: 'id',
-    description: 'ID của người dùng cần cập nhật thông tin',
+    description: 'User ID',
     example: 1,
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Cập nhật thông tin thành công.',
+    description: 'User updated successfully.',
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
-    description: 'Không tìm thấy tài khoản người dùng để cập nhật.',
+    description: 'User not found.',
   })
   async update(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
     @Body() updateUserDto: UpdateUserDto,
   ): Promise<ResponseData<User>> {
-    try {
-      const updatedUser = await this.userService.update(+id, updateUserDto);
+    const updatedUser = await this.userService.update(id, updateUserDto);
 
-      if (!updatedUser) {
-        return new ResponseData<User>(
+    if (!updatedUser) {
+      throw new NotFoundException(
+        new ResponseData<User>(
           null,
           HttpStatus.NOT_FOUND,
           HttpMessage.NOT_FOUND,
-        );
-      }
-
-      return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
-    } catch (error) {
-      console.error(`Lỗi cập nhật user ID ${id}:`, error);
-      return new ResponseData<User>(
-        null,
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        HttpMessage.INTERNAL_SERVER_ERROR,
+        ),
       );
     }
+
+    return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles(Role.ADMIN)
-  @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Xóa người dùng khỏi hệ thống (Admin)',
+    summary: 'Delete a user',
   })
   @ApiParam({
     name: 'id',
-    description: 'ID của người dùng cần xóa',
+    description: 'User ID',
     example: 1,
   })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Xóa người dùng thành công, trả về ID đã bị xóa.',
+    description: 'User deleted successfully.',
   })
   @ApiResponse({
     status: HttpStatus.NOT_FOUND,
-    description:
-      'Không tìm thấy người dùng tương ứng với ID để thực hiện thao tác xóa.',
+    description: 'User not found.',
   })
   async remove(
-    @Param('id') id: string,
+    @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<{ deletedId: number }>> {
-    try {
-      const isDeleted = await this.userService.remove(+id);
+    const isDeleted = await this.userService.remove(id);
 
-      if (!isDeleted) {
-        return new ResponseData<{ deletedId: number }>(
+    if (!isDeleted) {
+      throw new NotFoundException(
+        new ResponseData<{ deletedId: number }>(
           null,
           HttpStatus.NOT_FOUND,
           HttpMessage.NOT_FOUND,
-        );
-      }
-
-      return new ResponseData<{ deletedId: number }>(
-        { deletedId: +id },
-        HttpStatus.OK,
-        HttpMessage.OK,
-      );
-    } catch (error) {
-      console.error(`Lỗi xóa user ID ${id}:`, error);
-      return new ResponseData<{ deletedId: number }>(
-        null,
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        HttpMessage.INTERNAL_SERVER_ERROR,
+        ),
       );
     }
+
+    return new ResponseData<{ deletedId: number }>(
+      { deletedId: id },
+      HttpStatus.OK,
+      HttpMessage.OK,
+    );
   }
 }

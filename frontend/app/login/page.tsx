@@ -28,7 +28,6 @@ export default function LoginPage() {
       login(access_token, user);
       router.push("/");
     } catch (err: any) {
-      console.error("Lỗi đăng nhập:", err);
       const serverErrorMessage = err.response?.data?.message;
       setError(
         serverErrorMessage ||

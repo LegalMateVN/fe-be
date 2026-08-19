@@ -15,7 +15,11 @@ export interface CreateUserPayload {
   name: string;
   phone: string;
   dateOfBirth: string;
-  role?: UserRole;
 }
 
-export type UpdateUserPayload = Partial<CreateUserPayload>;
+export interface UpdateUserPayload {
+  name?: string;
+  phone?: string;
+  dateOfBirth?: string;
+  isActive?: boolean;
+}

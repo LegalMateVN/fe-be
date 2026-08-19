@@ -6,17 +6,17 @@ import {
   Request,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiResponse, ApiTags, ApiBody } from '@nestjs/swagger';
+import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
+import { LocalAuthGuard } from 'src/guards/local-auth.guard';
 import { CreateUserDto } from '../user/dto/createUserRequest.dto';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
 import { AuthService } from './auth.service';
 import { LoginRequestDto } from './dto/loginRequest.dto';
-import { LocalAuthGuard } from 'src/guards/local-auth.guard';
 
-@ApiTags('Xác thực (Auth)')
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -26,51 +26,39 @@ export class AuthController {
 
   @Post('/register')
   @ApiOperation({
-    summary: 'Đăng ký tài khoản mới',
+    summary: 'Register a new user account',
     description:
-      'Tạo một tài khoản người dùng mới với role USER (bất kể client gửi gì). Mật khẩu sẽ được tự động băm (hash) trước khi lưu.',
+      'Creates a regular USER account. Client-supplied roles are not accepted.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
-    description: 'Đăng ký thành công.',
-  })
-  @ApiResponse({
-    status: HttpStatus.INTERNAL_SERVER_ERROR,
-    description: 'Lỗi hệ thống khi tạo tài khoản.',
+    description: 'Registered successfully.',
   })
   async register(
     @Body() createUserDto: CreateUserDto,
   ): Promise<ResponseData<User>> {
-    try {
-      const newUser = await this.userService.registerAsUser(createUserDto);
-      return new ResponseData<User>(
-        newUser,
-        HttpStatus.CREATED,
-        HttpMessage.CREATED,
-      );
-    } catch (error) {
-      console.error('Lỗi khi tạo user:', error);
-      return new ResponseData<User>(
-        null,
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const newUser = await this.userService.registerAsUser(createUserDto);
+
+    return new ResponseData<User>(
+      newUser,
+      HttpStatus.CREATED,
+      HttpMessage.CREATED,
+    );
   }
 
   @Post('/login')
   @ApiOperation({
-    summary: 'Đăng nhập hệ thống',
-    description: 'Kiểm tra thông tin đăng nhập và trả về JWT access token.',
+    summary: 'Login',
+    description: 'Validates credentials and returns a JWT access token.',
   })
   @ApiBody({ type: LoginRequestDto })
   @ApiResponse({
     status: HttpStatus.OK,
-    description: 'Đăng nhập thành công.',
+    description: 'Logged in successfully.',
   })
   @ApiResponse({
     status: HttpStatus.UNAUTHORIZED,
-    description: 'Sai email hoặc mật khẩu.',
+    description: 'Invalid email or password.',
   })
   @UseGuards(LocalAuthGuard)
   async login(@Request() req): Promise<ResponseData<any>> {

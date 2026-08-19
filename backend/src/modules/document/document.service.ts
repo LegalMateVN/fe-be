@@ -169,7 +169,25 @@ export class DocumentService {
 
     document.title = updateDocumentDto.title;
 
-    return this.documentRepository.save(document);
+    const updatedDocument = await this.documentRepository.save(document);
+
+    try {
+      const metadataResult = await this.aiService.updateDocumentMetadata(
+        updatedDocument.id,
+        updatedDocument.title,
+      );
+
+      this.logger.log(
+        `Updated chunk metadata for document id=${updatedDocument.id} postgres=${metadataResult.postgres_updated} elasticsearch=${metadataResult.elasticsearch_updated}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Document chunk metadata update failed id=${updatedDocument.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+
+    return updatedDocument;
   }
 
   async softDelete(id: number): Promise<Document | null> {
@@ -186,6 +204,23 @@ export class DocumentService {
 
     document.isDeleted = true;
 
-    return this.documentRepository.save(document);
+    const deletedDocument = await this.documentRepository.save(document);
+
+    try {
+      const cleanupResult = await this.aiService.deleteDocumentChunks(
+        deletedDocument.id,
+      );
+
+      this.logger.log(
+        `Deleted chunks for document id=${deletedDocument.id} postgres=${cleanupResult.postgres_deleted} elasticsearch=${cleanupResult.elasticsearch_deleted}`,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Document chunk cleanup failed id=${deletedDocument.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+
+    return deletedDocument;
   }
 }

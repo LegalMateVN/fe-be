@@ -60,6 +60,12 @@ export class ChatSessionService {
     await this.sessionRepository.update(sessionId, { updatedAt: new Date() });
   }
 
+  // Ghim/đổi tên (kể cả AI tự đặt tên) là sửa metadata, không phải hoạt động
+  // chat thật, nên không được đổi updatedAt (tránh làm session cũ nhảy lên
+  // đầu danh sách "Gần đây" chỉ vì bị ghim/đổi tên). @UpdateDateColumn tự
+  // bump updatedAt trên MỌI UPDATE (kể cả Repository.update(), không riêng
+  // save()) trừ khi cột đó được gán tường minh trong payload — nên phải tự
+  // đưa lại đúng giá trị cũ vào patch để "ghi đè" hành vi tự động đó.
   async updateSession(
     sessionId: number,
     userId: number,
@@ -67,10 +73,13 @@ export class ChatSessionService {
   ): Promise<ChatSession> {
     const session = await this.getSessionForUser(sessionId, userId);
 
-    if (updates.title !== undefined) session.title = updates.title;
-    if (updates.isPinned !== undefined) session.isPinned = updates.isPinned;
+    const patch: Partial<ChatSession> = { updatedAt: session.updatedAt };
+    if (updates.title !== undefined) patch.title = updates.title;
+    if (updates.isPinned !== undefined) patch.isPinned = updates.isPinned;
 
-    return this.sessionRepository.save(session);
+    await this.sessionRepository.update(sessionId, patch);
+
+    return this.sessionRepository.findOneByOrFail({ id: sessionId });
   }
 
   async deleteSession(sessionId: number, userId: number): Promise<void> {
@@ -78,5 +87,48 @@ export class ChatSessionService {
 
     await this.chatMessageModel.deleteMany({ sessionId });
     await this.sessionRepository.delete(sessionId);
+  }
+
+  // Kéo-thả sắp xếp lại vị trí trong sidebar: tái dùng chính cột updatedAt
+  // (thay vì thêm cột "vị trí thủ công" riêng) bằng cách gán cho session vừa
+  // kéo một mốc thời gian nằm GIỮA 2 session lân cận mới — nhờ vậy nó tự
+  // "rơi đúng chỗ" khi danh sách vẫn sort theo updatedAt DESC như cũ, và vẫn
+  // tự nhảy lên đầu bình thường nếu sau đó người dùng thật sự chat tiếp
+  // trong session này (touchSession ghi đè bằng thời điểm hiện tại).
+  async reorderSession(
+    sessionId: number,
+    userId: number,
+    prevSessionId: number | null,
+    nextSessionId: number | null,
+  ): Promise<ChatSession> {
+    await this.getSessionForUser(sessionId, userId);
+
+    const [prevSession, nextSession] = await Promise.all([
+      prevSessionId ? this.getSessionForUser(prevSessionId, userId) : null,
+      nextSessionId ? this.getSessionForUser(nextSessionId, userId) : null,
+    ]);
+
+    let newUpdatedAt: Date;
+
+    if (prevSession && nextSession) {
+      newUpdatedAt = new Date(
+        (prevSession.updatedAt.getTime() + nextSession.updatedAt.getTime()) /
+          2,
+      );
+    } else if (nextSession) {
+      // Thả lên đầu danh sách — cho nó mới hơn mọi thứ hiện có.
+      newUpdatedAt = new Date();
+    } else if (prevSession) {
+      // Thả xuống cuối danh sách — cho nó cũ hơn session ngay phía trên.
+      newUpdatedAt = new Date(prevSession.updatedAt.getTime() - 1000);
+    } else {
+      newUpdatedAt = new Date();
+    }
+
+    await this.sessionRepository.update(sessionId, {
+      updatedAt: newUpdatedAt,
+    });
+
+    return this.sessionRepository.findOneByOrFail({ id: sessionId });
   }
 }

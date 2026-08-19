@@ -10,6 +10,7 @@ interface AuthState {
   hasHydrated: boolean;
   login: (token: string, user: AuthUser) => void;
   logout: () => void;
+  updateUser: (user: AuthUser) => void;
   setHasHydrated: (value: boolean) => void;
 }
 
@@ -21,6 +22,7 @@ export const useAuthStore = create<AuthState>()(
       hasHydrated: false,
       login: (token, user) => set({ token, user }),
       logout: () => set({ token: null, user: null }),
+      updateUser: (user) => set({ user }),
       setHasHydrated: (value) => set({ hasHydrated: value }),
     }),
     {

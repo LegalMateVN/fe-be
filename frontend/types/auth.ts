@@ -2,6 +2,11 @@ export interface AuthUser {
   id: number | string;
   name: string;
   email: string;
+  phone?: string;
+  dateOfBirth?: string;
+  isActive?: boolean;
+  created_At?: string;
+  updated_At?: string;
   role: "user" | "admin";
 }
 

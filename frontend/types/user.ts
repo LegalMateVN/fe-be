@@ -7,6 +7,9 @@ export interface User {
   role?: UserRole;
   phone?: string;
   dateOfBirth?: string;
+  isActive?: boolean;
+  created_At?: string;
+  updated_At?: string;
 }
 
 export interface CreateUserPayload {
@@ -22,4 +25,15 @@ export interface UpdateUserPayload {
   phone?: string;
   dateOfBirth?: string;
   isActive?: boolean;
+}
+
+export interface UpdateProfilePayload {
+  name?: string;
+  phone?: string;
+  dateOfBirth?: string;
+}
+
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
 }

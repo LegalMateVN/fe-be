@@ -1,6 +1,12 @@
 services:
   db:
-    image: postgres:15-alpine
+    # pgvector/pgvector:pg15 is postgres:15 + the pgvector extension binaries
+    # pre-installed (not enabled per-DB until `CREATE EXTENSION vector` runs —
+    # see migration 1700000000005-CreateDocumentChunksTable). Same base image
+    # and data directory layout as postgres:15, so it's a safe drop-in swap
+    # for the existing volume.
+    image: pgvector/pgvector:pg15
+    platform: linux/amd64
     container_name: legalai_postgres
     restart: always
     env_file:

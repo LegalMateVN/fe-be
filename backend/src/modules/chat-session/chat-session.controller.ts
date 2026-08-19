@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpStatus,
   Param,
@@ -60,19 +61,34 @@ export class ChatSessionController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Ghim/bỏ ghim một phiên chat' })
+  @ApiOperation({ summary: 'Đổi tên và/hoặc ghim/bỏ ghim một phiên chat' })
   async updateSession(
     @CurrentUser() user: any,
     @Param('id') id: string,
     @Body() dto: UpdateSessionDto,
   ) {
     try {
-      const data = await this.chatSessionService.setPinned(
-        +id,
-        user.id,
-        dto.isPinned,
-      );
+      const data = await this.chatSessionService.updateSession(+id, user.id, {
+        title: dto.title,
+        isPinned: dto.isPinned,
+      });
       return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
+    } catch (error: any) {
+      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
+      return new ResponseData(
+        null,
+        status,
+        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Xoá một phiên chat và toàn bộ tin nhắn của nó' })
+  async deleteSession(@CurrentUser() user: any, @Param('id') id: string) {
+    try {
+      await this.chatSessionService.deleteSession(+id, user.id);
+      return new ResponseData(null, HttpStatus.OK, HttpMessage.OK);
     } catch (error: any) {
       const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
       return new ResponseData(

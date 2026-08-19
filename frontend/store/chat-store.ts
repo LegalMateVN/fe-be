@@ -17,6 +17,8 @@ interface ChatState {
   ) => Promise<void>;
   createNewSession: () => void;
   togglePin: (id: number) => Promise<void>;
+  renameSession: (id: number, title: string) => Promise<void>;
+  deleteSession: (id: number) => Promise<void>;
   sendMessage: (text: string) => Promise<void>;
 }
 
@@ -152,6 +154,63 @@ export const useChatStore = create<ChatState>((set, get) => ({
           chat.id === id ? { ...chat, isPinned: !nextPinned } : chat,
         ),
       }));
+    }
+  },
+
+  renameSession: async (id, title) => {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+
+    const previous = get().chatHistory.find((chat) => chat.id === id);
+    if (!previous || previous.title === trimmed) return;
+
+    set((state) => ({
+      chatHistory: state.chatHistory.map((chat) =>
+        chat.id === id ? { ...chat, title: trimmed } : chat,
+      ),
+    }));
+
+    if (id < 0) return; // phiên nháp — chưa có gì trên BE để đổi tên
+
+    try {
+      await chatService.updateSessionTitle(id, trimmed);
+    } catch (err) {
+      console.error("Lỗi khi đổi tên phiên chat:", err);
+      set((state) => ({
+        chatHistory: state.chatHistory.map((chat) =>
+          chat.id === id ? { ...chat, title: previous.title } : chat,
+        ),
+      }));
+    }
+  },
+
+  deleteSession: async (id) => {
+    const chatHistory = get().chatHistory;
+    const index = chatHistory.findIndex((chat) => chat.id === id);
+    if (index === -1) return;
+
+    const removed = chatHistory[index];
+    const wasActive = get().activeSessionId === id;
+    const nextHistory = chatHistory.filter((chat) => chat.id !== id);
+
+    set({ chatHistory: nextHistory });
+
+    if (wasActive) {
+      const nextId = nextHistory.length > 0 ? nextHistory[0].id : null;
+      await get().selectSession(nextId);
+    }
+
+    if (id < 0) return; // phiên nháp — chưa có gì trên BE để xoá
+
+    try {
+      await chatService.deleteSession(id);
+    } catch (err) {
+      console.error("Lỗi khi xoá phiên chat:", err);
+      set((state) => {
+        const restored = [...state.chatHistory];
+        restored.splice(index, 0, removed);
+        return { chatHistory: restored };
+      });
     }
   },
 

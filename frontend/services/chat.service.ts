@@ -45,3 +45,18 @@ export async function updateSessionPin(
   );
   return response.data.data;
 }
+
+export async function updateSessionTitle(
+  sessionId: number,
+  title: string,
+): Promise<ChatSessionDto> {
+  const response = await apiClient.patch<ApiEnvelope<ChatSessionDto>>(
+    `/chats/sessions/${sessionId}`,
+    { title },
+  );
+  return response.data.data;
+}
+
+export async function deleteSession(sessionId: number): Promise<void> {
+  await apiClient.delete(`/chats/sessions/${sessionId}`);
+}

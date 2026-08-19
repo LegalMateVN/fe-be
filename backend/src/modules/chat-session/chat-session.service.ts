@@ -3,8 +3,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
+import { Model } from 'mongoose';
 import { Repository } from 'typeorm';
+import { ChatMessage } from '../chat-messages/schemas/chat-message.schema';
 import { ChatSession } from './entities/chat-session.entity';
 
 @Injectable()
@@ -12,6 +15,8 @@ export class ChatSessionService {
   constructor(
     @InjectRepository(ChatSession)
     private readonly sessionRepository: Repository<ChatSession>,
+    @InjectModel(ChatMessage.name)
+    private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
 
   async createSession(
@@ -55,13 +60,23 @@ export class ChatSessionService {
     await this.sessionRepository.update(sessionId, { updatedAt: new Date() });
   }
 
-  async setPinned(
+  async updateSession(
     sessionId: number,
     userId: number,
-    isPinned: boolean,
+    updates: { title?: string; isPinned?: boolean },
   ): Promise<ChatSession> {
     const session = await this.getSessionForUser(sessionId, userId);
-    session.isPinned = isPinned;
+
+    if (updates.title !== undefined) session.title = updates.title;
+    if (updates.isPinned !== undefined) session.isPinned = updates.isPinned;
+
     return this.sessionRepository.save(session);
+  }
+
+  async deleteSession(sessionId: number, userId: number): Promise<void> {
+    await this.getSessionForUser(sessionId, userId);
+
+    await this.chatMessageModel.deleteMany({ sessionId });
+    await this.sessionRepository.delete(sessionId);
   }
 }

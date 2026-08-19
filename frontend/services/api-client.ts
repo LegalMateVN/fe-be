@@ -25,8 +25,12 @@ apiClient.interceptors.response.use(
   (error) => {
     if (typeof window !== "undefined" && error.response?.status === 401) {
       useAuthStore.getState().logout();
-      if (window.location.pathname !== "/login") {
-        window.location.href = "/login";
+      const loginPath = window.location.pathname.startsWith("/admin")
+        ? "/admin/login"
+        : "/login";
+
+      if (window.location.pathname !== loginPath) {
+        window.location.href = loginPath;
       }
     }
     return Promise.reject(error);

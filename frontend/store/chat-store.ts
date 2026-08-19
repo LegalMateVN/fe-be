@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import * as chatService from "@/services/chat.service";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { getMockAssistantReply } from "@/lib/mock-chat";
 import type { ChatHistoryItem, ChatMessageDto, Message } from "@/types/chat";
 
@@ -217,11 +218,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
         timestamp: now(),
       };
       set((state) => ({ messages: [...state.messages, botMessage] }));
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Lỗi khi gửi tin nhắn:", err);
       set({
         error:
-          err.response?.data?.message ||
+          getApiErrorMessage(err) ||
           "Lỗi mạng: Không thể gửi tin nhắn đến máy chủ.",
       });
     } finally {

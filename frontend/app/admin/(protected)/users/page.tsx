@@ -34,8 +34,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getApiErrorMessage } from "@/lib/api-error";
 import * as userService from "@/services/user.service";
-import type { User } from "@/types/user";
+import type { CreateUserPayload, UpdateUserPayload, User } from "@/types/user";
 
 interface FormState {
   email: string;
@@ -77,15 +78,17 @@ export default function UsersManagementPage() {
       const data = await userService.getUsers();
       setUsers(data);
       setError(null);
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Cannot load users");
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || "Cannot load users");
     } finally {
       setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchUsers();
+    queueMicrotask(() => {
+      void fetchUsers();
+    });
   }, []);
 
   const handleOpenAdd = () => {
@@ -118,33 +121,29 @@ export default function UsersManagementPage() {
     setFormError(null);
 
     try {
-      const isEditMode = !!editingUser;
-      const payload: any = isEditMode
-        ? {
-            name: formData.name,
-            phone: formData.phone,
-            dateOfBirth: formData.dateOfBirth,
-          }
-        : { ...formData };
+      const dateOfBirth = formData.dateOfBirth
+        ? new Date(formData.dateOfBirth).toISOString()
+        : formData.dateOfBirth;
 
-      if (payload.dateOfBirth) {
-        payload.dateOfBirth = new Date(payload.dateOfBirth).toISOString();
-      }
-
-      if (isEditMode) {
+      if (editingUser) {
+        const payload: UpdateUserPayload = {
+          name: formData.name,
+          phone: formData.phone,
+          dateOfBirth,
+        };
         await userService.updateUser(editingUser.id, payload);
       } else {
+        const payload: CreateUserPayload = {
+          ...formData,
+          dateOfBirth,
+        };
         await userService.createUser(payload);
       }
 
       setIsModalOpen(false);
       await fetchUsers();
-    } catch (err: any) {
-      const errorData = err.response?.data;
-      const message = Array.isArray(errorData?.message)
-        ? errorData.message.join(", ")
-        : errorData?.message || "Action failed";
-      setFormError(message);
+    } catch (err: unknown) {
+      setFormError(getApiErrorMessage(err) || "Action failed");
     } finally {
       setIsSubmitting(false);
     }
@@ -159,8 +158,8 @@ export default function UsersManagementPage() {
       await userService.deleteUser(deletingUser.id);
       setDeletingUser(null);
       await fetchUsers();
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Delete failed");
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || "Delete failed");
     } finally {
       setIsDeleting(false);
     }

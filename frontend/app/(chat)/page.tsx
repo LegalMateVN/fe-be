@@ -87,7 +87,9 @@ export default function ChatInterface() {
 
   const [inputValue, setInputValue] = useState<string>("");
   const [showScrollButton, setShowScrollButton] = useState<boolean>(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(
+    () => typeof window === "undefined" || window.innerWidth >= 768,
+  );
   const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
 
   const userMenuRef = useRef<HTMLDivElement>(null);
@@ -112,12 +114,6 @@ export default function ChatInterface() {
     e.stopPropagation();
     togglePinStore(id);
   };
-
-  useEffect(() => {
-    if (window.innerWidth < 768) {
-      setIsSidebarOpen(false);
-    }
-  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
@@ -327,7 +323,7 @@ export default function ChatInterface() {
                 {user?.role === "admin" && (
                   <Button
                     variant="ghost"
-                    onClick={() => router.push("/users")}
+                    onClick={() => router.push("/admin/users")}
                     className="w-full justify-start gap-3 text-foreground"
                   >
                     <Settings className="w-4 h-4" />

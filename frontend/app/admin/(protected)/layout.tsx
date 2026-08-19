@@ -42,7 +42,7 @@ export default function AdminLayout({
   useEffect(() => {
     if (!hasHydrated) return;
     if (!user) {
-      router.push("/login");
+      router.push("/admin/login");
       return;
     }
     if (user.role !== "admin") {
@@ -56,7 +56,7 @@ export default function AdminLayout({
 
   const handleLogout = () => {
     logout();
-    router.push("/login");
+    router.push("/admin/login");
   };
 
   return (
@@ -81,8 +81,8 @@ export default function AdminLayout({
               <SidebarMenu>
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    isActive={pathname === "/users"}
-                    render={<Link href="/users" />}
+                    isActive={pathname === "/admin/users"}
+                    render={<Link href="/admin/users" />}
                     className="h-10 text-[15px] [&_svg]:size-4.5"
                   >
                     <UsersIcon />
@@ -91,8 +91,8 @@ export default function AdminLayout({
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    isActive={pathname === "/documents"}
-                    render={<Link href="/documents" />}
+                    isActive={pathname === "/admin/documents"}
+                    render={<Link href="/admin/documents" />}
                     className="h-10 text-[15px] [&_svg]:size-4.5"
                   >
                     <FileText />

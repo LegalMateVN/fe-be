@@ -76,6 +76,9 @@ export default function UsersManagementPage() {
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
 
+  // Hệ thống chỉ dự định có 1 admin duy nhất — tab này chỉ để quản lý user thường.
+  const regularUsers = users.filter((user) => user.role !== "admin");
+
   const fetchUsers = async () => {
     setIsLoading(true);
     try {
@@ -129,6 +132,9 @@ export default function UsersManagementPage() {
       const isEditMode = !!editingUser;
       const submitData: any = { ...formData };
       if (isEditMode && !submitData.password) delete submitData.password;
+      // BE không hỗ trợ đổi email qua PATCH /users/:id (email là định danh
+      // đăng nhập, cố định sau khi tạo) — gửi lên sẽ bị forbidNonWhitelisted chặn.
+      if (isEditMode) delete submitData.email;
       if (submitData.dateOfBirth) {
         submitData.dateOfBirth = new Date(
           submitData.dateOfBirth,
@@ -206,11 +212,19 @@ export default function UsersManagementPage() {
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">
+                  Email{" "}
+                  {editingUser && (
+                    <span className="text-xs text-muted-foreground font-normal">
+                      (không thể thay đổi)
+                    </span>
+                  )}
+                </Label>
                 <Input
                   id="email"
                   type="email"
                   required
+                  disabled={!!editingUser}
                   value={formData.email}
                   onChange={(e) =>
                     setFormData({ ...formData, email: e.target.value })
@@ -350,7 +364,7 @@ export default function UsersManagementPage() {
                   Đang tải dữ liệu...
                 </TableCell>
               </TableRow>
-            ) : users.length === 0 ? (
+            ) : regularUsers.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={6}
@@ -360,7 +374,7 @@ export default function UsersManagementPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              users.map((user) => (
+              regularUsers.map((user) => (
                 <TableRow key={user.id}>
                   <TableCell className="text-muted-foreground">
                     #{user.id}

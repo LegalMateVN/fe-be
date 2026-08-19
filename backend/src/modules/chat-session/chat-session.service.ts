@@ -54,4 +54,14 @@ export class ChatSessionService {
   async touchSession(sessionId: number): Promise<void> {
     await this.sessionRepository.update(sessionId, { updatedAt: new Date() });
   }
+
+  async setPinned(
+    sessionId: number,
+    userId: number,
+    isPinned: boolean,
+  ): Promise<ChatSession> {
+    const session = await this.getSessionForUser(sessionId, userId);
+    session.isPinned = isPinned;
+    return this.sessionRepository.save(session);
+  }
 }

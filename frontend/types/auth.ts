@@ -10,6 +10,14 @@ export interface LoginPayload {
   password: string;
 }
 
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  dateOfBirth: string;
+}
+
 export interface LoginResult {
   access_token: string;
   user: AuthUser;

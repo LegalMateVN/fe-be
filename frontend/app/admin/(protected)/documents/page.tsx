@@ -45,6 +45,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { getApiErrorMessage } from "@/lib/api-error";
 import * as documentService from "@/services/document.service";
 import type { DocumentIngestionStatus, LegalDocument } from "@/types/document";
 
@@ -127,9 +128,9 @@ export default function DocumentsManagementPage() {
       const data = await documentService.getDocuments(searchTerm);
       setDocuments(data);
       setError(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err.response?.data?.message || "Không thể tải danh sách tài liệu",
+        getApiErrorMessage(err) || "Không thể tải danh sách tài liệu",
       );
     } finally {
       setIsLoading(false);
@@ -137,7 +138,9 @@ export default function DocumentsManagementPage() {
   };
 
   useEffect(() => {
-    fetchDocuments();
+    queueMicrotask(() => {
+      void fetchDocuments();
+    });
   }, []);
 
   useEffect(() => {
@@ -291,16 +294,12 @@ export default function DocumentsManagementPage() {
         }, 2500);
       }
       fetchDocuments(search.trim() || undefined);
-    } catch (err: any) {
+    } catch (err: unknown) {
       clearProcessingTimer();
       setIsUploadMinimized(false);
       setUploadProgress(null);
       setIsModalOpen(true);
-      const errorData = err.response?.data;
-      const message = Array.isArray(errorData?.message)
-        ? errorData.message.join(", ")
-        : errorData?.message || "Thao tác thất bại";
-      setFormError(message);
+      setFormError(getApiErrorMessage(err) || "Thao tác thất bại");
     } finally {
       setIsSubmitting(false);
     }
@@ -311,8 +310,8 @@ export default function DocumentsManagementPage() {
     try {
       const { url } = await documentService.getViewUrl(doc.id);
       window.open(url, "_blank", "noopener,noreferrer");
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Không thể mở tài liệu");
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || "Không thể mở tài liệu");
     } finally {
       setViewingId(null);
     }
@@ -325,8 +324,8 @@ export default function DocumentsManagementPage() {
       await documentService.deleteDocument(deletingDocument.id);
       setDeletingDocument(null);
       fetchDocuments(search.trim() || undefined);
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Xóa thất bại");
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || "Xóa thất bại");
     } finally {
       setIsDeleting(false);
     }

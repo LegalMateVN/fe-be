@@ -23,6 +23,8 @@ import {
   LogOut,
 } from "lucide-react";
 
+import ReactMarkdown from "react-markdown";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,6 +33,41 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatStore } from "@/store/chat-store";
+
+const markdownComponents = {
+  p: ({ children }: { children?: React.ReactNode }) => (
+    <p className="leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left text-foreground mb-2 last:mb-0">
+      {children}
+    </p>
+  ),
+  ul: ({ children }: { children?: React.ReactNode }) => (
+    <ul className="list-disc pl-5 space-y-1 sm:text-base text-sm text-foreground mb-2 last:mb-0">
+      {children}
+    </ul>
+  ),
+  ol: ({ children }: { children?: React.ReactNode }) => (
+    <ol className="list-decimal pl-5 space-y-1 sm:text-base text-sm text-foreground mb-2 last:mb-0">
+      {children}
+    </ol>
+  ),
+  li: ({ children }: { children?: React.ReactNode }) => (
+    <li className="leading-relaxed break-words [word-break:break-word]">{children}</li>
+  ),
+  strong: ({ children }: { children?: React.ReactNode }) => (
+    <strong className="font-semibold">{children}</strong>
+  ),
+  em: ({ children }: { children?: React.ReactNode }) => <em className="italic">{children}</em>,
+  a: ({ children, href }: { children?: React.ReactNode; href?: string }) => (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-primary underline underline-offset-2"
+    >
+      {children}
+    </a>
+  ),
+};
 
 export default function ChatInterface() {
   const messages = useChatStore((state) => state.messages);
@@ -387,11 +424,12 @@ export default function ChatInterface() {
                 </div>
               ) : (
                 // Trả lời AI hiển thị dạng văn bản thường, không bong bóng/avatar
-                // (theo phong cách các AI chat hiện đại như Claude).
+                // (theo phong cách các AI chat hiện đại như Claude). Render
+                // markdown vì AI trả lời kèm bullet point (*), in đậm, v.v.
                 <div key={msg.id} className="pr-2 sm:pr-8">
-                  <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left text-foreground">
+                  <ReactMarkdown components={markdownComponents}>
                     {msg.content}
-                  </p>
+                  </ReactMarkdown>
                 </div>
               ),
             )}

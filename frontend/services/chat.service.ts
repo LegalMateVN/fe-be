@@ -34,3 +34,14 @@ export async function sendMessage(
   );
   return response.data.data;
 }
+
+export async function updateSessionPin(
+  sessionId: number,
+  isPinned: boolean,
+): Promise<ChatSessionDto> {
+  const response = await apiClient.patch<ApiEnvelope<ChatSessionDto>>(
+    `/chats/sessions/${sessionId}`,
+    { isPinned },
+  );
+  return response.data.data;
+}

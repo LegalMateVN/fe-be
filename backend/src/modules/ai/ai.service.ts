@@ -32,6 +32,16 @@ export interface UpdateDocumentMetadataResult {
   postgres_updated: number;
   elasticsearch_updated: number;
 }
+export interface AskChatTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface AskResult {
+  answer: string;
+  citations: Record<string, any>[];
+  status: string;
+}
 
 @Injectable()
 export class AiService {
@@ -80,6 +90,19 @@ export class AiService {
         `${baseUrl}/ingestions/documents/${documentId}/metadata`,
         { title },
       ),
+    );
+
+    return response.data;
+  }
+
+  async ask(question: string, history: AskChatTurn[]): Promise<AskResult> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.post<AskResult>(`${baseUrl}/ask`, {
+        question,
+        history,
+      }),
     );
 
     return response.data;

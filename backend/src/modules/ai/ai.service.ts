@@ -20,6 +20,18 @@ export interface IngestDocumentResult {
   title?: string | null;
 }
 
+export interface DeleteDocumentChunksResult {
+  document_id: number;
+  postgres_deleted: number;
+  elasticsearch_deleted: number;
+}
+
+export interface UpdateDocumentMetadataResult {
+  document_id: number;
+  title: string;
+  postgres_updated: number;
+  elasticsearch_updated: number;
+}
 export interface AskChatTurn {
   role: 'user' | 'assistant';
   content: string;
@@ -47,6 +59,36 @@ export class AiService {
       this.httpService.post<IngestDocumentResult>(
         `${baseUrl}/ingestions/documents`,
         payload,
+      ),
+    );
+
+    return response.data;
+  }
+
+  async deleteDocumentChunks(
+    documentId: number,
+  ): Promise<DeleteDocumentChunksResult> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.delete<DeleteDocumentChunksResult>(
+        `${baseUrl}/ingestions/documents/${documentId}/chunks`,
+      ),
+    );
+
+    return response.data;
+  }
+
+  async updateDocumentMetadata(
+    documentId: number,
+    title: string,
+  ): Promise<UpdateDocumentMetadataResult> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.patch<UpdateDocumentMetadataResult>(
+        `${baseUrl}/ingestions/documents/${documentId}/metadata`,
+        { title },
       ),
     );
 

@@ -3,9 +3,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
-  Download,
   Edit,
+  Eye,
   Loader2,
+  Maximize2,
+  Minimize2,
   Plus,
   Search,
   Trash2,
@@ -63,6 +65,18 @@ const STATUS_VARIANT: Record<
   failed: "destructive",
 };
 
+type UploadProgressPhase = "uploading" | "processing" | "completed";
+
+interface UploadProgressState {
+  phase: UploadProgressPhase;
+  percent: number;
+  label: string;
+}
+
+const UPLOAD_PHASE_MAX_PERCENT = 60;
+const PROCESSING_PHASE_START_PERCENT = 65;
+const PROCESSING_PHASE_MAX_PERCENT = 95;
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -90,8 +104,17 @@ export default function DocumentsManagementPage() {
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const processingTimerRef = useRef<ReturnType<typeof setInterval> | null>(
+    null,
+  );
+  const completionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] =
+    useState<UploadProgressState | null>(null);
+  const [isUploadMinimized, setIsUploadMinimized] = useState(false);
 
   const [deletingDocument, setDeletingDocument] =
     useState<LegalDocument | null>(null);
@@ -117,6 +140,56 @@ export default function DocumentsManagementPage() {
     fetchDocuments();
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (processingTimerRef.current) {
+        clearInterval(processingTimerRef.current);
+      }
+      if (completionTimerRef.current) {
+        clearTimeout(completionTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearProcessingTimer = () => {
+    if (processingTimerRef.current) {
+      clearInterval(processingTimerRef.current);
+      processingTimerRef.current = null;
+    }
+  };
+
+  const clearCompletionTimer = () => {
+    if (completionTimerRef.current) {
+      clearTimeout(completionTimerRef.current);
+      completionTimerRef.current = null;
+    }
+  };
+
+  const startProcessingProgress = () => {
+    clearProcessingTimer();
+    setUploadProgress({
+      phase: "processing",
+      percent: PROCESSING_PHASE_START_PERCENT,
+      label: "AI đang đọc tài liệu, chunking và tạo embedding...",
+    });
+
+    processingTimerRef.current = setInterval(() => {
+      setUploadProgress((current) => {
+        if (!current || current.phase !== "processing") {
+          return current;
+        }
+
+        return {
+          ...current,
+          percent: Math.min(
+            PROCESSING_PHASE_MAX_PERCENT,
+            current.percent + 1,
+          ),
+        };
+      });
+    }, 1800);
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     fetchDocuments(search.trim() || undefined);
@@ -127,6 +200,10 @@ export default function DocumentsManagementPage() {
     setTitle("");
     setFile(null);
     setFormError(null);
+    setUploadProgress(null);
+    setIsUploadMinimized(false);
+    clearProcessingTimer();
+    clearCompletionTimer();
     if (fileInputRef.current) fileInputRef.current.value = "";
     setIsModalOpen(true);
   };
@@ -136,6 +213,10 @@ export default function DocumentsManagementPage() {
     setTitle(doc.title);
     setFile(null);
     setFormError(null);
+    setUploadProgress(null);
+    setIsUploadMinimized(false);
+    clearProcessingTimer();
+    clearCompletionTimer();
     setIsModalOpen(true);
   };
 
@@ -143,6 +224,10 @@ export default function DocumentsManagementPage() {
     e.preventDefault();
     setIsSubmitting(true);
     setFormError(null);
+    setUploadProgress(null);
+    setIsUploadMinimized(false);
+    clearProcessingTimer();
+    clearCompletionTimer();
 
     try {
       if (editingDocument) {
@@ -155,12 +240,62 @@ export default function DocumentsManagementPage() {
           setIsSubmitting(false);
           return;
         }
-        await documentService.uploadDocument({ title, file });
+        setUploadProgress({
+          phase: "uploading",
+          percent: 0,
+          label: "Đang tải tệp lên máy chủ...",
+        });
+
+        await documentService.uploadDocument(
+          { title, file },
+          {
+            onUploadProgress: ({ percent }) => {
+              if (percent === null) return;
+
+              const uploadPercent = Math.min(
+                UPLOAD_PHASE_MAX_PERCENT,
+                Math.round((percent / 100) * UPLOAD_PHASE_MAX_PERCENT),
+              );
+
+              setUploadProgress({
+                phase: "uploading",
+                percent: uploadPercent,
+                label: "Đang tải tệp lên máy chủ...",
+              });
+
+              if (percent >= 100) {
+                startProcessingProgress();
+              }
+            },
+          },
+        );
       }
 
+      clearProcessingTimer();
+      setUploadProgress({
+        phase: "completed",
+        percent: 100,
+        label: editingDocument
+          ? "Cập nhật hoàn tất."
+          : "Tải lên và xử lý tài liệu hoàn tất.",
+      });
       setIsModalOpen(false);
+      if (editingDocument) {
+        setUploadProgress(null);
+      } else {
+        setIsUploadMinimized(true);
+        completionTimerRef.current = setTimeout(() => {
+          setIsUploadMinimized(false);
+          setUploadProgress(null);
+          completionTimerRef.current = null;
+        }, 2500);
+      }
       fetchDocuments(search.trim() || undefined);
     } catch (err: any) {
+      clearProcessingTimer();
+      setIsUploadMinimized(false);
+      setUploadProgress(null);
+      setIsModalOpen(true);
       const errorData = err.response?.data;
       const message = Array.isArray(errorData?.message)
         ? errorData.message.join(", ")
@@ -197,6 +332,32 @@ export default function DocumentsManagementPage() {
     }
   };
 
+  const handleDialogOpenChange = (open: boolean) => {
+    if (isSubmitting) return;
+
+    setIsModalOpen(open);
+
+    if (!open) {
+      clearProcessingTimer();
+      clearCompletionTimer();
+      setUploadProgress(null);
+      setIsUploadMinimized(false);
+      setFormError(null);
+    }
+  };
+
+  const handleMinimizeUpload = () => {
+    if (!isSubmitting || !uploadProgress) return;
+
+    setIsUploadMinimized(true);
+    setIsModalOpen(false);
+  };
+
+  const handleRestoreUpload = () => {
+    setIsUploadMinimized(false);
+    setIsModalOpen(true);
+  };
+
   return (
     <div className="max-w-5xl mx-auto">
       <div className="flex items-center justify-between mb-6">
@@ -206,11 +367,28 @@ export default function DocumentsManagementPage() {
             Tải lên, xem, sửa tên, xóa tài liệu luật (PDF, DOCX, TXT)
           </p>
         </div>
-        <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-          <DialogTrigger render={<Button onClick={handleOpenUpload} />}>
+        <Dialog open={isModalOpen} onOpenChange={handleDialogOpenChange}>
+          <DialogTrigger
+            render={
+              <Button onClick={handleOpenUpload} disabled={isSubmitting} />
+            }
+          >
             <Plus className="w-4 h-4 mr-2" /> Tải lên
           </DialogTrigger>
           <DialogContent>
+            {isSubmitting && uploadProgress && !editingDocument && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="absolute top-2 right-10"
+                onClick={handleMinimizeUpload}
+                title="Thu nhỏ"
+                aria-label="Thu nhỏ tiến trình tải lên"
+              >
+                <Minimize2 className="w-4 h-4" />
+              </Button>
+            )}
             <DialogHeader>
               <DialogTitle>
                 {editingDocument ? "Sửa tên tài liệu" : "Tải lên tài liệu mới"}
@@ -234,6 +412,39 @@ export default function DocumentsManagementPage() {
                 </div>
               )}
 
+              {uploadProgress && (
+                <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
+                  <div className="flex items-center justify-between gap-3 text-sm">
+                    <span className="font-medium text-foreground">
+                      {uploadProgress.label}
+                    </span>
+                    <span className="shrink-0 tabular-nums text-muted-foreground">
+                      {uploadProgress.percent}%
+                    </span>
+                  </div>
+                  <div
+                    className="h-2 overflow-hidden rounded-full bg-muted"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={uploadProgress.percent}
+                    aria-label={uploadProgress.label}
+                  >
+                    <div
+                      className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
+                      style={{ width: `${uploadProgress.percent}%` }}
+                    />
+                  </div>
+                  {uploadProgress.phase === "processing" && (
+                    <p className="text-xs text-muted-foreground">
+                      File đã được gửi lên server. Bước này phụ thuộc độ dài tài
+                      liệu, OCR, chunking và embedding nên có thể mất thêm một
+                      lúc.
+                    </p>
+                  )}
+                </div>
+              )}
+
               <div className="space-y-2">
                 <Label htmlFor="title">Tên hiển thị</Label>
                 <Input
@@ -241,6 +452,7 @@ export default function DocumentsManagementPage() {
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  disabled={isSubmitting}
                   placeholder="Ví dụ: Bộ luật Dân sự 2015"
                 />
               </div>
@@ -255,6 +467,7 @@ export default function DocumentsManagementPage() {
                     required
                     accept=".pdf,.doc,.docx,.txt"
                     onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                    disabled={isSubmitting}
                   />
                 </div>
               )}
@@ -265,6 +478,7 @@ export default function DocumentsManagementPage() {
                 type="button"
                 variant="outline"
                 onClick={() => setIsModalOpen(false)}
+                disabled={isSubmitting}
               >
                 Hủy
               </Button>
@@ -284,6 +498,51 @@ export default function DocumentsManagementPage() {
           </DialogContent>
         </Dialog>
       </div>
+
+      {isUploadMinimized && uploadProgress && (
+        <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-lg border bg-background p-4 shadow-lg">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-sm font-medium text-foreground">
+                Tiến trình tải lên
+              </p>
+              <p className="mt-1 truncate text-xs text-muted-foreground">
+                {uploadProgress.label}
+              </p>
+            </div>
+            {isSubmitting && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={handleRestoreUpload}
+                title="Phóng to"
+                aria-label="Phóng to tiến trình tải lên"
+              >
+                <Maximize2 className="w-4 h-4" />
+              </Button>
+            )}
+          </div>
+          <div className="mt-3 flex items-center gap-3">
+            <div
+              className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={uploadProgress.percent}
+              aria-label={uploadProgress.label}
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
+                style={{ width: `${uploadProgress.percent}%` }}
+              />
+            </div>
+            <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">
+              {uploadProgress.percent}%
+            </span>
+          </div>
+        </div>
+      )}
 
       <form onSubmit={handleSearchSubmit} className="mb-4 relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -352,11 +611,13 @@ export default function DocumentsManagementPage() {
                       className="text-muted-foreground hover:bg-muted"
                       onClick={() => handleView(doc)}
                       disabled={viewingId === doc.id}
+                      title="Xem tài liệu"
+                      aria-label="Xem tài liệu"
                     >
                       {viewingId === doc.id ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        <Download className="w-4 h-4" />
+                        <Eye className="w-4 h-4" />
                       )}
                     </Button>
                     <Button

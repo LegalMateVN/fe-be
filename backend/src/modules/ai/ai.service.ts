@@ -2,6 +2,7 @@ import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
+import { Readable } from 'stream';
 
 export interface IngestDocumentPayload {
   documentId: number;
@@ -123,5 +124,39 @@ export class AiService {
     );
 
     return response.data.title;
+  }
+
+  async askStream(
+    question: string,
+    history: AskChatTurn[],
+  ): Promise<Readable> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.post(
+        `${baseUrl}/ask/stream`,
+        { question, history },
+        { responseType: 'stream' },
+      ),
+    );
+
+    return response.data;
+  }
+
+  async generateTitleStream(
+    question: string,
+    answer: string,
+  ): Promise<Readable> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.post(
+        `${baseUrl}/titles/stream`,
+        { question, answer },
+        { responseType: 'stream' },
+      ),
+    );
+
+    return response.data;
   }
 }

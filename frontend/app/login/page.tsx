@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
+import { AlertCircle, Loader2, Lock, Mail, Scale } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Scale, Loader2, AlertCircle, Lock, Mail } from "lucide-react";
+import React, { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { getApiErrorMessage } from "@/lib/api-error";
 import { login as loginRequest } from "@/services/auth.service";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -27,8 +29,8 @@ export default function LoginPage() {
       const { access_token, user } = await loginRequest({ email, password });
       login(access_token, user);
       router.push("/");
-    } catch (err: any) {
-      const serverErrorMessage = err.response?.data?.message;
+    } catch (err: unknown) {
+      const serverErrorMessage = getApiErrorMessage(err);
       setError(
         serverErrorMessage ||
           "Không thể kết nối đến máy chủ. Vui lòng thử lại sau.",
@@ -119,6 +121,16 @@ export default function LoginPage() {
               )}
             </Button>
           </form>
+
+          <p className="mt-6 text-center text-sm text-muted-foreground">
+            Chưa có tài khoản?{" "}
+            <Link
+              href="/register"
+              className="font-medium text-primary hover:underline"
+            >
+              Đăng ký
+            </Link>
+          </p>
         </div>
       </div>
     </div>

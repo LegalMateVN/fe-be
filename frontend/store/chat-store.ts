@@ -202,8 +202,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
       const messageDto = await chatService.sendMessage(sessionId, trimmed);
 
-      // Chưa nối AI Service thật (/ask) — BE chỉ echo lại message role="user"
-      // vừa gửi, nên luôn rơi vào nhánh mock cho tới khi tích hợp AI.
+      // BE gọi AI Service thật và trả về message role="assistant". Chỉ rơi
+      // về mock khi BE trả null/thiếu content (lỗi bất thường, không phải
+      // luồng chính).
       const assistantContent =
         messageDto?.role === "assistant" && messageDto?.content
           ? messageDto.content

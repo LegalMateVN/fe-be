@@ -5,15 +5,18 @@ import {
   HttpStatus,
   Param,
   Post,
+  Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { ChatMessagesService } from './chat-messages.service';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { CurrentUser } from 'src/decorators/current-user.decorator';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
+import { formatSseEvent } from 'src/global/sse';
 
 @ApiTags('Quản lý Chat Messages')
 @UseGuards(JwtAuthGuard)
@@ -65,6 +68,40 @@ export class ChatMessagesController {
         status,
         error.message || HttpMessage.INTERNAL_SERVER_ERROR,
       );
+    }
+  }
+
+  @Post('stream')
+  @ApiOperation({
+    summary:
+      'Gửi tin nhắn, nhận câu trả lời AI (và tên phiên chat nếu là tin đầu tiên) dạng SSE',
+  })
+  async addMessageStream(
+    @Param('sessionId') sessionId: string,
+    @CurrentUser() user: any,
+    @Body() dto: CreateMessageDto,
+    @Res() res: Response,
+  ): Promise<void> {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Connection', 'keep-alive');
+
+    try {
+      await this.chatMessagesService.addMessageStream(
+        +sessionId,
+        user.id,
+        dto,
+        res,
+      );
+    } catch (error: any) {
+      res.write(
+        formatSseEvent({
+          type: 'error',
+          message: error.message || HttpMessage.INTERNAL_SERVER_ERROR,
+        }),
+      );
+    } finally {
+      res.end();
     }
   }
 }

@@ -1,8 +1,19 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
-import type { CreateUserPayload, UpdateUserPayload, User } from "@/types/user";
+import type {
+  ChangePasswordPayload,
+  CreateUserPayload,
+  UpdateProfilePayload,
+  UpdateUserPayload,
+  User,
+} from "@/types/user";
 
 export async function getUsers(): Promise<User[]> {
   const response = await apiClient.get<ApiEnvelope<User[]>>("/users");
+  return response.data.data;
+}
+
+export async function getCurrentUser(): Promise<User> {
+  const response = await apiClient.get<ApiEnvelope<User>>("/users/me");
   return response.data.data;
 }
 
@@ -20,6 +31,22 @@ export async function updateUser(
     payload,
   );
   return response.data.data;
+}
+
+export async function updateCurrentUser(
+  payload: UpdateProfilePayload,
+): Promise<User> {
+  const response = await apiClient.patch<ApiEnvelope<User>>(
+    "/users/me",
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function changePassword(
+  payload: ChangePasswordPayload,
+): Promise<void> {
+  await apiClient.patch("/users/me/password", payload);
 }
 
 export async function deleteUser(id: number | string): Promise<void> {

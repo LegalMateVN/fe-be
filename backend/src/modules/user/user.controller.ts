@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Delete,
@@ -19,11 +20,14 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Roles } from 'src/decorators/roles.decorator';
+import { CurrentUser } from 'src/decorators/current-user.decorator';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage, Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
+import { ChangePasswordDto } from './dto/changePassword.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
+import { UpdateProfileDto } from './dto/updateProfile.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
@@ -31,12 +35,12 @@ import { UserService } from './user.service';
 @ApiTags('Users')
 @Controller('users')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.ADMIN)
 @ApiBearerAuth()
 export class UserController {
   constructor(private readonly userService: UserService) {}
 
   @Post()
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: 'Create a regular user account',
     description:
@@ -60,6 +64,7 @@ export class UserController {
   }
 
   @Get()
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: 'Get all users',
     description: 'Admin-only endpoint for the user management dashboard.',
@@ -74,7 +79,32 @@ export class UserController {
     return new ResponseData<User[]>(users, HttpStatus.OK, HttpMessage.OK);
   }
 
+  @Get('me')
+  @ApiOperation({
+    summary: 'Get current user profile',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Current user profile loaded successfully.',
+  })
+  async getMe(@CurrentUser() currentUser: User): Promise<ResponseData<User>> {
+    const user = await this.userService.findOne(currentUser.id);
+
+    if (!user) {
+      throw new NotFoundException(
+        new ResponseData<User>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<User>(user, HttpStatus.OK, HttpMessage.OK);
+  }
+
   @Get(':id')
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: 'Get user details by ID',
   })
@@ -109,7 +139,83 @@ export class UserController {
     return new ResponseData<User>(user, HttpStatus.OK, HttpMessage.OK);
   }
 
+  @Patch('me')
+  @ApiOperation({
+    summary: 'Update current user profile',
+    description: 'Updates safe profile fields for the authenticated user.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Profile updated successfully.',
+  })
+  async updateMe(
+    @CurrentUser() currentUser: User,
+    @Body() updateProfileDto: UpdateProfileDto,
+  ): Promise<ResponseData<User>> {
+    const updatedUser = await this.userService.updateProfile(
+      currentUser.id,
+      updateProfileDto,
+    );
+
+    if (!updatedUser) {
+      throw new NotFoundException(
+        new ResponseData<User>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Patch('me/password')
+  @ApiOperation({
+    summary: 'Change current user password',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Password changed successfully.',
+  })
+  async changePassword(
+    @CurrentUser() currentUser: User,
+    @Body() changePasswordDto: ChangePasswordDto,
+  ): Promise<ResponseData<null>> {
+    const result = await this.userService.changePassword(
+      currentUser.id,
+      changePasswordDto,
+    );
+
+    if (result.type === 'NOT_FOUND') {
+      throw new NotFoundException(
+        new ResponseData<null>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    if (result.type === 'INVALID_CURRENT_PASSWORD') {
+      throw new BadRequestException(
+        new ResponseData<null>(
+          null,
+          HttpStatus.BAD_REQUEST,
+          'Mật khẩu hiện tại không đúng',
+        ),
+      );
+    }
+
+    return new ResponseData<null>(
+      null,
+      HttpStatus.OK,
+      'Đổi mật khẩu thành công',
+    );
+  }
+
   @Patch(':id')
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: 'Update safe user profile fields',
     description:
@@ -148,6 +254,7 @@ export class UserController {
   }
 
   @Delete(':id')
+  @Roles(Role.ADMIN)
   @ApiOperation({
     summary: 'Delete a user',
   })

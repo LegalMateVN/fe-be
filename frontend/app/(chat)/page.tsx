@@ -19,6 +19,8 @@ import {
   X,
   Mic,
   Pin,
+  Edit,
+  Trash2,
   AlertCircle,
   LogOut,
 } from "lucide-react";
@@ -29,10 +31,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatStore } from "@/store/chat-store";
+import type { ChatHistoryItem } from "@/types/chat";
 
 const markdownComponents = {
   p: ({ children }: { children?: React.ReactNode }) => (
@@ -69,6 +82,120 @@ const markdownComponents = {
   ),
 };
 
+interface ChatListItemProps {
+  chat: ChatHistoryItem;
+  isActive: boolean;
+  isPinned: boolean;
+  onSelect: () => void;
+  onTogglePin: (e: React.MouseEvent) => void;
+  onRename: (title: string) => void;
+  onRequestDelete: () => void;
+}
+
+function ChatListItem({
+  chat,
+  isActive,
+  isPinned,
+  onSelect,
+  onTogglePin,
+  onRename,
+  onRequestDelete,
+}: ChatListItemProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(chat.title);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [isEditing]);
+
+  const startEditing = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditValue(chat.title);
+    setIsEditing(true);
+  };
+
+  const commitEdit = () => {
+    setIsEditing(false);
+    onRename(editValue);
+  };
+
+  const cancelEdit = () => {
+    setIsEditing(false);
+    setEditValue(chat.title);
+  };
+
+  if (isEditing) {
+    return (
+      <div className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-accent">
+        <MessageSquare className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+        <input
+          ref={inputRef}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commitEdit();
+            if (e.key === "Escape") cancelEdit();
+          }}
+          onBlur={commitEdit}
+          className="flex-1 min-w-0 bg-transparent text-sm text-foreground outline-none border-b border-primary"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <Button
+      variant="ghost"
+      onClick={onSelect}
+      className={`w-full justify-between px-3 py-6 rounded-lg font-normal group transition-colors ${
+        isActive
+          ? "bg-primary/10 text-primary"
+          : "hover:bg-accent text-foreground"
+      }`}
+    >
+      <div className="flex items-center gap-3 overflow-hidden">
+        <MessageSquare
+          className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
+        />
+        <span className="truncate text-sm">{chat.title}</span>
+      </div>
+      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-all flex-shrink-0">
+        <div
+          onClick={startEditing}
+          className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
+          title="Đổi tên"
+        >
+          <Edit className="w-3.5 h-3.5" />
+        </div>
+        <div
+          onClick={onTogglePin}
+          className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
+          title={isPinned ? "Bỏ ghim" : "Ghim"}
+        >
+          <Pin
+            className={`w-3.5 h-3.5 ${isPinned ? "fill-current text-primary" : ""}`}
+          />
+        </div>
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            onRequestDelete();
+          }}
+          className="p-1 hover:bg-destructive/10 rounded text-muted-foreground hover:text-destructive"
+          title="Xoá"
+        >
+          <Trash2 className="w-3.5 h-3.5" />
+        </div>
+      </div>
+    </Button>
+  );
+}
+
 export default function ChatInterface() {
   const messages = useChatStore((state) => state.messages);
   const isLoading = useChatStore((state) => state.isLoading);
@@ -79,6 +206,8 @@ export default function ChatInterface() {
   const selectSession = useChatStore((state) => state.selectSession);
   const createNewSession = useChatStore((state) => state.createNewSession);
   const togglePinStore = useChatStore((state) => state.togglePin);
+  const renameSession = useChatStore((state) => state.renameSession);
+  const deleteSession = useChatStore((state) => state.deleteSession);
   const sendMessage = useChatStore((state) => state.sendMessage);
 
   const router = useRouter();
@@ -89,6 +218,10 @@ export default function ChatInterface() {
   const [showScrollButton, setShowScrollButton] = useState<boolean>(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
   const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
+  const [deletingChat, setDeletingChat] = useState<ChatHistoryItem | null>(
+    null,
+  );
+  const [isDeletingChat, setIsDeletingChat] = useState<boolean>(false);
 
   const userMenuRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -111,6 +244,17 @@ export default function ChatInterface() {
   const togglePin = (id: number, e: React.MouseEvent) => {
     e.stopPropagation();
     togglePinStore(id);
+  };
+
+  const handleConfirmDeleteChat = async () => {
+    if (!deletingChat) return;
+    setIsDeletingChat(true);
+    try {
+      await deleteSession(deletingChat.id);
+      setDeletingChat(null);
+    } finally {
+      setIsDeletingChat(false);
+    }
   };
 
   useEffect(() => {
@@ -238,30 +382,16 @@ export default function ChatInterface() {
                   Đã ghim
                 </p>
                 {pinnedChats.map((chat) => (
-                  <Button
+                  <ChatListItem
                     key={chat.id}
-                    variant="ghost"
-                    onClick={() => selectSession(chat.id)}
-                    className={`w-full justify-between px-3 py-6 rounded-lg font-normal group transition-colors ${
-                      activeSessionId === chat.id
-                        ? "bg-primary/10 text-primary"
-                        : "hover:bg-accent text-foreground"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 overflow-hidden">
-                      <MessageSquare
-                        className={`w-4 h-4 flex-shrink-0 ${activeSessionId === chat.id ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
-                      />
-                      <span className="truncate text-sm">{chat.title}</span>
-                    </div>
-                    <div
-                      onClick={(e) => togglePin(chat.id, e)}
-                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-accent rounded text-muted-foreground transition-all"
-                      title="Bỏ ghim"
-                    >
-                      <Pin className="w-4 h-4 fill-current text-primary" />
-                    </div>
-                  </Button>
+                    chat={chat}
+                    isActive={activeSessionId === chat.id}
+                    isPinned
+                    onSelect={() => selectSession(chat.id)}
+                    onTogglePin={(e) => togglePin(chat.id, e)}
+                    onRename={(title) => renameSession(chat.id, title)}
+                    onRequestDelete={() => setDeletingChat(chat)}
+                  />
                 ))}
               </div>
             )}
@@ -272,30 +402,16 @@ export default function ChatInterface() {
                   Gần đây
                 </p>
                 {recentChats.map((chat) => (
-                  <Button
+                  <ChatListItem
                     key={chat.id}
-                    variant="ghost"
-                    onClick={() => selectSession(chat.id)}
-                    className={`w-full justify-between px-3 py-6 rounded-lg font-normal group transition-colors ${
-                      activeSessionId === chat.id
-                        ? "bg-primary/10 text-primary"
-                        : "hover:bg-accent text-foreground"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 overflow-hidden">
-                      <MessageSquare
-                        className={`w-4 h-4 flex-shrink-0 ${activeSessionId === chat.id ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
-                      />
-                      <span className="truncate text-sm">{chat.title}</span>
-                    </div>
-                    <div
-                      onClick={(e) => togglePin(chat.id, e)}
-                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-accent rounded text-muted-foreground transition-all"
-                      title="Ghim"
-                    >
-                      <Pin className="w-4 h-4" />
-                    </div>
-                  </Button>
+                    chat={chat}
+                    isActive={activeSessionId === chat.id}
+                    isPinned={false}
+                    onSelect={() => selectSession(chat.id)}
+                    onTogglePin={(e) => togglePin(chat.id, e)}
+                    onRename={(title) => renameSession(chat.id, title)}
+                    onRequestDelete={() => setDeletingChat(chat)}
+                  />
                 ))}
               </div>
             )}
@@ -539,6 +655,33 @@ export default function ChatInterface() {
           </div>
         </footer>
       </div>
+
+      <AlertDialog
+        open={!!deletingChat}
+        onOpenChange={(open) => !open && setDeletingChat(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xoá cuộc trò chuyện?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Bạn có chắc chắn muốn xoá{" "}
+              <strong>{deletingChat?.title}</strong>? Toàn bộ tin nhắn trong
+              cuộc trò chuyện này sẽ bị xoá vĩnh viễn, không thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDeleteChat}
+              disabled={isDeletingChat}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {isDeletingChat && <Loader2 className="mr-2 w-4 h-4 animate-spin" />}
+              Xoá
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

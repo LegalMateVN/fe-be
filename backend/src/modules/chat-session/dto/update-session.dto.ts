@@ -1,8 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsBoolean } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class UpdateSessionDto {
-  @ApiProperty({ description: 'Trạng thái ghim của phiên chat' })
+  @ApiProperty({ description: 'Tên phiên chat', required: false })
+  @IsOptional()
+  @IsString()
+  @MinLength(1, { message: 'Tên phiên chat không được để trống' })
+  title?: string;
+
+  @ApiProperty({ description: 'Trạng thái ghim của phiên chat', required: false })
+  @IsOptional()
   @IsBoolean()
-  isPinned: boolean;
+  isPinned?: boolean;
 }

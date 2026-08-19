@@ -154,3 +154,15 @@ export async function updateSessionTitle(
 export async function deleteSession(sessionId: number): Promise<void> {
   await apiClient.delete(`/chats/sessions/${sessionId}`);
 }
+
+export async function reorderSession(
+  sessionId: number,
+  prevSessionId: number | null,
+  nextSessionId: number | null,
+): Promise<ChatSessionDto> {
+  const response = await apiClient.patch<ApiEnvelope<ChatSessionDto>>(
+    `/chats/sessions/${sessionId}/reorder`,
+    { prevSessionId, nextSessionId },
+  );
+  return response.data.data;
+}

@@ -18,17 +18,15 @@ interface ChatState {
   togglePin: (id: number) => Promise<void>;
   renameSession: (id: number, title: string) => Promise<void>;
   deleteSession: (id: number) => Promise<void>;
+  reorderSession: (
+    id: number,
+    prevId: number | null,
+    nextId: number | null,
+  ) => Promise<void>;
   sendMessage: (text: string) => Promise<void>;
 }
 
 const now = () => new Date().toLocaleTimeString();
-
-const welcomeMessage = (content: string): Message => ({
-  id: `welcome-${Date.now()}`,
-  role: "assistant",
-  content,
-  timestamp: now(),
-});
 
 const toMessage = (dto: ChatMessageDto, index: number): Message => ({
   id: dto.id ?? dto._id ?? `msg-${index}-${Date.now()}`,
@@ -38,15 +36,9 @@ const toMessage = (dto: ChatMessageDto, index: number): Message => ({
 });
 
 export const useChatStore = create<ChatState>((set, get) => ({
-  messages: [
-    {
-      id: 1,
-      role: "assistant",
-      content:
-        "Xin chào! Tôi là AI Legal Chatbot. Tôi có thể giúp gì cho bạn về các vấn đề pháp lý hôm nay?",
-      timestamp: now(),
-    },
-  ],
+  // Màn hình "cuộc trò chuyện mới" (chưa có tin nhắn) tự hiện lời chào riêng
+  // ở page.tsx khi messages rỗng — không cần bịa 1 message giả làm việc đó.
+  messages: [],
   chatHistory: [],
   activeSessionId: null,
   isLoading: false,
@@ -88,29 +80,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (opts.skipFetch) return;
 
     if (!id || id < 0) {
-      set({
-        messages: [
-          welcomeMessage(
-            "Xin chào! Đây là phiên chat mới. Tôi có thể giúp gì cho bạn?",
-          ),
-        ],
-      });
+      set({ messages: [] });
       return;
     }
 
     set({ isLoading: true });
     try {
       const dtos = await chatService.getMessages(id);
-      set({
-        messages:
-          dtos.length > 0
-            ? dtos.map(toMessage)
-            : [
-                welcomeMessage(
-                  "Xin chào! Tôi có thể giúp gì cho bạn trong cuộc trò chuyện này?",
-                ),
-              ],
-      });
+      set({ messages: dtos.map(toMessage) });
     } catch (err) {
       console.error("Lỗi lấy lịch sử tin nhắn:", err);
       set({ messages: [] });
@@ -210,6 +187,37 @@ export const useChatStore = create<ChatState>((set, get) => ({
         restored.splice(index, 0, removed);
         return { chatHistory: restored };
       });
+    }
+  },
+
+  reorderSession: async (id, prevId, nextId) => {
+    if (id < 0) return; // phiên nháp — chưa có gì trên BE để sắp xếp
+
+    const previousOrder = get().chatHistory;
+    const dragged = previousOrder.find((chat) => chat.id === id);
+    if (!dragged) return;
+
+    // Optimistic: chèn ngay item đang kéo vào đúng vị trí mới trong danh
+    // sách hiện tại (giữa prevId và nextId), UI phản hồi ngay không cần đợi BE.
+    const withoutDragged = previousOrder.filter((chat) => chat.id !== id);
+    const insertAt =
+      nextId !== null
+        ? withoutDragged.findIndex((chat) => chat.id === nextId)
+        : withoutDragged.length;
+    const reordered = [...withoutDragged];
+    reordered.splice(
+      insertAt === -1 ? reordered.length : insertAt,
+      0,
+      dragged,
+    );
+
+    set({ chatHistory: reordered });
+
+    try {
+      await chatService.reorderSession(id, prevId, nextId);
+    } catch (err) {
+      console.error("Lỗi khi sắp xếp lại phiên chat:", err);
+      set({ chatHistory: previousOrder });
     }
   },
 

@@ -3,13 +3,37 @@
 import React, { useEffect, useState } from "react";
 import { AlertCircle, Edit, Loader2, Plus, Trash2 } from "lucide-react";
 
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import * as userService from "@/services/user.service";
 import type { User } from "@/types/user";
 
@@ -42,6 +66,9 @@ export default function UsersManagementPage() {
 
   const [deletingUser, setDeletingUser] = useState<User | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+
+  // Hệ thống chỉ dự định có 1 admin duy nhất — tab này chỉ để quản lý user thường.
+  const regularUsers = users.filter((user) => user.role !== "admin");
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -177,7 +204,14 @@ export default function UsersManagementPage() {
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="email">
+                  Email{" "}
+                  {editingUser && (
+                    <span className="text-xs text-muted-foreground font-normal">
+                      (không thể thay đổi)
+                    </span>
+                  )}
+                </Label>
                 <Input
                   id="email"
                   type="email"
@@ -297,7 +331,7 @@ export default function UsersManagementPage() {
                   Loading users...
                 </TableCell>
               </TableRow>
-            ) : users.length === 0 ? (
+            ) : regularUsers.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={6}
@@ -307,7 +341,7 @@ export default function UsersManagementPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              users.map((user) => (
+              regularUsers.map((user) => (
                 <TableRow key={user.id}>
                   <TableCell className="text-muted-foreground">
                     #{user.id}

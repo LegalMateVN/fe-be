@@ -52,7 +52,15 @@ export class ChatMessagesService {
       return userMessage;
     }
 
-    return this.replyWithAi(sessionId, createMessageDto.content, history);
+    const isFirstMessage = history.length === 0;
+
+    return this.replyWithAi(
+      sessionId,
+      userId,
+      createMessageDto.content,
+      history,
+      isFirstMessage,
+    );
   }
 
   private async getRecentHistory(sessionId: number): Promise<AskChatTurn[]> {
@@ -72,8 +80,10 @@ export class ChatMessagesService {
 
   private async replyWithAi(
     sessionId: number,
+    userId: number,
     question: string,
     history: AskChatTurn[],
+    isFirstMessage: boolean,
   ) {
     try {
       const aiResult = await this.aiService.ask(question, history);
@@ -85,7 +95,18 @@ export class ChatMessagesService {
         citations: aiResult.citations,
       });
 
-      return await assistantMessage.save();
+      const savedMessage = await assistantMessage.save();
+
+      if (isFirstMessage) {
+        await this.renameSessionFromFirstExchange(
+          sessionId,
+          userId,
+          question,
+          aiResult.answer,
+        );
+      }
+
+      return savedMessage;
     } catch (error) {
       this.logger.error(
         `AI service call failed for session ${sessionId}: ${error}`,
@@ -98,6 +119,30 @@ export class ChatMessagesService {
       });
 
       return fallbackMessage.save();
+    }
+  }
+
+  // Tên phiên chat lúc tạo chỉ là vài từ đầu câu hỏi (đặt tạm ở FE) — sau khi
+  // có cặp hỏi/đáp đầu tiên, nhờ AI đặt lại tên cho đúng chủ đề hơn. Lỗi ở
+  // đây không được chặn luồng trả lời chính, cứ giữ tên tạm nếu thất bại.
+  private async renameSessionFromFirstExchange(
+    sessionId: number,
+    userId: number,
+    question: string,
+    answer: string,
+  ): Promise<void> {
+    try {
+      const title = await this.aiService.generateTitle(question, answer);
+
+      if (title?.trim()) {
+        await this.chatSessionService.updateSession(sessionId, userId, {
+          title: title.trim(),
+        });
+      }
+    } catch (error) {
+      this.logger.error(
+        `Session title generation failed for session ${sessionId}: ${error}`,
+      );
     }
   }
 }

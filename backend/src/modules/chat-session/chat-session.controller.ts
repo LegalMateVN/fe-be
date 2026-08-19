@@ -3,12 +3,15 @@ import {
   Controller,
   Get,
   HttpStatus,
+  Param,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ChatSessionService } from './chat-session.service';
 import { CreateSessionDto } from './dto/create-session.dto';
+import { UpdateSessionDto } from './dto/update-session.dto';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { CurrentUser } from 'src/decorators/current-user.decorator';
 import { ResponseData } from 'src/global/globalClass';
@@ -52,6 +55,30 @@ export class ChatSessionController {
         null,
         HttpStatus.INTERNAL_SERVER_ERROR,
         HttpMessage.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Patch(':id')
+  @ApiOperation({ summary: 'Ghim/bỏ ghim một phiên chat' })
+  async updateSession(
+    @CurrentUser() user: any,
+    @Param('id') id: string,
+    @Body() dto: UpdateSessionDto,
+  ) {
+    try {
+      const data = await this.chatSessionService.setPinned(
+        +id,
+        user.id,
+        dto.isPinned,
+      );
+      return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
+    } catch (error: any) {
+      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
+      return new ResponseData(
+        null,
+        status,
+        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
       );
     }
   }

@@ -16,7 +16,7 @@ interface ChatState {
     opts?: { skipFetch?: boolean },
   ) => Promise<void>;
   createNewSession: () => void;
-  togglePin: (id: number) => void;
+  togglePin: (id: number) => Promise<void>;
   sendMessage: (text: string) => Promise<void>;
 }
 
@@ -57,6 +57,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const history: ChatHistoryItem[] = sessions.map((s) => ({
         id: s.id,
         title: s.title,
+        isPinned: s.isPinned,
       }));
 
       set((state) => ({
@@ -128,12 +129,30 @@ export const useChatStore = create<ChatState>((set, get) => ({
     get().selectSession(draftId);
   },
 
-  togglePin: (id) => {
+  togglePin: async (id) => {
+    if (id < 0) return; // phiên nháp chưa lưu ở BE, chưa thể ghim
+
+    const target = get().chatHistory.find((chat) => chat.id === id);
+    if (!target) return;
+    const nextPinned = !target.isPinned;
+
     set((state) => ({
       chatHistory: state.chatHistory.map((chat) =>
-        chat.id === id ? { ...chat, isPinned: !chat.isPinned } : chat,
+        chat.id === id ? { ...chat, isPinned: nextPinned } : chat,
       ),
     }));
+
+    try {
+      await chatService.updateSessionPin(id, nextPinned);
+    } catch (err) {
+      console.error("Lỗi khi ghim phiên chat:", err);
+      // Rollback nếu BE từ chối/lỗi mạng.
+      set((state) => ({
+        chatHistory: state.chatHistory.map((chat) =>
+          chat.id === id ? { ...chat, isPinned: !nextPinned } : chat,
+        ),
+      }));
+    }
   },
 
   sendMessage: async (text) => {

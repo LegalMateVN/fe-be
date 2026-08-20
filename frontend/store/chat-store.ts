@@ -278,6 +278,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
         await get().selectSession(sessionId, { skipFetch: true });
       }
 
+      // BE vừa touchSession() (cập nhật updatedAt = hiện tại) ngay khi lưu
+      // tin nhắn user — phản ánh lại y hệt ở FE: đưa session lên đầu
+      // chatHistory ngay lúc gửi, không đợi AI trả lời xong. Giữ nguyên thứ
+      // tự tương đối của các session còn lại (cả ghim lẫn không ghim).
+      set((state) => {
+        const index = state.chatHistory.findIndex(
+          (chat) => chat.id === sessionId,
+        );
+        if (index <= 0) return state;
+
+        const target = state.chatHistory[index];
+        const rest = state.chatHistory.filter((chat) => chat.id !== sessionId);
+        return { chatHistory: [target, ...rest] };
+      });
+
       // Tên tạm (vài từ đầu câu hỏi) chỉ là placeholder — token đầu tiên của
       // title_chunk sẽ THAY THẾ nó (không phải nối thêm), các token sau đó
       // mới nối tiếp, tạo hiệu ứng gõ dần cho tên phiên chat.

@@ -88,12 +88,14 @@ interface ChatListItemProps {
   isActive: boolean;
   isPinned: boolean;
   isDragging: boolean;
+  showDropIndicatorAbove: boolean;
   onSelect: () => void;
   onTogglePin: (e: React.MouseEvent) => void;
   onRename: (title: string) => void;
   onRequestDelete: () => void;
   onDragStart: () => void;
   onDragEnd: () => void;
+  onDragOverSelf: () => void;
   onDropBefore: () => void;
 }
 
@@ -102,12 +104,14 @@ function ChatListItem({
   isActive,
   isPinned,
   isDragging,
+  showDropIndicatorAbove,
   onSelect,
   onTogglePin,
   onRename,
   onRequestDelete,
   onDragStart,
   onDragEnd,
+  onDragOverSelf,
   onDropBefore,
 }: ChatListItemProps) {
   const [isEditing, setIsEditing] = useState(false);
@@ -158,63 +162,71 @@ function ChatListItem({
   }
 
   return (
-    <Button
-      variant="ghost"
-      onClick={onSelect}
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.effectAllowed = "move";
-        onDragStart();
-      }}
-      onDragEnd={onDragEnd}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault();
-        onDropBefore();
-      }}
-      className={`w-full justify-between px-3 py-6 rounded-lg font-normal group transition-colors cursor-grab active:cursor-grabbing ${
-        isDragging ? "opacity-40" : ""
-      } ${
-        isActive
-          ? "bg-primary/10 text-primary"
-          : "hover:bg-accent text-foreground"
-      }`}
-    >
-      <div className="flex items-center gap-3 overflow-hidden">
-        <MessageSquare
-          className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
-        />
-        <span className="truncate text-sm">{chat.title}</span>
-      </div>
-      <div className="hidden group-hover:flex items-center gap-0.5 flex-shrink-0">
-        <div
-          onClick={startEditing}
-          className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
-          title="Đổi tên"
-        >
-          <Edit className="w-3.5 h-3.5" />
-        </div>
-        <div
-          onClick={onTogglePin}
-          className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
-          title={isPinned ? "Bỏ ghim" : "Ghim"}
-        >
-          <Pin
-            className={`w-3.5 h-3.5 ${isPinned ? "fill-current text-primary" : ""}`}
+    <>
+      {showDropIndicatorAbove && (
+        <div className="h-0.5 mx-3 my-0.5 rounded-full bg-red-500" />
+      )}
+      <Button
+        variant="ghost"
+        onClick={onSelect}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = "move";
+          onDragStart();
+        }}
+        onDragEnd={onDragEnd}
+        onDragOver={(e) => {
+          e.preventDefault();
+          onDragOverSelf();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          onDropBefore();
+        }}
+        className={`w-full justify-between px-3 py-6 rounded-lg font-normal group transition-colors cursor-grab active:cursor-grabbing ${
+          isDragging ? "opacity-40" : ""
+        } ${
+          isActive
+            ? "bg-primary/10 text-primary"
+            : "hover:bg-accent text-foreground"
+        }`}
+      >
+        <div className="flex items-center gap-3 overflow-hidden">
+          <MessageSquare
+            className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
           />
+          <span className="truncate text-sm">{chat.title}</span>
         </div>
-        <div
-          onClick={(e) => {
-            e.stopPropagation();
-            onRequestDelete();
-          }}
-          className="p-1 hover:bg-destructive/10 rounded text-muted-foreground hover:text-destructive"
-          title="Xoá"
-        >
-          <Trash2 className="w-3.5 h-3.5" />
+        <div className="hidden group-hover:flex items-center gap-0.5 flex-shrink-0">
+          <div
+            onClick={startEditing}
+            className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
+            title="Đổi tên"
+          >
+            <Edit className="w-3.5 h-3.5" />
+          </div>
+          <div
+            onClick={onTogglePin}
+            className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
+            title={isPinned ? "Bỏ ghim" : "Ghim"}
+          >
+            <Pin
+              className={`w-3.5 h-3.5 ${isPinned ? "fill-current text-primary" : ""}`}
+            />
+          </div>
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              onRequestDelete();
+            }}
+            className="p-1 hover:bg-destructive/10 rounded text-muted-foreground hover:text-destructive"
+            title="Xoá"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </div>
         </div>
-      </div>
-    </Button>
+      </Button>
+    </>
   );
 }
 
@@ -247,6 +259,11 @@ export default function ChatInterface() {
   );
   const [isDeletingChat, setIsDeletingChat] = useState<boolean>(false);
   const [draggedChatId, setDraggedChatId] = useState<number | null>(null);
+  // "pinned-<id>" / "recent-<id>": vạch đỏ hiện NGAY TRÊN item đó.
+  // "pinned-end" / "recent-end": vạch đỏ hiện ở cuối danh sách nhóm đó.
+  const [dropIndicatorKey, setDropIndicatorKey] = useState<string | null>(
+    null,
+  );
 
   const userMenuRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -554,25 +571,41 @@ export default function ChatInterface() {
                     isActive={activeSessionId === chat.id}
                     isPinned
                     isDragging={draggedChatId === chat.id}
+                    showDropIndicatorAbove={
+                      dropIndicatorKey === `pinned-${chat.id}`
+                    }
                     onSelect={() => selectSession(chat.id)}
                     onTogglePin={(e) => togglePin(chat.id, e)}
                     onRename={(title) => renameSession(chat.id, title)}
                     onRequestDelete={() => setDeletingChat(chat)}
                     onDragStart={() => setDraggedChatId(chat.id)}
-                    onDragEnd={() => setDraggedChatId(null)}
+                    onDragEnd={() => {
+                      setDraggedChatId(null);
+                      setDropIndicatorKey(null);
+                    }}
+                    onDragOverSelf={() =>
+                      setDropIndicatorKey(`pinned-${chat.id}`)
+                    }
                     onDropBefore={() => handleDropBefore(pinnedChats, chat.id)}
                   />
                 ))}
                 {draggedChatId !== null &&
                   pinnedChats.some((chat) => chat.id === draggedChatId) && (
                     <div
-                      onDragOver={(e) => e.preventDefault()}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDropIndicatorKey("pinned-end");
+                      }}
                       onDrop={(e) => {
                         e.preventDefault();
                         handleDropAtEnd(pinnedChats);
                       }}
-                      className="h-3"
-                    />
+                      className="py-1"
+                    >
+                      {dropIndicatorKey === "pinned-end" && (
+                        <div className="h-0.5 mx-3 rounded-full bg-red-500" />
+                      )}
+                    </div>
                   )}
               </div>
             )}
@@ -589,25 +622,41 @@ export default function ChatInterface() {
                     isActive={activeSessionId === chat.id}
                     isPinned={false}
                     isDragging={draggedChatId === chat.id}
+                    showDropIndicatorAbove={
+                      dropIndicatorKey === `recent-${chat.id}`
+                    }
                     onSelect={() => selectSession(chat.id)}
                     onTogglePin={(e) => togglePin(chat.id, e)}
                     onRename={(title) => renameSession(chat.id, title)}
                     onRequestDelete={() => setDeletingChat(chat)}
                     onDragStart={() => setDraggedChatId(chat.id)}
-                    onDragEnd={() => setDraggedChatId(null)}
+                    onDragEnd={() => {
+                      setDraggedChatId(null);
+                      setDropIndicatorKey(null);
+                    }}
+                    onDragOverSelf={() =>
+                      setDropIndicatorKey(`recent-${chat.id}`)
+                    }
                     onDropBefore={() => handleDropBefore(recentChats, chat.id)}
                   />
                 ))}
                 {draggedChatId !== null &&
                   recentChats.some((chat) => chat.id === draggedChatId) && (
                     <div
-                      onDragOver={(e) => e.preventDefault()}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDropIndicatorKey("recent-end");
+                      }}
                       onDrop={(e) => {
                         e.preventDefault();
                         handleDropAtEnd(recentChats);
                       }}
-                      className="h-3"
-                    />
+                      className="py-1"
+                    >
+                      {dropIndicatorKey === "recent-end" && (
+                        <div className="h-0.5 mx-3 rounded-full bg-red-500" />
+                      )}
+                    </div>
                   )}
               </div>
             )}

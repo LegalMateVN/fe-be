@@ -9,12 +9,17 @@ interface ChatState {
   activeSessionId: number | null;
   isLoading: boolean;
   error: string | null;
+  // Lazy loading lịch sử chat: cursor để lấy trang cũ hơn tiếp theo (null =
+  // đã lấy tới message đầu tiên của session, không còn gì để load thêm).
+  messagesCursor: string | null;
+  isLoadingMoreMessages: boolean;
 
   fetchSessions: () => Promise<void>;
   selectSession: (
     id: number | null,
     opts?: { skipFetch?: boolean },
   ) => Promise<void>;
+  loadOlderMessages: () => Promise<void>;
   createNewSession: () => void;
   togglePin: (id: number) => Promise<void>;
   renameSession: (id: number, title: string) => Promise<void>;
@@ -44,6 +49,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   activeSessionId: null,
   isLoading: false,
   error: null,
+  messagesCursor: null,
+  isLoadingMoreMessages: false,
 
   fetchSessions: async () => {
     try {
@@ -81,19 +88,47 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (opts.skipFetch) return;
 
     if (!id || id < 0) {
-      set({ messages: [] });
+      set({ messages: [], messagesCursor: null });
       return;
     }
 
-    set({ isLoading: true });
+    set({ isLoading: true, messagesCursor: null });
     try {
-      const dtos = await chatService.getMessages(id);
-      set({ messages: dtos.map(toMessage) });
+      const page = await chatService.getMessages(id);
+      set({
+        messages: page.messages.map(toMessage),
+        messagesCursor: page.nextCursor,
+      });
     } catch (err) {
       console.error("Lỗi lấy lịch sử tin nhắn:", err);
-      set({ messages: [] });
+      set({ messages: [], messagesCursor: null });
     } finally {
       set({ isLoading: false });
+    }
+  },
+
+  // Cuộn lên đầu khung chat gọi hàm này để lấy tiếp trang cũ hơn — chèn vào
+  // ĐẦU mảng messages (giữ thứ tự cũ->mới), page.tsx tự bù lại scroll offset
+  // sau khi DOM cập nhật để không bị giật màn hình.
+  loadOlderMessages: async () => {
+    const { activeSessionId, messagesCursor, isLoadingMoreMessages } = get();
+    if (!activeSessionId || activeSessionId < 0) return;
+    if (!messagesCursor || isLoadingMoreMessages) return;
+
+    set({ isLoadingMoreMessages: true });
+    try {
+      const page = await chatService.getMessages(
+        activeSessionId,
+        messagesCursor,
+      );
+      set((state) => ({
+        messages: [...page.messages.map(toMessage), ...state.messages],
+        messagesCursor: page.nextCursor,
+      }));
+    } catch (err) {
+      console.error("Lỗi lấy thêm lịch sử tin nhắn:", err);
+    } finally {
+      set({ isLoadingMoreMessages: false });
     }
   },
 

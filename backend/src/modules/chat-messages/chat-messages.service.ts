@@ -56,6 +56,14 @@ const selectUsedCitations = (
   );
 
 const HISTORY_LIMIT = 10;
+const MESSAGES_PAGE_SIZE = 30;
+
+export interface GetSessionMessagesResult {
+  messages: ChatMessage[];
+  // _id của message cũ nhất trong trang này — truyền lại làm cursor để lấy
+  // trang cũ hơn tiếp theo. null nghĩa là đã lấy tới message đầu tiên.
+  nextCursor: string | null;
+}
 const AI_UNAVAILABLE_MESSAGE =
   'Hệ thống AI đang gặp sự cố, vui lòng thử lại sau.';
 
@@ -70,13 +78,44 @@ export class ChatMessagesService {
     private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
 
-  async getSessionMessages(sessionId: number, userId: number) {
+  // Lazy-load: mặc định trả về trang MỚI NHẤT (người dùng luôn quan tâm
+  // cuối hội thoại trước), FE cuộn lên đầu mới gọi tiếp với cursor để lấy
+  // các message cũ hơn. Dùng cursor theo _id (ObjectId Mongo tự sắp theo
+  // thời gian tạo) thay vì skip/limit — skip sẽ ngày càng chậm khi lịch sử
+  // dài vì Mongo vẫn phải duyệt qua hết các document bị skip.
+  async getSessionMessages(
+    sessionId: number,
+    userId: number,
+    cursor?: string,
+    limit: number = MESSAGES_PAGE_SIZE,
+  ): Promise<GetSessionMessagesResult> {
     await this.chatSessionService.getSessionForUser(sessionId, userId);
 
-    return this.chatMessageModel
-      .find({ sessionId })
-      .sort({ createdAt: 1 })
+    // TODO(tạm thời): delay giả để test UI loading khi lazy-load trang cũ
+    // hơn — xoá dòng này khi test xong, không dùng cho lần load trang đầu.
+    if (cursor) {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+
+    const filter = cursor
+      ? { sessionId, _id: { $lt: cursor } }
+      : { sessionId };
+
+    // Lấy dư 1 document để biết còn trang cũ hơn hay không, khỏi phải đếm
+    // tổng số message riêng.
+    const page = await this.chatMessageModel
+      .find(filter)
+      .sort({ _id: -1 })
+      .limit(limit + 1)
       .exec();
+
+    const hasMore = page.length > limit;
+    const messages = (hasMore ? page.slice(0, limit) : page).reverse();
+
+    return {
+      messages,
+      nextCursor: hasMore ? String(messages[0]._id) : null,
+    };
   }
 
   async addMessage(

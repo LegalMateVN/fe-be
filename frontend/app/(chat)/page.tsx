@@ -19,6 +19,8 @@ import {
   X,
   Mic,
   Pin,
+  Edit,
+  Trash2,
   AlertCircle,
   LogOut,
 } from "lucide-react";
@@ -29,10 +31,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatStore } from "@/store/chat-store";
+import { stripDiacritics } from "@/lib/utils";
+import type { ChatHistoryItem } from "@/types/chat";
 
 const markdownComponents = {
   p: ({ children }: { children?: React.ReactNode }) => (
@@ -69,6 +83,153 @@ const markdownComponents = {
   ),
 };
 
+interface ChatListItemProps {
+  chat: ChatHistoryItem;
+  isActive: boolean;
+  isPinned: boolean;
+  isDragging: boolean;
+  showDropIndicatorAbove: boolean;
+  onSelect: () => void;
+  onTogglePin: (e: React.MouseEvent) => void;
+  onRename: (title: string) => void;
+  onRequestDelete: () => void;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onDragOverSelf: () => void;
+  onDropBefore: () => void;
+}
+
+function ChatListItem({
+  chat,
+  isActive,
+  isPinned,
+  isDragging,
+  showDropIndicatorAbove,
+  onSelect,
+  onTogglePin,
+  onRename,
+  onRequestDelete,
+  onDragStart,
+  onDragEnd,
+  onDragOverSelf,
+  onDropBefore,
+}: ChatListItemProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(chat.title);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [isEditing]);
+
+  const startEditing = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditValue(chat.title);
+    setIsEditing(true);
+  };
+
+  const commitEdit = () => {
+    setIsEditing(false);
+    onRename(editValue);
+  };
+
+  const cancelEdit = () => {
+    setIsEditing(false);
+    setEditValue(chat.title);
+  };
+
+  if (isEditing) {
+    return (
+      <div className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-accent">
+        <MessageSquare className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+        <input
+          ref={inputRef}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commitEdit();
+            if (e.key === "Escape") cancelEdit();
+          }}
+          onBlur={commitEdit}
+          className="flex-1 min-w-0 bg-transparent text-sm text-foreground outline-none border-b border-primary"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {showDropIndicatorAbove && (
+        <div className="h-0.5 mx-3 my-0.5 rounded-full bg-red-500" />
+      )}
+      <Button
+        variant="ghost"
+        onClick={onSelect}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = "move";
+          onDragStart();
+        }}
+        onDragEnd={onDragEnd}
+        onDragOver={(e) => {
+          e.preventDefault();
+          onDragOverSelf();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          onDropBefore();
+        }}
+        className={`w-full justify-between px-3 py-6 rounded-lg font-normal group transition-colors cursor-grab active:cursor-grabbing ${
+          isDragging ? "opacity-40" : ""
+        } ${
+          isActive
+            ? "bg-primary/10 text-primary"
+            : "hover:bg-accent text-foreground"
+        }`}
+      >
+        <div className="flex items-center gap-3 overflow-hidden">
+          <MessageSquare
+            className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
+          />
+          <span className="truncate text-sm">{chat.title}</span>
+        </div>
+        <div className="hidden group-hover:flex items-center gap-0.5 flex-shrink-0">
+          <div
+            onClick={startEditing}
+            className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
+            title="Đổi tên"
+          >
+            <Edit className="w-3.5 h-3.5" />
+          </div>
+          <div
+            onClick={onTogglePin}
+            className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
+            title={isPinned ? "Bỏ ghim" : "Ghim"}
+          >
+            <Pin
+              className={`w-3.5 h-3.5 ${isPinned ? "fill-current text-primary" : ""}`}
+            />
+          </div>
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              onRequestDelete();
+            }}
+            className="p-1 hover:bg-destructive/10 rounded text-muted-foreground hover:text-destructive"
+            title="Xoá"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </div>
+        </div>
+      </Button>
+    </>
+  );
+}
+
 export default function ChatInterface() {
   const messages = useChatStore((state) => state.messages);
   const isLoading = useChatStore((state) => state.isLoading);
@@ -79,6 +240,9 @@ export default function ChatInterface() {
   const selectSession = useChatStore((state) => state.selectSession);
   const createNewSession = useChatStore((state) => state.createNewSession);
   const togglePinStore = useChatStore((state) => state.togglePin);
+  const renameSession = useChatStore((state) => state.renameSession);
+  const deleteSession = useChatStore((state) => state.deleteSession);
+  const reorderSession = useChatStore((state) => state.reorderSession);
   const sendMessage = useChatStore((state) => state.sendMessage);
 
   const router = useRouter();
@@ -86,11 +250,22 @@ export default function ChatInterface() {
   const logout = useAuthStore((state) => state.logout);
 
   const [inputValue, setInputValue] = useState<string>("");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [showScrollButton, setShowScrollButton] = useState<boolean>(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(
     () => typeof window === "undefined" || window.innerWidth >= 768,
   );
   const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
+  const [deletingChat, setDeletingChat] = useState<ChatHistoryItem | null>(
+    null,
+  );
+  const [isDeletingChat, setIsDeletingChat] = useState<boolean>(false);
+  const [draggedChatId, setDraggedChatId] = useState<number | null>(null);
+  // "pinned-<id>" / "recent-<id>": vạch đỏ hiện NGAY TRÊN item đó.
+  // "pinned-end" / "recent-end": vạch đỏ hiện ở cuối danh sách nhóm đó.
+  const [dropIndicatorKey, setDropIndicatorKey] = useState<string | null>(
+    null,
+  );
 
   const userMenuRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -118,6 +293,49 @@ export default function ChatInterface() {
   const togglePin = (id: number, e: React.MouseEvent) => {
     e.stopPropagation();
     togglePinStore(id);
+  };
+
+  // Thả item đang kéo NGAY TRƯỚC targetChatId trong `list` (list là
+  // pinnedChats hoặc recentChats — chỉ sắp xếp trong cùng nhóm ghim/không
+  // ghim, không kéo xuyên nhóm vì ghim/bỏ ghim đã có nút riêng).
+  const handleDropBefore = (
+    list: ChatHistoryItem[],
+    targetChatId: number,
+  ) => {
+    if (draggedChatId === null || draggedChatId === targetChatId) return;
+
+    const withoutDragged = list.filter((chat) => chat.id !== draggedChatId);
+    const targetIndex = withoutDragged.findIndex(
+      (chat) => chat.id === targetChatId,
+    );
+    if (targetIndex === -1) return;
+
+    const prevId = withoutDragged[targetIndex - 1]?.id ?? null;
+    reorderSession(draggedChatId, prevId, targetChatId);
+    setDraggedChatId(null);
+  };
+
+  // Thả vào khoảng trống cuối danh sách — đẩy xuống vị trí cuối cùng của nhóm.
+  const handleDropAtEnd = (list: ChatHistoryItem[]) => {
+    if (draggedChatId === null) return;
+
+    const withoutDragged = list.filter((chat) => chat.id !== draggedChatId);
+    const lastId = withoutDragged[withoutDragged.length - 1]?.id ?? null;
+    if (lastId === null) return;
+
+    reorderSession(draggedChatId, lastId, null);
+    setDraggedChatId(null);
+  };
+
+  const handleConfirmDeleteChat = async () => {
+    if (!deletingChat) return;
+    setIsDeletingChat(true);
+    try {
+      await deleteSession(deletingChat.id);
+      setDeletingChat(null);
+    } finally {
+      setIsDeletingChat(false);
+    }
   };
 
   useEffect(() => {
@@ -171,9 +389,116 @@ export default function ChatInterface() {
     }
   };
 
-  const pinnedChats = chatHistory.filter((chat) => chat.isPinned);
-  const recentChats = chatHistory.filter((chat) => !chat.isPinned);
+  // Tìm kiếm tương đối: bỏ dấu cả 2 vế nên gõ "luat" vẫn khớp "luật".
+  const normalizedSearchQuery = stripDiacritics(
+    searchQuery.trim().toLowerCase(),
+  );
+  const filteredChatHistory = normalizedSearchQuery
+    ? chatHistory.filter((chat) =>
+        stripDiacritics(chat.title.toLowerCase()).includes(
+          normalizedSearchQuery,
+        ),
+      )
+    : chatHistory;
+  const pinnedChats = filteredChatHistory.filter((chat) => chat.isPinned);
+  const recentChats = filteredChatHistory.filter((chat) => !chat.isPinned);
+  const hasNoSearchResults =
+    normalizedSearchQuery.length > 0 &&
+    pinnedChats.length === 0 &&
+    recentChats.length === 0;
+  const lastMessage = messages[messages.length - 1];
+  // Bong bóng trả lời được tạo rỗng ngay từ đầu rồi điền dần theo SSE — chỉ
+  // hiện spinner trước khi có token đầu tiên, tránh spinner nằm thừa dưới
+  // chữ đang chảy vào.
+  const isWaitingForFirstToken =
+    isLoading && lastMessage?.role === "assistant" && lastMessage.content === "";
   const avatarChar = userName.charAt(0).toUpperCase();
+  // Chưa chọn session thật (mới mở app) hoặc đang ở phiên nháp chưa gửi tin
+  // nào — hiện màn hình chào kiểu claude.ai/new, ô nhập nằm giữa. Ngay khi
+  // gửi tin đầu tiên, activeSessionId đổi thành id thật -> tự quay về layout
+  // thường (input dưới đáy, tin nhắn cuộn ở trên).
+  const isNewConversation = activeSessionId === null || activeSessionId < 0;
+
+  const errorBanner = error ? (
+    <div className="mb-3 px-4 py-2.5 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2">
+      <AlertCircle className="w-4 h-4" />
+      <p>{error}</p>
+    </div>
+  ) : null;
+
+  const disclaimer = (
+    <div className="text-center mt-3">
+      <span className="text-[11px] sm:text-xs text-muted-foreground">
+        AI có thể tạo ra thông tin không chính xác. Hãy xác minh các thông
+        tin quan trọng.
+      </span>
+    </div>
+  );
+
+  const composer = (
+    <form
+      onSubmit={onSubmit}
+      className="flex items-end gap-1 sm:gap-2 bg-muted border border-border rounded-3xl p-1.5 sm:p-2 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary transition-all shadow-sm"
+    >
+      <div className="flex items-center gap-0.5 sm:gap-1 pb-1 sm:pb-1 pl-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
+        >
+          <Paperclip className="w-5 h-5" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent hidden sm:flex h-10 w-10"
+        >
+          <ImageIcon className="w-5 h-5" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent hidden sm:flex h-10 w-10"
+        >
+          <Camera className="w-5 h-5" />
+        </Button>
+      </div>
+
+      <Textarea
+        ref={textareaRef}
+        value={inputValue}
+        onChange={(e) => setInputValue(e.target.value)}
+        onKeyDown={handleKeyDown}
+        autoFocus
+        placeholder="Hỏi tôi bất cứ điều gì..."
+        className="min-h-0 w-full max-h-32 bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-3 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none"
+        rows={1}
+        disabled={isLoading}
+      />
+
+      <div className="flex items-center gap-1 pb-1 sm:pb-1 pr-1">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
+        >
+          <Mic className="w-5 h-5" />
+        </Button>
+        <Button
+          type="submit"
+          disabled={!inputValue.trim() || isLoading}
+          size="icon"
+          className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
+        >
+          <Send className="w-5 h-5" />
+        </Button>
+      </div>
+    </form>
+  );
 
   return (
     <div className="flex h-[100dvh] bg-background font-sans text-foreground overflow-hidden w-full relative">
@@ -225,6 +550,8 @@ export default function ChatInterface() {
               <Search className="absolute left-3 w-4 h-4 text-muted-foreground" />
               <Input
                 type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Tìm kiếm..."
                 className="pl-9 bg-muted-foreground/10 border-transparent rounded-lg text-foreground h-10 focus-visible:ring-primary/50 focus-visible:ring-2"
               />
@@ -239,31 +566,48 @@ export default function ChatInterface() {
                   Đã ghim
                 </p>
                 {pinnedChats.map((chat) => (
-                  <Button
+                  <ChatListItem
                     key={chat.id}
-                    variant="ghost"
-                    onClick={() => selectSession(chat.id)}
-                    className={`w-full justify-between px-3 py-6 rounded-lg font-normal group transition-colors ${
-                      activeSessionId === chat.id
-                        ? "bg-primary/10 text-primary"
-                        : "hover:bg-accent text-foreground"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 overflow-hidden">
-                      <MessageSquare
-                        className={`w-4 h-4 flex-shrink-0 ${activeSessionId === chat.id ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
-                      />
-                      <span className="truncate text-sm">{chat.title}</span>
-                    </div>
-                    <div
-                      onClick={(e) => togglePin(chat.id, e)}
-                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-accent rounded text-muted-foreground transition-all"
-                      title="Bỏ ghim"
-                    >
-                      <Pin className="w-4 h-4 fill-current text-primary" />
-                    </div>
-                  </Button>
+                    chat={chat}
+                    isActive={activeSessionId === chat.id}
+                    isPinned
+                    isDragging={draggedChatId === chat.id}
+                    showDropIndicatorAbove={
+                      dropIndicatorKey === `pinned-${chat.id}`
+                    }
+                    onSelect={() => selectSession(chat.id)}
+                    onTogglePin={(e) => togglePin(chat.id, e)}
+                    onRename={(title) => renameSession(chat.id, title)}
+                    onRequestDelete={() => setDeletingChat(chat)}
+                    onDragStart={() => setDraggedChatId(chat.id)}
+                    onDragEnd={() => {
+                      setDraggedChatId(null);
+                      setDropIndicatorKey(null);
+                    }}
+                    onDragOverSelf={() =>
+                      setDropIndicatorKey(`pinned-${chat.id}`)
+                    }
+                    onDropBefore={() => handleDropBefore(pinnedChats, chat.id)}
+                  />
                 ))}
+                {draggedChatId !== null &&
+                  pinnedChats.some((chat) => chat.id === draggedChatId) && (
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDropIndicatorKey("pinned-end");
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDropAtEnd(pinnedChats);
+                      }}
+                      className="py-1"
+                    >
+                      {dropIndicatorKey === "pinned-end" && (
+                        <div className="h-0.5 mx-3 rounded-full bg-red-500" />
+                      )}
+                    </div>
+                  )}
               </div>
             )}
 
@@ -273,32 +617,55 @@ export default function ChatInterface() {
                   Gần đây
                 </p>
                 {recentChats.map((chat) => (
-                  <Button
+                  <ChatListItem
                     key={chat.id}
-                    variant="ghost"
-                    onClick={() => selectSession(chat.id)}
-                    className={`w-full justify-between px-3 py-6 rounded-lg font-normal group transition-colors ${
-                      activeSessionId === chat.id
-                        ? "bg-primary/10 text-primary"
-                        : "hover:bg-accent text-foreground"
-                    }`}
-                  >
-                    <div className="flex items-center gap-3 overflow-hidden">
-                      <MessageSquare
-                        className={`w-4 h-4 flex-shrink-0 ${activeSessionId === chat.id ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
-                      />
-                      <span className="truncate text-sm">{chat.title}</span>
-                    </div>
-                    <div
-                      onClick={(e) => togglePin(chat.id, e)}
-                      className="opacity-0 group-hover:opacity-100 p-1 hover:bg-accent rounded text-muted-foreground transition-all"
-                      title="Ghim"
-                    >
-                      <Pin className="w-4 h-4" />
-                    </div>
-                  </Button>
+                    chat={chat}
+                    isActive={activeSessionId === chat.id}
+                    isPinned={false}
+                    isDragging={draggedChatId === chat.id}
+                    showDropIndicatorAbove={
+                      dropIndicatorKey === `recent-${chat.id}`
+                    }
+                    onSelect={() => selectSession(chat.id)}
+                    onTogglePin={(e) => togglePin(chat.id, e)}
+                    onRename={(title) => renameSession(chat.id, title)}
+                    onRequestDelete={() => setDeletingChat(chat)}
+                    onDragStart={() => setDraggedChatId(chat.id)}
+                    onDragEnd={() => {
+                      setDraggedChatId(null);
+                      setDropIndicatorKey(null);
+                    }}
+                    onDragOverSelf={() =>
+                      setDropIndicatorKey(`recent-${chat.id}`)
+                    }
+                    onDropBefore={() => handleDropBefore(recentChats, chat.id)}
+                  />
                 ))}
+                {draggedChatId !== null &&
+                  recentChats.some((chat) => chat.id === draggedChatId) && (
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDropIndicatorKey("recent-end");
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDropAtEnd(recentChats);
+                      }}
+                      className="py-1"
+                    >
+                      {dropIndicatorKey === "recent-end" && (
+                        <div className="h-0.5 mx-3 rounded-full bg-red-500" />
+                      )}
+                    </div>
+                  )}
               </div>
+            )}
+
+            {hasNoSearchResults && (
+              <p className="text-sm text-muted-foreground text-center px-3 py-6">
+                Không tìm thấy cuộc trò chuyện nào.
+              </p>
             )}
           </div>
 
@@ -407,147 +774,122 @@ export default function ChatInterface() {
           </div>
         </header>
 
-        <main
-          ref={scrollContainerRef}
-          onScroll={handleScroll}
-          className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 pt-16 md:pt-16"
-        >
-          <div className="w-full max-w-3xl mx-auto space-y-6">
-            {messages.map((msg) =>
-              msg.role === "user" ? (
-                <div key={msg.id} className="flex gap-3 sm:gap-4 flex-row-reverse">
-                  <Avatar className="w-8 h-8 sm:w-10 sm:h-10 border border-border bg-primary">
-                    <AvatarFallback className="bg-primary">
-                      <User className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
-                    </AvatarFallback>
-                  </Avatar>
+        {isNewConversation ? (
+          <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6">
+            <div className="w-full max-w-3xl mx-auto text-center mb-6">
+              <h1 className="text-2xl sm:text-3xl font-semibold text-foreground mb-2">
+                Xin chào, {userName}
+              </h1>
+              <p className="text-muted-foreground text-sm sm:text-base">
+                Tôi có thể giúp gì cho bạn về các vấn đề pháp lý hôm nay?
+              </p>
+            </div>
 
-                  <div className="max-w-[85%] sm:max-w-[80%] px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
-                    <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
-                      {msg.content}
-                    </p>
-                    <span className="text-[10px] sm:text-xs mt-2 block text-primary-foreground/80 text-right">
-                      {msg.timestamp}
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                // Trả lời AI hiển thị dạng văn bản thường, không bong bóng/avatar
-                // (theo phong cách các AI chat hiện đại như Claude). Render
-                // markdown vì AI trả lời kèm bullet point (*), in đậm, v.v.
-                <div key={msg.id} className="pr-2 sm:pr-8">
-                  <ReactMarkdown components={markdownComponents}>
-                    {msg.content}
-                  </ReactMarkdown>
-                </div>
-              ),
-            )}
-
-            {isLoading && (
-              <div className="flex items-center gap-2 pr-2 sm:pr-8">
-                <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 text-primary animate-spin" />
-                <span className="text-xs sm:text-sm text-muted-foreground font-medium">
-                  AI đang suy nghĩ...
-                </span>
-              </div>
-            )}
-            <div ref={messagesEndRef} className="h-1" />
-          </div>
-        </main>
-
-        {showScrollButton && (
-          <Button
-            size="icon"
-            onClick={() =>
-              messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
-            }
-            className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-background border border-border text-muted-foreground hover:bg-muted rounded-full shadow-lg transition-all z-20 flex items-center justify-center h-10 w-10"
-          >
-            <ChevronDown className="w-5 h-5" />
-          </Button>
-        )}
-
-        <footer className="bg-gradient-to-t from-background via-background to-transparent pt-2 pb-4 px-4 sm:px-6 w-full">
-          <div className="w-full max-w-3xl mx-auto relative">
-            {error && (
-              <div className="mb-3 px-4 py-2.5 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2">
-                <AlertCircle className="w-4 h-4" />
-                <p>{error}</p>
-              </div>
-            )}
-
-            <form
-              onSubmit={onSubmit}
-              className="flex items-end gap-1 sm:gap-2 bg-muted border border-border rounded-3xl p-1.5 sm:p-2 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary transition-all shadow-sm"
-            >
-              <div className="flex items-center gap-0.5 sm:gap-1 pb-1 sm:pb-1 pl-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
-                >
-                  <Paperclip className="w-5 h-5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent hidden sm:flex h-10 w-10"
-                >
-                  <ImageIcon className="w-5 h-5" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent hidden sm:flex h-10 w-10"
-                >
-                  <Camera className="w-5 h-5" />
-                </Button>
-              </div>
-
-              <Textarea
-                ref={textareaRef}
-                value={inputValue}
-                onChange={(e) => setInputValue(e.target.value)}
-                onKeyDown={handleKeyDown}
-                autoFocus
-                placeholder="Hỏi tôi bất cứ điều gì..."
-                className="min-h-0 w-full max-h-32 bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-3 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none"
-                rows={1}
-                disabled={isLoading}
-              />
-
-              <div className="flex items-center gap-1 pb-1 sm:pb-1 pr-1">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
-                >
-                  <Mic className="w-5 h-5" />
-                </Button>
-                <Button
-                  type="submit"
-                  disabled={!inputValue.trim() || isLoading}
-                  size="icon"
-                  className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
-                >
-                  <Send className="w-5 h-5" />
-                </Button>
-              </div>
-            </form>
-
-            <div className="text-center mt-3">
-              <span className="text-[11px] sm:text-xs text-muted-foreground">
-                AI có thể tạo ra thông tin không chính xác. Hãy xác minh các
-                thông tin quan trọng.
-              </span>
+            <div className="w-full max-w-3xl mx-auto">
+              {errorBanner}
+              {composer}
+              {disclaimer}
             </div>
           </div>
-        </footer>
+        ) : (
+          <>
+            <main
+              ref={scrollContainerRef}
+              onScroll={handleScroll}
+              className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 pt-16 md:pt-16"
+            >
+              <div className="w-full max-w-3xl mx-auto space-y-6">
+                {messages.map((msg) =>
+                  msg.role === "user" ? (
+                    <div key={msg.id} className="flex gap-3 sm:gap-4 flex-row-reverse">
+                      <Avatar className="w-8 h-8 sm:w-10 sm:h-10 border border-border bg-primary">
+                        <AvatarFallback className="bg-primary">
+                          <User className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
+                        </AvatarFallback>
+                      </Avatar>
+
+                      <div className="max-w-[85%] sm:max-w-[80%] px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
+                        <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
+                          {msg.content}
+                        </p>
+                        <span className="text-[10px] sm:text-xs mt-2 block text-primary-foreground/80 text-right">
+                          {msg.timestamp}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    // Trả lời AI hiển thị dạng văn bản thường, không bong bóng/avatar
+                    // (theo phong cách các AI chat hiện đại như Claude). Render
+                    // markdown vì AI trả lời kèm bullet point (*), in đậm, v.v.
+                    <div key={msg.id} className="pr-2 sm:pr-8">
+                      <ReactMarkdown components={markdownComponents}>
+                        {msg.content}
+                      </ReactMarkdown>
+                    </div>
+                  ),
+                )}
+
+                {isWaitingForFirstToken && (
+                  <div className="flex items-center gap-2 pr-2 sm:pr-8">
+                    <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 text-primary animate-spin" />
+                    <span className="text-xs sm:text-sm text-muted-foreground font-medium">
+                      AI đang suy nghĩ...
+                    </span>
+                  </div>
+                )}
+                <div ref={messagesEndRef} className="h-1" />
+              </div>
+            </main>
+
+            {showScrollButton && (
+              <Button
+                size="icon"
+                onClick={() =>
+                  messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-background border border-border text-muted-foreground hover:bg-muted rounded-full shadow-lg transition-all z-20 flex items-center justify-center h-10 w-10"
+              >
+                <ChevronDown className="w-5 h-5" />
+              </Button>
+            )}
+
+            <footer className="bg-gradient-to-t from-background via-background to-transparent pt-2 pb-4 px-4 sm:px-6 w-full">
+              <div className="w-full max-w-3xl mx-auto relative">
+                {errorBanner}
+                {composer}
+                {disclaimer}
+              </div>
+            </footer>
+          </>
+        )}
       </div>
+
+      <AlertDialog
+        open={!!deletingChat}
+        onOpenChange={(open) => !open && setDeletingChat(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xoá cuộc trò chuyện?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Bạn có chắc chắn muốn xoá{" "}
+              <strong>{deletingChat?.title}</strong>? Toàn bộ tin nhắn trong
+              cuộc trò chuyện này sẽ bị xoá vĩnh viễn, không thể hoàn tác.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDeleteChat}
+              disabled={isDeletingChat}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {isDeletingChat && <Loader2 className="mr-2 w-4 h-4 animate-spin" />}
+              Xoá
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

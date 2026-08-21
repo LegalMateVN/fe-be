@@ -1,7 +1,6 @@
 import { create } from "zustand";
 import * as chatService from "@/services/chat.service";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { getMockAssistantReply } from "@/lib/mock-chat";
 import type { ChatHistoryItem, ChatMessageDto, Message } from "@/types/chat";
 
 interface ChatState {
@@ -18,17 +17,17 @@ interface ChatState {
   ) => Promise<void>;
   createNewSession: () => void;
   togglePin: (id: number) => Promise<void>;
+  renameSession: (id: number, title: string) => Promise<void>;
+  deleteSession: (id: number) => Promise<void>;
+  reorderSession: (
+    id: number,
+    prevId: number | null,
+    nextId: number | null,
+  ) => Promise<void>;
   sendMessage: (text: string) => Promise<void>;
 }
 
 const now = () => new Date().toLocaleTimeString();
-
-const welcomeMessage = (content: string): Message => ({
-  id: `welcome-${Date.now()}`,
-  role: "assistant",
-  content,
-  timestamp: now(),
-});
 
 const toMessage = (dto: ChatMessageDto, index: number): Message => ({
   id: dto.id ?? dto._id ?? `msg-${index}-${Date.now()}`,
@@ -38,15 +37,9 @@ const toMessage = (dto: ChatMessageDto, index: number): Message => ({
 });
 
 export const useChatStore = create<ChatState>((set, get) => ({
-  messages: [
-    {
-      id: 1,
-      role: "assistant",
-      content:
-        "Xin chào! Tôi là AI Legal Chatbot. Tôi có thể giúp gì cho bạn về các vấn đề pháp lý hôm nay?",
-      timestamp: now(),
-    },
-  ],
+  // Màn hình "cuộc trò chuyện mới" (chưa có tin nhắn) tự hiện lời chào riêng
+  // ở page.tsx khi messages rỗng — không cần bịa 1 message giả làm việc đó.
+  messages: [],
   chatHistory: [],
   activeSessionId: null,
   isLoading: false,
@@ -88,29 +81,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
     if (opts.skipFetch) return;
 
     if (!id || id < 0) {
-      set({
-        messages: [
-          welcomeMessage(
-            "Xin chào! Đây là phiên chat mới. Tôi có thể giúp gì cho bạn?",
-          ),
-        ],
-      });
+      set({ messages: [] });
       return;
     }
 
     set({ isLoading: true });
     try {
       const dtos = await chatService.getMessages(id);
-      set({
-        messages:
-          dtos.length > 0
-            ? dtos.map(toMessage)
-            : [
-                welcomeMessage(
-                  "Xin chào! Tôi có thể giúp gì cho bạn trong cuộc trò chuyện này?",
-                ),
-              ],
-      });
+      set({ messages: dtos.map(toMessage) });
     } catch (err) {
       console.error("Lỗi lấy lịch sử tin nhắn:", err);
       set({ messages: [] });
@@ -156,6 +134,94 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
+  renameSession: async (id, title) => {
+    const trimmed = title.trim();
+    if (!trimmed) return;
+
+    const previous = get().chatHistory.find((chat) => chat.id === id);
+    if (!previous || previous.title === trimmed) return;
+
+    set((state) => ({
+      chatHistory: state.chatHistory.map((chat) =>
+        chat.id === id ? { ...chat, title: trimmed } : chat,
+      ),
+    }));
+
+    if (id < 0) return; // phiên nháp — chưa có gì trên BE để đổi tên
+
+    try {
+      await chatService.updateSessionTitle(id, trimmed);
+    } catch (err) {
+      console.error("Lỗi khi đổi tên phiên chat:", err);
+      set((state) => ({
+        chatHistory: state.chatHistory.map((chat) =>
+          chat.id === id ? { ...chat, title: previous.title } : chat,
+        ),
+      }));
+    }
+  },
+
+  deleteSession: async (id) => {
+    const chatHistory = get().chatHistory;
+    const index = chatHistory.findIndex((chat) => chat.id === id);
+    if (index === -1) return;
+
+    const removed = chatHistory[index];
+    const wasActive = get().activeSessionId === id;
+    const nextHistory = chatHistory.filter((chat) => chat.id !== id);
+
+    set({ chatHistory: nextHistory });
+
+    if (wasActive) {
+      const nextId = nextHistory.length > 0 ? nextHistory[0].id : null;
+      await get().selectSession(nextId);
+    }
+
+    if (id < 0) return; // phiên nháp — chưa có gì trên BE để xoá
+
+    try {
+      await chatService.deleteSession(id);
+    } catch (err) {
+      console.error("Lỗi khi xoá phiên chat:", err);
+      set((state) => {
+        const restored = [...state.chatHistory];
+        restored.splice(index, 0, removed);
+        return { chatHistory: restored };
+      });
+    }
+  },
+
+  reorderSession: async (id, prevId, nextId) => {
+    if (id < 0) return; // phiên nháp — chưa có gì trên BE để sắp xếp
+
+    const previousOrder = get().chatHistory;
+    const dragged = previousOrder.find((chat) => chat.id === id);
+    if (!dragged) return;
+
+    // Optimistic: chèn ngay item đang kéo vào đúng vị trí mới trong danh
+    // sách hiện tại (giữa prevId và nextId), UI phản hồi ngay không cần đợi BE.
+    const withoutDragged = previousOrder.filter((chat) => chat.id !== id);
+    const insertAt =
+      nextId !== null
+        ? withoutDragged.findIndex((chat) => chat.id === nextId)
+        : withoutDragged.length;
+    const reordered = [...withoutDragged];
+    reordered.splice(
+      insertAt === -1 ? reordered.length : insertAt,
+      0,
+      dragged,
+    );
+
+    set({ chatHistory: reordered });
+
+    try {
+      await chatService.reorderSession(id, prevId, nextId);
+    } catch (err) {
+      console.error("Lỗi khi sắp xếp lại phiên chat:", err);
+      set({ chatHistory: previousOrder });
+    }
+  },
+
   sendMessage: async (text) => {
     const trimmed = text.trim();
     if (!trimmed) return;
@@ -166,8 +232,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
       content: trimmed,
       timestamp: now(),
     };
+    // Bong bóng trả lời rỗng, sẽ được điền dần theo từng chunk SSE nhận về.
+    const botMessageId = `bot-${Date.now()}`;
+    const botMessage: Message = {
+      id: botMessageId,
+      role: "assistant",
+      content: "",
+      timestamp: now(),
+    };
+
     set((state) => ({
-      messages: [...state.messages, userMessage],
+      messages: [...state.messages, userMessage, botMessage],
       isLoading: true,
       error: null,
     }));
@@ -175,10 +250,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       const draftId = get().activeSessionId;
       let sessionId = draftId;
+      let isNewSession = false;
 
       // Chưa có session thật (lần đầu chat, hoặc đang ở phiên nháp) — tạo
       // session trên BE trước khi lưu tin nhắn.
       if (!sessionId || sessionId < 0) {
+        isNewSession = true;
+
         const words = trimmed.split(" ");
         let title = words.slice(0, 6).join(" ");
         if (words.length > 6) title += "...";
@@ -196,28 +274,71 @@ export const useChatStore = create<ChatState>((set, get) => ({
                 )
               : [{ id: newSession.id, title: newSession.title }, ...state.chatHistory],
         }));
-        // skipFetch: ta sẽ tự thêm message vào state ngay bên dưới, không
-        // cần load lại lịch sử (session vừa tạo chưa có message nào).
+        // skipFetch: chỉ set activeSessionId, không đụng `messages` — user
+        // message + bong bóng trả lời rỗng ở trên vẫn còn nguyên.
         await get().selectSession(sessionId, { skipFetch: true });
       }
 
-      const messageDto = await chatService.sendMessage(sessionId, trimmed);
+// BE vừa touchSession() (cập nhật updatedAt = hiện tại) ngay khi lưu
+      // tin nhắn user — phản ánh lại y hệt ở FE: đưa session lên đầu
+      // chatHistory ngay lúc gửi, không đợi AI trả lời xong. Giữ nguyên thứ
+      // tự tương đối của các session còn lại (cả ghim lẫn không ghim).
+      set((state) => {
+        const index = state.chatHistory.findIndex(
+          (chat) => chat.id === sessionId,
+        );
+        if (index <= 0) return state;
 
-      // BE gọi AI Service thật và trả về message role="assistant". Chỉ rơi
-      // về mock khi BE trả null/thiếu content (lỗi bất thường, không phải
-      // luồng chính).
-      const assistantContent =
-        messageDto?.role === "assistant" && messageDto?.content
-          ? messageDto.content
-          : getMockAssistantReply(trimmed);
+        const target = state.chatHistory[index];
+        const rest = state.chatHistory.filter((chat) => chat.id !== sessionId);
+        return { chatHistory: [target, ...rest] };
+      });
 
-      const botMessage: Message = {
-        id: messageDto?.id ?? messageDto?._id ?? `bot-${Date.now()}`,
-        role: "assistant",
-        content: assistantContent,
-        timestamp: now(),
-      };
-      set((state) => ({ messages: [...state.messages, botMessage] }));
+      // Tên tạm (vài từ đầu câu hỏi) chỉ là placeholder — token đầu tiên của
+      // title_chunk sẽ THAY THẾ nó (không phải nối thêm), các token sau đó
+      // mới nối tiếp, tạo hiệu ứng gõ dần cho tên phiên chat.
+      let titleStarted = false;
+
+      await chatService.sendMessageStream(sessionId, trimmed, {
+        onChunk: (chunk) => {
+          set((state) => ({
+            messages: state.messages.map((m) =>
+              m.id === botMessageId ? { ...m, content: m.content + chunk } : m,
+            ),
+          }));
+        },
+        onMessageSaved: (messageId) => {
+          set((state) => ({
+            messages: state.messages.map((m) =>
+              m.id === botMessageId ? { ...m, id: messageId } : m,
+            ),
+          }));
+        },
+        onTitleChunk: (chunk) => {
+          if (!isNewSession) return;
+          set((state) => ({
+            chatHistory: state.chatHistory.map((chat) =>
+              chat.id === sessionId
+                ? { ...chat, title: titleStarted ? chat.title + chunk : chunk }
+                : chat,
+            ),
+          }));
+          titleStarted = true;
+        },
+        onTitleDone: (title) => {
+          if (!isNewSession) return;
+          set((state) => ({
+            chatHistory: state.chatHistory.map((chat) =>
+              chat.id === sessionId ? { ...chat, title } : chat,
+            ),
+          }));
+        },
+        onError: (message) => {
+          set({
+            error: message || "Lỗi mạng: Không thể gửi tin nhắn đến máy chủ.",
+          });
+        },
+      });
     } catch (err: unknown) {
       console.error("Lỗi khi gửi tin nhắn:", err);
       set({

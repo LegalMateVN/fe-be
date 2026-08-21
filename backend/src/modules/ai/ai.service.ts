@@ -2,6 +2,7 @@ import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
+import { Readable } from 'stream';
 
 export interface IngestDocumentPayload {
   documentId: number;
@@ -41,6 +42,10 @@ export interface AskResult {
   answer: string;
   citations: Record<string, any>[];
   status: string;
+}
+
+export interface GenerateTitleResult {
+  title: string;
 }
 
 @Injectable()
@@ -103,6 +108,53 @@ export class AiService {
         question,
         history,
       }),
+    );
+
+    return response.data;
+  }
+
+  async generateTitle(question: string, answer: string): Promise<string> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.post<GenerateTitleResult>(`${baseUrl}/titles`, {
+        question,
+        answer,
+      }),
+    );
+
+    return response.data.title;
+  }
+
+  async askStream(
+    question: string,
+    history: AskChatTurn[],
+  ): Promise<Readable> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.post(
+        `${baseUrl}/ask/stream`,
+        { question, history },
+        { responseType: 'stream' },
+      ),
+    );
+
+    return response.data;
+  }
+
+  async generateTitleStream(
+    question: string,
+    answer: string,
+  ): Promise<Readable> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.post(
+        `${baseUrl}/titles/stream`,
+        { question, answer },
+        { responseType: 'stream' },
+      ),
     );
 
     return response.data;

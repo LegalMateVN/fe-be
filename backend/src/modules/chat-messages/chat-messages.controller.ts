@@ -5,6 +5,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   Res,
   UseGuards,
 } from '@nestjs/common';
@@ -12,6 +13,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { ChatMessagesService } from './chat-messages.service';
 import { CreateMessageDto } from './dto/create-message.dto';
+import { GetMessagesQueryDto } from './dto/get-messages-query.dto';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { CurrentUser } from 'src/decorators/current-user.decorator';
 import { ResponseData } from 'src/global/globalClass';
@@ -26,15 +28,21 @@ export class ChatMessagesController {
   constructor(private readonly chatMessagesService: ChatMessagesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get all messages in a chat session' })
+  @ApiOperation({
+    summary:
+      'Get messages in a chat session, paginated newest-first (lazy loading)',
+  })
   async getMessages(
     @Param('sessionId') sessionId: string,
     @CurrentUser() user: any,
+    @Query() query: GetMessagesQueryDto,
   ) {
     try {
       const data = await this.chatMessagesService.getSessionMessages(
         +sessionId,
         user.id,
+        query.cursor,
+        query.limit,
       );
       return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
     } catch (error: any) {

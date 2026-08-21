@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 
 import {
   Send,
@@ -236,6 +236,17 @@ export default function ChatInterface() {
   const error = useChatStore((state) => state.error);
   const chatHistory = useChatStore((state) => state.chatHistory);
   const activeSessionId = useChatStore((state) => state.activeSessionId);
+  // Chưa chọn session thật (mới mở app) hoặc đang ở phiên nháp chưa gửi tin
+  // nào — hiện màn hình chào kiểu claude.ai/new, ô nhập nằm giữa. Ngay khi
+  // gửi tin đầu tiên, activeSessionId đổi thành id thật -> tự quay về layout
+  // thường (input dưới đáy, tin nhắn cuộn ở trên). Khai báo sớm vì vài effect
+  // phía dưới (đo scrollbar) cần dùng tới trước điểm nó từng được định nghĩa.
+  const isNewConversation = activeSessionId === null || activeSessionId < 0;
+  const messagesCursor = useChatStore((state) => state.messagesCursor);
+  const isLoadingMoreMessages = useChatStore(
+    (state) => state.isLoadingMoreMessages,
+  );
+  const loadOlderMessages = useChatStore((state) => state.loadOlderMessages);
   const fetchSessions = useChatStore((state) => state.fetchSessions);
   const selectSession = useChatStore((state) => state.selectSession);
   const createNewSession = useChatStore((state) => state.createNewSession);
@@ -271,6 +282,34 @@ export default function ChatInterface() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // true trong lúc đang chèn tin nhắn cũ vào đầu danh sách (lazy load) — chặn
+  // effect auto-scroll-xuống-cuối bên dưới nhảy lộn xộn vì `messages` đổi.
+  const isLoadingOlderRef = useRef(false);
+  // true ở lần `messages` đổi đầu tiên sau khi mở/chuyển session (kể cả lần
+  // load đầu khi mount trang) — lần đó phải nhảy THẲNG xuống cuối (behavior
+  // "auto"), không animate "smooth", vì đang load nguyên 1 trang tin nhắn nên
+  // scrollIntoView(smooth) dễ bị ngắt giữa chừng do layout còn đang settle,
+  // gây cảm giác dừng lại ở giữa màn hình thay vì tới đáy.
+  const isInitialLoadRef = useRef(true);
+
+  useEffect(() => {
+    isInitialLoadRef.current = true;
+  }, [activeSessionId]);
+
+  // Độ rộng scrollbar thật của trình duyệt/OS hiện tại (khác nhau tuỳ máy,
+  // và bằng 0 khi nội dung chưa đủ dài để cuộn) — đo trực tiếp thay vì đoán
+  // 1 số cố định, để header chừa đúng khoảng này ra, không đè lên scrollbar.
+  const [scrollbarWidth, setScrollbarWidth] = useState(0);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = scrollContainerRef.current;
+      setScrollbarWidth(el ? el.offsetWidth - el.clientWidth : 0);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [messages, isNewConversation]);
 
   const userName = user?.name || "Người dùng";
 
@@ -338,10 +377,13 @@ export default function ChatInterface() {
     }
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (isLoadingOlderRef.current) return;
+
     messagesEndRef.current?.scrollIntoView({
-      behavior: "smooth",
+      behavior: isInitialLoadRef.current ? "auto" : "smooth",
     });
+    isInitialLoadRef.current = false;
   }, [messages]);
 
   useEffect(() => {
@@ -366,11 +408,42 @@ export default function ChatInterface() {
   }, []);
 
   const handleScroll = () => {
-    if (scrollContainerRef.current) {
-      const { scrollTop, scrollHeight, clientHeight } =
-        scrollContainerRef.current;
-      setShowScrollButton(scrollHeight - scrollTop - clientHeight > 100);
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const { scrollTop, scrollHeight, clientHeight } = container;
+    setShowScrollButton(scrollHeight - scrollTop - clientHeight > 100);
+
+    if (
+      scrollTop < 200 &&
+      messagesCursor &&
+      !isLoadingMoreMessages &&
+      !isLoadingOlderRef.current
+    ) {
+      void handleLoadOlderMessages();
     }
+  };
+
+  // Chèn tin nhắn cũ hơn vào đầu danh sách mà không làm màn hình giật: đo
+  // scrollHeight trước/sau khi DOM cập nhật rồi bù lại scrollTop đúng bằng
+  // phần chiều cao vừa thêm vào phía trên, để nội dung đang xem đứng yên.
+  const handleLoadOlderMessages = async () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const prevScrollHeight = container.scrollHeight;
+    const prevScrollTop = container.scrollTop;
+    isLoadingOlderRef.current = true;
+
+    await loadOlderMessages();
+
+    requestAnimationFrame(() => {
+      const el = scrollContainerRef.current;
+      if (el) {
+        el.scrollTop = prevScrollTop + (el.scrollHeight - prevScrollHeight);
+      }
+      isLoadingOlderRef.current = false;
+    });
   };
 
   const onSubmit = async (e?: React.FormEvent) => {
@@ -413,11 +486,6 @@ export default function ChatInterface() {
   const isWaitingForFirstToken =
     isLoading && lastMessage?.role === "assistant" && lastMessage.content === "";
   const avatarChar = userName.charAt(0).toUpperCase();
-  // Chưa chọn session thật (mới mở app) hoặc đang ở phiên nháp chưa gửi tin
-  // nào — hiện màn hình chào kiểu claude.ai/new, ô nhập nằm giữa. Ngay khi
-  // gửi tin đầu tiên, activeSessionId đổi thành id thật -> tự quay về layout
-  // thường (input dưới đáy, tin nhắn cuộn ở trên).
-  const isNewConversation = activeSessionId === null || activeSessionId < 0;
 
   const errorBanner = error ? (
     <div className="mb-3 px-4 py-2.5 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2">
@@ -755,7 +823,10 @@ export default function ChatInterface() {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 h-full relative bg-background">
-        <header className="bg-background/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center gap-3 z-10 w-full absolute top-0">
+        <header
+          style={{ width: `calc(100% - ${scrollbarWidth}px)` }}
+          className="bg-background/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center gap-3 z-10 absolute top-0"
+        >
           <Button
             variant="ghost"
             size="icon"
@@ -797,9 +868,14 @@ export default function ChatInterface() {
             <main
               ref={scrollContainerRef}
               onScroll={handleScroll}
-              className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 pt-16 md:pt-16"
+              className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 pt-20 md:pt-20"
             >
               <div className="w-full max-w-3xl mx-auto space-y-6">
+                {isLoadingMoreMessages && (
+                  <div className="flex justify-center py-2">
+                    <Loader2 className="w-4 h-4 text-muted-foreground animate-spin" />
+                  </div>
+                )}
                 {messages.map((msg) =>
                   msg.role === "user" ? (
                     <div key={msg.id} className="flex gap-3 sm:gap-4 flex-row-reverse">

@@ -10,6 +10,7 @@ import { ChatMessagesModule } from './modules/chat-messages/chat-messages.module
 import { ChatSessionModule } from './modules/chat-session/chat-session.module';
 import { DocumentModule } from './modules/document/document.module';
 import { DocumentChunkModule } from './modules/document_chunk/document-chunk.module';
+import { HealthModule } from './modules/health/health.module';
 import { UserModule } from './modules/user/user.module';
 
 @Module({
@@ -45,6 +46,7 @@ import { UserModule } from './modules/user/user.module';
       }),
     }),
 
+    HealthModule,
     UserModule,
     AuthModule,
     ChatSessionModule,

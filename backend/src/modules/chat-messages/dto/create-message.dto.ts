@@ -9,13 +9,13 @@ export enum MessageRole {
 export class CreateMessageDto {
   @ApiProperty({
     enum: MessageRole,
-    description: 'Vai trò: user hoặc assistant',
+    description: 'Role: user or assistant',
   })
   @IsEnum(MessageRole)
   @IsNotEmpty()
   role: MessageRole;
 
-  @ApiProperty({ description: 'Nội dung tin nhắn' })
+  @ApiProperty({ description: 'Message content' })
   @IsString()
   @IsNotEmpty()
   content: string;

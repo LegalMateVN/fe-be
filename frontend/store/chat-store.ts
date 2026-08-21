@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import * as chatService from "@/services/chat.service";
+import { getApiErrorMessage } from "@/lib/api-error";
 import type { ChatHistoryItem, ChatMessageDto, Message } from "@/types/chat";
 
 interface ChatState {
@@ -278,7 +279,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         await get().selectSession(sessionId, { skipFetch: true });
       }
 
-      // BE vừa touchSession() (cập nhật updatedAt = hiện tại) ngay khi lưu
+// BE vừa touchSession() (cập nhật updatedAt = hiện tại) ngay khi lưu
       // tin nhắn user — phản ánh lại y hệt ở FE: đưa session lên đầu
       // chatHistory ngay lúc gửi, không đợi AI trả lời xong. Giữ nguyên thứ
       // tự tương đối của các session còn lại (cả ghim lẫn không ghim).
@@ -338,12 +339,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
           });
         },
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Lỗi khi gửi tin nhắn:", err);
       set({
         error:
-          err.response?.data?.message ||
-          err.message ||
+          getApiErrorMessage(err) ||
           "Lỗi mạng: Không thể gửi tin nhắn đến máy chủ.",
       });
     } finally {

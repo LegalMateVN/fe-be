@@ -252,7 +252,9 @@ export default function ChatInterface() {
   const [inputValue, setInputValue] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [showScrollButton, setShowScrollButton] = useState<boolean>(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(
+    () => typeof window === "undefined" || window.innerWidth >= 768,
+  );
   const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
   const [deletingChat, setDeletingChat] = useState<ChatHistoryItem | null>(
     null,
@@ -281,6 +283,11 @@ export default function ChatInterface() {
     logout();
     setShowUserMenu(false);
     router.push("/login");
+  };
+
+  const handleOpenProfile = () => {
+    setShowUserMenu(false);
+    router.push("/profile");
   };
 
   const togglePin = (id: number, e: React.MouseEvent) => {
@@ -330,12 +337,6 @@ export default function ChatInterface() {
       setIsDeletingChat(false);
     }
   };
-
-  useEffect(() => {
-    if (window.innerWidth < 768) {
-      setIsSidebarOpen(false);
-    }
-  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({
@@ -674,7 +675,11 @@ export default function ChatInterface() {
           >
             {showUserMenu && (
               <div className="absolute bottom-20 left-4 right-4 bg-popover border border-border rounded-xl shadow-xl p-2 z-50 animate-in fade-in slide-in-from-bottom-2">
-                <div className="px-3 py-3 border-b border-border mb-1">
+                <button
+                  type="button"
+                  onClick={handleOpenProfile}
+                  className="mb-1 w-full rounded-lg border-b border-border px-3 py-3 text-left transition-colors hover:bg-accent"
+                >
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10">
                       <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
@@ -690,11 +695,11 @@ export default function ChatInterface() {
                       </p>
                     </div>
                   </div>
-                </div>
+                </button>
                 {user?.role === "admin" && (
                   <Button
                     variant="ghost"
-                    onClick={() => router.push("/users")}
+                    onClick={() => router.push("/admin/users")}
                     className="w-full justify-start gap-3 text-foreground"
                   >
                     <Settings className="w-4 h-4" />
@@ -713,7 +718,11 @@ export default function ChatInterface() {
             )}
 
             <div className="flex items-center justify-between p-2 -mx-2 rounded-lg transition-colors">
-              <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={handleOpenProfile}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left transition-colors hover:bg-accent"
+              >
                 <Avatar className="h-9 w-9">
                   <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
                     {avatarChar}
@@ -727,7 +736,7 @@ export default function ChatInterface() {
                     {user?.role === "admin" ? "Admin" : "Người dùng"}
                   </span>
                 </div>
-              </div>
+              </button>
               <Button
                 variant="ghost"
                 size="icon"

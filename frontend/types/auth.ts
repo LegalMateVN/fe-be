@@ -2,12 +2,25 @@ export interface AuthUser {
   id: number | string;
   name: string;
   email: string;
+  phone?: string;
+  dateOfBirth?: string;
+  isActive?: boolean;
+  created_At?: string;
+  updated_At?: string;
   role: "user" | "admin";
 }
 
 export interface LoginPayload {
   email: string;
   password: string;
+}
+
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  dateOfBirth: string;
 }
 
 export interface LoginResult {

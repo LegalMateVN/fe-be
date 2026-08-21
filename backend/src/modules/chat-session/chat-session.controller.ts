@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpStatus,
   Param,
@@ -11,6 +12,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ChatSessionService } from './chat-session.service';
 import { CreateSessionDto } from './dto/create-session.dto';
+import { ReorderSessionDto } from './dto/reorder-session.dto';
 import { UpdateSessionDto } from './dto/update-session.dto';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { CurrentUser } from 'src/decorators/current-user.decorator';
@@ -60,19 +62,61 @@ export class ChatSessionController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Ghim/bỏ ghim một phiên chat' })
+  @ApiOperation({ summary: 'Đổi tên và/hoặc ghim/bỏ ghim một phiên chat' })
   async updateSession(
     @CurrentUser() user: any,
     @Param('id') id: string,
     @Body() dto: UpdateSessionDto,
   ) {
     try {
-      const data = await this.chatSessionService.setPinned(
+      const data = await this.chatSessionService.updateSession(+id, user.id, {
+        title: dto.title,
+        isPinned: dto.isPinned,
+      });
+      return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
+    } catch (error: any) {
+      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
+      return new ResponseData(
+        null,
+        status,
+        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Patch(':id/reorder')
+  @ApiOperation({
+    summary: 'Kéo-thả sắp xếp lại vị trí một phiên chat trong sidebar',
+  })
+  async reorderSession(
+    @CurrentUser() user: any,
+    @Param('id') id: string,
+    @Body() dto: ReorderSessionDto,
+  ) {
+    try {
+      const data = await this.chatSessionService.reorderSession(
         +id,
         user.id,
-        dto.isPinned,
+        dto.prevSessionId ?? null,
+        dto.nextSessionId ?? null,
       );
       return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
+    } catch (error: any) {
+      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
+      return new ResponseData(
+        null,
+        status,
+        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Delete(':id')
+  @ApiOperation({ summary: 'Xoá một phiên chat và toàn bộ tin nhắn của nó' })
+  async deleteSession(@CurrentUser() user: any, @Param('id') id: string) {
+    try {
+      await this.chatSessionService.deleteSession(+id, user.id);
+      return new ResponseData(null, HttpStatus.OK, HttpMessage.OK);
     } catch (error: any) {
       const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
       return new ResponseData(

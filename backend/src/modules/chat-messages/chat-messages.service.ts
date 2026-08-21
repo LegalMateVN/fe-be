@@ -1,8 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import type { Response } from 'express';
 import { Model } from 'mongoose';
 import { AiService, AskChatTurn } from '../ai/ai.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
+import { formatSseEvent, parseSseStream } from '../../global/sse';
 import { ChatMessage } from './schemas/chat-message.schema';
 import { CreateMessageDto, MessageRole } from './dto/create-message.dto';
 
@@ -52,7 +54,166 @@ export class ChatMessagesService {
       return userMessage;
     }
 
-    return this.replyWithAi(sessionId, createMessageDto.content, history);
+    const isFirstMessage = history.length === 0;
+
+    return this.replyWithAi(
+      sessionId,
+      userId,
+      createMessageDto.content,
+      history,
+      isFirstMessage,
+    );
+  }
+
+  // Biến thể streaming của addMessage(): tin nhắn user vẫn lưu như cũ, nhưng
+  // câu trả lời AI được relay từng chunk qua SSE thay vì đợi xong toàn bộ rồi
+  // mới trả 1 lần. `res` do controller mở sẵn (đã set header text/event-stream).
+  async addMessageStream(
+    sessionId: number,
+    userId: number,
+    createMessageDto: CreateMessageDto,
+    res: Response,
+  ): Promise<void> {
+    await this.chatSessionService.getSessionForUser(sessionId, userId);
+
+    const history = await this.getRecentHistory(sessionId);
+
+    const userMessage = new this.chatMessageModel({
+      sessionId,
+      role: createMessageDto.role,
+      content: createMessageDto.content,
+    });
+    await userMessage.save();
+
+    await this.chatSessionService.touchSession(sessionId);
+
+    if (createMessageDto.role !== MessageRole.USER) {
+      res.write(formatSseEvent({ type: 'end' }));
+      return;
+    }
+
+    const isFirstMessage = history.length === 0;
+
+    await this.streamAiReply(
+      sessionId,
+      userId,
+      createMessageDto.content,
+      history,
+      isFirstMessage,
+      res,
+    );
+  }
+
+  private async streamAiReply(
+    sessionId: number,
+    userId: number,
+    question: string,
+    history: AskChatTurn[],
+    isFirstMessage: boolean,
+    res: Response,
+  ): Promise<void> {
+    let citations: Record<string, any>[] = [];
+    let fullAnswer = '';
+    let status = 'answered';
+
+    try {
+      const upstream = await this.aiService.askStream(question, history);
+
+      for await (const event of parseSseStream(upstream)) {
+        if (event.type === 'citations') {
+          citations = event.citations;
+          res.write(formatSseEvent({ type: 'citations', citations }));
+        } else if (event.type === 'chunk') {
+          fullAnswer += event.text;
+          res.write(formatSseEvent({ type: 'chunk', text: event.text }));
+        } else if (event.type === 'done') {
+          status = event.status;
+        }
+      }
+
+      const assistantMessage = new this.chatMessageModel({
+        sessionId,
+        role: MessageRole.ASSISTANT,
+        content: fullAnswer,
+        citations,
+      });
+      const savedMessage = await assistantMessage.save();
+
+      res.write(
+        formatSseEvent({
+          type: 'message_saved',
+          messageId: String(savedMessage._id),
+          status,
+        }),
+      );
+
+      if (isFirstMessage) {
+        await this.streamRenameSession(sessionId, userId, question, fullAnswer, res);
+      }
+    } catch (error) {
+      this.logger.error(
+        `AI stream failed for session ${sessionId}: ${error}`,
+      );
+
+      const fallbackMessage = new this.chatMessageModel({
+        sessionId,
+        role: MessageRole.ASSISTANT,
+        content: AI_UNAVAILABLE_MESSAGE,
+      });
+      const savedFallback = await fallbackMessage.save();
+
+      res.write(formatSseEvent({ type: 'chunk', text: AI_UNAVAILABLE_MESSAGE }));
+      res.write(
+        formatSseEvent({
+          type: 'message_saved',
+          messageId: String(savedFallback._id),
+          status: 'error',
+        }),
+      );
+    } finally {
+      res.write(formatSseEvent({ type: 'end' }));
+    }
+  }
+
+  // Tương tự renameSessionFromFirstExchange nhưng relay tên đang gõ (title
+  // chunk) sang client theo thời gian thực, rồi mới PATCH tên chính thức khi
+  // AI sinh xong. Lỗi ở đây không ném ra ngoài — không được làm hỏng luồng
+  // trả lời chính đã relay xong.
+  private async streamRenameSession(
+    sessionId: number,
+    userId: number,
+    question: string,
+    answer: string,
+    res: Response,
+  ): Promise<void> {
+    try {
+      const upstream = await this.aiService.generateTitleStream(
+        question,
+        answer,
+      );
+
+      let title = '';
+
+      for await (const event of parseSseStream(upstream)) {
+        if (event.type === 'chunk') {
+          title += event.text;
+          res.write(formatSseEvent({ type: 'title_chunk', text: event.text }));
+        }
+      }
+
+      const cleanTitle = title.trim().replace(/^["']|["']$/g, '');
+
+      if (cleanTitle) {
+        await this.chatSessionService.updateSession(sessionId, userId, {
+          title: cleanTitle,
+        });
+        res.write(formatSseEvent({ type: 'title_done', title: cleanTitle }));
+      }
+    } catch (error) {
+      this.logger.error(
+        `Session title stream failed for session ${sessionId}: ${error}`,
+      );
+    }
   }
 
   private async getRecentHistory(sessionId: number): Promise<AskChatTurn[]> {
@@ -72,8 +233,10 @@ export class ChatMessagesService {
 
   private async replyWithAi(
     sessionId: number,
+    userId: number,
     question: string,
     history: AskChatTurn[],
+    isFirstMessage: boolean,
   ) {
     try {
       const aiResult = await this.aiService.ask(question, history);
@@ -85,7 +248,18 @@ export class ChatMessagesService {
         citations: aiResult.citations,
       });
 
-      return await assistantMessage.save();
+      const savedMessage = await assistantMessage.save();
+
+      if (isFirstMessage) {
+        await this.renameSessionFromFirstExchange(
+          sessionId,
+          userId,
+          question,
+          aiResult.answer,
+        );
+      }
+
+      return savedMessage;
     } catch (error) {
       this.logger.error(
         `AI service call failed for session ${sessionId}: ${error}`,
@@ -98,6 +272,30 @@ export class ChatMessagesService {
       });
 
       return fallbackMessage.save();
+    }
+  }
+
+  // Tên phiên chat lúc tạo chỉ là vài từ đầu câu hỏi (đặt tạm ở FE) — sau khi
+  // có cặp hỏi/đáp đầu tiên, nhờ AI đặt lại tên cho đúng chủ đề hơn. Lỗi ở
+  // đây không được chặn luồng trả lời chính, cứ giữ tên tạm nếu thất bại.
+  private async renameSessionFromFirstExchange(
+    sessionId: number,
+    userId: number,
+    question: string,
+    answer: string,
+  ): Promise<void> {
+    try {
+      const title = await this.aiService.generateTitle(question, answer);
+
+      if (title?.trim()) {
+        await this.chatSessionService.updateSession(sessionId, userId, {
+          title: title.trim(),
+        });
+      }
+    } catch (error) {
+      this.logger.error(
+        `Session title generation failed for session ${sessionId}: ${error}`,
+      );
     }
   }
 }

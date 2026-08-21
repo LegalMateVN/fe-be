@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Edit,
@@ -45,6 +45,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { getApiErrorMessage } from "@/lib/api-error";
 import * as documentService from "@/services/document.service";
 import type { DocumentIngestionStatus, LegalDocument } from "@/types/document";
 
@@ -121,24 +122,28 @@ export default function DocumentsManagementPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [viewingId, setViewingId] = useState<number | null>(null);
 
-  const fetchDocuments = async (searchTerm?: string) => {
+  const fetchDocuments = useCallback(async (searchTerm?: string) => {
     setIsLoading(true);
     try {
       const data = await documentService.getDocuments(searchTerm);
       setDocuments(data);
       setError(null);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setError(
-        err.response?.data?.message || "Không thể tải danh sách tài liệu",
+        getApiErrorMessage(err) || "Không thể tải danh sách tài liệu",
       );
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    fetchDocuments();
-  }, []);
+    const searchTimer = window.setTimeout(() => {
+      void fetchDocuments(search.trim() || undefined);
+    }, 300);
+
+    return () => window.clearTimeout(searchTimer);
+  }, [fetchDocuments, search]);
 
   useEffect(() => {
     return () => {
@@ -188,11 +193,6 @@ export default function DocumentsManagementPage() {
         };
       });
     }, 1800);
-  };
-
-  const handleSearchSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    fetchDocuments(search.trim() || undefined);
   };
 
   const handleOpenUpload = () => {
@@ -291,16 +291,12 @@ export default function DocumentsManagementPage() {
         }, 2500);
       }
       fetchDocuments(search.trim() || undefined);
-    } catch (err: any) {
+    } catch (err: unknown) {
       clearProcessingTimer();
       setIsUploadMinimized(false);
       setUploadProgress(null);
       setIsModalOpen(true);
-      const errorData = err.response?.data;
-      const message = Array.isArray(errorData?.message)
-        ? errorData.message.join(", ")
-        : errorData?.message || "Thao tác thất bại";
-      setFormError(message);
+      setFormError(getApiErrorMessage(err) || "Thao tác thất bại");
     } finally {
       setIsSubmitting(false);
     }
@@ -311,8 +307,8 @@ export default function DocumentsManagementPage() {
     try {
       const { url } = await documentService.getViewUrl(doc.id);
       window.open(url, "_blank", "noopener,noreferrer");
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Không thể mở tài liệu");
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || "Không thể mở tài liệu");
     } finally {
       setViewingId(null);
     }
@@ -325,8 +321,8 @@ export default function DocumentsManagementPage() {
       await documentService.deleteDocument(deletingDocument.id);
       setDeletingDocument(null);
       fetchDocuments(search.trim() || undefined);
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Xóa thất bại");
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || "Xóa thất bại");
     } finally {
       setIsDeleting(false);
     }
@@ -544,7 +540,7 @@ export default function DocumentsManagementPage() {
         </div>
       )}
 
-      <form onSubmit={handleSearchSubmit} className="mb-4 relative max-w-sm">
+      <form onSubmit={(e) => e.preventDefault()} className="mb-4 relative max-w-sm">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
           value={search}

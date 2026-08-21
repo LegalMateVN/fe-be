@@ -1,11 +1,23 @@
-import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  Logger,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Role } from 'src/global/globalEnum';
 import { Repository } from 'typeorm';
+import { ChangePasswordDto } from './dto/changePassword.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
+import { UpdateProfileDto } from './dto/updateProfile.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
+
+export type ChangePasswordResult =
+  | { type: 'SUCCESS' }
+  | { type: 'INVALID_CURRENT_PASSWORD' }
+  | { type: 'NOT_FOUND' };
 
 @Injectable()
 export class UserService {
@@ -71,6 +83,29 @@ export class UserService {
     return this.userRepository.findOneBy({ id });
   }
 
+  async updateProfile(
+    id: number,
+    updateProfileDto: UpdateProfileDto,
+  ): Promise<User | null> {
+    const user = await this.userRepository.findOneBy({ id });
+
+    if (!user) {
+      return null;
+    }
+
+    const updateData = Object.fromEntries(
+      Object.entries(updateProfileDto).filter(
+        ([, value]) => value !== undefined,
+      ),
+    ) as Partial<Pick<User, 'name' | 'phone' | 'dateOfBirth'>>;
+
+    if (Object.keys(updateData).length > 0) {
+      await this.userRepository.update(id, updateData);
+    }
+
+    return this.userRepository.findOneBy({ id });
+  }
+
   async remove(id: number): Promise<boolean> {
     const result = await this.userRepository.delete(id);
     return result.affected ? result.affected > 0 : false;
@@ -101,13 +136,51 @@ export class UserService {
       return null;
     }
 
+    if (!user.isActive) {
+      throw new UnauthorizedException('Tài khoản của bạn đã bị khóa');
+    }
+
     return user;
   }
 
+  async findByIdWithPassword(id: number): Promise<User | null> {
+    return this.userRepository
+      .createQueryBuilder('user')
+      .addSelect('user.password')
+      .where('user.id = :id', { id })
+      .getOne();
+  }
+
+  async changePassword(
+    userId: number,
+    changePasswordDto: ChangePasswordDto,
+  ): Promise<ChangePasswordResult> {
+    const user = await this.findByIdWithPassword(userId);
+
+    if (!user) {
+      return { type: 'NOT_FOUND' };
+    }
+
+    const isCurrentPasswordValid = await bcrypt.compare(
+      changePasswordDto.currentPassword,
+      user.password,
+    );
+
+    if (!isCurrentPasswordValid) {
+      return { type: 'INVALID_CURRENT_PASSWORD' };
+    }
+
+    user.password = await bcrypt.hash(changePasswordDto.newPassword, 10);
+    await this.userRepository.save(user);
+
+    return { type: 'SUCCESS' };
+  }
+
   private withoutPassword(user: User): User {
-    const { password: _password, ...safeUser } = user as User & {
+    const safeUser = { ...user } as Partial<User> & {
       password?: string;
     };
+    delete safeUser.password;
 
     return safeUser as User;
   }

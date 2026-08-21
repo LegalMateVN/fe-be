@@ -46,6 +46,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { stripDiacritics } from "@/lib/utils";
 import * as documentService from "@/services/document.service";
 import type { DocumentIngestionStatus, LegalDocument } from "@/types/document";
 
@@ -122,10 +123,10 @@ export default function DocumentsManagementPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [viewingId, setViewingId] = useState<number | null>(null);
 
-  const fetchDocuments = useCallback(async (searchTerm?: string) => {
+  const fetchDocuments = useCallback(async () => {
     setIsLoading(true);
     try {
-      const data = await documentService.getDocuments(searchTerm);
+      const data = await documentService.getDocuments();
       setDocuments(data);
       setError(null);
     } catch (err: unknown) {
@@ -138,12 +139,19 @@ export default function DocumentsManagementPage() {
   }, []);
 
   useEffect(() => {
-    const searchTimer = window.setTimeout(() => {
-      void fetchDocuments(search.trim() || undefined);
-    }, 300);
+    void fetchDocuments();
+  }, [fetchDocuments]);
 
-    return () => window.clearTimeout(searchTimer);
-  }, [fetchDocuments, search]);
+  // Tìm kiếm tương đối ở client, giống hệt cách làm ở sidebar session: bỏ
+  // dấu cả 2 vế nên gõ "hinh su" vẫn khớp "Hình sự".
+  const normalizedSearch = stripDiacritics(search.trim().toLowerCase());
+  const filteredDocuments = normalizedSearch
+    ? documents.filter((doc) =>
+        [doc.title, doc.originalFileName].some((value) =>
+          value ? stripDiacritics(value.toLowerCase()).includes(normalizedSearch) : false,
+        ),
+      )
+    : documents;
 
   useEffect(() => {
     return () => {
@@ -290,7 +298,7 @@ export default function DocumentsManagementPage() {
           completionTimerRef.current = null;
         }, 2500);
       }
-      fetchDocuments(search.trim() || undefined);
+      fetchDocuments();
     } catch (err: unknown) {
       clearProcessingTimer();
       setIsUploadMinimized(false);
@@ -320,7 +328,7 @@ export default function DocumentsManagementPage() {
     try {
       await documentService.deleteDocument(deletingDocument.id);
       setDeletingDocument(null);
-      fetchDocuments(search.trim() || undefined);
+      fetchDocuments();
     } catch (err: unknown) {
       setError(getApiErrorMessage(err) || "Xóa thất bại");
     } finally {
@@ -575,17 +583,19 @@ export default function DocumentsManagementPage() {
                   Đang tải dữ liệu...
                 </TableCell>
               </TableRow>
-            ) : documents.length === 0 ? (
+            ) : filteredDocuments.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={5}
                   className="text-center py-12 text-muted-foreground"
                 >
-                  Chưa có tài liệu nào.
+                  {normalizedSearch
+                    ? "Không tìm thấy tài liệu phù hợp."
+                    : "Chưa có tài liệu nào."}
                 </TableCell>
               </TableRow>
             ) : (
-              documents.map((doc) => (
+              filteredDocuments.map((doc) => (
                 <TableRow key={doc.id}>
                   <TableCell className="font-medium">
                     <div>{doc.title}</div>

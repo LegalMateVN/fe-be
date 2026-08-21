@@ -759,8 +759,9 @@ export default function ChatInterface() {
           <Button
             variant="ghost"
             size="icon"
-            className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10 md:hidden"
+            className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            title={isSidebarOpen ? "Đóng sidebar" : "Mở sidebar"}
           >
             <Menu className="w-6 h-6" />
           </Button>

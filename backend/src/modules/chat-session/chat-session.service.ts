@@ -7,7 +7,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model } from 'mongoose';
 import { Repository } from 'typeorm';
-import { ChatMessage } from '../chat-messages/schemas/chat-message.schema';
+import {
+  ChatMessage,
+  TokenUsage,
+} from '../chat-messages/schemas/chat-message.schema';
 import { ChatSession } from './entities/chat-session.entity';
 
 @Injectable()
@@ -58,6 +61,40 @@ export class ChatSessionService {
 
   async touchSession(sessionId: number): Promise<void> {
     await this.sessionRepository.update(sessionId, { updatedAt: new Date() });
+  }
+
+  // Cộng dồn token của 1 lượt hỏi-đáp (hoặc 1 lần AI tự đặt tên) vào tổng
+  // của session — gọi nội bộ từ ChatMessagesService, ngay sau khi quyền sở
+  // hữu đã được kiểm tra ở bước đầu request nên không check lại ở đây (giống
+  // touchSession). Dùng raw expression để cộng atomic ngay trong SQL (tránh
+  // race đọc-sửa-ghi nếu 2 request cùng session chạy song song), và giữ
+  // nguyên updatedAt cũ như updateSession() — cập nhật token không phải hoạt
+  // động chat thật nên không được tự bump updatedAt.
+  async addTokenUsage(
+    sessionId: number,
+    usage: Pick<TokenUsage, 'promptTokens' | 'completionTokens' | 'totalTokens'>,
+  ): Promise<void> {
+    const session = await this.sessionRepository.findOneByOrFail({
+      id: sessionId,
+    });
+
+    await this.sessionRepository
+      .createQueryBuilder()
+      .update(ChatSession)
+      .set({
+        totalPromptTokens: () => `"totalPromptTokens" + :promptTokens`,
+        totalCompletionTokens: () =>
+          `"totalCompletionTokens" + :completionTokens`,
+        totalTokens: () => `"totalTokens" + :totalTokens`,
+        updatedAt: session.updatedAt,
+      })
+      .where('id = :id', {
+        id: sessionId,
+        promptTokens: usage.promptTokens,
+        completionTokens: usage.completionTokens,
+        totalTokens: usage.totalTokens,
+      })
+      .execute();
   }
 
   // Ghim/đổi tên (kể cả AI tự đặt tên) là sửa metadata, không phải hoạt động

@@ -2,11 +2,24 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Response } from 'express';
 import { Model } from 'mongoose';
-import { AiService, AskChatTurn } from '../ai/ai.service';
+import {
+  AiService,
+  AskChatTurn,
+  TokenUsage as AiTokenUsage,
+} from '../ai/ai.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
-import { ChatMessage } from './schemas/chat-message.schema';
+import { ChatMessage, TokenUsage } from './schemas/chat-message.schema';
 import { CreateMessageDto, MessageRole } from './dto/create-message.dto';
+
+// AI service trả token_usage dạng snake_case (JSON thô từ FastAPI) — đổi
+// sang camelCase cho khớp field trong ChatMessage schema/ChatSession entity.
+const toMongoTokenUsage = (usage: AiTokenUsage): TokenUsage => ({
+  promptTokens: usage.prompt_tokens,
+  completionTokens: usage.completion_tokens,
+  totalTokens: usage.total_tokens,
+  embeddingCharacters: usage.embedding_characters,
+});
 
 const HISTORY_LIMIT = 10;
 const AI_UNAVAILABLE_MESSAGE =
@@ -115,6 +128,12 @@ export class ChatMessagesService {
     let citations: Record<string, any>[] = [];
     let fullAnswer = '';
     let status = 'answered';
+    let tokenUsage: TokenUsage = {
+      promptTokens: 0,
+      completionTokens: 0,
+      totalTokens: 0,
+      embeddingCharacters: 0,
+    };
 
     try {
       const upstream = await this.aiService.askStream(question, history);
@@ -128,6 +147,9 @@ export class ChatMessagesService {
           res.write(formatSseEvent({ type: 'chunk', text: event.text }));
         } else if (event.type === 'done') {
           status = event.status;
+          if (event.token_usage) {
+            tokenUsage = toMongoTokenUsage(event.token_usage);
+          }
         }
       }
 
@@ -136,8 +158,10 @@ export class ChatMessagesService {
         role: MessageRole.ASSISTANT,
         content: fullAnswer,
         citations,
+        tokenUsage,
       });
       const savedMessage = await assistantMessage.save();
+      await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
 
       res.write(
         formatSseEvent({
@@ -193,11 +217,19 @@ export class ChatMessagesService {
       );
 
       let title = '';
+      let tokenUsage: TokenUsage = {
+        promptTokens: 0,
+        completionTokens: 0,
+        totalTokens: 0,
+        embeddingCharacters: 0,
+      };
 
       for await (const event of parseSseStream(upstream)) {
         if (event.type === 'chunk') {
           title += event.text;
           res.write(formatSseEvent({ type: 'title_chunk', text: event.text }));
+        } else if (event.type === 'done' && event.token_usage) {
+          tokenUsage = toMongoTokenUsage(event.token_usage);
         }
       }
 
@@ -209,6 +241,8 @@ export class ChatMessagesService {
         });
         res.write(formatSseEvent({ type: 'title_done', title: cleanTitle }));
       }
+
+      await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
     } catch (error) {
       this.logger.error(
         `Session title stream failed for session ${sessionId}: ${error}`,
@@ -240,15 +274,18 @@ export class ChatMessagesService {
   ) {
     try {
       const aiResult = await this.aiService.ask(question, history);
+      const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 
       const assistantMessage = new this.chatMessageModel({
         sessionId,
         role: MessageRole.ASSISTANT,
         content: aiResult.answer,
         citations: aiResult.citations,
+        tokenUsage,
       });
 
       const savedMessage = await assistantMessage.save();
+      await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
 
       if (isFirstMessage) {
         await this.renameSessionFromFirstExchange(
@@ -285,13 +322,18 @@ export class ChatMessagesService {
     answer: string,
   ): Promise<void> {
     try {
-      const title = await this.aiService.generateTitle(question, answer);
+      const result = await this.aiService.generateTitle(question, answer);
 
-      if (title?.trim()) {
+      if (result.title?.trim()) {
         await this.chatSessionService.updateSession(sessionId, userId, {
-          title: title.trim(),
+          title: result.title.trim(),
         });
       }
+
+      await this.chatSessionService.addTokenUsage(
+        sessionId,
+        toMongoTokenUsage(result.token_usage),
+      );
     } catch (error) {
       this.logger.error(
         `Session title generation failed for session ${sessionId}: ${error}`,

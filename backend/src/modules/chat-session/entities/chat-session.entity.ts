@@ -20,6 +20,19 @@ export class ChatSession {
   @Column({ default: false })
   isPinned: boolean;
 
+  // Tổng token cộng dồn của cả phiên chat (cả pipeline AI: intent guard,
+  // viết lại câu hỏi, sinh câu trả lời — không tính embedding vì Gemini
+  // không trả token count cho bước đó). Cập nhật qua addTokenUsage(), không
+  // qua updateSession()/save() thường để không vô tình bump updatedAt.
+  @Column({ type: 'int', default: 0 })
+  totalPromptTokens: number;
+
+  @Column({ type: 'int', default: 0 })
+  totalCompletionTokens: number;
+
+  @Column({ type: 'int', default: 0 })
+  totalTokens: number;
+
   @CreateDateColumn()
   createdAt: Date;
 

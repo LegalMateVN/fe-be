@@ -4,7 +4,7 @@ import { IsInt, IsOptional } from 'class-validator';
 export class ReorderSessionDto {
   @ApiProperty({
     description:
-      'Id phiên chat sẽ đứng ngay TRƯỚC (gần đây hơn) phiên đang kéo, sau khi sắp xếp. Bỏ trống nếu thả lên đầu danh sách.',
+      'ID of the chat session that should end up immediately BEFORE (more recent than) the dragged session. Leave empty to drop it at the top of the list.',
     required: false,
   })
   @IsOptional()
@@ -13,7 +13,7 @@ export class ReorderSessionDto {
 
   @ApiProperty({
     description:
-      'Id phiên chat sẽ đứng ngay SAU (cũ hơn) phiên đang kéo, sau khi sắp xếp. Bỏ trống nếu thả xuống cuối danh sách.',
+      'ID of the chat session that should end up immediately AFTER (older than) the dragged session. Leave empty to drop it at the bottom of the list.',
     required: false,
   })
   @IsOptional()

@@ -43,7 +43,7 @@ async function bootstrap() {
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('AI Legal Chatbot API')
-    .setDescription('Tài liệu API quản lý hệ thống')
+    .setDescription('API documentation for the AI Legal Chatbot system')
     .setVersion('1.0')
     .addBearerAuth()
     .build();

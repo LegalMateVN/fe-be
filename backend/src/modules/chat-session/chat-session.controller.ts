@@ -19,7 +19,7 @@ import { CurrentUser } from 'src/decorators/current-user.decorator';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
 
-@ApiTags('Quản lý Chat Sessions')
+@ApiTags('Chat Sessions')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 @Controller('chats/sessions')
@@ -27,7 +27,7 @@ export class ChatSessionController {
   constructor(private readonly chatSessionService: ChatSessionService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Tạo một phiên chat mới' })
+  @ApiOperation({ summary: 'Create a new chat session' })
   async createSession(@CurrentUser() user: any, @Body() dto: CreateSessionDto) {
     try {
       const data = await this.chatSessionService.createSession(
@@ -46,7 +46,7 @@ export class ChatSessionController {
 
   @Get()
   @ApiOperation({
-    summary: 'Lấy danh sách các phiên chat của User đang đăng nhập',
+    summary: 'Get the chat session list for the current user',
   })
   async getUserSessions(@CurrentUser() user: any) {
     try {
@@ -62,7 +62,7 @@ export class ChatSessionController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Đổi tên và/hoặc ghim/bỏ ghim một phiên chat' })
+  @ApiOperation({ summary: 'Rename and/or pin/unpin a chat session' })
   async updateSession(
     @CurrentUser() user: any,
     @Param('id') id: string,
@@ -86,7 +86,7 @@ export class ChatSessionController {
 
   @Patch(':id/reorder')
   @ApiOperation({
-    summary: 'Kéo-thả sắp xếp lại vị trí một phiên chat trong sidebar',
+    summary: 'Drag-and-drop reorder a chat session in the sidebar',
   })
   async reorderSession(
     @CurrentUser() user: any,
@@ -112,7 +112,7 @@ export class ChatSessionController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Xoá một phiên chat và toàn bộ tin nhắn của nó' })
+  @ApiOperation({ summary: 'Delete a chat session and all of its messages' })
   async deleteSession(@CurrentUser() user: any, @Param('id') id: string) {
     try {
       await this.chatSessionService.deleteSession(+id, user.id);

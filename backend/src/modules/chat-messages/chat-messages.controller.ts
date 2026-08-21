@@ -18,7 +18,7 @@ import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
 import { formatSseEvent } from 'src/global/sse';
 
-@ApiTags('Quản lý Chat Messages')
+@ApiTags('Chat Messages')
 @UseGuards(JwtAuthGuard)
 @ApiBearerAuth()
 @Controller('chats/sessions/:sessionId/messages')
@@ -26,7 +26,7 @@ export class ChatMessagesController {
   constructor(private readonly chatMessagesService: ChatMessagesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Lấy toàn bộ tin nhắn trong một phiên chat' })
+  @ApiOperation({ summary: 'Get all messages in a chat session' })
   async getMessages(
     @Param('sessionId') sessionId: string,
     @CurrentUser() user: any,
@@ -48,7 +48,7 @@ export class ChatMessagesController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Gửi tin nhắn vào phiên chat' })
+  @ApiOperation({ summary: 'Send a message to a chat session' })
   async addMessage(
     @Param('sessionId') sessionId: string,
     @CurrentUser() user: any,
@@ -74,7 +74,7 @@ export class ChatMessagesController {
   @Post('stream')
   @ApiOperation({
     summary:
-      'Gửi tin nhắn, nhận câu trả lời AI (và tên phiên chat nếu là tin đầu tiên) dạng SSE',
+      'Send a message and stream the AI reply (and the session title, if this is the first message) as SSE',
   })
   async addMessageStream(
     @Param('sessionId') sessionId: string,

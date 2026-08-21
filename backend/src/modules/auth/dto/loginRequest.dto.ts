@@ -3,15 +3,15 @@ import { IsNotEmpty } from 'class-validator';
 
 export class LoginRequestDto {
   @ApiProperty({
-    description: 'Địa chỉ email đã đăng ký',
+    description: 'Registered email address',
     example: 'hung.nguyen@example.com',
   })
   @IsNotEmpty({ message: 'Email is required' })
   email: string;
 
   @ApiProperty({
-    description: 'Mật khẩu tài khoản',
-    example: 'MậtKhẩu123@',
+    description: 'Account password',
+    example: 'Password123@',
   })
   @IsNotEmpty({ message: 'Password is required' })
   password: string;

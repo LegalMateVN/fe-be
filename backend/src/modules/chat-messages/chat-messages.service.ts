@@ -21,6 +21,40 @@ const toMongoTokenUsage = (usage: AiTokenUsage): TokenUsage => ({
   embeddingCharacters: usage.embedding_characters,
 });
 
+const escapeRegExp = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// "Điều 1" không được coi là match trong "Điều 10"/"Điều 12" — chặn bằng
+// cách đòi hỏi ký tự theo sau không phải là 1 chữ số nữa.
+const isReferencedIn = (answer: string, value: unknown): boolean => {
+  if (typeof value !== 'string' || !value.trim()) return false;
+
+  const pattern = new RegExp(`${escapeRegExp(value)}(?!\\d)`, 'i');
+  return pattern.test(answer);
+};
+
+// AI service trả nguyên top-K citation retrieval được (xem retrieval_top_k)
+// cho MỌI câu hỏi, kể cả những citation model không thực sự dùng để trả
+// lời — lưu nguyên cả top-K vào Mongo cho mỗi tin nhắn sẽ phình dữ liệu
+// không cần thiết (mỗi citation kèm full nội dung chunk luật). Không đổi gì
+// bên AI service (giữ nguyên answer/logic sinh câu trả lời), nên suy luận
+// lại citation nào thực sự được dùng bằng cách đối chiếu Điều/văn bản của
+// nó có được nhắc nguyên văn trong câu trả lời hay không — văn phong pháp
+// lý luôn nêu "Điều N"/tên văn bản khi trích dẫn, đây là quy ước tự nhiên
+// của model, không phải điều kiện ta áp đặt thêm.
+const selectUsedCitations = (
+  answer: string,
+  citations: Record<string, any>[],
+): Record<string, any>[] =>
+  citations.filter((citation) =>
+    // dieu là định danh cụ thể nhất nên ưu tiên tuyệt đối khi có — chỉ rơi
+    // về so tên văn bản (định danh chung chung hơn, dễ trùng giữa nhiều
+    // citation cùng văn bản) khi citation không có dieu để so.
+    citation.dieu
+      ? isReferencedIn(answer, citation.dieu)
+      : isReferencedIn(answer, citation.van_ban),
+  );
+
 const HISTORY_LIMIT = 10;
 const AI_UNAVAILABLE_MESSAGE =
   'Hệ thống AI đang gặp sự cố, vui lòng thử lại sau.';
@@ -157,7 +191,7 @@ export class ChatMessagesService {
         sessionId,
         role: MessageRole.ASSISTANT,
         content: fullAnswer,
-        citations,
+        citations: selectUsedCitations(fullAnswer, citations),
         tokenUsage,
       });
       const savedMessage = await assistantMessage.save();
@@ -280,7 +314,7 @@ export class ChatMessagesService {
         sessionId,
         role: MessageRole.ASSISTANT,
         content: aiResult.answer,
-        citations: aiResult.citations,
+        citations: selectUsedCitations(aiResult.answer, aiResult.citations),
         tokenUsage,
       });
 

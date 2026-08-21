@@ -29,3 +29,10 @@ export interface ChatMessageDto {
   content: string;
   createdAt?: string;
 }
+
+// GET .../messages trả về theo trang, mới nhất trước — xem
+// GetSessionMessagesResult bên BE (chat-messages.service.ts).
+export interface GetMessagesPage {
+  messages: ChatMessageDto[];
+  nextCursor: string | null;
+}

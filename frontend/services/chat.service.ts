@@ -1,6 +1,10 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
 import { useAuthStore } from "@/store/auth-store";
-import type { ChatMessageDto, ChatSessionDto } from "@/types/chat";
+import type {
+  ChatMessageDto,
+  ChatSessionDto,
+  GetMessagesPage,
+} from "@/types/chat";
 
 export async function getSessions(): Promise<ChatSessionDto[]> {
   const response =
@@ -16,11 +20,15 @@ export async function createSession(title?: string): Promise<ChatSessionDto> {
   return response.data.data;
 }
 
+// Lazy loading: không có cursor -> trang mới nhất. Truyền cursor (nextCursor
+// của lần gọi trước) để lấy tiếp trang cũ hơn.
 export async function getMessages(
   sessionId: number,
-): Promise<ChatMessageDto[]> {
-  const response = await apiClient.get<ApiEnvelope<ChatMessageDto[]>>(
+  cursor?: string,
+): Promise<GetMessagesPage> {
+  const response = await apiClient.get<ApiEnvelope<GetMessagesPage>>(
     `/chats/sessions/${sessionId}/messages`,
+    { params: cursor ? { cursor } : undefined },
   );
   return response.data.data;
 }

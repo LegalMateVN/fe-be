@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { login as loginRequest } from "@/services/auth.service";
 import { useAuthStore } from "@/store/auth-store";
+import { useChatStore } from "@/store/chat-store";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -28,6 +29,10 @@ export default function LoginPage() {
     try {
       const { access_token, user } = await loginRequest({ email, password });
       login(access_token, user);
+      // Vào thẳng màn hình "cuộc trò chuyện mới" sau khi đăng nhập, không tự
+      // mở lại session gần nhất — fetchSessions() ở trang chat sẽ giữ
+      // nguyên draft này (activeSessionId < 0) thay vì chọn session[0].
+      useChatStore.getState().createNewSession();
       router.push("/");
     } catch (err: unknown) {
       const serverErrorMessage = getApiErrorMessage(err);

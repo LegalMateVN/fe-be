@@ -31,6 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { stripDiacritics } from "@/lib/utils";
 import * as userService from "@/services/user.service";
 import type { User } from "@/types/user";
 
@@ -62,11 +63,12 @@ export default function UsersManagementPage() {
 
   // Hệ thống chỉ dự định có 1 admin duy nhất, tab này chỉ để quản lý user thường.
   const regularUsers = users.filter((user) => user.role !== "admin");
-  const normalizedSearch = search.trim().toLowerCase();
+  // Tìm kiếm tương đối: bỏ dấu cả 2 vế nên gõ "nguyen" vẫn khớp "Nguyễn".
+  const normalizedSearch = stripDiacritics(search.trim().toLowerCase());
   const filteredUsers = normalizedSearch
     ? regularUsers.filter((user) =>
         [user.name, user.email, user.phone].some((value) =>
-          value?.toLowerCase().includes(normalizedSearch),
+          value ? stripDiacritics(value.toLowerCase()).includes(normalizedSearch) : false,
         ),
       )
     : regularUsers;

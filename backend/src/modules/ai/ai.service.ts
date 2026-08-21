@@ -38,14 +38,25 @@ export interface AskChatTurn {
   content: string;
 }
 
+// Khớp field name (snake_case) với TokenUsage bên AI service — response từ
+// FastAPI không qua transform, giữ nguyên JSON gốc.
+export interface TokenUsage {
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  embedding_characters: number;
+}
+
 export interface AskResult {
   answer: string;
   citations: Record<string, any>[];
   status: string;
+  token_usage: TokenUsage;
 }
 
 export interface GenerateTitleResult {
   title: string;
+  token_usage: TokenUsage;
 }
 
 @Injectable()
@@ -113,7 +124,10 @@ export class AiService {
     return response.data;
   }
 
-  async generateTitle(question: string, answer: string): Promise<string> {
+  async generateTitle(
+    question: string,
+    answer: string,
+  ): Promise<GenerateTitleResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
@@ -123,7 +137,7 @@ export class AiService {
       }),
     );
 
-    return response.data.title;
+    return response.data;
   }
 
   async askStream(

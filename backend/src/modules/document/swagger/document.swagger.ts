@@ -98,6 +98,24 @@ export function ApiGetDocuments() {
   );
 }
 
+export function ApiGetDocument() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Get a document by id',
+      description:
+        'Used by the frontend to poll ingestionStatus while a document is being processed.',
+    }),
+    ApiParam({
+      name: 'id',
+      type: Number,
+      example: 1,
+      description: 'Document ID',
+    }),
+    ApiOkResponse({ description: 'Document retrieved successfully' }),
+    ApiNotFoundResponse({ description: 'Document not found' }),
+  );
+}
+
 export function ApiGetDocumentViewUrl() {
   return applyDecorators(
     ApiOperation({

@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 
 import { useAuthStore } from "@/store/auth-store";
+import { HeaderMenu } from "@/components/header-menu";
+import { useTranslation } from "@/hooks/use-translation";
 import {
   SidebarProvider,
   Sidebar,
@@ -38,6 +40,7 @@ export default function AdminLayout({
   const logout = useAuthStore((state) => state.logout);
   const router = useRouter();
   const pathname = usePathname();
+  const { t } = useTranslation();
 
   useEffect(() => {
     if (!hasHydrated) return;
@@ -76,7 +79,7 @@ export default function AdminLayout({
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>
-            <SidebarGroupLabel>Quản trị</SidebarGroupLabel>
+            <SidebarGroupLabel>{t("adminLayout.groupLabel")}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
                 <SidebarMenuItem>
@@ -86,7 +89,7 @@ export default function AdminLayout({
                     className="h-10 text-[15px] [&_svg]:size-4.5"
                   >
                     <UsersIcon />
-                    <span>Người dùng</span>
+                    <span>{t("adminLayout.navUsers")}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
@@ -96,7 +99,7 @@ export default function AdminLayout({
                     className="h-10 text-[15px] [&_svg]:size-4.5"
                   >
                     <FileText />
-                    <span>Tài liệu</span>
+                    <span>{t("adminLayout.navDocuments")}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>
@@ -111,7 +114,7 @@ export default function AdminLayout({
                 className="h-10 text-[15px] [&_svg]:size-4.5"
               >
                 <MessageSquare />
-                <span>Quay lại Chat</span>
+                <span>{t("adminLayout.backToChat")}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
             <SidebarMenuItem>
@@ -120,7 +123,7 @@ export default function AdminLayout({
                 className="h-10 text-[15px] [&_svg]:size-4.5"
               >
                 <LogOut />
-                <span>Đăng xuất</span>
+                <span>{t("common.logout")}</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
@@ -132,6 +135,9 @@ export default function AdminLayout({
           <span className="font-medium text-sm text-muted-foreground">
             Admin Dashboard
           </span>
+          <div className="ml-auto">
+            <HeaderMenu />
+          </div>
         </header>
         <div className="flex-1 p-6 overflow-y-auto">{children}</div>
       </SidebarInset>

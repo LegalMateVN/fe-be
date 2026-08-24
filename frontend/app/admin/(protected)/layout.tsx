@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { useAuthStore } from "@/store/auth-store";
+import { DocumentProcessingWidget } from "@/components/document-processing-widget";
 import { HeaderMenu } from "@/components/header-menu";
 import { useTranslation } from "@/hooks/use-translation";
 import {
@@ -141,6 +142,7 @@ export default function AdminLayout({
         </header>
         <div className="flex-1 p-6 overflow-y-auto">{children}</div>
       </SidebarInset>
+      <DocumentProcessingWidget />
     </SidebarProvider>
   );
 }

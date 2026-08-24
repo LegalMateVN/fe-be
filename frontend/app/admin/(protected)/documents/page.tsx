@@ -5,8 +5,6 @@ import {
   Edit,
   Eye,
   Loader2,
-  Maximize2,
-  Minimize2,
   Plus,
   Search,
   Trash2,
@@ -55,6 +53,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import * as documentService from "@/services/document.service";
 import type { Locale } from "@/store/locale-store";
+import { useDocumentProcessingStore } from "@/store/document-processing-store";
 import type { DocumentIngestionStatus, LegalDocument } from "@/types/document";
 
 const SEARCH_DEBOUNCE_MS = 500;
@@ -75,18 +74,6 @@ const STATUS_VARIANT: Record<
   completed: "default",
   failed: "destructive",
 };
-
-type UploadProgressPhase = "uploading" | "processing" | "completed";
-
-interface UploadProgressState {
-  phase: UploadProgressPhase;
-  percent: number;
-  label: string;
-}
-
-const UPLOAD_PHASE_MAX_PERCENT = 60;
-const PROCESSING_PHASE_START_PERCENT = 65;
-const PROCESSING_PHASE_MAX_PERCENT = 95;
 
 function getFileType(mimeType: string, originalFileName: string): string {
   if (mimeType.startsWith("application/pdf")) return "PDF";
@@ -139,20 +126,22 @@ export default function DocumentsManagementPage() {
   const [title, setTitle] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const processingTimerRef = useRef<ReturnType<typeof setInterval> | null>(
-    null,
-  );
-  const completionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [uploadProgress, setUploadProgress] =
-    useState<UploadProgressState | null>(null);
-  const [isUploadMinimized, setIsUploadMinimized] = useState(false);
+  // % tải file lên thật (axios onUploadProgress) — chỉ còn đúng bước upload,
+  // phần chunking/embedding sau đó chạy nền và được theo dõi qua
+  // useDocumentProcessingStore (widget global ở admin layout), không còn
+  // giữ trong state của trang này nữa nên chuyển trang không bị mất.
+  const [uploadPercent, setUploadPercent] = useState<number | null>(null);
 
   const [deletingDocument, setDeletingDocument] =
     useState<LegalDocument | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [viewingId, setViewingId] = useState<number | null>(null);
+
+  const trackProcessingDocument = useDocumentProcessingStore(
+    (state) => state.track,
+  );
 
   const normalizedSearch = debouncedSearch.trim();
 
@@ -179,6 +168,15 @@ export default function DocumentsManagementPage() {
     deps: [normalizedSearch, statusFilter, fileTypeFilter, sort],
   });
 
+  // Self-heal: nếu trang này được load/refresh trong lúc 1 document đang
+  // "processing" (widget global chưa từng track nó, ví dụ sau F5), bắt đầu
+  // theo dõi lại ngay khi thấy trong danh sách vừa fetch.
+  useEffect(() => {
+    documents
+      .filter((doc) => doc.ingestionStatus === "processing")
+      .forEach((doc) => trackProcessingDocument(doc.id, doc.title));
+  }, [documents, trackProcessingDocument]);
+
   const error =
     mutationError ??
     (fetchError
@@ -194,62 +192,12 @@ export default function DocumentsManagementPage() {
     });
   };
 
-  useEffect(() => {
-    return () => {
-      if (processingTimerRef.current) {
-        clearInterval(processingTimerRef.current);
-      }
-      if (completionTimerRef.current) {
-        clearTimeout(completionTimerRef.current);
-      }
-    };
-  }, []);
-
-  const clearProcessingTimer = () => {
-    if (processingTimerRef.current) {
-      clearInterval(processingTimerRef.current);
-      processingTimerRef.current = null;
-    }
-  };
-
-  const clearCompletionTimer = () => {
-    if (completionTimerRef.current) {
-      clearTimeout(completionTimerRef.current);
-      completionTimerRef.current = null;
-    }
-  };
-
-  const startProcessingProgress = () => {
-    clearProcessingTimer();
-    setUploadProgress({
-      phase: "processing",
-      percent: PROCESSING_PHASE_START_PERCENT,
-      label: t("adminDocuments.processingLabel"),
-    });
-
-    processingTimerRef.current = setInterval(() => {
-      setUploadProgress((current) => {
-        if (!current || current.phase !== "processing") {
-          return current;
-        }
-
-        return {
-          ...current,
-          percent: Math.min(PROCESSING_PHASE_MAX_PERCENT, current.percent + 1),
-        };
-      });
-    }, 1800);
-  };
-
   const handleOpenUpload = () => {
     setEditingDocument(null);
     setTitle("");
     setFile(null);
     setFormError(null);
-    setUploadProgress(null);
-    setIsUploadMinimized(false);
-    clearProcessingTimer();
-    clearCompletionTimer();
+    setUploadPercent(null);
     if (fileInputRef.current) fileInputRef.current.value = "";
     setIsModalOpen(true);
   };
@@ -259,10 +207,7 @@ export default function DocumentsManagementPage() {
     setTitle(doc.title);
     setFile(null);
     setFormError(null);
-    setUploadProgress(null);
-    setIsUploadMinimized(false);
-    clearProcessingTimer();
-    clearCompletionTimer();
+    setUploadPercent(null);
     setIsModalOpen(true);
   };
 
@@ -270,10 +215,7 @@ export default function DocumentsManagementPage() {
     e.preventDefault();
     setIsSubmitting(true);
     setFormError(null);
-    setUploadProgress(null);
-    setIsUploadMinimized(false);
-    clearProcessingTimer();
-    clearCompletionTimer();
+    setUploadPercent(null);
 
     try {
       if (editingDocument) {
@@ -286,63 +228,31 @@ export default function DocumentsManagementPage() {
           setIsSubmitting(false);
           return;
         }
-        setUploadProgress({
-          phase: "uploading",
-          percent: 0,
-          label: t("adminDocuments.uploadingLabel"),
-        });
+        setUploadPercent(0);
 
-        await documentService.uploadDocument(
+        // Request này giờ trả về ngay sau khi backend lưu file + tạo
+        // document (status "processing") — không còn chờ AI service chunking
+        // xong mới trả response, nên chỉ còn % tải file lên là có ý nghĩa ở
+        // đây. Phần xử lý (chunking/embedding) chạy nền, theo dõi qua
+        // trackProcessingDocument() bên dưới thay vì giữ trong state trang.
+        const uploadedDocument = await documentService.uploadDocument(
           { title, file },
           {
             onUploadProgress: ({ percent }) => {
-              if (percent === null) return;
-
-              const uploadPercent = Math.min(
-                UPLOAD_PHASE_MAX_PERCENT,
-                Math.round((percent / 100) * UPLOAD_PHASE_MAX_PERCENT),
-              );
-
-              setUploadProgress({
-                phase: "uploading",
-                percent: uploadPercent,
-                label: t("adminDocuments.uploadingLabel"),
-              });
-
-              if (percent >= 100) {
-                startProcessingProgress();
-              }
+              if (percent !== null) setUploadPercent(percent);
             },
           },
         );
+
+        trackProcessingDocument(uploadedDocument.id, uploadedDocument.title);
       }
 
-      clearProcessingTimer();
-      setUploadProgress({
-        phase: "completed",
-        percent: 100,
-        label: editingDocument
-          ? t("adminDocuments.updateCompleteLabel")
-          : t("adminDocuments.uploadCompleteLabel"),
-      });
       setIsModalOpen(false);
-      if (editingDocument) {
-        setUploadProgress(null);
-      } else {
-        setIsUploadMinimized(true);
-        completionTimerRef.current = setTimeout(() => {
-          setIsUploadMinimized(false);
-          setUploadProgress(null);
-          completionTimerRef.current = null;
-        }, 2500);
-      }
+      setUploadPercent(null);
       setMutationError(null);
       await fetchDocuments();
     } catch (err: unknown) {
-      clearProcessingTimer();
-      setIsUploadMinimized(false);
-      setUploadProgress(null);
-      setIsModalOpen(true);
+      setUploadPercent(null);
       setFormError(getApiErrorMessage(err) || t("adminDocuments.actionFailed"));
     } finally {
       setIsSubmitting(false);
@@ -383,24 +293,9 @@ export default function DocumentsManagementPage() {
     setIsModalOpen(open);
 
     if (!open) {
-      clearProcessingTimer();
-      clearCompletionTimer();
-      setUploadProgress(null);
-      setIsUploadMinimized(false);
+      setUploadPercent(null);
       setFormError(null);
     }
-  };
-
-  const handleMinimizeUpload = () => {
-    if (!isSubmitting || !uploadProgress) return;
-
-    setIsUploadMinimized(true);
-    setIsModalOpen(false);
-  };
-
-  const handleRestoreUpload = () => {
-    setIsUploadMinimized(false);
-    setIsModalOpen(true);
   };
 
   return (
@@ -421,19 +316,6 @@ export default function DocumentsManagementPage() {
             <Plus className="w-4 h-4 mr-2" /> {t("adminDocuments.uploadButton")}
           </DialogTrigger>
           <DialogContent>
-            {isSubmitting && uploadProgress && !editingDocument && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="absolute top-2 right-10"
-                onClick={handleMinimizeUpload}
-                title={t("adminDocuments.minimize")}
-                aria-label={t("adminDocuments.minimizeAria")}
-              >
-                <Minimize2 className="w-4 h-4" />
-              </Button>
-            )}
             <DialogHeader>
               <DialogTitle>
                 {editingDocument
@@ -459,14 +341,14 @@ export default function DocumentsManagementPage() {
                 </div>
               )}
 
-              {uploadProgress && (
+              {uploadPercent !== null && (
                 <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
                   <div className="flex items-center justify-between gap-3 text-sm">
                     <span className="font-medium text-foreground">
-                      {uploadProgress.label}
+                      {t("adminDocuments.uploadingLabel")}
                     </span>
                     <span className="shrink-0 tabular-nums text-muted-foreground">
-                      {uploadProgress.percent}%
+                      {uploadPercent}%
                     </span>
                   </div>
                   <div
@@ -474,19 +356,14 @@ export default function DocumentsManagementPage() {
                     role="progressbar"
                     aria-valuemin={0}
                     aria-valuemax={100}
-                    aria-valuenow={uploadProgress.percent}
-                    aria-label={uploadProgress.label}
+                    aria-valuenow={uploadPercent}
+                    aria-label={t("adminDocuments.uploadingLabel")}
                   >
                     <div
-                      className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-                      style={{ width: `${uploadProgress.percent}%` }}
+                      className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+                      style={{ width: `${uploadPercent}%` }}
                     />
                   </div>
-                  {uploadProgress.phase === "processing" && (
-                    <p className="text-xs text-muted-foreground">
-                      {t("adminDocuments.processingHint")}
-                    </p>
-                  )}
                 </div>
               )}
 
@@ -547,51 +424,6 @@ export default function DocumentsManagementPage() {
           </DialogContent>
         </Dialog>
       </div>
-
-      {isUploadMinimized && uploadProgress && (
-        <div className="fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm rounded-lg border bg-background p-4 shadow-lg">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground">
-                {t("adminDocuments.uploadProgressLabel")}
-              </p>
-              <p className="mt-1 truncate text-xs text-muted-foreground">
-                {uploadProgress.label}
-              </p>
-            </div>
-            {isSubmitting && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={handleRestoreUpload}
-                title={t("adminDocuments.maximize")}
-                aria-label={t("adminDocuments.maximizeAria")}
-              >
-                <Maximize2 className="w-4 h-4" />
-              </Button>
-            )}
-          </div>
-          <div className="mt-3 flex items-center gap-3">
-            <div
-              className="h-2 flex-1 overflow-hidden rounded-full bg-muted"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={uploadProgress.percent}
-              aria-label={uploadProgress.label}
-            >
-              <div
-                className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out"
-                style={{ width: `${uploadProgress.percent}%` }}
-              />
-            </div>
-            <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">
-              {uploadProgress.percent}%
-            </span>
-          </div>
-        </div>
-      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <form

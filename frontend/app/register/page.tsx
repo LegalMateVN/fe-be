@@ -19,9 +19,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { register as registerRequest } from "@/services/auth.service";
+import { HeaderMenu } from "@/components/header-menu";
+import { useTranslation } from "@/hooks/use-translation";
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { t } = useTranslation();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -39,7 +42,7 @@ export default function RegisterPage() {
     setSuccess(false);
 
     if (password !== confirmPassword) {
-      setError("Mật khẩu xác nhận không khớp.");
+      setError(t("common.passwordMismatch"));
       return;
     }
 
@@ -57,9 +60,7 @@ export default function RegisterPage() {
       setTimeout(() => router.push("/login"), 900);
     } catch (err: unknown) {
       const serverErrorMessage = getApiErrorMessage(err);
-      setError(
-        serverErrorMessage || "Không thể tạo tài khoản. Vui lòng thử lại sau.",
-      );
+      setError(serverErrorMessage || t("register.createError"));
     } finally {
       setIsLoading(false);
     }
@@ -67,6 +68,9 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen bg-muted flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 font-sans">
+      <div className="fixed top-4 right-4 z-20">
+        <HeaderMenu />
+      </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex justify-center">
           <div className="bg-primary p-3 rounded-xl shadow-lg">
@@ -74,10 +78,10 @@ export default function RegisterPage() {
           </div>
         </div>
         <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground">
-          Đăng ký Legal AI
+          {t("register.title")}
         </h2>
         <p className="mt-2 text-center text-sm text-muted-foreground">
-          Tạo tài khoản để sử dụng trợ lý pháp luật
+          {t("register.subtitle")}
         </p>
       </div>
 
@@ -94,13 +98,13 @@ export default function RegisterPage() {
             {success && (
               <div className="p-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-sm flex items-center gap-2">
                 <CheckCircle2 className="w-5 h-5 shrink-0" />
-                <p>Đăng ký thành công. Đang chuyển đến trang đăng nhập...</p>
+                <p>{t("register.successMessage")}</p>
               </div>
             )}
 
             <div>
               <label className="block text-sm font-medium text-foreground mb-1">
-                Họ và tên
+                {t("register.nameLabel")}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -113,7 +117,7 @@ export default function RegisterPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="pl-10 h-11"
-                  placeholder="Nguyễn Văn A"
+                  placeholder={t("register.namePlaceholder")}
                   disabled={isLoading}
                 />
               </div>
@@ -142,7 +146,7 @@ export default function RegisterPage() {
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <label className="block text-sm font-medium text-foreground mb-1">
-                  Số điện thoại
+                  {t("register.phoneLabel")}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -162,7 +166,7 @@ export default function RegisterPage() {
 
               <div>
                 <label className="block text-sm font-medium text-foreground mb-1">
-                  Ngày sinh
+                  {t("common.dob")}
                 </label>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -182,7 +186,7 @@ export default function RegisterPage() {
 
             <div>
               <label className="block text-sm font-medium text-foreground mb-1">
-                Mật khẩu
+                {t("common.password")}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -195,7 +199,7 @@ export default function RegisterPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 h-11"
-                  placeholder="Tối thiểu 8 ký tự"
+                  placeholder={t("common.minPasswordPlaceholder")}
                   disabled={isLoading}
                 />
               </div>
@@ -203,7 +207,7 @@ export default function RegisterPage() {
 
             <div>
               <label className="block text-sm font-medium text-foreground mb-1">
-                Xác nhận mật khẩu
+                {t("common.confirmPassword")}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -216,7 +220,7 @@ export default function RegisterPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   className="pl-10 h-11"
-                  placeholder="Nhập lại mật khẩu"
+                  placeholder={t("register.confirmPasswordPlaceholder")}
                   disabled={isLoading}
                 />
               </div>
@@ -230,18 +234,18 @@ export default function RegisterPage() {
               {isLoading ? (
                 <>
                   <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                  Đang tạo tài khoản...
+                  {t("register.submitting")}
                 </>
               ) : (
-                "Đăng ký"
+                t("common.registerWord")
               )}
             </Button>
           </form>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            Đã có tài khoản?{" "}
+            {t("register.hasAccount")}{" "}
             <Link href="/login" className="font-medium text-primary hover:underline">
-              Đăng nhập
+              {t("common.loginWord")}
             </Link>
           </p>
         </div>

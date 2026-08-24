@@ -34,10 +34,12 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { stripDiacritics } from "@/lib/utils";
 import * as userService from "@/services/user.service";
 import type { User } from "@/types/user";
+import { useTranslation } from "@/hooks/use-translation";
+import type { Locale } from "@/store/locale-store";
 
 type AccountAction = "lock" | "unlock";
 
-function formatDate(date?: string) {
+function formatDate(date: string | undefined, locale: Locale) {
   if (!date) {
     return "-";
   }
@@ -48,10 +50,13 @@ function formatDate(date?: string) {
     return "-";
   }
 
-  return new Intl.DateTimeFormat("vi-VN").format(parsedDate);
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN").format(
+    parsedDate,
+  );
 }
 
 export default function UsersManagementPage() {
+  const { t, locale } = useTranslation();
   const [users, setUsers] = useState<User[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +86,7 @@ export default function UsersManagementPage() {
       setUsers(data);
       setError(null);
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err) || "Không thể tải danh sách người dùng.");
+      setError(getApiErrorMessage(err) || t("adminUsers.fetchError"));
     } finally {
       setIsLoading(false);
     }
@@ -114,8 +119,8 @@ export default function UsersManagementPage() {
     } catch (err: unknown) {
       const fallbackMessage =
         accountAction === "lock"
-          ? "Không thể khóa tài khoản."
-          : "Không thể mở khóa tài khoản.";
+          ? t("adminUsers.lockError")
+          : t("adminUsers.unlockError");
       setError(getApiErrorMessage(err) || fallbackMessage);
     } finally {
       setIsUpdatingStatus(false);
@@ -127,9 +132,9 @@ export default function UsersManagementPage() {
   return (
     <div className="mx-auto max-w-5xl">
       <div className="mb-6">
-        <h1 className="text-2xl font-bold">Quản lý người dùng</h1>
+        <h1 className="text-2xl font-bold">{t("adminUsers.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Theo dõi tài khoản người dùng và khóa các tài khoản không còn hoạt động.
+          {t("adminUsers.subtitle")}
         </p>
       </div>
 
@@ -141,7 +146,7 @@ export default function UsersManagementPage() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Tìm theo tên, email hoặc SĐT..."
+          placeholder={t("adminUsers.searchPlaceholder")}
           className="pl-9"
         />
       </form>
@@ -156,12 +161,12 @@ export default function UsersManagementPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Tên</TableHead>
+              <TableHead>{t("adminUsers.colName")}</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead>SĐT</TableHead>
-              <TableHead>Ngày sinh</TableHead>
-              <TableHead>Trạng thái</TableHead>
-              <TableHead className="text-right">Thao tác</TableHead>
+              <TableHead>{t("common.phone")}</TableHead>
+              <TableHead>{t("common.dob")}</TableHead>
+              <TableHead>{t("common.statusLabel")}</TableHead>
+              <TableHead className="text-right">{t("common.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -169,7 +174,7 @@ export default function UsersManagementPage() {
               <TableRow>
                 <TableCell colSpan={6} className="py-12 text-center">
                   <Loader2 className="mx-auto mb-2 size-6 animate-spin text-primary" />
-                  Đang tải danh sách người dùng...
+                  {t("adminUsers.loading")}
                 </TableCell>
               </TableRow>
             ) : filteredUsers.length === 0 ? (
@@ -179,8 +184,8 @@ export default function UsersManagementPage() {
                   className="py-12 text-center text-muted-foreground"
                 >
                   {normalizedSearch
-                    ? "Không tìm thấy người dùng phù hợp."
-                    : "Chưa có người dùng nào."}
+                    ? t("adminUsers.noSearchResults")
+                    : t("adminUsers.empty")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -194,7 +199,7 @@ export default function UsersManagementPage() {
                     </TableCell>
                     <TableCell>{user.email}</TableCell>
                     <TableCell>{user.phone || "-"}</TableCell>
-                    <TableCell>{formatDate(user.dateOfBirth)}</TableCell>
+                    <TableCell>{formatDate(user.dateOfBirth, locale)}</TableCell>
                     <TableCell>
                       <Badge
                         variant={isActive ? "outline" : "destructive"}
@@ -204,7 +209,7 @@ export default function UsersManagementPage() {
                             : undefined
                         }
                       >
-                        {isActive ? "Đang hoạt động" : "Đã khóa"}
+                        {isActive ? t("common.statusActive") : t("common.statusLocked")}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
@@ -228,7 +233,7 @@ export default function UsersManagementPage() {
                         ) : (
                           <LockKeyholeOpen className="mr-2 size-4" />
                         )}
-                        {isActive ? "Khóa" : "Mở khóa"}
+                        {isActive ? t("adminUsers.lockAction") : t("adminUsers.unlockAction")}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -246,24 +251,20 @@ export default function UsersManagementPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {isLockAction ? "Khóa tài khoản?" : "Mở khóa tài khoản?"}
+              {isLockAction
+                ? t("adminUsers.lockDialogTitle")
+                : t("adminUsers.unlockDialogTitle")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {isLockAction ? (
-                <>
-                  Tài khoản <strong>{selectedUser?.email}</strong> sẽ không thể
-                  đăng nhập sau khi bị khóa.
-                </>
-              ) : (
-                <>
-                  Tài khoản <strong>{selectedUser?.email}</strong> sẽ có thể
-                  đăng nhập lại sau khi được mở khóa.
-                </>
-              )}
+              {t("adminUsers.dialogAccountPrefix")}{" "}
+              <strong>{selectedUser?.email}</strong>{" "}
+              {isLockAction
+                ? t("adminUsers.lockDialogDescSuffix")
+                : t("adminUsers.unlockDialogDescSuffix")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmStatusChange}
               disabled={isUpdatingStatus}
@@ -276,7 +277,7 @@ export default function UsersManagementPage() {
               {isUpdatingStatus && (
                 <Loader2 className="mr-2 size-4 animate-spin" />
               )}
-              {isLockAction ? "Khóa tài khoản" : "Mở khóa tài khoản"}
+              {isLockAction ? t("adminUsers.lockConfirm") : t("adminUsers.unlockConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

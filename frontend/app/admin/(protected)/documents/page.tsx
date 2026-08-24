@@ -49,12 +49,15 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { stripDiacritics } from "@/lib/utils";
 import * as documentService from "@/services/document.service";
 import type { DocumentIngestionStatus, LegalDocument } from "@/types/document";
+import { useTranslation } from "@/hooks/use-translation";
+import type { Locale } from "@/store/locale-store";
+import type { TranslationKey } from "@/lib/i18n/translations";
 
-const STATUS_LABEL: Record<DocumentIngestionStatus, string> = {
-  pending: "Chờ xử lý",
-  processing: "Đang xử lý",
-  completed: "Hoàn tất",
-  failed: "Lỗi",
+const STATUS_LABEL_KEY: Record<DocumentIngestionStatus, TranslationKey> = {
+  pending: "adminDocuments.statusPending",
+  processing: "adminDocuments.statusProcessing",
+  completed: "adminDocuments.statusCompleted",
+  failed: "adminDocuments.statusFailed",
 };
 
 const STATUS_VARIANT: Record<
@@ -85,8 +88,8 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString("vi-VN", {
+function formatDate(iso: string, locale: Locale): string {
+  return new Date(iso).toLocaleDateString(locale === "en" ? "en-US" : "vi-VN", {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
@@ -94,6 +97,7 @@ function formatDate(iso: string): string {
 }
 
 export default function DocumentsManagementPage() {
+  const { t, locale } = useTranslation();
   const [documents, setDocuments] = useState<LegalDocument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -130,9 +134,7 @@ export default function DocumentsManagementPage() {
       setDocuments(data);
       setError(null);
     } catch (err: unknown) {
-      setError(
-        getApiErrorMessage(err) || "Không thể tải danh sách tài liệu",
-      );
+      setError(getApiErrorMessage(err) || t("adminDocuments.fetchError"));
     } finally {
       setIsLoading(false);
     }
@@ -183,7 +185,7 @@ export default function DocumentsManagementPage() {
     setUploadProgress({
       phase: "processing",
       percent: PROCESSING_PHASE_START_PERCENT,
-      label: "AI đang đọc tài liệu, chunking và tạo embedding...",
+      label: t("adminDocuments.processingLabel"),
     });
 
     processingTimerRef.current = setInterval(() => {
@@ -244,14 +246,14 @@ export default function DocumentsManagementPage() {
         });
       } else {
         if (!file) {
-          setFormError("Vui lòng chọn một tệp để tải lên");
+          setFormError(t("adminDocuments.selectFileError"));
           setIsSubmitting(false);
           return;
         }
         setUploadProgress({
           phase: "uploading",
           percent: 0,
-          label: "Đang tải tệp lên máy chủ...",
+          label: t("adminDocuments.uploadingLabel"),
         });
 
         await documentService.uploadDocument(
@@ -268,7 +270,7 @@ export default function DocumentsManagementPage() {
               setUploadProgress({
                 phase: "uploading",
                 percent: uploadPercent,
-                label: "Đang tải tệp lên máy chủ...",
+                label: t("adminDocuments.uploadingLabel"),
               });
 
               if (percent >= 100) {
@@ -284,8 +286,8 @@ export default function DocumentsManagementPage() {
         phase: "completed",
         percent: 100,
         label: editingDocument
-          ? "Cập nhật hoàn tất."
-          : "Tải lên và xử lý tài liệu hoàn tất.",
+          ? t("adminDocuments.updateCompleteLabel")
+          : t("adminDocuments.uploadCompleteLabel"),
       });
       setIsModalOpen(false);
       if (editingDocument) {
@@ -304,7 +306,7 @@ export default function DocumentsManagementPage() {
       setIsUploadMinimized(false);
       setUploadProgress(null);
       setIsModalOpen(true);
-      setFormError(getApiErrorMessage(err) || "Thao tác thất bại");
+      setFormError(getApiErrorMessage(err) || t("adminDocuments.actionFailed"));
     } finally {
       setIsSubmitting(false);
     }
@@ -316,7 +318,7 @@ export default function DocumentsManagementPage() {
       const { url } = await documentService.getViewUrl(doc.id);
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err) || "Không thể mở tài liệu");
+      setError(getApiErrorMessage(err) || t("adminDocuments.openError"));
     } finally {
       setViewingId(null);
     }
@@ -330,7 +332,7 @@ export default function DocumentsManagementPage() {
       setDeletingDocument(null);
       fetchDocuments();
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err) || "Xóa thất bại");
+      setError(getApiErrorMessage(err) || t("adminDocuments.deleteError"));
     } finally {
       setIsDeleting(false);
     }
@@ -366,9 +368,9 @@ export default function DocumentsManagementPage() {
     <div className="max-w-5xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold">Quản lý Tài liệu</h1>
+          <h1 className="text-2xl font-bold">{t("adminDocuments.title")}</h1>
           <p className="text-muted-foreground text-sm mt-1">
-            Tải lên, xem, sửa tên, xóa tài liệu luật (PDF, DOCX, TXT)
+            {t("adminDocuments.subtitle")}
           </p>
         </div>
         <Dialog open={isModalOpen} onOpenChange={handleDialogOpenChange}>
@@ -377,7 +379,7 @@ export default function DocumentsManagementPage() {
               <Button onClick={handleOpenUpload} disabled={isSubmitting} />
             }
           >
-            <Plus className="w-4 h-4 mr-2" /> Tải lên
+            <Plus className="w-4 h-4 mr-2" /> {t("adminDocuments.uploadButton")}
           </DialogTrigger>
           <DialogContent>
             {isSubmitting && uploadProgress && !editingDocument && (
@@ -387,20 +389,22 @@ export default function DocumentsManagementPage() {
                 size="icon-sm"
                 className="absolute top-2 right-10"
                 onClick={handleMinimizeUpload}
-                title="Thu nhỏ"
-                aria-label="Thu nhỏ tiến trình tải lên"
+                title={t("adminDocuments.minimize")}
+                aria-label={t("adminDocuments.minimizeAria")}
               >
                 <Minimize2 className="w-4 h-4" />
               </Button>
             )}
             <DialogHeader>
               <DialogTitle>
-                {editingDocument ? "Sửa tên tài liệu" : "Tải lên tài liệu mới"}
+                {editingDocument
+                  ? t("adminDocuments.editTitle")
+                  : t("adminDocuments.uploadTitle")}
               </DialogTitle>
               <DialogDescription>
                 {editingDocument
-                  ? "Chỉ có thể đổi tên hiển thị — muốn thay tệp thì tải lên tài liệu mới."
-                  : "Chọn tệp PDF, DOCX hoặc TXT, tối đa 10MB."}
+                  ? t("adminDocuments.editDescription")
+                  : t("adminDocuments.uploadDescription")}
               </DialogDescription>
             </DialogHeader>
 
@@ -441,29 +445,27 @@ export default function DocumentsManagementPage() {
                   </div>
                   {uploadProgress.phase === "processing" && (
                     <p className="text-xs text-muted-foreground">
-                      File đã được gửi lên server. Bước này phụ thuộc độ dài tài
-                      liệu, OCR, chunking và embedding nên có thể mất thêm một
-                      lúc.
+                      {t("adminDocuments.processingHint")}
                     </p>
                   )}
                 </div>
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="title">Tên hiển thị</Label>
+                <Label htmlFor="title">{t("adminDocuments.displayNameLabel")}</Label>
                 <Input
                   id="title"
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   disabled={isSubmitting}
-                  placeholder="Ví dụ: Bộ luật Dân sự 2015"
+                  placeholder={t("adminDocuments.titlePlaceholder")}
                 />
               </div>
 
               {!editingDocument && (
                 <div className="space-y-2">
-                  <Label htmlFor="file">Tệp tài liệu</Label>
+                  <Label htmlFor="file">{t("adminDocuments.fileLabel")}</Label>
                   <Input
                     id="file"
                     ref={fileInputRef}
@@ -484,7 +486,7 @@ export default function DocumentsManagementPage() {
                 onClick={() => setIsModalOpen(false)}
                 disabled={isSubmitting}
               >
-                Hủy
+                {t("common.cancel")}
               </Button>
               <Button
                 type="submit"
@@ -496,7 +498,9 @@ export default function DocumentsManagementPage() {
                 ) : (
                   <Upload className="w-4 h-4 mr-2" />
                 )}
-                {editingDocument ? "Cập nhật" : "Tải lên"}
+                {editingDocument
+                  ? t("adminDocuments.updateButton")
+                  : t("adminDocuments.uploadButton")}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -508,7 +512,7 @@ export default function DocumentsManagementPage() {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">
-                Tiến trình tải lên
+                {t("adminDocuments.uploadProgressLabel")}
               </p>
               <p className="mt-1 truncate text-xs text-muted-foreground">
                 {uploadProgress.label}
@@ -520,8 +524,8 @@ export default function DocumentsManagementPage() {
                 variant="ghost"
                 size="icon"
                 onClick={handleRestoreUpload}
-                title="Phóng to"
-                aria-label="Phóng to tiến trình tải lên"
+                title={t("adminDocuments.maximize")}
+                aria-label={t("adminDocuments.maximizeAria")}
               >
                 <Maximize2 className="w-4 h-4" />
               </Button>
@@ -553,7 +557,7 @@ export default function DocumentsManagementPage() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Tìm theo tên tài liệu..."
+          placeholder={t("adminDocuments.searchPlaceholder")}
           className="pl-9"
         />
       </form>
@@ -568,11 +572,11 @@ export default function DocumentsManagementPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Tên tài liệu</TableHead>
-              <TableHead>Kích thước</TableHead>
-              <TableHead>Trạng thái</TableHead>
-              <TableHead>Ngày tải lên</TableHead>
-              <TableHead className="text-right">Thao tác</TableHead>
+              <TableHead>{t("adminDocuments.colTitle")}</TableHead>
+              <TableHead>{t("adminDocuments.colSize")}</TableHead>
+              <TableHead>{t("common.statusLabel")}</TableHead>
+              <TableHead>{t("adminDocuments.colUploadedAt")}</TableHead>
+              <TableHead className="text-right">{t("common.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -580,7 +584,7 @@ export default function DocumentsManagementPage() {
               <TableRow>
                 <TableCell colSpan={5} className="text-center py-12">
                   <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
-                  Đang tải dữ liệu...
+                  {t("adminDocuments.loading")}
                 </TableCell>
               </TableRow>
             ) : filteredDocuments.length === 0 ? (
@@ -590,8 +594,8 @@ export default function DocumentsManagementPage() {
                   className="text-center py-12 text-muted-foreground"
                 >
                   {normalizedSearch
-                    ? "Không tìm thấy tài liệu phù hợp."
-                    : "Chưa có tài liệu nào."}
+                    ? t("adminDocuments.noSearchResults")
+                    : t("adminDocuments.empty")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -606,10 +610,10 @@ export default function DocumentsManagementPage() {
                   <TableCell>{formatSize(doc.size)}</TableCell>
                   <TableCell>
                     <Badge variant={STATUS_VARIANT[doc.ingestionStatus]}>
-                      {STATUS_LABEL[doc.ingestionStatus]}
+                      {t(STATUS_LABEL_KEY[doc.ingestionStatus])}
                     </Badge>
                   </TableCell>
-                  <TableCell>{formatDate(doc.uploadedAt)}</TableCell>
+                  <TableCell>{formatDate(doc.uploadedAt, locale)}</TableCell>
                   <TableCell className="text-right">
                     <Button
                       variant="ghost"
@@ -617,8 +621,8 @@ export default function DocumentsManagementPage() {
                       className="text-muted-foreground hover:bg-muted"
                       onClick={() => handleView(doc)}
                       disabled={viewingId === doc.id}
-                      title="Xem tài liệu"
-                      aria-label="Xem tài liệu"
+                      title={t("adminDocuments.viewTitle")}
+                      aria-label={t("adminDocuments.viewTitle")}
                     >
                       {viewingId === doc.id ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -656,22 +660,22 @@ export default function DocumentsManagementPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xóa tài liệu?</AlertDialogTitle>
+            <AlertDialogTitle>{t("adminDocuments.deleteDialogTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Bạn có chắc chắn muốn xóa tài liệu{" "}
-              <strong>{deletingDocument?.title}</strong>? Hành động này không
-              thể hoàn tác.
+              {t("adminDocuments.deleteDialogPrefix")}{" "}
+              <strong>{deletingDocument?.title}</strong>
+              {t("adminDocuments.deleteDialogSuffix")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDelete}
               disabled={isDeleting}
               className="bg-destructive hover:bg-destructive/90 text-white"
             >
               {isDeleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-              Xóa
+              {t("adminDocuments.deleteAction")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

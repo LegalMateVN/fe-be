@@ -8,6 +8,7 @@ import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { getEmailError, getRequiredError } from "@/lib/validation";
 import { login as loginRequest } from "@/services/auth.service";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatStore } from "@/store/chat-store";
@@ -23,11 +24,29 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | undefined>();
+  const [passwordError, setPasswordError] = useState<string | undefined>();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setError(null);
+
+    const nextEmailError =
+      getEmailError(email, {
+        required: t("validation.emailRequired"),
+        invalid: t("validation.emailInvalid"),
+      }) || undefined;
+    const nextPasswordError =
+      getRequiredError(password, t("validation.passwordRequired")) ||
+      undefined;
+
+    setEmailError(nextEmailError);
+    setPasswordError(nextPasswordError);
+    if (nextEmailError || nextPasswordError) {
+      return;
+    }
+
+    setIsLoading(true);
 
     try {
       const { access_token, user } = await loginRequest({ email, password });
@@ -66,7 +85,7 @@ export default function LoginPage() {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-card py-8 px-4 shadow sm:rounded-2xl sm:px-10 border border-border">
-          <form className="space-y-6" onSubmit={handleLogin}>
+          <form className="space-y-6" onSubmit={handleLogin} noValidate>
             {error && (
               <div className="p-3 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2">
                 <AlertCircle className="w-5 h-5 shrink-0" />
@@ -84,14 +103,17 @@ export default function LoginPage() {
                 </div>
                 <Input
                   type="email"
-                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-10 h-11"
                   placeholder="admin@example.com"
                   disabled={isLoading}
+                  aria-invalid={Boolean(emailError)}
                 />
               </div>
+              {emailError && (
+                <p className="mt-1 text-xs text-destructive">{emailError}</p>
+              )}
             </div>
 
             <div>
@@ -104,13 +126,24 @@ export default function LoginPage() {
                 </div>
                 <Input
                   type="password"
-                  required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 h-11"
                   placeholder="••••••••"
                   disabled={isLoading}
+                  aria-invalid={Boolean(passwordError)}
                 />
+              </div>
+              {passwordError && (
+                <p className="mt-1 text-xs text-destructive">{passwordError}</p>
+              )}
+              <div className="mt-1.5 text-right">
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  {t("login.forgotPassword")}
+                </Link>
               </div>
             </div>
 

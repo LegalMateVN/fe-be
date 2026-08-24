@@ -14,7 +14,9 @@ import { CreateUserDto } from '../user/dto/createUserRequest.dto';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
 import { AuthService } from './auth.service';
+import { ForgotPasswordDto } from './dto/forgotPassword.dto';
 import { LoginRequestDto } from './dto/loginRequest.dto';
+import { ResetPasswordDto } from './dto/resetPassword.dto';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -65,5 +67,54 @@ export class AuthController {
     const tokenData = await this.authService.login(req.user);
 
     return new ResponseData<any>(tokenData, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Post('/forgot-password')
+  @ApiOperation({
+    summary: 'Request a password reset email',
+    description:
+      'Always returns a generic success message, regardless of whether the email exists, to avoid account enumeration.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Request accepted.',
+  })
+  async forgotPassword(
+    @Body() forgotPasswordDto: ForgotPasswordDto,
+  ): Promise<ResponseData<null>> {
+    await this.authService.forgotPassword(forgotPasswordDto.email);
+
+    return new ResponseData<null>(
+      null,
+      HttpStatus.OK,
+      'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu',
+    );
+  }
+
+  @Post('/reset-password')
+  @ApiOperation({
+    summary: 'Reset password using a token from the forgot-password email',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Password reset successfully.',
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Token is invalid or expired.',
+  })
+  async resetPassword(
+    @Body() resetPasswordDto: ResetPasswordDto,
+  ): Promise<ResponseData<null>> {
+    await this.authService.resetPassword(
+      resetPasswordDto.token,
+      resetPasswordDto.newPassword,
+    );
+
+    return new ResponseData<null>(
+      null,
+      HttpStatus.OK,
+      'Đặt lại mật khẩu thành công',
+    );
   }
 }

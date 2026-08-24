@@ -4,6 +4,7 @@ import {
   IsPhoneNumber,
   MinLength,
 } from 'class-validator';
+import { IsMinAge } from 'src/common/validators/is-min-age.decorator';
 
 export class UpdateProfileDto {
   @IsOptional()
@@ -18,5 +19,6 @@ export class UpdateProfileDto {
 
   @IsOptional()
   @IsDateString({}, { message: 'Ngày sinh phải là ngày ISO hợp lệ' })
+  @IsMinAge(14, { message: 'Bạn phải từ 14 tuổi trở lên' })
   dateOfBirth?: string;
 }

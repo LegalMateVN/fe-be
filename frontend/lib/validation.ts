@@ -1,0 +1,72 @@
+// Validate phía client để hiện lỗi rõ ràng ngay trong form, thay vì chỉ dựa
+// vào validation mặc định của trình duyệt (dễ bị bỏ sót/không rõ ràng).
+// Quy tắc phải khớp với các DTO tương ứng ở backend (xem
+// src/common/validators và src/modules/*/dto ở repo backend).
+
+const LOWERCASE_RE = /[a-z]/;
+const UPPERCASE_RE = /[A-Z]/;
+const DIGIT_RE = /\d/;
+const SPECIAL_CHAR_RE = /[^A-Za-z0-9]/;
+const VN_PHONE_RE = /^(\+84|0)(3|5|7|8|9)\d{8}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export const MIN_AGE_YEARS = 14;
+
+export function getRequiredError(
+  value: string,
+  message: string,
+): string | null {
+  return value.trim() ? null : message;
+}
+
+export function getEmailError(
+  email: string,
+  messages: { required: string; invalid: string },
+): string | null {
+  const trimmed = email.trim();
+  if (!trimmed) return messages.required;
+  if (!EMAIL_RE.test(trimmed)) return messages.invalid;
+  return null;
+}
+
+export function getPhoneError(
+  phone: string,
+  messages: { required: string; invalid: string },
+): string | null {
+  const trimmed = phone.trim();
+  if (!trimmed) return messages.required;
+  if (!VN_PHONE_RE.test(trimmed)) return messages.invalid;
+  return null;
+}
+
+export function getPasswordError(
+  password: string,
+  messages: { required: string; tooShort: string; weak: string },
+): string | null {
+  if (!password) return messages.required;
+  if (password.length < 8) return messages.tooShort;
+
+  const isStrong =
+    LOWERCASE_RE.test(password) &&
+    UPPERCASE_RE.test(password) &&
+    DIGIT_RE.test(password) &&
+    SPECIAL_CHAR_RE.test(password);
+
+  return isStrong ? null : messages.weak;
+}
+
+export function getDateOfBirthError(
+  dateOfBirth: string,
+  messages: { required: string; invalid: string; tooYoung: string },
+  minAgeYears: number = MIN_AGE_YEARS,
+): string | null {
+  if (!dateOfBirth) return messages.required;
+
+  const birthDate = new Date(dateOfBirth);
+  if (Number.isNaN(birthDate.getTime())) return messages.invalid;
+
+  // So tuổi theo năm sinh, không cần chính xác đến ngày/tháng — khớp với
+  // quy tắc IsMinAge ở backend.
+  const ageInYears = new Date().getFullYear() - birthDate.getFullYear();
+  return ageInYears >= minAgeYears ? null : messages.tooYoung;
+}

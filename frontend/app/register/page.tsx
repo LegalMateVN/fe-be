@@ -18,9 +18,25 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
+import {
+  getDateOfBirthError,
+  getEmailError,
+  getPasswordError,
+  getPhoneError,
+  getRequiredError,
+} from "@/lib/validation";
 import { register as registerRequest } from "@/services/auth.service";
 import { HeaderMenu } from "@/components/header-menu";
 import { useTranslation } from "@/hooks/use-translation";
+
+type FieldErrors = {
+  name?: string;
+  email?: string;
+  phone?: string;
+  dateOfBirth?: string;
+  password?: string;
+  confirmPassword?: string;
+};
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -35,14 +51,49 @@ export default function RegisterPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+
+  const validate = (): FieldErrors => {
+    const errors: FieldErrors = {
+      name:
+        getRequiredError(name, t("validation.nameRequired")) ||
+        (name.trim().length < 4 ? t("validation.nameTooShort") : undefined),
+      email: getEmailError(email, {
+        required: t("validation.emailRequired"),
+        invalid: t("validation.emailInvalid"),
+      }) || undefined,
+      phone: getPhoneError(phone, {
+        required: t("validation.phoneRequired"),
+        invalid: t("validation.phoneInvalid"),
+      }) || undefined,
+      dateOfBirth: getDateOfBirthError(dateOfBirth, {
+        required: t("validation.dobRequired"),
+        invalid: t("validation.dobInvalid"),
+        tooYoung: t("validation.dobTooYoung"),
+      }) || undefined,
+      password: getPasswordError(password, {
+        required: t("validation.passwordRequired"),
+        tooShort: t("validation.passwordTooShort"),
+        weak: t("validation.passwordWeak"),
+      }) || undefined,
+      confirmPassword: !confirmPassword
+        ? t("validation.confirmPasswordRequired")
+        : confirmPassword !== password
+          ? t("common.passwordMismatch")
+          : undefined,
+    };
+
+    return errors;
+  };
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     setSuccess(false);
 
-    if (password !== confirmPassword) {
-      setError(t("common.passwordMismatch"));
+    const errors = validate();
+    setFieldErrors(errors);
+    if (Object.values(errors).some(Boolean)) {
       return;
     }
 
@@ -87,7 +138,7 @@ export default function RegisterPage() {
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-card py-8 px-4 shadow sm:rounded-2xl sm:px-10 border border-border">
-          <form className="space-y-5" onSubmit={handleRegister}>
+          <form className="space-y-5" onSubmit={handleRegister} noValidate>
             {error && (
               <div className="p-3 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2">
                 <AlertCircle className="w-5 h-5 shrink-0" />
@@ -112,15 +163,15 @@ export default function RegisterPage() {
                 </div>
                 <Input
                   type="text"
-                  required
-                  minLength={4}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="pl-10 h-11"
                   placeholder={t("register.namePlaceholder")}
                   disabled={isLoading}
+                  aria-invalid={Boolean(fieldErrors.name)}
                 />
               </div>
+              <FieldError message={fieldErrors.name} />
             </div>
 
             <div>
@@ -133,14 +184,15 @@ export default function RegisterPage() {
                 </div>
                 <Input
                   type="email"
-                  required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="pl-10 h-11"
                   placeholder="ban@example.com"
                   disabled={isLoading}
+                  aria-invalid={Boolean(fieldErrors.email)}
                 />
               </div>
+              <FieldError message={fieldErrors.email} />
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
@@ -154,14 +206,15 @@ export default function RegisterPage() {
                   </div>
                   <Input
                     type="tel"
-                    required
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
                     className="pl-10 h-11"
                     placeholder="0912345678"
                     disabled={isLoading}
+                    aria-invalid={Boolean(fieldErrors.phone)}
                   />
                 </div>
+                <FieldError message={fieldErrors.phone} />
               </div>
 
               <div>
@@ -174,13 +227,14 @@ export default function RegisterPage() {
                   </div>
                   <Input
                     type="date"
-                    required
                     value={dateOfBirth}
                     onChange={(e) => setDateOfBirth(e.target.value)}
                     className="pl-10 h-11"
                     disabled={isLoading}
+                    aria-invalid={Boolean(fieldErrors.dateOfBirth)}
                   />
                 </div>
+                <FieldError message={fieldErrors.dateOfBirth} />
               </div>
             </div>
 
@@ -194,15 +248,21 @@ export default function RegisterPage() {
                 </div>
                 <Input
                   type="password"
-                  required
-                  minLength={8}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 h-11"
                   placeholder={t("common.minPasswordPlaceholder")}
                   disabled={isLoading}
+                  aria-invalid={Boolean(fieldErrors.password)}
                 />
               </div>
+              {fieldErrors.password ? (
+                <FieldError message={fieldErrors.password} />
+              ) : (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("register.passwordHint")}
+                </p>
+              )}
             </div>
 
             <div>
@@ -215,15 +275,15 @@ export default function RegisterPage() {
                 </div>
                 <Input
                   type="password"
-                  required
-                  minLength={8}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   className="pl-10 h-11"
                   placeholder={t("register.confirmPasswordPlaceholder")}
                   disabled={isLoading}
+                  aria-invalid={Boolean(fieldErrors.confirmPassword)}
                 />
               </div>
+              <FieldError message={fieldErrors.confirmPassword} />
             </div>
 
             <Button
@@ -244,7 +304,10 @@ export default function RegisterPage() {
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
             {t("register.hasAccount")}{" "}
-            <Link href="/login" className="font-medium text-primary hover:underline">
+            <Link
+              href="/login"
+              className="font-medium text-primary hover:underline"
+            >
               {t("common.loginWord")}
             </Link>
           </p>
@@ -252,4 +315,12 @@ export default function RegisterPage() {
       </div>
     </div>
   );
+}
+
+function FieldError({ message }: { message?: string }) {
+  if (!message) {
+    return null;
+  }
+
+  return <p className="mt-1 text-xs text-destructive">{message}</p>;
 }

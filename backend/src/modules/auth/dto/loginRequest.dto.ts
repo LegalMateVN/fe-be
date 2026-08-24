@@ -6,13 +6,13 @@ export class LoginRequestDto {
     description: 'Registered email address',
     example: 'hung.nguyen@example.com',
   })
-  @IsNotEmpty({ message: 'Email is required' })
+  @IsNotEmpty({ message: 'Email là bắt buộc' })
   email: string;
 
   @ApiProperty({
     description: 'Account password',
     example: 'Password123@',
   })
-  @IsNotEmpty({ message: 'Password is required' })
+  @IsNotEmpty({ message: 'Mật khẩu là bắt buộc' })
   password: string;
 }

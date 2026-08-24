@@ -1,37 +1,33 @@
 "use client";
 
-import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
-  Send,
-  User,
-  Loader2,
-  Scale,
-  ChevronDown,
-  Paperclip,
-  Image as ImageIcon,
-  Camera,
-  Plus,
-  Search,
-  MessageSquare,
-  Settings,
-  Menu,
-  X,
-  Mic,
-  Pin,
-  Edit,
-  Trash2,
   AlertCircle,
+  Camera,
+  ChevronDown,
+  Edit,
+  Image as ImageIcon,
+  Loader2,
   LogOut,
+  Menu,
+  MessageSquare,
+  Mic,
+  Paperclip,
+  Pin,
+  Plus,
+  Scale,
+  Search,
+  Send,
+  Settings,
+  Trash2,
+  User,
+  X,
 } from "lucide-react";
 
 import ReactMarkdown from "react-markdown";
 
-import { Button } from "@/components/ui/button";
 import { HeaderMenu } from "@/components/header-menu";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,13 +38,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
-import { useRouter } from "next/navigation";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useTranslation } from "@/hooks/use-translation";
+import { stripDiacritics } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatStore } from "@/store/chat-store";
-import { stripDiacritics } from "@/lib/utils";
 import type { ChatHistoryItem } from "@/types/chat";
-import { useTranslation } from "@/hooks/use-translation";
+import { useRouter } from "next/navigation";
+
+const SEARCH_DEBOUNCE_MS = 500;
 
 const markdownComponents = {
   p: ({ children }: { children?: React.ReactNode }) => (
@@ -67,12 +70,16 @@ const markdownComponents = {
     </ol>
   ),
   li: ({ children }: { children?: React.ReactNode }) => (
-    <li className="leading-relaxed break-words [word-break:break-word]">{children}</li>
+    <li className="leading-relaxed break-words [word-break:break-word]">
+      {children}
+    </li>
   ),
   strong: ({ children }: { children?: React.ReactNode }) => (
     <strong className="font-semibold">{children}</strong>
   ),
-  em: ({ children }: { children?: React.ReactNode }) => <em className="italic">{children}</em>,
+  em: ({ children }: { children?: React.ReactNode }) => (
+    <em className="italic">{children}</em>
+  ),
   a: ({ children, href }: { children?: React.ReactNode; href?: string }) => (
     <a
       href={href}
@@ -266,6 +273,10 @@ export default function ChatInterface() {
 
   const [inputValue, setInputValue] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const debouncedSearchQuery = useDebouncedValue(
+    searchQuery,
+    SEARCH_DEBOUNCE_MS,
+  );
   const [showScrollButton, setShowScrollButton] = useState<boolean>(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(
     () => typeof window === "undefined" || window.innerWidth >= 768,
@@ -278,9 +289,7 @@ export default function ChatInterface() {
   const [draggedChatId, setDraggedChatId] = useState<number | null>(null);
   // "pinned-<id>" / "recent-<id>": vạch đỏ hiện NGAY TRÊN item đó.
   // "pinned-end" / "recent-end": vạch đỏ hiện ở cuối danh sách nhóm đó.
-  const [dropIndicatorKey, setDropIndicatorKey] = useState<string | null>(
-    null,
-  );
+  const [dropIndicatorKey, setDropIndicatorKey] = useState<string | null>(null);
 
   const userMenuRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -341,10 +350,7 @@ export default function ChatInterface() {
   // Thả item đang kéo NGAY TRƯỚC targetChatId trong `list` (list là
   // pinnedChats hoặc recentChats — chỉ sắp xếp trong cùng nhóm ghim/không
   // ghim, không kéo xuyên nhóm vì ghim/bỏ ghim đã có nút riêng).
-  const handleDropBefore = (
-    list: ChatHistoryItem[],
-    targetChatId: number,
-  ) => {
+  const handleDropBefore = (list: ChatHistoryItem[], targetChatId: number) => {
     if (draggedChatId === null || draggedChatId === targetChatId) return;
 
     const withoutDragged = list.filter((chat) => chat.id !== draggedChatId);
@@ -468,7 +474,7 @@ export default function ChatInterface() {
 
   // Tìm kiếm tương đối: bỏ dấu cả 2 vế nên gõ "luat" vẫn khớp "luật".
   const normalizedSearchQuery = stripDiacritics(
-    searchQuery.trim().toLowerCase(),
+    debouncedSearchQuery.trim().toLowerCase(),
   );
   const filteredChatHistory = normalizedSearchQuery
     ? chatHistory.filter((chat) =>
@@ -488,7 +494,9 @@ export default function ChatInterface() {
   // hiện spinner trước khi có token đầu tiên, tránh spinner nằm thừa dưới
   // chữ đang chảy vào.
   const isWaitingForFirstToken =
-    isLoading && lastMessage?.role === "assistant" && lastMessage.content === "";
+    isLoading &&
+    lastMessage?.role === "assistant" &&
+    lastMessage.content === "";
   const avatarChar = userName.charAt(0).toUpperCase();
 
   const errorBanner = error ? (
@@ -593,7 +601,9 @@ export default function ChatInterface() {
               <div className="bg-primary p-1.5 rounded-lg">
                 <Scale className="text-primary-foreground w-5 h-5" />
               </div>
-              <span className="font-bold text-lg text-foreground">LegalMateVN</span>
+              <span className="font-bold text-lg text-foreground">
+                LegalMateVN
+              </span>
             </div>
             <Button
               variant="ghost"
@@ -835,7 +845,9 @@ export default function ChatInterface() {
             size="icon"
             className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            title={isSidebarOpen ? t("chat.closeSidebar") : t("chat.openSidebar")}
+            title={
+              isSidebarOpen ? t("chat.closeSidebar") : t("chat.openSidebar")
+            }
           >
             <Menu className="w-6 h-6" />
           </Button>
@@ -884,7 +896,10 @@ export default function ChatInterface() {
                 )}
                 {messages.map((msg) =>
                   msg.role === "user" ? (
-                    <div key={msg.id} className="flex gap-3 sm:gap-4 flex-row-reverse">
+                    <div
+                      key={msg.id}
+                      className="flex gap-3 sm:gap-4 flex-row-reverse"
+                    >
                       <Avatar className="w-8 h-8 sm:w-10 sm:h-10 border border-border bg-primary">
                         <AvatarFallback className="bg-primary">
                           <User className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
@@ -967,7 +982,9 @@ export default function ChatInterface() {
               disabled={isDeletingChat}
               className="bg-destructive text-white hover:bg-destructive/90"
             >
-              {isDeletingChat && <Loader2 className="mr-2 w-4 h-4 animate-spin" />}
+              {isDeletingChat && (
+                <Loader2 className="mr-2 w-4 h-4 animate-spin" />
+              )}
               {t("chat.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>

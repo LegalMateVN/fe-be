@@ -10,12 +10,14 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
@@ -27,6 +29,7 @@ import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { ChangePasswordDto } from './dto/changePassword.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
+import { QueryUserDto } from './dto/queryUser.dto';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
@@ -66,17 +69,31 @@ export class UserController {
   @Get()
   @Roles(Role.ADMIN)
   @ApiOperation({
-    summary: 'Get all users',
+    summary: 'Get users (paginated)',
     description: 'Admin-only endpoint for the user management dashboard.',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search by name, email, or phone (accent-insensitive)',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    type: String,
+    description: 'Filter by status: active or locked',
   })
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'Users loaded successfully.',
   })
-  async findAll(): Promise<ResponseData<User[]>> {
-    const users = await this.userService.findAll();
+  async findAll(@Query() query: QueryUserDto): Promise<ResponseData<User[]>> {
+    const { items, meta } = await this.userService.findAll(query);
 
-    return new ResponseData<User[]>(users, HttpStatus.OK, HttpMessage.OK);
+    return new ResponseData<User[]>(items, HttpStatus.OK, HttpMessage.OK, meta);
   }
 
   @Get('me')

@@ -7,7 +7,7 @@ import {
   LockKeyholeOpen,
   Search,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   AlertDialog,
@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Input } from "@/components/ui/input";
+import { Pagination } from "@/components/ui/pagination";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import {
   Table,
@@ -33,9 +34,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { stripDiacritics } from "@/lib/utils";
 import * as userService from "@/services/user.service";
 import type { Locale } from "@/store/locale-store";
 import type { User } from "@/types/user";
@@ -64,9 +65,6 @@ function formatDate(date: string | undefined, locale: Locale) {
 
 export default function UsersManagementPage() {
   const { t, locale } = useTranslation();
-  const [users, setUsers] = useState<User[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -75,41 +73,38 @@ export default function UsersManagementPage() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [accountAction, setAccountAction] = useState<AccountAction>("lock");
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+  const [mutationError, setMutationError] = useState<string | null>(null);
 
-  // Hệ thống chỉ dự định có 1 admin duy nhất, tab này chỉ để quản lý user thường.
-  const regularUsers = users.filter((user) => user.role !== "admin");
-  // Tìm kiếm tương đối: bỏ dấu cả 2 vế nên gõ "nguyen" vẫn khớp "Nguyễn".
-  const normalizedSearch = stripDiacritics(
-    debouncedSearch.trim().toLowerCase(),
-  );
-  const searchedUsers = normalizedSearch
-    ? regularUsers.filter((user) =>
-        [user.name, user.email, user.phone].some((value) =>
-          value
-            ? stripDiacritics(value.toLowerCase()).includes(normalizedSearch)
-            : false,
-        ),
-      )
-    : regularUsers;
+  const normalizedSearch = debouncedSearch.trim();
 
-  const statusFilteredUsers =
-    statusFilter === "all"
-      ? searchedUsers
-      : searchedUsers.filter((user) => {
-          const isActive = user.isActive !== false;
-          return statusFilter === "active" ? isActive : !isActive;
-        });
+  const {
+    items: users,
+    meta,
+    page,
+    limit,
+    setPage,
+    isLoading,
+    error: fetchError,
+    refetch,
+  } = usePaginatedQuery<User>({
+    queryFn: ({ page, limit }) =>
+      userService.getUsers({
+        page,
+        limit,
+        search: normalizedSearch || undefined,
+        status: statusFilter === "all" ? undefined : statusFilter,
+        nameSortOrder: nameSort
+          ? nameSort.direction === "asc"
+            ? "ASC"
+            : "DESC"
+          : undefined,
+      }),
+    deps: [normalizedSearch, statusFilter, nameSort],
+  });
 
-  const filteredUsers = nameSort
-    ? [...statusFilteredUsers].sort((a, b) => {
-        const comparison = (a.name || "").localeCompare(
-          b.name || "",
-          locale === "en" ? "en" : "vi",
-          { sensitivity: "base" },
-        );
-        return nameSort.direction === "asc" ? comparison : -comparison;
-      })
-    : statusFilteredUsers;
+  const error =
+    mutationError ??
+    (fetchError ? getApiErrorMessage(fetchError) || t("adminUsers.fetchError") : null);
 
   const handleNameSortClick = () => {
     setNameSort((current) => {
@@ -118,26 +113,6 @@ export default function UsersManagementPage() {
       return null;
     });
   };
-
-  const fetchUsers = async () => {
-    setIsLoading(true);
-
-    try {
-      const data = await userService.getUsers();
-      setUsers(data);
-      setError(null);
-    } catch (err: unknown) {
-      setError(getApiErrorMessage(err) || t("adminUsers.fetchError"));
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    queueMicrotask(() => {
-      void fetchUsers();
-    });
-  }, []);
 
   const handleOpenStatusDialog = (user: User, action: AccountAction) => {
     setSelectedUser(user);
@@ -156,13 +131,14 @@ export default function UsersManagementPage() {
         isActive: accountAction === "unlock",
       });
       setSelectedUser(null);
-      await fetchUsers();
+      setMutationError(null);
+      await refetch();
     } catch (err: unknown) {
       const fallbackMessage =
         accountAction === "lock"
           ? t("adminUsers.lockError")
           : t("adminUsers.unlockError");
-      setError(getApiErrorMessage(err) || fallbackMessage);
+      setMutationError(getApiErrorMessage(err) || fallbackMessage);
     } finally {
       setIsUpdatingStatus(false);
     }
@@ -237,7 +213,7 @@ export default function UsersManagementPage() {
                   {t("adminUsers.loading")}
                 </TableCell>
               </TableRow>
-            ) : filteredUsers.length === 0 ? (
+            ) : users.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={6}
@@ -249,7 +225,7 @@ export default function UsersManagementPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredUsers.map((user) => {
+              users.map((user) => {
                 const isActive = user.isActive !== false;
 
                 return (
@@ -309,6 +285,16 @@ export default function UsersManagementPage() {
           </TableBody>
         </Table>
       </div>
+
+      {meta && meta.total > 0 && (
+        <Pagination
+          page={page}
+          totalPages={meta.totalPages}
+          total={meta.total}
+          limit={limit}
+          onPageChange={setPage}
+        />
+      )}
 
       <AlertDialog
         open={!!selectedUser}

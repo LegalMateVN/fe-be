@@ -3,9 +3,15 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import { Repository } from 'typeorm';
+import { Paginated, paginate } from 'src/common/pagination';
 import { AiService } from '../ai/ai.service';
 import { MinioService } from '../minio/minio.service';
 import { CreateDocumentDto } from './dtos/create-document.dto';
+import {
+  DocumentFileType,
+  QueryDocumentDto,
+  SortOrder,
+} from './dtos/query-document.dto';
 import { UpdateDocumentDto } from './dtos/update-document.dto';
 import { Document } from './entities/document.entity';
 import { DocumentIngestionStatus } from './enums/documentIngestionStatus.enum';
@@ -17,6 +23,15 @@ const ALLOWED_MIME_TYPES = [
 ];
 
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+
+// mimeType stored for TXT includes a charset suffix ("text/plain; charset=utf-8"),
+// so file-type filtering matches by prefix rather than equality.
+const FILE_TYPE_MIME_PREFIX: Record<DocumentFileType, string> = {
+  [DocumentFileType.PDF]: 'application/pdf',
+  [DocumentFileType.DOCX]:
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  [DocumentFileType.TXT]: 'text/plain',
+};
 
 @Injectable()
 export class DocumentService {
@@ -109,19 +124,36 @@ export class DocumentService {
     }
   }
 
-  async findAll(search?: string): Promise<Document[]> {
-    const query = this.documentRepository
+  async findAll(query: QueryDocumentDto): Promise<Paginated<Document>> {
+    const qb = this.documentRepository
       .createQueryBuilder('document')
-      .where('document.isDeleted = :isDeleted', { isDeleted: false })
-      .orderBy('document.uploadedAt', 'DESC');
+      .where('document.isDeleted = :isDeleted', { isDeleted: false });
 
-    if (search?.trim()) {
-      query.andWhere('LOWER(document.title) LIKE LOWER(:search)', {
-        search: `%${search.trim()}%`,
+    if (query.search?.trim()) {
+      qb.andWhere(
+        '(unaccent(LOWER(document.title)) LIKE unaccent(LOWER(:search)) OR unaccent(LOWER(document.originalFileName)) LIKE unaccent(LOWER(:search)))',
+        { search: `%${query.search.trim()}%` },
+      );
+    }
+
+    if (query.status) {
+      qb.andWhere('document.ingestionStatus = :status', {
+        status: query.status,
       });
     }
 
-    return query.getMany();
+    if (query.fileType) {
+      qb.andWhere('document.mimeType LIKE :mimePrefix', {
+        mimePrefix: `${FILE_TYPE_MIME_PREFIX[query.fileType]}%`,
+      });
+    }
+
+    qb.orderBy(
+      `document.${query.sortBy ?? 'uploadedAt'}`,
+      query.sortOrder ?? SortOrder.DESC,
+    );
+
+    return paginate(qb, query);
   }
 
   async getViewUrl(

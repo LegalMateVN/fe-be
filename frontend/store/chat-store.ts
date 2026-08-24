@@ -2,6 +2,12 @@ import { create } from "zustand";
 import * as chatService from "@/services/chat.service";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { ChatHistoryItem, ChatMessageDto, Message } from "@/types/chat";
+import { translate } from "@/lib/i18n/translations";
+import { useLocaleStore } from "@/store/locale-store";
+
+function t(key: Parameters<typeof translate>[1]) {
+  return translate(useLocaleStore.getState().locale, key);
+}
 
 interface ChatState {
   messages: Message[];
@@ -136,7 +142,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const draftId = -Date.now();
     set((state) => ({
       chatHistory: [
-        { id: draftId, title: "Cuộc trò chuyện mới" },
+        { id: draftId, title: t("chat.draftSessionTitle") },
         ...state.chatHistory.filter((chat) => chat.id > 0),
       ],
     }));
@@ -370,16 +376,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
         },
         onError: (message) => {
           set({
-            error: message || "Lỗi mạng: Không thể gửi tin nhắn đến máy chủ.",
+            error: message || t("chat.sendMessageError"),
           });
         },
       });
     } catch (err: unknown) {
       console.error("Lỗi khi gửi tin nhắn:", err);
       set({
-        error:
-          getApiErrorMessage(err) ||
-          "Lỗi mạng: Không thể gửi tin nhắn đến máy chủ.",
+        error: getApiErrorMessage(err) || t("chat.sendMessageError"),
       });
     } finally {
       set({ isLoading: false });

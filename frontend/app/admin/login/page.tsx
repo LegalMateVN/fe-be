@@ -9,6 +9,8 @@ import { Input } from "@/components/ui/input";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { login as loginRequest } from "@/services/auth.service";
 import { useAuthStore } from "@/store/auth-store";
+import { HeaderMenu } from "@/components/header-menu";
+import { useTranslation } from "@/hooks/use-translation";
 
 export default function AdminLoginPage() {
   const router = useRouter();
@@ -16,6 +18,7 @@ export default function AdminLoginPage() {
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
+  const { t } = useTranslation();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -41,7 +44,7 @@ export default function AdminLoginPage() {
 
       if (loggedInUser.role !== "admin") {
         logout();
-        setError("Tài khoản này không có quyền quản trị.");
+        setError(t("adminLogin.notAdminError"));
         return;
       }
 
@@ -49,10 +52,7 @@ export default function AdminLoginPage() {
       router.push("/admin/users");
     } catch (err: unknown) {
       const serverErrorMessage = getApiErrorMessage(err);
-      setError(
-        serverErrorMessage ||
-          "Không thể kết nối đến máy chủ. Vui lòng thử lại sau.",
-      );
+      setError(serverErrorMessage || t("common.connectionError"));
     } finally {
       setIsLoading(false);
     }
@@ -60,6 +60,9 @@ export default function AdminLoginPage() {
 
   return (
     <div className="min-h-screen bg-muted flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 font-sans">
+      <div className="fixed top-4 right-4 z-20">
+        <HeaderMenu />
+      </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex justify-center">
           <div className="bg-primary p-3 rounded-xl shadow-lg">
@@ -67,10 +70,10 @@ export default function AdminLoginPage() {
           </div>
         </div>
         <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground">
-          Đăng nhập Admin
+          {t("adminLogin.title")}
         </h2>
         <p className="mt-2 text-center text-sm text-muted-foreground">
-          Khu vực quản trị LegalMateVN
+          {t("adminLogin.subtitle")}
         </p>
       </div>
 
@@ -86,7 +89,7 @@ export default function AdminLoginPage() {
 
             <div>
               <label className="block text-sm font-medium text-foreground mb-1">
-                Email admin
+                {t("adminLogin.emailLabel")}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -106,7 +109,7 @@ export default function AdminLoginPage() {
 
             <div>
               <label className="block text-sm font-medium text-foreground mb-1">
-                Mật khẩu
+                {t("common.password")}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -118,7 +121,7 @@ export default function AdminLoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 h-11"
-                  placeholder="Nhập mật khẩu admin"
+                  placeholder={t("adminLogin.passwordPlaceholder")}
                   disabled={isLoading}
                 />
               </div>
@@ -132,10 +135,10 @@ export default function AdminLoginPage() {
               {isLoading ? (
                 <>
                   <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                  Đang xác thực...
+                  {t("adminLogin.submitting")}
                 </>
               ) : (
-                "Đăng nhập admin"
+                t("adminLogin.submit")
               )}
             </Button>
           </form>

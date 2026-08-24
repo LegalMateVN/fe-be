@@ -28,6 +28,7 @@ import {
 import ReactMarkdown from "react-markdown";
 
 import { Button } from "@/components/ui/button";
+import { HeaderMenu } from "@/components/header-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -47,6 +48,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { useChatStore } from "@/store/chat-store";
 import { stripDiacritics } from "@/lib/utils";
 import type { ChatHistoryItem } from "@/types/chat";
+import { useTranslation } from "@/hooks/use-translation";
 
 const markdownComponents = {
   p: ({ children }: { children?: React.ReactNode }) => (
@@ -114,6 +116,7 @@ function ChatListItem({
   onDragOverSelf,
   onDropBefore,
 }: ChatListItemProps) {
+  const { t } = useTranslation();
   const [isEditing, setIsEditing] = useState(false);
   const [editValue, setEditValue] = useState(chat.title);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -201,14 +204,14 @@ function ChatListItem({
           <div
             onClick={startEditing}
             className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
-            title="Đổi tên"
+            title={t("chat.rename")}
           >
             <Edit className="w-3.5 h-3.5" />
           </div>
           <div
             onClick={onTogglePin}
             className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
-            title={isPinned ? "Bỏ ghim" : "Ghim"}
+            title={isPinned ? t("chat.unpin") : t("chat.pin")}
           >
             <Pin
               className={`w-3.5 h-3.5 ${isPinned ? "fill-current text-primary" : ""}`}
@@ -220,7 +223,7 @@ function ChatListItem({
               onRequestDelete();
             }}
             className="p-1 hover:bg-destructive/10 rounded text-muted-foreground hover:text-destructive"
-            title="Xoá"
+            title={t("chat.delete")}
           >
             <Trash2 className="w-3.5 h-3.5" />
           </div>
@@ -259,6 +262,7 @@ export default function ChatInterface() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
+  const { t } = useTranslation();
 
   const [inputValue, setInputValue] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -311,7 +315,7 @@ export default function ChatInterface() {
     return () => window.removeEventListener("resize", measure);
   }, [messages, isNewConversation]);
 
-  const userName = user?.name || "Người dùng";
+  const userName = user?.name || t("common.user");
 
   useEffect(() => {
     fetchSessions();
@@ -497,8 +501,7 @@ export default function ChatInterface() {
   const disclaimer = (
     <div className="text-center mt-3">
       <span className="text-[11px] sm:text-xs text-muted-foreground">
-        AI có thể tạo ra thông tin không chính xác. Hãy xác minh các thông
-        tin quan trọng.
+        {t("chat.disclaimer")}
       </span>
     </div>
   );
@@ -541,8 +544,8 @@ export default function ChatInterface() {
         onChange={(e) => setInputValue(e.target.value)}
         onKeyDown={handleKeyDown}
         autoFocus
-        placeholder="Hỏi tôi bất cứ điều gì..."
-        className="min-h-0 w-full max-h-32 bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-3 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none"
+        placeholder={t("chat.composerPlaceholder")}
+        className="min-h-0 w-full max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-3 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100"
         rows={1}
         disabled={isLoading}
       />
@@ -609,7 +612,7 @@ export default function ChatInterface() {
               className="w-full justify-start rounded-full bg-background border-border text-foreground hover:bg-muted shadow-sm font-medium h-11"
             >
               <Plus className="w-5 h-5 mr-2 text-muted-foreground" />
-              Cuộc trò chuyện mới
+              {t("chat.newConversation")}
             </Button>
           </div>
 
@@ -620,8 +623,8 @@ export default function ChatInterface() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm kiếm..."
-                className="pl-9 bg-muted-foreground/10 border-transparent rounded-lg text-foreground h-10 focus-visible:ring-primary/50 focus-visible:ring-2"
+                placeholder={t("chat.searchPlaceholder")}
+                className="pl-9 bg-muted-foreground/10 dark:bg-muted-foreground/10 border-transparent rounded-lg text-foreground h-10 focus-visible:ring-primary/50 focus-visible:ring-2"
               />
             </div>
           </div>
@@ -631,7 +634,7 @@ export default function ChatInterface() {
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-muted-foreground px-3 py-1 uppercase tracking-wider flex items-center gap-1.5">
                   <Pin className="w-3.5 h-3.5" />
-                  Đã ghim
+                  {t("chat.pinnedSection")}
                 </p>
                 {pinnedChats.map((chat) => (
                   <ChatListItem
@@ -682,7 +685,7 @@ export default function ChatInterface() {
             {recentChats.length > 0 && (
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-muted-foreground px-3 py-1 uppercase tracking-wider mt-2">
-                  Gần đây
+                  {t("chat.recentSection")}
                 </p>
                 {recentChats.map((chat) => (
                   <ChatListItem
@@ -732,7 +735,7 @@ export default function ChatInterface() {
 
             {hasNoSearchResults && (
               <p className="text-sm text-muted-foreground text-center px-3 py-6">
-                Không tìm thấy cuộc trò chuyện nào.
+                {t("chat.noSearchResults")}
               </p>
             )}
           </div>
@@ -759,7 +762,7 @@ export default function ChatInterface() {
                         {userName}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {user?.role === "admin" ? "Admin" : "Người dùng"}
+                        {user?.role === "admin" ? "Admin" : t("common.user")}
                       </p>
                     </div>
                   </div>
@@ -771,7 +774,7 @@ export default function ChatInterface() {
                     className="w-full justify-start gap-3 text-foreground"
                   >
                     <Settings className="w-4 h-4" />
-                    Quản trị hệ thống
+                    {t("chat.adminPanel")}
                   </Button>
                 )}
                 <Button
@@ -780,7 +783,7 @@ export default function ChatInterface() {
                   className="w-full justify-start gap-3 text-destructive hover:bg-destructive/10"
                 >
                   <LogOut className="w-4 h-4" />
-                  Đăng xuất
+                  {t("common.logout")}
                 </Button>
               </div>
             )}
@@ -801,7 +804,7 @@ export default function ChatInterface() {
                     {userName}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {user?.role === "admin" ? "Admin" : "Người dùng"}
+                    {user?.role === "admin" ? "Admin" : t("common.user")}
                   </span>
                 </div>
               </button>
@@ -832,7 +835,7 @@ export default function ChatInterface() {
             size="icon"
             className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
             onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            title={isSidebarOpen ? "Đóng sidebar" : "Mở sidebar"}
+            title={isSidebarOpen ? t("chat.closeSidebar") : t("chat.openSidebar")}
           >
             <Menu className="w-6 h-6" />
           </Button>
@@ -844,16 +847,19 @@ export default function ChatInterface() {
             <Scale className="text-primary w-5 h-5 hidden md:block" />
             LegalMateVN
           </div>
+          <div className="ml-auto">
+            <HeaderMenu />
+          </div>
         </header>
 
         {isNewConversation ? (
           <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6">
             <div className="w-full max-w-3xl mx-auto text-center mb-6">
               <h1 className="text-2xl sm:text-3xl font-semibold text-foreground mb-2">
-                Xin chào, {userName}
+                {t("chat.greeting")}, {userName}
               </h1>
               <p className="text-muted-foreground text-sm sm:text-base">
-                Tôi có thể giúp gì cho bạn về các vấn đề pháp lý hôm nay?
+                {t("chat.welcomeSubtitle")}
               </p>
             </div>
 
@@ -910,7 +916,7 @@ export default function ChatInterface() {
                   <div className="flex items-center gap-2 pr-2 sm:pr-8">
                     <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 text-primary animate-spin" />
                     <span className="text-xs sm:text-sm text-muted-foreground font-medium">
-                      AI đang suy nghĩ...
+                      {t("chat.aiThinking")}
                     </span>
                   </div>
                 )}
@@ -947,22 +953,22 @@ export default function ChatInterface() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Xoá cuộc trò chuyện?</AlertDialogTitle>
+            <AlertDialogTitle>{t("chat.deleteDialogTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Bạn có chắc chắn muốn xoá{" "}
-              <strong>{deletingChat?.title}</strong>? Toàn bộ tin nhắn trong
-              cuộc trò chuyện này sẽ bị xoá vĩnh viễn, không thể hoàn tác.
+              {t("chat.deleteDialogConfirmPrefix")}{" "}
+              <strong>{deletingChat?.title}</strong>
+              {t("chat.deleteDialogConfirmSuffix")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={handleConfirmDeleteChat}
               disabled={isDeletingChat}
               className="bg-destructive text-white hover:bg-destructive/90"
             >
               {isDeletingChat && <Loader2 className="mr-2 w-4 h-4 animate-spin" />}
-              Xoá
+              {t("chat.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

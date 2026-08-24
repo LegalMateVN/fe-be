@@ -137,6 +137,7 @@ export const vi = {
   "login.subtitle": "Vui lòng nhập thông tin tài khoản của bạn",
   "login.submitting": "Đang xử lý...",
   "login.noAccount": "Chưa có tài khoản?",
+  "login.forgotPassword": "Quên mật khẩu?",
 
   // register page
   "register.createError": "Không thể tạo tài khoản. Vui lòng thử lại sau.",
@@ -149,6 +150,48 @@ export const vi = {
   "register.confirmPasswordPlaceholder": "Nhập lại mật khẩu",
   "register.submitting": "Đang tạo tài khoản...",
   "register.hasAccount": "Đã có tài khoản?",
+  "register.passwordHint":
+    "Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.",
+
+  // forgot password page
+  "forgotPassword.title": "Quên mật khẩu",
+  "forgotPassword.subtitle":
+    "Nhập email đã đăng ký, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.",
+  "forgotPassword.emailLabel": "Email",
+  "forgotPassword.submit": "Gửi yêu cầu",
+  "forgotPassword.submitting": "Đang gửi...",
+  "forgotPassword.genericError": "Không thể gửi yêu cầu. Vui lòng thử lại sau.",
+  "forgotPassword.backToLogin": "Quay lại đăng nhập",
+
+  // reset password page
+  "resetPassword.title": "Đặt lại mật khẩu",
+  "resetPassword.subtitle": "Nhập mật khẩu mới cho tài khoản của bạn.",
+  "resetPassword.newPasswordLabel": "Mật khẩu mới",
+  "resetPassword.submit": "Đặt lại mật khẩu",
+  "resetPassword.submitting": "Đang xử lý...",
+  "resetPassword.genericError":
+    "Không thể đặt lại mật khẩu. Vui lòng thử lại sau.",
+  "resetPassword.invalidTokenError":
+    "Liên kết đặt lại mật khẩu không hợp lệ. Vui lòng yêu cầu lại từ trang quên mật khẩu.",
+  "resetPassword.successMessage":
+    "Đặt lại mật khẩu thành công. Đang chuyển đến trang đăng nhập...",
+  "resetPassword.backToLogin": "Quay lại đăng nhập",
+
+  // validation
+  "validation.nameRequired": "Họ tên là bắt buộc",
+  "validation.nameTooShort": "Họ tên phải có ít nhất 4 ký tự",
+  "validation.emailRequired": "Email là bắt buộc",
+  "validation.emailInvalid": "Email không đúng định dạng",
+  "validation.phoneRequired": "Số điện thoại là bắt buộc",
+  "validation.phoneInvalid": "Số điện thoại phải là số điện thoại Việt Nam hợp lệ",
+  "validation.dobRequired": "Ngày sinh là bắt buộc",
+  "validation.dobInvalid": "Ngày sinh không hợp lệ",
+  "validation.dobTooYoung": "Bạn phải từ 14 tuổi trở lên",
+  "validation.passwordRequired": "Mật khẩu là bắt buộc",
+  "validation.passwordTooShort": "Mật khẩu phải có ít nhất 8 ký tự",
+  "validation.passwordWeak":
+    "Mật khẩu phải có chữ hoa, chữ thường, số và ký tự đặc biệt",
+  "validation.confirmPasswordRequired": "Vui lòng nhập lại mật khẩu",
 
   // admin login page
   "adminLogin.notAdminError": "Tài khoản này không có quyền quản trị.",
@@ -325,6 +368,7 @@ export const en: Record<keyof typeof vi, string> = {
   "login.subtitle": "Please enter your account details",
   "login.submitting": "Signing in...",
   "login.noAccount": "Don't have an account?",
+  "login.forgotPassword": "Forgot password?",
 
   // register page
   "register.createError": "Unable to create the account. Please try again later.",
@@ -337,6 +381,47 @@ export const en: Record<keyof typeof vi, string> = {
   "register.confirmPasswordPlaceholder": "Re-enter your password",
   "register.submitting": "Creating account...",
   "register.hasAccount": "Already have an account?",
+  "register.passwordHint":
+    "At least 8 characters, including uppercase, lowercase, a number and a special character.",
+
+  // forgot password page
+  "forgotPassword.title": "Forgot password",
+  "forgotPassword.subtitle":
+    "Enter your registered email and we'll send you password reset instructions.",
+  "forgotPassword.emailLabel": "Email",
+  "forgotPassword.submit": "Send request",
+  "forgotPassword.submitting": "Sending...",
+  "forgotPassword.genericError": "Unable to send the request. Please try again later.",
+  "forgotPassword.backToLogin": "Back to login",
+
+  // reset password page
+  "resetPassword.title": "Reset password",
+  "resetPassword.subtitle": "Enter a new password for your account.",
+  "resetPassword.newPasswordLabel": "New password",
+  "resetPassword.submit": "Reset password",
+  "resetPassword.submitting": "Processing...",
+  "resetPassword.genericError": "Unable to reset the password. Please try again later.",
+  "resetPassword.invalidTokenError":
+    "This reset link is invalid. Please request a new one from the forgot-password page.",
+  "resetPassword.successMessage":
+    "Password reset successfully. Redirecting to the login page...",
+  "resetPassword.backToLogin": "Back to login",
+
+  // validation
+  "validation.nameRequired": "Full name is required",
+  "validation.nameTooShort": "Full name must be at least 4 characters",
+  "validation.emailRequired": "Email is required",
+  "validation.emailInvalid": "Invalid email format",
+  "validation.phoneRequired": "Phone number is required",
+  "validation.phoneInvalid": "Phone number must be a valid Vietnamese phone number",
+  "validation.dobRequired": "Date of birth is required",
+  "validation.dobInvalid": "Invalid date of birth",
+  "validation.dobTooYoung": "You must be at least 14 years old",
+  "validation.passwordRequired": "Password is required",
+  "validation.passwordTooShort": "Password must be at least 8 characters",
+  "validation.passwordWeak":
+    "Password must include uppercase, lowercase, a number and a special character",
+  "validation.confirmPasswordRequired": "Please re-enter the password",
 
   // admin login page
   "adminLogin.notAdminError": "This account does not have administrator privileges.",

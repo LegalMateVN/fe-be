@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { HeaderMenu } from "@/components/header-menu";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { getDateOfBirthError, getPasswordError } from "@/lib/validation";
 import * as userService from "@/services/user.service";
 import { useAuthStore } from "@/store/auth-store";
 import type { AuthUser } from "@/types/auth";
@@ -84,6 +85,7 @@ export default function ProfilePage() {
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
+  const [dobFieldError, setDobFieldError] = useState<string | undefined>();
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -91,6 +93,12 @@ export default function ProfilePage() {
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
+  const [newPasswordFieldError, setNewPasswordFieldError] = useState<
+    string | undefined
+  >();
+  const [confirmPasswordFieldError, setConfirmPasswordFieldError] = useState<
+    string | undefined
+  >();
 
   const userName = user?.name || t("common.user");
   const userId = user?.id;
@@ -146,6 +154,20 @@ export default function ProfilePage() {
     e.preventDefault();
     setProfileError(null);
     setProfileSuccess(null);
+
+    const nextDobError = dateOfBirth
+      ? getDateOfBirthError(dateOfBirth, {
+          required: t("validation.dobRequired"),
+          invalid: t("validation.dobInvalid"),
+          tooYoung: t("validation.dobTooYoung"),
+        }) || undefined
+      : undefined;
+
+    setDobFieldError(nextDobError);
+    if (nextDobError) {
+      return;
+    }
+
     setIsSavingProfile(true);
 
     try {
@@ -169,13 +191,21 @@ export default function ProfilePage() {
     setPasswordError(null);
     setPasswordSuccess(null);
 
-    if (newPassword !== confirmPassword) {
-      setPasswordError(t("common.passwordMismatch"));
-      return;
-    }
+    const nextNewPasswordError =
+      getPasswordError(newPassword, {
+        required: t("validation.passwordRequired"),
+        tooShort: t("validation.passwordTooShort"),
+        weak: t("validation.passwordWeak"),
+      }) || undefined;
+    const nextConfirmError = !confirmPassword
+      ? t("validation.confirmPasswordRequired")
+      : confirmPassword !== newPassword
+        ? t("common.passwordMismatch")
+        : undefined;
 
-    if (newPassword.length < 8) {
-      setPasswordError(t("profile.passwordTooShort"));
+    setNewPasswordFieldError(nextNewPasswordError);
+    setConfirmPasswordFieldError(nextConfirmError);
+    if (nextNewPasswordError || nextConfirmError) {
       return;
     }
 
@@ -286,7 +316,11 @@ export default function ProfilePage() {
                   {t("profile.loadingProfile")}
                 </div>
               ) : (
-                <form className="grid gap-4" onSubmit={handleUpdateProfile}>
+                <form
+                  className="grid gap-4"
+                  onSubmit={handleUpdateProfile}
+                  noValidate
+                >
                   <div className="grid gap-4 sm:grid-cols-2">
                     <Field
                       icon={<User className="size-4" />}
@@ -337,6 +371,13 @@ export default function ProfilePage() {
                       icon={<CalendarDays className="size-4" />}
                       id="profile-date-of-birth"
                       label={t("common.dob")}
+                      note={
+                        dobFieldError && (
+                          <p className="mt-1 text-xs text-destructive">
+                            {dobFieldError}
+                          </p>
+                        )
+                      }
                     >
                       <Input
                         id="profile-date-of-birth"
@@ -344,6 +385,7 @@ export default function ProfilePage() {
                         value={dateOfBirth}
                         onChange={(e) => setDateOfBirth(e.target.value)}
                         className="h-11 pl-10"
+                        aria-invalid={Boolean(dobFieldError)}
                       />
                     </Field>
                   </div>
@@ -374,7 +416,11 @@ export default function ProfilePage() {
                 <h2 className="text-lg font-semibold">{t("profile.changePasswordTitle")}</h2>
               </div>
 
-              <form className="grid gap-4" onSubmit={handleChangePassword}>
+              <form
+                className="grid gap-4"
+                onSubmit={handleChangePassword}
+                noValidate
+              >
                 <Field
                   icon={<LockKeyhole className="size-4" />}
                   id="current-password"
@@ -396,6 +442,17 @@ export default function ProfilePage() {
                     icon={<LockKeyhole className="size-4" />}
                     id="new-password"
                     label={t("profile.newPasswordLabel")}
+                    note={
+                      newPasswordFieldError ? (
+                        <p className="mt-1 text-xs text-destructive">
+                          {newPasswordFieldError}
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {t("register.passwordHint")}
+                        </p>
+                      )
+                    }
                   >
                     <Input
                       id="new-password"
@@ -405,6 +462,7 @@ export default function ProfilePage() {
                       onChange={(e) => setNewPassword(e.target.value)}
                       placeholder={t("common.minPasswordPlaceholder")}
                       className="h-11 pl-10"
+                      aria-invalid={Boolean(newPasswordFieldError)}
                     />
                   </Field>
 
@@ -412,6 +470,13 @@ export default function ProfilePage() {
                     icon={<KeyRound className="size-4" />}
                     id="confirm-password"
                     label={t("common.confirmPassword")}
+                    note={
+                      confirmPasswordFieldError && (
+                        <p className="mt-1 text-xs text-destructive">
+                          {confirmPasswordFieldError}
+                        </p>
+                      )
+                    }
                   >
                     <Input
                       id="confirm-password"
@@ -421,6 +486,7 @@ export default function ProfilePage() {
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       placeholder={t("profile.confirmNewPasswordPlaceholder")}
                       className="h-11 pl-10"
+                      aria-invalid={Boolean(confirmPasswordFieldError)}
                     />
                   </Field>
                 </div>
@@ -504,11 +570,13 @@ function Field({
   icon,
   id,
   label,
+  note,
 }: {
   children: React.ReactNode;
   icon: React.ReactNode;
   id: string;
   label: string;
+  note?: React.ReactNode;
 }) {
   return (
     <div>
@@ -521,6 +589,7 @@ function Field({
         </div>
         {children}
       </div>
+      {note}
     </div>
   );
 }

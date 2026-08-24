@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Edit,
@@ -13,28 +12,8 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,13 +24,39 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { FilterSelect } from "@/components/ui/filter-select";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SortableTableHead } from "@/components/ui/sortable-table-head";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
+import type { TranslationKey } from "@/lib/i18n/translations";
 import { stripDiacritics } from "@/lib/utils";
 import * as documentService from "@/services/document.service";
-import type { DocumentIngestionStatus, LegalDocument } from "@/types/document";
-import { useTranslation } from "@/hooks/use-translation";
 import type { Locale } from "@/store/locale-store";
-import type { TranslationKey } from "@/lib/i18n/translations";
+import type { DocumentIngestionStatus, LegalDocument } from "@/types/document";
+
+const SEARCH_DEBOUNCE_MS = 500;
 
 const STATUS_LABEL_KEY: Record<DocumentIngestionStatus, TranslationKey> = {
   pending: "adminDocuments.statusPending",
@@ -82,6 +87,27 @@ const UPLOAD_PHASE_MAX_PERCENT = 60;
 const PROCESSING_PHASE_START_PERCENT = 65;
 const PROCESSING_PHASE_MAX_PERCENT = 95;
 
+function getFileType(mimeType: string, originalFileName: string): string {
+  if (mimeType.startsWith("application/pdf")) return "PDF";
+  if (
+    mimeType.startsWith(
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    )
+  )
+    return "DOCX";
+  if (mimeType.startsWith("text/plain")) return "TXT";
+
+  const extension = originalFileName.split(".").pop();
+  return extension ? extension.toUpperCase() : "-";
+}
+
+const FILE_TYPE_OPTIONS = ["PDF", "DOCX", "TXT"] as const;
+
+type StatusFilter = "all" | DocumentIngestionStatus;
+type FileTypeFilter = "all" | (typeof FILE_TYPE_OPTIONS)[number];
+type SortColumn = "title" | "size" | "uploadedAt";
+type SortState = { column: SortColumn; direction: "asc" | "desc" } | null;
+
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
@@ -102,6 +128,10 @@ export default function DocumentsManagementPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [fileTypeFilter, setFileTypeFilter] = useState<FileTypeFilter>("all");
+  const [sort, setSort] = useState<SortState>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingDocument, setEditingDocument] = useState<LegalDocument | null>(
@@ -113,9 +143,7 @@ export default function DocumentsManagementPage() {
   const processingTimerRef = useRef<ReturnType<typeof setInterval> | null>(
     null,
   );
-  const completionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
-    null,
-  );
+  const completionTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] =
@@ -146,14 +174,61 @@ export default function DocumentsManagementPage() {
 
   // Tìm kiếm tương đối ở client, giống hệt cách làm ở sidebar session: bỏ
   // dấu cả 2 vế nên gõ "hinh su" vẫn khớp "Hình sự".
-  const normalizedSearch = stripDiacritics(search.trim().toLowerCase());
-  const filteredDocuments = normalizedSearch
+  const normalizedSearch = stripDiacritics(
+    debouncedSearch.trim().toLowerCase(),
+  );
+  const searchedDocuments = normalizedSearch
     ? documents.filter((doc) =>
         [doc.title, doc.originalFileName].some((value) =>
-          value ? stripDiacritics(value.toLowerCase()).includes(normalizedSearch) : false,
+          value
+            ? stripDiacritics(value.toLowerCase()).includes(normalizedSearch)
+            : false,
         ),
       )
     : documents;
+
+  const statusFilteredDocuments =
+    statusFilter === "all"
+      ? searchedDocuments
+      : searchedDocuments.filter((doc) => doc.ingestionStatus === statusFilter);
+
+  const fileTypeFilteredDocuments =
+    fileTypeFilter === "all"
+      ? statusFilteredDocuments
+      : statusFilteredDocuments.filter(
+          (doc) =>
+            getFileType(doc.mimeType, doc.originalFileName) === fileTypeFilter,
+        );
+
+  const filteredDocuments = sort
+    ? [...fileTypeFilteredDocuments].sort((a, b) => {
+        let comparison = 0;
+        if (sort.column === "title") {
+          comparison = a.title.localeCompare(
+            b.title,
+            locale === "en" ? "en" : "vi",
+            {
+              sensitivity: "base",
+            },
+          );
+        } else if (sort.column === "size") {
+          comparison = a.size - b.size;
+        } else {
+          comparison =
+            new Date(a.uploadedAt).getTime() - new Date(b.uploadedAt).getTime();
+        }
+        return sort.direction === "asc" ? comparison : -comparison;
+      })
+    : fileTypeFilteredDocuments;
+
+  const handleSortClick = (column: SortColumn) => {
+    setSort((current) => {
+      if (!current || current.column !== column)
+        return { column, direction: "asc" };
+      if (current.direction === "asc") return { column, direction: "desc" };
+      return null;
+    });
+  };
 
   useEffect(() => {
     return () => {
@@ -196,10 +271,7 @@ export default function DocumentsManagementPage() {
 
         return {
           ...current,
-          percent: Math.min(
-            PROCESSING_PHASE_MAX_PERCENT,
-            current.percent + 1,
-          ),
+          percent: Math.min(PROCESSING_PHASE_MAX_PERCENT, current.percent + 1),
         };
       });
     }, 1800);
@@ -452,7 +524,9 @@ export default function DocumentsManagementPage() {
               )}
 
               <div className="space-y-2">
-                <Label htmlFor="title">{t("adminDocuments.displayNameLabel")}</Label>
+                <Label htmlFor="title">
+                  {t("adminDocuments.displayNameLabel")}
+                </Label>
                 <Input
                   id="title"
                   required
@@ -552,15 +626,48 @@ export default function DocumentsManagementPage() {
         </div>
       )}
 
-      <form onSubmit={(e) => e.preventDefault()} className="mb-4 relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t("adminDocuments.searchPlaceholder")}
-          className="pl-9"
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <form
+          onSubmit={(e) => e.preventDefault()}
+          className="relative max-w-sm flex-1 min-w-55"
+        >
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("adminDocuments.searchPlaceholder")}
+            className="pl-9"
+          />
+        </form>
+
+        <FilterSelect
+          label={t("adminDocuments.statusFilterLabel")}
+          value={statusFilter}
+          onValueChange={(value) => setStatusFilter(value as StatusFilter)}
+          options={[
+            { value: "all", label: t("common.all") },
+            ...(Object.keys(STATUS_LABEL_KEY) as DocumentIngestionStatus[]).map(
+              (status) => ({
+                value: status,
+                label: t(STATUS_LABEL_KEY[status]),
+              }),
+            ),
+          ]}
         />
-      </form>
+
+        <FilterSelect
+          label={t("adminDocuments.fileTypeFilterLabel")}
+          value={fileTypeFilter}
+          onValueChange={(value) => setFileTypeFilter(value as FileTypeFilter)}
+          options={[
+            { value: "all", label: t("common.all") },
+            ...FILE_TYPE_OPTIONS.map((fileType) => ({
+              value: fileType,
+              label: fileType,
+            })),
+          ]}
+        />
+      </div>
 
       {error && (
         <div className="mb-4 p-4 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg flex items-center gap-2">
@@ -572,17 +679,32 @@ export default function DocumentsManagementPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t("adminDocuments.colTitle")}</TableHead>
-              <TableHead>{t("adminDocuments.colSize")}</TableHead>
+              <SortableTableHead
+                label={t("adminDocuments.colTitle")}
+                sorted={sort?.column === "title" ? sort.direction : false}
+                onClick={() => handleSortClick("title")}
+              />
+              <TableHead>{t("adminDocuments.colFileType")}</TableHead>
+              <SortableTableHead
+                label={t("adminDocuments.colSize")}
+                sorted={sort?.column === "size" ? sort.direction : false}
+                onClick={() => handleSortClick("size")}
+              />
               <TableHead>{t("common.statusLabel")}</TableHead>
-              <TableHead>{t("adminDocuments.colUploadedAt")}</TableHead>
-              <TableHead className="text-right">{t("common.actions")}</TableHead>
+              <SortableTableHead
+                label={t("adminDocuments.colUploadedAt")}
+                sorted={sort?.column === "uploadedAt" ? sort.direction : false}
+                onClick={() => handleSortClick("uploadedAt")}
+              />
+              <TableHead className="text-right">
+                {t("common.actions")}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={5} className="text-center py-12">
+                <TableCell colSpan={6} className="text-center py-12">
                   <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
                   {t("adminDocuments.loading")}
                 </TableCell>
@@ -590,10 +712,12 @@ export default function DocumentsManagementPage() {
             ) : filteredDocuments.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={5}
+                  colSpan={6}
                   className="text-center py-12 text-muted-foreground"
                 >
-                  {normalizedSearch
+                  {normalizedSearch ||
+                  statusFilter !== "all" ||
+                  fileTypeFilter !== "all"
                     ? t("adminDocuments.noSearchResults")
                     : t("adminDocuments.empty")}
                 </TableCell>
@@ -601,11 +725,11 @@ export default function DocumentsManagementPage() {
             ) : (
               filteredDocuments.map((doc) => (
                 <TableRow key={doc.id}>
-                  <TableCell className="font-medium">
-                    <div>{doc.title}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {doc.originalFileName}
-                    </div>
+                  <TableCell className="font-medium">{doc.title}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">
+                      {getFileType(doc.mimeType, doc.originalFileName)}
+                    </Badge>
                   </TableCell>
                   <TableCell>{formatSize(doc.size)}</TableCell>
                   <TableCell>
@@ -660,7 +784,9 @@ export default function DocumentsManagementPage() {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("adminDocuments.deleteDialogTitle")}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("adminDocuments.deleteDialogTitle")}
+            </AlertDialogTitle>
             <AlertDialogDescription>
               {t("adminDocuments.deleteDialogPrefix")}{" "}
               <strong>{deletingDocument?.title}</strong>

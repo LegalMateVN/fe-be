@@ -22,11 +22,15 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { HeaderMenu } from "@/components/header-menu";
 import { getApiErrorMessage } from "@/lib/api-error";
 import * as userService from "@/services/user.service";
 import { useAuthStore } from "@/store/auth-store";
 import type { AuthUser } from "@/types/auth";
 import type { User as UserProfile } from "@/types/user";
+import { useTranslation } from "@/hooks/use-translation";
+import type { Locale } from "@/store/locale-store";
+import { translate } from "@/lib/i18n/translations";
 
 function formatDateForInput(value?: string) {
   if (!value) {
@@ -36,18 +40,20 @@ function formatDateForInput(value?: string) {
   return value.slice(0, 10);
 }
 
-function formatDate(value?: string) {
+function formatDate(value: string | undefined, locale: Locale) {
   if (!value) {
-    return "Chưa có dữ liệu";
+    return translate(locale, "profile.noData");
   }
 
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) {
-    return "Chưa có dữ liệu";
+    return translate(locale, "profile.noData");
   }
 
-  return new Intl.DateTimeFormat("vi-VN").format(date);
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN").format(
+    date,
+  );
 }
 
 function toAuthUser(user: UserProfile): AuthUser {
@@ -66,6 +72,7 @@ function toAuthUser(user: UserProfile): AuthUser {
 
 export default function ProfilePage() {
   const router = useRouter();
+  const { t, locale } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const updateStoredUser = useAuthStore((state) => state.updateUser);
@@ -85,7 +92,7 @@ export default function ProfilePage() {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
-  const userName = user?.name || "Người dùng";
+  const userName = user?.name || t("common.user");
   const userId = user?.id;
   const avatarChar = userName.charAt(0).toUpperCase();
   const backHref = user?.role === "admin" ? "/admin/users" : "/";
@@ -119,9 +126,7 @@ export default function ProfilePage() {
         setDateOfBirth(formatDateForInput(currentUser.dateOfBirth));
       } catch (err: unknown) {
         if (!ignore) {
-          setProfileError(
-            getApiErrorMessage(err) || "Không thể tải hồ sơ cá nhân.",
-          );
+          setProfileError(getApiErrorMessage(err) || t("profile.loadError"));
         }
       } finally {
         if (!ignore) {
@@ -151,11 +156,9 @@ export default function ProfilePage() {
       });
 
       updateStoredUser(toAuthUser(updatedUser));
-      setProfileSuccess("Cập nhật thông tin thành công.");
+      setProfileSuccess(t("profile.updateSuccess"));
     } catch (err: unknown) {
-      setProfileError(
-        getApiErrorMessage(err) || "Không thể cập nhật thông tin.",
-      );
+      setProfileError(getApiErrorMessage(err) || t("profile.updateError"));
     } finally {
       setIsSavingProfile(false);
     }
@@ -167,12 +170,12 @@ export default function ProfilePage() {
     setPasswordSuccess(null);
 
     if (newPassword !== confirmPassword) {
-      setPasswordError("Mật khẩu xác nhận không khớp.");
+      setPasswordError(t("common.passwordMismatch"));
       return;
     }
 
     if (newPassword.length < 8) {
-      setPasswordError("Mật khẩu mới phải có ít nhất 8 ký tự.");
+      setPasswordError(t("profile.passwordTooShort"));
       return;
     }
 
@@ -187,11 +190,9 @@ export default function ProfilePage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      setPasswordSuccess("Đổi mật khẩu thành công.");
+      setPasswordSuccess(t("profile.changePasswordSuccess"));
     } catch (err: unknown) {
-      setPasswordError(
-        getApiErrorMessage(err) || "Không thể đổi mật khẩu.",
-      );
+      setPasswordError(getApiErrorMessage(err) || t("profile.changePasswordError"));
     } finally {
       setIsChangingPassword(false);
     }
@@ -203,6 +204,9 @@ export default function ProfilePage() {
 
   return (
     <main className="min-h-screen bg-muted/40 text-foreground">
+      <div className="fixed top-4 right-4 z-20">
+        <HeaderMenu />
+      </div>
       <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -211,11 +215,11 @@ export default function ProfilePage() {
               className="mb-4 inline-flex items-center gap-2 text-sm font-medium text-muted-foreground underline underline-offset-4 transition-colors hover:text-primary"
             >
               <ArrowLeft className="size-4" />
-              Quay lại
+              {t("profile.back")}
             </Link>
-            <h1 className="text-2xl font-bold">Hồ sơ cá nhân</h1>
+            <h1 className="text-2xl font-bold">{t("profile.title")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Cập nhật thông tin tài khoản và bảo mật đăng nhập.
+              {t("profile.subtitle")}
             </p>
           </div>
 
@@ -249,20 +253,22 @@ export default function ProfilePage() {
                 </p>
                 <Badge variant="outline" className="mt-3 gap-1.5">
                   <ShieldCheck className="size-3.5" />
-                  {user.role === "admin" ? "Quản trị viên" : "Người dùng"}
+                  {user.role === "admin" ? t("profile.roleAdmin") : t("common.user")}
                 </Badge>
               </div>
             </div>
 
             <div className="mt-6 grid gap-3 text-sm">
-              <InfoItem label="Trạng thái">
+              <InfoItem label={t("common.statusLabel")}>
                 <span className="font-medium text-emerald-700 dark:text-emerald-300">
-                  {user.isActive === false ? "Đã khóa" : "Đang hoạt động"}
+                  {user.isActive === false
+                    ? t("common.statusLocked")
+                    : t("common.statusActive")}
                 </span>
               </InfoItem>
-              <InfoItem label="Ngày tạo tài khoản">
+              <InfoItem label={t("profile.createdAtLabel")}>
                 <span className="font-medium">
-                  {formatDate(user.created_At)}
+                  {formatDate(user.created_At, locale)}
                 </span>
               </InfoItem>
             </div>
@@ -271,13 +277,13 @@ export default function ProfilePage() {
           <div className="space-y-5">
             <section className="rounded-lg border bg-card p-5 shadow-sm">
               <div className="mb-5">
-                <h2 className="text-lg font-semibold">Cập nhật hồ sơ</h2>
+                <h2 className="text-lg font-semibold">{t("profile.updateSectionTitle")}</h2>
               </div>
 
               {isProfileLoading ? (
                 <div className="flex items-center gap-2 rounded-lg border bg-muted/50 p-4 text-sm text-muted-foreground">
                   <Loader2 className="size-4 animate-spin text-primary" />
-                  Đang tải thông tin hồ sơ...
+                  {t("profile.loadingProfile")}
                 </div>
               ) : (
                 <form className="grid gap-4" onSubmit={handleUpdateProfile}>
@@ -285,13 +291,13 @@ export default function ProfilePage() {
                     <Field
                       icon={<User className="size-4" />}
                       id="profile-name"
-                      label="Họ tên"
+                      label={t("profile.nameLabel")}
                     >
                       <Input
                         id="profile-name"
                         value={name}
                         onChange={(e) => setName(e.target.value)}
-                        placeholder="Nhập họ tên"
+                        placeholder={t("profile.namePlaceholder")}
                         className="h-11 pl-10"
                       />
                     </Field>
@@ -315,7 +321,7 @@ export default function ProfilePage() {
                     <Field
                       icon={<Phone className="size-4" />}
                       id="profile-phone"
-                      label="SĐT"
+                      label={t("profile.phoneLabel")}
                     >
                       <Input
                         id="profile-phone"
@@ -330,7 +336,7 @@ export default function ProfilePage() {
                     <Field
                       icon={<CalendarDays className="size-4" />}
                       id="profile-date-of-birth"
-                      label="Ngày sinh"
+                      label={t("common.dob")}
                     >
                       <Input
                         id="profile-date-of-birth"
@@ -356,7 +362,7 @@ export default function ProfilePage() {
                       ) : (
                         <Save className="size-4" />
                       )}
-                      {isSavingProfile ? "Đang lưu..." : "Lưu thay đổi"}
+                      {isSavingProfile ? t("profile.saving") : t("profile.saveChanges")}
                     </Button>
                   </div>
                 </form>
@@ -365,14 +371,14 @@ export default function ProfilePage() {
 
             <section className="rounded-lg border bg-card p-5 shadow-sm">
               <div className="mb-5">
-                <h2 className="text-lg font-semibold">Đổi mật khẩu</h2>
+                <h2 className="text-lg font-semibold">{t("profile.changePasswordTitle")}</h2>
               </div>
 
               <form className="grid gap-4" onSubmit={handleChangePassword}>
                 <Field
                   icon={<LockKeyhole className="size-4" />}
                   id="current-password"
-                  label="Mật khẩu hiện tại"
+                  label={t("profile.currentPasswordLabel")}
                 >
                   <Input
                     id="current-password"
@@ -380,7 +386,7 @@ export default function ProfilePage() {
                     autoComplete="current-password"
                     value={currentPassword}
                     onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="Nhập mật khẩu hiện tại"
+                    placeholder={t("profile.currentPasswordPlaceholder")}
                     className="h-11 pl-10"
                   />
                 </Field>
@@ -389,7 +395,7 @@ export default function ProfilePage() {
                   <Field
                     icon={<LockKeyhole className="size-4" />}
                     id="new-password"
-                    label="Mật khẩu mới"
+                    label={t("profile.newPasswordLabel")}
                   >
                     <Input
                       id="new-password"
@@ -397,7 +403,7 @@ export default function ProfilePage() {
                       autoComplete="new-password"
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Tối thiểu 8 ký tự"
+                      placeholder={t("common.minPasswordPlaceholder")}
                       className="h-11 pl-10"
                     />
                   </Field>
@@ -405,7 +411,7 @@ export default function ProfilePage() {
                   <Field
                     icon={<KeyRound className="size-4" />}
                     id="confirm-password"
-                    label="Xác nhận mật khẩu"
+                    label={t("common.confirmPassword")}
                   >
                     <Input
                       id="confirm-password"
@@ -413,7 +419,7 @@ export default function ProfilePage() {
                       autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Nhập lại mật khẩu mới"
+                      placeholder={t("profile.confirmNewPasswordPlaceholder")}
                       className="h-11 pl-10"
                     />
                   </Field>
@@ -434,8 +440,8 @@ export default function ProfilePage() {
                       <KeyRound className="size-4" />
                     )}
                     {isChangingPassword
-                      ? "Đang cập nhật..."
-                      : "Cập nhật mật khẩu"}
+                      ? t("profile.updatingPassword")
+                      : t("profile.updatePasswordButton")}
                   </Button>
                 </div>
               </form>

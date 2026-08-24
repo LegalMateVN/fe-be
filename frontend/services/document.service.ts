@@ -1,11 +1,13 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
 import type { AxiosProgressEvent } from "axios";
 import type {
+  DocumentIngestionStatus,
   DocumentViewUrl,
   LegalDocument,
   UpdateDocumentPayload,
   UploadDocumentPayload,
 } from "@/types/document";
+import type { PaginatedResponse } from "@/types/pagination";
 
 export interface UploadDocumentProgress {
   loaded: number;
@@ -17,12 +19,28 @@ export interface UploadDocumentOptions {
   onUploadProgress?: (progress: UploadDocumentProgress) => void;
 }
 
-export async function getDocuments(search?: string): Promise<LegalDocument[]> {
+export type DocumentFileTypeFilter = "PDF" | "DOCX" | "TXT";
+export type DocumentSortBy = "title" | "size" | "uploadedAt";
+export type SortOrder = "ASC" | "DESC";
+
+export interface GetDocumentsParams {
+  page: number;
+  limit: number;
+  search?: string;
+  status?: DocumentIngestionStatus;
+  fileType?: DocumentFileTypeFilter;
+  sortBy?: DocumentSortBy;
+  sortOrder?: SortOrder;
+}
+
+export async function getDocuments(
+  params: GetDocumentsParams,
+): Promise<PaginatedResponse<LegalDocument>> {
   const response = await apiClient.get<ApiEnvelope<LegalDocument[]>>(
     "/documents",
-    { params: search ? { search } : undefined },
+    { params },
   );
-  return response.data.data;
+  return { items: response.data.data, meta: response.data.meta! };
 }
 
 export async function uploadDocument(

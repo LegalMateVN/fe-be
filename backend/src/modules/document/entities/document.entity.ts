@@ -39,6 +39,15 @@ export class Document {
   @Column({ type: 'text', nullable: true })
   ingestionError?: string;
 
+  // Ghi bởi AI service (kết nối Postgres trực tiếp, xem
+  // ai/src/services/postgres_chunk_store.py) trong lúc chunking/embedding —
+  // dùng để FE hiện % tiến trình thật thay vì animation giả.
+  @Column({ type: 'int', nullable: true })
+  totalChunks?: number;
+
+  @Column({ type: 'int', default: 0 })
+  processedChunks: number;
+
   @Column({ nullable: true })
   processedAt?: Date;
 

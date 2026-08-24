@@ -1,6 +1,5 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
 import {
   AlertCircle,
   Loader2,
@@ -8,6 +7,7 @@ import {
   LockKeyholeOpen,
   Search,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import {
   AlertDialog,
@@ -21,7 +21,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { FilterSelect } from "@/components/ui/filter-select";
 import { Input } from "@/components/ui/input";
+import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import {
   Table,
   TableBody,
@@ -30,14 +32,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { stripDiacritics } from "@/lib/utils";
 import * as userService from "@/services/user.service";
-import type { User } from "@/types/user";
-import { useTranslation } from "@/hooks/use-translation";
 import type { Locale } from "@/store/locale-store";
+import type { User } from "@/types/user";
+
+const SEARCH_DEBOUNCE_MS = 500;
 
 type AccountAction = "lock" | "unlock";
+type StatusFilter = "all" | "active" | "locked";
+type SortState = { direction: "asc" | "desc" } | null;
 
 function formatDate(date: string | undefined, locale: Locale) {
   if (!date) {
@@ -61,6 +68,9 @@ export default function UsersManagementPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [nameSort, setNameSort] = useState<SortState>(null);
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [accountAction, setAccountAction] = useState<AccountAction>("lock");
@@ -69,14 +79,45 @@ export default function UsersManagementPage() {
   // Hệ thống chỉ dự định có 1 admin duy nhất, tab này chỉ để quản lý user thường.
   const regularUsers = users.filter((user) => user.role !== "admin");
   // Tìm kiếm tương đối: bỏ dấu cả 2 vế nên gõ "nguyen" vẫn khớp "Nguyễn".
-  const normalizedSearch = stripDiacritics(search.trim().toLowerCase());
-  const filteredUsers = normalizedSearch
+  const normalizedSearch = stripDiacritics(
+    debouncedSearch.trim().toLowerCase(),
+  );
+  const searchedUsers = normalizedSearch
     ? regularUsers.filter((user) =>
         [user.name, user.email, user.phone].some((value) =>
-          value ? stripDiacritics(value.toLowerCase()).includes(normalizedSearch) : false,
+          value
+            ? stripDiacritics(value.toLowerCase()).includes(normalizedSearch)
+            : false,
         ),
       )
     : regularUsers;
+
+  const statusFilteredUsers =
+    statusFilter === "all"
+      ? searchedUsers
+      : searchedUsers.filter((user) => {
+          const isActive = user.isActive !== false;
+          return statusFilter === "active" ? isActive : !isActive;
+        });
+
+  const filteredUsers = nameSort
+    ? [...statusFilteredUsers].sort((a, b) => {
+        const comparison = (a.name || "").localeCompare(
+          b.name || "",
+          locale === "en" ? "en" : "vi",
+          { sensitivity: "base" },
+        );
+        return nameSort.direction === "asc" ? comparison : -comparison;
+      })
+    : statusFilteredUsers;
+
+  const handleNameSortClick = () => {
+    setNameSort((current) => {
+      if (!current) return { direction: "asc" };
+      if (current.direction === "asc") return { direction: "desc" };
+      return null;
+    });
+  };
 
   const fetchUsers = async () => {
     setIsLoading(true);
@@ -138,18 +179,31 @@ export default function UsersManagementPage() {
         </p>
       </div>
 
-      <form
-        onSubmit={(e) => e.preventDefault()}
-        className="relative mb-4 max-w-sm"
-      >
-        <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder={t("adminUsers.searchPlaceholder")}
-          className="pl-9"
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <form
+          onSubmit={(e) => e.preventDefault()}
+          className="relative max-w-sm flex-1 min-w-55"
+        >
+          <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder={t("adminUsers.searchPlaceholder")}
+            className="pl-9"
+          />
+        </form>
+
+        <FilterSelect
+          label={t("adminUsers.statusFilterLabel")}
+          value={statusFilter}
+          onValueChange={(value) => setStatusFilter(value as StatusFilter)}
+          options={[
+            { value: "all", label: t("common.all") },
+            { value: "active", label: t("common.statusActive") },
+            { value: "locked", label: t("common.statusLocked") },
+          ]}
         />
-      </form>
+      </div>
 
       {error && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive">
@@ -161,12 +215,18 @@ export default function UsersManagementPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t("adminUsers.colName")}</TableHead>
+              <SortableTableHead
+                label={t("adminUsers.colName")}
+                sorted={nameSort ? nameSort.direction : false}
+                onClick={handleNameSortClick}
+              />
               <TableHead>Email</TableHead>
               <TableHead>{t("common.phone")}</TableHead>
               <TableHead>{t("common.dob")}</TableHead>
               <TableHead>{t("common.statusLabel")}</TableHead>
-              <TableHead className="text-right">{t("common.actions")}</TableHead>
+              <TableHead className="text-right">
+                {t("common.actions")}
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -183,7 +243,7 @@ export default function UsersManagementPage() {
                   colSpan={6}
                   className="py-12 text-center text-muted-foreground"
                 >
-                  {normalizedSearch
+                  {normalizedSearch || statusFilter !== "all"
                     ? t("adminUsers.noSearchResults")
                     : t("adminUsers.empty")}
                 </TableCell>
@@ -199,7 +259,9 @@ export default function UsersManagementPage() {
                     </TableCell>
                     <TableCell>{user.email}</TableCell>
                     <TableCell>{user.phone || "-"}</TableCell>
-                    <TableCell>{formatDate(user.dateOfBirth, locale)}</TableCell>
+                    <TableCell>
+                      {formatDate(user.dateOfBirth, locale)}
+                    </TableCell>
                     <TableCell>
                       <Badge
                         variant={isActive ? "outline" : "destructive"}
@@ -209,7 +271,9 @@ export default function UsersManagementPage() {
                             : undefined
                         }
                       >
-                        {isActive ? t("common.statusActive") : t("common.statusLocked")}
+                        {isActive
+                          ? t("common.statusActive")
+                          : t("common.statusLocked")}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
@@ -233,7 +297,9 @@ export default function UsersManagementPage() {
                         ) : (
                           <LockKeyholeOpen className="mr-2 size-4" />
                         )}
-                        {isActive ? t("adminUsers.lockAction") : t("adminUsers.unlockAction")}
+                        {isActive
+                          ? t("adminUsers.lockAction")
+                          : t("adminUsers.unlockAction")}
                       </Button>
                     </TableCell>
                   </TableRow>
@@ -277,7 +343,9 @@ export default function UsersManagementPage() {
               {isUpdatingStatus && (
                 <Loader2 className="mr-2 size-4 animate-spin" />
               )}
-              {isLockAction ? t("adminUsers.lockConfirm") : t("adminUsers.unlockConfirm")}
+              {isLockAction
+                ? t("adminUsers.lockConfirm")
+                : t("adminUsers.unlockConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

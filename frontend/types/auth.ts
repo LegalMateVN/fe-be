@@ -27,3 +27,12 @@ export interface LoginResult {
   access_token: string;
   user: AuthUser;
 }
+
+export interface ForgotPasswordPayload {
+  email: string;
+}
+
+export interface ResetPasswordPayload {
+  token: string;
+  newPassword: string;
+}

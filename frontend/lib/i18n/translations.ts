@@ -17,6 +17,10 @@ export const vi = {
   "common.dob": "Ngày sinh",
   "common.phone": "SĐT",
   "common.all": "Tất cả",
+  "common.paginationShowingPrefix": "Hiển thị",
+  "common.paginationOfTotal": "trong tổng",
+  "common.paginationPrevious": "Trang trước",
+  "common.paginationNext": "Trang sau",
 
   // header menu
   "header.options": "Tuỳ chọn",
@@ -203,6 +207,10 @@ export const en: Record<keyof typeof vi, string> = {
   "common.dob": "Date of birth",
   "common.phone": "Phone",
   "common.all": "All",
+  "common.paginationShowingPrefix": "Showing",
+  "common.paginationOfTotal": "of",
+  "common.paginationPrevious": "Previous page",
+  "common.paginationNext": "Next page",
 
   // header menu
   "header.options": "Options",

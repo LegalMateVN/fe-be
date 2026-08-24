@@ -6,22 +6,24 @@ import {
   IsPhoneNumber,
   MinLength,
 } from 'class-validator';
+import { IsMinAge } from 'src/common/validators/is-min-age.decorator';
+import { IsStrongPassword } from 'src/common/validators/is-strong-password.decorator';
 
 export class CreateUserDto {
   @ApiProperty({
     description: 'Full name of the user',
     example: 'Nguyen Duc Hung',
   })
-  @IsNotEmpty({ message: 'Name is required' })
-  @MinLength(4, { message: 'Name must be at least 4 characters long' })
+  @IsNotEmpty({ message: 'Họ tên là bắt buộc' })
+  @MinLength(4, { message: 'Họ tên phải có ít nhất 4 ký tự' })
   name: string;
 
   @ApiProperty({
     description: 'Unique login email',
     example: 'hung.nguyen@example.com',
   })
-  @IsEmail({}, { message: 'Invalid email format' })
-  @IsNotEmpty({ message: 'Email is required' })
+  @IsEmail({}, { message: 'Email không đúng định dạng' })
+  @IsNotEmpty({ message: 'Email là bắt buộc' })
   email: string;
 
   @ApiProperty({
@@ -29,24 +31,28 @@ export class CreateUserDto {
     example: '0912345678',
   })
   @IsPhoneNumber('VN', {
-    message: 'Phone number must be a valid Vietnamese phone number',
+    message: 'Số điện thoại phải là số điện thoại Việt Nam hợp lệ',
   })
-  @IsNotEmpty({ message: 'Phone is required' })
+  @IsNotEmpty({ message: 'Số điện thoại là bắt buộc' })
   phone: string;
 
   @ApiProperty({
     description: 'Account password, stored as a bcrypt hash',
     example: 'StrongPassword123@',
   })
-  @IsNotEmpty({ message: 'Password is required' })
-  @MinLength(8, { message: 'Password must be at least 8 characters long' })
+  @IsNotEmpty({ message: 'Mật khẩu là bắt buộc' })
+  @MinLength(8, { message: 'Mật khẩu phải có ít nhất 8 ký tự' })
+  @IsStrongPassword({
+    message: 'Mật khẩu phải có chữ hoa, chữ thường, số và ký tự đặc biệt',
+  })
   password: string;
 
   @ApiProperty({
     description: 'Birth date in ISO format',
     example: '2004-09-13',
   })
-  @IsDateString({}, { message: 'Date of birth must be a valid ISO date' })
-  @IsNotEmpty({ message: 'Date of birth is required' })
+  @IsDateString({}, { message: 'Ngày sinh phải là ngày hợp lệ' })
+  @IsNotEmpty({ message: 'Ngày sinh là bắt buộc' })
+  @IsMinAge(14, { message: 'Bạn phải từ 14 tuổi trở lên để đăng ký' })
   dateOfBirth: string;
 }

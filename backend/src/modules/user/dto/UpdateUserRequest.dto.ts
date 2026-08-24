@@ -5,23 +5,25 @@ import {
   IsPhoneNumber,
   MinLength,
 } from 'class-validator';
+import { IsMinAge } from 'src/common/validators/is-min-age.decorator';
 
 export class UpdateUserDto {
   @IsOptional()
-  @MinLength(4, { message: 'Name must be at least 4 characters long' })
+  @MinLength(4, { message: 'Tên phải có ít nhất 4 ký tự' })
   name?: string;
 
   @IsOptional()
   @IsPhoneNumber('VN', {
-    message: 'Phone number must be a valid Vietnamese phone number',
+    message: 'Số điện thoại phải là số điện thoại Việt Nam hợp lệ',
   })
   phone?: string;
 
   @IsOptional()
-  @IsDateString({}, { message: 'Date of birth must be a valid ISO date' })
+  @IsDateString({}, { message: 'Ngày sinh phải là ngày hợp lệ' })
+  @IsMinAge(14, { message: 'Người dùng phải từ 14 tuổi trở lên' })
   dateOfBirth?: string;
 
   @IsOptional()
-  @IsBoolean({ message: 'isActive must be a boolean' })
+  @IsBoolean({ message: 'isActive phải là kiểu boolean' })
   isActive?: boolean;
 }

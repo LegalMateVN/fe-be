@@ -11,10 +11,13 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { login as loginRequest } from "@/services/auth.service";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatStore } from "@/store/chat-store";
+import { HeaderMenu } from "@/components/header-menu";
+import { useTranslation } from "@/hooks/use-translation";
 
 export default function LoginPage() {
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
+  const { t } = useTranslation();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -36,10 +39,7 @@ export default function LoginPage() {
       router.push("/");
     } catch (err: unknown) {
       const serverErrorMessage = getApiErrorMessage(err);
-      setError(
-        serverErrorMessage ||
-          "Không thể kết nối đến máy chủ. Vui lòng thử lại sau.",
-      );
+      setError(serverErrorMessage || t("common.connectionError"));
     } finally {
       setIsLoading(false);
     }
@@ -47,6 +47,9 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen bg-muted flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
+      <div className="fixed top-4 right-4 z-20">
+        <HeaderMenu />
+      </div>
       <div className="sm:mx-auto sm:w-full sm:max-w-md">
         <div className="flex justify-center">
           <div className="bg-primary p-3 rounded-xl shadow-lg">
@@ -54,10 +57,10 @@ export default function LoginPage() {
           </div>
         </div>
         <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground">
-          Đăng nhập LegalMateVN
+          {t("login.title")}
         </h2>
         <p className="mt-2 text-center text-sm text-muted-foreground">
-          Vui lòng nhập thông tin tài khoản của bạn
+          {t("login.subtitle")}
         </p>
       </div>
 
@@ -93,7 +96,7 @@ export default function LoginPage() {
 
             <div>
               <label className="block text-sm font-medium text-foreground mb-1">
-                Mật khẩu
+                {t("common.password")}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -119,21 +122,21 @@ export default function LoginPage() {
               {isLoading ? (
                 <>
                   <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                  Đang xử lý...
+                  {t("login.submitting")}
                 </>
               ) : (
-                "Đăng nhập"
+                t("common.loginWord")
               )}
             </Button>
           </form>
 
           <p className="mt-6 text-center text-sm text-muted-foreground">
-            Chưa có tài khoản?{" "}
+            {t("login.noAccount")}{" "}
             <Link
               href="/register"
               className="font-medium text-primary hover:underline"
             >
-              Đăng ký
+              {t("common.registerWord")}
             </Link>
           </p>
         </div>

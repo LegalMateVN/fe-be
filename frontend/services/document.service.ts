@@ -75,6 +75,13 @@ export async function uploadDocument(
   return response.data.data;
 }
 
+export async function getDocument(id: number): Promise<LegalDocument> {
+  const response = await apiClient.get<ApiEnvelope<LegalDocument>>(
+    `/documents/${id}`,
+  );
+  return response.data.data;
+}
+
 export async function getViewUrl(id: number): Promise<DocumentViewUrl> {
   const response = await apiClient.get<ApiEnvelope<DocumentViewUrl>>(
     `/documents/${id}/view-url`,

@@ -95,33 +95,41 @@ export class DocumentService {
     savedDocument.ingestionError = undefined;
     await this.documentRepository.save(savedDocument);
 
+    // Chunking + embedding phía AI service có thể mất vài phút với tài liệu
+    // nhiều Điều — không await ở đây để khỏi giữ request HTTP của client mở
+    // suốt thời gian đó. Tiến trình chạy nền, FE tự poll ingestionStatus qua
+    // findOne() để biết khi nào xong (xem DocumentController.findOne).
+    void this.processIngestion(savedDocument);
+
+    return savedDocument;
+  }
+
+  private async processIngestion(document: Document): Promise<void> {
     try {
       await this.aiService.ingestDocument({
-        documentId: savedDocument.id,
-        objectKey: savedDocument.objectKey,
-        originalFileName: savedDocument.originalFileName,
-        title: savedDocument.title,
+        documentId: document.id,
+        objectKey: document.objectKey,
+        originalFileName: document.originalFileName,
+        title: document.title,
       });
 
-      savedDocument.ingestionStatus = DocumentIngestionStatus.COMPLETED;
-      savedDocument.processedAt = new Date();
-      savedDocument.ingestionError = undefined;
-
-      return this.documentRepository.save(savedDocument);
+      document.ingestionStatus = DocumentIngestionStatus.COMPLETED;
+      document.processedAt = new Date();
+      document.ingestionError = undefined;
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Ingestion failed';
 
       this.logger.error(
-        `Document ingestion failed id=${savedDocument.id}`,
+        `Document ingestion failed id=${document.id}`,
         error instanceof Error ? error.stack : String(error),
       );
 
-      savedDocument.ingestionStatus = DocumentIngestionStatus.FAILED;
-      savedDocument.ingestionError = message;
-
-      return this.documentRepository.save(savedDocument);
+      document.ingestionStatus = DocumentIngestionStatus.FAILED;
+      document.ingestionError = message;
     }
+
+    await this.documentRepository.save(document);
   }
 
   async findAll(query: QueryDocumentDto): Promise<Paginated<Document>> {
@@ -154,6 +162,12 @@ export class DocumentService {
     );
 
     return paginate(qb, query);
+  }
+
+  async findOne(id: number): Promise<Document | null> {
+    return this.documentRepository.findOne({
+      where: { id, isDeleted: false },
+    });
   }
 
   async getViewUrl(

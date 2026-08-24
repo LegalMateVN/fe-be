@@ -13,6 +13,8 @@ export interface LegalDocument {
   size: number;
   ingestionStatus: DocumentIngestionStatus;
   ingestionError: string | null;
+  totalChunks: number | null;
+  processedChunks: number;
   processedAt: string | null;
   isDeleted: boolean;
   uploadedAt: string;

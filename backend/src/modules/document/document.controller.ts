@@ -29,6 +29,7 @@ import { UpdateDocumentDto } from './dtos/update-document.dto';
 import { Document } from './entities/document.entity';
 import {
   ApiDeleteDocument,
+  ApiGetDocument,
   ApiGetDocuments,
   ApiGetDocumentViewUrl,
   ApiUpdateDocumentTitle,
@@ -83,6 +84,26 @@ export class DocumentController {
       HttpMessage.OK,
       meta,
     );
+  }
+
+  @Get(':id')
+  @ApiGetDocument()
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<Document>> {
+    const document = await this.documentService.findOne(id);
+
+    if (!document) {
+      throw new NotFoundException(
+        new ResponseData<Document>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<Document>(document, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Get(':id/view-url')

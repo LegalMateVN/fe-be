@@ -47,12 +47,12 @@ const selectUsedCitations = (
   citations: Record<string, any>[],
 ): Record<string, any>[] =>
   citations.filter((citation) =>
-    // dieu là định danh cụ thể nhất nên ưu tiên tuyệt đối khi có — chỉ rơi
+    // article là định danh cụ thể nhất nên ưu tiên tuyệt đối khi có — chỉ rơi
     // về so tên văn bản (định danh chung chung hơn, dễ trùng giữa nhiều
-    // citation cùng văn bản) khi citation không có dieu để so.
-    citation.dieu
-      ? isReferencedIn(answer, citation.dieu)
-      : isReferencedIn(answer, citation.van_ban),
+    // citation cùng văn bản) khi citation không có article để so.
+    citation.article
+      ? isReferencedIn(answer, citation.article)
+      : isReferencedIn(answer, citation.document_title),
   );
 
 const HISTORY_LIMIT = 10;

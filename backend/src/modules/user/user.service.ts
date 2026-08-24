@@ -8,8 +8,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { Role } from 'src/global/globalEnum';
 import { Repository } from 'typeorm';
+import { Paginated, paginate } from 'src/common/pagination';
 import { ChangePasswordDto } from './dto/changePassword.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
+import { QueryUserDto, UserStatusFilter } from './dto/queryUser.dto';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
@@ -57,8 +59,34 @@ export class UserService {
     return this.create(createUserDto);
   }
 
-  async findAll(): Promise<User[]> {
-    return this.userRepository.find();
+  async findAll(query: QueryUserDto): Promise<Paginated<User>> {
+    // Hệ thống chỉ dự định có 1 admin duy nhất, danh sách quản lý user chỉ
+    // hiển thị user thường — lọc ngay ở query để phân trang/tổng số đúng.
+    const qb = this.userRepository
+      .createQueryBuilder('user')
+      .where('user.role != :adminRole', { adminRole: Role.ADMIN });
+
+    if (query.search?.trim()) {
+      const search = `%${query.search.trim()}%`;
+      qb.andWhere(
+        '(unaccent(LOWER(user.name)) LIKE unaccent(LOWER(:search)) OR unaccent(LOWER(user.email)) LIKE unaccent(LOWER(:search)) OR user.phone LIKE :search)',
+        { search },
+      );
+    }
+
+    if (query.status === UserStatusFilter.ACTIVE) {
+      qb.andWhere('user.isActive = :isActive', { isActive: true });
+    } else if (query.status === UserStatusFilter.LOCKED) {
+      qb.andWhere('user.isActive = :isActive', { isActive: false });
+    }
+
+    if (query.nameSortOrder) {
+      qb.orderBy('user.name', query.nameSortOrder);
+    } else {
+      qb.orderBy('user.created_At', 'DESC');
+    }
+
+    return paginate(qb, query);
   }
 
   async findOne(id: number): Promise<User | null> {

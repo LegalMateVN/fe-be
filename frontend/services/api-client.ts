@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useAuthStore } from "@/store/auth-store";
+import type { PageMeta } from "@/types/pagination";
 
 export const apiClient = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000",
@@ -38,8 +39,10 @@ apiClient.interceptors.response.use(
 );
 
 // Envelope chuẩn mà mọi endpoint NestJS trả về, xem src/global/globalClass.ts bên backend.
+// `meta` chỉ có mặt ở các endpoint danh sách có phân trang.
 export interface ApiEnvelope<T> {
   data: T;
   statusCode: number;
   message: string;
+  meta?: PageMeta;
 }

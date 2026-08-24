@@ -12,7 +12,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import {
   AlertDialog,
@@ -38,6 +38,7 @@ import {
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Pagination } from "@/components/ui/pagination";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
 import {
   Table,
@@ -48,10 +49,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { TranslationKey } from "@/lib/i18n/translations";
-import { stripDiacritics } from "@/lib/utils";
 import * as documentService from "@/services/document.service";
 import type { Locale } from "@/store/locale-store";
 import type { DocumentIngestionStatus, LegalDocument } from "@/types/document";
@@ -124,14 +125,12 @@ function formatDate(iso: string, locale: Locale): string {
 
 export default function DocumentsManagementPage() {
   const { t, locale } = useTranslation();
-  const [documents, setDocuments] = useState<LegalDocument[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [fileTypeFilter, setFileTypeFilter] = useState<FileTypeFilter>("all");
   const [sort, setSort] = useState<SortState>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingDocument, setEditingDocument] = useState<LegalDocument | null>(
@@ -155,71 +154,36 @@ export default function DocumentsManagementPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [viewingId, setViewingId] = useState<number | null>(null);
 
-  const fetchDocuments = useCallback(async () => {
-    setIsLoading(true);
-    try {
-      const data = await documentService.getDocuments();
-      setDocuments(data);
-      setError(null);
-    } catch (err: unknown) {
-      setError(getApiErrorMessage(err) || t("adminDocuments.fetchError"));
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const normalizedSearch = debouncedSearch.trim();
 
-  useEffect(() => {
-    void fetchDocuments();
-  }, [fetchDocuments]);
+  const {
+    items: documents,
+    meta,
+    page,
+    limit,
+    setPage,
+    isLoading,
+    error: fetchError,
+    refetch: fetchDocuments,
+  } = usePaginatedQuery<LegalDocument>({
+    queryFn: ({ page, limit }) =>
+      documentService.getDocuments({
+        page,
+        limit,
+        search: normalizedSearch || undefined,
+        status: statusFilter === "all" ? undefined : statusFilter,
+        fileType: fileTypeFilter === "all" ? undefined : fileTypeFilter,
+        sortBy: sort?.column,
+        sortOrder: sort ? (sort.direction === "asc" ? "ASC" : "DESC") : undefined,
+      }),
+    deps: [normalizedSearch, statusFilter, fileTypeFilter, sort],
+  });
 
-  // Tìm kiếm tương đối ở client, giống hệt cách làm ở sidebar session: bỏ
-  // dấu cả 2 vế nên gõ "hinh su" vẫn khớp "Hình sự".
-  const normalizedSearch = stripDiacritics(
-    debouncedSearch.trim().toLowerCase(),
-  );
-  const searchedDocuments = normalizedSearch
-    ? documents.filter((doc) =>
-        [doc.title, doc.originalFileName].some((value) =>
-          value
-            ? stripDiacritics(value.toLowerCase()).includes(normalizedSearch)
-            : false,
-        ),
-      )
-    : documents;
-
-  const statusFilteredDocuments =
-    statusFilter === "all"
-      ? searchedDocuments
-      : searchedDocuments.filter((doc) => doc.ingestionStatus === statusFilter);
-
-  const fileTypeFilteredDocuments =
-    fileTypeFilter === "all"
-      ? statusFilteredDocuments
-      : statusFilteredDocuments.filter(
-          (doc) =>
-            getFileType(doc.mimeType, doc.originalFileName) === fileTypeFilter,
-        );
-
-  const filteredDocuments = sort
-    ? [...fileTypeFilteredDocuments].sort((a, b) => {
-        let comparison = 0;
-        if (sort.column === "title") {
-          comparison = a.title.localeCompare(
-            b.title,
-            locale === "en" ? "en" : "vi",
-            {
-              sensitivity: "base",
-            },
-          );
-        } else if (sort.column === "size") {
-          comparison = a.size - b.size;
-        } else {
-          comparison =
-            new Date(a.uploadedAt).getTime() - new Date(b.uploadedAt).getTime();
-        }
-        return sort.direction === "asc" ? comparison : -comparison;
-      })
-    : fileTypeFilteredDocuments;
+  const error =
+    mutationError ??
+    (fetchError
+      ? getApiErrorMessage(fetchError) || t("adminDocuments.fetchError")
+      : null);
 
   const handleSortClick = (column: SortColumn) => {
     setSort((current) => {
@@ -372,7 +336,8 @@ export default function DocumentsManagementPage() {
           completionTimerRef.current = null;
         }, 2500);
       }
-      fetchDocuments();
+      setMutationError(null);
+      await fetchDocuments();
     } catch (err: unknown) {
       clearProcessingTimer();
       setIsUploadMinimized(false);
@@ -389,8 +354,9 @@ export default function DocumentsManagementPage() {
     try {
       const { url } = await documentService.getViewUrl(doc.id);
       window.open(url, "_blank", "noopener,noreferrer");
+      setMutationError(null);
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err) || t("adminDocuments.openError"));
+      setMutationError(getApiErrorMessage(err) || t("adminDocuments.openError"));
     } finally {
       setViewingId(null);
     }
@@ -402,9 +368,10 @@ export default function DocumentsManagementPage() {
     try {
       await documentService.deleteDocument(deletingDocument.id);
       setDeletingDocument(null);
-      fetchDocuments();
+      setMutationError(null);
+      await fetchDocuments();
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err) || t("adminDocuments.deleteError"));
+      setMutationError(getApiErrorMessage(err) || t("adminDocuments.deleteError"));
     } finally {
       setIsDeleting(false);
     }
@@ -709,7 +676,7 @@ export default function DocumentsManagementPage() {
                   {t("adminDocuments.loading")}
                 </TableCell>
               </TableRow>
-            ) : filteredDocuments.length === 0 ? (
+            ) : documents.length === 0 ? (
               <TableRow>
                 <TableCell
                   colSpan={6}
@@ -723,7 +690,7 @@ export default function DocumentsManagementPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              filteredDocuments.map((doc) => (
+              documents.map((doc) => (
                 <TableRow key={doc.id}>
                   <TableCell className="font-medium">{doc.title}</TableCell>
                   <TableCell>
@@ -777,6 +744,16 @@ export default function DocumentsManagementPage() {
           </TableBody>
         </Table>
       </div>
+
+      {meta && meta.total > 0 && (
+        <Pagination
+          page={page}
+          totalPages={meta.totalPages}
+          total={meta.total}
+          limit={limit}
+          onPageChange={setPage}
+        />
+      )}
 
       <AlertDialog
         open={!!deletingDocument}

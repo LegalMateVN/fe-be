@@ -75,12 +75,13 @@ export class DocumentController {
   async findAll(
     @Query() query: QueryDocumentDto,
   ): Promise<ResponseData<Document[]>> {
-    const documents = await this.documentService.findAll(query.search);
+    const { items, meta } = await this.documentService.findAll(query);
 
     return new ResponseData<Document[]>(
-      documents,
+      items,
       HttpStatus.OK,
       HttpMessage.OK,
+      meta,
     );
   }
 

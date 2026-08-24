@@ -16,6 +16,7 @@ export const vi = {
   "common.passwordMismatch": "Mật khẩu xác nhận không khớp.",
   "common.dob": "Ngày sinh",
   "common.phone": "SĐT",
+  "common.all": "Tất cả",
 
   // header menu
   "header.options": "Tuỳ chọn",
@@ -60,6 +61,7 @@ export const vi = {
   "adminUsers.subtitle":
     "Theo dõi tài khoản người dùng và khóa các tài khoản không còn hoạt động.",
   "adminUsers.searchPlaceholder": "Tìm theo tên, email hoặc SĐT...",
+  "adminUsers.statusFilterLabel": "Trạng thái",
   "adminUsers.colName": "Tên",
   "adminUsers.loading": "Đang tải danh sách người dùng...",
   "adminUsers.noSearchResults": "Không tìm thấy người dùng phù hợp.",
@@ -110,8 +112,11 @@ export const vi = {
   "adminDocuments.uploadProgressLabel": "Tiến trình tải lên",
   "adminDocuments.maximize": "Phóng to",
   "adminDocuments.maximizeAria": "Phóng to tiến trình tải lên",
-  "adminDocuments.searchPlaceholder": "Tìm theo tên tài liệu...",
+  "adminDocuments.searchPlaceholder": "Tìm theo tên tài liệu hoặc tên tệp gốc...",
+  "adminDocuments.statusFilterLabel": "Trạng thái",
+  "adminDocuments.fileTypeFilterLabel": "Loại file",
   "adminDocuments.colTitle": "Tên tài liệu",
+  "adminDocuments.colFileType": "Loại file",
   "adminDocuments.colSize": "Kích thước",
   "adminDocuments.colUploadedAt": "Ngày tải lên",
   "adminDocuments.loading": "Đang tải dữ liệu...",
@@ -197,6 +202,7 @@ export const en: Record<keyof typeof vi, string> = {
   "common.passwordMismatch": "Passwords do not match.",
   "common.dob": "Date of birth",
   "common.phone": "Phone",
+  "common.all": "All",
 
   // header menu
   "header.options": "Options",
@@ -240,6 +246,7 @@ export const en: Record<keyof typeof vi, string> = {
   "adminUsers.title": "User management",
   "adminUsers.subtitle": "Track user accounts and lock accounts that are no longer active.",
   "adminUsers.searchPlaceholder": "Search by name, email or phone...",
+  "adminUsers.statusFilterLabel": "Status",
   "adminUsers.colName": "Name",
   "adminUsers.loading": "Loading user list...",
   "adminUsers.noSearchResults": "No matching users found.",
@@ -289,8 +296,11 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDocuments.uploadProgressLabel": "Upload progress",
   "adminDocuments.maximize": "Maximize",
   "adminDocuments.maximizeAria": "Maximize upload progress",
-  "adminDocuments.searchPlaceholder": "Search by document name...",
+  "adminDocuments.searchPlaceholder": "Search by document name or original file name...",
+  "adminDocuments.statusFilterLabel": "Status",
+  "adminDocuments.fileTypeFilterLabel": "File type",
   "adminDocuments.colTitle": "Document name",
+  "adminDocuments.colFileType": "File type",
   "adminDocuments.colSize": "Size",
   "adminDocuments.colUploadedAt": "Uploaded on",
   "adminDocuments.loading": "Loading data...",

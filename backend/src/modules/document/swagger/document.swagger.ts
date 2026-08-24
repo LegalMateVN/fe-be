@@ -46,15 +46,53 @@ export function ApiUploadDocument() {
 export function ApiGetDocuments() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Get all legal documents',
-      description: 'Retrieve all non-deleted legal documents.',
+      summary: 'Get legal documents (paginated)',
+      description: 'Retrieve non-deleted legal documents, one page at a time.',
+    }),
+    ApiQuery({
+      name: 'page',
+      required: false,
+      type: Number,
+      example: 1,
+      description: 'Page number (1-based)',
+    }),
+    ApiQuery({
+      name: 'limit',
+      required: false,
+      type: Number,
+      example: 10,
+      description: 'Items per page',
     }),
     ApiQuery({
       name: 'search',
       required: false,
       type: String,
       example: 'dan su',
-      description: 'Search documents by title.',
+      description: 'Search documents by title (accent-insensitive).',
+    }),
+    ApiQuery({
+      name: 'status',
+      required: false,
+      type: String,
+      description: 'Filter by ingestion status',
+    }),
+    ApiQuery({
+      name: 'fileType',
+      required: false,
+      type: String,
+      description: 'Filter by file type: PDF, DOCX, or TXT',
+    }),
+    ApiQuery({
+      name: 'sortBy',
+      required: false,
+      type: String,
+      description: 'Sort column: title, size, or uploadedAt',
+    }),
+    ApiQuery({
+      name: 'sortOrder',
+      required: false,
+      type: String,
+      description: 'Sort direction: ASC or DESC',
     }),
     ApiOkResponse({ description: 'Documents retrieved successfully' }),
   );

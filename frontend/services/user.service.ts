@@ -6,10 +6,25 @@ import type {
   UpdateUserPayload,
   User,
 } from "@/types/user";
+import type { PaginatedResponse } from "@/types/pagination";
 
-export async function getUsers(): Promise<User[]> {
-  const response = await apiClient.get<ApiEnvelope<User[]>>("/users");
-  return response.data.data;
+export type UserStatusFilter = "active" | "locked";
+
+export interface GetUsersParams {
+  page: number;
+  limit: number;
+  search?: string;
+  status?: UserStatusFilter;
+  nameSortOrder?: "ASC" | "DESC";
+}
+
+export async function getUsers(
+  params: GetUsersParams,
+): Promise<PaginatedResponse<User>> {
+  const response = await apiClient.get<ApiEnvelope<User[]>>("/users", {
+    params,
+  });
+  return { items: response.data.data, meta: response.data.meta! };
 }
 
 export async function getCurrentUser(): Promise<User> {

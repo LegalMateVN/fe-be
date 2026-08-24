@@ -38,7 +38,7 @@ export class UserService {
     });
 
     if (existingUser) {
-      throw new ConflictException('Email already exists');
+      throw new ConflictException('Email đã được sử dụng');
     }
 
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
@@ -202,6 +202,11 @@ export class UserService {
     await this.userRepository.save(user);
 
     return { type: 'SUCCESS' };
+  }
+
+  async setPassword(userId: number, newPassword: string): Promise<void> {
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await this.userRepository.update(userId, { password: hashedPassword });
   }
 
   private withoutPassword(user: User): User {

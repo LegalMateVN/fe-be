@@ -19,6 +19,9 @@ interface ChatState {
   // đã lấy tới message đầu tiên của session, không còn gì để load thêm).
   messagesCursor: string | null;
   isLoadingMoreMessages: boolean;
+  // Controller của lượt gửi đang chạy — null khi không có request nào đang
+  // stream. Dùng để huỷ (nút Dừng) mà không cần truyền signal qua nhiều lớp.
+  abortController: AbortController | null;
 
   fetchSessions: () => Promise<void>;
   selectSession: (
@@ -36,6 +39,7 @@ interface ChatState {
     nextId: number | null,
   ) => Promise<void>;
   sendMessage: (text: string) => Promise<void>;
+  stopGenerating: () => void;
 }
 
 const now = () => new Date().toLocaleTimeString();
@@ -57,6 +61,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   error: null,
   messagesCursor: null,
   isLoadingMoreMessages: false,
+  abortController: null,
 
   fetchSessions: async () => {
     try {
@@ -276,10 +281,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
       timestamp: now(),
     };
 
+    const controller = new AbortController();
+
     set((state) => ({
       messages: [...state.messages, userMessage, botMessage],
       isLoading: true,
       error: null,
+      abortController: controller,
     }));
 
     try {
@@ -342,10 +350,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
             ),
           }));
         },
-        onMessageSaved: (messageId) => {
+        onMessageSaved: (messageId, status) => {
           set((state) => ({
             messages: state.messages.map((m) =>
-              m.id === botMessageId ? { ...m, id: messageId } : m,
+              m.id === botMessageId ? { ...m, id: messageId, status } : m,
             ),
           }));
         },
@@ -373,14 +381,22 @@ export const useChatStore = create<ChatState>((set, get) => ({
             error: message || t("chat.sendMessageError"),
           });
         },
-      });
+      }, controller.signal);
     } catch (err: unknown) {
+      // Người dùng chủ động bấm nút Dừng — không phải lỗi, không hiện banner.
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       logStoreError("Lỗi khi gửi tin nhắn", err);
       set({
         error: getApiErrorMessage(err) || t("chat.sendMessageError"),
       });
     } finally {
-      set({ isLoading: false });
+      set({ isLoading: false, abortController: null });
     }
+  },
+
+  stopGenerating: () => {
+    get().abortController?.abort();
   },
 }));

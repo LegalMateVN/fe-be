@@ -5,6 +5,7 @@ import { Model } from 'mongoose';
 import {
   AiService,
   AskChatTurn,
+  Citation,
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
@@ -20,40 +21,6 @@ const toMongoTokenUsage = (usage: AiTokenUsage): TokenUsage => ({
   totalTokens: usage.total_tokens,
   embeddingCharacters: usage.embedding_characters,
 });
-
-const escapeRegExp = (value: string): string =>
-  value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-// "Điều 1" không được coi là match trong "Điều 10"/"Điều 12" — chặn bằng
-// cách đòi hỏi ký tự theo sau không phải là 1 chữ số nữa.
-const isReferencedIn = (answer: string, value: unknown): boolean => {
-  if (typeof value !== 'string' || !value.trim()) return false;
-
-  const pattern = new RegExp(`${escapeRegExp(value)}(?!\\d)`, 'i');
-  return pattern.test(answer);
-};
-
-// AI service trả nguyên top-K citation retrieval được (xem retrieval_top_k)
-// cho MỌI câu hỏi, kể cả những citation model không thực sự dùng để trả
-// lời — lưu nguyên cả top-K vào Mongo cho mỗi tin nhắn sẽ phình dữ liệu
-// không cần thiết (mỗi citation kèm full nội dung chunk luật). Không đổi gì
-// bên AI service (giữ nguyên answer/logic sinh câu trả lời), nên suy luận
-// lại citation nào thực sự được dùng bằng cách đối chiếu Điều/văn bản của
-// nó có được nhắc nguyên văn trong câu trả lời hay không — văn phong pháp
-// lý luôn nêu "Điều N"/tên văn bản khi trích dẫn, đây là quy ước tự nhiên
-// của model, không phải điều kiện ta áp đặt thêm.
-const selectUsedCitations = (
-  answer: string,
-  citations: Record<string, any>[],
-): Record<string, any>[] =>
-  citations.filter((citation) =>
-    // article là định danh cụ thể nhất nên ưu tiên tuyệt đối khi có — chỉ rơi
-    // về so tên văn bản (định danh chung chung hơn, dễ trùng giữa nhiều
-    // citation cùng văn bản) khi citation không có article để so.
-    citation.article
-      ? isReferencedIn(answer, citation.article)
-      : isReferencedIn(answer, citation.document_title),
-  );
 
 const HISTORY_LIMIT = 10;
 const MESSAGES_PAGE_SIZE = 30;
@@ -198,7 +165,7 @@ export class ChatMessagesService {
     isFirstMessage: boolean,
     res: Response,
   ): Promise<void> {
-    let citations: Record<string, any>[] = [];
+    let citations: Citation[] = [];
     let fullAnswer = '';
     let status = 'answered';
     let tokenUsage: TokenUsage = {
@@ -207,30 +174,62 @@ export class ChatMessagesService {
       totalTokens: 0,
       embeddingCharacters: 0,
     };
+    // Bật lên khi client (nút Dừng ở FE, hoặc đóng tab) ngắt kết nối giữa
+    // chừng — dùng để: (1) huỷ upstream sang AI service thay vì đọc tiếp vô
+    // ích, (2) không ghi tiếp vào res đã đóng, (3) rẽ sang lưu câu trả lời
+    // dở dang thay vì coi đây là lỗi hệ thống.
+    let clientDisconnected = false;
 
     try {
       const upstream = await this.aiService.askStream(question, history);
 
-      for await (const event of parseSseStream(upstream)) {
-        if (event.type === 'citations') {
-          citations = event.citations;
-          res.write(formatSseEvent({ type: 'citations', citations }));
-        } else if (event.type === 'chunk') {
-          fullAnswer += event.text;
-          res.write(formatSseEvent({ type: 'chunk', text: event.text }));
-        } else if (event.type === 'done') {
-          status = event.status;
-          if (event.token_usage) {
-            tokenUsage = toMongoTokenUsage(event.token_usage);
+      const onClientClose = () => {
+        // 'close' của Node bắn cả khi response đã hoàn tất bình thường (không
+        // chỉ lúc bị ngắt sớm), và có thể bắn muộn — sau khi hàm này đã
+        // return, lúc controller đã gọi res.end() và socket mới thực sự đóng
+        // (vd trình duyệt đóng tab, keep-alive hết hạn). res.writableEnded
+        // chỉ true SAU khi ta chủ động gọi res.end() — nên đây là cách phân
+        // biệt đáng tin cậy: false ở thời điểm này nghĩa là kết nối chết
+        // TRƯỚC khi ta kịp hoàn tất, tức bị dừng thật.
+        if (res.writableEnded) return;
+        clientDisconnected = true;
+        upstream.destroy();
+      };
+      res.on('close', onClientClose);
+
+      try {
+        for await (const event of parseSseStream(upstream)) {
+          if (event.type === 'citations') {
+            citations = event.citations;
+            if (!clientDisconnected) {
+              res.write(formatSseEvent({ type: 'citations', citations }));
+            }
+          } else if (event.type === 'chunk') {
+            fullAnswer += event.text;
+            if (!clientDisconnected) {
+              res.write(formatSseEvent({ type: 'chunk', text: event.text }));
+            }
+          } else if (event.type === 'done') {
+            status = event.status;
+            if (event.token_usage) {
+              tokenUsage = toMongoTokenUsage(event.token_usage);
+            }
           }
         }
+      } finally {
+        res.off('close', onClientClose);
+      }
+
+      if (clientDisconnected) {
+        await this.saveStoppedMessage(sessionId, fullAnswer);
+        return;
       }
 
       const assistantMessage = new this.chatMessageModel({
         sessionId,
         role: MessageRole.ASSISTANT,
         content: fullAnswer,
-        citations: selectUsedCitations(fullAnswer, citations),
+        citations,
         tokenUsage,
       });
       const savedMessage = await assistantMessage.save();
@@ -248,6 +247,13 @@ export class ChatMessagesService {
         await this.streamRenameSession(sessionId, userId, question, fullAnswer, res);
       }
     } catch (error) {
+      // upstream.destroy() thường khiến for-await ở trên ném lỗi thay vì kết
+      // thúc êm — đây vẫn là "người dùng chủ động dừng", không phải sự cố.
+      if (clientDisconnected) {
+        await this.saveStoppedMessage(sessionId, fullAnswer);
+        return;
+      }
+
       this.logger.error(
         `AI stream failed for session ${sessionId}: ${error}`,
       );
@@ -268,8 +274,29 @@ export class ChatMessagesService {
         }),
       );
     } finally {
-      res.write(formatSseEvent({ type: 'end' }));
+      if (!clientDisconnected) {
+        res.write(formatSseEvent({ type: 'end' }));
+      }
     }
+  }
+
+  // Lưu đúng phần chữ đã stream về tới lúc người dùng bấm Dừng, để tải lại
+  // session vẫn thấy y nguyên câu trả lời dở dang — không có citations (AI
+  // service chỉ gửi sau khi answer stream xong, chưa kịp tới) và không cộng
+  // token usage (chưa có số liệu chính xác cho một lượt bị cắt ngang).
+  private async saveStoppedMessage(
+    sessionId: number,
+    partialAnswer: string,
+  ): Promise<void> {
+    // Dừng trước khi kịp nhận chữ nào (vd bấm Dừng ngay khi vừa gửi) — không
+    // có gì để lưu, tránh tạo bong bóng trả lời rỗng trong lịch sử.
+    if (!partialAnswer.trim()) return;
+
+    await new this.chatMessageModel({
+      sessionId,
+      role: MessageRole.ASSISTANT,
+      content: partialAnswer,
+    }).save();
   }
 
   // Tương tự renameSessionFromFirstExchange nhưng relay tên đang gõ (title
@@ -353,7 +380,7 @@ export class ChatMessagesService {
         sessionId,
         role: MessageRole.ASSISTANT,
         content: aiResult.answer,
-        citations: selectUsedCitations(aiResult.answer, aiResult.citations),
+        citations: aiResult.citations,
         tokenUsage,
       });
 

@@ -3,6 +3,9 @@ export interface Message {
   role: "user" | "assistant";
   content: string;
   timestamp: string;
+  // Trạng thái lượt trả lời (vd "error") — chỉ có trong phiên đang mở, lấy
+  // từ event "message_saved" của SSE, không được lưu lại khi tải lại lịch sử.
+  status?: string;
 }
 
 export interface ChatHistoryItem {

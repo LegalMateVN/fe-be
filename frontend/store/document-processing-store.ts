@@ -19,16 +19,30 @@ interface DocumentProcessingState {
   items: Record<number, ProcessingDocument>;
   // Bắt đầu (hoặc tiếp tục) theo dõi 1 document đang ingest — an toàn khi
   // gọi nhiều lần cho cùng 1 id (ví dụ Documents page tự "self-heal" khi
-  // load lại thấy document đang processing chưa được track).
-  track: (id: number, title: string) => void;
+  // load lại thấy document đang processing chưa được track). onSettled (nếu
+  // có) được gọi đúng 1 lần khi document chuyển hẳn sang completed/failed —
+  // dùng để báo cho nơi gọi (vd bảng Documents) refetch, vì store này chỉ tự
+  // cập nhật state của chính nó (đang phục vụ toast widget) chứ không biết
+  // ai khác đang quan tâm tới document đó.
+  track: (
+    id: number,
+    title: string,
+    onSettled?: (phase: "completed" | "failed") => void,
+  ) => void;
   dismiss: (id: number) => void;
 }
+
+// Callback theo dõi "khi nào xong" không phải là state UI (không cần re-render
+// khi set) nên giữ ngoài Zustand store thay vì nhét function vào state.
+const settledCallbacks = new Map<number, (phase: "completed" | "failed") => void>();
 
 export const useDocumentProcessingStore = create<DocumentProcessingState>(
   (set, get) => ({
     items: {},
 
-    track: (id, title) => {
+    track: (id, title, onSettled) => {
+      if (onSettled) settledCallbacks.set(id, onSettled);
+
       if (get().items[id]) return;
 
       set((state) => ({
@@ -88,6 +102,10 @@ export const useDocumentProcessingStore = create<DocumentProcessingState>(
             },
           }));
 
+          const settledCallback = settledCallbacks.get(id);
+          settledCallbacks.delete(id);
+          settledCallback?.(phase);
+
           setTimeout(() => get().dismiss(id), AUTO_DISMISS_MS);
         } catch {
           // Lỗi mạng tạm thời khi poll — thử lại, không huỷ theo dõi.
@@ -99,6 +117,7 @@ export const useDocumentProcessingStore = create<DocumentProcessingState>(
     },
 
     dismiss: (id) => {
+      settledCallbacks.delete(id);
       set((state) => {
         const next = { ...state.items };
         delete next[id];

@@ -60,6 +60,7 @@ export async function sendMessageStream(
   sessionId: number,
   content: string,
   handlers: SendMessageStreamHandlers,
+  signal?: AbortSignal,
 ): Promise<void> {
   const token = useAuthStore.getState().token;
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
@@ -73,6 +74,7 @@ export async function sendMessageStream(
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: JSON.stringify({ role: "user", content }),
+      signal,
     },
   );
 

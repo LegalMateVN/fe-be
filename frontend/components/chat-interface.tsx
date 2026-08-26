@@ -5,21 +5,27 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Camera,
+  Check,
   ChevronDown,
+  Copy,
   Edit,
+  FileOutput,
   Image as ImageIcon,
   Loader2,
   LogOut,
   Menu,
   MessageSquare,
   Mic,
+  MoreHorizontal,
   Paperclip,
   Pin,
   Plus,
+  RotateCcw,
   Scale,
   Search,
   Send,
   Settings,
+  Square,
   Trash2,
   User,
   X,
@@ -40,6 +46,12 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -271,6 +283,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const deleteSession = useChatStore((state) => state.deleteSession);
   const reorderSession = useChatStore((state) => state.reorderSession);
   const sendMessage = useChatStore((state) => state.sendMessage);
+  const stopGenerating = useChatStore((state) => state.stopGenerating);
 
   const router = useRouter();
   const pathname = usePathname();
@@ -279,6 +292,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const { t } = useTranslation();
 
   const [inputValue, setInputValue] = useState<string>("");
+  const [copiedMessageId, setCopiedMessageId] = useState<string | number | null>(
+    null,
+  );
   const [searchQuery, setSearchQuery] = useState<string>("");
   const debouncedSearchQuery = useDebouncedValue(
     searchQuery,
@@ -521,6 +537,19 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     navigateToSession(useChatStore.getState().activeSessionId);
   };
 
+  const handleCopyMessage = async (id: string | number, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedMessageId(id);
+      setTimeout(() => {
+        setCopiedMessageId((current) => (current === id ? null : current));
+      }, 1500);
+    } catch {
+      // Clipboard API có thể bị chặn (context không an toàn, thiếu quyền) —
+      // bỏ qua lặng lẽ, không phải lỗi nghiêm trọng cần báo người dùng.
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -623,14 +652,25 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         >
           <Mic className="w-5 h-5" />
         </Button>
-        <Button
-          type="submit"
-          disabled={!inputValue.trim() || isLoading}
-          size="icon"
-          className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
-        >
-          <Send className="w-5 h-5" />
-        </Button>
+        {isLoading ? (
+          <Button
+            type="button"
+            onClick={stopGenerating}
+            size="icon"
+            className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
+          >
+            <Square className="w-4 h-4 fill-current" />
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            disabled={!inputValue.trim()}
+            size="icon"
+            className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
+          >
+            <Send className="w-5 h-5" />
+          </Button>
+        )}
       </div>
     </form>
   );
@@ -950,7 +990,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     <Loader2 className="w-4 h-4 text-muted-foreground animate-spin" />
                   </div>
                 )}
-                {messages.map((msg) =>
+                {messages.map((msg, idx) =>
                   msg.role === "user" ? (
                     <div
                       key={msg.id}
@@ -975,10 +1015,66 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     // Trả lời AI hiển thị dạng văn bản thường, không bong bóng/avatar
                     // (theo phong cách các AI chat hiện đại như Claude). Render
                     // markdown vì AI trả lời kèm bullet point (*), in đậm, v.v.
-                    <div key={msg.id} className="pr-2 sm:pr-8">
+                    <div key={msg.id} className="group pr-2 sm:pr-8">
                       <ReactMarkdown components={markdownComponents}>
                         {msg.content}
                       </ReactMarkdown>
+                      {msg.content.trim() && (
+                        <div className="mt-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            title={t("chat.copy")}
+                            className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent"
+                            onClick={() => handleCopyMessage(msg.id, msg.content)}
+                          >
+                            {copiedMessageId === msg.id ? (
+                              <Check className="w-3.5 h-3.5" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </Button>
+                          {idx === messages.length - 1 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              title={t("chat.retry")}
+                              disabled={isLoading}
+                              className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent"
+                              onClick={() => {
+                                const question = messages[idx - 1]?.content;
+                                if (question) sendMessage(question);
+                              }}
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  title={t("chat.moreOptions")}
+                                  className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent"
+                                />
+                              }
+                            >
+                              <MoreHorizontal className="w-3.5 h-3.5" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start">
+                              {/* Xuất sang tài liệu: chỉ dựng sẵn UI, xử lý thật để làm ở task khác. */}
+                              <DropdownMenuItem disabled>
+                                <FileOutput className="w-4 h-4" />
+                                {t("chat.exportToDocument")}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      )}
                     </div>
                   ),
                 )}

@@ -10,7 +10,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   AlertDialog,
@@ -168,14 +168,30 @@ export default function DocumentsManagementPage() {
     deps: [normalizedSearch, statusFilter, fileTypeFilter, sort],
   });
 
+  // fetchDocuments đổi identity mỗi khi page/filter đổi (usePaginatedQuery
+  // tạo refetch mới) — giữ trong ref để callback truyền cho store luôn gọi
+  // đúng bản mới nhất thay vì bản đã bind lúc bắt đầu track (tránh fetch
+  // nhầm trang/filter cũ nếu người dùng đổi filter trong lúc chờ xử lý).
+  const fetchDocumentsRef = useRef(fetchDocuments);
+  useEffect(() => {
+    fetchDocumentsRef.current = fetchDocuments;
+  }, [fetchDocuments]);
+
+  const refetchOnSettled = useCallback(() => {
+    void fetchDocumentsRef.current();
+  }, []);
+
   // Self-heal: nếu trang này được load/refresh trong lúc 1 document đang
   // "processing" (widget global chưa từng track nó, ví dụ sau F5), bắt đầu
-  // theo dõi lại ngay khi thấy trong danh sách vừa fetch.
+  // theo dõi lại ngay khi thấy trong danh sách vừa fetch. Khi document đó
+  // xử lý xong, refetch bảng luôn thay vì chờ người dùng tự reload.
   useEffect(() => {
     documents
       .filter((doc) => doc.ingestionStatus === "processing")
-      .forEach((doc) => trackProcessingDocument(doc.id, doc.title));
-  }, [documents, trackProcessingDocument]);
+      .forEach((doc) =>
+        trackProcessingDocument(doc.id, doc.title, refetchOnSettled),
+      );
+  }, [documents, trackProcessingDocument, refetchOnSettled]);
 
   const error =
     mutationError ??
@@ -244,7 +260,11 @@ export default function DocumentsManagementPage() {
           },
         );
 
-        trackProcessingDocument(uploadedDocument.id, uploadedDocument.title);
+        trackProcessingDocument(
+          uploadedDocument.id,
+          uploadedDocument.title,
+          refetchOnSettled,
+        );
       }
 
       setIsModalOpen(false);

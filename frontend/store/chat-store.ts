@@ -73,16 +73,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
           ...history,
         ],
       }));
-
-      const current = get().activeSessionId;
-      const nextId =
-        current !== null && current < 0
-          ? current
-          : sessions.length > 0
-            ? sessions[0].id
-            : null;
-
-      await get().selectSession(nextId);
+      // Chỉ nạp danh sách cho sidebar — KHÔNG tự chọn session nào ở đây nữa.
+      // Session nào đang active giờ do URL quyết định (xem effect đồng bộ
+      // URL <-> store trong ChatInterface), tránh việc reload luôn nhảy về
+      // session đầu danh sách bất kể đang xem session nào.
     } catch (err) {
       logStoreError("Lỗi lấy danh sách chat", err);
     }

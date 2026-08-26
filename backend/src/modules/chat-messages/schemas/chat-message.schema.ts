@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
+import { Citation } from '../../ai/ai.service';
 
 // Chỉ tin nhắn role="assistant" mới có usage thật (mỗi lượt hỏi-đáp tốn
 // token ở các bước AI service xử lý câu hỏi + sinh câu trả lời — gắn vào
@@ -26,10 +27,10 @@ export class ChatMessage extends Document {
   @Prop({ required: true })
   content: string;
 
-  // Chưa dùng tới ở tuần này — dự phòng sẵn cho khi AI Service trả về
-  // trích dẫn nguồn luật (Điều/Khoản/Điểm) kèm câu trả lời.
+  // Trích dẫn nguồn luật (Điều/Khoản/Điểm) AI service xác định model thực
+  // sự dùng để trả lời — xem ChatMessagesService.
   @Prop({ type: [Object], required: false, default: null })
-  citations: Record<string, any>[] | null;
+  citations: Citation[] | null;
 
   @Prop({ type: Object, required: false, default: null })
   tokenUsage: TokenUsage | null;

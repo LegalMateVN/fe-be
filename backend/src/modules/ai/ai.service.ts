@@ -47,9 +47,23 @@ export interface TokenUsage {
   embedding_characters: number;
 }
 
+// Khớp field name (snake_case) với schema Citation bên AI service
+// (src/schemas/ask.py) — response từ FastAPI không qua transform.
+export interface Citation {
+  text: string;
+  content: string;
+  document_title: string | null;
+  article: string | null;
+  clause: string | null;
+  point: string | null;
+  source_file: string | null;
+  document_id: number | null;
+  score: number;
+}
+
 export interface AskResult {
   answer: string;
-  citations: Record<string, any>[];
+  citations: Citation[];
   status: string;
   token_usage: TokenUsage;
 }

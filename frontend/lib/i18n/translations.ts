@@ -52,6 +52,10 @@ export const vi = {
     "? Toàn bộ tin nhắn trong cuộc trò chuyện này sẽ bị xoá vĩnh viễn, không thể hoàn tác.",
   "chat.draftSessionTitle": "Cuộc trò chuyện mới",
   "chat.sendMessageError": "Lỗi mạng: Không thể gửi tin nhắn đến máy chủ.",
+  "chat.retry": "Gửi lại",
+  "chat.copy": "Sao chép",
+  "chat.moreOptions": "Tuỳ chọn khác",
+  "chat.exportToDocument": "Xuất sang tài liệu",
 
   // admin layout
   "adminLayout.groupLabel": "Quản trị",
@@ -282,6 +286,10 @@ export const en: Record<keyof typeof vi, string> = {
     "? All messages in this conversation will be permanently deleted and cannot be recovered.",
   "chat.draftSessionTitle": "New conversation",
   "chat.sendMessageError": "Network error: Unable to send the message to the server.",
+  "chat.retry": "Retry",
+  "chat.copy": "Copy",
+  "chat.moreOptions": "More options",
+  "chat.exportToDocument": "Export to document",
 
   // admin layout
   "adminLayout.groupLabel": "Administration",

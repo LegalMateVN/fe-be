@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import * as chatService from "@/services/chat.service";
-import { getApiErrorMessage } from "@/lib/api-error";
+import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import type { ChatHistoryItem, ChatMessageDto, Message } from "@/types/chat";
 import { translate } from "@/lib/i18n/translations";
 import { useLocaleStore } from "@/store/locale-store";
@@ -84,7 +84,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
       await get().selectSession(nextId);
     } catch (err) {
-      console.error("Lỗi lấy danh sách chat:", err);
+      logStoreError("Lỗi lấy danh sách chat", err);
     }
   },
 
@@ -106,7 +106,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         messagesCursor: page.nextCursor,
       });
     } catch (err) {
-      console.error("Lỗi lấy lịch sử tin nhắn:", err);
+      logStoreError("Lỗi lấy lịch sử tin nhắn", err);
       set({ messages: [], messagesCursor: null });
     } finally {
       set({ isLoading: false });
@@ -132,7 +132,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         messagesCursor: page.nextCursor,
       }));
     } catch (err) {
-      console.error("Lỗi lấy thêm lịch sử tin nhắn:", err);
+      logStoreError("Lỗi lấy thêm lịch sử tin nhắn", err);
     } finally {
       set({ isLoadingMoreMessages: false });
     }
@@ -165,7 +165,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       await chatService.updateSessionPin(id, nextPinned);
     } catch (err) {
-      console.error("Lỗi khi ghim phiên chat:", err);
+      logStoreError("Lỗi khi ghim phiên chat", err);
       // Rollback nếu BE từ chối/lỗi mạng.
       set((state) => ({
         chatHistory: state.chatHistory.map((chat) =>
@@ -193,7 +193,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       await chatService.updateSessionTitle(id, trimmed);
     } catch (err) {
-      console.error("Lỗi khi đổi tên phiên chat:", err);
+      logStoreError("Lỗi khi đổi tên phiên chat", err);
       set((state) => ({
         chatHistory: state.chatHistory.map((chat) =>
           chat.id === id ? { ...chat, title: previous.title } : chat,
@@ -223,7 +223,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       await chatService.deleteSession(id);
     } catch (err) {
-      console.error("Lỗi khi xoá phiên chat:", err);
+      logStoreError("Lỗi khi xoá phiên chat", err);
       set((state) => {
         const restored = [...state.chatHistory];
         restored.splice(index, 0, removed);
@@ -258,7 +258,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     try {
       await chatService.reorderSession(id, prevId, nextId);
     } catch (err) {
-      console.error("Lỗi khi sắp xếp lại phiên chat:", err);
+      logStoreError("Lỗi khi sắp xếp lại phiên chat", err);
       set({ chatHistory: previousOrder });
     }
   },
@@ -381,7 +381,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         },
       });
     } catch (err: unknown) {
-      console.error("Lỗi khi gửi tin nhắn:", err);
+      logStoreError("Lỗi khi gửi tin nhắn", err);
       set({
         error: getApiErrorMessage(err) || t("chat.sendMessageError"),
       });

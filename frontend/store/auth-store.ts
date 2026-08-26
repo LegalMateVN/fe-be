@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { AuthUser } from "@/types/auth";
+import { isTokenExpired } from "@/lib/jwt";
 
 interface AuthState {
   user: AuthUser | null;
@@ -28,6 +29,13 @@ export const useAuthStore = create<AuthState>()(
     {
       name: "auth-storage",
       onRehydrateStorage: () => (state) => {
+        // Token còn trong localStorage nhưng đã hết hạn từ trước (vd. mở lại
+        // app sau >1 ngày) — dọn ngay lúc hydrate để layout guard không render
+        // trang cần đăng nhập rồi mới bị 401 đá ngược lại.
+        if (state?.token && isTokenExpired(state.token)) {
+          state.user = null;
+          state.token = null;
+        }
         state?.setHasHydrated(true);
       },
     },

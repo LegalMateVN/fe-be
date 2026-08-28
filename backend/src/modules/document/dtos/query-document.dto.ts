@@ -13,6 +13,7 @@ export enum DocumentFileType {
 
 export enum DocumentSortBy {
   TITLE = 'title',
+  ORIGINAL_FILE_NAME = 'originalFileName',
   SIZE = 'size',
   UPLOADED_AT = 'uploadedAt',
 }

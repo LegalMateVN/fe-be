@@ -20,7 +20,11 @@ export interface UploadDocumentOptions {
 }
 
 export type DocumentFileTypeFilter = "PDF" | "DOCX" | "TXT";
-export type DocumentSortBy = "title" | "size" | "uploadedAt";
+export type DocumentSortBy =
+  | "title"
+  | "originalFileName"
+  | "size"
+  | "uploadedAt";
 export type SortOrder = "ASC" | "DESC";
 
 export interface GetDocumentsParams {

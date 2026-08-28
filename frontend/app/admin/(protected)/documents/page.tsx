@@ -93,7 +93,7 @@ const FILE_TYPE_OPTIONS = ["PDF", "DOCX", "TXT"] as const;
 
 type StatusFilter = "all" | DocumentIngestionStatus;
 type FileTypeFilter = "all" | (typeof FILE_TYPE_OPTIONS)[number];
-type SortColumn = "title" | "size" | "uploadedAt";
+type SortColumn = "title" | "originalFileName" | "size" | "uploadedAt";
 type SortState = { column: SortColumn; direction: "asc" | "desc" } | null;
 
 function formatSize(bytes: number): string {
@@ -503,6 +503,13 @@ export default function DocumentsManagementPage() {
                 sorted={sort?.column === "title" ? sort.direction : false}
                 onClick={() => handleSortClick("title")}
               />
+              <SortableTableHead
+                label={t("adminDocuments.colFileName")}
+                sorted={
+                  sort?.column === "originalFileName" ? sort.direction : false
+                }
+                onClick={() => handleSortClick("originalFileName")}
+              />
               <TableHead>{t("adminDocuments.colFileType")}</TableHead>
               <SortableTableHead
                 label={t("adminDocuments.colSize")}
@@ -523,7 +530,7 @@ export default function DocumentsManagementPage() {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={6} className="text-center py-12">
+                <TableCell colSpan={7} className="text-center py-12">
                   <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
                   {t("adminDocuments.loading")}
                 </TableCell>
@@ -531,7 +538,7 @@ export default function DocumentsManagementPage() {
             ) : documents.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={6}
+                  colSpan={7}
                   className="text-center py-12 text-muted-foreground"
                 >
                   {normalizedSearch ||
@@ -545,6 +552,12 @@ export default function DocumentsManagementPage() {
               documents.map((doc) => (
                 <TableRow key={doc.id}>
                   <TableCell className="font-medium">{doc.title}</TableCell>
+                  <TableCell
+                    className="max-w-50 truncate text-muted-foreground"
+                    title={doc.originalFileName}
+                  >
+                    {doc.originalFileName}
+                  </TableCell>
                   <TableCell>
                     <Badge variant="outline">
                       {getFileType(doc.mimeType, doc.originalFileName)}

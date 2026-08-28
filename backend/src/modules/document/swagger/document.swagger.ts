@@ -86,7 +86,7 @@ export function ApiGetDocuments() {
       name: 'sortBy',
       required: false,
       type: String,
-      description: 'Sort column: title, size, or uploadedAt',
+      description: 'Sort column: title, originalFileName, size, or uploadedAt',
     }),
     ApiQuery({
       name: 'sortOrder',

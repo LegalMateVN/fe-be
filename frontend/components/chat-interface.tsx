@@ -32,6 +32,7 @@ import {
 } from "lucide-react";
 
 import ReactMarkdown from "react-markdown";
+import remarkBreaks from "remark-breaks";
 
 import { HeaderMenu } from "@/components/header-menu";
 import {
@@ -1016,7 +1017,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     // (theo phong cách các AI chat hiện đại như Claude). Render
                     // markdown vì AI trả lời kèm bullet point (*), in đậm, v.v.
                     <div key={msg.id} className="group pr-2 sm:pr-8">
-                      <ReactMarkdown components={markdownComponents}>
+                      <ReactMarkdown
+                        remarkPlugins={[remarkBreaks]}
+                        components={markdownComponents}
+                      >
                         {msg.content}
                       </ReactMarkdown>
                       {msg.content.trim() && (

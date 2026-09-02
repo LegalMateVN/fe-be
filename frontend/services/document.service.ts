@@ -27,12 +27,15 @@ export type DocumentSortBy =
   | "uploadedAt";
 export type SortOrder = "ASC" | "DESC";
 
+export type DocumentDeletedFilter = "active" | "deleted";
+
 export interface GetDocumentsParams {
   page: number;
   limit: number;
   search?: string;
   status?: DocumentIngestionStatus;
   fileType?: DocumentFileTypeFilter;
+  deletedFilter?: DocumentDeletedFilter;
   sortBy?: DocumentSortBy;
   sortOrder?: SortOrder;
 }

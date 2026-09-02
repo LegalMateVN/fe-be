@@ -83,6 +83,13 @@ export function ApiGetDocuments() {
       description: 'Filter by file type: PDF, DOCX, or TXT',
     }),
     ApiQuery({
+      name: 'deletedFilter',
+      required: false,
+      type: String,
+      description:
+        'Filter by soft-delete state: active or deleted. Omit to show both.',
+    }),
+    ApiQuery({
       name: 'sortBy',
       required: false,
       type: String,

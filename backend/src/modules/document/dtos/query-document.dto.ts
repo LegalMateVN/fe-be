@@ -11,6 +11,11 @@ export enum DocumentFileType {
   TXT = 'TXT',
 }
 
+export enum DocumentDeletedFilter {
+  ACTIVE = 'active',
+  DELETED = 'deleted',
+}
+
 export enum DocumentSortBy {
   TITLE = 'title',
   ORIGINAL_FILE_NAME = 'originalFileName',
@@ -36,6 +41,14 @@ export class QueryDocumentDto extends PageOptionsDto {
   @IsOptional()
   @IsEnum(DocumentFileType)
   fileType?: DocumentFileType;
+
+  @ApiPropertyOptional({
+    enum: DocumentDeletedFilter,
+    description: 'Filter by soft-delete state; omit to show both',
+  })
+  @IsOptional()
+  @IsEnum(DocumentDeletedFilter)
+  deletedFilter?: DocumentDeletedFilter;
 
   @ApiPropertyOptional({
     enum: DocumentSortBy,

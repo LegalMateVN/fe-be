@@ -8,6 +8,7 @@ import { AiService } from '../ai/ai.service';
 import { MinioService } from '../minio/minio.service';
 import { CreateDocumentDto } from './dtos/create-document.dto';
 import {
+  DocumentDeletedFilter,
   DocumentFileType,
   QueryDocumentDto,
   SortOrder,
@@ -167,6 +168,12 @@ export class DocumentService {
       qb.andWhere('document.mimeType LIKE :mimePrefix', {
         mimePrefix: `${FILE_TYPE_MIME_PREFIX[query.fileType]}%`,
       });
+    }
+
+    if (query.deletedFilter === DocumentDeletedFilter.ACTIVE) {
+      qb.andWhere('document.isDeleted = :isDeleted', { isDeleted: false });
+    } else if (query.deletedFilter === DocumentDeletedFilter.DELETED) {
+      qb.andWhere('document.isDeleted = :isDeleted', { isDeleted: true });
     }
 
     qb.orderBy(

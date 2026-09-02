@@ -168,6 +168,7 @@ export class ChatMessagesService {
     let citations: Citation[] = [];
     let fullAnswer = '';
     let status = 'answered';
+    let language = 'Vietnamese';
     let tokenUsage: TokenUsage = {
       promptTokens: 0,
       completionTokens: 0,
@@ -211,6 +212,9 @@ export class ChatMessagesService {
             }
           } else if (event.type === 'done') {
             status = event.status;
+            if (event.language) {
+              language = event.language;
+            }
             if (event.token_usage) {
               tokenUsage = toMongoTokenUsage(event.token_usage);
             }
@@ -244,7 +248,14 @@ export class ChatMessagesService {
       );
 
       if (isFirstMessage) {
-        await this.streamRenameSession(sessionId, userId, question, fullAnswer, res);
+        await this.streamRenameSession(
+          sessionId,
+          userId,
+          question,
+          fullAnswer,
+          language,
+          res,
+        );
       }
     } catch (error) {
       // upstream.destroy() thường khiến for-await ở trên ném lỗi thay vì kết
@@ -308,12 +319,14 @@ export class ChatMessagesService {
     userId: number,
     question: string,
     answer: string,
+    language: string,
     res: Response,
   ): Promise<void> {
     try {
       const upstream = await this.aiService.generateTitleStream(
         question,
         answer,
+        language,
       );
 
       let title = '';
@@ -393,6 +406,7 @@ export class ChatMessagesService {
           userId,
           question,
           aiResult.answer,
+          aiResult.language,
         );
       }
 
@@ -420,9 +434,14 @@ export class ChatMessagesService {
     userId: number,
     question: string,
     answer: string,
+    language: string,
   ): Promise<void> {
     try {
-      const result = await this.aiService.generateTitle(question, answer);
+      const result = await this.aiService.generateTitle(
+        question,
+        answer,
+        language,
+      );
 
       if (result.title?.trim()) {
         await this.chatSessionService.updateSession(sessionId, userId, {

@@ -67,6 +67,10 @@ export interface AskResult {
   citations: Citation[];
   status: string;
   token_usage: TokenUsage;
+  // Ngôn ngữ phát hiện được từ câu hỏi (vd "Vietnamese", "English") — truyền
+  // lại nguyên giá trị này khi gọi generateTitle/generateTitleStream để tiêu
+  // đề cùng ngôn ngữ với câu trả lời, khỏi phải phát hiện lại lần nữa.
+  language: string;
 }
 
 export interface GenerateTitleResult {
@@ -142,6 +146,7 @@ export class AiService {
   async generateTitle(
     question: string,
     answer: string,
+    language = 'Vietnamese',
   ): Promise<GenerateTitleResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -149,6 +154,7 @@ export class AiService {
       this.httpService.post<GenerateTitleResult>(`${baseUrl}/titles`, {
         question,
         answer,
+        language,
       }),
     );
 
@@ -175,13 +181,14 @@ export class AiService {
   async generateTitleStream(
     question: string,
     answer: string,
+    language = 'Vietnamese',
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
       this.httpService.post(
         `${baseUrl}/titles/stream`,
-        { question, answer },
+        { question, answer, language },
         { responseType: 'stream' },
       ),
     );

@@ -32,6 +32,7 @@ import {
   ApiGetDocument,
   ApiGetDocuments,
   ApiGetDocumentViewUrl,
+  ApiRestoreDocument,
   ApiUpdateDocumentTitle,
   ApiUploadDocument,
 } from './swagger/document.swagger';
@@ -165,6 +166,26 @@ export class DocumentController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<Document>> {
     const document = await this.documentService.softDelete(id);
+
+    if (!document) {
+      throw new NotFoundException(
+        new ResponseData<Document>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<Document>(document, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Patch(':id/restore')
+  @ApiRestoreDocument()
+  async restore(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<Document>> {
+    const document = await this.documentService.restore(id);
 
     if (!document) {
       throw new NotFoundException(

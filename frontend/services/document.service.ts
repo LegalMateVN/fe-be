@@ -107,3 +107,10 @@ export async function updateDocumentTitle(
 export async function deleteDocument(id: number): Promise<void> {
   await apiClient.delete(`/documents/${id}`);
 }
+
+export async function restoreDocument(id: number): Promise<LegalDocument> {
+  const response = await apiClient.patch<ApiEnvelope<LegalDocument>>(
+    `/documents/${id}/restore`,
+  );
+  return response.data.data;
+}

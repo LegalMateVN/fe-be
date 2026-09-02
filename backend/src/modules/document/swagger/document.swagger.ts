@@ -169,3 +169,21 @@ export function ApiDeleteDocument() {
     ApiNotFoundResponse({ description: 'Document not found' }),
   );
 }
+
+export function ApiRestoreDocument() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Restore a soft-deleted document',
+      description:
+        'Un-deletes the document and re-runs chunking/embedding from the original file in MinIO, since deleting a document also purges its chunks from the AI service.',
+    }),
+    ApiParam({
+      name: 'id',
+      type: Number,
+      example: 1,
+      description: 'Document ID',
+    }),
+    ApiOkResponse({ description: 'Document restore started successfully' }),
+    ApiNotFoundResponse({ description: 'Deleted document not found' }),
+  );
+}

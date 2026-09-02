@@ -135,7 +135,11 @@ export const vi = {
   "adminDocuments.moreActions": "Thao tác khác",
   "adminDocuments.editAction": "Sửa tên",
   "adminDocuments.restoreAction": "Khôi phục",
-  "adminDocuments.restoreComingSoon": "Chức năng khôi phục sẽ sớm được hỗ trợ",
+  "adminDocuments.restoreError": "Không thể khôi phục tài liệu.",
+  "adminDocuments.restoreDialogTitle": "Khôi phục tài liệu?",
+  "adminDocuments.restoreDialogPrefix": "Hệ thống sẽ khôi phục và xử lý lại toàn bộ nội dung tài liệu",
+  "adminDocuments.restoreDialogSuffix":
+    ", quá trình này có thể mất vài phút.",
   "adminDocuments.deleteDialogTitle": "Xóa tài liệu?",
   "adminDocuments.deleteDialogPrefix": "Bạn có chắc chắn muốn xóa tài liệu",
   "adminDocuments.deleteDialogSuffix": "? Hành động này không thể hoàn tác.",
@@ -378,7 +382,12 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDocuments.moreActions": "More actions",
   "adminDocuments.editAction": "Rename",
   "adminDocuments.restoreAction": "Restore",
-  "adminDocuments.restoreComingSoon": "Restore support is coming soon",
+  "adminDocuments.restoreError": "Unable to restore the document.",
+  "adminDocuments.restoreDialogTitle": "Restore document?",
+  "adminDocuments.restoreDialogPrefix":
+    "The system will restore and reprocess the entire content of",
+  "adminDocuments.restoreDialogSuffix":
+    ", which may take a few minutes.",
   "adminDocuments.deleteDialogTitle": "Delete document?",
   "adminDocuments.deleteDialogPrefix": "Are you sure you want to delete the document",
   "adminDocuments.deleteDialogSuffix": "? This action cannot be undone.",

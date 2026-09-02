@@ -8,6 +8,7 @@ import { AiModule } from './modules/ai/ai.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatMessagesModule } from './modules/chat-messages/chat-messages.module';
 import { ChatSessionModule } from './modules/chat-session/chat-session.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DocumentModule } from './modules/document/document.module';
 import { DocumentChunkModule } from './modules/document_chunk/document-chunk.module';
 import { HealthModule } from './modules/health/health.module';
@@ -54,6 +55,7 @@ import { UserModule } from './modules/user/user.module';
     DocumentModule,
     DocumentChunkModule,
     AiModule,
+    DashboardModule,
   ],
   controllers: [AppController],
   providers: [AppService],

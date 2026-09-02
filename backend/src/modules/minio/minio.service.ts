@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as Minio from 'minio';
+import { Readable } from 'stream';
 
 @Injectable()
 export class MinioService implements OnModuleInit {
@@ -80,6 +81,14 @@ export class MinioService implements OnModuleInit {
       }
       throw error;
     }
+  }
+
+  // Dùng để xem file docx ngay trên trình duyệt: FE tự render bằng
+  // docx-preview nên cần bytes thật (fetch qua apiClient đã có sẵn JWT),
+  // không dùng presigned URL công khai như PDF/TXT — tránh phải cấu hình
+  // CORS cho MinIO chỉ để phục vụ 1 luồng xem file.
+  async getObjectStream(objectKey: string): Promise<Readable> {
+    return this.internalClient.getObject(this.bucketName, objectKey);
   }
 
   async getPresignedGetUrl(

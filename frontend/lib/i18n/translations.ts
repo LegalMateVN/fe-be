@@ -86,6 +86,8 @@ export const vi = {
   "adminUsers.unlockConfirm": "Mở khóa tài khoản",
   "adminUsers.lockError": "Không thể khóa tài khoản.",
   "adminUsers.unlockError": "Không thể mở khóa tài khoản.",
+  "adminUsers.lockActionTitle": "Khóa tài khoản",
+  "adminUsers.unlockActionTitle": "Mở khóa tài khoản",
 
   // admin documents page
   "adminDocuments.statusPending": "Chờ xử lý",
@@ -125,14 +127,22 @@ export const vi = {
   "adminDocuments.colFileType": "Loại file",
   "adminDocuments.colSize": "Kích thước",
   "adminDocuments.colUploadedAt": "Ngày tải lên",
+  "adminDocuments.colDeleted": "Đã xóa",
   "adminDocuments.loading": "Đang tải dữ liệu...",
   "adminDocuments.noSearchResults": "Không tìm thấy tài liệu phù hợp.",
   "adminDocuments.empty": "Chưa có tài liệu nào.",
   "adminDocuments.viewTitle": "Xem tài liệu",
+  "adminDocuments.moreActions": "Thao tác khác",
+  "adminDocuments.editAction": "Sửa tên",
+  "adminDocuments.restoreAction": "Khôi phục",
+  "adminDocuments.restoreComingSoon": "Chức năng khôi phục sẽ sớm được hỗ trợ",
   "adminDocuments.deleteDialogTitle": "Xóa tài liệu?",
   "adminDocuments.deleteDialogPrefix": "Bạn có chắc chắn muốn xóa tài liệu",
   "adminDocuments.deleteDialogSuffix": "? Hành động này không thể hoàn tác.",
   "adminDocuments.deleteAction": "Xóa",
+  "adminDocuments.dropzoneHint": "Kéo thả tệp vào đây, hoặc bấm để chọn",
+  "adminDocuments.dropzoneFormats": "PDF, DOCX, TXT — tối đa 10MB",
+  "adminDocuments.dropzoneChangeFile": "Chọn tệp khác",
 
   // login page
   "login.title": "Đăng nhập LegalMateVN",
@@ -319,6 +329,8 @@ export const en: Record<keyof typeof vi, string> = {
   "adminUsers.unlockConfirm": "Unlock account",
   "adminUsers.lockError": "Unable to lock the account.",
   "adminUsers.unlockError": "Unable to unlock the account.",
+  "adminUsers.lockActionTitle": "Lock account",
+  "adminUsers.unlockActionTitle": "Unlock account",
 
   // admin documents page
   "adminDocuments.statusPending": "Pending",
@@ -358,14 +370,22 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDocuments.colFileType": "File type",
   "adminDocuments.colSize": "Size",
   "adminDocuments.colUploadedAt": "Uploaded on",
+  "adminDocuments.colDeleted": "Deleted",
   "adminDocuments.loading": "Loading data...",
   "adminDocuments.noSearchResults": "No matching documents found.",
   "adminDocuments.empty": "No documents yet.",
   "adminDocuments.viewTitle": "View document",
+  "adminDocuments.moreActions": "More actions",
+  "adminDocuments.editAction": "Rename",
+  "adminDocuments.restoreAction": "Restore",
+  "adminDocuments.restoreComingSoon": "Restore support is coming soon",
   "adminDocuments.deleteDialogTitle": "Delete document?",
   "adminDocuments.deleteDialogPrefix": "Are you sure you want to delete the document",
   "adminDocuments.deleteDialogSuffix": "? This action cannot be undone.",
   "adminDocuments.deleteAction": "Delete",
+  "adminDocuments.dropzoneHint": "Drag and drop a file here, or click to browse",
+  "adminDocuments.dropzoneFormats": "PDF, DOCX, TXT — up to 10MB",
+  "adminDocuments.dropzoneChangeFile": "Choose a different file",
 
   // login page
   "login.title": "Log in to LegalMateVN",

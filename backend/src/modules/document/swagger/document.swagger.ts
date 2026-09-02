@@ -141,6 +141,24 @@ export function ApiGetDocumentViewUrl() {
   );
 }
 
+export function ApiGetDocumentContent() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Stream the raw file bytes of a document',
+      description:
+        'Used by the frontend to render DOCX files in-browser (docx-preview) without exposing a public MinIO URL. PDF/TXT viewing still uses the presigned view-url endpoint since browsers render those natively.',
+    }),
+    ApiParam({
+      name: 'id',
+      type: Number,
+      example: 1,
+      description: 'Document ID',
+    }),
+    ApiOkResponse({ description: 'Raw file bytes streamed successfully' }),
+    ApiNotFoundResponse({ description: 'Document not found' }),
+  );
+}
+
 export function ApiUpdateDocumentTitle() {
   return applyDecorators(
     ApiOperation({

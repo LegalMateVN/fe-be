@@ -133,9 +133,10 @@ export class DocumentService {
   }
 
   async findAll(query: QueryDocumentDto): Promise<Paginated<Document>> {
-    const qb = this.documentRepository
-      .createQueryBuilder('document')
-      .where('document.isDeleted = :isDeleted', { isDeleted: false });
+    // Admin cần thấy cả tài liệu đã xóa mềm (kèm badge + nút khôi phục ở FE)
+    // nên danh sách quản lý không lọc isDeleted — các thao tác sửa/xóa/xem
+    // vẫn chặn tài liệu đã xóa ở findOne/updateTitle/softDelete/getViewUrl.
+    const qb = this.documentRepository.createQueryBuilder('document');
 
     if (query.search?.trim()) {
       qb.andWhere(

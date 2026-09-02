@@ -59,9 +59,30 @@ export const vi = {
 
   // admin layout
   "adminLayout.groupLabel": "Quản trị",
+  "adminLayout.navDashboard": "Tổng quan",
   "adminLayout.navUsers": "Người dùng",
   "adminLayout.navDocuments": "Tài liệu",
   "adminLayout.backToChat": "Quay lại Chat",
+
+  // admin dashboard page
+  "adminDashboard.title": "Tổng quan hệ thống",
+  "adminDashboard.subtitle":
+    "Theo dõi số liệu hoạt động chính của hệ thống theo thời gian.",
+  "adminDashboard.loading": "Đang tải dữ liệu tổng quan...",
+  "adminDashboard.fetchError": "Không thể tải dữ liệu tổng quan.",
+  "adminDashboard.statUsers": "Người dùng",
+  "adminDashboard.statDocuments": "Tài liệu",
+  "adminDashboard.statQuestionsThisMonth": "Lượt hỏi tháng này",
+  "adminDashboard.statChatSessions": "Cuộc trò chuyện",
+  "adminDashboard.growthVsLastMonth": "so với tháng trước",
+  "adminDashboard.growthNew": "Mới",
+  "adminDashboard.monthlyQuestionsTitle": "Lượt hỏi theo tháng",
+  "adminDashboard.monthlyQuestionsSubtitle":
+    "Số lượt người dùng đặt câu hỏi cho AI trong 6 tháng gần nhất.",
+  "adminDashboard.documentStatusTitle": "Trạng thái tài liệu",
+  "adminDashboard.documentStatusSubtitle":
+    "Phân bổ tài liệu đang hoạt động theo trạng thái xử lý.",
+  "adminDashboard.noData": "Chưa có dữ liệu",
 
   // admin users page
   "adminUsers.fetchError": "Không thể tải danh sách người dùng.",
@@ -314,9 +335,29 @@ export const en: Record<keyof typeof vi, string> = {
 
   // admin layout
   "adminLayout.groupLabel": "Administration",
+  "adminLayout.navDashboard": "Overview",
   "adminLayout.navUsers": "Users",
   "adminLayout.navDocuments": "Documents",
   "adminLayout.backToChat": "Back to Chat",
+
+  // admin dashboard page
+  "adminDashboard.title": "System overview",
+  "adminDashboard.subtitle": "Track key system activity metrics over time.",
+  "adminDashboard.loading": "Loading dashboard data...",
+  "adminDashboard.fetchError": "Unable to load dashboard data.",
+  "adminDashboard.statUsers": "Users",
+  "adminDashboard.statDocuments": "Documents",
+  "adminDashboard.statQuestionsThisMonth": "Questions this month",
+  "adminDashboard.statChatSessions": "Chat sessions",
+  "adminDashboard.growthVsLastMonth": "vs last month",
+  "adminDashboard.growthNew": "New",
+  "adminDashboard.monthlyQuestionsTitle": "Questions per month",
+  "adminDashboard.monthlyQuestionsSubtitle":
+    "Number of questions users asked the AI over the last 6 months.",
+  "adminDashboard.documentStatusTitle": "Document status",
+  "adminDashboard.documentStatusSubtitle":
+    "Breakdown of active documents by ingestion status.",
+  "adminDashboard.noData": "No data yet",
 
   // admin users page
   "adminUsers.fetchError": "Unable to load the user list.",

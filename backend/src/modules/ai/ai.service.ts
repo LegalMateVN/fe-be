@@ -19,6 +19,7 @@ export interface IngestDocumentResult {
   postgres_saved: number;
   elasticsearch_saved: number;
   title?: string | null;
+  cancelled: boolean;
 }
 
 export interface DeleteDocumentChunksResult {

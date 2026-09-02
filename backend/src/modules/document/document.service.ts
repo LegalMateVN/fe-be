@@ -270,4 +270,35 @@ export class DocumentService {
 
     return deletedDocument;
   }
+
+  async restore(id: number): Promise<Document | null> {
+    const document = await this.documentRepository.findOne({
+      where: {
+        id,
+        isDeleted: true,
+      },
+    });
+
+    if (!document) {
+      return null;
+    }
+
+    // softDelete() đã xóa hẳn chunks/embeddings phía AI service (không chỉ
+    // ẩn), nên khôi phục không thể chỉ lật lại isDeleted — phải chunking +
+    // embedding lại từ đầu. File gốc trong MinIO không bị đụng tới lúc xóa
+    // nên dùng lại được, không cần upload lại.
+    document.isDeleted = false;
+    document.ingestionStatus = DocumentIngestionStatus.PROCESSING;
+    document.ingestionError = undefined;
+    document.totalChunks = undefined;
+    document.processedChunks = 0;
+
+    const restoredDocument = await this.documentRepository.save(document);
+
+    this.logger.log(`Document restored id=${restoredDocument.id}`);
+
+    void this.processIngestion(restoredDocument);
+
+    return restoredDocument;
+  }
 }

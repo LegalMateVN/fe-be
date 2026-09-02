@@ -281,6 +281,10 @@ export default function DocumentsManagementPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [viewingId, setViewingId] = useState<number | null>(null);
 
+  const [restoringDocument, setRestoringDocument] =
+    useState<LegalDocument | null>(null);
+  const [isRestoring, setIsRestoring] = useState(false);
+
   const trackProcessingDocument = useDocumentProcessingStore(
     (state) => state.track,
   );
@@ -446,6 +450,28 @@ export default function DocumentsManagementPage() {
       setMutationError(getApiErrorMessage(err) || t("adminDocuments.deleteError"));
     } finally {
       setIsDeleting(false);
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!restoringDocument) return;
+    setIsRestoring(true);
+    try {
+      const restoredDocument = await documentService.restoreDocument(
+        restoringDocument.id,
+      );
+      trackProcessingDocument(
+        restoredDocument.id,
+        restoredDocument.title,
+        refetchOnSettled,
+      );
+      setRestoringDocument(null);
+      setMutationError(null);
+      await fetchDocuments();
+    } catch (err: unknown) {
+      setMutationError(getApiErrorMessage(err) || t("adminDocuments.restoreError"));
+    } finally {
+      setIsRestoring(false);
     }
   };
 
@@ -768,10 +794,9 @@ export default function DocumentsManagementPage() {
                           <DropdownMenuContent align="end">
                             {doc.isDeleted ? (
                               <DropdownMenuItem
-                                disabled
-                                title={t("adminDocuments.restoreComingSoon")}
+                                onClick={() => setRestoringDocument(doc)}
                               >
-                                <RotateCcw className="text-muted-foreground" />
+                                <RotateCcw />
                                 {t("adminDocuments.restoreAction")}
                               </DropdownMenuItem>
                             ) : (
@@ -837,6 +862,34 @@ export default function DocumentsManagementPage() {
             >
               {isDeleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {t("adminDocuments.deleteAction")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={!!restoringDocument}
+        onOpenChange={(open) => !open && setRestoringDocument(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("adminDocuments.restoreDialogTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("adminDocuments.restoreDialogPrefix")}{" "}
+              <strong>{restoringDocument?.title}</strong>
+              {t("adminDocuments.restoreDialogSuffix")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmRestore}
+              disabled={isRestoring}
+            >
+              {isRestoring && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {t("adminDocuments.restoreAction")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

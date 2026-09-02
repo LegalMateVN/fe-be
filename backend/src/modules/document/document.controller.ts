@@ -28,6 +28,7 @@ import { QueryDocumentDto } from './dtos/query-document.dto';
 import { UpdateDocumentDto } from './dtos/update-document.dto';
 import { Document } from './entities/document.entity';
 import {
+  ApiCancelDocumentIngestion,
   ApiDeleteDocument,
   ApiGetDocument,
   ApiGetDocuments,
@@ -186,6 +187,26 @@ export class DocumentController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<Document>> {
     const document = await this.documentService.restore(id);
+
+    if (!document) {
+      throw new NotFoundException(
+        new ResponseData<Document>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<Document>(document, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Patch(':id/cancel-ingestion')
+  @ApiCancelDocumentIngestion()
+  async cancelIngestion(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<Document>> {
+    const document = await this.documentService.requestCancelIngestion(id);
 
     if (!document) {
       throw new NotFoundException(

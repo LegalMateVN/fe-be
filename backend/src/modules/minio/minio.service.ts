@@ -66,6 +66,22 @@ export class MinioService implements OnModuleInit {
     this.logger.log(`Uploaded object to MinIO key=${params.objectKey}`);
   }
 
+  // Dùng trước khi restore 1 tài liệu đã xóa: file gốc thường vẫn còn (xóa
+  // mềm không đụng tới MinIO) nhưng vẫn kiểm tra lại để tránh trường hợp
+  // hiếm (xóa tay, thay đổi bucket,...) khiến việc khôi phục âm thầm thất
+  // bại giữa chừng thay vì báo lỗi rõ ràng ngay từ đầu.
+  async objectExists(objectKey: string): Promise<boolean> {
+    try {
+      await this.internalClient.statObject(this.bucketName, objectKey);
+      return true;
+    } catch (error) {
+      if ((error as { code?: string }).code === 'NotFound') {
+        return false;
+      }
+      throw error;
+    }
+  }
+
   async getPresignedGetUrl(
     objectKey: string,
     expiryInSeconds = 60 * 5,

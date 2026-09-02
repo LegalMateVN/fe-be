@@ -1,9 +1,12 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Loader2, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, OctagonX, X } from "lucide-react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
+import { getApiErrorMessage } from "@/lib/api-error";
+import * as documentService from "@/services/document.service";
 import {
   useDocumentProcessingStore,
   type ProcessingDocument,
@@ -39,6 +42,7 @@ function TaskCard({
   onDismiss: () => void;
 }) {
   const { t } = useTranslation();
+  const [isCancelling, setIsCancelling] = useState(false);
 
   // Embedding xong (processedChunks == totalChunks) không có nghĩa là đã
   // xong hẳn — vẫn còn bước lưu vào Postgres/Elasticsearch phía sau, có thể
@@ -54,6 +58,22 @@ function TaskCard({
       ? Math.min(100, Math.round((task.processedChunks / task.totalChunks) * 100))
       : null;
 
+  // Hủy chỉ là "xin hủy" — AI service đang chunking/embedding phía nó mới
+  // là nơi thật sự dừng, nên bấm xong task card vẫn hiện "Đang xử lý" tới
+  // khi vòng poll kế tiếp thấy ingestionStatus đã chuyển "cancelled". Lỗi ở
+  // đây (vd job vừa xong trước khi kịp hủy) không cần báo ồn ào — poll tiếp
+  // theo sẽ tự phản ánh đúng trạng thái cuối cùng.
+  const handleCancel = async () => {
+    setIsCancelling(true);
+    try {
+      await documentService.cancelIngestion(task.id);
+    } catch (err: unknown) {
+      console.warn("Cancel ingestion failed:", getApiErrorMessage(err) ?? err);
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
   return (
     <div className="rounded-lg border bg-background p-4 shadow-lg">
       <div className="flex items-start gap-3">
@@ -63,7 +83,7 @@ function TaskCard({
         {task.phase === "completed" && (
           <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-600" />
         )}
-        {task.phase === "failed" && (
+        {(task.phase === "failed" || task.phase === "cancelled") && (
           <AlertCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
         )}
 
@@ -80,8 +100,29 @@ function TaskCard({
               t("adminDocuments.uploadCompleteLabel")}
             {task.phase === "failed" &&
               (task.errorMessage || t("adminDocuments.processingFailedLabel"))}
+            {task.phase === "cancelled" &&
+              t("adminDocuments.processingCancelledLabel")}
           </p>
         </div>
+
+        {task.phase === "processing" && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            onClick={handleCancel}
+            disabled={isCancelling}
+            title={t("adminDocuments.cancelIngestionAction")}
+            aria-label={t("adminDocuments.cancelIngestionAction")}
+          >
+            {isCancelling ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <OctagonX className="size-4" />
+            )}
+          </Button>
+        )}
 
         <Button
           type="button"

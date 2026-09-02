@@ -2,7 +2,8 @@ export type DocumentIngestionStatus =
   | "pending"
   | "processing"
   | "completed"
-  | "failed";
+  | "failed"
+  | "cancelled";
 
 export interface LegalDocument {
   id: number;

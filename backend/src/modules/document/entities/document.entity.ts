@@ -54,6 +54,13 @@ export class Document {
   @Column({ default: false })
   isDeleted: boolean;
 
+  // Đặt bởi PATCH /documents/:id/cancel-ingestion — AI service tự đọc cờ
+  // này (kết nối Postgres trực tiếp, xem postgres_chunk_store.py) mỗi vòng
+  // lặp embed 1 chunk để biết cần dừng sớm. NestJS reset lại false ngay khi
+  // processIngestion() kết thúc (dù hủy, xong, hay lỗi).
+  @Column({ default: false })
+  cancelRequested: boolean;
+
   @CreateDateColumn()
   uploadedAt: Date;
 

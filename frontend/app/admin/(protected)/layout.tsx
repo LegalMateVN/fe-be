@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
+  LayoutDashboard,
   Scale,
   Users as UsersIcon,
   FileText,
@@ -83,6 +84,16 @@ export default function AdminLayout({
             <SidebarGroupLabel>{t("adminLayout.groupLabel")}</SidebarGroupLabel>
             <SidebarGroupContent>
               <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/dashboard"}
+                    render={<Link href="/admin/dashboard" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <LayoutDashboard />
+                    <span>{t("adminLayout.navDashboard")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton
                     isActive={pathname === "/admin/users"}

@@ -4,8 +4,11 @@ import {
   AlertCircle,
   Edit,
   Eye,
+  FileText,
   Loader2,
+  MoreHorizontal,
   Plus,
+  RotateCcw,
   Search,
   Trash2,
   Upload,
@@ -33,8 +36,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { FilterSelect } from "@/components/ui/filter-select";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Pagination } from "@/components/ui/pagination";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
@@ -46,11 +54,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { TranslationKey } from "@/lib/i18n/translations";
+import { cn } from "@/lib/utils";
 import * as documentService from "@/services/document.service";
 import type { Locale } from "@/store/locale-store";
 import { useDocumentProcessingStore } from "@/store/document-processing-store";
@@ -65,14 +75,31 @@ const STATUS_LABEL_KEY: Record<DocumentIngestionStatus, TranslationKey> = {
   failed: "adminDocuments.statusFailed",
 };
 
+// Trạng thái xử lý và loại file trước đây dùng chung bảng màu của Badge nên
+// nhìn na ná nhau (pending/processing cùng "secondary", completed trùng đỏ
+// với PDF) — tách riêng 2 bảng màu để mỗi cột tự phân biệt được bằng mắt.
 const STATUS_VARIANT: Record<
   DocumentIngestionStatus,
-  "secondary" | "default" | "destructive"
+  "outline" | "destructive"
 > = {
-  pending: "secondary",
-  processing: "secondary",
-  completed: "default",
+  pending: "outline",
+  processing: "outline",
+  completed: "outline",
   failed: "destructive",
+};
+
+const STATUS_CLASS: Partial<Record<DocumentIngestionStatus, string>> = {
+  pending: "border-border bg-muted text-muted-foreground",
+  processing:
+    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300",
+  completed:
+    "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300",
+};
+
+const FILE_TYPE_CLASS: Record<string, string> = {
+  PDF: "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300",
+  DOCX: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/60 dark:bg-blue-950/30 dark:text-blue-300",
+  TXT: "border-border bg-muted text-muted-foreground",
 };
 
 function getFileType(mimeType: string, originalFileName: string): string {
@@ -87,6 +114,12 @@ function getFileType(mimeType: string, originalFileName: string): string {
 
   const extension = originalFileName.split(".").pop();
   return extension ? extension.toUpperCase() : "-";
+}
+
+function getFileTypeFromName(fileName: string): string {
+  const extension = fileName.split(".").pop()?.toUpperCase();
+  if (extension === "DOC") return "DOCX";
+  return extension ?? "-";
 }
 
 const FILE_TYPE_OPTIONS = ["PDF", "DOCX", "TXT"] as const;
@@ -108,6 +141,115 @@ function formatDate(iso: string, locale: Locale): string {
     month: "2-digit",
     day: "2-digit",
   });
+}
+
+// Thay input file mặc định của trình duyệt (xấu, không tuỳ biến được) bằng
+// vùng chọn tệp riêng: bấm hoặc kéo-thả đều được, xem trước tên/kích thước
+// tệp đã chọn với màu theo loại file giống badge ở bảng danh sách.
+function DocumentFileDropzone({
+  file,
+  onFileChange,
+  inputRef,
+  disabled,
+}: {
+  file: File | null;
+  onFileChange: (file: File | null) => void;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  disabled?: boolean;
+}) {
+  const { t } = useTranslation();
+  const [isDragActive, setIsDragActive] = useState(false);
+
+  const openPicker = () => {
+    if (!disabled) inputRef.current?.click();
+  };
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={openPicker}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          openPicker();
+        }
+      }}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!disabled) setIsDragActive(true);
+      }}
+      onDragLeave={() => setIsDragActive(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setIsDragActive(false);
+        if (disabled) return;
+        const dropped = e.dataTransfer.files?.[0];
+        if (dropped) onFileChange(dropped);
+      }}
+      className={cn(
+        "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed p-6 text-center transition-colors",
+        isDragActive
+          ? "border-primary bg-primary/5"
+          : "border-border hover:border-primary/40 hover:bg-muted/40",
+        disabled && "pointer-events-none opacity-60",
+      )}
+    >
+      <input
+        ref={inputRef}
+        id="file"
+        type="file"
+        accept=".pdf,.doc,.docx,.txt"
+        className="sr-only"
+        disabled={disabled}
+        onChange={(e) => {
+          const picked = e.target.files?.[0];
+          if (picked) onFileChange(picked);
+        }}
+      />
+
+      {file ? (
+        <>
+          <div
+            className={cn(
+              "flex max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium",
+              FILE_TYPE_CLASS[getFileTypeFromName(file.name)] ??
+                "border-border bg-muted text-muted-foreground",
+            )}
+          >
+            <FileText className="size-4 shrink-0" />
+            <span className="truncate">{file.name}</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            {formatSize(file.size)}
+          </p>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onFileChange(null);
+              if (inputRef.current) inputRef.current.value = "";
+            }}
+            className="text-xs font-medium text-primary hover:underline"
+          >
+            {t("adminDocuments.dropzoneChangeFile")}
+          </button>
+        </>
+      ) : (
+        <>
+          <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
+            <Upload className="size-5" />
+          </div>
+          <p className="text-sm font-medium">
+            {t("adminDocuments.dropzoneHint")}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {t("adminDocuments.dropzoneFormats")}
+          </p>
+        </>
+      )}
+    </div>
+  );
 }
 
 export default function DocumentsManagementPage() {
@@ -404,13 +546,10 @@ export default function DocumentsManagementPage() {
               {!editingDocument && (
                 <div className="space-y-2">
                   <Label htmlFor="file">{t("adminDocuments.fileLabel")}</Label>
-                  <Input
-                    id="file"
-                    ref={fileInputRef}
-                    type="file"
-                    required
-                    accept=".pdf,.doc,.docx,.txt"
-                    onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+                  <DocumentFileDropzone
+                    file={file}
+                    onFileChange={setFile}
+                    inputRef={fileInputRef}
                     disabled={isSubmitting}
                   />
                 </div>
@@ -517,6 +656,7 @@ export default function DocumentsManagementPage() {
                 onClick={() => handleSortClick("size")}
               />
               <TableHead>{t("common.statusLabel")}</TableHead>
+              <TableHead>{t("adminDocuments.colDeleted")}</TableHead>
               <SortableTableHead
                 label={t("adminDocuments.colUploadedAt")}
                 sorted={sort?.column === "uploadedAt" ? sort.direction : false}
@@ -530,7 +670,7 @@ export default function DocumentsManagementPage() {
           <TableBody>
             {isLoading ? (
               <TableRow>
-                <TableCell colSpan={7} className="text-center py-12">
+                <TableCell colSpan={8} className="text-center py-12">
                   <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-primary" />
                   {t("adminDocuments.loading")}
                 </TableCell>
@@ -538,7 +678,7 @@ export default function DocumentsManagementPage() {
             ) : documents.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={7}
+                  colSpan={8}
                   className="text-center py-12 text-muted-foreground"
                 >
                   {normalizedSearch ||
@@ -549,62 +689,115 @@ export default function DocumentsManagementPage() {
                 </TableCell>
               </TableRow>
             ) : (
-              documents.map((doc) => (
-                <TableRow key={doc.id}>
-                  <TableCell className="font-medium">{doc.title}</TableCell>
-                  <TableCell
-                    className="max-w-50 truncate text-muted-foreground"
-                    title={doc.originalFileName}
+              documents.map((doc) => {
+                const fileType = getFileType(doc.mimeType, doc.originalFileName);
+
+                return (
+                  <TableRow
+                    key={doc.id}
+                    className={doc.isDeleted ? "opacity-60" : undefined}
                   >
-                    {doc.originalFileName}
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">
-                      {getFileType(doc.mimeType, doc.originalFileName)}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{formatSize(doc.size)}</TableCell>
-                  <TableCell>
-                    <Badge variant={STATUS_VARIANT[doc.ingestionStatus]}>
-                      {t(STATUS_LABEL_KEY[doc.ingestionStatus])}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>{formatDate(doc.uploadedAt, locale)}</TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-muted-foreground hover:bg-muted"
-                      onClick={() => handleView(doc)}
-                      disabled={viewingId === doc.id}
-                      title={t("adminDocuments.viewTitle")}
-                      aria-label={t("adminDocuments.viewTitle")}
+                    <TableCell className="font-medium">{doc.title}</TableCell>
+                    <TableCell
+                      className="max-w-50 truncate text-muted-foreground"
+                      title={doc.originalFileName}
                     >
-                      {viewingId === doc.id ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                      {doc.originalFileName}
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={FILE_TYPE_CLASS[fileType]}
+                      >
+                        {fileType}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{formatSize(doc.size)}</TableCell>
+                    <TableCell>
+                      <Badge
+                        variant={STATUS_VARIANT[doc.ingestionStatus]}
+                        className={STATUS_CLASS[doc.ingestionStatus]}
+                      >
+                        {t(STATUS_LABEL_KEY[doc.ingestionStatus])}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {doc.isDeleted ? (
+                        <Badge variant="destructive">
+                          {t("adminDocuments.colDeleted")}
+                        </Badge>
                       ) : (
-                        <Eye className="w-4 h-4" />
+                        <span className="text-muted-foreground">-</span>
                       )}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-primary hover:bg-primary/10"
-                      onClick={() => handleOpenEdit(doc)}
-                    >
-                      <Edit className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive hover:bg-destructive/10 ml-1"
-                      onClick={() => setDeletingDocument(doc)}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))
+                    </TableCell>
+                    <TableCell>{formatDate(doc.uploadedAt, locale)}</TableCell>
+                    <TableCell className="text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        {!doc.isDeleted && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-muted-foreground hover:bg-muted"
+                            onClick={() => handleView(doc)}
+                            disabled={viewingId === doc.id}
+                            title={t("adminDocuments.viewTitle")}
+                            aria-label={t("adminDocuments.viewTitle")}
+                          >
+                            {viewingId === doc.id ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Eye className="w-4 h-4" />
+                            )}
+                          </Button>
+                        )}
+
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-muted-foreground hover:bg-muted"
+                                title={t("adminDocuments.moreActions")}
+                                aria-label={t("adminDocuments.moreActions")}
+                              />
+                            }
+                          >
+                            <MoreHorizontal className="w-4 h-4" />
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            {doc.isDeleted ? (
+                              <DropdownMenuItem
+                                disabled
+                                title={t("adminDocuments.restoreComingSoon")}
+                              >
+                                <RotateCcw className="text-muted-foreground" />
+                                {t("adminDocuments.restoreAction")}
+                              </DropdownMenuItem>
+                            ) : (
+                              <>
+                                <DropdownMenuItem
+                                  onClick={() => handleOpenEdit(doc)}
+                                >
+                                  <Edit />
+                                  {t("adminDocuments.editAction")}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onClick={() => setDeletingDocument(doc)}
+                                >
+                                  <Trash2 />
+                                  {t("adminDocuments.deleteAction")}
+                                </DropdownMenuItem>
+                              </>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })
             )}
           </TableBody>
         </Table>

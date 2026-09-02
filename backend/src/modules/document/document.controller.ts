@@ -10,10 +10,12 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
@@ -31,6 +33,7 @@ import {
   ApiCancelDocumentIngestion,
   ApiDeleteDocument,
   ApiGetDocument,
+  ApiGetDocumentContent,
   ApiGetDocuments,
   ApiGetDocumentViewUrl,
   ApiRestoreDocument,
@@ -135,6 +138,36 @@ export class DocumentController {
       HttpStatus.OK,
       HttpMessage.OK,
     );
+  }
+
+  @Get(':id/content')
+  @ApiGetDocumentContent()
+  async getContent(
+    @Param('id', ParseIntPipe) id: number,
+    @Res() res: Response,
+  ): Promise<void> {
+    const document = await this.documentService.findOne(id);
+
+    if (!document) {
+      throw new NotFoundException(
+        new ResponseData<Document>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    const stream = await this.documentService.getContentStream(
+      document.objectKey,
+    );
+
+    res.setHeader('Content-Type', document.mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${encodeURIComponent(document.originalFileName)}"`,
+    );
+    stream.pipe(res);
   }
 
   @Patch(':id')

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
+import { Readable } from 'stream';
 import { Repository } from 'typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
 import { AiService } from '../ai/ai.service';
@@ -216,6 +217,14 @@ export class DocumentService {
       expiresInSeconds,
       responseContentType,
     );
+  }
+
+  // Dùng để xem docx ngay trên trình duyệt (FE tự render bằng docx-preview
+  // với bytes thật) — khác getViewUrl (presigned URL public, dùng cho
+  // PDF/TXT mà trình duyệt tự mở được), endpoint này đi qua JWT của app nên
+  // không cần cấu hình CORS cho MinIO.
+  async getContentStream(objectKey: string): Promise<Readable> {
+    return this.minioService.getObjectStream(objectKey);
   }
 
   async updateTitle(

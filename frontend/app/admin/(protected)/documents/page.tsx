@@ -64,7 +64,11 @@ import { cn } from "@/lib/utils";
 import * as documentService from "@/services/document.service";
 import type { Locale } from "@/store/locale-store";
 import { useDocumentProcessingStore } from "@/store/document-processing-store";
-import type { DocumentIngestionStatus, LegalDocument } from "@/types/document";
+import {
+  isDocxMimeType,
+  type DocumentIngestionStatus,
+  type LegalDocument,
+} from "@/types/document";
 
 const SEARCH_DEBOUNCE_MS = 500;
 
@@ -108,12 +112,7 @@ const FILE_TYPE_CLASS: Record<string, string> = {
 
 function getFileType(mimeType: string, originalFileName: string): string {
   if (mimeType.startsWith("application/pdf")) return "PDF";
-  if (
-    mimeType.startsWith(
-      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    )
-  )
-    return "DOCX";
+  if (isDocxMimeType(mimeType)) return "DOCX";
   if (mimeType.startsWith("text/plain")) return "TXT";
 
   const extension = originalFileName.split(".").pop();
@@ -433,6 +432,18 @@ export default function DocumentsManagementPage() {
   };
 
   const handleView = async (doc: LegalDocument) => {
+    // DOCX không có engine xem sẵn trong trình duyệt (khác PDF/TXT) — mở
+    // trang xem riêng tự render bằng docx-preview thay vì presigned URL sẽ
+    // bị bắt tải về.
+    if (isDocxMimeType(doc.mimeType)) {
+      window.open(
+        `/admin/documents/${doc.id}/view`,
+        "_blank",
+        "noopener,noreferrer",
+      );
+      return;
+    }
+
     setViewingId(doc.id);
     try {
       const { url } = await documentService.getViewUrl(doc.id);

@@ -96,6 +96,17 @@ export async function getViewUrl(id: number): Promise<DocumentViewUrl> {
   return response.data.data;
 }
 
+// Trả về bytes thật của file (không bọc trong ApiEnvelope) — dùng để render
+// docx ngay trên trình duyệt bằng docx-preview, khác getViewUrl (presigned
+// URL public cho PDF/TXT).
+export async function getDocumentContent(id: number): Promise<ArrayBuffer> {
+  const response = await apiClient.get<ArrayBuffer>(
+    `/documents/${id}/content`,
+    { responseType: "arraybuffer" },
+  );
+  return response.data;
+}
+
 export async function updateDocumentTitle(
   id: number,
   payload: UpdateDocumentPayload,

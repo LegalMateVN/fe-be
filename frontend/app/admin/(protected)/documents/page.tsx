@@ -73,6 +73,7 @@ const STATUS_LABEL_KEY: Record<DocumentIngestionStatus, TranslationKey> = {
   processing: "adminDocuments.statusProcessing",
   completed: "adminDocuments.statusCompleted",
   failed: "adminDocuments.statusFailed",
+  cancelled: "adminDocuments.statusCancelled",
 };
 
 // Trạng thái xử lý và loại file trước đây dùng chung bảng màu của Badge nên
@@ -86,6 +87,7 @@ const STATUS_VARIANT: Record<
   processing: "outline",
   completed: "outline",
   failed: "destructive",
+  cancelled: "outline",
 };
 
 const STATUS_CLASS: Partial<Record<DocumentIngestionStatus, string>> = {
@@ -94,6 +96,8 @@ const STATUS_CLASS: Partial<Record<DocumentIngestionStatus, string>> = {
     "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300",
   completed:
     "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300",
+  cancelled:
+    "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300",
 };
 
 const FILE_TYPE_CLASS: Record<string, string> = {

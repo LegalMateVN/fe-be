@@ -185,5 +185,28 @@ export function ApiRestoreDocument() {
     }),
     ApiOkResponse({ description: 'Document restore started successfully' }),
     ApiNotFoundResponse({ description: 'Deleted document not found' }),
+    ApiBadRequestResponse({
+      description: 'Original file no longer exists in storage',
+    }),
+  );
+}
+
+export function ApiCancelDocumentIngestion() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Cancel an in-progress ingestion',
+      description:
+        'Requests cancellation of the chunking/embedding job currently running for this document. Cooperative: the AI service checks the flag between chunks and stops on its own, so cancellation is not instant.',
+    }),
+    ApiParam({
+      name: 'id',
+      type: Number,
+      example: 1,
+      description: 'Document ID',
+    }),
+    ApiOkResponse({ description: 'Cancellation requested successfully' }),
+    ApiNotFoundResponse({
+      description: 'Document not found or not currently processing',
+    }),
   );
 }

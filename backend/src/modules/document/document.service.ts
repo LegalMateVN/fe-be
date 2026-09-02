@@ -106,16 +106,24 @@ export class DocumentService {
 
   private async processIngestion(document: Document): Promise<void> {
     try {
-      await this.aiService.ingestDocument({
+      const result = await this.aiService.ingestDocument({
         documentId: document.id,
         objectKey: document.objectKey,
         originalFileName: document.originalFileName,
         title: document.title,
       });
 
-      document.ingestionStatus = DocumentIngestionStatus.COMPLETED;
-      document.processedAt = new Date();
-      document.ingestionError = undefined;
+      if (result.cancelled) {
+        // AI service tự phát hiện cờ cancelRequested giữa vòng lặp embed và
+        // dừng sớm — không có gì để lưu (chunk mới chỉ ghi 1 lần ở cuối).
+        this.logger.log(`Document ingestion cancelled id=${document.id}`);
+        document.ingestionStatus = DocumentIngestionStatus.CANCELLED;
+        document.ingestionError = undefined;
+      } else {
+        document.ingestionStatus = DocumentIngestionStatus.COMPLETED;
+        document.processedAt = new Date();
+        document.ingestionError = undefined;
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Ingestion failed';
@@ -129,6 +137,10 @@ export class DocumentService {
       document.ingestionError = message;
     }
 
+    // Luôn reset cờ hủy sau mỗi lần chạy, kể cả khi không bị hủy — tránh
+    // cờ còn sót lại (vd race hiếm: bấm hủy đúng lúc chunk cuối vừa xong)
+    // làm ảnh hưởng tới lần xử lý tiếp theo của tài liệu này.
+    document.cancelRequested = false;
     await this.documentRepository.save(document);
   }
 
@@ -283,6 +295,18 @@ export class DocumentService {
       return null;
     }
 
+    // File gốc thường vẫn còn trong MinIO (xóa mềm không đụng tới nó) nhưng
+    // vẫn kiểm tra lại trước khi đổi state — tránh việc chuyển isDeleted +
+    // "Đang xử lý" xong AI service mới báo lỗi không tìm thấy file, vừa mất
+    // thời gian vừa khó hiểu cho admin.
+    const fileExists = await this.minioService.objectExists(document.objectKey);
+
+    if (!fileExists) {
+      throw new BadRequestException(
+        'Không thể khôi phục: file gốc không còn tồn tại trên hệ thống lưu trữ.',
+      );
+    }
+
     // softDelete() đã xóa hẳn chunks/embeddings phía AI service (không chỉ
     // ẩn), nên khôi phục không thể chỉ lật lại isDeleted — phải chunking +
     // embedding lại từ đầu. File gốc trong MinIO không bị đụng tới lúc xóa
@@ -300,5 +324,25 @@ export class DocumentService {
     void this.processIngestion(restoredDocument);
 
     return restoredDocument;
+  }
+
+  async requestCancelIngestion(id: number): Promise<Document | null> {
+    const document = await this.documentRepository.findOne({
+      where: {
+        id,
+        ingestionStatus: DocumentIngestionStatus.PROCESSING,
+      },
+    });
+
+    if (!document) {
+      return null;
+    }
+
+    // Chỉ đặt cờ — processIngestion() đang chờ response của AI service sẽ
+    // tự cập nhật ingestionStatus khi AI service phát hiện cờ này và dừng
+    // sớm (xem ingestion_service.py). Không có gì để hủy "ngay lập tức" ở
+    // phía NestJS vì công việc thật sự đang chạy bên AI service.
+    document.cancelRequested = true;
+    return this.documentRepository.save(document);
   }
 }

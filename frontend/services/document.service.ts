@@ -114,3 +114,10 @@ export async function restoreDocument(id: number): Promise<LegalDocument> {
   );
   return response.data.data;
 }
+
+export async function cancelIngestion(id: number): Promise<LegalDocument> {
+  const response = await apiClient.patch<ApiEnvelope<LegalDocument>>(
+    `/documents/${id}/cancel-ingestion`,
+  );
+  return response.data.data;
+}

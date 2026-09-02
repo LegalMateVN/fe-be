@@ -130,6 +130,7 @@ const FILE_TYPE_OPTIONS = ["PDF", "DOCX", "TXT"] as const;
 
 type StatusFilter = "all" | DocumentIngestionStatus;
 type FileTypeFilter = "all" | (typeof FILE_TYPE_OPTIONS)[number];
+type DeletedFilter = "all" | "active" | "deleted";
 type SortColumn = "title" | "originalFileName" | "size" | "uploadedAt";
 type SortState = { column: SortColumn; direction: "asc" | "desc" } | null;
 
@@ -262,6 +263,7 @@ export default function DocumentsManagementPage() {
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
   const [fileTypeFilter, setFileTypeFilter] = useState<FileTypeFilter>("all");
+  const [deletedFilter, setDeletedFilter] = useState<DeletedFilter>("all");
   const [sort, setSort] = useState<SortState>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
 
@@ -312,10 +314,11 @@ export default function DocumentsManagementPage() {
         search: normalizedSearch || undefined,
         status: statusFilter === "all" ? undefined : statusFilter,
         fileType: fileTypeFilter === "all" ? undefined : fileTypeFilter,
+        deletedFilter: deletedFilter === "all" ? undefined : deletedFilter,
         sortBy: sort?.column,
         sortOrder: sort ? (sort.direction === "asc" ? "ASC" : "DESC") : undefined,
       }),
-    deps: [normalizedSearch, statusFilter, fileTypeFilter, sort],
+    deps: [normalizedSearch, statusFilter, fileTypeFilter, deletedFilter, sort],
   });
 
   // fetchDocuments đổi identity mỗi khi page/filter đổi (usePaginatedQuery
@@ -655,6 +658,17 @@ export default function DocumentsManagementPage() {
             })),
           ]}
         />
+
+        <FilterSelect
+          label={t("adminDocuments.deletedFilterLabel")}
+          value={deletedFilter}
+          onValueChange={(value) => setDeletedFilter(value as DeletedFilter)}
+          options={[
+            { value: "all", label: t("common.all") },
+            { value: "active", label: t("adminDocuments.notDeletedOption") },
+            { value: "deleted", label: t("adminDocuments.colDeleted") },
+          ]}
+        />
       </div>
 
       {error && (
@@ -713,7 +727,8 @@ export default function DocumentsManagementPage() {
                 >
                   {normalizedSearch ||
                   statusFilter !== "all" ||
-                  fileTypeFilter !== "all"
+                  fileTypeFilter !== "all" ||
+                  deletedFilter !== "all"
                     ? t("adminDocuments.noSearchResults")
                     : t("adminDocuments.empty")}
                 </TableCell>

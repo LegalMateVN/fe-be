@@ -10,10 +10,12 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
@@ -28,10 +30,13 @@ import { QueryDocumentDto } from './dtos/query-document.dto';
 import { UpdateDocumentDto } from './dtos/update-document.dto';
 import { Document } from './entities/document.entity';
 import {
+  ApiCancelDocumentIngestion,
   ApiDeleteDocument,
   ApiGetDocument,
+  ApiGetDocumentContent,
   ApiGetDocuments,
   ApiGetDocumentViewUrl,
+  ApiRestoreDocument,
   ApiUpdateDocumentTitle,
   ApiUploadDocument,
 } from './swagger/document.swagger';
@@ -135,6 +140,36 @@ export class DocumentController {
     );
   }
 
+  @Get(':id/content')
+  @ApiGetDocumentContent()
+  async getContent(
+    @Param('id', ParseIntPipe) id: number,
+    @Res() res: Response,
+  ): Promise<void> {
+    const document = await this.documentService.findOne(id);
+
+    if (!document) {
+      throw new NotFoundException(
+        new ResponseData<Document>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    const stream = await this.documentService.getContentStream(
+      document.objectKey,
+    );
+
+    res.setHeader('Content-Type', document.mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${encodeURIComponent(document.originalFileName)}"`,
+    );
+    stream.pipe(res);
+  }
+
   @Patch(':id')
   @ApiUpdateDocumentTitle()
   async updateTitle(
@@ -165,6 +200,46 @@ export class DocumentController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<Document>> {
     const document = await this.documentService.softDelete(id);
+
+    if (!document) {
+      throw new NotFoundException(
+        new ResponseData<Document>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<Document>(document, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Patch(':id/restore')
+  @ApiRestoreDocument()
+  async restore(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<Document>> {
+    const document = await this.documentService.restore(id);
+
+    if (!document) {
+      throw new NotFoundException(
+        new ResponseData<Document>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<Document>(document, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Patch(':id/cancel-ingestion')
+  @ApiCancelDocumentIngestion()
+  async cancelIngestion(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<Document>> {
+    const document = await this.documentService.requestCancelIngestion(id);
 
     if (!document) {
       throw new NotFoundException(

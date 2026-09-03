@@ -27,12 +27,15 @@ export type DocumentSortBy =
   | "uploadedAt";
 export type SortOrder = "ASC" | "DESC";
 
+export type DocumentDeletedFilter = "active" | "deleted";
+
 export interface GetDocumentsParams {
   page: number;
   limit: number;
   search?: string;
   status?: DocumentIngestionStatus;
   fileType?: DocumentFileTypeFilter;
+  deletedFilter?: DocumentDeletedFilter;
   sortBy?: DocumentSortBy;
   sortOrder?: SortOrder;
 }
@@ -93,6 +96,17 @@ export async function getViewUrl(id: number): Promise<DocumentViewUrl> {
   return response.data.data;
 }
 
+// Trả về bytes thật của file (không bọc trong ApiEnvelope) — dùng để render
+// docx ngay trên trình duyệt bằng docx-preview, khác getViewUrl (presigned
+// URL public cho PDF/TXT).
+export async function getDocumentContent(id: number): Promise<ArrayBuffer> {
+  const response = await apiClient.get<ArrayBuffer>(
+    `/documents/${id}/content`,
+    { responseType: "arraybuffer" },
+  );
+  return response.data;
+}
+
 export async function updateDocumentTitle(
   id: number,
   payload: UpdateDocumentPayload,
@@ -106,4 +120,18 @@ export async function updateDocumentTitle(
 
 export async function deleteDocument(id: number): Promise<void> {
   await apiClient.delete(`/documents/${id}`);
+}
+
+export async function restoreDocument(id: number): Promise<LegalDocument> {
+  const response = await apiClient.patch<ApiEnvelope<LegalDocument>>(
+    `/documents/${id}/restore`,
+  );
+  return response.data.data;
+}
+
+export async function cancelIngestion(id: number): Promise<LegalDocument> {
+  const response = await apiClient.patch<ApiEnvelope<LegalDocument>>(
+    `/documents/${id}/cancel-ingestion`,
+  );
+  return response.data.data;
 }

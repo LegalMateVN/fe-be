@@ -59,9 +59,30 @@ export const vi = {
 
   // admin layout
   "adminLayout.groupLabel": "Quản trị",
+  "adminLayout.navDashboard": "Tổng quan",
   "adminLayout.navUsers": "Người dùng",
   "adminLayout.navDocuments": "Tài liệu",
   "adminLayout.backToChat": "Quay lại Chat",
+
+  // admin dashboard page
+  "adminDashboard.title": "Tổng quan hệ thống",
+  "adminDashboard.subtitle":
+    "Theo dõi số liệu hoạt động chính của hệ thống theo thời gian.",
+  "adminDashboard.loading": "Đang tải dữ liệu tổng quan...",
+  "adminDashboard.fetchError": "Không thể tải dữ liệu tổng quan.",
+  "adminDashboard.statUsers": "Người dùng",
+  "adminDashboard.statDocuments": "Tài liệu",
+  "adminDashboard.statQuestionsThisMonth": "Lượt hỏi tháng này",
+  "adminDashboard.statChatSessions": "Cuộc trò chuyện",
+  "adminDashboard.growthVsLastMonth": "so với tháng trước",
+  "adminDashboard.growthNew": "Mới",
+  "adminDashboard.monthlyQuestionsTitle": "Lượt hỏi theo tháng",
+  "adminDashboard.monthlyQuestionsSubtitle":
+    "Số lượt người dùng đặt câu hỏi cho AI trong 6 tháng gần nhất.",
+  "adminDashboard.documentStatusTitle": "Trạng thái tài liệu",
+  "adminDashboard.documentStatusSubtitle":
+    "Phân bổ tài liệu đang hoạt động theo trạng thái xử lý.",
+  "adminDashboard.noData": "Chưa có dữ liệu",
 
   // admin users page
   "adminUsers.fetchError": "Không thể tải danh sách người dùng.",
@@ -86,12 +107,15 @@ export const vi = {
   "adminUsers.unlockConfirm": "Mở khóa tài khoản",
   "adminUsers.lockError": "Không thể khóa tài khoản.",
   "adminUsers.unlockError": "Không thể mở khóa tài khoản.",
+  "adminUsers.lockActionTitle": "Khóa tài khoản",
+  "adminUsers.unlockActionTitle": "Mở khóa tài khoản",
 
   // admin documents page
   "adminDocuments.statusPending": "Chờ xử lý",
   "adminDocuments.statusProcessing": "Đang xử lý",
   "adminDocuments.statusCompleted": "Hoàn tất",
   "adminDocuments.statusFailed": "Lỗi",
+  "adminDocuments.statusCancelled": "Đã hủy",
   "adminDocuments.fetchError": "Không thể tải danh sách tài liệu",
   "adminDocuments.processingLabel": "AI đang đọc tài liệu, chunking và tạo embedding...",
   "adminDocuments.selectFileError": "Vui lòng chọn một tệp để tải lên",
@@ -99,6 +123,8 @@ export const vi = {
   "adminDocuments.updateCompleteLabel": "Cập nhật hoàn tất.",
   "adminDocuments.uploadCompleteLabel": "Tải lên và xử lý tài liệu hoàn tất.",
   "adminDocuments.processingFailedLabel": "Xử lý tài liệu thất bại.",
+  "adminDocuments.processingCancelledLabel": "Đã hủy xử lý theo yêu cầu.",
+  "adminDocuments.cancelIngestionAction": "Hủy xử lý",
   "adminDocuments.finalizingLabel": "Đang lưu kết quả...",
   "adminDocuments.chunksProcessedSuffix": "đoạn đã xử lý",
   "adminDocuments.dismissAria": "Đóng thông báo",
@@ -120,19 +146,34 @@ export const vi = {
   "adminDocuments.searchPlaceholder": "Tìm theo tên tài liệu hoặc tên tệp gốc...",
   "adminDocuments.statusFilterLabel": "Trạng thái",
   "adminDocuments.fileTypeFilterLabel": "Loại file",
+  "adminDocuments.deletedFilterLabel": "Trạng thái xóa",
+  "adminDocuments.notDeletedOption": "Chưa xóa",
   "adminDocuments.colTitle": "Tên tài liệu",
   "adminDocuments.colFileName": "Tên file",
   "adminDocuments.colFileType": "Loại file",
   "adminDocuments.colSize": "Kích thước",
   "adminDocuments.colUploadedAt": "Ngày tải lên",
+  "adminDocuments.colDeleted": "Đã xóa",
   "adminDocuments.loading": "Đang tải dữ liệu...",
   "adminDocuments.noSearchResults": "Không tìm thấy tài liệu phù hợp.",
   "adminDocuments.empty": "Chưa có tài liệu nào.",
   "adminDocuments.viewTitle": "Xem tài liệu",
+  "adminDocuments.backToList": "Quay lại danh sách",
+  "adminDocuments.moreActions": "Thao tác khác",
+  "adminDocuments.editAction": "Sửa tên",
+  "adminDocuments.restoreAction": "Khôi phục",
+  "adminDocuments.restoreError": "Không thể khôi phục tài liệu.",
+  "adminDocuments.restoreDialogTitle": "Khôi phục tài liệu?",
+  "adminDocuments.restoreDialogPrefix": "Hệ thống sẽ khôi phục và xử lý lại toàn bộ nội dung tài liệu",
+  "adminDocuments.restoreDialogSuffix":
+    ", quá trình này có thể mất vài phút.",
   "adminDocuments.deleteDialogTitle": "Xóa tài liệu?",
   "adminDocuments.deleteDialogPrefix": "Bạn có chắc chắn muốn xóa tài liệu",
   "adminDocuments.deleteDialogSuffix": "? Hành động này không thể hoàn tác.",
   "adminDocuments.deleteAction": "Xóa",
+  "adminDocuments.dropzoneHint": "Kéo thả tệp vào đây, hoặc bấm để chọn",
+  "adminDocuments.dropzoneFormats": "PDF, DOCX, TXT — tối đa 10MB",
+  "adminDocuments.dropzoneChangeFile": "Chọn tệp khác",
 
   // login page
   "login.title": "Đăng nhập Legal AI",
@@ -294,9 +335,29 @@ export const en: Record<keyof typeof vi, string> = {
 
   // admin layout
   "adminLayout.groupLabel": "Administration",
+  "adminLayout.navDashboard": "Overview",
   "adminLayout.navUsers": "Users",
   "adminLayout.navDocuments": "Documents",
   "adminLayout.backToChat": "Back to Chat",
+
+  // admin dashboard page
+  "adminDashboard.title": "System overview",
+  "adminDashboard.subtitle": "Track key system activity metrics over time.",
+  "adminDashboard.loading": "Loading dashboard data...",
+  "adminDashboard.fetchError": "Unable to load dashboard data.",
+  "adminDashboard.statUsers": "Users",
+  "adminDashboard.statDocuments": "Documents",
+  "adminDashboard.statQuestionsThisMonth": "Questions this month",
+  "adminDashboard.statChatSessions": "Chat sessions",
+  "adminDashboard.growthVsLastMonth": "vs last month",
+  "adminDashboard.growthNew": "New",
+  "adminDashboard.monthlyQuestionsTitle": "Questions per month",
+  "adminDashboard.monthlyQuestionsSubtitle":
+    "Number of questions users asked the AI over the last 6 months.",
+  "adminDashboard.documentStatusTitle": "Document status",
+  "adminDashboard.documentStatusSubtitle":
+    "Breakdown of active documents by ingestion status.",
+  "adminDashboard.noData": "No data yet",
 
   // admin users page
   "adminUsers.fetchError": "Unable to load the user list.",
@@ -319,12 +380,15 @@ export const en: Record<keyof typeof vi, string> = {
   "adminUsers.unlockConfirm": "Unlock account",
   "adminUsers.lockError": "Unable to lock the account.",
   "adminUsers.unlockError": "Unable to unlock the account.",
+  "adminUsers.lockActionTitle": "Lock account",
+  "adminUsers.unlockActionTitle": "Unlock account",
 
   // admin documents page
   "adminDocuments.statusPending": "Pending",
   "adminDocuments.statusProcessing": "Processing",
   "adminDocuments.statusCompleted": "Completed",
   "adminDocuments.statusFailed": "Failed",
+  "adminDocuments.statusCancelled": "Cancelled",
   "adminDocuments.fetchError": "Unable to load the document list",
   "adminDocuments.processingLabel": "AI is reading the document, chunking and generating embeddings...",
   "adminDocuments.selectFileError": "Please select a file to upload",
@@ -332,6 +396,8 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDocuments.updateCompleteLabel": "Update complete.",
   "adminDocuments.uploadCompleteLabel": "Document uploaded and processed successfully.",
   "adminDocuments.processingFailedLabel": "Document processing failed.",
+  "adminDocuments.processingCancelledLabel": "Processing was cancelled as requested.",
+  "adminDocuments.cancelIngestionAction": "Cancel processing",
   "adminDocuments.finalizingLabel": "Saving results...",
   "adminDocuments.chunksProcessedSuffix": "chunks processed",
   "adminDocuments.dismissAria": "Dismiss notification",
@@ -353,19 +419,35 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDocuments.searchPlaceholder": "Search by document name or original file name...",
   "adminDocuments.statusFilterLabel": "Status",
   "adminDocuments.fileTypeFilterLabel": "File type",
+  "adminDocuments.deletedFilterLabel": "Deletion status",
+  "adminDocuments.notDeletedOption": "Not deleted",
   "adminDocuments.colTitle": "Document name",
   "adminDocuments.colFileName": "File name",
   "adminDocuments.colFileType": "File type",
   "adminDocuments.colSize": "Size",
   "adminDocuments.colUploadedAt": "Uploaded on",
+  "adminDocuments.colDeleted": "Deleted",
   "adminDocuments.loading": "Loading data...",
   "adminDocuments.noSearchResults": "No matching documents found.",
   "adminDocuments.empty": "No documents yet.",
   "adminDocuments.viewTitle": "View document",
+  "adminDocuments.backToList": "Back to list",
+  "adminDocuments.moreActions": "More actions",
+  "adminDocuments.editAction": "Rename",
+  "adminDocuments.restoreAction": "Restore",
+  "adminDocuments.restoreError": "Unable to restore the document.",
+  "adminDocuments.restoreDialogTitle": "Restore document?",
+  "adminDocuments.restoreDialogPrefix":
+    "The system will restore and reprocess the entire content of",
+  "adminDocuments.restoreDialogSuffix":
+    ", which may take a few minutes.",
   "adminDocuments.deleteDialogTitle": "Delete document?",
   "adminDocuments.deleteDialogPrefix": "Are you sure you want to delete the document",
   "adminDocuments.deleteDialogSuffix": "? This action cannot be undone.",
   "adminDocuments.deleteAction": "Delete",
+  "adminDocuments.dropzoneHint": "Drag and drop a file here, or click to browse",
+  "adminDocuments.dropzoneFormats": "PDF, DOCX, TXT — up to 10MB",
+  "adminDocuments.dropzoneChangeFile": "Choose a different file",
 
   // login page
   "login.title": "Log in to Legal AI",

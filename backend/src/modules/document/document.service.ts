@@ -2,12 +2,14 @@ import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
+import { Readable } from 'stream';
 import { Repository } from 'typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
 import { AiService } from '../ai/ai.service';
 import { MinioService } from '../minio/minio.service';
 import { CreateDocumentDto } from './dtos/create-document.dto';
 import {
+  DocumentDeletedFilter,
   DocumentFileType,
   QueryDocumentDto,
   SortOrder,
@@ -106,16 +108,24 @@ export class DocumentService {
 
   private async processIngestion(document: Document): Promise<void> {
     try {
-      await this.aiService.ingestDocument({
+      const result = await this.aiService.ingestDocument({
         documentId: document.id,
         objectKey: document.objectKey,
         originalFileName: document.originalFileName,
         title: document.title,
       });
 
-      document.ingestionStatus = DocumentIngestionStatus.COMPLETED;
-      document.processedAt = new Date();
-      document.ingestionError = undefined;
+      if (result.cancelled) {
+        // AI service tự phát hiện cờ cancelRequested giữa vòng lặp embed và
+        // dừng sớm — không có gì để lưu (chunk mới chỉ ghi 1 lần ở cuối).
+        this.logger.log(`Document ingestion cancelled id=${document.id}`);
+        document.ingestionStatus = DocumentIngestionStatus.CANCELLED;
+        document.ingestionError = undefined;
+      } else {
+        document.ingestionStatus = DocumentIngestionStatus.COMPLETED;
+        document.processedAt = new Date();
+        document.ingestionError = undefined;
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Ingestion failed';
@@ -129,13 +139,18 @@ export class DocumentService {
       document.ingestionError = message;
     }
 
+    // Luôn reset cờ hủy sau mỗi lần chạy, kể cả khi không bị hủy — tránh
+    // cờ còn sót lại (vd race hiếm: bấm hủy đúng lúc chunk cuối vừa xong)
+    // làm ảnh hưởng tới lần xử lý tiếp theo của tài liệu này.
+    document.cancelRequested = false;
     await this.documentRepository.save(document);
   }
 
   async findAll(query: QueryDocumentDto): Promise<Paginated<Document>> {
-    const qb = this.documentRepository
-      .createQueryBuilder('document')
-      .where('document.isDeleted = :isDeleted', { isDeleted: false });
+    // Admin cần thấy cả tài liệu đã xóa mềm (kèm badge + nút khôi phục ở FE)
+    // nên danh sách quản lý không lọc isDeleted — các thao tác sửa/xóa/xem
+    // vẫn chặn tài liệu đã xóa ở findOne/updateTitle/softDelete/getViewUrl.
+    const qb = this.documentRepository.createQueryBuilder('document');
 
     if (query.search?.trim()) {
       qb.andWhere(
@@ -154,6 +169,12 @@ export class DocumentService {
       qb.andWhere('document.mimeType LIKE :mimePrefix', {
         mimePrefix: `${FILE_TYPE_MIME_PREFIX[query.fileType]}%`,
       });
+    }
+
+    if (query.deletedFilter === DocumentDeletedFilter.ACTIVE) {
+      qb.andWhere('document.isDeleted = :isDeleted', { isDeleted: false });
+    } else if (query.deletedFilter === DocumentDeletedFilter.DELETED) {
+      qb.andWhere('document.isDeleted = :isDeleted', { isDeleted: true });
     }
 
     qb.orderBy(
@@ -196,6 +217,14 @@ export class DocumentService {
       expiresInSeconds,
       responseContentType,
     );
+  }
+
+  // Dùng để xem docx ngay trên trình duyệt (FE tự render bằng docx-preview
+  // với bytes thật) — khác getViewUrl (presigned URL public, dùng cho
+  // PDF/TXT mà trình duyệt tự mở được), endpoint này đi qua JWT của app nên
+  // không cần cấu hình CORS cho MinIO.
+  async getContentStream(objectKey: string): Promise<Readable> {
+    return this.minioService.getObjectStream(objectKey);
   }
 
   async updateTitle(
@@ -268,5 +297,68 @@ export class DocumentService {
     }
 
     return deletedDocument;
+  }
+
+  async restore(id: number): Promise<Document | null> {
+    const document = await this.documentRepository.findOne({
+      where: {
+        id,
+        isDeleted: true,
+      },
+    });
+
+    if (!document) {
+      return null;
+    }
+
+    // File gốc thường vẫn còn trong MinIO (xóa mềm không đụng tới nó) nhưng
+    // vẫn kiểm tra lại trước khi đổi state — tránh việc chuyển isDeleted +
+    // "Đang xử lý" xong AI service mới báo lỗi không tìm thấy file, vừa mất
+    // thời gian vừa khó hiểu cho admin.
+    const fileExists = await this.minioService.objectExists(document.objectKey);
+
+    if (!fileExists) {
+      throw new BadRequestException(
+        'Không thể khôi phục: file gốc không còn tồn tại trên hệ thống lưu trữ.',
+      );
+    }
+
+    // softDelete() đã xóa hẳn chunks/embeddings phía AI service (không chỉ
+    // ẩn), nên khôi phục không thể chỉ lật lại isDeleted — phải chunking +
+    // embedding lại từ đầu. File gốc trong MinIO không bị đụng tới lúc xóa
+    // nên dùng lại được, không cần upload lại.
+    document.isDeleted = false;
+    document.ingestionStatus = DocumentIngestionStatus.PROCESSING;
+    document.ingestionError = undefined;
+    document.totalChunks = undefined;
+    document.processedChunks = 0;
+
+    const restoredDocument = await this.documentRepository.save(document);
+
+    this.logger.log(`Document restored id=${restoredDocument.id}`);
+
+    void this.processIngestion(restoredDocument);
+
+    return restoredDocument;
+  }
+
+  async requestCancelIngestion(id: number): Promise<Document | null> {
+    const document = await this.documentRepository.findOne({
+      where: {
+        id,
+        ingestionStatus: DocumentIngestionStatus.PROCESSING,
+      },
+    });
+
+    if (!document) {
+      return null;
+    }
+
+    // Chỉ đặt cờ — processIngestion() đang chờ response của AI service sẽ
+    // tự cập nhật ingestionStatus khi AI service phát hiện cờ này và dừng
+    // sớm (xem ingestion_service.py). Không có gì để hủy "ngay lập tức" ở
+    // phía NestJS vì công việc thật sự đang chạy bên AI service.
+    document.cancelRequested = true;
+    return this.documentRepository.save(document);
   }
 }

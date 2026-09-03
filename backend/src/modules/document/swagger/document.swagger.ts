@@ -83,6 +83,13 @@ export function ApiGetDocuments() {
       description: 'Filter by file type: PDF, DOCX, or TXT',
     }),
     ApiQuery({
+      name: 'deletedFilter',
+      required: false,
+      type: String,
+      description:
+        'Filter by soft-delete state: active or deleted. Omit to show both.',
+    }),
+    ApiQuery({
       name: 'sortBy',
       required: false,
       type: String,
@@ -134,6 +141,24 @@ export function ApiGetDocumentViewUrl() {
   );
 }
 
+export function ApiGetDocumentContent() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Stream the raw file bytes of a document',
+      description:
+        'Used by the frontend to render DOCX files in-browser (docx-preview) without exposing a public MinIO URL. PDF/TXT viewing still uses the presigned view-url endpoint since browsers render those natively.',
+    }),
+    ApiParam({
+      name: 'id',
+      type: Number,
+      example: 1,
+      description: 'Document ID',
+    }),
+    ApiOkResponse({ description: 'Raw file bytes streamed successfully' }),
+    ApiNotFoundResponse({ description: 'Document not found' }),
+  );
+}
+
 export function ApiUpdateDocumentTitle() {
   return applyDecorators(
     ApiOperation({
@@ -167,5 +192,46 @@ export function ApiDeleteDocument() {
     }),
     ApiOkResponse({ description: 'Document deleted successfully' }),
     ApiNotFoundResponse({ description: 'Document not found' }),
+  );
+}
+
+export function ApiRestoreDocument() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Restore a soft-deleted document',
+      description:
+        'Un-deletes the document and re-runs chunking/embedding from the original file in MinIO, since deleting a document also purges its chunks from the AI service.',
+    }),
+    ApiParam({
+      name: 'id',
+      type: Number,
+      example: 1,
+      description: 'Document ID',
+    }),
+    ApiOkResponse({ description: 'Document restore started successfully' }),
+    ApiNotFoundResponse({ description: 'Deleted document not found' }),
+    ApiBadRequestResponse({
+      description: 'Original file no longer exists in storage',
+    }),
+  );
+}
+
+export function ApiCancelDocumentIngestion() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Cancel an in-progress ingestion',
+      description:
+        'Requests cancellation of the chunking/embedding job currently running for this document. Cooperative: the AI service checks the flag between chunks and stops on its own, so cancellation is not instant.',
+    }),
+    ApiParam({
+      name: 'id',
+      type: Number,
+      example: 1,
+      description: 'Document ID',
+    }),
+    ApiOkResponse({ description: 'Cancellation requested successfully' }),
+    ApiNotFoundResponse({
+      description: 'Document not found or not currently processing',
+    }),
   );
 }

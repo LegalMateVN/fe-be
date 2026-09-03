@@ -4,7 +4,11 @@ import * as documentService from "@/services/document.service";
 const POLL_INTERVAL_MS = 3000;
 const AUTO_DISMISS_MS = 4000;
 
-export type ProcessingPhase = "processing" | "completed" | "failed";
+export type ProcessingPhase =
+  | "processing"
+  | "completed"
+  | "failed"
+  | "cancelled";
 
 export interface ProcessingDocument {
   id: number;
@@ -27,14 +31,17 @@ interface DocumentProcessingState {
   track: (
     id: number,
     title: string,
-    onSettled?: (phase: "completed" | "failed") => void,
+    onSettled?: (phase: "completed" | "failed" | "cancelled") => void,
   ) => void;
   dismiss: (id: number) => void;
 }
 
 // Callback theo dõi "khi nào xong" không phải là state UI (không cần re-render
 // khi set) nên giữ ngoài Zustand store thay vì nhét function vào state.
-const settledCallbacks = new Map<number, (phase: "completed" | "failed") => void>();
+const settledCallbacks = new Map<
+  number,
+  (phase: "completed" | "failed" | "cancelled") => void
+>();
 
 export const useDocumentProcessingStore = create<DocumentProcessingState>(
   (set, get) => ({
@@ -86,7 +93,11 @@ export const useDocumentProcessingStore = create<DocumentProcessingState>(
           }
 
           const phase: ProcessingPhase =
-            document.ingestionStatus === "completed" ? "completed" : "failed";
+            document.ingestionStatus === "completed"
+              ? "completed"
+              : document.ingestionStatus === "cancelled"
+                ? "cancelled"
+                : "failed";
 
           set((state) => ({
             items: {

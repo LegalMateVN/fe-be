@@ -255,11 +255,11 @@ export default function UsersManagementPage() {
                     <TableCell className="text-right">
                       <Button
                         variant="outline"
-                        size="sm"
+                        size="icon-sm"
                         className={
                           isActive
-                            ? "min-w-32 border-destructive/25 bg-destructive/5 text-destructive shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-                            : "min-w-32 border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm hover:border-emerald-300 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+                            ? "border-destructive/25 bg-destructive/5 text-destructive shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+                            : "border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm hover:border-emerald-300 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
                         }
                         onClick={() =>
                           handleOpenStatusDialog(
@@ -267,15 +267,22 @@ export default function UsersManagementPage() {
                             isActive ? "lock" : "unlock",
                           )
                         }
+                        title={
+                          isActive
+                            ? t("adminUsers.lockActionTitle")
+                            : t("adminUsers.unlockActionTitle")
+                        }
+                        aria-label={
+                          isActive
+                            ? t("adminUsers.lockActionTitle")
+                            : t("adminUsers.unlockActionTitle")
+                        }
                       >
                         {isActive ? (
-                          <LockKeyhole className="mr-2 size-4" />
+                          <LockKeyhole className="size-4" />
                         ) : (
-                          <LockKeyholeOpen className="mr-2 size-4" />
+                          <LockKeyholeOpen className="size-4" />
                         )}
-                        {isActive
-                          ? t("adminUsers.lockAction")
-                          : t("adminUsers.unlockAction")}
                       </Button>
                     </TableCell>
                   </TableRow>

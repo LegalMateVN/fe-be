@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as Minio from 'minio';
+import { Readable } from 'stream';
 
 @Injectable()
 export class MinioService implements OnModuleInit {
@@ -64,6 +65,30 @@ export class MinioService implements OnModuleInit {
     );
 
     this.logger.log(`Uploaded object to MinIO key=${params.objectKey}`);
+  }
+
+  // Dùng trước khi restore 1 tài liệu đã xóa: file gốc thường vẫn còn (xóa
+  // mềm không đụng tới MinIO) nhưng vẫn kiểm tra lại để tránh trường hợp
+  // hiếm (xóa tay, thay đổi bucket,...) khiến việc khôi phục âm thầm thất
+  // bại giữa chừng thay vì báo lỗi rõ ràng ngay từ đầu.
+  async objectExists(objectKey: string): Promise<boolean> {
+    try {
+      await this.internalClient.statObject(this.bucketName, objectKey);
+      return true;
+    } catch (error) {
+      if ((error as { code?: string }).code === 'NotFound') {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  // Dùng để xem file docx ngay trên trình duyệt: FE tự render bằng
+  // docx-preview nên cần bytes thật (fetch qua apiClient đã có sẵn JWT),
+  // không dùng presigned URL công khai như PDF/TXT — tránh phải cấu hình
+  // CORS cho MinIO chỉ để phục vụ 1 luồng xem file.
+  async getObjectStream(objectKey: string): Promise<Readable> {
+    return this.internalClient.getObject(this.bucketName, objectKey);
   }
 
   async getPresignedGetUrl(

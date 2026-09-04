@@ -32,6 +32,13 @@ export class ChatMessage extends Document {
   @Prop({ type: [Object], required: false, default: null })
   citations: Citation[] | null;
 
+  // Ngôn ngữ AI service phát hiện được cho lượt hỏi-đáp này (vd "Vietnamese",
+  // "English") — FE dùng để hiện đúng chữ "Nguồn"/"Source" theo ngôn ngữ CÂU
+  // TRẢ LỜI, không phải theo ngôn ngữ giao diện đang chọn (2 cái có thể khác
+  // nhau, vd giao diện tiếng Việt nhưng người dùng hỏi bằng tiếng Anh).
+  @Prop({ type: String, required: false, default: null })
+  language: string | null;
+
   @Prop({ type: Object, required: false, default: null })
   tokenUsage: TokenUsage | null;
 }

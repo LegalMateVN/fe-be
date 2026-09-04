@@ -21,6 +21,7 @@ export const vi = {
   "common.paginationOfTotal": "trong tổng",
   "common.paginationPrevious": "Trang trước",
   "common.paginationNext": "Trang sau",
+  "common.back": "Quay lại",
 
   // header menu
   "header.options": "Tuỳ chọn",
@@ -46,6 +47,8 @@ export const vi = {
   "chat.composerPlaceholder": "Hỏi tôi bất cứ điều gì...",
   "chat.disclaimer": "AI có thể tạo ra thông tin không chính xác. Hãy xác minh các thông tin quan trọng.",
   "chat.aiThinking": "AI đang suy nghĩ...",
+  "chat.citationPrefix": "Nguồn",
+  "chat.citationFallback": "Nguồn tham khảo",
   "chat.deleteDialogTitle": "Xoá cuộc trò chuyện?",
   "chat.deleteDialogConfirmPrefix": "Bạn có chắc chắn muốn xoá",
   "chat.deleteDialogConfirmSuffix":
@@ -297,6 +300,7 @@ export const en: Record<keyof typeof vi, string> = {
   "common.paginationOfTotal": "of",
   "common.paginationPrevious": "Previous page",
   "common.paginationNext": "Next page",
+  "common.back": "Back",
 
   // header menu
   "header.options": "Options",
@@ -322,6 +326,8 @@ export const en: Record<keyof typeof vi, string> = {
   "chat.composerPlaceholder": "Ask me anything...",
   "chat.disclaimer": "AI can produce inaccurate information. Please verify important details.",
   "chat.aiThinking": "AI is thinking...",
+  "chat.citationPrefix": "Source",
+  "chat.citationFallback": "Reference",
   "chat.deleteDialogTitle": "Delete conversation?",
   "chat.deleteDialogConfirmPrefix": "Are you sure you want to delete",
   "chat.deleteDialogConfirmSuffix":

@@ -234,6 +234,7 @@ export class ChatMessagesService {
         role: MessageRole.ASSISTANT,
         content: fullAnswer,
         citations,
+        language,
         tokenUsage,
       });
       const savedMessage = await assistantMessage.save();
@@ -244,6 +245,7 @@ export class ChatMessagesService {
           type: 'message_saved',
           messageId: String(savedMessage._id),
           status,
+          language,
         }),
       );
 
@@ -394,6 +396,7 @@ export class ChatMessagesService {
         role: MessageRole.ASSISTANT,
         content: aiResult.answer,
         citations: aiResult.citations,
+        language: aiResult.language,
         tokenUsage,
       });
 

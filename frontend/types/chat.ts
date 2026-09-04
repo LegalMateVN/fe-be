@@ -14,6 +14,20 @@ export interface ThinkingLevelOption {
   isActive: boolean;
 }
 
+// Khớp field name (snake_case) với schema Citation bên AI service
+// (ai/src/schemas/ask.py) — BE chỉ forward nguyên văn, không transform.
+export interface Citation {
+  text: string;
+  content: string;
+  document_title: string | null;
+  article: string | null; // Điều
+  clause: string | null; // Khoản
+  point: string | null; // Điểm
+  source_file: string | null;
+  document_id: number | null;
+  score: number;
+}
+
 export interface Message {
   id: number | string;
   role: "user" | "assistant";
@@ -22,6 +36,11 @@ export interface Message {
   // Trạng thái lượt trả lời (vd "error") — chỉ có trong phiên đang mở, lấy
   // từ event "message_saved" của SSE, không được lưu lại khi tải lại lịch sử.
   status?: string;
+  citations?: Citation[];
+  // Ngôn ngữ AI phát hiện cho CÂU TRẢ LỜI này (vd "Vietnamese", "English") —
+  // dùng để hiện đúng chữ "Nguồn"/"Source" theo ngôn ngữ trả lời, có thể khác
+  // với ngôn ngữ giao diện đang chọn (xem chat-interface.tsx).
+  language?: string | null;
 }
 
 export interface ChatHistoryItem {
@@ -47,6 +66,8 @@ export interface ChatMessageDto {
   role: "user" | "assistant";
   content: string;
   createdAt?: string;
+  citations?: Citation[] | null;
+  language?: string | null;
 }
 
 // GET .../messages trả về theo trang, mới nhất trước — xem

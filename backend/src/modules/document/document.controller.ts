@@ -41,9 +41,11 @@ import {
   ApiUploadDocument,
 } from './swagger/document.swagger';
 
-// Quản lý tài liệu luật là nghiệp vụ của Admin (theo yêu cầu chức năng gốc:
-// chỉ Admin được tải lên/cập nhật/xóa tài liệu) — guard áp dụng cho toàn bộ
-// controller, không có endpoint nào public.
+// Quản lý tài liệu luật (tải lên/cập nhật/xóa/khôi phục/danh sách) là nghiệp
+// vụ của Admin — mặc định cả controller yêu cầu role Admin. Riêng các
+// endpoint đọc để xem tài liệu gốc (findOne, view-url, content) được mở lại
+// cho user thường ở method-level @Roles bên dưới, phục vụ việc bấm vào nguồn
+// trích dẫn trong khung chat để mở đúng tài liệu.
 @Controller('documents')
 @ApiTags('Document')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -92,6 +94,7 @@ export class DocumentController {
   }
 
   @Get(':id')
+  @Roles(Role.USER, Role.ADMIN)
   @ApiGetDocument()
   async findOne(
     @Param('id', ParseIntPipe) id: number,
@@ -112,6 +115,7 @@ export class DocumentController {
   }
 
   @Get(':id/view-url')
+  @Roles(Role.USER, Role.ADMIN)
   @ApiGetDocumentViewUrl()
   async getViewUrl(
     @Param('id', ParseIntPipe) id: number,
@@ -141,6 +145,7 @@ export class DocumentController {
   }
 
   @Get(':id/content')
+  @Roles(Role.USER, Role.ADMIN)
   @ApiGetDocumentContent()
   async getContent(
     @Param('id', ParseIntPipe) id: number,

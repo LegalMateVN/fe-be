@@ -4,12 +4,14 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   AlertCircle,
+  BrainCircuit,
   Camera,
   Check,
   ChevronDown,
   Copy,
   Edit,
   FileOutput,
+  Gauge,
   Image as ImageIcon,
   Loader2,
   LogOut,
@@ -29,6 +31,7 @@ import {
   Trash2,
   User,
   X,
+  Zap,
 } from "lucide-react";
 
 import ReactMarkdown from "react-markdown";
@@ -51,6 +54,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -62,10 +67,26 @@ import { translate } from "@/lib/i18n/translations";
 import { stripDiacritics } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatStore } from "@/store/chat-store";
-import type { ChatHistoryItem, Citation } from "@/types/chat";
+import { useThinkingLevelStore } from "@/store/thinking-level-store";
+import type { ChatHistoryItem, Citation, ThinkingLevelOption } from "@/types/chat";
 import { usePathname, useRouter } from "next/navigation";
 
 const SEARCH_DEBOUNCE_MS = 500;
+
+// Số lượng/tên các mức là admin CRUD được (không còn cố định low/medium/
+// high) — không thể gán icon theo key cụ thể như trước. Thay vào đó xếp các
+// mức theo thinkingBudget (thấp -> cao) rồi trải đều icon: mức thấp nhất
+// luôn Zap, cao nhất luôn BrainCircuit, các mức giữa dùng Gauge — vẫn đúng
+// trực giác "nhanh -> sâu" dù admin thêm bao nhiêu mức.
+function iconForThinkingLevel(
+  option: ThinkingLevelOption,
+  sortedByBudget: ThinkingLevelOption[],
+): typeof Zap {
+  const index = sortedByBudget.findIndex((o) => o.id === option.id);
+  if (index <= 0) return Zap;
+  if (index === sortedByBudget.length - 1) return BrainCircuit;
+  return Gauge;
+}
 
 // Chữ "Nguồn"/"Source" đứng trước citation phải theo ngôn ngữ CÂU TRẢ LỜI
 // (msg.language, do AI service phát hiện) chứ không phải ngôn ngữ giao diện
@@ -316,12 +337,26 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const reorderSession = useChatStore((state) => state.reorderSession);
   const sendMessage = useChatStore((state) => state.sendMessage);
   const stopGenerating = useChatStore((state) => state.stopGenerating);
+  const thinkingLevelOptions = useThinkingLevelStore((state) => state.options);
+  const selectedThinkingLevelId = useThinkingLevelStore(
+    (state) => state.selectedId,
+  );
+  const setSelectedThinkingLevelId = useThinkingLevelStore(
+    (state) => state.setSelectedId,
+  );
+  const fetchThinkingLevelOptions = useThinkingLevelStore(
+    (state) => state.fetchOptions,
+  );
 
   const router = useRouter();
   const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
+
+  useEffect(() => {
+    fetchThinkingLevelOptions();
+  }, [fetchThinkingLevelOptions]);
 
   const [inputValue, setInputValue] = useState<string>("");
   const [copiedMessageId, setCopiedMessageId] = useState<string | number | null>(
@@ -661,6 +696,67 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         >
           <Camera className="w-5 h-5" />
         </Button>
+
+        {thinkingLevelOptions.length > 0 && (() => {
+          const sortedByBudget = [...thinkingLevelOptions].sort(
+            (a, b) => a.thinkingBudget - b.thinkingBudget,
+          );
+          const selected =
+            thinkingLevelOptions.find(
+              (o) => o.id === selectedThinkingLevelId,
+            ) ?? thinkingLevelOptions[0];
+          const SelectedIcon = iconForThinkingLevel(selected, sortedByBudget);
+          const labelFor = (option: ThinkingLevelOption) =>
+            locale === "en" ? option.labelEn : option.labelVi;
+
+          return (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    title={t("chat.thinkingLevelLabel")}
+                    className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent gap-1 h-10 px-2.5"
+                  >
+                    <SelectedIcon className="w-4 h-4" />
+                    <span className="hidden sm:inline text-xs font-medium">
+                      {labelFor(selected)}
+                    </span>
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="start" className="w-64">
+                <DropdownMenuRadioGroup
+                  value={String(selected.id)}
+                  onValueChange={(value) =>
+                    setSelectedThinkingLevelId(Number(value))
+                  }
+                >
+                  {thinkingLevelOptions
+                    .slice()
+                    .sort((a, b) => a.sortOrder - b.sortOrder)
+                    .map((option) => {
+                      const Icon = iconForThinkingLevel(
+                        option,
+                        sortedByBudget,
+                      );
+                      return (
+                        <DropdownMenuRadioItem
+                          key={option.id}
+                          value={String(option.id)}
+                        >
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <span>{labelFor(option)}</span>
+                        </DropdownMenuRadioItem>
+                      );
+                    })}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          );
+        })()}
       </div>
 
       <Textarea

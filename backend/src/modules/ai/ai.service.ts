@@ -43,7 +43,8 @@ export interface AskChatTurn {
 // FastAPI không qua transform, giữ nguyên JSON gốc.
 export interface TokenUsage {
   prompt_tokens: number;
-  completion_tokens: number;
+  answer_tokens: number;
+  thinking_tokens: number;
   total_tokens: number;
   embedding_characters: number;
 }
@@ -130,13 +131,20 @@ export class AiService {
     return response.data;
   }
 
-  async ask(question: string, history: AskChatTurn[]): Promise<AskResult> {
+  async ask(
+    question: string,
+    history: AskChatTurn[],
+    thinkingBudget: number,
+    maxOutputTokens: number,
+  ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
       this.httpService.post<AskResult>(`${baseUrl}/ask`, {
         question,
         history,
+        thinking_budget: thinkingBudget,
+        max_output_tokens: maxOutputTokens,
       }),
     );
 
@@ -164,13 +172,20 @@ export class AiService {
   async askStream(
     question: string,
     history: AskChatTurn[],
+    thinkingBudget: number,
+    maxOutputTokens: number,
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
       this.httpService.post(
         `${baseUrl}/ask/stream`,
-        { question, history },
+        {
+          question,
+          history,
+          thinking_budget: thinkingBudget,
+          max_output_tokens: maxOutputTokens,
+        },
         { responseType: 'stream' },
       ),
     );

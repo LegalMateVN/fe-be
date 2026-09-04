@@ -28,7 +28,12 @@ export class ChatSession {
   totalPromptTokens: number;
 
   @Column({ type: 'int', default: 0 })
-  totalCompletionTokens: number;
+  totalAnswerTokens: number;
+
+  // Token model dùng để "suy nghĩ" nội bộ (Gemini thinking_config) — tách
+  // riêng khỏi totalAnswerTokens, xem TokenUsage (chat-message.schema.ts).
+  @Column({ type: 'int', default: 0 })
+  totalThinkingTokens: number;
 
   @Column({ type: 'int', default: 0 })
   totalTokens: number;

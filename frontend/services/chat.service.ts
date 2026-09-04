@@ -37,10 +37,11 @@ export async function getMessages(
 export async function sendMessage(
   sessionId: number,
   content: string,
+  thinkingLevelId: number | null,
 ): Promise<ChatMessageDto> {
   const response = await apiClient.post<ApiEnvelope<ChatMessageDto>>(
     `/chats/sessions/${sessionId}/messages`,
-    { role: "user", content },
+    { role: "user", content, thinkingLevelId: thinkingLevelId ?? undefined },
   );
   return response.data.data;
 }
@@ -64,6 +65,7 @@ export interface SendMessageStreamHandlers {
 export async function sendMessageStream(
   sessionId: number,
   content: string,
+  thinkingLevelId: number | null,
   handlers: SendMessageStreamHandlers,
   signal?: AbortSignal,
 ): Promise<void> {
@@ -78,7 +80,11 @@ export async function sendMessageStream(
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: JSON.stringify({ role: "user", content }),
+      body: JSON.stringify({
+        role: "user",
+        content,
+        thinkingLevelId: thinkingLevelId ?? undefined,
+      }),
       signal,
     },
   );

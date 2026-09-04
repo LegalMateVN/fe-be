@@ -53,10 +53,23 @@ function TaskCard({
     task.totalChunks !== null &&
     task.processedChunks >= task.totalChunks;
 
+  // totalChunks chỉ xuất hiện sau khi parse xong (xem
+  // _store_parsed_document trong ingestion_service.py) — còn null nghĩa là
+  // vẫn đang ở pha parse/OCR. PDF scan nhiều trang có thể mất vài phút ở
+  // đây mà trước đây không có gì hiện cho biết đang chạy tới đâu.
+  const isOcrPhase =
+    task.phase === "processing" &&
+    task.totalChunks === null &&
+    task.totalPages !== null;
+
   const percent =
     task.totalChunks && !isFinalizing
       ? Math.min(100, Math.round((task.processedChunks / task.totalChunks) * 100))
       : null;
+
+  const ocrPercent = task.totalPages
+    ? Math.min(100, Math.round((task.processedPages / task.totalPages) * 100))
+    : null;
 
   // Hủy chỉ là "xin hủy" — AI service đang chunking/embedding phía nó mới
   // là nơi thật sự dừng, nên bấm xong task card vẫn hiện "Đang xử lý" tới
@@ -95,7 +108,9 @@ function TaskCard({
             {task.phase === "processing" &&
               (isFinalizing
                 ? t("adminDocuments.finalizingLabel")
-                : t("adminDocuments.processingLabel"))}
+                : isOcrPhase
+                  ? t("adminDocuments.ocrProgressLabel")
+                  : t("adminDocuments.processingLabel"))}
             {task.phase === "completed" &&
               t("adminDocuments.uploadCompleteLabel")}
             {task.phase === "failed" &&
@@ -143,7 +158,29 @@ function TaskCard({
       </div>
 
       {task.phase === "processing" &&
-        (percent !== null ? (
+        (isOcrPhase && ocrPercent !== null ? (
+          <div className="mt-3 space-y-1">
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span>
+                {task.processedPages}/{task.totalPages}{" "}
+                {t("adminDocuments.pagesProcessedSuffix")}
+              </span>
+              <span className="tabular-nums">{ocrPercent}%</span>
+            </div>
+            <div
+              className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={task.totalPages ?? 0}
+              aria-valuenow={task.processedPages}
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+                style={{ width: `${ocrPercent}%` }}
+              />
+            </div>
+          </div>
+        ) : percent !== null ? (
           <div className="mt-3 space-y-1">
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span>

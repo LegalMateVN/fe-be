@@ -1,7 +1,12 @@
 import { create } from "zustand";
 import * as chatService from "@/services/chat.service";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
-import type { ChatHistoryItem, ChatMessageDto, Message } from "@/types/chat";
+import type {
+  ChatHistoryItem,
+  ChatMessageDto,
+  Citation,
+  Message,
+} from "@/types/chat";
 import { translate } from "@/lib/i18n/translations";
 import { useLocaleStore } from "@/store/locale-store";
 
@@ -49,6 +54,8 @@ const toMessage = (dto: ChatMessageDto, index: number): Message => ({
   role: dto.role,
   content: dto.content,
   timestamp: dto.createdAt ? new Date(dto.createdAt).toLocaleTimeString() : now(),
+  citations: dto.citations ?? undefined,
+  language: dto.language ?? undefined,
 });
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -343,6 +350,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
       let titleStarted = false;
 
       await chatService.sendMessageStream(sessionId, trimmed, {
+        onCitations: (citations: Citation[]) => {
+          set((state) => ({
+            messages: state.messages.map((m) =>
+              m.id === botMessageId
+                ? { ...m, citations: citations.length ? citations : undefined }
+                : m,
+            ),
+          }));
+        },
         onChunk: (chunk) => {
           set((state) => ({
             messages: state.messages.map((m) =>
@@ -350,10 +366,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
             ),
           }));
         },
-        onMessageSaved: (messageId, status) => {
+        onMessageSaved: (messageId, status, language) => {
           set((state) => ({
             messages: state.messages.map((m) =>
-              m.id === botMessageId ? { ...m, id: messageId, status } : m,
+              m.id === botMessageId
+                ? { ...m, id: messageId, status, language: language ?? undefined }
+                : m,
             ),
           }));
         },

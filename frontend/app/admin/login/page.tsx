@@ -31,7 +31,7 @@ export default function AdminLoginPage() {
 
   useEffect(() => {
     if (hasHydrated && user?.role === "admin") {
-      router.push("/admin/users");
+      router.push("/admin/dashboard");
     }
   }, [hasHydrated, user, router]);
 
@@ -69,7 +69,7 @@ export default function AdminLoginPage() {
       }
 
       login(access_token, loggedInUser);
-      router.push("/admin/users");
+      router.push("/admin/dashboard");
     } catch (err: unknown) {
       const serverErrorMessage = getApiErrorMessage(err);
       setError(serverErrorMessage || t("common.connectionError"));

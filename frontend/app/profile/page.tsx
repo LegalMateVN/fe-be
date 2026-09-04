@@ -103,7 +103,7 @@ export default function ProfilePage() {
   const userName = user?.name || t("common.user");
   const userId = user?.id;
   const avatarChar = userName.charAt(0).toUpperCase();
-  const backHref = user?.role === "admin" ? "/admin/users" : "/";
+  const backHref = user?.role === "admin" ? "/admin/dashboard" : "/";
 
   useEffect(() => {
     if (!hasHydrated) {

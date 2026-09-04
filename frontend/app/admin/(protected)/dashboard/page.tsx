@@ -2,8 +2,12 @@
 
 import {
   AlertCircle,
+  BarChart3,
+  Clock,
+  Coins,
   FileText,
   HelpCircle,
+  LineChart as LineChartIcon,
   Loader2,
   MessagesSquare,
   Minus,
@@ -12,7 +16,35 @@ import {
   Users,
 } from "lucide-react";
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import type { PieLabelRenderProps, TooltipContentProps } from "recharts";
 
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
@@ -21,42 +53,64 @@ import type { Locale } from "@/store/locale-store";
 import type {
   DashboardStats,
   DocumentStatusCount,
+  DocumentTypeCount,
   MonthlyQuestionCount,
+  MonthlyResponseTime,
+  MonthlyTokenUsage,
+  SettledDocumentStatus,
+  TopActiveUser,
 } from "@/types/dashboard";
-import type { DocumentIngestionStatus } from "@/types/document";
 import type { TranslationKey } from "@/lib/i18n/translations";
 
 const CHART_HEIGHT_PX = 260;
-// Chừa khoảng trống phía trên cột cao nhất cho số đếm — số này được định vị
-// tuyệt đối (không nằm trong flow) nên không thể tự "xin thêm chỗ" từ flex
-// layout: nếu cột cao nhất cao đúng bằng cả khung, số đếm của riêng nó sẽ bị
-// đẩy tràn xuống dưới nhãn trục, còn các cột thấp hơn thì không — khiến các
-// nhãn trục trông như bị lệch hàng so với nhau.
-const BAR_NUMBER_RESERVE_PX = 32;
 
-const STATUS_LABEL_KEY: Record<DocumentIngestionStatus, TranslationKey> = {
-  pending: "adminDocuments.statusPending",
-  processing: "adminDocuments.statusProcessing",
+const STATUS_LABEL_KEY: Record<SettledDocumentStatus, TranslationKey> = {
   completed: "adminDocuments.statusCompleted",
   failed: "adminDocuments.statusFailed",
   cancelled: "adminDocuments.statusCancelled",
 };
 
-// Cùng ngôn ngữ màu với badge trạng thái ở trang quản lý tài liệu
-// (adminDocuments/page.tsx STATUS_CLASS) nhưng đậm hơn để đọc được khi tô
-// đầy cả cột thay vì chỉ viền/nền nhạt của badge.
-const STATUS_BAR_CLASS: Record<DocumentIngestionStatus, string> = {
-  pending: "bg-muted-foreground/40",
-  processing: "bg-amber-400 dark:bg-amber-500",
-  completed: "bg-emerald-500",
-  failed: "bg-destructive",
-  cancelled: "bg-slate-400 dark:bg-slate-500",
+// Cùng ngôn ngữ màu với STATUS_CLASS/FILE_TYPE_CLASS ở trang quản lý tài liệu
+// (adminDocuments/page.tsx) để nhất quán xuyên suốt phần admin — chỉ khác là
+// SVG fill cần string màu thật, không dùng được class Tailwind trực tiếp.
+const STATUS_PIE_COLORS: Record<SettledDocumentStatus, string> = {
+  completed: "#10b981",
+  failed: "var(--destructive)",
+  cancelled: "#94a3b8",
+};
+
+const FILE_TYPE_PIE_COLORS: Record<DocumentTypeCount["fileType"], string> = {
+  PDF: "#ef4444",
+  DOCX: "#3b82f6",
+  TXT: "#94a3b8",
+};
+
+const CHART_COLORS = {
+  questions: "#3b82f6",
+  promptTokens: "#60a5fa",
+  completionTokens: "#8b5cf6",
+  responseTime: "#f59e0b",
+  grid: "var(--border)",
+  axis: "var(--muted-foreground)",
 };
 
 function formatNumber(value: number, locale: Locale): string {
   return new Intl.NumberFormat(locale === "en" ? "en-US" : "vi-VN").format(
     value,
   );
+}
+
+function formatCompactNumber(value: number, locale: Locale): string {
+  return new Intl.NumberFormat(locale === "en" ? "en-US" : "vi-VN", {
+    notation: "compact",
+  }).format(value);
+}
+
+function formatDuration(ms: number, locale: Locale): string {
+  if (ms < 1000) return `${formatNumber(Math.round(ms), locale)} ms`;
+  return `${new Intl.NumberFormat(locale === "en" ? "en-US" : "vi-VN", {
+    maximumFractionDigits: 1,
+  }).format(ms / 1000)} s`;
 }
 
 function formatMonthLabel(monthKey: string, locale: Locale): string {
@@ -67,12 +121,111 @@ function formatMonthLabel(monthKey: string, locale: Locale): string {
   }).format(date);
 }
 
+const RADIAN = Math.PI / 180;
+
+// Đặt % ngay giữa bề dày vòng donut (thay vì nổi ra ngoài) — vừa tránh bị
+// cắt ở mép container, vừa cho phép nới outerRadius lớn hơn hẳn để vòng
+// tròn không bị nhỏ/lọt thỏm giữa khoảng trắng thừa.
+function renderInsideLabel(props: PieLabelRenderProps): ReactNode {
+  const { cx, cy, midAngle, innerRadius, outerRadius, percent } = props;
+  if (!percent || percent < 0.05 || midAngle === undefined) return null;
+
+  const radius = Number(innerRadius) + (Number(outerRadius) - Number(innerRadius)) / 2;
+  const x = Number(cx) + radius * Math.cos(-midAngle * RADIAN);
+  const y = Number(cy) + radius * Math.sin(-midAngle * RADIAN);
+
+  return (
+    <text
+      x={x}
+      y={y}
+      textAnchor="middle"
+      dominantBaseline="central"
+      fontSize={12}
+      fontWeight={600}
+      fill="white"
+    >
+      {`${Math.round(percent * 100)}%`}
+    </text>
+  );
+}
+
+function DonutCenterLabel({ value, label }: { value: string; label: string }) {
+  return (
+    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+      <span className="text-xl font-bold text-foreground">{value}</span>
+      <span className="text-xs text-muted-foreground">{label}</span>
+    </div>
+  );
+}
+
+function PieLegendRow({ items }: { items: { name: string; color: string }[] }) {
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5">
+      {items.map((item) => (
+        <span
+          key={item.name}
+          className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"
+        >
+          <span
+            className="size-2.5 shrink-0 rounded-full"
+            style={{ backgroundColor: item.color }}
+          />
+          {item.name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// Tooltip mặc định của recharts set màu nền inline (trắng) — sai hẳn ở dark
+// mode, nên tự vẽ lại bằng token bg-popover/border sẵn có của app.
+function ChartTooltipContent({
+  active,
+  payload,
+  label,
+  valueFormatter,
+}: TooltipContentProps & {
+  valueFormatter?: (value: number) => string;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+
+  return (
+    <div className="rounded-lg border bg-popover px-3 py-2 text-xs shadow-md">
+      {label !== undefined && (
+        <p className="mb-1 font-medium text-popover-foreground">{label}</p>
+      )}
+      <div className="space-y-1">
+        {payload.map((entry, index) => (
+          <div key={index} className="flex items-center gap-1.5">
+            <span
+              className="size-2 shrink-0 rounded-full"
+              style={{ backgroundColor: entry.color }}
+            />
+            <span className="text-muted-foreground">{entry.name}:</span>
+            <span className="font-medium tabular-nums text-popover-foreground">
+              {valueFormatter && typeof entry.value === "number"
+                ? valueFormatter(entry.value)
+                : entry.value}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function legendLabel(value: string) {
+  return <span className="text-xs text-muted-foreground">{value}</span>;
+}
+
 function GrowthBadge({
   percent,
   locale,
+  invert = false,
 }: {
   percent: number | null;
   locale: Locale;
+  invert?: boolean;
 }) {
   const { t } = useTranslation();
 
@@ -93,12 +246,15 @@ function GrowthBadge({
   }
 
   const isPositive = percent > 0;
+  // Với các chỉ số kiểu "thời gian phản hồi", giảm mới là tốt — invert=true
+  // đảo màu (xanh/đỏ) nhưng vẫn giữ mũi tên đúng chiều biến động thật.
+  const isGood = invert ? !isPositive : isPositive;
 
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium",
-        isPositive
+        isGood
           ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-300"
           : "bg-destructive/10 text-destructive",
       )}
@@ -120,14 +276,19 @@ function StatCard({
   value,
   growthPercent,
   locale,
+  invert,
+  formatValue,
 }: {
   icon: React.ReactNode;
   label: string;
-  value: number;
+  value: number | null;
   growthPercent: number | null;
   locale: Locale;
+  invert?: boolean;
+  formatValue?: (value: number, locale: Locale) => string;
 }) {
   const { t } = useTranslation();
+  const format = formatValue ?? formatNumber;
 
   return (
     <div className="rounded-xl border bg-card p-5">
@@ -136,12 +297,45 @@ function StatCard({
         {label}
       </div>
       <div className="mt-3 text-2xl font-bold">
-        {formatNumber(value, locale)}
+        {value === null ? "—" : format(value, locale)}
       </div>
       <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <GrowthBadge percent={growthPercent} locale={locale} />
+        <GrowthBadge percent={growthPercent} locale={locale} invert={invert} />
         {t("adminDashboard.growthVsLastMonth")}
       </div>
+    </div>
+  );
+}
+
+function ChartCard({
+  title,
+  subtitle,
+  action,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="rounded-xl border bg-card p-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-semibold">{title}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+        </div>
+        {action}
+      </div>
+      <div className="mt-6">{children}</div>
+    </div>
+  );
+}
+
+function EmptyChartState({ label }: { label: string }) {
+  return (
+    <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+      {label}
     </div>
   );
 }
@@ -149,53 +343,76 @@ function StatCard({
 function MonthlyQuestionsChart({
   data,
   locale,
+  view,
 }: {
   data: MonthlyQuestionCount[];
   locale: Locale;
+  view: "bar" | "line";
 }) {
   const { t } = useTranslation();
-  const max = Math.max(1, ...data.map((d) => d.count));
   const hasData = data.some((d) => d.count > 0);
+  const chartData = data.map((d) => ({
+    label: formatMonthLabel(d.month, locale),
+    count: d.count,
+  }));
 
-  const barMaxHeight = CHART_HEIGHT_PX - BAR_NUMBER_RESERVE_PX;
+  if (!hasData) {
+    return (
+      <div style={{ height: CHART_HEIGHT_PX }}>
+        <EmptyChartState label={t("adminDashboard.noData")} />
+      </div>
+    );
+  }
 
   return (
-    <div className="relative flex items-end gap-3" style={{ height: CHART_HEIGHT_PX }}>
-      {data.map((d) => {
-        const barHeight = hasData
-          ? Math.max((d.count / max) * barMaxHeight, d.count > 0 ? 4 : 0)
-          : 0;
-
-        return (
-          <div
-            key={d.month}
-            className="flex h-full min-w-0 flex-1 flex-col items-center gap-2"
-          >
-            <div className="relative flex w-full flex-1 items-end justify-center">
-              <div
-                className="w-full max-w-10 rounded-t-md bg-blue-500 transition-[height] duration-300"
-                style={{ height: barHeight }}
-              />
-              {d.count > 0 && (
-                <span
-                  className="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-medium tabular-nums"
-                  style={{ bottom: barHeight + 4 }}
-                >
-                  {formatNumber(d.count, locale)}
-                </span>
+    <div style={{ height: CHART_HEIGHT_PX }}>
+      <ResponsiveContainer width="100%" height="100%">
+        {view === "bar" ? (
+          <BarChart data={chartData} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+            <XAxis dataKey="label" stroke={CHART_COLORS.axis} fontSize={12} tickLine={false} axisLine={false} />
+            <YAxis stroke={CHART_COLORS.axis} fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
+            <Tooltip
+              cursor={{ fill: "var(--muted)" }}
+              content={(tooltipProps) => (
+                <ChartTooltipContent {...tooltipProps} valueFormatter={(v) => formatNumber(v, locale)} />
               )}
-            </div>
-            <span className="text-center text-xs text-muted-foreground">
-              {formatMonthLabel(d.month, locale)}
-            </span>
-          </div>
-        );
-      })}
-      {!hasData && (
-        <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
-          {t("adminDashboard.noData")}
-        </div>
-      )}
+            />
+            <Bar
+              dataKey="count"
+              name={t("adminDashboard.statQuestionsThisMonth")}
+              fill={CHART_COLORS.questions}
+              radius={[6, 6, 0, 0]}
+              maxBarSize={40}
+            />
+          </BarChart>
+        ) : (
+          <LineChart data={chartData} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+            <XAxis
+              dataKey="label"
+              stroke={CHART_COLORS.axis}
+              fontSize={12}
+              tickLine={false}
+              axisLine={false}
+              padding={{ left: 24, right: 24 }}
+            />
+            <YAxis stroke={CHART_COLORS.axis} fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
+            <Tooltip content={(tooltipProps) => (
+                <ChartTooltipContent {...tooltipProps} valueFormatter={(v) => formatNumber(v, locale)} />
+              )} />
+            <Line
+              type="monotone"
+              dataKey="count"
+              name={t("adminDashboard.statQuestionsThisMonth")}
+              stroke={CHART_COLORS.questions}
+              strokeWidth={2.5}
+              dot={{ r: 4, fill: CHART_COLORS.questions }}
+              activeDot={{ r: 6 }}
+            />
+          </LineChart>
+        )}
+      </ResponsiveContainer>
     </div>
   );
 }
@@ -208,51 +425,377 @@ function DocumentStatusChart({
   locale: Locale;
 }) {
   const { t } = useTranslation();
-  const max = Math.max(1, ...data.map((d) => d.count));
   const hasData = data.some((d) => d.count > 0);
+  const chartData = data.map((d) => ({
+    status: d.status,
+    name: t(STATUS_LABEL_KEY[d.status]),
+    value: d.count,
+  }));
 
-  const barMaxHeight = CHART_HEIGHT_PX - BAR_NUMBER_RESERVE_PX;
+  if (!hasData) {
+    return (
+      <div style={{ height: CHART_HEIGHT_PX }}>
+        <EmptyChartState label={t("adminDashboard.noData")} />
+      </div>
+    );
+  }
+
+  const total = chartData.reduce((sum, d) => sum + d.value, 0);
 
   return (
-    <div className="relative flex items-end gap-3" style={{ height: CHART_HEIGHT_PX }}>
-      {data.map((d) => {
-        const barHeight = hasData
-          ? Math.max((d.count / max) * barMaxHeight, d.count > 0 ? 4 : 0)
-          : 0;
+    <div>
+      {/* Legend tự vẽ bằng HTML thay vì <Legend> của recharts — để nó không
+          ăn bớt chiều cao của chính khung chart (khiến vòng donut bị co lại
+          nhỏ hẳn), đồng thời giữ tâm vòng tròn đúng chính giữa div để nhãn
+          tổng ở giữa (DonutCenterLabel, canh bằng CSS) không bị lệch. */}
+      <div className="relative" style={{ height: CHART_HEIGHT_PX }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+            <Pie
+              data={chartData}
+              dataKey="value"
+              nameKey="name"
+              innerRadius="60%"
+              outerRadius="90%"
+              paddingAngle={2}
+              label={renderInsideLabel}
+              labelLine={false}
+            >
+              {chartData.map((entry) => (
+                <Cell
+                  key={entry.status}
+                  fill={STATUS_PIE_COLORS[entry.status]}
+                  stroke="var(--card)"
+                  strokeWidth={2}
+                />
+              ))}
+            </Pie>
+            <Tooltip content={(tooltipProps) => (
+                <ChartTooltipContent {...tooltipProps} valueFormatter={(v) => formatNumber(v, locale)} />
+              )} />
+          </PieChart>
+        </ResponsiveContainer>
+        <DonutCenterLabel
+          value={formatNumber(total, locale)}
+          label={t("adminDashboard.statDocuments")}
+        />
+      </div>
+      <PieLegendRow
+        items={chartData.map((d) => ({ name: d.name, color: STATUS_PIE_COLORS[d.status] }))}
+      />
+    </div>
+  );
+}
 
-        return (
-          <div
-            key={d.status}
-            className="flex h-full min-w-0 flex-1 flex-col items-center gap-2"
-          >
-            <div className="relative flex w-full flex-1 items-end justify-center">
-              <div
-                className={cn(
-                  "w-full max-w-10 rounded-t-md transition-[height] duration-300",
-                  STATUS_BAR_CLASS[d.status],
-                )}
-                style={{ height: barHeight }}
-              />
-              {d.count > 0 && (
-                <span
-                  className="pointer-events-none absolute left-1/2 -translate-x-1/2 whitespace-nowrap text-xs font-medium tabular-nums"
-                  style={{ bottom: barHeight + 4 }}
-                >
-                  {formatNumber(d.count, locale)}
-                </span>
-              )}
-            </div>
-            <span className="text-center text-xs text-muted-foreground">
-              {t(STATUS_LABEL_KEY[d.status])}
-            </span>
-          </div>
-        );
-      })}
-      {!hasData && (
-        <div className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
-          {t("adminDashboard.noData")}
-        </div>
-      )}
+function DocumentsByTypeChart({
+  data,
+  locale,
+}: {
+  data: DocumentTypeCount[];
+  locale: Locale;
+}) {
+  const { t } = useTranslation();
+  const hasData = data.some((d) => d.count > 0);
+  const chartData = data.map((d) => ({
+    fileType: d.fileType,
+    name: d.fileType,
+    value: d.count,
+  }));
+
+  if (!hasData) {
+    return (
+      <div style={{ height: CHART_HEIGHT_PX }}>
+        <EmptyChartState label={t("adminDashboard.noData")} />
+      </div>
+    );
+  }
+
+  const total = chartData.reduce((sum, d) => sum + d.value, 0);
+
+  return (
+    <div>
+      <div className="relative" style={{ height: CHART_HEIGHT_PX }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+            <Pie
+              data={chartData}
+              dataKey="value"
+              nameKey="name"
+              innerRadius="60%"
+              outerRadius="90%"
+              paddingAngle={2}
+              label={renderInsideLabel}
+              labelLine={false}
+            >
+              {chartData.map((entry) => (
+                <Cell
+                  key={entry.fileType}
+                  fill={FILE_TYPE_PIE_COLORS[entry.fileType]}
+                  stroke="var(--card)"
+                  strokeWidth={2}
+                />
+              ))}
+            </Pie>
+            <Tooltip content={(tooltipProps) => (
+                <ChartTooltipContent {...tooltipProps} valueFormatter={(v) => formatNumber(v, locale)} />
+              )} />
+          </PieChart>
+        </ResponsiveContainer>
+        <DonutCenterLabel
+          value={formatNumber(total, locale)}
+          label={t("adminDashboard.statDocuments")}
+        />
+      </div>
+      <PieLegendRow
+        items={chartData.map((d) => ({ name: d.name, color: FILE_TYPE_PIE_COLORS[d.fileType] }))}
+      />
+    </div>
+  );
+}
+
+function TokenUsageChart({
+  data,
+  locale,
+}: {
+  data: MonthlyTokenUsage[];
+  locale: Locale;
+}) {
+  const { t } = useTranslation();
+  const hasData = data.some((d) => d.promptTokens > 0 || d.completionTokens > 0);
+  const chartData = data.map((d) => ({
+    label: formatMonthLabel(d.month, locale),
+    promptTokens: d.promptTokens,
+    completionTokens: d.completionTokens,
+  }));
+
+  if (!hasData) {
+    return (
+      <div style={{ height: CHART_HEIGHT_PX }}>
+        <EmptyChartState label={t("adminDashboard.noData")} />
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ height: CHART_HEIGHT_PX }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={chartData} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id="promptTokensGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor={CHART_COLORS.promptTokens} stopOpacity={0.4} />
+              <stop offset="95%" stopColor={CHART_COLORS.promptTokens} stopOpacity={0.05} />
+            </linearGradient>
+            <linearGradient id="completionTokensGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor={CHART_COLORS.completionTokens} stopOpacity={0.4} />
+              <stop offset="95%" stopColor={CHART_COLORS.completionTokens} stopOpacity={0.05} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+          <XAxis dataKey="label" stroke={CHART_COLORS.axis} fontSize={12} tickLine={false} axisLine={false} />
+          <YAxis
+            stroke={CHART_COLORS.axis}
+            fontSize={12}
+            tickLine={false}
+            axisLine={false}
+            width={40}
+            tickFormatter={(value: number) => formatCompactNumber(value, locale)}
+          />
+          <Tooltip content={(tooltipProps) => (
+                <ChartTooltipContent {...tooltipProps} valueFormatter={(v) => formatNumber(v, locale)} />
+              )} />
+          <Legend formatter={legendLabel} />
+          <Area
+            type="monotone"
+            dataKey="promptTokens"
+            name={t("adminDashboard.tokenUsagePrompt")}
+            stackId="1"
+            stroke={CHART_COLORS.promptTokens}
+            fill="url(#promptTokensGradient)"
+          />
+          <Area
+            type="monotone"
+            dataKey="completionTokens"
+            name={t("adminDashboard.tokenUsageCompletion")}
+            stackId="1"
+            stroke={CHART_COLORS.completionTokens}
+            fill="url(#completionTokensGradient)"
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function ResponseTimeChart({
+  data,
+  locale,
+}: {
+  data: MonthlyResponseTime[];
+  locale: Locale;
+}) {
+  const { t } = useTranslation();
+  const hasData = data.some((d) => d.avgMs !== null);
+  const chartData = data.map((d) => ({
+    label: formatMonthLabel(d.month, locale),
+    avgMs: d.avgMs,
+  }));
+
+  if (!hasData) {
+    return (
+      <div style={{ height: CHART_HEIGHT_PX }}>
+        <EmptyChartState label={t("adminDashboard.noData")} />
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ height: CHART_HEIGHT_PX }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={chartData} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+          <XAxis
+            dataKey="label"
+            stroke={CHART_COLORS.axis}
+            fontSize={12}
+            tickLine={false}
+            axisLine={false}
+            padding={{ left: 24, right: 24 }}
+          />
+          <YAxis
+            stroke={CHART_COLORS.axis}
+            fontSize={12}
+            tickLine={false}
+            axisLine={false}
+            width={48}
+            tickFormatter={(value: number) => formatDuration(value, locale)}
+          />
+          <Tooltip content={(tooltipProps) => (
+            <ChartTooltipContent {...tooltipProps} valueFormatter={(v) => formatDuration(v, locale)} />
+          )} />
+          <Line
+            type="monotone"
+            dataKey="avgMs"
+            name={t("adminDashboard.statAvgResponseTime")}
+            stroke={CHART_COLORS.responseTime}
+            strokeWidth={2.5}
+            dot={{ r: 4, fill: CHART_COLORS.responseTime }}
+            activeDot={{ r: 6 }}
+            connectNulls
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function TopActiveUsersTable({
+  data,
+  locale,
+}: {
+  data: TopActiveUser[];
+  locale: Locale;
+}) {
+  const { t } = useTranslation();
+
+  if (data.length === 0) {
+    return (
+      <div className="flex h-24 items-center justify-center text-sm text-muted-foreground">
+        {t("adminDashboard.topUsersEmpty")}
+      </div>
+    );
+  }
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-10">{t("adminDashboard.topUsersRank")}</TableHead>
+          <TableHead>{t("adminDashboard.topUsersUser")}</TableHead>
+          <TableHead className="text-right">
+            {t("adminDashboard.topUsersQuestions")}
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {data.map((user, index) => (
+          <TableRow key={user.userId}>
+            <TableCell className="text-muted-foreground">{index + 1}</TableCell>
+            <TableCell className="whitespace-normal">
+              <div className="font-medium">{user.name}</div>
+              <div className="text-xs text-muted-foreground">{user.email}</div>
+            </TableCell>
+            <TableCell className="text-right font-medium tabular-nums">
+              {formatNumber(user.questionCount, locale)}
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
+function DocumentsInProgressBadge({
+  pending,
+  processing,
+}: {
+  pending: number;
+  processing: number;
+}) {
+  const { t, locale } = useTranslation();
+
+  // Không có gì đang chờ/xử lý — không hiện gì cả (thay vì 1 dòng text nhạt
+  // nhẽo) để ô action của card này trống giống hệt card "Loại tài liệu" bên
+  // cạnh, 2 header cùng chiều cao thì 2 vòng donut bên dưới mới ngang hàng.
+  if (pending === 0 && processing === 0) {
+    return null;
+  }
+
+  const parts = [
+    pending > 0 &&
+      `${formatNumber(pending, locale)} ${t("adminDocuments.statusPending").toLowerCase()}`,
+    processing > 0 &&
+      `${formatNumber(processing, locale)} ${t("adminDocuments.statusProcessing").toLowerCase()}`,
+  ].filter(Boolean);
+
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-700 dark:bg-amber-950/30 dark:text-amber-300">
+      <Loader2 className="size-3 animate-spin" />
+      {t("adminDashboard.documentsInProgressPrefix")} {parts.join(" · ")}
+    </span>
+  );
+}
+
+function ChartViewToggle({
+  view,
+  onChange,
+}: {
+  view: "bar" | "line";
+  onChange: (view: "bar" | "line") => void;
+}) {
+  const { t } = useTranslation();
+
+  return (
+    <div className="flex items-center gap-0.5 rounded-lg border p-0.5">
+      <Button
+        type="button"
+        variant={view === "bar" ? "secondary" : "ghost"}
+        size="icon-sm"
+        onClick={() => onChange("bar")}
+        title={t("adminDashboard.chartViewBar")}
+        aria-label={t("adminDashboard.chartViewBar")}
+      >
+        <BarChart3 className="size-4" />
+      </Button>
+      <Button
+        type="button"
+        variant={view === "line" ? "secondary" : "ghost"}
+        size="icon-sm"
+        onClick={() => onChange("line")}
+        title={t("adminDashboard.chartViewLine")}
+        aria-label={t("adminDashboard.chartViewLine")}
+      >
+        <LineChartIcon className="size-4" />
+      </Button>
     </div>
   );
 }
@@ -262,6 +805,7 @@ export default function AdminDashboardPage() {
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [questionsView, setQuestionsView] = useState<"bar" | "line">("bar");
 
   useEffect(() => {
     let cancelled = false;
@@ -313,7 +857,7 @@ export default function AdminDashboardPage() {
         </div>
       ) : (
         <>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard
               icon={<Users className="size-4" />}
               label={t("adminDashboard.statUsers")}
@@ -329,6 +873,13 @@ export default function AdminDashboardPage() {
               locale={locale}
             />
             <StatCard
+              icon={<MessagesSquare className="size-4" />}
+              label={t("adminDashboard.statChatSessions")}
+              value={stats.totals.chatSessions}
+              growthPercent={stats.totals.chatSessionsGrowthPercent}
+              locale={locale}
+            />
+            <StatCard
               icon={<HelpCircle className="size-4" />}
               label={t("adminDashboard.statQuestionsThisMonth")}
               value={stats.totals.questionsThisMonth}
@@ -336,44 +887,86 @@ export default function AdminDashboardPage() {
               locale={locale}
             />
             <StatCard
-              icon={<MessagesSquare className="size-4" />}
-              label={t("adminDashboard.statChatSessions")}
-              value={stats.totals.chatSessions}
-              growthPercent={stats.totals.chatSessionsGrowthPercent}
+              icon={<Coins className="size-4" />}
+              label={t("adminDashboard.statTokensThisMonth")}
+              value={stats.totals.tokensThisMonth}
+              growthPercent={stats.totals.tokensGrowthPercent}
               locale={locale}
+              formatValue={formatCompactNumber}
+            />
+            <StatCard
+              icon={<Clock className="size-4" />}
+              label={t("adminDashboard.statAvgResponseTime")}
+              value={stats.totals.avgResponseTimeMsThisMonth}
+              growthPercent={stats.totals.avgResponseTimeMsGrowthPercent}
+              locale={locale}
+              invert
+              formatValue={formatDuration}
             />
           </div>
 
           <div className="mt-6 space-y-4">
-            <div className="rounded-xl border bg-card p-6">
-              <h2 className="font-semibold">
-                {t("adminDashboard.monthlyQuestionsTitle")}
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t("adminDashboard.monthlyQuestionsSubtitle")}
-              </p>
-              <div className="mt-6">
-                <MonthlyQuestionsChart
-                  data={stats.monthlyQuestions}
-                  locale={locale}
-                />
-              </div>
-            </div>
+            <ChartCard
+              title={t("adminDashboard.monthlyQuestionsTitle")}
+              subtitle={t("adminDashboard.monthlyQuestionsSubtitle")}
+              action={
+                <ChartViewToggle view={questionsView} onChange={setQuestionsView} />
+              }
+            >
+              <MonthlyQuestionsChart
+                data={stats.monthlyQuestions}
+                locale={locale}
+                view={questionsView}
+              />
+            </ChartCard>
 
-            <div className="rounded-xl border bg-card p-6">
-              <h2 className="font-semibold">
-                {t("adminDashboard.documentStatusTitle")}
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {t("adminDashboard.documentStatusSubtitle")}
-              </p>
-              <div className="mt-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <ChartCard
+                title={t("adminDashboard.documentStatusTitle")}
+                subtitle={t("adminDashboard.documentStatusSubtitle")}
+                action={
+                  <DocumentsInProgressBadge
+                    pending={stats.documentsInProgress.pending}
+                    processing={stats.documentsInProgress.processing}
+                  />
+                }
+              >
                 <DocumentStatusChart
                   data={stats.documentStatusBreakdown}
                   locale={locale}
                 />
-              </div>
+              </ChartCard>
+
+              <ChartCard
+                title={t("adminDashboard.documentsByTypeTitle")}
+                subtitle={t("adminDashboard.documentsByTypeSubtitle")}
+              >
+                <DocumentsByTypeChart data={stats.documentsByType} locale={locale} />
+              </ChartCard>
             </div>
+
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+              <ChartCard
+                title={t("adminDashboard.tokenUsageTitle")}
+                subtitle={t("adminDashboard.tokenUsageSubtitle")}
+              >
+                <TokenUsageChart data={stats.monthlyTokenUsage} locale={locale} />
+              </ChartCard>
+
+              <ChartCard
+                title={t("adminDashboard.responseTimeTitle")}
+                subtitle={t("adminDashboard.responseTimeSubtitle")}
+              >
+                <ResponseTimeChart data={stats.monthlyResponseTime} locale={locale} />
+              </ChartCard>
+            </div>
+
+            <ChartCard
+              title={t("adminDashboard.topUsersTitle")}
+              subtitle={t("adminDashboard.topUsersSubtitle")}
+            >
+              <TopActiveUsersTable data={stats.topActiveUsers} locale={locale} />
+            </ChartCard>
           </div>
         </>
       )}

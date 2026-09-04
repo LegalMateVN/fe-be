@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CheckCircle2, Loader2, OctagonX, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, Square, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -105,7 +105,12 @@ function TaskCard({
           </p>
         </div>
 
-        {task.phase === "processing" && (
+        {task.phase === "processing" ? (
+          // Ẩn nút "Đóng" trong lúc đang xử lý: dismiss() chỉ dừng theo dõi ở
+          // client (poll loop tự thoát khi item bị xoá khỏi store) chứ không
+          // huỷ job phía server, nên nếu để cả 2 nút cạnh nhau người dùng dễ
+          // bấm nhầm "Đóng" tưởng là dừng — job vẫn chạy ngầm mà mất luôn
+          // theo dõi. Chỉ còn duy nhất nút Dừng, tách biệt hẳn khỏi hình chữ X.
           <Button
             type="button"
             variant="ghost"
@@ -119,22 +124,22 @@ function TaskCard({
             {isCancelling ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
-              <OctagonX className="size-4" />
+              <Square className="size-3.5 fill-current" />
             )}
           </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="shrink-0"
+            onClick={onDismiss}
+            title={t("adminDocuments.dismissAria")}
+            aria-label={t("adminDocuments.dismissAria")}
+          >
+            <X className="size-4" />
+          </Button>
         )}
-
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          className="shrink-0"
-          onClick={onDismiss}
-          title={t("adminDocuments.dismissAria")}
-          aria-label={t("adminDocuments.dismissAria")}
-        >
-          <X className="size-4" />
-        </Button>
       </div>
 
       {task.phase === "processing" &&

@@ -41,6 +41,14 @@ export class ChatMessage extends Document {
 
   @Prop({ type: Object, required: false, default: null })
   tokenUsage: TokenUsage | null;
+
+  // Thời gian (ms) từ lúc gọi AI service tới lúc nhận đủ câu trả lời — đo ở
+  // NestJS (bọc quanh lời gọi sang AI service) vì AI service hiện chỉ log
+  // latency ra file cục bộ (xem ai/src/services/node_metrics_service.py),
+  // không trả field này qua API. null cho các message tạo trước khi field
+  // này tồn tại, hoặc message lưu dở khi người dùng bấm Dừng.
+  @Prop({ type: Number, required: false, default: null })
+  responseTimeMs: number | null;
 }
 
 export const ChatMessageSchema = SchemaFactory.createForClass(ChatMessage);

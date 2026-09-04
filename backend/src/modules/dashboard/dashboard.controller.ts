@@ -26,7 +26,9 @@ export class DashboardController {
     summary: 'Get admin dashboard statistics',
     description:
       'Admin-only endpoint. Returns headline totals with month-over-month growth, ' +
-      'a monthly question-volume series, and a document status breakdown.',
+      'a monthly question-volume series, a settled document status breakdown, ' +
+      'live in-progress document counts, a document type breakdown, monthly ' +
+      'token usage and response time series, and the top active users this month.',
   })
   @ApiResponse({
     status: HttpStatus.OK,

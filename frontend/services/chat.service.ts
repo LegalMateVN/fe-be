@@ -3,6 +3,7 @@ import { useAuthStore } from "@/store/auth-store";
 import type {
   ChatMessageDto,
   ChatSessionDto,
+  Citation,
   GetMessagesPage,
 } from "@/types/chat";
 
@@ -46,9 +47,13 @@ export async function sendMessage(
 }
 
 export interface SendMessageStreamHandlers {
-  onCitations?: (citations: Record<string, any>[]) => void;
+  onCitations?: (citations: Citation[]) => void;
   onChunk?: (text: string) => void;
-  onMessageSaved?: (messageId: string, status: string) => void;
+  onMessageSaved?: (
+    messageId: string,
+    status: string,
+    language: string | null,
+  ) => void;
   onTitleChunk?: (text: string) => void;
   onTitleDone?: (title: string) => void;
   onError?: (message: string) => void;
@@ -119,28 +124,43 @@ export async function sendMessageStream(
   }
 }
 
+interface StreamEvent {
+  type: string;
+  citations?: Citation[];
+  text?: string;
+  messageId?: string;
+  status?: string;
+  title?: string;
+  message?: string;
+  language?: string | null;
+}
+
 function dispatchStreamEvent(
-  event: any,
+  event: StreamEvent,
   handlers: SendMessageStreamHandlers,
 ): void {
   switch (event.type) {
     case "citations":
-      handlers.onCitations?.(event.citations);
+      handlers.onCitations?.(event.citations ?? []);
       break;
     case "chunk":
-      handlers.onChunk?.(event.text);
+      handlers.onChunk?.(event.text ?? "");
       break;
     case "message_saved":
-      handlers.onMessageSaved?.(event.messageId, event.status);
+      handlers.onMessageSaved?.(
+        event.messageId ?? "",
+        event.status ?? "",
+        event.language ?? null,
+      );
       break;
     case "title_chunk":
-      handlers.onTitleChunk?.(event.text);
+      handlers.onTitleChunk?.(event.text ?? "");
       break;
     case "title_done":
-      handlers.onTitleDone?.(event.title);
+      handlers.onTitleDone?.(event.title ?? "");
       break;
     case "error":
-      handlers.onError?.(event.message);
+      handlers.onError?.(event.message ?? "");
       break;
   }
 }

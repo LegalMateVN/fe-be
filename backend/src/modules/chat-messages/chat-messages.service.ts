@@ -180,6 +180,7 @@ export class ChatMessagesService {
     // ích, (2) không ghi tiếp vào res đã đóng, (3) rẽ sang lưu câu trả lời
     // dở dang thay vì coi đây là lỗi hệ thống.
     let clientDisconnected = false;
+    const startedAt = Date.now();
 
     try {
       const upstream = await this.aiService.askStream(question, history);
@@ -236,6 +237,7 @@ export class ChatMessagesService {
         citations,
         language,
         tokenUsage,
+        responseTimeMs: Date.now() - startedAt,
       });
       const savedMessage = await assistantMessage.save();
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
@@ -387,6 +389,7 @@ export class ChatMessagesService {
     history: AskChatTurn[],
     isFirstMessage: boolean,
   ) {
+    const startedAt = Date.now();
     try {
       const aiResult = await this.aiService.ask(question, history);
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
@@ -398,6 +401,7 @@ export class ChatMessagesService {
         citations: aiResult.citations,
         language: aiResult.language,
         tokenUsage,
+        responseTimeMs: Date.now() - startedAt,
       });
 
       const savedMessage = await assistantMessage.save();

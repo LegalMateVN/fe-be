@@ -21,6 +21,7 @@ export const vi = {
   "common.paginationOfTotal": "trong tổng",
   "common.paginationPrevious": "Trang trước",
   "common.paginationNext": "Trang sau",
+  "common.back": "Quay lại",
 
   // header menu
   "header.options": "Tuỳ chọn",
@@ -47,6 +48,8 @@ export const vi = {
   "chat.thinkingLevelLabel": "Mức độ suy nghĩ",
   "chat.disclaimer": "AI có thể tạo ra thông tin không chính xác. Hãy xác minh các thông tin quan trọng.",
   "chat.aiThinking": "AI đang suy nghĩ...",
+  "chat.citationPrefix": "Nguồn",
+  "chat.citationFallback": "Nguồn tham khảo",
   "chat.deleteDialogTitle": "Xoá cuộc trò chuyện?",
   "chat.deleteDialogConfirmPrefix": "Bạn có chắc chắn muốn xoá",
   "chat.deleteDialogConfirmSuffix":
@@ -83,8 +86,32 @@ export const vi = {
     "Số lượt người dùng đặt câu hỏi cho AI trong 6 tháng gần nhất.",
   "adminDashboard.documentStatusTitle": "Trạng thái tài liệu",
   "adminDashboard.documentStatusSubtitle":
-    "Phân bổ tài liệu đang hoạt động theo trạng thái xử lý.",
+    "Phân bổ tài liệu đã xử lý xong theo kết quả cuối cùng.",
   "adminDashboard.noData": "Chưa có dữ liệu",
+  "adminDashboard.statTokensThisMonth": "Token sử dụng tháng này",
+  "adminDashboard.statAvgResponseTime": "Thời gian phản hồi TB",
+  "adminDashboard.msUnit": "mili giây",
+  "adminDashboard.documentsInProgressPrefix": "Ngay bây giờ:",
+  "adminDashboard.documentsByTypeTitle": "Loại tài liệu",
+  "adminDashboard.documentsByTypeSubtitle":
+    "Phân bổ tài liệu đang hoạt động theo định dạng file.",
+  "adminDashboard.tokenUsageTitle": "Token sử dụng theo tháng",
+  "adminDashboard.tokenUsageSubtitle":
+    "Token đầu vào và đầu ra AI service tiêu tốn trong 6 tháng gần nhất.",
+  "adminDashboard.tokenUsagePrompt": "Token đầu vào",
+  "adminDashboard.tokenUsageCompletion": "Token đầu ra",
+  "adminDashboard.responseTimeTitle": "Thời gian phản hồi trung bình",
+  "adminDashboard.responseTimeSubtitle":
+    "Thời gian trung bình AI trả lời xong 1 câu hỏi, theo tháng.",
+  "adminDashboard.topUsersTitle": "Người dùng hoạt động nhiều nhất",
+  "adminDashboard.topUsersSubtitle":
+    "Top 5 người dùng đặt nhiều câu hỏi nhất trong tháng này.",
+  "adminDashboard.topUsersRank": "#",
+  "adminDashboard.topUsersUser": "Người dùng",
+  "adminDashboard.topUsersQuestions": "Lượt hỏi",
+  "adminDashboard.topUsersEmpty": "Chưa có lượt hỏi nào trong tháng này.",
+  "adminDashboard.chartViewBar": "Xem dạng cột",
+  "adminDashboard.chartViewLine": "Xem dạng đường",
 
   // admin thinking levels page
   "adminThinkingLevels.title": "Mức độ suy nghĩ",
@@ -341,6 +368,7 @@ export const en: Record<keyof typeof vi, string> = {
   "common.paginationOfTotal": "of",
   "common.paginationPrevious": "Previous page",
   "common.paginationNext": "Next page",
+  "common.back": "Back",
 
   // header menu
   "header.options": "Options",
@@ -367,6 +395,8 @@ export const en: Record<keyof typeof vi, string> = {
   "chat.thinkingLevelLabel": "Thinking level",
   "chat.disclaimer": "AI can produce inaccurate information. Please verify important details.",
   "chat.aiThinking": "AI is thinking...",
+  "chat.citationPrefix": "Source",
+  "chat.citationFallback": "Reference",
   "chat.deleteDialogTitle": "Delete conversation?",
   "chat.deleteDialogConfirmPrefix": "Are you sure you want to delete",
   "chat.deleteDialogConfirmSuffix":
@@ -402,8 +432,32 @@ export const en: Record<keyof typeof vi, string> = {
     "Number of questions users asked the AI over the last 6 months.",
   "adminDashboard.documentStatusTitle": "Document status",
   "adminDashboard.documentStatusSubtitle":
-    "Breakdown of active documents by ingestion status.",
+    "Breakdown of fully processed documents by final outcome.",
   "adminDashboard.noData": "No data yet",
+  "adminDashboard.statTokensThisMonth": "Tokens used this month",
+  "adminDashboard.statAvgResponseTime": "Avg. response time",
+  "adminDashboard.msUnit": "ms",
+  "adminDashboard.documentsInProgressPrefix": "Right now:",
+  "adminDashboard.documentsByTypeTitle": "Document type",
+  "adminDashboard.documentsByTypeSubtitle":
+    "Breakdown of active documents by file format.",
+  "adminDashboard.tokenUsageTitle": "Token usage per month",
+  "adminDashboard.tokenUsageSubtitle":
+    "Prompt and completion tokens spent by the AI service over the last 6 months.",
+  "adminDashboard.tokenUsagePrompt": "Prompt tokens",
+  "adminDashboard.tokenUsageCompletion": "Completion tokens",
+  "adminDashboard.responseTimeTitle": "Average response time",
+  "adminDashboard.responseTimeSubtitle":
+    "Average time for the AI to fully answer a question, by month.",
+  "adminDashboard.topUsersTitle": "Most active users",
+  "adminDashboard.topUsersSubtitle":
+    "Top 5 users by number of questions asked this month.",
+  "adminDashboard.topUsersRank": "#",
+  "adminDashboard.topUsersUser": "User",
+  "adminDashboard.topUsersQuestions": "Questions",
+  "adminDashboard.topUsersEmpty": "No questions asked yet this month.",
+  "adminDashboard.chartViewBar": "View as bar chart",
+  "adminDashboard.chartViewLine": "View as line chart",
 
   // admin thinking levels page
   "adminThinkingLevels.title": "Thinking levels",

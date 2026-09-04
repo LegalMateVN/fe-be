@@ -194,6 +194,7 @@ export class ChatMessagesService {
     // ích, (2) không ghi tiếp vào res đã đóng, (3) rẽ sang lưu câu trả lời
     // dở dang thay vì coi đây là lỗi hệ thống.
     let clientDisconnected = false;
+    const startedAt = Date.now();
 
     try {
       const upstream = await this.aiService.askStream(
@@ -253,10 +254,12 @@ export class ChatMessagesService {
         role: MessageRole.ASSISTANT,
         content: fullAnswer,
         citations,
+        language,
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
         thinkingLevelLabelEn: thinkingLevel.labelEn,
+        responseTimeMs: Date.now() - startedAt,
       });
       const savedMessage = await assistantMessage.save();
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
@@ -266,6 +269,7 @@ export class ChatMessagesService {
           type: 'message_saved',
           messageId: String(savedMessage._id),
           status,
+          language,
         }),
       );
 
@@ -409,6 +413,7 @@ export class ChatMessagesService {
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
   ) {
+    const startedAt = Date.now();
     try {
       const aiResult = await this.aiService.ask(
         question,
@@ -423,10 +428,12 @@ export class ChatMessagesService {
         role: MessageRole.ASSISTANT,
         content: aiResult.answer,
         citations: aiResult.citations,
+        language: aiResult.language,
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
         thinkingLevelLabelEn: thinkingLevel.labelEn,
+        responseTimeMs: Date.now() - startedAt,
       });
 
       const savedMessage = await assistantMessage.save();

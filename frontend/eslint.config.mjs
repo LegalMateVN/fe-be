@@ -12,6 +12,9 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Tài sản tĩnh vendor hoá (vd worker pdf.js) — không phải source code
+    // của project, không cần lint.
+    "public/**",
   ]),
 ]);
 

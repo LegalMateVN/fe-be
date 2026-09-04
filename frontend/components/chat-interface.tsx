@@ -58,13 +58,44 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useTranslation } from "@/hooks/use-translation";
+import { translate } from "@/lib/i18n/translations";
 import { stripDiacritics } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatStore } from "@/store/chat-store";
-import type { ChatHistoryItem } from "@/types/chat";
+import type { ChatHistoryItem, Citation } from "@/types/chat";
 import { usePathname, useRouter } from "next/navigation";
 
 const SEARCH_DEBOUNCE_MS = 500;
+
+// Chữ "Nguồn"/"Source" đứng trước citation phải theo ngôn ngữ CÂU TRẢ LỜI
+// (msg.language, do AI service phát hiện) chứ không phải ngôn ngữ giao diện
+// đang chọn — 2 cái có thể lệch nhau (vd giao diện tiếng Việt nhưng người
+// dùng hỏi bằng tiếng Anh thì câu trả lời và trích dẫn cũng phải tiếng Anh).
+// App chỉ hỗ trợ dịch UI sang "vi"/"en" nên quy về đúng 2 nhóm này: coi mọi
+// ngôn ngữ không phải tiếng Việt là "en" thay vì cố dịch chữ này sang từng
+// ngôn ngữ AI có thể trả lời.
+function localeForAnswerLanguage(language?: string | null): "vi" | "en" {
+  return language?.toLowerCase().startsWith("vietnamese") ? "vi" : "en";
+}
+
+// Xây link mở tài liệu nguồn ở tab mới từ 1 citation — kèm Điều/Khoản/Điểm
+// làm gợi ý để trang xem tài liệu tự tìm & cuộn tới đúng đoạn đã trích (xem
+// app/documents/[id]/view). Trả về null nếu citation không có document_id
+// (không đủ để mở tài liệu, hiện dưới dạng nhãn tĩnh thay vì link).
+function buildCitationHref(citation: Citation): string | null {
+  if (!citation.document_id) return null;
+
+  const params = new URLSearchParams();
+  if (citation.article) params.set("article", citation.article);
+  if (citation.clause) params.set("clause", citation.clause);
+  if (citation.point) params.set("point", citation.point);
+  if (!citation.article && citation.content) {
+    params.set("q", citation.content.slice(0, 200));
+  }
+
+  const query = params.toString();
+  return `/documents/${citation.document_id}/view${query ? `?${query}` : ""}`;
+}
 
 const markdownComponents = {
   p: ({ children }: { children?: React.ReactNode }) => (
@@ -877,7 +908,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                 {user?.role === "admin" && (
                   <Button
                     variant="ghost"
-                    onClick={() => router.push("/admin/users")}
+                    onClick={() => router.push("/admin/dashboard")}
                     className="w-full justify-start gap-3 text-foreground"
                   >
                     <Settings className="w-4 h-4" />
@@ -1023,6 +1054,41 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                       >
                         {msg.content}
                       </ReactMarkdown>
+                      {msg.citations && msg.citations.length > 0 && (
+                        <div className="mt-2 mb-1 space-y-1">
+                          {msg.citations.map((citation, cIdx) => {
+                            const href = buildCitationHref(citation);
+                            const answerLocale = localeForAnswerLanguage(
+                              msg.language,
+                            );
+                            const label =
+                              citation.text ||
+                              citation.document_title ||
+                              translate(answerLocale, "chat.citationFallback");
+
+                            return (
+                              <p
+                                key={cIdx}
+                                className="leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-foreground"
+                              >
+                                {translate(answerLocale, "chat.citationPrefix")}:{" "}
+                                {href ? (
+                                  <a
+                                    href={href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-primary underline underline-offset-2"
+                                  >
+                                    {label}
+                                  </a>
+                                ) : (
+                                  label
+                                )}
+                              </p>
+                            );
+                          })}
+                        </div>
+                      )}
                       {msg.content.trim() && (
                         <div className="mt-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                           <Button

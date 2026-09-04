@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
+  BrainCircuit,
   LayoutDashboard,
   Scale,
   Users as UsersIcon,
@@ -112,6 +113,16 @@ export default function AdminLayout({
                   >
                     <FileText />
                     <span>{t("adminLayout.navDocuments")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/thinking-levels"}
+                    render={<Link href="/admin/thinking-levels" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <BrainCircuit />
+                    <span>{t("adminLayout.navThinkingLevels")}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>

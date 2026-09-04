@@ -9,6 +9,8 @@ import {
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
+import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity';
+import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
 import { ChatMessage, TokenUsage } from './schemas/chat-message.schema';
 import { CreateMessageDto, MessageRole } from './dto/create-message.dto';
@@ -17,7 +19,8 @@ import { CreateMessageDto, MessageRole } from './dto/create-message.dto';
 // sang camelCase cho khớp field trong ChatMessage schema/ChatSession entity.
 const toMongoTokenUsage = (usage: AiTokenUsage): TokenUsage => ({
   promptTokens: usage.prompt_tokens,
-  completionTokens: usage.completion_tokens,
+  answerTokens: usage.answer_tokens,
+  thinkingTokens: usage.thinking_tokens,
   totalTokens: usage.total_tokens,
   embeddingCharacters: usage.embedding_characters,
 });
@@ -41,6 +44,7 @@ export class ChatMessagesService {
   constructor(
     private readonly chatSessionService: ChatSessionService,
     private readonly aiService: AiService,
+    private readonly thinkingLevelService: ThinkingLevelService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
@@ -108,6 +112,9 @@ export class ChatMessagesService {
     }
 
     const isFirstMessage = history.length === 0;
+    const thinkingLevel = await this.thinkingLevelService.resolveForRequest(
+      createMessageDto.thinkingLevelId,
+    );
 
     return this.replyWithAi(
       sessionId,
@@ -115,6 +122,7 @@ export class ChatMessagesService {
       createMessageDto.content,
       history,
       isFirstMessage,
+      thinkingLevel,
     );
   }
 
@@ -146,6 +154,9 @@ export class ChatMessagesService {
     }
 
     const isFirstMessage = history.length === 0;
+    const thinkingLevel = await this.thinkingLevelService.resolveForRequest(
+      createMessageDto.thinkingLevelId,
+    );
 
     await this.streamAiReply(
       sessionId,
@@ -153,6 +164,7 @@ export class ChatMessagesService {
       createMessageDto.content,
       history,
       isFirstMessage,
+      thinkingLevel,
       res,
     );
   }
@@ -163,6 +175,7 @@ export class ChatMessagesService {
     question: string,
     history: AskChatTurn[],
     isFirstMessage: boolean,
+    thinkingLevel: ThinkingLevel,
     res: Response,
   ): Promise<void> {
     let citations: Citation[] = [];
@@ -171,7 +184,8 @@ export class ChatMessagesService {
     let language = 'Vietnamese';
     let tokenUsage: TokenUsage = {
       promptTokens: 0,
-      completionTokens: 0,
+      answerTokens: 0,
+      thinkingTokens: 0,
       totalTokens: 0,
       embeddingCharacters: 0,
     };
@@ -183,7 +197,12 @@ export class ChatMessagesService {
     const startedAt = Date.now();
 
     try {
-      const upstream = await this.aiService.askStream(question, history);
+      const upstream = await this.aiService.askStream(
+        question,
+        history,
+        thinkingLevel.thinkingBudget,
+        thinkingLevel.maxOutputTokens,
+      );
 
       const onClientClose = () => {
         // 'close' của Node bắn cả khi response đã hoàn tất bình thường (không
@@ -237,6 +256,9 @@ export class ChatMessagesService {
         citations,
         language,
         tokenUsage,
+        thinkingLevelId: thinkingLevel.id,
+        thinkingLevelLabelVi: thinkingLevel.labelVi,
+        thinkingLevelLabelEn: thinkingLevel.labelEn,
         responseTimeMs: Date.now() - startedAt,
       });
       const savedMessage = await assistantMessage.save();
@@ -336,7 +358,8 @@ export class ChatMessagesService {
       let title = '';
       let tokenUsage: TokenUsage = {
         promptTokens: 0,
-        completionTokens: 0,
+        answerTokens: 0,
+        thinkingTokens: 0,
         totalTokens: 0,
         embeddingCharacters: 0,
       };
@@ -388,10 +411,16 @@ export class ChatMessagesService {
     question: string,
     history: AskChatTurn[],
     isFirstMessage: boolean,
+    thinkingLevel: ThinkingLevel,
   ) {
     const startedAt = Date.now();
     try {
-      const aiResult = await this.aiService.ask(question, history);
+      const aiResult = await this.aiService.ask(
+        question,
+        history,
+        thinkingLevel.thinkingBudget,
+        thinkingLevel.maxOutputTokens,
+      );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 
       const assistantMessage = new this.chatMessageModel({
@@ -401,6 +430,9 @@ export class ChatMessagesService {
         citations: aiResult.citations,
         language: aiResult.language,
         tokenUsage,
+        thinkingLevelId: thinkingLevel.id,
+        thinkingLevelLabelVi: thinkingLevel.labelVi,
+        thinkingLevelLabelEn: thinkingLevel.labelEn,
         responseTimeMs: Date.now() - startedAt,
       });
 

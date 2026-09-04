@@ -1,5 +1,3 @@
-import type { DocumentIngestionStatus } from "./document";
-
 export interface DashboardTotals {
   users: number;
   usersGrowthPercent: number | null;
@@ -9,6 +7,10 @@ export interface DashboardTotals {
   chatSessionsGrowthPercent: number | null;
   questionsThisMonth: number;
   questionsGrowthPercent: number | null;
+  tokensThisMonth: number;
+  tokensGrowthPercent: number | null;
+  avgResponseTimeMsThisMonth: number | null;
+  avgResponseTimeMsGrowthPercent: number | null;
 }
 
 export interface MonthlyQuestionCount {
@@ -16,13 +18,49 @@ export interface MonthlyQuestionCount {
   count: number;
 }
 
+// Chỉ 3 trạng thái đã "chốt" — pending/processing xem DocumentsInProgress.
+export type SettledDocumentStatus = "completed" | "failed" | "cancelled";
+
 export interface DocumentStatusCount {
-  status: DocumentIngestionStatus;
+  status: SettledDocumentStatus;
   count: number;
+}
+
+export interface DocumentsInProgress {
+  pending: number;
+  processing: number;
+}
+
+export interface DocumentTypeCount {
+  fileType: "PDF" | "DOCX" | "TXT";
+  count: number;
+}
+
+export interface MonthlyTokenUsage {
+  month: string;
+  promptTokens: number;
+  completionTokens: number;
+}
+
+export interface MonthlyResponseTime {
+  month: string;
+  avgMs: number | null;
+}
+
+export interface TopActiveUser {
+  userId: number;
+  name: string;
+  email: string;
+  questionCount: number;
 }
 
 export interface DashboardStats {
   totals: DashboardTotals;
   monthlyQuestions: MonthlyQuestionCount[];
   documentStatusBreakdown: DocumentStatusCount[];
+  documentsInProgress: DocumentsInProgress;
+  documentsByType: DocumentTypeCount[];
+  monthlyTokenUsage: MonthlyTokenUsage[];
+  monthlyResponseTime: MonthlyResponseTime[];
+  topActiveUsers: TopActiveUser[];
 }

@@ -2,16 +2,42 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model } from 'mongoose';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Role } from 'src/global/globalEnum';
 import { ChatMessage } from '../chat-messages/schemas/chat-message.schema';
 import { ChatSession } from '../chat-session/entities/chat-session.entity';
 import { Document } from '../document/entities/document.entity';
 import { DocumentIngestionStatus } from '../document/enums/documentIngestionStatus.enum';
 import { User } from '../user/entities/user.entity';
-import { DashboardStatsDto } from './dto/dashboard-stats.dto';
+import {
+  DashboardStatsDto,
+  DocumentTypeCountDto,
+  MonthlyResponseTimeDto,
+  MonthlyTokenUsageDto,
+  SettledDocumentStatus,
+  TopActiveUserDto,
+} from './dto/dashboard-stats.dto';
 
 const MONTHLY_QUESTIONS_MONTH_COUNT = 6;
+const TOP_ACTIVE_USERS_LIMIT = 5;
+
+const SETTLED_STATUSES: SettledDocumentStatus[] = [
+  DocumentIngestionStatus.COMPLETED,
+  DocumentIngestionStatus.FAILED,
+  DocumentIngestionStatus.CANCELLED,
+];
+
+// mimeType lưu cho TXT có kèm charset ("text/plain; charset=utf-8") nên so
+// khớp theo tiền tố — cùng cách document.service.ts (FILE_TYPE_MIME_PREFIX)
+// lọc theo loại file, giữ nhất quán nhãn PDF/DOCX/TXT xuyên suốt app.
+const FILE_TYPE_MIME_PREFIX: [DocumentTypeCountDto['fileType'], string][] = [
+  ['PDF', 'application/pdf'],
+  [
+    'DOCX',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  ],
+  ['TXT', 'text/plain'],
+];
 
 // null = không có dữ liệu tháng trước để so sánh ("Mới") — khác 0%, tránh
 // hiểu nhầm là "không tăng trưởng" khi thực ra chưa từng có dữ liệu.
@@ -62,8 +88,17 @@ export class DashboardService {
       chatSessionsLastMonth,
       questionsThisMonth,
       questionsLastMonth,
+      tokensThisMonth,
+      tokensLastMonth,
+      avgResponseTimeThisMonth,
+      avgResponseTimeLastMonth,
       monthlyQuestionRows,
       documentStatusRows,
+      documentsInProgress,
+      documentsByType,
+      monthlyTokenUsage,
+      monthlyResponseTime,
+      topActiveUsers,
     ] = await Promise.all([
       this.countUsers(),
       this.countUsers(startOfThisMonth),
@@ -76,8 +111,17 @@ export class DashboardService {
       this.countChatSessions(startOfLastMonth, startOfThisMonth),
       this.countQuestions(startOfThisMonth),
       this.countQuestions(startOfLastMonth, startOfThisMonth),
+      this.sumTokens(startOfThisMonth),
+      this.sumTokens(startOfLastMonth, startOfThisMonth),
+      this.avgResponseTime(startOfThisMonth),
+      this.avgResponseTime(startOfLastMonth, startOfThisMonth),
       this.aggregateMonthlyQuestions(startOfWindow),
       this.aggregateDocumentStatusBreakdown(),
+      this.countDocumentsInProgress(),
+      this.aggregateDocumentsByType(),
+      this.aggregateMonthlyTokenUsage(startOfWindow),
+      this.aggregateMonthlyResponseTime(startOfWindow),
+      this.aggregateTopActiveUsers(startOfThisMonth),
     ]);
 
     return {
@@ -99,6 +143,13 @@ export class DashboardService {
           questionsThisMonth,
           questionsLastMonth,
         ),
+        tokensThisMonth,
+        tokensGrowthPercent: growthPercent(tokensThisMonth, tokensLastMonth),
+        avgResponseTimeMsThisMonth: avgResponseTimeThisMonth,
+        avgResponseTimeMsGrowthPercent:
+          avgResponseTimeThisMonth === null || avgResponseTimeLastMonth === null
+            ? null
+            : growthPercent(avgResponseTimeThisMonth, avgResponseTimeLastMonth),
       },
       monthlyQuestions: this.fillMonthlyQuestions(
         startOfWindow,
@@ -106,6 +157,17 @@ export class DashboardService {
       ),
       documentStatusBreakdown:
         this.fillDocumentStatusBreakdown(documentStatusRows),
+      documentsInProgress,
+      documentsByType,
+      monthlyTokenUsage: this.fillMonthlyTokenUsage(
+        startOfWindow,
+        monthlyTokenUsage,
+      ),
+      monthlyResponseTime: this.fillMonthlyResponseTime(
+        startOfWindow,
+        monthlyResponseTime,
+      ),
+      topActiveUsers,
     };
   }
 
@@ -148,6 +210,41 @@ export class DashboardService {
       role: 'user',
       createdAt,
     });
+  }
+
+  private async sumTokens(start: Date, end?: Date): Promise<number> {
+    const createdAt: Record<string, Date> = { $gte: start };
+    if (end) createdAt.$lt = end;
+
+    const rows = await this.chatMessageModel.aggregate<{ total: number }>([
+      { $match: { role: 'assistant', createdAt } },
+      { $group: { _id: null, total: { $sum: '$tokenUsage.totalTokens' } } },
+    ]);
+
+    return rows[0]?.total ?? 0;
+  }
+
+  // null nếu tháng đó chưa có message nào ghi được responseTimeMs (chưa
+  // deploy field này, hoặc toàn bộ message trong khoảng đều bị dừng dở).
+  private async avgResponseTime(
+    start: Date,
+    end?: Date,
+  ): Promise<number | null> {
+    const createdAt: Record<string, Date> = { $gte: start };
+    if (end) createdAt.$lt = end;
+
+    const rows = await this.chatMessageModel.aggregate<{ avg: number }>([
+      {
+        $match: {
+          role: 'assistant',
+          createdAt,
+          responseTimeMs: { $ne: null },
+        },
+      },
+      { $group: { _id: null, avg: { $avg: '$responseTimeMs' } } },
+    ]);
+
+    return rows[0] ? Math.round(rows[0].avg) : null;
   }
 
   private async aggregateMonthlyQuestions(
@@ -194,16 +291,131 @@ export class DashboardService {
     });
   }
 
+  private async aggregateMonthlyTokenUsage(start: Date): Promise<
+    {
+      year: number;
+      month: number;
+      promptTokens: number;
+      completionTokens: number;
+    }[]
+  > {
+    const rows = await this.chatMessageModel.aggregate<{
+      _id: { year: number; month: number };
+      promptTokens: number;
+      completionTokens: number;
+    }>([
+      { $match: { role: 'assistant', createdAt: { $gte: start } } },
+      {
+        $group: {
+          _id: {
+            year: { $year: '$createdAt' },
+            month: { $month: '$createdAt' },
+          },
+          promptTokens: { $sum: '$tokenUsage.promptTokens' },
+          completionTokens: { $sum: '$tokenUsage.completionTokens' },
+        },
+      },
+    ]);
+
+    return rows.map((row) => ({
+      year: row._id.year,
+      month: row._id.month,
+      promptTokens: row.promptTokens,
+      completionTokens: row.completionTokens,
+    }));
+  }
+
+  private fillMonthlyTokenUsage(
+    start: Date,
+    rows: {
+      year: number;
+      month: number;
+      promptTokens: number;
+      completionTokens: number;
+    }[],
+  ): MonthlyTokenUsageDto[] {
+    const rowByKey = new Map(
+      rows.map((row) => [
+        `${row.year}-${String(row.month).padStart(2, '0')}`,
+        row,
+      ]),
+    );
+
+    return Array.from({ length: MONTHLY_QUESTIONS_MONTH_COUNT }, (_, i) => {
+      const date = new Date(start.getFullYear(), start.getMonth() + i, 1);
+      const key = monthKey(date);
+      const row = rowByKey.get(key);
+      return {
+        month: key,
+        promptTokens: row?.promptTokens ?? 0,
+        completionTokens: row?.completionTokens ?? 0,
+      };
+    });
+  }
+
+  private async aggregateMonthlyResponseTime(
+    start: Date,
+  ): Promise<{ year: number; month: number; avgMs: number }[]> {
+    const rows = await this.chatMessageModel.aggregate<{
+      _id: { year: number; month: number };
+      avgMs: number;
+    }>([
+      {
+        $match: {
+          role: 'assistant',
+          createdAt: { $gte: start },
+          responseTimeMs: { $ne: null },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            year: { $year: '$createdAt' },
+            month: { $month: '$createdAt' },
+          },
+          avgMs: { $avg: '$responseTimeMs' },
+        },
+      },
+    ]);
+
+    return rows.map((row) => ({
+      year: row._id.year,
+      month: row._id.month,
+      avgMs: Math.round(row.avgMs),
+    }));
+  }
+
+  private fillMonthlyResponseTime(
+    start: Date,
+    rows: { year: number; month: number; avgMs: number }[],
+  ): MonthlyResponseTimeDto[] {
+    const rowByKey = new Map(
+      rows.map((row) => [
+        `${row.year}-${String(row.month).padStart(2, '0')}`,
+        row.avgMs,
+      ]),
+    );
+
+    return Array.from({ length: MONTHLY_QUESTIONS_MONTH_COUNT }, (_, i) => {
+      const date = new Date(start.getFullYear(), start.getMonth() + i, 1);
+      const key = monthKey(date);
+      return { month: key, avgMs: rowByKey.get(key) ?? null };
+    });
+  }
+
   private async aggregateDocumentStatusBreakdown(): Promise<
-    { status: DocumentIngestionStatus; count: number }[]
+    { status: SettledDocumentStatus; count: number }[]
   > {
     const rows = await this.documentRepository
       .createQueryBuilder('document')
       .select('document.ingestionStatus', 'status')
       .addSelect('COUNT(*)', 'count')
       .where('document.isDeleted = false')
+      .andWhere('document.ingestionStatus IN (:...statuses)', {
+        statuses: SETTLED_STATUSES,
+      })
       .groupBy('document.ingestionStatus')
-      .getRawMany<{ status: DocumentIngestionStatus; count: string }>();
+      .getRawMany<{ status: SettledDocumentStatus; count: string }>();
 
     return rows.map((row) => ({
       status: row.status,
@@ -212,13 +424,124 @@ export class DashboardService {
   }
 
   private fillDocumentStatusBreakdown(
-    rows: { status: DocumentIngestionStatus; count: number }[],
-  ): { status: DocumentIngestionStatus; count: number }[] {
+    rows: { status: SettledDocumentStatus; count: number }[],
+  ): { status: SettledDocumentStatus; count: number }[] {
     const countByStatus = new Map(rows.map((row) => [row.status, row.count]));
 
-    return Object.values(DocumentIngestionStatus).map((status) => ({
+    return SETTLED_STATUSES.map((status) => ({
       status,
       count: countByStatus.get(status) ?? 0,
     }));
+  }
+
+  // Số liệu "sống" thay cho 2 trạng thái pending/processing đã bỏ khỏi biểu
+  // đồ lịch sử ở trên — pending/processing đổi liên tục nên đọc real-time ở
+  // đây hợp lý hơn là gộp vào 1 biểu đồ vốn chỉ chốt lại theo tổng.
+  private async countDocumentsInProgress(): Promise<{
+    pending: number;
+    processing: number;
+  }> {
+    const rows = await this.documentRepository
+      .createQueryBuilder('document')
+      .select('document.ingestionStatus', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .where('document.isDeleted = false')
+      .andWhere('document.ingestionStatus IN (:...statuses)', {
+        statuses: [
+          DocumentIngestionStatus.PENDING,
+          DocumentIngestionStatus.PROCESSING,
+        ],
+      })
+      .groupBy('document.ingestionStatus')
+      .getRawMany<{ status: DocumentIngestionStatus; count: string }>();
+
+    const countByStatus = new Map(
+      rows.map((row) => [row.status, Number(row.count)]),
+    );
+
+    return {
+      pending: countByStatus.get(DocumentIngestionStatus.PENDING) ?? 0,
+      processing: countByStatus.get(DocumentIngestionStatus.PROCESSING) ?? 0,
+    };
+  }
+
+  private async aggregateDocumentsByType(): Promise<DocumentTypeCountDto[]> {
+    const rows = await this.documentRepository
+      .createQueryBuilder('document')
+      .select('document.mimeType', 'mimeType')
+      .addSelect('COUNT(*)', 'count')
+      .where('document.isDeleted = false')
+      .groupBy('document.mimeType')
+      .getRawMany<{ mimeType: string; count: string }>();
+
+    const countByType = new Map<DocumentTypeCountDto['fileType'], number>();
+    for (const row of rows) {
+      const match = FILE_TYPE_MIME_PREFIX.find(([, prefix]) =>
+        row.mimeType.startsWith(prefix),
+      );
+      if (!match) continue;
+      const [fileType] = match;
+      countByType.set(
+        fileType,
+        (countByType.get(fileType) ?? 0) + Number(row.count),
+      );
+    }
+
+    return FILE_TYPE_MIME_PREFIX.map(([fileType]) => ({
+      fileType,
+      count: countByType.get(fileType) ?? 0,
+    }));
+  }
+
+  // "Hoạt động nhất" = tổng số câu hỏi đã gửi trong tháng (không phải số
+  // phiên chat — 1 phiên dài nhiều câu hỏi phải tính nặng hơn nhiều phiên
+  // ngắn). Đếm ở Mongo (chatMessage) rồi map sessionId -> user qua Postgres,
+  // vì quan hệ user chỉ có ở đó.
+  private async aggregateTopActiveUsers(
+    start: Date,
+  ): Promise<TopActiveUserDto[]> {
+    const sessionCounts = await this.chatMessageModel.aggregate<{
+      _id: number;
+      count: number;
+    }>([
+      { $match: { role: 'user', createdAt: { $gte: start } } },
+      { $group: { _id: '$sessionId', count: { $sum: 1 } } },
+    ]);
+
+    if (sessionCounts.length === 0) return [];
+
+    const countBySessionId = new Map(
+      sessionCounts.map((row) => [row._id, row.count]),
+    );
+
+    const sessions = await this.chatSessionRepository.find({
+      where: { id: In([...countBySessionId.keys()]) },
+      relations: ['user'],
+    });
+
+    const byUser = new Map<
+      number,
+      { name: string; email: string; questionCount: number }
+    >();
+
+    for (const session of sessions) {
+      if (!session.user) continue;
+      const count = countBySessionId.get(session.id) ?? 0;
+      const existing = byUser.get(session.user.id);
+      if (existing) {
+        existing.questionCount += count;
+      } else {
+        byUser.set(session.user.id, {
+          name: session.user.name,
+          email: session.user.email,
+          questionCount: count,
+        });
+      }
+    }
+
+    return Array.from(byUser.entries())
+      .map(([userId, v]) => ({ userId, ...v }))
+      .sort((a, b) => b.questionCount - a.questionCount)
+      .slice(0, TOP_ACTIVE_USERS_LIMIT);
   }
 }

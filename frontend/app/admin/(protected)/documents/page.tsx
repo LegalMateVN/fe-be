@@ -9,6 +9,7 @@ import {
   MoreHorizontal,
   Plus,
   RotateCcw,
+  ScrollText,
   Search,
   Trash2,
   Upload,
@@ -290,6 +291,10 @@ export default function DocumentsManagementPage() {
     useState<LegalDocument | null>(null);
   const [isRestoring, setIsRestoring] = useState(false);
 
+  const [purgingDocument, setPurgingDocument] =
+    useState<LegalDocument | null>(null);
+  const [isPurging, setIsPurging] = useState(false);
+
   const trackProcessingDocument = useDocumentProcessingStore(
     (state) => state.track,
   );
@@ -456,6 +461,14 @@ export default function DocumentsManagementPage() {
     }
   };
 
+  const handleViewNormalized = (doc: LegalDocument) => {
+    window.open(
+      `/admin/documents/${doc.id}/normalized`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+  };
+
   const handleConfirmDelete = async () => {
     if (!deletingDocument) return;
     setIsDeleting(true);
@@ -490,6 +503,21 @@ export default function DocumentsManagementPage() {
       setMutationError(getApiErrorMessage(err) || t("adminDocuments.restoreError"));
     } finally {
       setIsRestoring(false);
+    }
+  };
+
+  const handleConfirmPurge = async () => {
+    if (!purgingDocument) return;
+    setIsPurging(true);
+    try {
+      await documentService.permanentlyDeleteDocument(purgingDocument.id);
+      setPurgingDocument(null);
+      setMutationError(null);
+      await fetchDocuments();
+    } catch (err: unknown) {
+      setMutationError(getApiErrorMessage(err) || t("adminDocuments.purgeError"));
+    } finally {
+      setIsPurging(false);
     }
   };
 
@@ -807,6 +835,24 @@ export default function DocumentsManagementPage() {
                           </Button>
                         )}
 
+                        {!doc.isDeleted && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-muted-foreground hover:bg-muted"
+                            onClick={() => handleViewNormalized(doc)}
+                            disabled={!doc.normalizedObjectKey}
+                            title={
+                              doc.normalizedObjectKey
+                                ? t("adminDocuments.viewNormalizedAction")
+                                : t("adminDocuments.normalizedNotReadyTooltip")
+                            }
+                            aria-label={t("adminDocuments.viewNormalizedAction")}
+                          >
+                            <ScrollText className="w-4 h-4" />
+                          </Button>
+                        )}
+
                         <DropdownMenu>
                           <DropdownMenuTrigger
                             render={
@@ -821,14 +867,23 @@ export default function DocumentsManagementPage() {
                           >
                             <MoreHorizontal className="w-4 h-4" />
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
+                          <DropdownMenuContent align="end" className="min-w-44">
                             {doc.isDeleted ? (
-                              <DropdownMenuItem
-                                onClick={() => setRestoringDocument(doc)}
-                              >
-                                <RotateCcw />
-                                {t("adminDocuments.restoreAction")}
-                              </DropdownMenuItem>
+                              <>
+                                <DropdownMenuItem
+                                  onClick={() => setRestoringDocument(doc)}
+                                >
+                                  <RotateCcw />
+                                  {t("adminDocuments.restoreAction")}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  onClick={() => setPurgingDocument(doc)}
+                                >
+                                  <Trash2 />
+                                  {t("adminDocuments.purgeAction")}
+                                </DropdownMenuItem>
+                              </>
                             ) : (
                               <>
                                 <DropdownMenuItem
@@ -920,6 +975,35 @@ export default function DocumentsManagementPage() {
             >
               {isRestoring && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
               {t("adminDocuments.restoreAction")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={!!purgingDocument}
+        onOpenChange={(open) => !open && setPurgingDocument(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t("adminDocuments.purgeDialogTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("adminDocuments.purgeDialogPrefix")}{" "}
+              <strong>{purgingDocument?.title}</strong>
+              {t("adminDocuments.purgeDialogSuffix")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmPurge}
+              disabled={isPurging}
+              className="bg-destructive hover:bg-destructive/90 text-white"
+            >
+              {isPurging && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              {t("adminDocuments.purgeAction")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

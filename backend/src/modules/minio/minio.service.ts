@@ -67,6 +67,14 @@ export class MinioService implements OnModuleInit {
     this.logger.log(`Uploaded object to MinIO key=${params.objectKey}`);
   }
 
+  // Dùng khi xóa vĩnh viễn 1 tài liệu đã xóa mềm — khác xóa mềm (không đụng
+  // tới MinIO), thao tác này gỡ hẳn object khỏi kho lưu trữ nên không thể
+  // khôi phục lại được nữa.
+  async removeObject(objectKey: string): Promise<void> {
+    await this.internalClient.removeObject(this.bucketName, objectKey);
+    this.logger.log(`Removed object from MinIO key=${objectKey}`);
+  }
+
   // Dùng trước khi restore 1 tài liệu đã xóa: file gốc thường vẫn còn (xóa
   // mềm không đụng tới MinIO) nhưng vẫn kiểm tra lại để tránh trường hợp
   // hiếm (xóa tay, thay đổi bucket,...) khiến việc khôi phục âm thầm thất

@@ -48,8 +48,24 @@ export class Document {
   @Column({ type: 'int', default: 0 })
   processedChunks: number;
 
+  // Cùng cơ chế với totalChunks/processedChunks nhưng cho pha parse/OCR
+  // (trước khi chunk) — chủ yếu có ý nghĩa với PDF scan cần OCR nhiều
+  // trang, vốn có thể mất vài phút mà trước đây FE không có gì để hiện.
+  @Column({ type: 'int', nullable: true })
+  totalPages?: number;
+
+  @Column({ type: 'int', default: 0 })
+  processedPages: number;
+
   @Column({ nullable: true })
   processedAt?: Date;
+
+  // Vị trí MinIO của bản text đã chuẩn hóa (trước khi chunk/embed) — ghi
+  // bởi AI service qua raw SQL (postgres_chunk_store.set_normalized_object_key),
+  // cùng cơ chế với totalChunks/processedChunks ở trên. Null với tài liệu
+  // chưa từng ingest thành công.
+  @Column({ nullable: true })
+  normalizedObjectKey?: string;
 
   @Column({ default: false })
   isDeleted: boolean;

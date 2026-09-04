@@ -107,6 +107,18 @@ export async function getDocumentContent(id: number): Promise<ArrayBuffer> {
   return response.data;
 }
 
+// Bản text đã chuẩn hóa (trước khi chunk/embed) — chỉ có sau khi tài liệu
+// đã ingest thành công ít nhất 1 lần (LegalDocument.normalizedObjectKey).
+export async function getNormalizedDocumentContent(
+  id: number,
+): Promise<ArrayBuffer> {
+  const response = await apiClient.get<ArrayBuffer>(
+    `/documents/${id}/normalized-content`,
+    { responseType: "arraybuffer" },
+  );
+  return response.data;
+}
+
 export async function updateDocumentTitle(
   id: number,
   payload: UpdateDocumentPayload,
@@ -120,6 +132,10 @@ export async function updateDocumentTitle(
 
 export async function deleteDocument(id: number): Promise<void> {
   await apiClient.delete(`/documents/${id}`);
+}
+
+export async function permanentlyDeleteDocument(id: number): Promise<void> {
+  await apiClient.delete(`/documents/${id}/permanent`);
 }
 
 export async function restoreDocument(id: number): Promise<LegalDocument> {

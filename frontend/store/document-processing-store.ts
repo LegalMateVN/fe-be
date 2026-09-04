@@ -16,6 +16,8 @@ export interface ProcessingDocument {
   phase: ProcessingPhase;
   totalChunks: number | null;
   processedChunks: number;
+  totalPages: number | null;
+  processedPages: number;
   errorMessage?: string;
 }
 
@@ -61,6 +63,8 @@ export const useDocumentProcessingStore = create<DocumentProcessingState>(
             phase: "processing",
             totalChunks: null,
             processedChunks: 0,
+            totalPages: null,
+            processedPages: 0,
           },
         },
       }));
@@ -85,6 +89,8 @@ export const useDocumentProcessingStore = create<DocumentProcessingState>(
                   ...state.items[id],
                   totalChunks: document.totalChunks,
                   processedChunks: document.processedChunks,
+                  totalPages: document.totalPages,
+                  processedPages: document.processedPages,
                 },
               },
             }));
@@ -108,6 +114,8 @@ export const useDocumentProcessingStore = create<DocumentProcessingState>(
                 phase,
                 totalChunks: document.totalChunks,
                 processedChunks: document.processedChunks,
+                totalPages: document.totalPages,
+                processedPages: document.processedPages,
                 errorMessage: document.ingestionError ?? undefined,
               },
             },

@@ -5,12 +5,16 @@ import { Citation } from '../../ai/ai.service';
 // Chỉ tin nhắn role="assistant" mới có usage thật (mỗi lượt hỏi-đáp tốn
 // token ở các bước AI service xử lý câu hỏi + sinh câu trả lời — gắn vào
 // message của AI vì đó là nơi "chốt" kết quả một lượt, tin nhắn user không
-// tự nó tốn token). Đơn vị token của prompt/completion/total, còn
-// embeddingCharacters là số ký tự tính phí ở bước embedding (API Gemini
-// không trả token count cho embedding, chỉ trả character count).
+// tự nó tốn token). answerTokens = token câu trả lời hiển thị, thinkingTokens
+// = token model dùng để "suy nghĩ" nội bộ (Gemini thinking_config, không
+// hiện trong answer nhưng vẫn tính phí) — 2 field KHÔNG chồng lấn, cộng lại
+// vẫn lệch với totalTokens một chút vì còn promptTokens. embeddingCharacters
+// là số ký tự tính phí ở bước embedding (API Gemini không trả token count
+// cho embedding, chỉ trả character count).
 export class TokenUsage {
   promptTokens: number;
-  completionTokens: number;
+  answerTokens: number;
+  thinkingTokens: number;
   totalTokens: number;
   embeddingCharacters: number;
 }
@@ -34,6 +38,22 @@ export class ChatMessage extends Document {
 
   @Prop({ type: Object, required: false, default: null })
   tokenUsage: TokenUsage | null;
+
+  // Mức "suy nghĩ" người dùng chọn khi gửi câu hỏi này — chỉ có ở message
+  // role="assistant", null cho message user hoặc message cũ trước khi tính
+  // năng này tồn tại. thinkingLevelId trỏ về bảng ThinkingLevels (Postgres,
+  // admin CRUD được — xem ThinkingLevelModule); 2 field label là SNAPSHOT
+  // tên hiển thị tại thời điểm gửi (cả 2 ngôn ngữ, vì backend không biết
+  // locale hiển thị của client), không phải join sống — admin đổi tên/xoá
+  // mức sau này không làm đổi ngược tên đã hiển thị ở message cũ.
+  @Prop({ type: Number, required: false, default: null })
+  thinkingLevelId: number | null;
+
+  @Prop({ type: String, required: false, default: null })
+  thinkingLevelLabelVi: string | null;
+
+  @Prop({ type: String, required: false, default: null })
+  thinkingLevelLabelEn: string | null;
 }
 
 export const ChatMessageSchema = SchemaFactory.createForClass(ChatMessage);

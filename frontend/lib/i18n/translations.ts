@@ -44,6 +44,7 @@ export const vi = {
   "chat.greeting": "Xin chào",
   "chat.welcomeSubtitle": "Tôi có thể giúp gì cho bạn về các vấn đề pháp lý hôm nay?",
   "chat.composerPlaceholder": "Hỏi tôi bất cứ điều gì...",
+  "chat.thinkingLevelLabel": "Mức độ suy nghĩ",
   "chat.disclaimer": "AI có thể tạo ra thông tin không chính xác. Hãy xác minh các thông tin quan trọng.",
   "chat.aiThinking": "AI đang suy nghĩ...",
   "chat.deleteDialogTitle": "Xoá cuộc trò chuyện?",
@@ -62,6 +63,7 @@ export const vi = {
   "adminLayout.navDashboard": "Tổng quan",
   "adminLayout.navUsers": "Người dùng",
   "adminLayout.navDocuments": "Tài liệu",
+  "adminLayout.navThinkingLevels": "Mức độ suy nghĩ",
   "adminLayout.backToChat": "Quay lại Chat",
 
   // admin dashboard page
@@ -83,6 +85,48 @@ export const vi = {
   "adminDashboard.documentStatusSubtitle":
     "Phân bổ tài liệu đang hoạt động theo trạng thái xử lý.",
   "adminDashboard.noData": "Chưa có dữ liệu",
+
+  // admin thinking levels page
+  "adminThinkingLevels.title": "Mức độ suy nghĩ",
+  "adminThinkingLevels.subtitle":
+    "Quản lý các mức độ suy nghĩ của AI và trần token dành cho mỗi mức.",
+  "adminThinkingLevels.fetchError": "Không thể tải danh sách mức độ suy nghĩ.",
+  "adminThinkingLevels.saveError": "Không thể lưu mức độ suy nghĩ.",
+  "adminThinkingLevels.deleteError": "Không thể vô hiệu hoá mức độ suy nghĩ.",
+  "adminThinkingLevels.invalidBudget": "Max token (nghĩ) phải là số nguyên >= 0.",
+  "adminThinkingLevels.invalidMaxOutputTokens":
+    "Max token (trả lời) phải là số nguyên >= 1.",
+  "adminThinkingLevels.loading": "Đang tải danh sách...",
+  "adminThinkingLevels.empty": "Chưa có mức độ suy nghĩ nào.",
+  "adminThinkingLevels.addButton": "Thêm mức",
+  "adminThinkingLevels.addTitle": "Thêm mức độ suy nghĩ",
+  "adminThinkingLevels.editTitle": "Sửa mức độ suy nghĩ",
+  "adminThinkingLevels.formDescription":
+    "Trần token càng cao, AI càng \"suy nghĩ\" sâu trước khi trả lời — nhưng cũng chậm và tốn hơn.",
+  "adminThinkingLevels.keyLabel": "Key (định danh nội bộ)",
+  "adminThinkingLevels.keyHint":
+    "Chỉ chữ thường, số và dấu gạch dưới — không đổi được sau khi tạo.",
+  "adminThinkingLevels.labelViLabel": "Tên hiển thị (Tiếng Việt)",
+  "adminThinkingLevels.labelEnLabel": "Tên hiển thị (English)",
+  "adminThinkingLevels.budgetLabel": "Max token — nghĩ (thinking budget)",
+  "adminThinkingLevels.budgetHint": "0 = tắt hẳn suy nghĩ. Tối đa 32768.",
+  "adminThinkingLevels.maxOutputTokensLabel": "Max token — trả lời (max output)",
+  "adminThinkingLevels.maxOutputTokensHint":
+    "Trần cho câu trả lời hiển thị. Cộng với max token nghĩ = tổng token AI được tự sinh ra cho 1 lượt. Tối đa 65536.",
+  "adminThinkingLevels.sortOrderLabel": "Thứ tự hiển thị",
+  "adminThinkingLevels.isDefaultLabel": "Đặt làm mức mặc định",
+  "adminThinkingLevels.isActiveLabel": "Đang bật (hiện trong bộ chọn)",
+  "adminThinkingLevels.saveButton": "Lưu thay đổi",
+  "adminThinkingLevels.colLabel": "Tên hiển thị",
+  "adminThinkingLevels.colKey": "Key",
+  "adminThinkingLevels.colBudget": "Nghĩ / Trả lời",
+  "adminThinkingLevels.statusDisabled": "Đã ẩn",
+  "adminThinkingLevels.disableAction": "Ẩn mức này",
+  "adminThinkingLevels.disableDialogTitle": "Ẩn mức độ suy nghĩ?",
+  "adminThinkingLevels.disableDialogDescPrefix": "Mức",
+  "adminThinkingLevels.disableDialogDescSuffix":
+    "sẽ không còn hiện trong bộ chọn của người dùng. Tin nhắn cũ dùng mức này vẫn giữ nguyên lịch sử.",
+  "adminThinkingLevels.disableConfirm": "Ẩn mức này",
 
   // admin users page
   "adminUsers.fetchError": "Không thể tải danh sách người dùng.",
@@ -320,6 +364,7 @@ export const en: Record<keyof typeof vi, string> = {
   "chat.greeting": "Hello",
   "chat.welcomeSubtitle": "How can I help you with legal matters today?",
   "chat.composerPlaceholder": "Ask me anything...",
+  "chat.thinkingLevelLabel": "Thinking level",
   "chat.disclaimer": "AI can produce inaccurate information. Please verify important details.",
   "chat.aiThinking": "AI is thinking...",
   "chat.deleteDialogTitle": "Delete conversation?",
@@ -338,6 +383,7 @@ export const en: Record<keyof typeof vi, string> = {
   "adminLayout.navDashboard": "Overview",
   "adminLayout.navUsers": "Users",
   "adminLayout.navDocuments": "Documents",
+  "adminLayout.navThinkingLevels": "Thinking levels",
   "adminLayout.backToChat": "Back to Chat",
 
   // admin dashboard page
@@ -358,6 +404,49 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDashboard.documentStatusSubtitle":
     "Breakdown of active documents by ingestion status.",
   "adminDashboard.noData": "No data yet",
+
+  // admin thinking levels page
+  "adminThinkingLevels.title": "Thinking levels",
+  "adminThinkingLevels.subtitle":
+    "Manage the AI's thinking levels and the token budget for each one.",
+  "adminThinkingLevels.fetchError": "Unable to load thinking levels.",
+  "adminThinkingLevels.saveError": "Unable to save the thinking level.",
+  "adminThinkingLevels.deleteError": "Unable to disable the thinking level.",
+  "adminThinkingLevels.invalidBudget":
+    "Max token (thinking) must be an integer >= 0.",
+  "adminThinkingLevels.invalidMaxOutputTokens":
+    "Max token (answer) must be an integer >= 1.",
+  "adminThinkingLevels.loading": "Loading thinking levels...",
+  "adminThinkingLevels.empty": "No thinking levels yet.",
+  "adminThinkingLevels.addButton": "Add level",
+  "adminThinkingLevels.addTitle": "Add thinking level",
+  "adminThinkingLevels.editTitle": "Edit thinking level",
+  "adminThinkingLevels.formDescription":
+    "A higher token budget lets the AI \"think\" more deeply before answering — but it's slower and costs more.",
+  "adminThinkingLevels.keyLabel": "Key (internal identifier)",
+  "adminThinkingLevels.keyHint":
+    "Lowercase letters, numbers and underscores only — can't be changed after creation.",
+  "adminThinkingLevels.labelViLabel": "Display name (Vietnamese)",
+  "adminThinkingLevels.labelEnLabel": "Display name (English)",
+  "adminThinkingLevels.budgetLabel": "Max token — thinking (thinking budget)",
+  "adminThinkingLevels.budgetHint": "0 disables thinking entirely. Max 32768.",
+  "adminThinkingLevels.maxOutputTokensLabel": "Max token — answer (max output)",
+  "adminThinkingLevels.maxOutputTokensHint":
+    "Cap on the visible answer. Combined with the thinking budget, this is the total the AI may generate for one turn. Max 65536.",
+  "adminThinkingLevels.sortOrderLabel": "Display order",
+  "adminThinkingLevels.isDefaultLabel": "Set as default level",
+  "adminThinkingLevels.isActiveLabel": "Active (shown in the selector)",
+  "adminThinkingLevels.saveButton": "Save changes",
+  "adminThinkingLevels.colLabel": "Display name",
+  "adminThinkingLevels.colKey": "Key",
+  "adminThinkingLevels.colBudget": "Thinking / Answer",
+  "adminThinkingLevels.statusDisabled": "Disabled",
+  "adminThinkingLevels.disableAction": "Disable this level",
+  "adminThinkingLevels.disableDialogTitle": "Disable this thinking level?",
+  "adminThinkingLevels.disableDialogDescPrefix": "Level",
+  "adminThinkingLevels.disableDialogDescSuffix":
+    "will no longer appear in the user selector. Past messages that used it keep their history.",
+  "adminThinkingLevels.disableConfirm": "Disable",
 
   // admin users page
   "adminUsers.fetchError": "Unable to load the user list.",

@@ -72,7 +72,10 @@ export class ChatSessionService {
   // động chat thật nên không được tự bump updatedAt.
   async addTokenUsage(
     sessionId: number,
-    usage: Pick<TokenUsage, 'promptTokens' | 'completionTokens' | 'totalTokens'>,
+    usage: Pick<
+      TokenUsage,
+      'promptTokens' | 'answerTokens' | 'thinkingTokens' | 'totalTokens'
+    >,
   ): Promise<void> {
     const session = await this.sessionRepository.findOneByOrFail({
       id: sessionId,
@@ -83,15 +86,17 @@ export class ChatSessionService {
       .update(ChatSession)
       .set({
         totalPromptTokens: () => `"totalPromptTokens" + :promptTokens`,
-        totalCompletionTokens: () =>
-          `"totalCompletionTokens" + :completionTokens`,
+        totalAnswerTokens: () => `"totalAnswerTokens" + :answerTokens`,
+        totalThinkingTokens: () =>
+          `"totalThinkingTokens" + :thinkingTokens`,
         totalTokens: () => `"totalTokens" + :totalTokens`,
         updatedAt: session.updatedAt,
       })
       .where('id = :id', {
         id: sessionId,
         promptTokens: usage.promptTokens,
-        completionTokens: usage.completionTokens,
+        answerTokens: usage.answerTokens,
+        thinkingTokens: usage.thinkingTokens,
         totalTokens: usage.totalTokens,
       })
       .execute();

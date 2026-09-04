@@ -1,3 +1,19 @@
+// Hình dạng trả về từ GET /thinking-levels (chỉ mức đang bật) và
+// GET /admin/thinking-levels (admin, gồm cả mức đã ẩn) — khớp entity
+// ThinkingLevel bên BE. Số lượng/nội dung mức do admin CRUD, không còn cố
+// định 3 giá trị low/medium/high.
+export interface ThinkingLevelOption {
+  id: number;
+  key: string;
+  labelVi: string;
+  labelEn: string;
+  thinkingBudget: number;
+  maxOutputTokens: number;
+  sortOrder: number;
+  isDefault: boolean;
+  isActive: boolean;
+}
+
 export interface Message {
   id: number | string;
   role: "user" | "assistant";

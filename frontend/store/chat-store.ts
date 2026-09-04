@@ -4,6 +4,7 @@ import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import type { ChatHistoryItem, ChatMessageDto, Message } from "@/types/chat";
 import { translate } from "@/lib/i18n/translations";
 import { useLocaleStore } from "@/store/locale-store";
+import { useThinkingLevelStore } from "@/store/thinking-level-store";
 
 function t(key: Parameters<typeof translate>[1]) {
   return translate(useLocaleStore.getState().locale, key);
@@ -342,7 +343,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // mới nối tiếp, tạo hiệu ứng gõ dần cho tên phiên chat.
       let titleStarted = false;
 
-      await chatService.sendMessageStream(sessionId, trimmed, {
+      const thinkingLevelId = useThinkingLevelStore.getState().selectedId;
+
+      await chatService.sendMessageStream(sessionId, trimmed, thinkingLevelId, {
         onChunk: (chunk) => {
           set((state) => ({
             messages: state.messages.map((m) =>

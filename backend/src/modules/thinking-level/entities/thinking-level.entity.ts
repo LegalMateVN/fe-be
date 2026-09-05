@@ -30,13 +30,21 @@ export class ThinkingLevel {
   @Column({ type: 'int' })
   thinkingBudget: number;
 
-  // Map thẳng sang max_output_tokens của Gemini — trần cho CÂU TRẢ LỜI hiển
-  // thị (khác thinkingBudget, vốn chỉ chặn phần "nghĩ" nội bộ). Cộng 2 số
-  // này = tổng token AI được phép tự sinh ra cho 1 lượt (không tính
-  // promptTokens — phần đó do tài liệu/lịch sử quyết định, không giới hạn
-  // được qua tham số này).
+  // Map thẳng sang max_output_tokens của Gemini — trần TỔNG cho 1 lượt,
+  // thinkingBudget và câu trả lời hiển thị CÙNG CHIA SẺ quỹ này (đã kiểm
+  // chứng bằng test gọi Gemini API thật — KHÔNG PHẢI 2 quỹ cộng dồn riêng
+  // biệt như tưởng ban đầu). thinkingBudget phải nhỏ hơn hẳn giá trị này —
+  // xem ThinkingLevelService.assertValidTokenBudget (chặn ở tầng service).
   @Column({ type: 'int' })
   maxOutputTokens: number;
+
+  // Hướng dẫn phong cách trả lời admin tự viết tay (vd "Suy nghĩ đơn giản,
+  // đi thẳng vào trọng tâm") — optional, LUÔN được AI service ghép THÊM vào
+  // hướng dẫn độ dài tự động (quy đổi từ maxOutputTokens - thinkingBudget),
+  // không thay thế. null = chỉ dùng hướng dẫn độ dài tự động. Xem
+  // GenerationService._build_length_guidance bên AI service.
+  @Column({ type: 'text', nullable: true })
+  promptGuidance: string | null;
 
   // Thứ tự hiển thị trong bộ chọn ở composer — không suy từ thinkingBudget
   // vì admin có thể muốn sắp xếp khác thứ tự giá trị token.

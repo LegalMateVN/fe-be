@@ -12,6 +12,14 @@ export interface ThinkingLevelOption {
   sortOrder: number;
   isDefault: boolean;
   isActive: boolean;
+  // Chỉ GET /thinking-levels (composer) trả field này — mức có nhiều lượt
+  // dùng nhất theo message thật (xem ThinkingLevelService.getMostUsedThinkingLevelId
+  // bên BE). GET /admin/thinking-levels không trả, nên optional.
+  isMostUsed?: boolean;
+  // Hướng dẫn phong cách trả lời admin tự viết tay — optional, LUÔN được AI
+  // service ghép THÊM vào hướng dẫn độ dài tự động, không thay thế. null =
+  // chỉ dùng hướng dẫn độ dài tự động.
+  promptGuidance?: string | null;
 }
 
 // Khớp field name (snake_case) với schema Citation bên AI service

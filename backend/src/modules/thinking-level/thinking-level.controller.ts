@@ -20,10 +20,19 @@ export class ThinkingLevelController {
   @ApiOperation({
     summary: 'List active thinking levels for the chat composer',
   })
-  async findAllActive(): Promise<ResponseData<ThinkingLevel[]>> {
+  async findAllActive(): Promise<
+    ResponseData<(ThinkingLevel & { isMostUsed: boolean })[]>
+  > {
     const levels = await this.thinkingLevelService.findAllActive();
-    return new ResponseData<ThinkingLevel[]>(
-      levels,
+    const mostUsedId = await this.thinkingLevelService.getMostUsedThinkingLevelId(
+      levels.map((level) => level.id),
+    );
+    const result = levels.map((level) => ({
+      ...level,
+      isMostUsed: mostUsedId !== null && level.id === mostUsedId,
+    }));
+    return new ResponseData<(ThinkingLevel & { isMostUsed: boolean })[]>(
+      result,
       HttpStatus.OK,
       HttpMessage.OK,
     );

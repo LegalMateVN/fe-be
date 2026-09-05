@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
@@ -143,7 +148,19 @@ export class DocumentService {
     // cờ còn sót lại (vd race hiếm: bấm hủy đúng lúc chunk cuối vừa xong)
     // làm ảnh hưởng tới lần xử lý tiếp theo của tài liệu này.
     document.cancelRequested = false;
-    await this.documentRepository.save(document);
+
+    // update() thay vì save(document) — document là object trong bộ nhớ lấy
+    // từ lúc upload (chưa từng fetch lại từ DB) nên các cột do AI service ghi
+    // trực tiếp qua raw SQL trong lúc ingest (totalChunks, processedChunks,
+    // normalizedObjectKey — xem postgres_chunk_store.py) chưa từng được set
+    // trên object này. save() sẽ coi các cột đó là NULL và ghi đè mất giá trị
+    // AI service vừa ghi; update() chỉ đụng đúng các cột liệt kê dưới đây.
+    await this.documentRepository.update(document.id, {
+      ingestionStatus: document.ingestionStatus,
+      processedAt: document.processedAt,
+      ingestionError: document.ingestionError,
+      cancelRequested: document.cancelRequested,
+    });
   }
 
   async findAll(query: QueryDocumentDto): Promise<Paginated<Document>> {
@@ -225,6 +242,20 @@ export class DocumentService {
   // không cần cấu hình CORS cho MinIO.
   async getContentStream(objectKey: string): Promise<Readable> {
     return this.minioService.getObjectStream(objectKey);
+  }
+
+  // Bản text đã chuẩn hóa (trước khi chunk/embed) — AI service ghi
+  // normalizedObjectKey trực tiếp vào bảng documents khi ingest (xem
+  // postgres_chunk_store.set_normalized_object_key). Tài liệu chưa từng
+  // ingest thành công thì chưa có gì để xem.
+  async getNormalizedContentStream(document: Document): Promise<Readable> {
+    if (!document.normalizedObjectKey) {
+      throw new NotFoundException(
+        'Normalized content is not available for this document yet',
+      );
+    }
+
+    return this.minioService.getObjectStream(document.normalizedObjectKey);
   }
 
   async updateTitle(
@@ -332,6 +363,8 @@ export class DocumentService {
     document.ingestionError = undefined;
     document.totalChunks = undefined;
     document.processedChunks = 0;
+    document.totalPages = undefined;
+    document.processedPages = 0;
 
     const restoredDocument = await this.documentRepository.save(document);
 
@@ -340,6 +373,51 @@ export class DocumentService {
     void this.processIngestion(restoredDocument);
 
     return restoredDocument;
+  }
+
+  // Xóa hẳn — chỉ áp dụng cho tài liệu đã xóa mềm trước đó (isDeleted=true).
+  // Khác softDelete() (giữ lại file gốc trong MinIO để còn khôi phục được),
+  // thao tác này xóa cả file gốc lẫn bản chuẩn hóa khỏi MinIO và xóa hẳn
+  // dòng trong DB — không thể hoàn tác.
+  async permanentlyDelete(id: number): Promise<Document | null> {
+    const document = await this.documentRepository.findOne({
+      where: { id, isDeleted: true },
+    });
+
+    if (!document) {
+      return null;
+    }
+
+    // Best-effort: softDelete() đã dọn chunks/embeddings từ trước, gọi lại
+    // ở đây chỉ để phòng trường hợp lần dọn đó từng lỗi giữa chừng — không
+    // để lỗi dọn dẹp chặn việc xóa vĩnh viễn mà admin đã xác nhận.
+    try {
+      await this.aiService.deleteDocumentChunks(document.id);
+    } catch (error) {
+      this.logger.error(
+        `Chunk cleanup before permanent delete failed id=${document.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+
+    try {
+      await this.minioService.removeObject(document.objectKey);
+
+      if (document.normalizedObjectKey) {
+        await this.minioService.removeObject(document.normalizedObjectKey);
+      }
+    } catch (error) {
+      this.logger.error(
+        `MinIO cleanup before permanent delete failed id=${document.id}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+
+    await this.documentRepository.delete(document.id);
+
+    this.logger.log(`Document permanently deleted id=${document.id}`);
+
+    return document;
   }
 
   async requestCancelIngestion(id: number): Promise<Document | null> {

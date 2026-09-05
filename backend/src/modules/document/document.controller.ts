@@ -34,8 +34,10 @@ import {
   ApiDeleteDocument,
   ApiGetDocument,
   ApiGetDocumentContent,
+  ApiGetDocumentNormalizedContent,
   ApiGetDocuments,
   ApiGetDocumentViewUrl,
+  ApiPermanentlyDeleteDocument,
   ApiRestoreDocument,
   ApiUpdateDocumentTitle,
   ApiUploadDocument,
@@ -175,6 +177,32 @@ export class DocumentController {
     stream.pipe(res);
   }
 
+  @Get(':id/normalized-content')
+  @Roles(Role.USER, Role.ADMIN)
+  @ApiGetDocumentNormalizedContent()
+  async getNormalizedContent(
+    @Param('id', ParseIntPipe) id: number,
+    @Res() res: Response,
+  ): Promise<void> {
+    const document = await this.documentService.findOne(id);
+
+    if (!document) {
+      throw new NotFoundException(
+        new ResponseData<Document>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    const stream =
+      await this.documentService.getNormalizedContentStream(document);
+
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    stream.pipe(res);
+  }
+
   @Patch(':id')
   @ApiUpdateDocumentTitle()
   async updateTitle(
@@ -217,6 +245,26 @@ export class DocumentController {
     }
 
     return new ResponseData<Document>(document, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Delete(':id/permanent')
+  @ApiPermanentlyDeleteDocument()
+  async permanentlyDelete(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<null>> {
+    const document = await this.documentService.permanentlyDelete(id);
+
+    if (!document) {
+      throw new NotFoundException(
+        new ResponseData<Document>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<null>(null, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Patch(':id/restore')

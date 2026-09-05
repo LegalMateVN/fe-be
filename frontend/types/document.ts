@@ -16,7 +16,10 @@ export interface LegalDocument {
   ingestionError: string | null;
   totalChunks: number | null;
   processedChunks: number;
+  totalPages: number | null;
+  processedPages: number;
   processedAt: string | null;
+  normalizedObjectKey: string | null;
   isDeleted: boolean;
   uploadedAt: string;
   updatedAt: string;

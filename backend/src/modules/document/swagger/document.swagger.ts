@@ -159,6 +159,26 @@ export function ApiGetDocumentContent() {
   );
 }
 
+export function ApiGetDocumentNormalizedContent() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Stream the normalized text of a document',
+      description:
+        'Streams the plain-text version of the document produced by the AI service normalizer, right before it gets split into chunks and embedded. Only available once the document has been ingested at least once.',
+    }),
+    ApiParam({
+      name: 'id',
+      type: Number,
+      example: 1,
+      description: 'Document ID',
+    }),
+    ApiOkResponse({ description: 'Normalized text streamed successfully' }),
+    ApiNotFoundResponse({
+      description: 'Document not found or normalized text not yet available',
+    }),
+  );
+}
+
 export function ApiUpdateDocumentTitle() {
   return applyDecorators(
     ApiOperation({
@@ -192,6 +212,24 @@ export function ApiDeleteDocument() {
     }),
     ApiOkResponse({ description: 'Document deleted successfully' }),
     ApiNotFoundResponse({ description: 'Document not found' }),
+  );
+}
+
+export function ApiPermanentlyDeleteDocument() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Permanently delete a document',
+      description:
+        'Irreversibly deletes a document that has already been soft-deleted: removes the DB row and purges the original file (and normalized text, if any) from MinIO. Only allowed for documents currently soft-deleted.',
+    }),
+    ApiParam({
+      name: 'id',
+      type: Number,
+      example: 1,
+      description: 'Document ID',
+    }),
+    ApiOkResponse({ description: 'Document permanently deleted successfully' }),
+    ApiNotFoundResponse({ description: 'Soft-deleted document not found' }),
   );
 }
 

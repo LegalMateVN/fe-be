@@ -202,6 +202,7 @@ export class ChatMessagesService {
         history,
         thinkingLevel.thinkingBudget,
         thinkingLevel.maxOutputTokens,
+        thinkingLevel.promptGuidance,
       );
 
       const onClientClose = () => {
@@ -420,6 +421,7 @@ export class ChatMessagesService {
         history,
         thinkingLevel.thinkingBudget,
         thinkingLevel.maxOutputTokens,
+        thinkingLevel.promptGuidance,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 

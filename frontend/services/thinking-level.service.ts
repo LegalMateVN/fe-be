@@ -29,6 +29,7 @@ export interface CreateThinkingLevelInput {
   maxOutputTokens: number;
   sortOrder?: number;
   isDefault?: boolean;
+  promptGuidance?: string;
 }
 
 export async function createThinkingLevel(
@@ -49,6 +50,7 @@ export interface UpdateThinkingLevelInput {
   sortOrder?: number;
   isDefault?: boolean;
   isActive?: boolean;
+  promptGuidance?: string;
 }
 
 export async function updateThinkingLevel(

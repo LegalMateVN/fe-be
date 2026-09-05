@@ -23,7 +23,8 @@ export class UpdateThinkingLevelDto {
   labelEn?: string;
 
   @ApiProperty({
-    description: 'Trần token cho bước "suy nghĩ" (thinking_budget)',
+    description:
+      'Trần token cho bước "suy nghĩ" (thinking_budget) — CHIA CHUNG 1 quỹ token với maxOutputTokens, phải nhỏ hơn hẳn maxOutputTokens (xem mô tả field đó).',
     required: false,
     minimum: 0,
     maximum: 32768,
@@ -35,7 +36,8 @@ export class UpdateThinkingLevelDto {
   thinkingBudget?: number;
 
   @ApiProperty({
-    description: 'Trần token cho câu trả lời hiển thị (max_output_tokens)',
+    description:
+      'Trần TỔNG token cho 1 lượt (thinking + câu trả lời hiển thị cùng chia sẻ quỹ này, đã kiểm chứng bằng test API thật — không phải 2 quỹ cộng dồn riêng). Server từ chối nếu thinkingBudget > 75% giá trị này.',
     required: false,
     minimum: 1,
     maximum: 65536,
@@ -66,4 +68,14 @@ export class UpdateThinkingLevelDto {
   @IsOptional()
   @IsBoolean()
   isActive?: boolean;
+
+  @ApiProperty({
+    description:
+      'Hướng dẫn phong cách trả lời tự viết tay — LUÔN được ghép THÊM vào hướng dẫn độ dài tự động (quy đổi từ maxOutputTokens - thinkingBudget), không thay thế.',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  promptGuidance?: string;
 }

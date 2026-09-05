@@ -38,8 +38,8 @@ export class CreateThinkingLevelDto {
 
   @ApiProperty({
     description:
-      'Trần token dành cho bước "suy nghĩ" nội bộ của Gemini (thinking_config.thinking_budget) — 0 = tắt hẳn',
-    example: 16384,
+      'Trần token dành cho bước "suy nghĩ" nội bộ của Gemini (thinking_config.thinking_budget) — 0 = tắt hẳn. CHIA CHUNG 1 quỹ token với maxOutputTokens (không phải cộng thêm riêng) — phải nhỏ hơn hẳn maxOutputTokens, xem mô tả field đó.',
+    example: 4096,
     minimum: 0,
     maximum: 32768,
   })
@@ -50,8 +50,8 @@ export class CreateThinkingLevelDto {
 
   @ApiProperty({
     description:
-      'Trần token cho CÂU TRẢ LỜI hiển thị (max_output_tokens) — cộng với thinkingBudget = tổng token AI được tự sinh ra cho 1 lượt',
-    example: 4096,
+      'Trần TỔNG số token Gemini được sinh ra cho 1 lượt — thinking + câu trả lời hiển thị CÙNG CHIA SẺ quỹ này (đã kiểm chứng bằng test gọi API thật, KHÔNG PHẢI 2 quỹ cộng dồn riêng biệt). thinkingBudget đặt quá gần/vượt số này sẽ làm câu trả lời bị cắt cụt hoặc mất trắng — server sẽ từ chối nếu thinkingBudget > 75% giá trị này.',
+    example: 8192,
     minimum: 1,
     maximum: 65536,
   })
@@ -72,4 +72,15 @@ export class CreateThinkingLevelDto {
   @IsOptional()
   @IsBoolean()
   isDefault?: boolean;
+
+  @ApiProperty({
+    description:
+      'Hướng dẫn phong cách trả lời tự viết tay (vd "Suy nghĩ đơn giản, đi thẳng vào trọng tâm") — LUÔN được ghép THÊM vào hướng dẫn độ dài tự động (quy đổi từ maxOutputTokens - thinkingBudget), không thay thế. Để trống nếu không cần.',
+    required: false,
+    example: 'Suy nghĩ đơn giản, đi thẳng vào trọng tâm.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(1000)
+  promptGuidance?: string;
 }

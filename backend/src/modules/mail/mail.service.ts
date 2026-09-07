@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+import { t } from '../../i18n/messages';
 
 @Injectable()
 export class MailService {
@@ -25,12 +26,15 @@ export class MailService {
   }
 
   async sendPasswordResetEmail(to: string, resetLink: string): Promise<void> {
-    const subject = 'Đặt lại mật khẩu - Legal AI';
+    // t() đọc locale hiện tại của request đang gọi forgotPassword() qua
+    // AsyncLocalStorage (xem src/i18n/locale-context.ts) — email được soạn
+    // bằng đúng ngôn ngữ FE của người dùng tại thời điểm yêu cầu.
+    const subject = t('mail.resetPasswordSubject');
     const html = `
-      <p>Xin chào,</p>
-      <p>Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản Legal AI gắn với email này.</p>
-      <p><a href="${resetLink}">Nhấn vào đây để đặt lại mật khẩu</a> (liên kết có hiệu lực trong 15 phút).</p>
-      <p>Nếu bạn không yêu cầu điều này, hãy bỏ qua email này — mật khẩu của bạn sẽ không bị thay đổi.</p>
+      <p>${t('mail.resetPasswordGreeting')}</p>
+      <p>${t('mail.resetPasswordIntro')}</p>
+      <p><a href="${resetLink}">${t('mail.resetPasswordCta')}</a> ${t('mail.resetPasswordExpiry')}</p>
+      <p>${t('mail.resetPasswordIgnore')}</p>
     `;
 
     if (!this.transporter) {

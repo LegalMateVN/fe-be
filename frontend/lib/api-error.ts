@@ -6,6 +6,9 @@ type ApiErrorResponse = {
   };
 };
 
+// Backend (LocaleMiddleware + AllExceptionsFilter, xem src/i18n bên backend)
+// đã dịch message theo đúng Accept-Language mà apiClient gửi lên — chỉ cần
+// hiển thị nguyên văn, không cần dịch lại ở đây.
 export function getApiErrorMessage(err: unknown): string | null {
   if (typeof err !== "object" || err === null || !("response" in err)) {
     return null;

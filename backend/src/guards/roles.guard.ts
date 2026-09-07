@@ -7,6 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { Role } from '../global/globalEnum';
+import { t } from '../i18n/messages';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
@@ -27,9 +28,7 @@ export class RolesGuard implements CanActivate {
     const hasRole = requiredRoles.some((role) => user.role === role);
 
     if (!hasRole) {
-      throw new ForbiddenException(
-        'Bạn không có quyền thực hiện hành động này!',
-      );
+      throw new ForbiddenException(t('common.actionForbidden'));
     }
 
     return true;

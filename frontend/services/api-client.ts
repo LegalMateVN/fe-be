@@ -1,5 +1,6 @@
 import axios from "axios";
 import { useAuthStore } from "@/store/auth-store";
+import { useLocaleStore } from "@/store/locale-store";
 import type { PageMeta } from "@/types/pagination";
 
 export const apiClient = axios.create({
@@ -15,6 +16,9 @@ apiClient.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
+    // Backend dịch mọi message (lỗi lẫn thành công) theo header này — xem
+    // LocaleMiddleware bên backend. Không có header thì backend fallback "vi".
+    config.headers["Accept-Language"] = useLocaleStore.getState().locale;
     return config;
   },
   (error) => Promise.reject(error),

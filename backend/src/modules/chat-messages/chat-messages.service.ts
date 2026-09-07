@@ -62,12 +62,6 @@ export class ChatMessagesService {
   ): Promise<GetSessionMessagesResult> {
     await this.chatSessionService.getSessionForUser(sessionId, userId);
 
-    // TODO(tạm thời): delay giả để test UI loading khi lazy-load trang cũ
-    // hơn — xoá dòng này khi test xong, không dùng cho lần load trang đầu.
-    if (cursor) {
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    }
-
     const filter = cursor
       ? { sessionId, _id: { $lt: cursor } }
       : { sessionId };

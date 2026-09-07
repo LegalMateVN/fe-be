@@ -8,6 +8,7 @@ export interface User {
   phone?: string;
   dateOfBirth?: string;
   isActive?: boolean;
+  avatarUrl?: string | null;
   created_At?: string;
   updated_At?: string;
 }

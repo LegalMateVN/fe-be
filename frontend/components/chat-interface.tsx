@@ -49,7 +49,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -862,6 +862,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     lastMessage?.role === "assistant" &&
     lastMessage.content === "";
   const avatarChar = userName.charAt(0).toUpperCase();
+  const avatarUrl = user?.avatarUrl;
 
   const errorBanner = error ? (
     <div className="mb-3 px-4 py-2.5 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2">
@@ -1206,6 +1207,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                 >
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10">
+                      {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
                       <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
                         {avatarChar}
                       </AvatarFallback>
@@ -1248,6 +1250,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                 className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left transition-colors hover:bg-accent"
               >
                 <Avatar className="h-9 w-9">
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
                   <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
                     {avatarChar}
                   </AvatarFallback>
@@ -1344,6 +1347,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                       className="flex gap-3 sm:gap-4 flex-row-reverse"
                     >
                       <Avatar className="w-8 h-8 sm:w-10 sm:h-10 border border-border bg-primary">
+                        {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
                         <AvatarFallback className="bg-primary">
                           <User className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
                         </AvatarFallback>

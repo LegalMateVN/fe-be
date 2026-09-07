@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -6,9 +7,12 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
+import { randomUUID } from 'crypto';
+import { extname } from 'path';
 import { Role } from 'src/global/globalEnum';
 import { Repository } from 'typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
+import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
 import { ChangePasswordDto } from './dto/changePassword.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
 import { QueryUserDto, UserStatusFilter } from './dto/queryUser.dto';
@@ -21,6 +25,9 @@ export type ChangePasswordResult =
   | { type: 'INVALID_CURRENT_PASSWORD' }
   | { type: 'NOT_FOUND' };
 
+const AVATAR_ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_AVATAR_FILE_SIZE = 3 * 1024 * 1024;
+
 @Injectable()
 export class UserService {
   private readonly logger = new Logger(UserService.name);
@@ -28,7 +35,20 @@ export class UserService {
   constructor(
     @InjectRepository(User)
     private userRepository: Repository<User>,
+    private readonly minioService: MinioService,
   ) {}
+
+  // Gắn avatarUrl (dựng từ avatarObjectKey) trước khi trả user ra ngoài —
+  // xem comment trên User.avatarUrl. Áp dụng ở MỌI điểm trả về User cho
+  // controller, không chỉ mấy chỗ liên quan avatar, để field này luôn có mặt
+  // nhất quán trên toàn bộ response chứa User. Public — AuthService.login()
+  // cũng cần gọi (user đăng nhập lấy từ validateUser(), không qua findOne()).
+  withAvatarUrl(user: User): User {
+    user.avatarUrl = user.avatarObjectKey
+      ? this.minioService.getPublicUrl(user.avatarObjectKey)
+      : null;
+    return user;
+  }
 
   async create(createUserDto: CreateUserDto): Promise<User> {
     this.logger.log(`Creating user email=${createUserDto.email}`);
@@ -52,7 +72,7 @@ export class UserService {
     });
 
     const savedUser = await this.userRepository.save(newUser);
-    return this.withoutPassword(savedUser);
+    return this.withAvatarUrl(this.withoutPassword(savedUser));
   }
 
   async registerAsUser(createUserDto: CreateUserDto): Promise<User> {
@@ -86,11 +106,14 @@ export class UserService {
       qb.orderBy('user.created_At', 'DESC');
     }
 
-    return paginate(qb, query);
+    const result = await paginate(qb, query);
+    result.items = result.items.map((user) => this.withAvatarUrl(user));
+    return result;
   }
 
   async findOne(id: number): Promise<User | null> {
-    return this.userRepository.findOneBy({ id });
+    const user = await this.userRepository.findOneBy({ id });
+    return user ? this.withAvatarUrl(user) : null;
   }
 
   async update(id: number, updateUserDto: UpdateUserDto): Promise<User | null> {
@@ -108,7 +131,8 @@ export class UserService {
       await this.userRepository.update(id, updateData);
     }
 
-    return this.userRepository.findOneBy({ id });
+    const updated = await this.userRepository.findOneBy({ id });
+    return updated ? this.withAvatarUrl(updated) : null;
   }
 
   async updateProfile(
@@ -131,7 +155,81 @@ export class UserService {
       await this.userRepository.update(id, updateData);
     }
 
-    return this.userRepository.findOneBy({ id });
+    const updated = await this.userRepository.findOneBy({ id });
+    return updated ? this.withAvatarUrl(updated) : null;
+  }
+
+  // Ảnh cũ (nếu có) bị xoá khỏi MinIO SAU KHI ảnh mới lưu thành công — tránh
+  // để user mất avatar hoàn toàn nếu upload ảnh mới thất bại giữa chừng.
+  // Best-effort: lỗi xoá ảnh cũ chỉ log, không chặn response (khác lỗi upload
+  // ảnh mới — cái đó PHẢI chặn vì user sẽ không có avatar nào để hiện).
+  async uploadAvatar(
+    id: number,
+    file: Express.Multer.File,
+  ): Promise<User | null> {
+    if (!file) {
+      throw new BadRequestException('File is required');
+    }
+
+    if (!AVATAR_ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+      throw new BadRequestException(
+        'Only JPEG, PNG, and WEBP images are allowed',
+      );
+    }
+
+    if (file.size > MAX_AVATAR_FILE_SIZE) {
+      throw new BadRequestException('File size must not exceed 3MB');
+    }
+
+    const user = await this.userRepository.findOneBy({ id });
+    if (!user) {
+      return null;
+    }
+
+    const extension = extname(file.originalname).toLowerCase();
+    const objectKey = `${AVATAR_OBJECT_PREFIX}${randomUUID()}${extension}`;
+
+    await this.minioService.uploadBuffer({
+      objectKey,
+      buffer: file.buffer,
+      mimeType: file.mimetype,
+    });
+
+    const previousObjectKey = user.avatarObjectKey;
+    user.avatarObjectKey = objectKey;
+    await this.userRepository.save(user);
+
+    if (previousObjectKey) {
+      try {
+        await this.minioService.removeObject(previousObjectKey);
+      } catch (error) {
+        this.logger.warn(
+          `Failed to remove previous avatar key=${previousObjectKey}: ${error}`,
+        );
+      }
+    }
+
+    return this.withAvatarUrl(user);
+  }
+
+  async removeAvatar(id: number): Promise<User | null> {
+    const user = await this.userRepository.findOneBy({ id });
+    if (!user) {
+      return null;
+    }
+
+    if (user.avatarObjectKey) {
+      const objectKey = user.avatarObjectKey;
+      user.avatarObjectKey = null;
+      await this.userRepository.save(user);
+      try {
+        await this.minioService.removeObject(objectKey);
+      } catch (error) {
+        this.logger.warn(`Failed to remove avatar key=${objectKey}: ${error}`);
+      }
+    }
+
+    return this.withAvatarUrl(user);
   }
 
   async remove(id: number): Promise<boolean> {

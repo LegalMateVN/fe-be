@@ -19,6 +19,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/filter-select";
@@ -231,7 +232,17 @@ export default function UsersManagementPage() {
                 return (
                   <TableRow key={user.id}>
                     <TableCell className="font-medium">
-                      {user.name || "-"}
+                      <div className="flex items-center gap-2.5">
+                        <Avatar className="size-7">
+                          {user.avatarUrl && (
+                            <AvatarImage src={user.avatarUrl} alt={user.name || user.email} />
+                          )}
+                          <AvatarFallback className="bg-primary text-xs font-bold text-primary-foreground">
+                            {(user.name || user.email).charAt(0).toUpperCase()}
+                          </AvatarFallback>
+                        </Avatar>
+                        <span>{user.name || "-"}</span>
+                      </div>
                     </TableCell>
                     <TableCell>{user.email}</TableCell>
                     <TableCell>{user.phone || "-"}</TableCell>

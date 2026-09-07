@@ -8,22 +8,23 @@ import {
 } from 'class-validator';
 import { IsMinAge } from 'src/common/validators/is-min-age.decorator';
 import { IsStrongPassword } from 'src/common/validators/is-strong-password.decorator';
+import { t } from 'src/i18n/messages';
 
 export class CreateUserDto {
   @ApiProperty({
     description: 'Full name of the user',
     example: 'Nguyen Duc Hung',
   })
-  @IsNotEmpty({ message: 'Họ tên là bắt buộc' })
-  @MinLength(4, { message: 'Họ tên phải có ít nhất 4 ký tự' })
+  @IsNotEmpty({ message: () => t('validation.nameRequired') })
+  @MinLength(4, { message: () => t('validation.nameMinLength') })
   name: string;
 
   @ApiProperty({
     description: 'Unique login email',
     example: 'hung.nguyen@example.com',
   })
-  @IsEmail({}, { message: 'Email không đúng định dạng' })
-  @IsNotEmpty({ message: 'Email là bắt buộc' })
+  @IsEmail({}, { message: () => t('validation.emailInvalidFormat') })
+  @IsNotEmpty({ message: () => t('validation.emailRequired') })
   email: string;
 
   @ApiProperty({
@@ -31,19 +32,19 @@ export class CreateUserDto {
     example: '0912345678',
   })
   @IsPhoneNumber('VN', {
-    message: 'Số điện thoại phải là số điện thoại Việt Nam hợp lệ',
+    message: () => t('validation.phoneInvalidVN'),
   })
-  @IsNotEmpty({ message: 'Số điện thoại là bắt buộc' })
+  @IsNotEmpty({ message: () => t('validation.phoneRequired') })
   phone: string;
 
   @ApiProperty({
     description: 'Account password, stored as a bcrypt hash',
     example: 'StrongPassword123@',
   })
-  @IsNotEmpty({ message: 'Mật khẩu là bắt buộc' })
-  @MinLength(8, { message: 'Mật khẩu phải có ít nhất 8 ký tự' })
+  @IsNotEmpty({ message: () => t('validation.passwordRequired') })
+  @MinLength(8, { message: () => t('validation.passwordMinLength') })
   @IsStrongPassword({
-    message: 'Mật khẩu phải có chữ hoa, chữ thường, số và ký tự đặc biệt',
+    message: () => t('validation.passwordStrength'),
   })
   password: string;
 
@@ -51,8 +52,8 @@ export class CreateUserDto {
     description: 'Birth date in ISO format',
     example: '2004-09-13',
   })
-  @IsDateString({}, { message: 'Ngày sinh phải là ngày hợp lệ' })
-  @IsNotEmpty({ message: 'Ngày sinh là bắt buộc' })
-  @IsMinAge(14, { message: 'Bạn phải từ 14 tuổi trở lên để đăng ký' })
+  @IsDateString({}, { message: () => t('validation.dobInvalid') })
+  @IsNotEmpty({ message: () => t('validation.dobRequired') })
+  @IsMinAge(14, { message: () => t('validation.minAge', { years: 14 }) })
   dateOfBirth: string;
 }

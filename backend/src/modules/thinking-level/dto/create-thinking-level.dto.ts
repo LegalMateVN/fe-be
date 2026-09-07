@@ -10,6 +10,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { t } from 'src/i18n/messages';
 
 export class CreateThinkingLevelDto {
   @ApiProperty({
@@ -17,22 +18,22 @@ export class CreateThinkingLevelDto {
     example: 'ultra',
   })
   @IsString()
-  @IsNotEmpty({ message: 'Key là bắt buộc' })
+  @IsNotEmpty({ message: () => t('thinkingLevel.keyRequired') })
   @MaxLength(50)
   @Matches(/^[a-z0-9_]+$/, {
-    message: 'Key chỉ được chứa chữ thường, số và dấu gạch dưới',
+    message: () => t('thinkingLevel.keyFormat'),
   })
   key: string;
 
   @ApiProperty({ description: 'Tên hiển thị (tiếng Việt)', example: 'Siêu cao' })
   @IsString()
-  @IsNotEmpty({ message: 'Tên hiển thị (VI) là bắt buộc' })
+  @IsNotEmpty({ message: () => t('thinkingLevel.labelViRequired') })
   @MaxLength(50)
   labelVi: string;
 
   @ApiProperty({ description: 'Tên hiển thị (tiếng Anh)', example: 'Ultra' })
   @IsString()
-  @IsNotEmpty({ message: 'Tên hiển thị (EN) là bắt buộc' })
+  @IsNotEmpty({ message: () => t('thinkingLevel.labelEnRequired') })
   @MaxLength(50)
   labelEn: string;
 
@@ -44,8 +45,8 @@ export class CreateThinkingLevelDto {
     maximum: 32768,
   })
   @IsInt()
-  @Min(0, { message: 'Max token phải >= 0' })
-  @Max(32768, { message: 'Max token vượt quá giới hạn model hỗ trợ' })
+  @Min(0, { message: () => t('thinkingLevel.minTokenNonNegative') })
+  @Max(32768, { message: () => t('thinkingLevel.maxTokenTooHigh') })
   thinkingBudget: number;
 
   @ApiProperty({
@@ -56,8 +57,8 @@ export class CreateThinkingLevelDto {
     maximum: 65536,
   })
   @IsInt()
-  @Min(1, { message: 'Max output token phải >= 1' })
-  @Max(65536, { message: 'Max output token vượt quá giới hạn model hỗ trợ' })
+  @Min(1, { message: () => t('thinkingLevel.minOutputTokenAtLeastOne') })
+  @Max(65536, { message: () => t('thinkingLevel.maxOutputTokenTooHigh') })
   maxOutputTokens: number;
 
   @ApiProperty({ description: 'Thứ tự hiển thị trong bộ chọn', required: false })

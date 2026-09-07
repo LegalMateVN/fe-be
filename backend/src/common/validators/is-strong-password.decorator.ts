@@ -4,6 +4,7 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
+import { t } from 'src/i18n/messages';
 
 const LOWERCASE = /[a-z]/;
 const UPPERCASE = /[A-Z]/;
@@ -23,7 +24,7 @@ class IsStrongPasswordConstraint implements ValidatorConstraintInterface {
   }
 
   defaultMessage(): string {
-    return 'Mật khẩu phải có chữ hoa, chữ thường, số và ký tự đặc biệt';
+    return t('validation.passwordStrength');
   }
 }
 

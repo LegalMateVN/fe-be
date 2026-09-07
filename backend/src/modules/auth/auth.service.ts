@@ -9,6 +9,7 @@ import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
+import { t } from '../../i18n/messages';
 import { MailService } from '../mail/mail.service';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
@@ -105,9 +106,7 @@ export class AuthService {
       resetToken.usedAt ||
       resetToken.expiresAt.getTime() < Date.now()
     ) {
-      throw new BadRequestException(
-        'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn',
-      );
+      throw new BadRequestException(t('auth.resetLinkInvalid'));
     }
 
     await this.userService.setPassword(resetToken.userId, newPassword);
@@ -123,7 +122,7 @@ export class AuthService {
 
     if (lastRequestAt && now - lastRequestAt < FORGOT_PASSWORD_COOLDOWN_MS) {
       throw new HttpException(
-        'Bạn vừa yêu cầu đặt lại mật khẩu, vui lòng thử lại sau ít phút',
+        t('auth.forgotPasswordCooldown'),
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }

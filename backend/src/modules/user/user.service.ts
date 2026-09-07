@@ -10,6 +10,7 @@ import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import { Role } from 'src/global/globalEnum';
+import { t } from 'src/i18n/messages';
 import { Repository } from 'typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
 import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
@@ -58,7 +59,7 @@ export class UserService {
     });
 
     if (existingUser) {
-      throw new ConflictException('Email đã được sử dụng');
+      throw new ConflictException(t('user.emailInUse'));
     }
 
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
@@ -168,17 +169,15 @@ export class UserService {
     file: Express.Multer.File,
   ): Promise<User | null> {
     if (!file) {
-      throw new BadRequestException('File is required');
+      throw new BadRequestException(t('validation.fileRequired'));
     }
 
     if (!AVATAR_ALLOWED_MIME_TYPES.includes(file.mimetype)) {
-      throw new BadRequestException(
-        'Only JPEG, PNG, and WEBP images are allowed',
-      );
+      throw new BadRequestException(t('user.avatarTypeNotAllowed'));
     }
 
     if (file.size > MAX_AVATAR_FILE_SIZE) {
-      throw new BadRequestException('File size must not exceed 3MB');
+      throw new BadRequestException(t('user.avatarTooLarge'));
     }
 
     const user = await this.userRepository.findOneBy({ id });
@@ -263,7 +262,7 @@ export class UserService {
     }
 
     if (!user.isActive) {
-      throw new UnauthorizedException('Tài khoản của bạn đã bị khóa');
+      throw new UnauthorizedException(t('auth.accountLocked'));
     }
 
     return user;

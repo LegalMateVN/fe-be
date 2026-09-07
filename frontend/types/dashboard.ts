@@ -54,6 +54,14 @@ export interface TopActiveUser {
   questionCount: number;
 }
 
+export interface ThinkingLevelUsage {
+  thinkingLevelId: number;
+  labelVi: string;
+  labelEn: string;
+  isActive: boolean;
+  count: number;
+}
+
 export interface DashboardStats {
   totals: DashboardTotals;
   monthlyQuestions: MonthlyQuestionCount[];
@@ -63,4 +71,5 @@ export interface DashboardStats {
   monthlyTokenUsage: MonthlyTokenUsage[];
   monthlyResponseTime: MonthlyResponseTime[];
   topActiveUsers: TopActiveUser[];
+  thinkingLevelUsage: ThinkingLevelUsage[];
 }

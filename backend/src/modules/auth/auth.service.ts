@@ -35,6 +35,11 @@ export class AuthService {
 
   login(user: User) {
     const payload = { email: user.email, sub: user.id, role: user.role };
+    // user ở đây tới từ UserService.validateUser() (query riêng có
+    // addSelect password để so khớp) — không đi qua findOne() nên chưa có
+    // avatarUrl, phải tự gắn ở đây.
+    const { avatarUrl } = this.userService.withAvatarUrl(user);
+
     return {
       access_token: this.jwtService.sign(payload),
       user: {
@@ -44,6 +49,7 @@ export class AuthService {
         phone: user.phone,
         dateOfBirth: user.dateOfBirth,
         isActive: user.isActive,
+        avatarUrl,
         created_At: user.created_At,
         updated_At: user.updated_At,
         role: user.role,

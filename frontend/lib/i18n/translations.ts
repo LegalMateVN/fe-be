@@ -96,6 +96,10 @@ export const vi = {
   "adminDashboard.documentsByTypeTitle": "Loại tài liệu",
   "adminDashboard.documentsByTypeSubtitle":
     "Phân bổ tài liệu đang hoạt động theo định dạng file.",
+  "adminDashboard.thinkingLevelUsageTitle": "Mức độ suy nghĩ được dùng",
+  "adminDashboard.thinkingLevelUsageSubtitle":
+    "Phân bổ số câu trả lời của AI theo từng mức độ suy nghĩ được chọn.",
+  "adminDashboard.thinkingLevelUsageCenterLabel": "Lượt trả lời",
   "adminDashboard.tokenUsageTitle": "Token sử dụng theo tháng",
   "adminDashboard.tokenUsageSubtitle":
     "Token đầu vào và đầu ra AI service tiêu tốn trong 6 tháng gần nhất.",
@@ -351,6 +355,12 @@ export const vi = {
   "profile.createdAtLabel": "Ngày tạo tài khoản",
   "profile.updateSectionTitle": "Cập nhật hồ sơ",
   "profile.loadingProfile": "Đang tải thông tin hồ sơ...",
+  "profile.changeAvatar": "Đổi ảnh đại diện",
+  "profile.removeAvatar": "Xoá ảnh đại diện",
+  "profile.avatarUploadError": "Không thể tải ảnh đại diện lên.",
+  "profile.avatarRemoveError": "Không thể xoá ảnh đại diện.",
+  "profile.avatarTooLarge": "Ảnh đại diện tối đa 3MB.",
+  "profile.avatarInvalidType": "Chỉ chấp nhận ảnh JPEG, PNG, hoặc WEBP.",
   "profile.nameLabel": "Họ tên",
   "profile.namePlaceholder": "Nhập họ tên",
   "profile.phoneLabel": "SĐT",
@@ -462,6 +472,10 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDashboard.documentsByTypeTitle": "Document type",
   "adminDashboard.documentsByTypeSubtitle":
     "Breakdown of active documents by file format.",
+  "adminDashboard.thinkingLevelUsageTitle": "Thinking level usage",
+  "adminDashboard.thinkingLevelUsageSubtitle":
+    "Breakdown of AI answers by the thinking level selected.",
+  "adminDashboard.thinkingLevelUsageCenterLabel": "Answers",
   "adminDashboard.tokenUsageTitle": "Token usage per month",
   "adminDashboard.tokenUsageSubtitle":
     "Prompt and completion tokens spent by the AI service over the last 6 months.",
@@ -716,6 +730,12 @@ export const en: Record<keyof typeof vi, string> = {
   "profile.createdAtLabel": "Account created on",
   "profile.updateSectionTitle": "Update profile",
   "profile.loadingProfile": "Loading profile information...",
+  "profile.changeAvatar": "Change avatar",
+  "profile.removeAvatar": "Remove avatar",
+  "profile.avatarUploadError": "Failed to upload avatar.",
+  "profile.avatarRemoveError": "Failed to remove avatar.",
+  "profile.avatarTooLarge": "Avatar must be at most 3MB.",
+  "profile.avatarInvalidType": "Only JPEG, PNG, or WEBP images are allowed.",
   "profile.nameLabel": "Full name",
   "profile.namePlaceholder": "Enter your full name",
   "profile.phoneLabel": "Phone",

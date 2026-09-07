@@ -64,6 +64,21 @@ export class TopActiveUserDto {
   questionCount: number;
 }
 
+// Chỉ tính message assistant đã gắn thinkingLevelId — message cũ tạo trước
+// khi tính năng thinking level tồn tại (thinkingLevelId=null) không thuộc
+// mức nào nên bị loại khỏi thống kê này (xem aggregateThinkingLevelUsage).
+// labelVi/labelEn lấy nguyên từ bảng ThinkingLevels (Postgres) chứ KHÔNG
+// phải snapshot trên message, vì đây là thống kê theo mức HIỆN CÓ — admin
+// đổi tên mức thì thống kê phải theo tên mới nhất, khác với label hiển thị
+// trên từng message cũ.
+export class ThinkingLevelUsageDto {
+  thinkingLevelId: number;
+  labelVi: string;
+  labelEn: string;
+  isActive: boolean;
+  count: number;
+}
+
 export class DashboardStatsDto {
   totals: DashboardTotalsDto;
   monthlyQuestions: MonthlyQuestionCountDto[];
@@ -73,4 +88,5 @@ export class DashboardStatsDto {
   monthlyTokenUsage: MonthlyTokenUsageDto[];
   monthlyResponseTime: MonthlyResponseTimeDto[];
   topActiveUsers: TopActiveUserDto[];
+  thinkingLevelUsage: ThinkingLevelUsageDto[];
 }

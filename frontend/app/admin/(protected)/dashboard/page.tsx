@@ -58,6 +58,7 @@ import type {
   MonthlyResponseTime,
   MonthlyTokenUsage,
   SettledDocumentStatus,
+  ThinkingLevelUsage,
   TopActiveUser,
 } from "@/types/dashboard";
 import type { TranslationKey } from "@/lib/i18n/translations";
@@ -84,6 +85,23 @@ const FILE_TYPE_PIE_COLORS: Record<DocumentTypeCount["fileType"], string> = {
   DOCX: "#3b82f6",
   TXT: "#94a3b8",
 };
+
+// Mức độ suy nghĩ do admin tự CRUD (số lượng không cố định — xem
+// ThinkingLevel entity), khác STATUS_PIE_COLORS/FILE_TYPE_PIE_COLORS ở trên
+// vốn map theo enum cố định. Cấp màu theo VỊ TRÍ (sortOrder) trong danh
+// sách, tuần hoàn nếu nhiều hơn số màu.
+const THINKING_LEVEL_PIE_COLORS = [
+  "#3b82f6",
+  "#8b5cf6",
+  "#f59e0b",
+  "#10b981",
+  "#ec4899",
+  "#06b6d4",
+];
+
+function thinkingLevelColor(index: number): string {
+  return THINKING_LEVEL_PIE_COLORS[index % THINKING_LEVEL_PIE_COLORS.length];
+}
 
 const CHART_COLORS = {
   questions: "#3b82f6",
@@ -553,6 +571,73 @@ function DocumentsByTypeChart({
   );
 }
 
+function ThinkingLevelUsageChart({
+  data,
+  locale,
+}: {
+  data: ThinkingLevelUsage[];
+  locale: Locale;
+}) {
+  const { t } = useTranslation();
+  const hasData = data.some((d) => d.count > 0);
+  const chartData = data.map((d, index) => ({
+    key: d.thinkingLevelId,
+    name: locale === "en" ? d.labelEn : d.labelVi,
+    value: d.count,
+    color: thinkingLevelColor(index),
+  }));
+
+  if (!hasData) {
+    return (
+      <div style={{ height: CHART_HEIGHT_PX }}>
+        <EmptyChartState label={t("adminDashboard.noData")} />
+      </div>
+    );
+  }
+
+  const total = chartData.reduce((sum, d) => sum + d.value, 0);
+
+  return (
+    <div>
+      <div className="relative" style={{ height: CHART_HEIGHT_PX }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <PieChart margin={{ top: 8, right: 8, bottom: 8, left: 8 }}>
+            <Pie
+              data={chartData}
+              dataKey="value"
+              nameKey="name"
+              innerRadius="60%"
+              outerRadius="90%"
+              paddingAngle={2}
+              label={renderInsideLabel}
+              labelLine={false}
+            >
+              {chartData.map((entry) => (
+                <Cell
+                  key={entry.key}
+                  fill={entry.color}
+                  stroke="var(--card)"
+                  strokeWidth={2}
+                />
+              ))}
+            </Pie>
+            <Tooltip content={(tooltipProps) => (
+                <ChartTooltipContent {...tooltipProps} valueFormatter={(v) => formatNumber(v, locale)} />
+              )} />
+          </PieChart>
+        </ResponsiveContainer>
+        <DonutCenterLabel
+          value={formatNumber(total, locale)}
+          label={t("adminDashboard.thinkingLevelUsageCenterLabel")}
+        />
+      </div>
+      <PieLegendRow
+        items={chartData.map((d) => ({ name: d.name, color: d.color }))}
+      />
+    </div>
+  );
+}
+
 function TokenUsageChart({
   data,
   locale,
@@ -944,6 +1029,16 @@ export default function AdminDashboardPage() {
                 <DocumentsByTypeChart data={stats.documentsByType} locale={locale} />
               </ChartCard>
             </div>
+
+            <ChartCard
+              title={t("adminDashboard.thinkingLevelUsageTitle")}
+              subtitle={t("adminDashboard.thinkingLevelUsageSubtitle")}
+            >
+              <ThinkingLevelUsageChart
+                data={stats.thinkingLevelUsage}
+                locale={locale}
+              />
+            </ChartCard>
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <ChartCard

@@ -11,16 +11,21 @@ import {
   Patch,
   Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
+  ApiConsumes,
   ApiOperation,
   ApiParam,
   ApiQuery,
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
+import { memoryStorage } from 'multer';
 import { Roles } from 'src/decorators/roles.decorator';
 import { CurrentUser } from 'src/decorators/current-user.decorator';
 import { ResponseData } from 'src/global/globalClass';
@@ -229,6 +234,66 @@ export class UserController {
       HttpStatus.OK,
       'Đổi mật khẩu thành công',
     );
+  }
+
+  @Patch('me/avatar')
+  @ApiOperation({
+    summary: 'Upload current user avatar',
+    description:
+      'Replaces the current avatar, if any. Accepts JPEG/PNG/WEBP up to 3MB.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Avatar uploaded successfully.',
+  })
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  async uploadAvatar(
+    @CurrentUser() currentUser: User,
+    @UploadedFile() file: Express.Multer.File,
+  ): Promise<ResponseData<User>> {
+    const updatedUser = await this.userService.uploadAvatar(
+      currentUser.id,
+      file,
+    );
+
+    if (!updatedUser) {
+      throw new NotFoundException(
+        new ResponseData<User>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Delete('me/avatar')
+  @ApiOperation({
+    summary: 'Remove current user avatar',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Avatar removed successfully.',
+  })
+  async removeAvatar(
+    @CurrentUser() currentUser: User,
+  ): Promise<ResponseData<User>> {
+    const updatedUser = await this.userService.removeAvatar(currentUser.id);
+
+    if (!updatedUser) {
+      throw new NotFoundException(
+        new ResponseData<User>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Patch(':id')

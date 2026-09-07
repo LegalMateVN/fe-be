@@ -748,9 +748,25 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
         // sau mỗi lần chèn — hễ nó bị xê dịch (do trang mới chèn nằm phía
         // trên nó) là bù lại NGAY bằng đúng ngần ấy vào scrollTop, giữ cho
         // nội dung đang xem đứng yên tuyệt đối bất kể chèn thêm gì ở nền.
-        const scrollAnchorPageNumber = priorAnchor
-          ? Math.min(priorAnchor.pageNumber, pages.length)
-          : targetPageIndex + 1;
+        //
+        // BUG đã gặp (bấm 1 trích dẫn MỚI cách xa trích dẫn cũ, vd đang xem
+        // Điều 160 bấm sang Điều 60): điều kiện dưới đây trước đây LUÔN ưu
+        // tiên priorAnchor hễ nó tồn tại — kể cả khi isNewCitation=true.
+        // priorAnchor lúc này lại là trang CŨ (160), tức "trang mốc" đứng
+        // yên là trang mà người dùng VỪA RỜI ĐI, không phải trang họ vừa
+        // cuộn animateScrollTo tới (60). Hậu quả: các trang chèn nền NẰM
+        // GIỮA 60 và 160 (61..159) đẩy trang 160 xuống -> code bù lại
+        // scrollTop để giữ 160 đứng yên -> nhưng bù kiểu đó lại đẩy khung
+        // nhìn (đang đứng ở 60) TRÔI NGƯỢC LÊN, đúng hiện tượng "chèn 1 đống
+        // ở giữa, đẩy mất Điều 60 tuốt lên trên". CHỈ dùng priorAnchor làm
+        // mốc khi đây thực sự là đổi zoom trên CÙNG 1 trích dẫn
+        // (!isNewCitation, khớp đúng nhánh restoreScrollAnchor ở trên) —
+        // trích dẫn MỚI luôn phải neo theo trang đích MỚI (targetPageIndex),
+        // đúng nơi animateScrollTo vừa đưa người dùng tới.
+        const scrollAnchorPageNumber =
+          !isNewCitation && priorAnchor
+            ? Math.min(priorAnchor.pageNumber, pages.length)
+            : targetPageIndex + 1;
         const scrollAnchorEl = container.querySelector<HTMLElement>(
           `[data-page-number="${scrollAnchorPageNumber}"]`,
         );
@@ -767,6 +783,17 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
               ? scrollAnchorEl.getBoundingClientRect().top
               : null;
           await renderPage(pages[i], i + 1);
+          // Bấm 1 trích dẫn MỚI (đổi hintsKey) trong lúc Bước C của lượt
+          // TRƯỚC vẫn còn dở — cleanup đã set cancelled=true cho lượt cũ,
+          // nhưng renderPage() ở trên là 1 await đang bay giữa chừng, không
+          // "huỷ" ngay được — nó vẫn hoàn tất VÀ chèn xong trang vào DOM.
+          // Nếu không chặn ở đây, dòng bù scrollTop ngay dưới sẽ chạy tiếp
+          // dựa trên anchor CỦA TRÍCH DẪN CŨ, kéo scrollTop lệch NGAY GIỮA
+          // lúc hiệu ứng cuộn mượt tới trích dẫn MỚI (animateScrollTo của
+          // effect mới) đang chạy — đúng cảm giác "vừa cuộn tới nơi thì bị
+          // kéo lệch" người dùng gặp phải. Kiểm tra lại cancelled ngay sau
+          // await để lượt cũ dừng hẳn, không đụng thêm vào scrollTop nữa.
+          if (cancelled) return;
           if (beforeTop !== null && scrollAnchorEl && backgroundScroller) {
             const afterTop = scrollAnchorEl.getBoundingClientRect().top;
             const delta = afterTop - beforeTop;
@@ -818,7 +845,13 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
     <div>
       <div
         ref={toolbarRef}
-        className="sticky top-0 z-10 mb-2 flex items-center justify-end gap-1 rounded-md bg-background/95 py-1 backdrop-blur-sm"
+        // rounded-b-md (KHÔNG bo góc trên) — thanh này sticky top-0, nằm sát
+        // khít đỉnh khung cuộn. Bo tròn 2 góc trên (rounded-md cũ) để hở 2 lát
+        // tam giác nhỏ ở góc, lộ nội dung trang PDF (nền trắng) phía sau ra
+        // ngoài rìa bo tròn — ở dark mode tương phản trắng/nền tối rất rõ,
+        // trông như lỗi. Chỉ bo 2 góc dưới, giáp mép trên với đỉnh khung nên
+        // không cần bo.
+        className="sticky top-0 z-10 mb-2 flex items-center justify-end gap-1 rounded-b-md bg-background/95 py-1 backdrop-blur-sm"
       >
         <Button
           type="button"

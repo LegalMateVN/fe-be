@@ -5,6 +5,7 @@ export interface AuthUser {
   phone?: string;
   dateOfBirth?: string;
   isActive?: boolean;
+  avatarUrl?: string | null;
   created_At?: string;
   updated_At?: string;
   role: "user" | "admin";

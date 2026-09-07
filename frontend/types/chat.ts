@@ -17,6 +17,9 @@ export interface ThinkingLevelOption {
 // Khớp field name (snake_case) với schema Citation bên AI service
 // (ai/src/schemas/ask.py) — BE chỉ forward nguyên văn, không transform.
 export interface Citation {
+  // Số thứ tự khối "TÀI LIỆU n" gốc — dùng để khớp marker "[[n]]" AI chèn
+  // inline trong answer với đúng citation này (xem chat-interface.tsx).
+  index: number;
   text: string;
   content: string;
   document_title: string | null;

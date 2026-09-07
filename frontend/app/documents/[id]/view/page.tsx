@@ -72,16 +72,6 @@ function DocumentViewContent() {
     const id = Number(params.id);
     let cancelled = false;
 
-    function scrollToMatchIfAny() {
-      if (!hasCitationHints(hints) || !containerRef.current) return;
-      requestAnimationFrame(() => {
-        if (!containerRef.current) return;
-        const flattened = flattenTextNodes(containerRef.current);
-        const match = findCitationMatch(flattened, hints);
-        if (match) highlightAndScroll(flattened, match);
-      });
-    }
-
     (async () => {
       setIsLoading(true);
       setError(null);
@@ -112,7 +102,6 @@ function DocumentViewContent() {
           }
           if (cancelled) return;
           setIsLoading(false);
-          scrollToMatchIfAny();
           return;
         }
 
@@ -125,7 +114,6 @@ function DocumentViewContent() {
           containerRef.current.textContent = text;
         }
         setIsLoading(false);
-        scrollToMatchIfAny();
       } catch (err: unknown) {
         if (!cancelled) {
           setError(getApiErrorMessage(err) || t("adminDocuments.openError"));
@@ -139,6 +127,34 @@ function DocumentViewContent() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthorized, params.id]);
+
+  // Tìm & cuộn tới đoạn trích TÁCH RIÊNG khỏi effect load nội dung ở trên,
+  // chạy trong 1 effect độc lập theo dõi isLoading/renderMode/error — effect
+  // chỉ chạy SAU khi React đã commit xong DOM (container hết "hidden"), thay
+  // vì gọi trực tiếp ngay sau setIsLoading(false) trong hàm async ở trên.
+  // Trước đây gọi trực tiếp thế đôi khi bị race: requestAnimationFrame chạy
+  // trước khi React kịp render lại để bỏ class "hidden" (display:none) khỏi
+  // container, khiến scrollIntoView() không có tác dụng gì (item vẫn nằm
+  // trong 1 phần tử display:none) -> trang đứng yên ở đầu file, hên xui tuỳ
+  // tốc độ commit của React từng lần.
+  useEffect(() => {
+    if (isLoading || error) return;
+    if (renderMode !== "docx" && renderMode !== "text") return;
+    if (!hasCitationHints(hints) || !containerRef.current) return;
+
+    const raf = requestAnimationFrame(() => {
+      if (!containerRef.current) return;
+      const flattened = flattenTextNodes(containerRef.current);
+      const match = findCitationMatch(flattened, hints);
+      if (match) highlightAndScroll(flattened, match);
+    });
+
+    return () => cancelAnimationFrame(raf);
+    // hints là object mới mỗi lần render (đọc trực tiếp từ searchParams) —
+    // cố tình KHÔNG đưa vào deps để tránh chạy lại mỗi lần re-render không
+    // liên quan, chỉ cần chạy đúng 1 lần khi nội dung tài liệu load xong.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading, error, renderMode]);
 
   if (!isAuthorized) {
     return null;

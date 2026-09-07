@@ -83,6 +83,81 @@ function isBoundaryOk(text: string, matchEnd: number): boolean {
   return !nextChar || !/\d/.test(nextChar);
 }
 
+// citation.clause/point (xem types/chat.ts) luôn có dạng nhãn hiển thị
+// "Khoản N" / "Điểm x" (xem LegalChunker._split_article_into_child_chunks
+// và _split_clause_into_point_chunks bên AI service) — NHƯNG văn bản luật
+// GỐC không viết chữ "Khoản"/"Điểm" trước số, chỉ có "N." / "N)" (khoản) hay
+// "x." / "x)" (điểm, chữ cái viết thường) — xem LegalStructureDetector.
+// _detect_clause/_detect_point. Tìm nguyên văn "Khoản 1" trong nội dung
+// hiển thị sẽ không bao giờ ra, phải bóc lại đúng số/chữ cái thô trước.
+function rawClauseNumber(clauseLabel?: string | null): string | null {
+  if (!clauseLabel) return null;
+  return clauseLabel.replace(/^Khoản\s+/i, "").trim() || null;
+}
+
+function rawPointLetter(pointLabel?: string | null): string | null {
+  if (!pointLabel) return null;
+  return pointLabel.replace(/^Điểm\s+/i, "").trim() || null;
+}
+
+// Khớp đúng cách LegalStructureDetector._detect_clause nhận diện 1 dòng là
+// "đầu khoản": số (có thể bọc ngoặc) rồi "." hoặc ")" rồi khoảng trắng.
+// Không đòi hỏi bắt đầu dòng (nội dung render ra DOM, nhất là từ DOCX, mất
+// hết ranh giới dòng đáng tin cậy khi ghép text node) — chỉ chặn bị số phía
+// trước (khỏi khớp nhầm "1." bên trong "10.") và số tiền dạng "1.000.000"
+// (không có khoảng trắng ngay sau dấu chấm).
+function findClauseHeading(
+  text: string,
+  clauseNumber: string,
+  from: number,
+  to: number,
+): { start: number; end: number } | null {
+  const pattern = new RegExp(
+    `(?<!\\d)\\(?${escapeRegExp(clauseNumber)}\\)?[.)]\\s`,
+    "g",
+  );
+  pattern.lastIndex = Math.max(from, 0);
+  const match = pattern.exec(text);
+  if (!match || match.index >= to) return null;
+  return { start: match.index, end: match.index + match[0].length - 1 };
+}
+
+// Tương tự, khớp LegalStructureDetector._detect_point: 1 chữ cái rồi "."
+// hoặc ")" rồi khoảng trắng (không bọc ngoặc quanh chữ cái).
+function findPointHeading(
+  text: string,
+  pointLetter: string,
+  from: number,
+  to: number,
+): { start: number; end: number } | null {
+  const pattern = new RegExp(
+    `(?<![a-zA-ZđĐ])${escapeRegExp(pointLetter)}[.)]\\s`,
+    "gi",
+  );
+  pattern.lastIndex = Math.max(from, 0);
+  const match = pattern.exec(text);
+  if (!match || match.index >= to) return null;
+  return { start: match.index, end: match.index + match[0].length - 1 };
+}
+
+// Vị trí bắt đầu của khoản KẾ TIẾP bất kỳ (không quan tâm số mấy) sau `from`
+// — dùng làm biên trên khi dò điểm bên trong 1 khoản cụ thể, tránh dò lố
+// sang nội dung của khoản sau nếu khoản hiện tại không có đủ điểm cần tìm.
+function findNextClauseBoundary(text: string, from: number): number {
+  const pattern = /(?<!\d)\d+[.)]\s/g;
+  pattern.lastIndex = Math.max(from, 0);
+  const match = pattern.exec(text);
+  return match ? match.index : text.length;
+}
+
+// Không tự dò "điều kế tiếp" để giới hạn phạm vi tìm khoản — dễ nhầm khi
+// điều luật có câu dẫn chiếu điều khác ngay trong nội dung (ví dụ "...theo
+// Điều 12 của Luật này..."), vốn cũng khớp pattern "Điều \d+" như 1 điều
+// thật. Dùng thẳng 1 khoảng ký tự đủ rộng — điều luật thực tế hiếm khi dài
+// hơn ngưỡng này.
+const CLAUSE_SEARCH_WINDOW_CHARS = 8000;
+const POINT_SEARCH_WINDOW_CHARS = 3000;
+
 export function findCitationMatch(
   flattened: FlattenedText,
   hints: CitationHints,
@@ -102,15 +177,43 @@ export function findCitationMatch(
     }
 
     if (matches.length > 0) {
-      let chosen = matches[0];
-      if (hints.clause && matches.length > 1) {
-        const clausePattern = new RegExp(toFlexiblePattern(hints.clause), "i");
-        const withClause = matches.find((candidate) =>
-          clausePattern.test(text.slice(candidate.index, candidate.index + 2000)),
+      const chosen = matches[0];
+      let target = { start: chosen.index, end: chosen.index + chosen.length };
+
+      // Citation trỏ tới 1 khoản/điểm cụ thể bên trong điều này — thu hẹp vị
+      // trí cuộn/tô sáng xuống đúng khoản đó (và điểm, nếu có) thay vì luôn
+      // dừng ở đầu điều như trước.
+      const clauseNumber = rawClauseNumber(hints.clause);
+      if (clauseNumber) {
+        const clauseMatch = findClauseHeading(
+          text,
+          clauseNumber,
+          target.end,
+          Math.min(target.end + CLAUSE_SEARCH_WINDOW_CHARS, text.length),
         );
-        if (withClause) chosen = withClause;
+
+        if (clauseMatch) {
+          target = clauseMatch;
+
+          const pointLetter = rawPointLetter(hints.point);
+          if (pointLetter) {
+            const nextClauseBoundary = findNextClauseBoundary(text, target.end);
+            const pointMatch = findPointHeading(
+              text,
+              pointLetter,
+              target.end,
+              Math.min(
+                nextClauseBoundary,
+                target.end + POINT_SEARCH_WINDOW_CHARS,
+                text.length,
+              ),
+            );
+            if (pointMatch) target = pointMatch;
+          }
+        }
       }
-      return { start: chosen.index, end: chosen.index + chosen.length };
+
+      return target;
     }
   }
 

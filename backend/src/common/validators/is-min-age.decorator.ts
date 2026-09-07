@@ -5,6 +5,7 @@ import {
   ValidatorConstraint,
   ValidatorConstraintInterface,
 } from 'class-validator';
+import { t } from 'src/i18n/messages';
 
 @ValidatorConstraint({ name: 'isMinAge', async: false })
 class IsMinAgeConstraint implements ValidatorConstraintInterface {
@@ -26,7 +27,7 @@ class IsMinAgeConstraint implements ValidatorConstraintInterface {
 
   defaultMessage(args: ValidationArguments): string {
     const [minYears] = args.constraints as [number];
-    return `Bạn phải từ ${minYears} tuổi trở lên`;
+    return t('validation.minAge', { years: minYears });
   }
 }
 

@@ -8,6 +8,7 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
+import { t } from 'src/i18n/messages';
 
 export class UpdateThinkingLevelDto {
   @ApiProperty({ description: 'Tên hiển thị (tiếng Việt)', required: false })
@@ -31,8 +32,8 @@ export class UpdateThinkingLevelDto {
   })
   @IsOptional()
   @IsInt()
-  @Min(0, { message: 'Max token phải >= 0' })
-  @Max(32768, { message: 'Max token vượt quá giới hạn model hỗ trợ' })
+  @Min(0, { message: () => t('thinkingLevel.minTokenNonNegative') })
+  @Max(32768, { message: () => t('thinkingLevel.maxTokenTooHigh') })
   thinkingBudget?: number;
 
   @ApiProperty({
@@ -44,8 +45,8 @@ export class UpdateThinkingLevelDto {
   })
   @IsOptional()
   @IsInt()
-  @Min(1, { message: 'Max output token phải >= 1' })
-  @Max(65536, { message: 'Max output token vượt quá giới hạn model hỗ trợ' })
+  @Min(1, { message: () => t('thinkingLevel.minOutputTokenAtLeastOne') })
+  @Max(65536, { message: () => t('thinkingLevel.maxOutputTokenTooHigh') })
   maxOutputTokens?: number;
 
   @ApiProperty({ description: 'Thứ tự hiển thị', required: false })

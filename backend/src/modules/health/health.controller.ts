@@ -1,5 +1,6 @@
 import { Controller, Get, HttpStatus } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { SkipThrottle } from '@nestjs/throttler';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
 
@@ -12,6 +13,7 @@ interface HealthStatus {
 @ApiTags('Health')
 @Controller('health')
 export class HealthController {
+  @SkipThrottle()
   @Get()
   @ApiOperation({ summary: 'Check whether the API is up and reachable' })
   check(): ResponseData<HealthStatus> {

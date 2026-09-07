@@ -12,6 +12,7 @@ import { ChatSessionService } from '../chat-session/chat-session.service';
 import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity';
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
+import { t } from '../../i18n/messages';
 import { ChatMessage, TokenUsage } from './schemas/chat-message.schema';
 import { CreateMessageDto, MessageRole } from './dto/create-message.dto';
 
@@ -34,8 +35,11 @@ export interface GetSessionMessagesResult {
   // trang cũ hơn tiếp theo. null nghĩa là đã lấy tới message đầu tiên.
   nextCursor: string | null;
 }
-const AI_UNAVAILABLE_MESSAGE =
-  'Hệ thống AI đang gặp sự cố, vui lòng thử lại sau.';
+// Hàm chứ không phải const — phải đọc t() TẠI THỜI ĐIỂM xảy ra lỗi (trong
+// request) để lấy đúng locale của người dùng, không phải lúc module được nạp.
+function getAiUnavailableMessage(): string {
+  return t('chat.aiUnavailable');
+}
 
 @Injectable()
 export class ChatMessagesService {
@@ -290,14 +294,15 @@ export class ChatMessagesService {
         `AI stream failed for session ${sessionId}: ${error}`,
       );
 
+      const aiUnavailableMessage = getAiUnavailableMessage();
       const fallbackMessage = new this.chatMessageModel({
         sessionId,
         role: MessageRole.ASSISTANT,
-        content: AI_UNAVAILABLE_MESSAGE,
+        content: aiUnavailableMessage,
       });
       const savedFallback = await fallbackMessage.save();
 
-      res.write(formatSseEvent({ type: 'chunk', text: AI_UNAVAILABLE_MESSAGE }));
+      res.write(formatSseEvent({ type: 'chunk', text: aiUnavailableMessage }));
       res.write(
         formatSseEvent({
           type: 'message_saved',
@@ -454,7 +459,7 @@ export class ChatMessagesService {
       const fallbackMessage = new this.chatMessageModel({
         sessionId,
         role: MessageRole.ASSISTANT,
-        content: AI_UNAVAILABLE_MESSAGE,
+        content: getAiUnavailableMessage(),
       });
 
       return fallbackMessage.save();

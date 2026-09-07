@@ -157,6 +157,197 @@ const markdownComponents = {
   ),
 };
 
+// Tách marker "[[n]]" model chèn ngay tại chỗ trích dẫn (xem rule #3 trong
+// GENERATION_SYSTEM_PROMPT bên AI service) ra khỏi text node thường, thay
+// bằng 1 mdast node riêng — dùng data.hName/hProperties để mdast-util-to-hast
+// (chạy ngầm bên trong react-markdown) biến nó thành 1 custom element
+// <citation-ref citationindex="n">, map tới component riêng qua `components`
+// bên dưới. KHÔNG dùng cú pháp link "[n](citation:n)" như thử ban đầu vì
+// react-markdown tự sanitize href qua urlTransform, loại bỏ mọi scheme lạ
+// (chỉ giữ http/https/mailto/tel) — "citation:" bị rỗng hoá, bấm vào
+// <a href=""> chỉ nhảy lại đúng trang hiện tại thay vì mở tài liệu.
+const CITATION_MARKER_RE = /\[\[(\d+)\]\]/g;
+
+interface CitationRefNode {
+  type: "citationRef";
+  data: { hName: string; hProperties: { citationindex: number } };
+}
+
+function isParentNode(node: unknown): node is { children: unknown[] } {
+  return (
+    typeof node === "object" &&
+    node !== null &&
+    Array.isArray((node as { children?: unknown }).children)
+  );
+}
+
+function splitCitationMarkers(text: string): Array<{ type: "text"; value: string } | CitationRefNode> {
+  const parts: Array<{ type: "text"; value: string } | CitationRefNode> = [];
+  let lastIndex = 0;
+  CITATION_MARKER_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = CITATION_MARKER_RE.exec(text))) {
+    if (match.index > lastIndex) {
+      parts.push({ type: "text", value: text.slice(lastIndex, match.index) });
+    }
+    parts.push({
+      type: "citationRef",
+      data: {
+        hName: "citation-ref",
+        // hast/property-information hạ thường mọi tên thuộc tính không nhận
+        // diện được -> đặt sẵn tên thường (citationindex), tránh lệch case
+        // giữa lúc đọc props ở component bên dưới.
+        hProperties: { citationindex: Number(match[1]) },
+      },
+    });
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (parts.length === 0) return [{ type: "text", value: text }];
+  if (lastIndex < text.length) {
+    parts.push({ type: "text", value: text.slice(lastIndex) });
+  }
+  return parts;
+}
+
+// Remark plugin (viết tay, không cần thêm dependency unist-util-visit) —
+// duyệt đệ quy mdast tree, tách text node có marker "[[n]]" thành nhiều node
+// nhỏ hơn xen kẽ text thường/citationRef.
+function remarkCitationRefs() {
+  return (tree: unknown) => {
+    const walk = (node: unknown): void => {
+      if (!isParentNode(node)) return;
+
+      const nextChildren: unknown[] = [];
+      for (const child of node.children) {
+        if (
+          child &&
+          typeof child === "object" &&
+          (child as { type?: string }).type === "text" &&
+          typeof (child as { value?: unknown }).value === "string"
+        ) {
+          nextChildren.push(
+            ...splitCitationMarkers((child as { value: string }).value),
+          );
+        } else {
+          walk(child);
+          nextChildren.push(child);
+        }
+      }
+      node.children = nextChildren;
+    };
+
+    walk(tree);
+  };
+}
+
+// markdownComponents dùng chung cho mọi tin nhắn, nhưng riêng "citation-ref"
+// cần biết citations của ĐÚNG tin nhắn đang render để khớp marker -> citation,
+// nên phải build lại theo từng message thay vì dùng thẳng object tĩnh ở trên.
+function buildAnswerMarkdownComponents(
+  citationsByIndex: Map<number, Citation>,
+): typeof markdownComponents & Record<string, React.ElementType> {
+  return {
+    ...markdownComponents,
+    "citation-ref": ({ citationindex }: { citationindex?: number }) => {
+      if (citationindex === undefined) return null;
+
+      // Khi đang stream, chunk text tới trước sự kiện "citations" (xem
+      // AskService.ask_stream) nên citationsByIndex có thể rỗng lúc marker
+      // vừa xuất hiện — hiện số tĩnh không bấm được, tự chuyển sang bấm được
+      // ngay khi citations về tới ở lần render kế tiếp.
+      const citation = citationsByIndex.get(citationindex);
+      const targetHref = citation ? buildCitationHref(citation) : null;
+      const badgeClassName =
+        "ml-1 inline-flex h-4 min-w-4 -translate-y-[1px] items-center justify-center rounded-full px-1 align-middle text-[10px] font-semibold leading-none no-underline transition-colors";
+
+      if (!targetHref) {
+        return (
+          <span className={`${badgeClassName} bg-muted text-muted-foreground`}>
+            {citationindex}
+          </span>
+        );
+      }
+
+      return (
+        <a
+          href={targetHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={citation?.text || citation?.document_title || undefined}
+          className={`${badgeClassName} bg-primary/10 text-primary hover:bg-primary/20`}
+        >
+          {citationindex}
+        </a>
+      );
+    },
+  };
+}
+
+// Danh sách nguồn cuối câu trả lời — mặc định thu gọn thành 1 nút đếm số
+// nguồn, bấm mới xổ ra list đầy đủ (thay vì luôn hiện cả list như trước, dễ
+// rối khi câu trả lời trích nhiều nguồn). Marker inline ở trên mới là cách
+// chính để mở nhanh 1 nguồn cụ thể; list này chỉ để xem lại toàn bộ nguồn.
+function AnswerSources({
+  citations,
+  language,
+}: {
+  citations: Citation[];
+  language?: string | null;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const answerLocale = localeForAnswerLanguage(language);
+
+  return (
+    <div className="mt-2 mb-1">
+      <button
+        type="button"
+        onClick={() => setExpanded((value) => !value)}
+        className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold leading-none text-primary transition-colors hover:bg-primary/20"
+      >
+        {translate(answerLocale, "chat.citationPrefix")} ({citations.length})
+        <ChevronDown
+          className={`w-3 h-3 transition-transform ${expanded ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {expanded && (
+        <div className="mt-1.5 space-y-1">
+          {citations.map((citation, cIdx) => {
+            const href = buildCitationHref(citation);
+            const label =
+              citation.text ||
+              citation.document_title ||
+              translate(answerLocale, "chat.citationFallback");
+
+            return (
+              <p
+                key={cIdx}
+                className="leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-foreground"
+              >
+                {translate(answerLocale, "chat.citationPrefix")}:{" "}
+                {href ? (
+                  <a
+                    href={href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-primary underline underline-offset-2"
+                  >
+                    {label}
+                  </a>
+                ) : (
+                  label
+                )}
+              </p>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 interface ChatListItemProps {
   chat: ChatHistoryItem;
   isActive: boolean;
@@ -1145,45 +1336,22 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     // markdown vì AI trả lời kèm bullet point (*), in đậm, v.v.
                     <div key={msg.id} className="group pr-2 sm:pr-8">
                       <ReactMarkdown
-                        remarkPlugins={[remarkBreaks]}
-                        components={markdownComponents}
+                        remarkPlugins={[remarkBreaks, remarkCitationRefs]}
+                        components={buildAnswerMarkdownComponents(
+                          new Map(
+                            (msg.citations ?? []).map(
+                              (c) => [c.index, c] as const,
+                            ),
+                          ),
+                        )}
                       >
                         {msg.content}
                       </ReactMarkdown>
                       {msg.citations && msg.citations.length > 0 && (
-                        <div className="mt-2 mb-1 space-y-1">
-                          {msg.citations.map((citation, cIdx) => {
-                            const href = buildCitationHref(citation);
-                            const answerLocale = localeForAnswerLanguage(
-                              msg.language,
-                            );
-                            const label =
-                              citation.text ||
-                              citation.document_title ||
-                              translate(answerLocale, "chat.citationFallback");
-
-                            return (
-                              <p
-                                key={cIdx}
-                                className="leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-foreground"
-                              >
-                                {translate(answerLocale, "chat.citationPrefix")}:{" "}
-                                {href ? (
-                                  <a
-                                    href={href}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-primary underline underline-offset-2"
-                                  >
-                                    {label}
-                                  </a>
-                                ) : (
-                                  label
-                                )}
-                              </p>
-                            );
-                          })}
-                        </div>
+                        <AnswerSources
+                          citations={msg.citations}
+                          language={msg.language}
+                        />
                       )}
                       {msg.content.trim() && (
                         <div className="mt-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">

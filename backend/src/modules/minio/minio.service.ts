@@ -99,6 +99,19 @@ export class MinioService implements OnModuleInit {
     return this.internalClient.getObject(this.bucketName, objectKey);
   }
 
+  // Dùng khi cần toàn bộ bytes trong bộ nhớ (vd đưa cho LibreOffice convert
+  // sang PDF) thay vì stream thẳng ra HTTP response như getObjectStream.
+  async getObjectBuffer(objectKey: string): Promise<Buffer> {
+    const stream = await this.getObjectStream(objectKey);
+    const chunks: Buffer[] = [];
+
+    for await (const chunk of stream) {
+      chunks.push(chunk as Buffer);
+    }
+
+    return Buffer.concat(chunks);
+  }
+
   async getPresignedGetUrl(
     objectKey: string,
     expiryInSeconds = 60 * 5,

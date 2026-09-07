@@ -37,6 +37,7 @@ import {
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 
+import { DocumentCitationViewer } from "@/components/document-citation-viewer";
 import { HeaderMenu } from "@/components/header-menu";
 import {
   AlertDialog,
@@ -63,6 +64,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useTranslation } from "@/hooks/use-translation";
+import type { CitationHints } from "@/lib/document-viewer/citation-match";
 import { translate } from "@/lib/i18n/translations";
 import { stripDiacritics } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
@@ -99,23 +101,19 @@ function localeForAnswerLanguage(language?: string | null): "vi" | "en" {
   return language?.toLowerCase().startsWith("vietnamese") ? "vi" : "en";
 }
 
-// Xây link mở tài liệu nguồn ở tab mới từ 1 citation — kèm Điều/Khoản/Điểm
-// làm gợi ý để trang xem tài liệu tự tìm & cuộn tới đúng đoạn đã trích (xem
-// app/documents/[id]/view). Trả về null nếu citation không có document_id
-// (không đủ để mở tài liệu, hiện dưới dạng nhãn tĩnh thay vì link).
-function buildCitationHref(citation: Citation): string | null {
-  if (!citation.document_id) return null;
-
-  const params = new URLSearchParams();
-  if (citation.article) params.set("article", citation.article);
-  if (citation.clause) params.set("clause", citation.clause);
-  if (citation.point) params.set("point", citation.point);
-  if (!citation.article && citation.content) {
-    params.set("q", citation.content.slice(0, 200));
-  }
-
-  const query = params.toString();
-  return `/documents/${citation.document_id}/view${query ? `?${query}` : ""}`;
+// Tính gợi ý (Điều/Khoản/Điểm, hoặc đoạn trích) để DocumentCitationViewer tự
+// tìm & cuộn tới đúng chỗ trong tài liệu nguồn — cùng logic trước đây dùng để
+// build query string cho link mở tab mới, giờ dùng trực tiếp làm props cho
+// panel mở ngay trong chat (xem Sheet ở cuối component ChatInterface).
+function citationHints(citation: Citation): CitationHints {
+  return {
+    article: citation.article,
+    clause: citation.clause,
+    point: citation.point,
+    q: !citation.article && citation.content
+      ? citation.content.slice(0, 200)
+      : null,
+  };
 }
 
 const markdownComponents = {
@@ -247,6 +245,7 @@ function remarkCitationRefs() {
 // nên phải build lại theo từng message thay vì dùng thẳng object tĩnh ở trên.
 function buildAnswerMarkdownComponents(
   citationsByIndex: Map<number, Citation>,
+  onOpenCitation: (citation: Citation) => void,
 ): typeof markdownComponents & Record<string, React.ElementType> {
   return {
     ...markdownComponents,
@@ -258,11 +257,10 @@ function buildAnswerMarkdownComponents(
       // vừa xuất hiện — hiện số tĩnh không bấm được, tự chuyển sang bấm được
       // ngay khi citations về tới ở lần render kế tiếp.
       const citation = citationsByIndex.get(citationindex);
-      const targetHref = citation ? buildCitationHref(citation) : null;
       const badgeClassName =
         "ml-1 inline-flex h-4 min-w-4 -translate-y-[1px] items-center justify-center rounded-full px-1 align-middle text-[10px] font-semibold leading-none no-underline transition-colors";
 
-      if (!targetHref) {
+      if (!citation || !citation.document_id) {
         return (
           <span className={`${badgeClassName} bg-muted text-muted-foreground`}>
             {citationindex}
@@ -271,15 +269,14 @@ function buildAnswerMarkdownComponents(
       }
 
       return (
-        <a
-          href={targetHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          title={citation?.text || citation?.document_title || undefined}
-          className={`${badgeClassName} bg-primary/10 text-primary hover:bg-primary/20`}
+        <button
+          type="button"
+          onClick={() => onOpenCitation(citation)}
+          title={citation.text || citation.document_title || undefined}
+          className={`${badgeClassName} cursor-pointer bg-primary/10 text-primary hover:bg-primary/20`}
         >
           {citationindex}
-        </a>
+        </button>
       );
     },
   };
@@ -292,9 +289,11 @@ function buildAnswerMarkdownComponents(
 function AnswerSources({
   citations,
   language,
+  onOpenCitation,
 }: {
   citations: Citation[];
   language?: string | null;
+  onOpenCitation: (citation: Citation) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const answerLocale = localeForAnswerLanguage(language);
@@ -315,7 +314,6 @@ function AnswerSources({
       {expanded && (
         <div className="mt-1.5 space-y-1">
           {citations.map((citation, cIdx) => {
-            const href = buildCitationHref(citation);
             const label =
               citation.text ||
               citation.document_title ||
@@ -327,15 +325,14 @@ function AnswerSources({
                 className="leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-foreground"
               >
                 {translate(answerLocale, "chat.citationPrefix")}:{" "}
-                {href ? (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary underline underline-offset-2"
+                {citation.document_id ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenCitation(citation)}
+                    className="cursor-pointer text-primary underline underline-offset-2"
                   >
                     {label}
-                  </a>
+                  </button>
                 ) : (
                   label
                 )}
@@ -567,6 +564,30 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     null,
   );
   const [isDeletingChat, setIsDeletingChat] = useState<boolean>(false);
+  // Citation đang mở trong panel nguồn (trượt từ phải, đẩy layout — xem
+  // JSX cuối component) — null khi panel đang đóng. Title tài liệu tách
+  // riêng vì chỉ biết được sau khi DocumentCitationViewer fetch xong (xem
+  // onTitleChange).
+  const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
+  const [activeCitationTitle, setActiveCitationTitle] = useState<
+    string | null
+  >(null);
+
+  // Panel là 1 div thường (không dùng Dialog/Sheet) nên không tự có phím Esc
+  // để đóng như trước — thêm lại cho quen tay, chỉ khi panel đang mở.
+  useEffect(() => {
+    if (!activeCitation) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setActiveCitation(null);
+        setActiveCitationTitle(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeCitation]);
   const [draggedChatId, setDraggedChatId] = useState<number | null>(null);
   // "pinned-<id>" / "recent-<id>": vạch đỏ hiện NGAY TRÊN item đó.
   // "pinned-end" / "recent-end": vạch đỏ hiện ở cuối danh sách nhóm đó.
@@ -1350,6 +1371,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                               (c) => [c.index, c] as const,
                             ),
                           ),
+                          setActiveCitation,
                         )}
                       >
                         {msg.content}
@@ -1358,6 +1380,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                         <AnswerSources
                           citations={msg.citations}
                           language={msg.language}
+                          onOpenCitation={setActiveCitation}
                         />
                       )}
                       {msg.content.trim() && (
@@ -1483,6 +1506,54 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Panel xem nguồn trích dẫn — 2 kiểu hành vi tùy bề rộng màn hình:
+          - Từ sm (≥640px) trở lên: ĐẨY layout thật (khung chat thu hẹp lại
+            nhường chỗ), là 1 sibling bình thường trong flex row của layout
+            chính (giống <aside> sidebar bên trái), không dùng portal/overlay
+            mờ nền. Đóng/mở bằng transition width (w-0 <-> w-150/w-180).
+          - Dưới sm (điện thoại): KHÔNG đủ chỗ để chia đôi màn hình có nghĩa,
+            nên chuyển hẳn sang toàn màn hình (fixed inset-0), trượt vào bằng
+            transform thay vì width — object luôn nằm ngoài flex-row bình
+            thường (fixed) nên không còn tranh chấp bề rộng với khung chat
+            (nguyên nhân gây vỡ layout khi thử ở màn hình hẹp). */}
+      <div
+        className={`fixed inset-y-0 right-0 z-40 h-full w-full shrink-0 transform overflow-hidden border-border bg-background shadow-xl transition-transform duration-300 ease-in-out ${
+          activeCitation ? "translate-x-0" : "translate-x-full"
+        } sm:static sm:z-auto sm:w-0 sm:translate-x-0 sm:shadow-none sm:transition-[width] sm:duration-300 sm:ease-in-out ${
+          activeCitation ? "sm:w-150 lg:w-180 sm:border-l" : ""
+        }`}
+      >
+        <div className="flex h-full w-full flex-col sm:w-150 lg:w-180">
+          <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
+            <span className="truncate text-sm font-medium text-foreground">
+              {activeCitationTitle || t("chat.citationFallback")}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => {
+                setActiveCitation(null);
+                setActiveCitationTitle(null);
+              }}
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {activeCitation?.document_id && (
+              <div className="px-4 py-4">
+                <DocumentCitationViewer
+                  documentId={activeCitation.document_id}
+                  hints={citationHints(activeCitation)}
+                  onTitleChange={setActiveCitationTitle}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

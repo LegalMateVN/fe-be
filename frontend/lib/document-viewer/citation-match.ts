@@ -237,6 +237,7 @@ export function findCitationMatch(
 export function highlightAndScroll(
   flattened: FlattenedText,
   range: { start: number; end: number },
+  options?: { scroll?: boolean },
 ): boolean {
   const located = locate(flattened.segments, range.start);
   if (!located) return false;
@@ -263,7 +264,13 @@ export function highlightAndScroll(
   parent.replaceChild(mark, target);
   mark.appendChild(target);
 
-  mark.scrollIntoView({ behavior: "smooth", block: "center" });
+  // options.scroll === false: chỉ tô sáng lại, KHÔNG tự cuộn — dùng khi vẽ
+  // lại nội dung do người dùng chủ động zoom (xem PdfCitationViewer), tránh
+  // giật ngược người dùng về đúng đoạn trích mỗi lần họ bấm +/-, dù trước đó
+  // họ đã cuộn đi chỗ khác để đọc.
+  if (options?.scroll !== false) {
+    mark.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
   return true;
 }
 

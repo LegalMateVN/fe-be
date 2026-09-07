@@ -34,6 +34,7 @@ import {
   ApiDeleteDocument,
   ApiGetDocument,
   ApiGetDocumentContent,
+  ApiGetDocumentDisplayContent,
   ApiGetDocumentNormalizedContent,
   ApiGetDocuments,
   ApiGetDocumentViewUrl,
@@ -170,6 +171,35 @@ export class DocumentController {
     );
 
     res.setHeader('Content-Type', document.mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="${encodeURIComponent(document.originalFileName)}"`,
+    );
+    stream.pipe(res);
+  }
+
+  @Get(':id/display-content')
+  @Roles(Role.USER, Role.ADMIN)
+  @ApiGetDocumentDisplayContent()
+  async getDisplayContent(
+    @Param('id', ParseIntPipe) id: number,
+    @Res() res: Response,
+  ): Promise<void> {
+    const document = await this.documentService.findOne(id);
+
+    if (!document) {
+      throw new NotFoundException(
+        new ResponseData<Document>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    const stream = await this.documentService.getDisplayContentStream(document);
+
+    res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(
       'Content-Disposition',
       `inline; filename="${encodeURIComponent(document.originalFileName)}"`,

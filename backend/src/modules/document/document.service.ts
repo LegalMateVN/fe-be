@@ -12,6 +12,7 @@ import { Repository } from 'typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
 import { AiService } from '../ai/ai.service';
 import { MinioService } from '../minio/minio.service';
+import { DocumentConversionService } from './document-conversion.service';
 import { CreateDocumentDto } from './dtos/create-document.dto';
 import {
   DocumentDeletedFilter,
@@ -50,6 +51,7 @@ export class DocumentService {
 
     private readonly minioService: MinioService,
     private readonly aiService: AiService,
+    private readonly documentConversionService: DocumentConversionService,
   ) {}
 
   async uploadDocument(
@@ -84,6 +86,25 @@ export class DocumentService {
       mimeType: storedMimeType,
     });
 
+    // Tạo sẵn bản PDF dùng để hiển thị (xem ghi chú ở
+    // Document.displayObjectKey) ngay lúc upload — làm ngay ở đây (đợi xong
+    // mới trả response) vì convert 1 file thường chỉ mất chưa tới vài giây,
+    // khác hẳn ingestion (chunk + embed, có thể mất vài phút) nên không cần
+    // đẩy xuống nền như processIngestion(). Lỗi convert KHÔNG được chặn
+    // upload — đây là tính năng xem trước, không phải nghiệp vụ chính (hỏi
+    // đáp dựa trên ingestion) của app.
+    let displayObjectKey: string | undefined;
+    try {
+      displayObjectKey = storedMimeType.startsWith('application/pdf')
+        ? objectKey
+        : await this.createDisplayPdf(file.buffer, extension);
+    } catch (error) {
+      this.logger.error(
+        `Display PDF generation failed on upload title=${createDocumentDto.title}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+    }
+
     const document = this.documentRepository.create({
       title: createDocumentDto.title,
       originalFileName: file.originalname,
@@ -92,6 +113,7 @@ export class DocumentService {
       size: file.size,
       ingestionStatus: DocumentIngestionStatus.PENDING,
       isDeleted: false,
+      displayObjectKey,
     });
 
     const savedDocument = await this.documentRepository.save(document);
@@ -242,6 +264,61 @@ export class DocumentService {
   // không cần cấu hình CORS cho MinIO.
   async getContentStream(objectKey: string): Promise<Readable> {
     return this.minioService.getObjectStream(objectKey);
+  }
+
+  // Convert 1 buffer DOCX/TXT sang PDF (qua LibreOffice) rồi upload thành 1
+  // object PDF riêng, trả về objectKey của nó. Không gọi cho file PDF gốc —
+  // trường hợp đó dùng thẳng objectKey sẵn có làm displayObjectKey, khỏi lưu
+  // trùng 2 lần (xem 2 nơi gọi hàm này bên dưới).
+  private async createDisplayPdf(
+    buffer: Buffer,
+    originalExtension: string,
+  ): Promise<string> {
+    const pdfBuffer = await this.documentConversionService.convertToPdf(
+      buffer,
+      originalExtension,
+    );
+    const displayObjectKey = `documents/${randomUUID()}-display.pdf`;
+
+    await this.minioService.uploadBuffer({
+      objectKey: displayObjectKey,
+      buffer: pdfBuffer,
+      mimeType: 'application/pdf',
+    });
+
+    return displayObjectKey;
+  }
+
+  // Dùng cho panel xem nguồn trong chat (DocumentCitationViewer, FE) — MỌI
+  // tài liệu (PDF/DOCX/TXT) đều trả về dạng PDF để FE chỉ cần đúng 1 trình
+  // xem duy nhất. Tài liệu upload trước khi có tính năng này chưa có
+  // displayObjectKey -> tự convert bù ngay lần đọc đầu tiên rồi lưu lại,
+  // không cần chạy migration/backfill riêng.
+  async getDisplayContentStream(document: Document): Promise<Readable> {
+    if (document.displayObjectKey) {
+      return this.minioService.getObjectStream(document.displayObjectKey);
+    }
+
+    if (document.mimeType.startsWith('application/pdf')) {
+      // File PDF gốc đã tự nó là bản hiển thị — chỉ cần ghi nhận lại để lần
+      // sau khỏi phải qua nhánh "chưa có displayObjectKey" này nữa.
+      await this.documentRepository.update(document.id, {
+        displayObjectKey: document.objectKey,
+      });
+      return this.minioService.getObjectStream(document.objectKey);
+    }
+
+    const originalBuffer = await this.minioService.getObjectBuffer(
+      document.objectKey,
+    );
+    const displayObjectKey = await this.createDisplayPdf(
+      originalBuffer,
+      extname(document.objectKey),
+    );
+
+    await this.documentRepository.update(document.id, { displayObjectKey });
+
+    return this.minioService.getObjectStream(displayObjectKey);
   }
 
   // Bản text đã chuẩn hóa (trước khi chunk/embed) — AI service ghi
@@ -405,6 +482,15 @@ export class DocumentService {
 
       if (document.normalizedObjectKey) {
         await this.minioService.removeObject(document.normalizedObjectKey);
+      }
+
+      // File PDF gốc dùng chung objectKey làm displayObjectKey (xem
+      // createDisplayPdf) -> tránh xóa trùng 1 object 2 lần.
+      if (
+        document.displayObjectKey &&
+        document.displayObjectKey !== document.objectKey
+      ) {
+        await this.minioService.removeObject(document.displayObjectKey);
       }
     } catch (error) {
       this.logger.error(

@@ -52,6 +52,9 @@ export interface TokenUsage {
 // Khớp field name (snake_case) với schema Citation bên AI service
 // (src/schemas/ask.py) — response từ FastAPI không qua transform.
 export interface Citation {
+  // Số thứ tự khối "TÀI LIỆU n" gốc — FE dùng để khớp marker "[[n]]" AI chèn
+  // inline trong answer với đúng citation này (xem chat-interface.tsx).
+  index: number;
   text: string;
   content: string;
   document_title: string | null;

@@ -107,6 +107,18 @@ export async function getDocumentContent(id: number): Promise<ArrayBuffer> {
   return response.data;
 }
 
+// Bản PDF dùng để HIỂN THỊ (panel xem nguồn trong chat) — PDF gốc trả về y
+// nguyên, DOCX/TXT đã được BE convert qua LibreOffice lúc upload (hoặc convert
+// bù ngay lần đầu nếu tài liệu cũ chưa có). FE chỉ cần đúng 1 trình xem PDF
+// (PdfCitationViewer) cho mọi loại file nhờ endpoint này.
+export async function getDocumentDisplayContent(id: number): Promise<ArrayBuffer> {
+  const response = await apiClient.get<ArrayBuffer>(
+    `/documents/${id}/display-content`,
+    { responseType: "arraybuffer" },
+  );
+  return response.data;
+}
+
 // Bản text đã chuẩn hóa (trước khi chunk/embed) — chỉ có sau khi tài liệu
 // đã ingest thành công ít nhất 1 lần (LegalDocument.normalizedObjectKey).
 export async function getNormalizedDocumentContent(

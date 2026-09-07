@@ -67,6 +67,18 @@ export class Document {
   @Column({ nullable: true })
   normalizedObjectKey?: string;
 
+  // Vị trí MinIO của bản PDF dùng để HIỂN THỊ (khác objectKey — bản gốc
+  // người dùng tải lên, và normalizedObjectKey — bản text dùng để chunk).
+  // File PDF gốc dùng luôn objectKey làm giá trị này (không cần convert).
+  // File DOCX/TXT được LibreOffice convert sang PDF 1 lần (xem
+  // DocumentConversionService) để panel xem nguồn trong chat chỉ cần 1
+  // trình xem PDF duy nhất cho mọi định dạng, thay vì dựng lại mỗi loại 1
+  // kiểu (từng bị lệch định dạng/canh lề giữa PDF và DOCX). Null nếu tài
+  // liệu upload trước tính năng này chưa từng được xem (tự convert bù lúc
+  // đọc lần đầu — xem DocumentService.getDisplayContentStream).
+  @Column({ nullable: true })
+  displayObjectKey?: string;
+
   @Column({ default: false })
   isDeleted: boolean;
 

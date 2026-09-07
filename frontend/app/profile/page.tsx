@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   CalendarDays,
   CheckCircle,
+  Camera,
   KeyRound,
   Loader2,
   LockKeyhole,
@@ -15,10 +16,11 @@ import {
   Phone,
   Save,
   ShieldCheck,
+  Trash2,
   User,
 } from "lucide-react";
 
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -65,11 +67,15 @@ function toAuthUser(user: UserProfile): AuthUser {
     phone: user.phone,
     dateOfBirth: user.dateOfBirth,
     isActive: user.isActive,
+    avatarUrl: user.avatarUrl,
     created_At: user.created_At,
     updated_At: user.updated_At,
     role: user.role || "user",
   };
 }
+
+const AVATAR_ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const AVATAR_MAX_SIZE_BYTES = 3 * 1024 * 1024;
 
 export default function ProfilePage() {
   const router = useRouter();
@@ -103,7 +109,56 @@ export default function ProfilePage() {
   const userName = user?.name || t("common.user");
   const userId = user?.id;
   const avatarChar = userName.charAt(0).toUpperCase();
+  const avatarUrl = user?.avatarUrl;
   const backHref = user?.role === "admin" ? "/admin/dashboard" : "/";
+
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
+  const handleAvatarFileChange = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) {
+      return;
+    }
+
+    setAvatarError(null);
+
+    if (!AVATAR_ALLOWED_TYPES.includes(file.type)) {
+      setAvatarError(t("profile.avatarInvalidType"));
+      return;
+    }
+    if (file.size > AVATAR_MAX_SIZE_BYTES) {
+      setAvatarError(t("profile.avatarTooLarge"));
+      return;
+    }
+
+    setIsUploadingAvatar(true);
+    try {
+      const updatedUser = await userService.uploadAvatar(file);
+      updateStoredUser(toAuthUser(updatedUser));
+    } catch (err: unknown) {
+      setAvatarError(getApiErrorMessage(err) || t("profile.avatarUploadError"));
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    setAvatarError(null);
+    setIsUploadingAvatar(true);
+    try {
+      const updatedUser = await userService.removeAvatar();
+      updateStoredUser(toAuthUser(updatedUser));
+    } catch (err: unknown) {
+      setAvatarError(getApiErrorMessage(err) || t("profile.avatarRemoveError"));
+    } finally {
+      setIsUploadingAvatar(false);
+    }
+  };
 
   useEffect(() => {
     if (!hasHydrated) {
@@ -255,6 +310,7 @@ export default function ProfilePage() {
 
           <div className="flex w-full items-center gap-3 rounded-lg border bg-card px-4 py-3 shadow-sm sm:w-auto">
             <Avatar className="size-10">
+              {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
               <AvatarFallback className="bg-primary text-sm font-bold text-primary-foreground">
                 {avatarChar}
               </AvatarFallback>
@@ -271,11 +327,34 @@ export default function ProfilePage() {
         <div className="grid gap-5 lg:grid-cols-[0.85fr_1.15fr]">
           <section className="rounded-lg border bg-card p-5 shadow-sm">
             <div className="flex items-start gap-4">
-              <Avatar className="size-16">
-                <AvatarFallback className="bg-primary text-xl font-bold text-primary-foreground">
-                  {avatarChar}
-                </AvatarFallback>
-              </Avatar>
+              <div className="relative shrink-0">
+                <Avatar className="size-16">
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
+                  <AvatarFallback className="bg-primary text-xl font-bold text-primary-foreground">
+                    {avatarChar}
+                  </AvatarFallback>
+                </Avatar>
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  disabled={isUploadingAvatar}
+                  aria-label={t("profile.changeAvatar")}
+                  className="absolute -bottom-1 -right-1 flex size-6 items-center justify-center rounded-full border bg-card text-muted-foreground shadow-sm transition-colors hover:text-primary disabled:opacity-50"
+                >
+                  {isUploadingAvatar ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Camera className="size-3.5" />
+                  )}
+                </button>
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={handleAvatarFileChange}
+                />
+              </div>
               <div className="min-w-0">
                 <h2 className="truncate text-lg font-semibold">{userName}</h2>
                 <p className="mt-1 truncate text-sm text-muted-foreground">
@@ -285,8 +364,22 @@ export default function ProfilePage() {
                   <ShieldCheck className="size-3.5" />
                   {user.role === "admin" ? t("profile.roleAdmin") : t("common.user")}
                 </Badge>
+                {avatarUrl && (
+                  <button
+                    type="button"
+                    onClick={handleRemoveAvatar}
+                    disabled={isUploadingAvatar}
+                    className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-destructive disabled:opacity-50"
+                  >
+                    <Trash2 className="size-3.5" />
+                    {t("profile.removeAvatar")}
+                  </button>
+                )}
               </div>
             </div>
+            {avatarError && (
+              <p className="mt-3 text-xs text-destructive">{avatarError}</p>
+            )}
 
             <div className="mt-6 grid gap-3 text-sm">
               <InfoItem label={t("common.statusLabel")}>

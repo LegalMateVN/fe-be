@@ -3,12 +3,20 @@ import { ConfigService } from '@nestjs/config';
 import * as Minio from 'minio';
 import { Readable } from 'stream';
 
+// Prefix duy nhất trong bucket được set policy public-read (xem
+// onModuleInit) — avatar không nhạy cảm như tài liệu pháp lý nên không cần
+// presigned URL tạm thời, dùng thẳng URL cố định cho đơn giản/ổn định.
+export const AVATAR_OBJECT_PREFIX = 'avatars/';
+
 @Injectable()
 export class MinioService implements OnModuleInit {
   private readonly logger = new Logger(MinioService.name);
   private readonly internalClient: Minio.Client;
   private readonly publicClient: Minio.Client;
   private readonly bucketName: string;
+  private readonly publicEndpoint: string;
+  private readonly publicPort: number;
+  private readonly publicUseSSL: boolean;
 
   constructor(private readonly configService: ConfigService) {
     this.bucketName = this.configService.getOrThrow<string>('MINIO_BUCKET');
@@ -27,10 +35,19 @@ export class MinioService implements OnModuleInit {
       region,
     });
 
+    this.publicEndpoint = this.configService.getOrThrow<string>(
+      'MINIO_PUBLIC_ENDPOINT',
+    );
+    this.publicPort = Number(
+      this.configService.getOrThrow<string>('MINIO_PUBLIC_PORT'),
+    );
+    this.publicUseSSL =
+      this.configService.get<string>('MINIO_PUBLIC_USE_SSL') === 'true';
+
     this.publicClient = new Minio.Client({
-      endPoint: this.configService.getOrThrow<string>('MINIO_PUBLIC_ENDPOINT'),
-      port: Number(this.configService.getOrThrow<string>('MINIO_PUBLIC_PORT')),
-      useSSL: this.configService.get<string>('MINIO_PUBLIC_USE_SSL') === 'true',
+      endPoint: this.publicEndpoint,
+      port: this.publicPort,
+      useSSL: this.publicUseSSL,
       accessKey,
       secretKey,
       region,
@@ -43,10 +60,37 @@ export class MinioService implements OnModuleInit {
     if (!exists) {
       await this.internalClient.makeBucket(this.bucketName);
       this.logger.log(`Created MinIO bucket=${this.bucketName}`);
-      return;
+    } else {
+      this.logger.log(`MinIO bucket ready=${this.bucketName}`);
     }
 
-    this.logger.log(`MinIO bucket ready=${this.bucketName}`);
+    // Idempotent — set lại policy mỗi lần khởi động app không có tác dụng
+    // phụ gì (chỉ ghi đè bằng chính nội dung cũ), đảm bảo bucket luôn đúng
+    // policy kể cả khi ai đó lỡ đổi tay qua MinIO console.
+    await this.internalClient.setBucketPolicy(
+      this.bucketName,
+      JSON.stringify({
+        Version: '2012-10-17',
+        Statement: [
+          {
+            Effect: 'Allow',
+            Principal: { AWS: ['*'] },
+            Action: ['s3:GetObject'],
+            Resource: [
+              `arn:aws:s3:::${this.bucketName}/${AVATAR_OBJECT_PREFIX}*`,
+            ],
+          },
+        ],
+      }),
+    );
+  }
+
+  // URL cố định (không presign) cho object công khai — CHỈ dùng cho object
+  // nằm trong AVATAR_OBJECT_PREFIX (đã set bucket policy public-read ở
+  // onModuleInit); dùng cho object khác (document...) sẽ trả về link 403.
+  getPublicUrl(objectKey: string): string {
+    const protocol = this.publicUseSSL ? 'https' : 'http';
+    return `${protocol}://${this.publicEndpoint}:${this.publicPort}/${this.bucketName}/${objectKey}`;
   }
 
   async uploadBuffer(params: {

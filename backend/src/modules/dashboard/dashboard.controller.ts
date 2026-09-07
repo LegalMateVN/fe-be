@@ -28,7 +28,8 @@ export class DashboardController {
       'Admin-only endpoint. Returns headline totals with month-over-month growth, ' +
       'a monthly question-volume series, a settled document status breakdown, ' +
       'live in-progress document counts, a document type breakdown, monthly ' +
-      'token usage and response time series, and the top active users this month.',
+      'token usage and response time series, the top active users this month, ' +
+      'and an all-time breakdown of AI answers by thinking level.',
   })
   @ApiResponse({
     status: HttpStatus.OK,

@@ -7,6 +7,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
 import { LocalAuthGuard } from 'src/guards/local-auth.guard';
@@ -26,6 +27,7 @@ export class AuthController {
     private readonly userService: UserService,
   ) {}
 
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
   @Post('/register')
   @ApiOperation({
     summary: 'Register a new user account',
@@ -48,6 +50,7 @@ export class AuthController {
     );
   }
 
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
   @Post('/login')
   @ApiOperation({
     summary: 'Login',
@@ -69,6 +72,7 @@ export class AuthController {
     return new ResponseData<any>(tokenData, HttpStatus.OK, HttpMessage.OK);
   }
 
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
   @Post('/forgot-password')
   @ApiOperation({
     summary: 'Request a password reset email',
@@ -87,10 +91,11 @@ export class AuthController {
     return new ResponseData<null>(
       null,
       HttpStatus.OK,
-      'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu',
+      'auth.forgotPasswordSuccess',
     );
   }
 
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
   @Post('/reset-password')
   @ApiOperation({
     summary: 'Reset password using a token from the forgot-password email',
@@ -114,7 +119,7 @@ export class AuthController {
     return new ResponseData<null>(
       null,
       HttpStatus.OK,
-      'Đặt lại mật khẩu thành công',
+      'auth.resetPasswordSuccess',
     );
   }
 }

@@ -9,6 +9,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model } from 'mongoose';
 import { Repository } from 'typeorm';
+import { t } from '../../i18n/messages';
 import { ChatMessage } from '../chat-messages/schemas/chat-message.schema';
 import { CreateThinkingLevelDto } from './dto/create-thinking-level.dto';
 import { UpdateThinkingLevelDto } from './dto/update-thinking-level.dto';
@@ -48,7 +49,9 @@ export class ThinkingLevelService {
   async create(dto: CreateThinkingLevelDto): Promise<ThinkingLevel> {
     const existing = await this.repository.findOneBy({ key: dto.key });
     if (existing) {
-      throw new ConflictException(`Key "${dto.key}" đã tồn tại`);
+      throw new ConflictException(
+        t('thinkingLevel.keyExists', { key: dto.key }),
+      );
     }
 
     this.assertValidTokenBudget(dto.thinkingBudget, dto.maxOutputTokens);
@@ -67,7 +70,7 @@ export class ThinkingLevelService {
   ): Promise<ThinkingLevel> {
     const level = await this.repository.findOneBy({ id });
     if (!level) {
-      throw new NotFoundException('Không tìm thấy mức độ suy nghĩ');
+      throw new NotFoundException(t('thinkingLevel.notFound'));
     }
 
     if (dto.isDefault) {
@@ -107,11 +110,12 @@ export class ThinkingLevelService {
     const limit = Math.floor(maxOutputTokens * MAX_THINKING_BUDGET_RATIO);
     if (thinkingBudget > limit) {
       throw new BadRequestException(
-        `thinkingBudget (${thinkingBudget}) không được vượt quá ` +
-          `${MAX_THINKING_BUDGET_RATIO * 100}% của maxOutputTokens ` +
-          `(${maxOutputTokens}) — thinking và câu trả lời DÙNG CHUNG 1 quỹ ` +
-          `token của Gemini, đặt quá gần/vượt trần sẽ làm câu trả lời bị ` +
-          `cắt cụt hoặc mất trắng. Tối đa cho phép hiện tại: ${limit}.`,
+        t('thinkingLevel.thinkingBudgetExceeded', {
+          thinkingBudget,
+          ratioPercent: MAX_THINKING_BUDGET_RATIO * 100,
+          maxOutputTokens,
+          limit,
+        }),
       );
     }
   }
@@ -121,7 +125,7 @@ export class ThinkingLevelService {
   async softDelete(id: number): Promise<ThinkingLevel> {
     const level = await this.repository.findOneBy({ id });
     if (!level) {
-      throw new NotFoundException('Không tìm thấy mức độ suy nghĩ');
+      throw new NotFoundException(t('thinkingLevel.notFound'));
     }
 
     level.isActive = false;
@@ -190,8 +194,6 @@ export class ThinkingLevelService {
     const [fallback] = await this.findAllActive();
     if (fallback) return fallback;
 
-    throw new InternalServerErrorException(
-      'Không còn mức độ suy nghĩ nào đang bật — admin cần kích hoạt lại ít nhất 1 mức',
-    );
+    throw new InternalServerErrorException(t('thinkingLevel.noneActive'));
   }
 }

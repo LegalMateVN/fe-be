@@ -7,6 +7,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model } from 'mongoose';
 import { Repository } from 'typeorm';
+import { t } from '../../i18n/messages';
 import {
   ChatMessage,
   TokenUsage,
@@ -50,11 +51,9 @@ export class ChatSessionService {
       relations: ['user'],
     });
 
-    if (!session) throw new NotFoundException('Không tìm thấy phiên chat');
+    if (!session) throw new NotFoundException(t('chatSession.notFound'));
     if (session.user.id !== userId)
-      throw new ForbiddenException(
-        'Bạn không có quyền truy cập phiên chat này',
-      );
+      throw new ForbiddenException(t('chatSession.forbidden'));
 
     return session;
   }

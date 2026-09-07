@@ -10,6 +10,7 @@ import { extname } from 'path';
 import { Readable } from 'stream';
 import { Repository } from 'typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
+import { t } from 'src/i18n/messages';
 import { AiService } from '../ai/ai.service';
 import { MinioService } from '../minio/minio.service';
 import { DocumentConversionService } from './document-conversion.service';
@@ -59,17 +60,15 @@ export class DocumentService {
     file: Express.Multer.File,
   ): Promise<Document> {
     if (!file) {
-      throw new BadRequestException('File is required');
+      throw new BadRequestException(t('validation.fileRequired'));
     }
 
     if (!ALLOWED_MIME_TYPES.includes(file.mimetype)) {
-      throw new BadRequestException(
-        'Only PDF, DOCX, and TXT files are allowed',
-      );
+      throw new BadRequestException(t('document.fileTypeNotAllowed'));
     }
 
     if (file.size > MAX_FILE_SIZE) {
-      throw new BadRequestException('File size must not exceed 10MB');
+      throw new BadRequestException(t('document.fileTooLarge'));
     }
 
     const extension = extname(file.originalname).toLowerCase();
@@ -327,9 +326,7 @@ export class DocumentService {
   // ingest thành công thì chưa có gì để xem.
   async getNormalizedContentStream(document: Document): Promise<Readable> {
     if (!document.normalizedObjectKey) {
-      throw new NotFoundException(
-        'Normalized content is not available for this document yet',
-      );
+      throw new NotFoundException(t('document.normalizedContentUnavailable'));
     }
 
     return this.minioService.getObjectStream(document.normalizedObjectKey);
@@ -426,9 +423,7 @@ export class DocumentService {
     const fileExists = await this.minioService.objectExists(document.objectKey);
 
     if (!fileExists) {
-      throw new BadRequestException(
-        'Không thể khôi phục: file gốc không còn tồn tại trên hệ thống lưu trữ.',
-      );
+      throw new BadRequestException(t('document.restoreFileMissing'));
     }
 
     // softDelete() đã xóa hẳn chunks/embeddings phía AI service (không chỉ

@@ -224,7 +224,7 @@ export class UserController {
         new ResponseData<null>(
           null,
           HttpStatus.BAD_REQUEST,
-          'Mật khẩu hiện tại không đúng',
+          'user.currentPasswordInvalid',
         ),
       );
     }
@@ -232,7 +232,7 @@ export class UserController {
     return new ResponseData<null>(
       null,
       HttpStatus.OK,
-      'Đổi mật khẩu thành công',
+      'user.changePasswordSuccess',
     );
   }
 

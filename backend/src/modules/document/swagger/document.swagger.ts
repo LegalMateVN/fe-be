@@ -159,6 +159,24 @@ export function ApiGetDocumentContent() {
   );
 }
 
+export function ApiGetDocumentDisplayContent() {
+  return applyDecorators(
+    ApiOperation({
+      summary: 'Stream the display PDF of a document',
+      description:
+        'Streams a PDF version of the document for the citation panel in chat. PDF originals are streamed as-is; DOCX/TXT documents are converted to PDF via LibreOffice once at upload time (converted on demand here for documents uploaded before this existed), so the frontend only needs a single PDF viewer for every file type.',
+    }),
+    ApiParam({
+      name: 'id',
+      type: Number,
+      example: 1,
+      description: 'Document ID',
+    }),
+    ApiOkResponse({ description: 'Display PDF streamed successfully' }),
+    ApiNotFoundResponse({ description: 'Document not found' }),
+  );
+}
+
 export function ApiGetDocumentNormalizedContent() {
   return applyDecorators(
     ApiOperation({

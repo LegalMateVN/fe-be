@@ -9,6 +9,7 @@ import {
 import { Request, Response } from 'express';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
+import { t } from 'src/i18n/messages';
 
 type NestExceptionResponse =
   | string
@@ -17,6 +18,8 @@ type NestExceptionResponse =
       statusCode?: number;
       message?: string | string[];
       error?: string;
+      key?: string;
+      params?: Record<string, string | number>;
     };
 
 @Catch()
@@ -46,7 +49,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
         exception.getResponse() as NestExceptionResponse;
 
       if (this.isResponseData(exceptionResponse)) {
-        return exceptionResponse as ResponseData<null>;
+        const responseData = exceptionResponse as ResponseData<null>;
+        return new ResponseData<null>(
+          responseData.data,
+          responseData.statusCode,
+          t(responseData.message),
+          responseData.meta,
+        );
       }
 
       return new ResponseData<null>(
@@ -59,7 +68,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     return new ResponseData<null>(
       null,
       statusCode,
-      HttpMessage.INTERNAL_SERVER_ERROR,
+      t(HttpMessage.INTERNAL_SERVER_ERROR),
     );
   }
 
@@ -97,21 +106,27 @@ export class AllExceptionsFilter implements ExceptionFilter {
     statusCode: number,
   ): string {
     if (typeof exceptionResponse === 'string') {
-      return exceptionResponse;
+      return t(exceptionResponse);
+    }
+
+    if (exceptionResponse.key) {
+      return t(exceptionResponse.key, exceptionResponse.params);
     }
 
     if (Array.isArray(exceptionResponse.message)) {
-      return exceptionResponse.message.join(', ');
+      return exceptionResponse.message.map((message) => t(message)).join(', ');
     }
 
-    return (
-      exceptionResponse.message ??
-      exceptionResponse.error ??
-      this.getDefaultMessage(statusCode)
+    if (exceptionResponse.message) {
+      return t(exceptionResponse.message);
+    }
+
+    return t(
+      exceptionResponse.error ?? this.getDefaultMessage(statusCode),
     );
   }
 
-  private getDefaultMessage(statusCode: number): string {
+  private getDefaultMessage(statusCode: number): HttpMessage {
     switch (statusCode) {
       case HttpStatus.BAD_REQUEST:
         return HttpMessage.BAD_REQUEST;

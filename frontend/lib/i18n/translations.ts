@@ -46,6 +46,7 @@ export const vi = {
   "chat.welcomeSubtitle": "Tôi có thể giúp gì cho bạn về các vấn đề pháp lý hôm nay?",
   "chat.composerPlaceholder": "Hỏi tôi bất cứ điều gì...",
   "chat.thinkingLevelLabel": "Mức độ suy nghĩ",
+  "chat.thinkingLevelMostUsed": "Được nhiều người tin dùng",
   "chat.disclaimer": "AI có thể tạo ra thông tin không chính xác. Hãy xác minh các thông tin quan trọng.",
   "chat.aiThinking": "AI đang suy nghĩ...",
   "chat.citationPrefix": "Nguồn",
@@ -136,10 +137,16 @@ export const vi = {
   "adminThinkingLevels.labelViLabel": "Tên hiển thị (Tiếng Việt)",
   "adminThinkingLevels.labelEnLabel": "Tên hiển thị (English)",
   "adminThinkingLevels.budgetLabel": "Max token — nghĩ (thinking budget)",
-  "adminThinkingLevels.budgetHint": "0 = tắt hẳn suy nghĩ. Tối đa 32768.",
+  "adminThinkingLevels.budgetHint":
+    "0 = tắt hẳn suy nghĩ. Dùng CHUNG quỹ với max token trả lời bên cạnh (không phải cộng thêm riêng) — phải nhỏ hơn hẳn số đó, hệ thống sẽ từ chối nếu vượt quá 75%. Tối đa 32768.",
   "adminThinkingLevels.maxOutputTokensLabel": "Max token — trả lời (max output)",
   "adminThinkingLevels.maxOutputTokensHint":
-    "Trần cho câu trả lời hiển thị. Cộng với max token nghĩ = tổng token AI được tự sinh ra cho 1 lượt. Tối đa 65536.",
+    "Trần TỔNG token cho 1 lượt — suy nghĩ và câu trả lời hiển thị CÙNG CHIA SẺ quỹ này (không phải 2 quỹ cộng dồn riêng biệt). Tối đa 65536.",
+  "adminThinkingLevels.promptGuidanceLabel": "Hướng dẫn phong cách trả lời (tuỳ chọn)",
+  "adminThinkingLevels.promptGuidancePlaceholder":
+    "Vd: Suy nghĩ đơn giản, đi thẳng vào trọng tâm.",
+  "adminThinkingLevels.promptGuidanceHint":
+    "Chỉ CỘNG THÊM vào hướng dẫn độ dài hệ thống tự tính (dựa trên 2 ô token bên trên), không thay thế. Để trống nếu không cần.",
   "adminThinkingLevels.sortOrderLabel": "Thứ tự hiển thị",
   "adminThinkingLevels.isDefaultLabel": "Đặt làm mức mặc định",
   "adminThinkingLevels.isActiveLabel": "Đang bật (hiện trong bộ chọn)",
@@ -406,6 +413,7 @@ export const en: Record<keyof typeof vi, string> = {
   "chat.welcomeSubtitle": "How can I help you with legal matters today?",
   "chat.composerPlaceholder": "Ask me anything...",
   "chat.thinkingLevelLabel": "Thinking level",
+  "chat.thinkingLevelMostUsed": "Trusted by most users",
   "chat.disclaimer": "AI can produce inaccurate information. Please verify important details.",
   "chat.aiThinking": "AI is thinking...",
   "chat.citationPrefix": "Source",
@@ -496,10 +504,16 @@ export const en: Record<keyof typeof vi, string> = {
   "adminThinkingLevels.labelViLabel": "Display name (Vietnamese)",
   "adminThinkingLevels.labelEnLabel": "Display name (English)",
   "adminThinkingLevels.budgetLabel": "Max token — thinking (thinking budget)",
-  "adminThinkingLevels.budgetHint": "0 disables thinking entirely. Max 32768.",
+  "adminThinkingLevels.budgetHint":
+    "0 disables thinking entirely. SHARES the same pool as the max output token field next to it (not added on top) — must stay well under it; the server rejects values above 75% of it. Max 32768.",
   "adminThinkingLevels.maxOutputTokensLabel": "Max token — answer (max output)",
   "adminThinkingLevels.maxOutputTokensHint":
-    "Cap on the visible answer. Combined with the thinking budget, this is the total the AI may generate for one turn. Max 65536.",
+    "Total token cap for one turn — thinking and the visible answer SHARE this pool (not two separate pools added together). Max 65536.",
+  "adminThinkingLevels.promptGuidanceLabel": "Answer style guidance (optional)",
+  "adminThinkingLevels.promptGuidancePlaceholder":
+    "E.g.: Keep reasoning simple, get straight to the point.",
+  "adminThinkingLevels.promptGuidanceHint":
+    "Only ADDS to the system-computed length guidance (based on the two token fields above), never replaces it. Leave blank if not needed.",
   "adminThinkingLevels.sortOrderLabel": "Display order",
   "adminThinkingLevels.isDefaultLabel": "Set as default level",
   "adminThinkingLevels.isActiveLabel": "Active (shown in the selector)",

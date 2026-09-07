@@ -139,6 +139,7 @@ export class AiService {
     history: AskChatTurn[],
     thinkingBudget: number,
     maxOutputTokens: number,
+    promptGuidance?: string | null,
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -148,6 +149,7 @@ export class AiService {
         history,
         thinking_budget: thinkingBudget,
         max_output_tokens: maxOutputTokens,
+        prompt_guidance: promptGuidance,
       }),
     );
 
@@ -177,6 +179,7 @@ export class AiService {
     history: AskChatTurn[],
     thinkingBudget: number,
     maxOutputTokens: number,
+    promptGuidance?: string | null,
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -188,6 +191,7 @@ export class AiService {
           history,
           thinking_budget: thinkingBudget,
           max_output_tokens: maxOutputTokens,
+          prompt_guidance: promptGuidance,
         },
         { responseType: 'stream' },
       ),

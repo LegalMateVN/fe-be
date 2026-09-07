@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Table,
   TableBody,
@@ -48,6 +49,7 @@ interface FormState {
   sortOrder: string;
   isDefault: boolean;
   isActive: boolean;
+  promptGuidance: string;
 }
 
 const EMPTY_FORM: FormState = {
@@ -59,6 +61,7 @@ const EMPTY_FORM: FormState = {
   sortOrder: "0",
   isDefault: false,
   isActive: true,
+  promptGuidance: "",
 };
 
 function toFormState(level: ThinkingLevelOption): FormState {
@@ -71,6 +74,7 @@ function toFormState(level: ThinkingLevelOption): FormState {
     sortOrder: String(level.sortOrder),
     isDefault: level.isDefault,
     isActive: level.isActive,
+    promptGuidance: level.promptGuidance ?? "",
   };
 }
 
@@ -154,6 +158,7 @@ export default function ThinkingLevelsManagementPage() {
           sortOrder,
           isDefault: form.isDefault,
           isActive: form.isActive,
+          promptGuidance: form.promptGuidance,
         });
       } else {
         await thinkingLevelService.createThinkingLevel({
@@ -164,6 +169,7 @@ export default function ThinkingLevelsManagementPage() {
           maxOutputTokens,
           sortOrder,
           isDefault: form.isDefault,
+          promptGuidance: form.promptGuidance,
         });
       }
       setIsModalOpen(false);
@@ -348,6 +354,30 @@ export default function ThinkingLevelsManagementPage() {
                   }
                   disabled={isSubmitting}
                 />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="promptGuidance">
+                  {t("adminThinkingLevels.promptGuidanceLabel")}
+                </Label>
+                <Textarea
+                  id="promptGuidance"
+                  rows={3}
+                  value={form.promptGuidance}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      promptGuidance: e.target.value,
+                    }))
+                  }
+                  placeholder={t(
+                    "adminThinkingLevels.promptGuidancePlaceholder",
+                  )}
+                  disabled={isSubmitting}
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t("adminThinkingLevels.promptGuidanceHint")}
+                </p>
               </div>
 
               <div className="flex flex-col gap-2">

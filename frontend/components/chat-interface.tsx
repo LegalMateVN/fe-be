@@ -939,7 +939,14 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                           value={String(option.id)}
                         >
                           <Icon className="w-4 h-4 shrink-0" />
-                          <span>{labelFor(option)}</span>
+                          <div className="flex flex-col items-start">
+                            <span>{labelFor(option)}</span>
+                            {option.isMostUsed && (
+                              <span className="text-[10px] font-medium leading-tight text-amber-600 dark:text-amber-400">
+                                {t("chat.thinkingLevelMostUsed")}
+                              </span>
+                            )}
+                          </div>
                         </DropdownMenuRadioItem>
                       );
                     })}

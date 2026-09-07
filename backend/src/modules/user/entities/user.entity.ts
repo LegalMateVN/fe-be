@@ -34,6 +34,17 @@ export class User {
   @Column({ default: true })
   isActive: boolean;
 
+  // Trỏ tới object trong MinIO (prefix "avatars/") — xem MinioService cho
+  // cách dựng URL public từ key này. null = chưa upload avatar, FE hiện chữ
+  // cái đầu tên thay thế.
+  @Column({ type: 'varchar', nullable: true })
+  avatarObjectKey: string | null;
+
+  // KHÔNG phải cột DB (không có @Column) — UserService tự gắn giá trị này
+  // (dựng từ avatarObjectKey qua MinioService.getPublicUrl) trước khi trả
+  // về response, để FE dùng thẳng URL thay vì tự ráp từ object key.
+  avatarUrl?: string | null;
+
   @CreateDateColumn()
   created_At: Date;
 

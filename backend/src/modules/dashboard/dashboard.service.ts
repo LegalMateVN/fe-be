@@ -8,6 +8,7 @@ import { ChatMessage } from '../chat-messages/schemas/chat-message.schema';
 import { ChatSession } from '../chat-session/entities/chat-session.entity';
 import { Document } from '../document/entities/document.entity';
 import { DocumentIngestionStatus } from '../document/enums/documentIngestionStatus.enum';
+import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity';
 import { User } from '../user/entities/user.entity';
 import {
   DashboardStatsDto,
@@ -15,6 +16,7 @@ import {
   MonthlyResponseTimeDto,
   MonthlyTokenUsageDto,
   SettledDocumentStatus,
+  ThinkingLevelUsageDto,
   TopActiveUserDto,
 } from './dto/dashboard-stats.dto';
 
@@ -62,6 +64,8 @@ export class DashboardService {
     private readonly documentRepository: Repository<Document>,
     @InjectRepository(ChatSession)
     private readonly chatSessionRepository: Repository<ChatSession>,
+    @InjectRepository(ThinkingLevel)
+    private readonly thinkingLevelRepository: Repository<ThinkingLevel>,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
@@ -99,6 +103,7 @@ export class DashboardService {
       monthlyTokenUsage,
       monthlyResponseTime,
       topActiveUsers,
+      thinkingLevelUsage,
     ] = await Promise.all([
       this.countUsers(),
       this.countUsers(startOfThisMonth),
@@ -122,6 +127,7 @@ export class DashboardService {
       this.aggregateMonthlyTokenUsage(startOfWindow),
       this.aggregateMonthlyResponseTime(startOfWindow),
       this.aggregateTopActiveUsers(startOfThisMonth),
+      this.aggregateThinkingLevelUsage(),
     ]);
 
     return {
@@ -168,6 +174,7 @@ export class DashboardService {
         monthlyResponseTime,
       ),
       topActiveUsers,
+      thinkingLevelUsage,
     };
   }
 
@@ -312,7 +319,20 @@ export class DashboardService {
             month: { $month: '$createdAt' },
           },
           promptTokens: { $sum: '$tokenUsage.promptTokens' },
-          completionTokens: { $sum: '$tokenUsage.completionTokens' },
+          // Field trên ChatMessage.tokenUsage tên là answerTokens (xem
+          // TokenUsage trong chat-message.schema.ts) — nhưng message ghi
+          // trước 1 đợt đổi tên còn lưu answerTokens dưới tên cũ
+          // completionTokens. $ifNull ưu tiên field hiện tại, rơi về field
+          // cũ nếu message đó không có, để không mất số liệu token đầu ra
+          // của các tháng cũ hơn.
+          completionTokens: {
+            $sum: {
+              $ifNull: [
+                '$tokenUsage.answerTokens',
+                '$tokenUsage.completionTokens',
+              ],
+            },
+          },
         },
       },
     ]);
@@ -525,7 +545,11 @@ export class DashboardService {
     >();
 
     for (const session of sessions) {
-      if (!session.user) continue;
+      // Loại admin — trùng cách countUsers() ở trên bỏ admin khỏi tổng số
+      // người dùng. Admin thường tự chat để test tính năng, tính vào "top
+      // active users" sẽ làm bảng này phản ánh sai hoạt động thật của
+      // người dùng cuối.
+      if (!session.user || session.user.role === Role.ADMIN) continue;
       const count = countBySessionId.get(session.id) ?? 0;
       const existing = byUser.get(session.user.id);
       if (existing) {
@@ -543,5 +567,38 @@ export class DashboardService {
       .map(([userId, v]) => ({ userId, ...v }))
       .sort((a, b) => b.questionCount - a.questionCount)
       .slice(0, TOP_ACTIVE_USERS_LIMIT);
+  }
+
+  // Toàn thời gian (không lọc theo tháng) — mục đích là thấy phân bổ tổng
+  // thể mức nào được chọn nhiều nhất, không phải xu hướng theo tháng. Lấy
+  // TOÀN BỘ mức từ Postgres (kể cả đã ẩn — findAllForAdmin, không phải
+  // findAllActive) để mức có lịch sử dùng nhưng đã bị admin tắt vẫn hiện
+  // trong biểu đồ thay vì biến mất khỏi thống kê; mức mới tạo chưa ai dùng
+  // vẫn hiện với count=0 thay vì bị lược bỏ khỏi danh sách.
+  private async aggregateThinkingLevelUsage(): Promise<
+    ThinkingLevelUsageDto[]
+  > {
+    const [levels, countRows] = await Promise.all([
+      this.thinkingLevelRepository.find({
+        order: { sortOrder: 'ASC', id: 'ASC' },
+      }),
+      // Chỉ đếm message đã gắn thinkingLevelId — message cũ tạo trước khi
+      // tính năng này tồn tại (thinkingLevelId=null) không thuộc về mức nào
+      // nên bị loại thẳng ở $match, không tính vào biểu đồ.
+      this.chatMessageModel.aggregate<{ _id: number; count: number }>([
+        { $match: { role: 'assistant', thinkingLevelId: { $ne: null } } },
+        { $group: { _id: '$thinkingLevelId', count: { $sum: 1 } } },
+      ]),
+    ]);
+
+    const countById = new Map(countRows.map((row) => [row._id, row.count]));
+
+    return levels.map((level) => ({
+      thinkingLevelId: level.id,
+      labelVi: level.labelVi,
+      labelEn: level.labelEn,
+      isActive: level.isActive,
+      count: countById.get(level.id) ?? 0,
+    }));
   }
 }

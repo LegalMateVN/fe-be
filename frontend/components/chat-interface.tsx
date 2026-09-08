@@ -536,6 +536,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const reorderSession = useChatStore((state) => state.reorderSession);
   const sendMessage = useChatStore((state) => state.sendMessage);
   const stopGenerating = useChatStore((state) => state.stopGenerating);
+  const setDraft = useChatStore((state) => state.setDraft);
   const thinkingLevelOptions = useThinkingLevelStore((state) => state.options);
   const selectedThinkingLevelId = useThinkingLevelStore(
     (state) => state.selectedId,
@@ -557,7 +558,42 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     fetchThinkingLevelOptions();
   }, [fetchThinkingLevelOptions]);
 
-  const [inputValue, setInputValue] = useState<string>("");
+  // Key ổn định cho 1 session/phiên nháp — dùng chung với store.drafts để ô
+  // nhập chưa gửi sống sót qua việc chuyển session (xem ghi chú ở
+  // chat-store.ts::drafts, route "/" và "/sessions/[id]" là 2 page.tsx khác
+  // nhau nên Next.js unmount hẳn component này mỗi lần chuyển qua lại).
+  // Ưu tiên routeSessionId (có ngay từ URL, không phải chờ effect đồng bộ)
+  // cho session thật; "new" khi chưa từng chọn session nào (activeSessionId
+  // vẫn null, trước cả khi tạo phiên nháp đầu tiên).
+  const draftKey = routeSessionId ?? String(activeSessionId ?? "new");
+
+  const [inputValue, setInputValue] = useState<string>(
+    () => useChatStore.getState().drafts[draftKey] ?? "",
+  );
+  // Đồng bộ lại khi draftKey đổi TRONG LÚC component vẫn đang mount (phòng
+  // trường hợp Next.js tái dùng cùng 1 instance giữa 2 route "/sessions/[id]"
+  // khác id thay vì unmount hẳn) — case unmount hẳn đã tự đúng nhờ lazy
+  // initializer ở trên, effect này chỉ xử lý thêm case không unmount.
+  useEffect(() => {
+    setInputValue(useChatStore.getState().drafts[draftKey] ?? "");
+    // Con trỏ mặc định nhảy về đầu văn bản khi React set lại `value` bằng
+    // code (khác lúc gõ tay, trình duyệt tự giữ đúng vị trí) — đợi 1
+    // animation frame để DOM textarea cập nhật xong giá trị mới rồi mới đẩy
+    // con trỏ về cuối, để người dùng gõ tiếp ngay không cần bấm chuột lại.
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
+
+  const handleInputChange = (value: string) => {
+    setInputValue(value);
+    setDraft(draftKey, value);
+  };
+
   // Chọn + preview cục bộ ở đây — chỉ thực sự upload lên Minio lúc bấm Send
   // (xem chat-store.ts::sendMessage), không phải lúc chọn file.
   const [attachments, setAttachments] = useState<File[]>([]);
@@ -832,6 +868,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     const textToSend = inputValue;
     const attachmentsToSend = attachments;
     setInputValue("");
+    setDraft(draftKey, "");
     // Dọn preview cục bộ ngay — store tự upload file thật lên Minio (đảm bảo
     // sessionId đã tồn tại trước, xem chat-store.ts::sendMessage) và patch
     // lại đúng bong bóng user message khi upload xong.
@@ -1110,7 +1147,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         <Textarea
           ref={textareaRef}
           value={inputValue}
-          onChange={(e) => setInputValue(e.target.value)}
+          onChange={(e) => handleInputChange(e.target.value)}
           onKeyDown={handleKeyDown}
           autoFocus
           placeholder={t("chat.composerPlaceholder")}

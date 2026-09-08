@@ -2,6 +2,7 @@ import { create } from "zustand";
 import * as chatService from "@/services/chat.service";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import type {
+  Attachment,
   ChatHistoryItem,
   ChatMessageDto,
   Citation,
@@ -44,7 +45,7 @@ interface ChatState {
     prevId: number | null,
     nextId: number | null,
   ) => Promise<void>;
-  sendMessage: (text: string) => Promise<void>;
+  sendMessage: (text: string, attachments?: File[]) => Promise<void>;
   stopGenerating: () => void;
 }
 
@@ -57,6 +58,7 @@ const toMessage = (dto: ChatMessageDto, index: number): Message => ({
   timestamp: dto.createdAt ? new Date(dto.createdAt).toLocaleTimeString() : now(),
   citations: dto.citations ?? undefined,
   language: dto.language ?? undefined,
+  attachments: dto.attachments ?? undefined,
 });
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -270,7 +272,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  sendMessage: async (text) => {
+  sendMessage: async (text, attachments = []) => {
     const trimmed = text.trim();
     if (!trimmed) return;
 
@@ -330,6 +332,26 @@ export const useChatStore = create<ChatState>((set, get) => ({
         await get().selectSession(sessionId, { skipFetch: true });
       }
 
+      // Upload file/ảnh (nếu có) LÊN LÚC NÀY, không phải lúc bấm icon chọn —
+      // đảm bảo session thật đã tồn tại (xem nhánh tạo session ở trên). Patch
+      // vào bong bóng user message ngay khi xong, giống cách content/citations
+      // của bong bóng AI được điền dần bên dưới.
+      let uploadedAttachments: Attachment[] = [];
+      if (attachments.length > 0) {
+        uploadedAttachments = await Promise.all(
+          attachments.map((file) =>
+            chatService.uploadAttachment(sessionId!, file),
+          ),
+        );
+        set((state) => ({
+          messages: state.messages.map((m) =>
+            m.id === userMessage.id
+              ? { ...m, attachments: uploadedAttachments }
+              : m,
+          ),
+        }));
+      }
+
 // BE vừa touchSession() (cập nhật updatedAt = hiện tại) ngay khi lưu
       // tin nhắn user — phản ánh lại y hệt ở FE: đưa session lên đầu
       // chatHistory ngay lúc gửi, không đợi AI trả lời xong. Giữ nguyên thứ
@@ -349,10 +371,22 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // title_chunk sẽ THAY THẾ nó (không phải nối thêm), các token sau đó
       // mới nối tiếp, tạo hiệu ứng gõ dần cho tên phiên chat.
       let titleStarted = false;
+      // Bong bóng AI đang hiện text trạng thái tạm (vd "Đang đọc tệp đính
+      // kèm...") thay vì nội dung câu trả lời thật — chunk ĐẦU TIÊN nhận về
+      // phải THAY THẾ (không nối thêm) text tạm này.
+      let showingStatusPlaceholder = false;
 
       const thinkingLevelId = useThinkingLevelStore.getState().selectedId;
 
       await chatService.sendMessageStream(sessionId, trimmed, thinkingLevelId, {
+        onStatus: (text) => {
+          showingStatusPlaceholder = true;
+          set((state) => ({
+            messages: state.messages.map((m) =>
+              m.id === botMessageId ? { ...m, content: text } : m,
+            ),
+          }));
+        },
         onCitations: (citations: Citation[]) => {
           set((state) => ({
             messages: state.messages.map((m) =>
@@ -363,9 +397,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
           }));
         },
         onChunk: (chunk) => {
+          const replacePlaceholder = showingStatusPlaceholder;
+          showingStatusPlaceholder = false;
           set((state) => ({
             messages: state.messages.map((m) =>
-              m.id === botMessageId ? { ...m, content: m.content + chunk } : m,
+              m.id === botMessageId
+                ? { ...m, content: (replacePlaceholder ? "" : m.content) + chunk }
+                : m,
             ),
           }));
         },
@@ -402,7 +440,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             error: message || t("chat.sendMessageError"),
           });
         },
-      }, controller.signal);
+      }, controller.signal, uploadedAttachments);
     } catch (err: unknown) {
       // Người dùng chủ động bấm nút Dừng — không phải lỗi, không hiện banner.
       if (err instanceof DOMException && err.name === "AbortError") {

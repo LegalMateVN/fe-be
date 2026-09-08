@@ -39,6 +39,15 @@ export interface AskChatTurn {
   content: string;
 }
 
+// Tham chiếu file đã upload sẵn lên Minio (không phải bytes) — AI service tự
+// tải bằng objectKey (bucket dùng chung, xem chat-attachment.service.ts và
+// ai/src/services/minio_service.py), tránh phình payload HTTP giữa 2 service.
+export interface AskAttachment {
+  objectKey: string;
+  fileName: string;
+  mimeType: string;
+}
+
 // Khớp field name (snake_case) với TokenUsage bên AI service — response từ
 // FastAPI không qua transform, giữ nguyên JSON gốc.
 export interface TokenUsage {
@@ -137,6 +146,7 @@ export class AiService {
     thinkingBudget: number,
     maxOutputTokens: number,
     promptGuidance?: string | null,
+    attachments?: AskAttachment[],
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -147,6 +157,7 @@ export class AiService {
         thinking_budget: thinkingBudget,
         max_output_tokens: maxOutputTokens,
         prompt_guidance: promptGuidance,
+        attachments,
       }),
     );
 
@@ -177,6 +188,7 @@ export class AiService {
     thinkingBudget: number,
     maxOutputTokens: number,
     promptGuidance?: string | null,
+    attachments?: AskAttachment[],
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -189,6 +201,7 @@ export class AiService {
           thinking_budget: thinkingBudget,
           max_output_tokens: maxOutputTokens,
           prompt_guidance: promptGuidance,
+          attachments,
         },
         { responseType: 'stream' },
       ),

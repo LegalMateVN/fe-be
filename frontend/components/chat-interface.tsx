@@ -1,11 +1,16 @@
 "use client";
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import {
   AlertCircle,
   BrainCircuit,
-  Camera,
   Check,
   ChevronDown,
   Copy,
@@ -74,6 +79,12 @@ import type { ChatHistoryItem, Citation, ThinkingLevelOption } from "@/types/cha
 import { usePathname, useRouter } from "next/navigation";
 
 const SEARCH_DEBOUNCE_MS = 500;
+
+// Khớp MAX_ATTACHMENTS_PER_MESSAGE bên BE
+// (backend/src/modules/chat-messages/dto/create-message.dto.ts) — chặn sớm
+// ở FE để người dùng thấy phản hồi ngay, BE vẫn tự validate lại (không tin
+// tưởng riêng phía client).
+const MAX_ATTACHMENTS_PER_MESSAGE = 5;
 
 // Số lượng/tên các mức là admin CRUD được (không còn cố định low/medium/
 // high) — không thể gán icon theo key cụ thể như trước. Thay vào đó xếp các
@@ -547,6 +558,14 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   }, [fetchThinkingLevelOptions]);
 
   const [inputValue, setInputValue] = useState<string>("");
+  // Chọn + preview cục bộ ở đây — chỉ thực sự upload lên Minio lúc bấm Send
+  // (xem chat-store.ts::sendMessage), không phải lúc chọn file.
+  const [attachments, setAttachments] = useState<File[]>([]);
+  // Hiện cảnh báo ngắn khi chọn vượt quá giới hạn — tự tắt ở lần thao tác kế
+  // tiếp (thêm/bớt file), không cần timer riêng.
+  const [attachmentLimitHit, setAttachmentLimitHit] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
   const [copiedMessageId, setCopiedMessageId] = useState<string | number | null>(
     null,
   );
@@ -811,10 +830,59 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     if (!inputValue.trim() || isLoading) return;
 
     const textToSend = inputValue;
+    const attachmentsToSend = attachments;
     setInputValue("");
-    await sendMessage(textToSend);
+    // Dọn preview cục bộ ngay — store tự upload file thật lên Minio (đảm bảo
+    // sessionId đã tồn tại trước, xem chat-store.ts::sendMessage) và patch
+    // lại đúng bong bóng user message khi upload xong.
+    setAttachments([]);
+    setAttachmentLimitHit(false);
+    await sendMessage(textToSend, attachmentsToSend);
     navigateToSession(useChatStore.getState().activeSessionId);
   };
+
+  const handleAttachmentsSelected = (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const selected = Array.from(e.target.files ?? []);
+    if (selected.length > 0) {
+      setAttachments((prev) => {
+        const combined = [...prev, ...selected];
+        const capped = combined.slice(0, MAX_ATTACHMENTS_PER_MESSAGE);
+        setAttachmentLimitHit(combined.length > capped.length);
+        return capped;
+      });
+    }
+    // Reset để chọn lại đúng file/ảnh đó ở lần sau vẫn kích hoạt onChange.
+    e.target.value = "";
+  };
+
+  const removeAttachment = (index: number) => {
+    setAttachments((prev) => prev.filter((_, i) => i !== index));
+    setAttachmentLimitHit(false);
+  };
+
+  // Preview ảnh cần 1 object URL riêng cho mỗi file — tạo theo attachments
+  // hiện có, và PHẢI revoke khi attachments đổi/unmount để không rò rỉ bộ
+  // nhớ (object URL giữ tham chiếu tới blob cho tới khi bị revoke tường minh).
+  const attachmentPreviews = useMemo(
+    () =>
+      attachments.map((file) => ({
+        file,
+        url: file.type.startsWith("image/")
+          ? URL.createObjectURL(file)
+          : null,
+      })),
+    [attachments],
+  );
+
+  useEffect(() => {
+    return () => {
+      attachmentPreviews.forEach(({ url }) => {
+        if (url) URL.revokeObjectURL(url);
+      });
+    };
+  }, [attachmentPreviews]);
 
   const handleCopyMessage = async (id: string | number, content: string) => {
     try {
@@ -882,35 +950,95 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const composer = (
     <form
       onSubmit={onSubmit}
-      className="flex items-end gap-1 sm:gap-2 bg-muted border border-border rounded-3xl p-1.5 sm:p-2 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary transition-all shadow-sm"
+      className="flex flex-col gap-1.5 bg-muted border border-border rounded-3xl p-1.5 sm:p-2 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary transition-all shadow-sm"
     >
-      <div className="flex items-center gap-0.5 sm:gap-1 pb-1 sm:pb-1 pl-1">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
-        >
-          <Paperclip className="w-5 h-5" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent hidden sm:flex h-10 w-10"
-        >
-          <ImageIcon className="w-5 h-5" />
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent hidden sm:flex h-10 w-10"
-        >
-          <Camera className="w-5 h-5" />
-        </Button>
+      {attachments.length > 0 && (
+        <div className="flex flex-wrap gap-2 px-2 pt-1">
+          {attachmentPreviews.map(({ file, url }, index) => (
+            <div
+              key={`${file.name}-${file.size}-${index}`}
+              className="relative flex items-center gap-2 bg-accent rounded-xl pl-2 pr-7 py-1.5 max-w-50"
+            >
+              {url ? (
+                // next/image không tối ưu được blob: URL cục bộ (chỉ tồn tại
+                // phía client, không phải asset tĩnh/remote) — dùng <img>
+                // thường là lựa chọn đúng ở đây, không phải thiếu sót.
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={url}
+                  alt={file.name}
+                  className="w-8 h-8 rounded-lg object-cover shrink-0"
+                />
+              ) : (
+                <Paperclip className="w-4 h-4 text-muted-foreground shrink-0" />
+              )}
+              <span className="text-xs text-foreground truncate">
+                {file.name}
+              </span>
+              <button
+                type="button"
+                onClick={() => removeAttachment(index)}
+                aria-label={t("chat.removeAttachment")}
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground hover:bg-background"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
-        {thinkingLevelOptions.length > 0 && (() => {
+      {attachmentLimitHit && (
+        <p className="px-2 text-xs text-destructive">
+          {t("chat.attachmentLimitHit").replace(
+            "{max}",
+            String(MAX_ATTACHMENTS_PER_MESSAGE),
+          )}
+        </p>
+      )}
+
+      <div className="flex items-end gap-1 sm:gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.doc,.docx,.txt"
+          multiple
+          className="hidden"
+          onChange={handleAttachmentsSelected}
+        />
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={handleAttachmentsSelected}
+        />
+        <div className="flex items-center gap-0.5 sm:gap-1 pb-1 sm:pb-1 pl-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => fileInputRef.current?.click()}
+            title={t("chat.attachFile")}
+            aria-label={t("chat.attachFile")}
+            className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
+          >
+            <Paperclip className="w-5 h-5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => imageInputRef.current?.click()}
+            title={t("chat.attachImage")}
+            aria-label={t("chat.attachImage")}
+            className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
+          >
+            <ImageIcon className="w-5 h-5" />
+          </Button>
+
+          {thinkingLevelOptions.length > 0 && (() => {
           const sortedByBudget = [...thinkingLevelOptions].sort(
             (a, b) => a.thinkingBudget - b.thinkingBudget,
           );
@@ -977,48 +1105,49 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             </DropdownMenu>
           );
         })()}
-      </div>
+        </div>
 
-      <Textarea
-        ref={textareaRef}
-        value={inputValue}
-        onChange={(e) => setInputValue(e.target.value)}
-        onKeyDown={handleKeyDown}
-        autoFocus
-        placeholder={t("chat.composerPlaceholder")}
-        className="min-h-0 w-full max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-3 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100"
-        rows={1}
-        disabled={isLoading}
-      />
+        <Textarea
+          ref={textareaRef}
+          value={inputValue}
+          onChange={(e) => setInputValue(e.target.value)}
+          onKeyDown={handleKeyDown}
+          autoFocus
+          placeholder={t("chat.composerPlaceholder")}
+          className="min-h-0 w-full max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-3 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100"
+          rows={1}
+          disabled={isLoading}
+        />
 
-      <div className="flex items-center gap-1 pb-1 sm:pb-1 pr-1">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
-        >
-          <Mic className="w-5 h-5" />
-        </Button>
-        {isLoading ? (
+        <div className="flex items-center gap-1 pb-1 sm:pb-1 pr-1">
           <Button
             type="button"
-            onClick={stopGenerating}
+            variant="ghost"
             size="icon"
-            className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
+            className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
           >
-            <Square className="w-4 h-4 fill-current" />
+            <Mic className="w-5 h-5" />
           </Button>
-        ) : (
-          <Button
-            type="submit"
-            disabled={!inputValue.trim()}
-            size="icon"
-            className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
-          >
-            <Send className="w-5 h-5" />
-          </Button>
-        )}
+          {isLoading ? (
+            <Button
+              type="button"
+              onClick={stopGenerating}
+              size="icon"
+              className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
+            >
+              <Square className="w-4 h-4 fill-current" />
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              disabled={!inputValue.trim()}
+              size="icon"
+              className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
+            >
+              <Send className="w-5 h-5" />
+            </Button>
+          )}
+        </div>
       </div>
     </form>
   );
@@ -1354,6 +1483,25 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                       </Avatar>
 
                       <div className="max-w-[85%] sm:max-w-[80%] px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
+                        {msg.attachments && msg.attachments.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mb-2">
+                            {msg.attachments.map((attachment, aIdx) => (
+                              <div
+                                key={`${attachment.objectKey}-${aIdx}`}
+                                className="flex items-center gap-1.5 bg-primary-foreground/10 rounded-lg px-2 py-1 max-w-50"
+                              >
+                                {attachment.mimeType.startsWith("image/") ? (
+                                  <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                                ) : (
+                                  <Paperclip className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                                <span className="text-xs truncate">
+                                  {attachment.fileName}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                         <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
                           {msg.content}
                         </p>

@@ -1,11 +1,30 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
 import { useAuthStore } from "@/store/auth-store";
 import type {
+  Attachment,
   ChatMessageDto,
   ChatSessionDto,
   Citation,
   GetMessagesPage,
 } from "@/types/chat";
+
+// Upload 1 file/ảnh lên Minio (qua BE) TRƯỚC khi gửi tin nhắn — trả về
+// metadata (objectKey) dùng làm tham chiếu trong sendMessage/sendMessageStream,
+// không phải file thật. Xem ChatAttachmentService bên BE.
+export async function uploadAttachment(
+  sessionId: number,
+  file: File,
+): Promise<Attachment> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await apiClient.post<ApiEnvelope<Attachment>>(
+    `/chats/sessions/${sessionId}/attachments`,
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return response.data.data;
+}
 
 export async function getSessions(): Promise<ChatSessionDto[]> {
   const response =
@@ -38,15 +57,25 @@ export async function sendMessage(
   sessionId: number,
   content: string,
   thinkingLevelId: number | null,
+  attachments?: Attachment[],
 ): Promise<ChatMessageDto> {
   const response = await apiClient.post<ApiEnvelope<ChatMessageDto>>(
     `/chats/sessions/${sessionId}/messages`,
-    { role: "user", content, thinkingLevelId: thinkingLevelId ?? undefined },
+    {
+      role: "user",
+      content,
+      thinkingLevelId: thinkingLevelId ?? undefined,
+      attachments: attachments?.length ? attachments : undefined,
+    },
   );
   return response.data.data;
 }
 
 export interface SendMessageStreamHandlers {
+  // Cập nhật tiến trình xử lý TRƯỚC khi có chunk trả lời đầu tiên (hiện tại
+  // chỉ có lúc đang đọc file/ảnh đính kèm — có thể chậm nếu cần OCR) — không
+  // phải nội dung câu trả lời, chỉ để FE hiện tạm thay vì màn hình trống.
+  onStatus?: (text: string) => void;
   onCitations?: (citations: Citation[]) => void;
   onChunk?: (text: string) => void;
   onMessageSaved?: (
@@ -68,6 +97,7 @@ export async function sendMessageStream(
   thinkingLevelId: number | null,
   handlers: SendMessageStreamHandlers,
   signal?: AbortSignal,
+  attachments?: Attachment[],
 ): Promise<void> {
   const token = useAuthStore.getState().token;
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
@@ -84,6 +114,7 @@ export async function sendMessageStream(
         role: "user",
         content,
         thinkingLevelId: thinkingLevelId ?? undefined,
+        attachments: attachments?.length ? attachments : undefined,
       }),
       signal,
     },
@@ -140,6 +171,9 @@ function dispatchStreamEvent(
   handlers: SendMessageStreamHandlers,
 ): void {
   switch (event.type) {
+    case "status":
+      handlers.onStatus?.(event.text ?? "");
+      break;
     case "citations":
       handlers.onCitations?.(event.citations ?? []);
       break;

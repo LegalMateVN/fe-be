@@ -1,7 +1,6 @@
 import {
   Controller,
   HttpStatus,
-  Param,
   Post,
   UploadedFile,
   UseGuards,
@@ -23,39 +22,37 @@ import { ChatAttachmentService } from './chat-attachment.service';
 // xem app.module.ts::ThrottlerModule.forRoot).
 const UPLOAD_RATE_LIMIT = { default: { limit: 10, ttl: 60_000 } };
 
+// Không cần session tồn tại — chọn file lúc màn "cuộc trò chuyện mới" (chưa
+// tạo session) vẫn upload+resolve được, xem chat-attachment.service.ts.
 @ApiTags('Chat Attachments')
 @UseGuards(JwtAuthGuard, ThrottlerGuard)
 @ApiBearerAuth()
-@Controller('chats/sessions/:sessionId/attachments')
+@Controller('chats/attachments')
 export class ChatAttachmentController {
   constructor(private readonly chatAttachmentService: ChatAttachmentService) {}
 
   @Post()
   @ApiOperation({
     summary:
-      'Upload 1 file/ảnh lên Minio, dùng object key trả về để đính kèm khi gửi tin nhắn (POST .../messages)',
+      'Upload + đọc/OCR sẵn 1 file/ảnh lên Minio NGAY LÚC đính kèm, dùng object key trả về khi gửi tin nhắn (POST .../messages)',
   })
   @Throttle(UPLOAD_RATE_LIMIT)
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
   async uploadAttachment(
-    @Param('sessionId') sessionId: string,
     @CurrentUser() user: any,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    try {
-      const data = await this.chatAttachmentService.uploadAttachment(
-        +sessionId,
-        user.id,
-        file,
-      );
-      return new ResponseData(data, HttpStatus.CREATED, HttpMessage.CREATED);
-    } catch (error: any) {
-      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
-      return new ResponseData(
-        null,
-        status,
-        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    // KHÔNG tự bắt lỗi rồi bọc lại ResponseData ở đây — làm vậy sẽ trả về
+    // đúng HTTP status THÀNH CÔNG (201, mặc định của POST) kèm statusCode
+    // lỗi CHỈ nằm trong JSON body, mà FE (axios) không đọc field đó nên
+    // KHÔNG BAO GIỜ phát hiện được lỗi validate mime/size (đã test thật:
+    // upload file .json bị chặn vẫn nhận HTTP 201). Để BadRequestException
+    // từ service tự lan lên AllExceptionsFilter (đăng ký global ở main.ts)
+    // — filter đó tự set đúng HTTP status thật + bọc đúng ResponseData.
+    const data = await this.chatAttachmentService.uploadAttachment(
+      user.id,
+      file,
+    );
+    return new ResponseData(data, HttpStatus.CREATED, HttpMessage.CREATED);
   }
 }

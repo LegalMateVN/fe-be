@@ -69,13 +69,21 @@ import { Textarea } from "@/components/ui/textarea";
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useTranslation } from "@/hooks/use-translation";
+import { getApiErrorMessage } from "@/lib/api-error";
 import type { CitationHints } from "@/lib/document-viewer/citation-match";
 import { translate } from "@/lib/i18n/translations";
 import { stripDiacritics } from "@/lib/utils";
+import * as chatService from "@/services/chat.service";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatStore } from "@/store/chat-store";
 import { useThinkingLevelStore } from "@/store/thinking-level-store";
-import type { ChatHistoryItem, Citation, ThinkingLevelOption } from "@/types/chat";
+import type {
+  AttachmentPayload,
+  ChatHistoryItem,
+  Citation,
+  ComposerAttachment,
+  ThinkingLevelOption,
+} from "@/types/chat";
 import { usePathname, useRouter } from "next/navigation";
 
 const SEARCH_DEBOUNCE_MS = 500;
@@ -537,6 +545,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const sendMessage = useChatStore((state) => state.sendMessage);
   const stopGenerating = useChatStore((state) => state.stopGenerating);
   const setDraft = useChatStore((state) => state.setDraft);
+  const setDraftAttachments = useChatStore((state) => state.setDraftAttachments);
   const thinkingLevelOptions = useThinkingLevelStore((state) => state.options);
   const selectedThinkingLevelId = useThinkingLevelStore(
     (state) => state.selectedId,
@@ -576,6 +585,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   // initializer ở trên, effect này chỉ xử lý thêm case không unmount.
   useEffect(() => {
     setInputValue(useChatStore.getState().drafts[draftKey] ?? "");
+    setAttachments(useChatStore.getState().draftAttachments[draftKey] ?? []);
     // Con trỏ mặc định nhảy về đầu văn bản khi React set lại `value` bằng
     // code (khác lúc gõ tay, trình duyệt tự giữ đúng vị trí) — đợi 1
     // animation frame để DOM textarea cập nhật xong giá trị mới rồi mới đẩy
@@ -594,9 +604,25 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     setDraft(draftKey, value);
   };
 
-  // Chọn + preview cục bộ ở đây — chỉ thực sự upload lên Minio lúc bấm Send
-  // (xem chat-store.ts::sendMessage), không phải lúc chọn file.
-  const [attachments, setAttachments] = useState<File[]>([]);
+  // Upload + resolve (đọc/OCR) NGAY LÚC chọn file (không đợi Send) — xem
+  // handleAttachmentsSelected. `attachments` giờ theo dõi trạng thái từng
+  // file (uploading/ready/error), không còn là File[] thô. Khởi tạo lazy từ
+  // draftAttachments để sống sót qua remount (giống inputValue ở trên).
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>(
+    () => useChatStore.getState().draftAttachments[draftKey] ?? [],
+  );
+  const updateAttachments = (
+    updater: (prev: ComposerAttachment[]) => ComposerAttachment[],
+  ) => {
+    setAttachments((prev) => {
+      const next = updater(prev);
+      setDraftAttachments(draftKey, next);
+      return next;
+    });
+  };
+  const hasBlockingAttachment = attachments.some(
+    (a) => a.status === "uploading" || a.status === "error",
+  );
   // Hiện cảnh báo ngắn khi chọn vượt quá giới hạn — tự tắt ở lần thao tác kế
   // tiếp (thêm/bớt file), không cần timer riêng.
   const [attachmentLimitHit, setAttachmentLimitHit] = useState(false);
@@ -863,19 +889,63 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
 
   const onSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!inputValue.trim() || isLoading) return;
+    // Chặn gửi nếu còn file đang upload/resolve (chưa có objectKey) hoặc
+    // upload lỗi (phải đợi xong hoặc xoá trước) — KHÁC lỗi đọc nội dung
+    // (result.error), file đó vẫn "ready", vẫn gửi được bình thường
+    // (fail-soft, AI service tự xử lý phần không đọc được).
+    if (!inputValue.trim() || isLoading || hasBlockingAttachment) return;
 
     const textToSend = inputValue;
-    const attachmentsToSend = attachments;
+    // CHỈ gửi đúng field backend AttachmentDto khai báo (xem
+    // types/chat.ts::AttachmentPayload) — gửi nguyên `result` (isImage/error,
+    // chỉ để hiện chip) sẽ bị 400 vì ValidationPipe bật forbidNonWhitelisted.
+    const attachmentsToSend: AttachmentPayload[] = attachments
+      .filter((a) => a.status === "ready" && a.result)
+      .map((a) => {
+        const { objectKey, fileName, mimeType, size, extractedText } =
+          a.result!;
+        return {
+          objectKey,
+          fileName,
+          mimeType,
+          size,
+          extractedText: extractedText ?? undefined,
+        };
+      });
     setInputValue("");
     setDraft(draftKey, "");
-    // Dọn preview cục bộ ngay — store tự upload file thật lên Minio (đảm bảo
-    // sessionId đã tồn tại trước, xem chat-store.ts::sendMessage) và patch
-    // lại đúng bong bóng user message khi upload xong.
-    setAttachments([]);
+    updateAttachments(() => []);
     setAttachmentLimitHit(false);
     await sendMessage(textToSend, attachmentsToSend);
     navigateToSession(useChatStore.getState().activeSessionId);
+  };
+
+  const uploadOneAttachment = async (entry: ComposerAttachment) => {
+    try {
+      const result = await chatService.uploadAttachment(
+        entry.file,
+        entry.abortController?.signal,
+      );
+      updateAttachments((prev) =>
+        prev.map((a) =>
+          a.localId === entry.localId ? { ...a, status: "ready", result } : a,
+        ),
+      );
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      updateAttachments((prev) =>
+        prev.map((a) =>
+          a.localId === entry.localId
+            ? {
+                ...a,
+                status: "error",
+                errorMessage:
+                  getApiErrorMessage(err) ?? t("chat.attachmentUploadError"),
+              }
+            : a,
+        ),
+      );
+    }
   };
 
   const handleAttachmentsSelected = (
@@ -883,20 +953,53 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   ) => {
     const selected = Array.from(e.target.files ?? []);
     if (selected.length > 0) {
-      setAttachments((prev) => {
-        const combined = [...prev, ...selected];
-        const capped = combined.slice(0, MAX_ATTACHMENTS_PER_MESSAGE);
-        setAttachmentLimitHit(combined.length > capped.length);
-        return capped;
+      const room = Math.max(MAX_ATTACHMENTS_PER_MESSAGE - attachments.length, 0);
+      const accepted = selected.slice(0, room);
+      setAttachmentLimitHit(selected.length > accepted.length);
+
+      const newEntries: ComposerAttachment[] = accepted.map((file) => ({
+        localId:
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random()}`,
+        file,
+        status: "uploading",
+        abortController: new AbortController(),
+      }));
+
+      updateAttachments((prev) => [...prev, ...newEntries]);
+      // Upload+resolve NGAY, không đợi Send — xem AiService.resolveAttachment
+      // bên BE. Chạy song song giữa các file (không await tuần tự).
+      newEntries.forEach((entry) => {
+        void uploadOneAttachment(entry);
       });
     }
     // Reset để chọn lại đúng file/ảnh đó ở lần sau vẫn kích hoạt onChange.
     e.target.value = "";
   };
 
-  const removeAttachment = (index: number) => {
-    setAttachments((prev) => prev.filter((_, i) => i !== index));
+  const removeAttachment = (localId: string) => {
+    updateAttachments((prev) => {
+      const target = prev.find((a) => a.localId === localId);
+      if (target?.status === "uploading") target.abortController?.abort();
+      return prev.filter((a) => a.localId !== localId);
+    });
     setAttachmentLimitHit(false);
+  };
+
+  const retryAttachment = (localId: string) => {
+    const entry = attachments.find((a) => a.localId === localId);
+    if (!entry) return;
+    const retried: ComposerAttachment = {
+      ...entry,
+      status: "uploading",
+      errorMessage: undefined,
+      abortController: new AbortController(),
+    };
+    updateAttachments((prev) =>
+      prev.map((a) => (a.localId === localId ? retried : a)),
+    );
+    void uploadOneAttachment(retried);
   };
 
   // Preview ảnh cần 1 object URL riêng cho mỗi file — tạo theo attachments
@@ -904,10 +1007,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   // nhớ (object URL giữ tham chiếu tới blob cho tới khi bị revoke tường minh).
   const attachmentPreviews = useMemo(
     () =>
-      attachments.map((file) => ({
-        file,
-        url: file.type.startsWith("image/")
-          ? URL.createObjectURL(file)
+      attachments.map((attachment) => ({
+        attachment,
+        url: attachment.file.type.startsWith("image/")
+          ? URL.createObjectURL(attachment.file)
           : null,
       })),
     [attachments],
@@ -991,37 +1094,64 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     >
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-2 px-2 pt-1">
-          {attachmentPreviews.map(({ file, url }, index) => (
-            <div
-              key={`${file.name}-${file.size}-${index}`}
-              className="relative flex items-center gap-2 bg-accent rounded-xl pl-2 pr-7 py-1.5 max-w-50"
-            >
-              {url ? (
-                // next/image không tối ưu được blob: URL cục bộ (chỉ tồn tại
-                // phía client, không phải asset tĩnh/remote) — dùng <img>
-                // thường là lựa chọn đúng ở đây, không phải thiếu sót.
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={url}
-                  alt={file.name}
-                  className="w-8 h-8 rounded-lg object-cover shrink-0"
-                />
-              ) : (
-                <Paperclip className="w-4 h-4 text-muted-foreground shrink-0" />
-              )}
-              <span className="text-xs text-foreground truncate">
-                {file.name}
-              </span>
-              <button
-                type="button"
-                onClick={() => removeAttachment(index)}
-                aria-label={t("chat.removeAttachment")}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground hover:bg-background"
+          {attachmentPreviews.map(({ attachment, url }) => {
+            const { localId, file, status, result, errorMessage } = attachment;
+            // "ready" nhưng result.error có giá trị = đọc nội dung lỗi
+            // (fail-soft, KHÔNG chặn gửi) — khác "error" = upload thất bại
+            // hẳn (phải xoá/thử lại).
+            const contentWarning = status === "ready" ? result?.error : null;
+            return (
+              <div
+                key={localId}
+                title={errorMessage ?? contentWarning ?? undefined}
+                className={`relative flex items-center gap-2 rounded-xl pl-2 pr-7 py-1.5 max-w-50 ${
+                  status === "error"
+                    ? "bg-destructive/10 border border-destructive/30"
+                    : "bg-accent"
+                }`}
               >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ))}
+                {status === "uploading" ? (
+                  <Loader2 className="w-4 h-4 text-muted-foreground shrink-0 animate-spin" />
+                ) : url ? (
+                  // next/image không tối ưu được blob: URL cục bộ (chỉ tồn tại
+                  // phía client, không phải asset tĩnh/remote) — dùng <img>
+                  // thường là lựa chọn đúng ở đây, không phải thiếu sót.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={url}
+                    alt={file.name}
+                    className="w-8 h-8 rounded-lg object-cover shrink-0"
+                  />
+                ) : (
+                  <Paperclip className="w-4 h-4 text-muted-foreground shrink-0" />
+                )}
+                <span className="text-xs text-foreground truncate">
+                  {file.name}
+                </span>
+                {(status === "error" || contentWarning) && (
+                  <AlertCircle className="w-3.5 h-3.5 text-destructive shrink-0" />
+                )}
+                {status === "error" && (
+                  <button
+                    type="button"
+                    onClick={() => retryAttachment(localId)}
+                    aria-label={t("chat.retryAttachment")}
+                    className="absolute right-7 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground hover:bg-background"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => removeAttachment(localId)}
+                  aria-label={t("chat.removeAttachment")}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground hover:bg-background"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -1177,7 +1307,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           ) : (
             <Button
               type="submit"
-              disabled={!inputValue.trim()}
+              disabled={!inputValue.trim() || hasBlockingAttachment}
               size="icon"
               className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
             >

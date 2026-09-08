@@ -21,9 +21,9 @@ export enum MessageRole {
 // dụng upload hàng loạt núp dưới 1 tin nhắn.
 export const MAX_ATTACHMENTS_PER_MESSAGE = 5;
 
-// Tham chiếu tới 1 file đã upload sẵn qua
-// POST /chats/sessions/:sessionId/attachments (xem ChatAttachmentService) —
-// KHÔNG phải file thật, chỉ là metadata trả về từ bước upload đó.
+// Tham chiếu tới 1 file đã upload sẵn qua POST /chats/attachments (xem
+// ChatAttachmentService) — KHÔNG phải file thật, chỉ là metadata (+ text đã
+// resolve sẵn) trả về từ bước upload đó.
 export class AttachmentDto {
   @ApiProperty({ description: 'Object key trên Minio' })
   @IsString()
@@ -43,6 +43,17 @@ export class AttachmentDto {
   @ApiProperty({ description: 'Kích thước file (byte)' })
   @IsInt()
   size: number;
+
+  // Text đã resolve sẵn lúc đính kèm (xem
+  // ChatAttachmentService.uploadAttachment, gọi AI service NGAY sau upload)
+  // — có giá trị thì AI service bỏ qua tải+parse/OCR lại file này.
+  @ApiProperty({
+    description: 'Text đã trích sẵn lúc đính kèm (bỏ trống nếu là ảnh)',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  extractedText?: string;
 }
 
 export class CreateMessageDto {

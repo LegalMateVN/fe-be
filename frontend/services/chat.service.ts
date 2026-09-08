@@ -1,27 +1,30 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
 import { useAuthStore } from "@/store/auth-store";
 import type {
-  Attachment,
+  AttachmentPayload,
   ChatMessageDto,
   ChatSessionDto,
   Citation,
   GetMessagesPage,
+  UploadedAttachment,
 } from "@/types/chat";
 
-// Upload 1 file/ảnh lên Minio (qua BE) TRƯỚC khi gửi tin nhắn — trả về
-// metadata (objectKey) dùng làm tham chiếu trong sendMessage/sendMessageStream,
-// không phải file thật. Xem ChatAttachmentService bên BE.
+// Upload + đọc/OCR sẵn 1 file/ảnh lên Minio NGAY LÚC người dùng đính kèm
+// (không đợi Send, không cần session đã tồn tại — xem
+// ChatAttachmentController bên BE). Trả về metadata (objectKey +
+// extractedText đã resolve sẵn) dùng làm tham chiếu trong
+// sendMessage/sendMessageStream, không phải file thật.
 export async function uploadAttachment(
-  sessionId: number,
   file: File,
-): Promise<Attachment> {
+  signal?: AbortSignal,
+): Promise<UploadedAttachment> {
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await apiClient.post<ApiEnvelope<Attachment>>(
-    `/chats/sessions/${sessionId}/attachments`,
+  const response = await apiClient.post<ApiEnvelope<UploadedAttachment>>(
+    `/chats/attachments`,
     formData,
-    { headers: { "Content-Type": "multipart/form-data" } },
+    { headers: { "Content-Type": "multipart/form-data" }, signal },
   );
   return response.data.data;
 }
@@ -57,7 +60,7 @@ export async function sendMessage(
   sessionId: number,
   content: string,
   thinkingLevelId: number | null,
-  attachments?: Attachment[],
+  attachments?: AttachmentPayload[],
 ): Promise<ChatMessageDto> {
   const response = await apiClient.post<ApiEnvelope<ChatMessageDto>>(
     `/chats/sessions/${sessionId}/messages`,
@@ -97,7 +100,7 @@ export async function sendMessageStream(
   thinkingLevelId: number | null,
   handlers: SendMessageStreamHandlers,
   signal?: AbortSignal,
-  attachments?: Attachment[],
+  attachments?: AttachmentPayload[],
 ): Promise<void> {
   const token = useAuthStore.getState().token;
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";

@@ -1,7 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
-import { ChatSessionService } from '../chat-session/chat-session.service';
+import { AiService } from '../ai/ai.service';
 import { MinioService } from '../minio/minio.service';
 
 // File văn bản (tái dùng đúng 3 loại DocumentModule đã hỗ trợ ingestion —
@@ -26,31 +26,38 @@ export interface ChatAttachmentMetadata {
   fileName: string;
   mimeType: string;
   size: number;
+  // 3 field dưới đây tới từ bước resolve NGAY SAU upload (xem
+  // AiService.resolveAttachment) — FE giữ lại, gửi kèm nguyên văn lúc Send
+  // (CreateMessageDto.attachments[].extractedText) để AI service khỏi phải
+  // tải+parse/OCR lại lần nữa.
+  extractedText: string | null;
+  isImage: boolean;
+  // Lỗi ĐỌC NỘI DUNG (file hỏng/không parse được) — KHÔNG chặn đính kèm,
+  // chỉ để FE hiện cảnh báo nhẹ trên chip (khác lỗi validate mime/size ở
+  // trên, những lỗi đó throw BadRequestException chặn hẳn upload).
+  error: string | null;
 }
 
 @Injectable()
 export class ChatAttachmentService {
   constructor(
     private readonly minioService: MinioService,
-    private readonly chatSessionService: ChatSessionService,
+    private readonly aiService: AiService,
   ) {}
 
-  // Chỉ upload lên Minio + trả metadata — KHÔNG tạo Document entity, KHÔNG
-  // gọi aiService.ingestDocument (2 việc đó dành riêng cho ingestion tài
-  // liệu luật chính thức của admin, không liên quan file đính kèm chat).
-  // Metadata trả về chỉ thực sự được lưu vào 1 ChatMessage khi người dùng
+  // Upload lên Minio (prefix "staging" — chưa chắc đã có session thật lúc
+  // này, vd đang ở màn "cuộc trò chuyện mới") + resolve (tải+parse/OCR)
+  // NGAY LẬP TỨC, không đợi người dùng bấm Send — xem plan
+  // "eager upload + resolve". KHÔNG tạo Document entity, KHÔNG gọi
+  // aiService.ingestDocument (2 việc đó dành riêng cho ingestion tài liệu
+  // luật chính thức của admin, không liên quan file đính kèm chat).
+  // Metadata trả về chỉ thực sự được gắn vào 1 ChatMessage khi người dùng
   // bấm gửi (xem CreateMessageDto.attachments) — nếu không gửi, object mồ
-  // côi trên Minio chấp nhận được ở bản v1 này.
+  // côi trên Minio chấp nhận được ở bản v1 này (không có bước dọn dẹp).
   async uploadAttachment(
-    sessionId: number,
     userId: number,
     file: Express.Multer.File,
   ): Promise<ChatAttachmentMetadata> {
-    // Cùng kiểu kiểm tra quyền sở hữu session như mọi endpoint khác của
-    // ChatMessagesController (xem chat-messages.service.ts) — chặn upload
-    // vào 1 session không phải của mình.
-    await this.chatSessionService.getSessionForUser(sessionId, userId);
-
     if (!file) {
       throw new BadRequestException('File is required');
     }
@@ -66,7 +73,7 @@ export class ChatAttachmentService {
     }
 
     const extension = extname(file.originalname).toLowerCase();
-    const objectKey = `chat-attachments/${sessionId}/${randomUUID()}${extension}`;
+    const objectKey = `chat-attachments/staging/${userId}/${randomUUID()}${extension}`;
 
     await this.minioService.uploadBuffer({
       objectKey,
@@ -74,11 +81,35 @@ export class ChatAttachmentService {
       mimeType: file.mimetype,
     });
 
+    // Lỗi ở bước resolve (AI service down/mất mạng) KHÔNG được làm hỏng cả
+    // upload — file đã lên Minio thành công rồi, chỉ là chưa đọc được nội
+    // dung ngay; vẫn coi là "ready" (FE hiện cảnh báo nhẹ), người dùng vẫn
+    // gửi được, AI service sẽ tự đọc lại lúc đó (fallback, xem
+    // AttachmentInput.resolved_text = null).
+    let extractedText: string | null = null;
+    let isImage = file.mimetype.startsWith('image/');
+    let error: string | null = null;
+    try {
+      const resolved = await this.aiService.resolveAttachment(
+        objectKey,
+        file.originalname,
+        file.mimetype,
+      );
+      extractedText = resolved.extracted_text;
+      isImage = resolved.is_image;
+      error = resolved.error;
+    } catch (resolveError: any) {
+      error = resolveError?.message || 'Could not read file content in advance';
+    }
+
     return {
       objectKey,
       fileName: file.originalname,
       mimeType: file.mimetype,
       size: file.size,
+      extractedText,
+      isImage,
+      error,
     };
   }
 }

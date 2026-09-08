@@ -41,6 +41,7 @@ import {
 
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
+import remarkGfm from "remark-gfm";
 
 import { DocumentCitationViewer } from "@/components/document-citation-viewer";
 import { HeaderMenu } from "@/components/header-menu";
@@ -172,7 +173,47 @@ const markdownComponents = {
       {children}
     </a>
   ),
+  // Bảng markdown (cú pháp GFM, cần remarkGfm mới parse được — thiếu plugin
+  // này thì "| a | b |" chỉ hiện thô dạng text, không thành bảng thật) —
+  // bọc trong div overflow-x-auto vì bảng nhiều cột dễ tràn ngang trên
+  // màn hình nhỏ, khung chat không tự cuộn ngang được nếu không bọc riêng.
+  table: ({ children }: { children?: React.ReactNode }) => (
+    <div className="mb-2 last:mb-0 overflow-x-auto">
+      <table className="w-full border-collapse text-sm sm:text-base text-foreground">
+        {children}
+      </table>
+    </div>
+  ),
+  thead: ({ children }: { children?: React.ReactNode }) => (
+    <thead className="bg-muted/60">{children}</thead>
+  ),
+  tr: ({ children }: { children?: React.ReactNode }) => (
+    <tr className="border-b border-border last:border-b-0">{children}</tr>
+  ),
+  th: ({ children }: { children?: React.ReactNode }) => (
+    <th className="border border-border px-3 py-1.5 text-left font-semibold whitespace-nowrap">
+      {children}
+    </th>
+  ),
+  td: ({ children }: { children?: React.ReactNode }) => (
+    <td className="border border-border px-3 py-1.5 align-top break-words [word-break:break-word]">
+      {children}
+    </td>
+  ),
 };
+
+// Cú pháp bảng GFM không cho xuống dòng thật trong 1 ô — model tự chèn thẻ
+// HTML "<br>" để xuống dòng trong ô (thấy thật trong câu trả lời), nhưng
+// react-markdown mặc định KHÔNG parse HTML thô trong text (an toàn, chống
+// XSS từ nội dung model tự sinh) nên nó hiện nguyên văn "<br>" ra màn hình.
+// Đổi thành "\n" NGAY TRÊN CHUỖI THÔ trước khi đưa vào ReactMarkdown, để
+// remarkBreaks (đã có sẵn, xử lý newline thường thành <br/> thật) lo nốt —
+// không cần bật rehype-raw (mở toang parse HTML thô, rủi ro hơn nhiều).
+const HTML_BR_RE = /<br\s*\/?>/gi;
+
+function normalizeMarkdownLineBreaks(content: string): string {
+  return content.replace(HTML_BR_RE, "\n");
+}
 
 // Tách marker "[[n]]" model chèn ngay tại chỗ trích dẫn (xem rule #3 trong
 // GENERATION_SYSTEM_PROMPT bên AI service) ra khỏi text node thường, thay
@@ -1683,7 +1724,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     // markdown vì AI trả lời kèm bullet point (*), in đậm, v.v.
                     <div key={msg.id} className="group pr-2 sm:pr-8">
                       <ReactMarkdown
-                        remarkPlugins={[remarkBreaks, remarkCitationRefs]}
+                        remarkPlugins={[remarkGfm, remarkBreaks, remarkCitationRefs]}
                         components={buildAnswerMarkdownComponents(
                           new Map(
                             (msg.citations ?? []).map(
@@ -1693,7 +1734,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                           setActiveCitation,
                         )}
                       >
-                        {msg.content}
+                        {normalizeMarkdownLineBreaks(msg.content)}
                       </ReactMarkdown>
                       {msg.citations && msg.citations.length > 0 && (
                         <AnswerSources

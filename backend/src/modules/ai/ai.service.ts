@@ -46,6 +46,19 @@ export interface AskAttachment {
   objectKey: string;
   fileName: string;
   mimeType: string;
+  // Text đã resolve sẵn lúc đính kèm (xem
+  // chat-attachment.service.ts::uploadAttachment) — có giá trị thì AI
+  // service bỏ qua tải+parse/OCR lại (xem AttachmentInput.resolved_text bên
+  // AI service). Không áp dụng cho ảnh.
+  extractedText?: string;
+}
+
+export interface ResolveAttachmentResult {
+  file_name: string;
+  mime_type: string;
+  is_image: boolean;
+  extracted_text: string | null;
+  error: string | null;
 }
 
 // Khớp field name (snake_case) với TokenUsage bên AI service — response từ
@@ -162,6 +175,26 @@ export class AiService {
         prompt_guidance: promptGuidance,
         attachments,
       }),
+    );
+
+    return response.data;
+  }
+
+  // Gọi NGAY sau khi upload 1 file đính kèm lên Minio (lúc người dùng chọn
+  // file, chưa chắc đã bấm Send) — tải + parse/OCR sẵn, để lúc gửi tin thật
+  // AI service không phải làm lại (xem chat-attachment.service.ts).
+  async resolveAttachment(
+    objectKey: string,
+    fileName: string,
+    mimeType: string,
+  ): Promise<ResolveAttachmentResult> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.post<ResolveAttachmentResult>(
+        `${baseUrl}/attachments/resolve`,
+        { objectKey, fileName, mimeType },
+      ),
     );
 
     return response.data;

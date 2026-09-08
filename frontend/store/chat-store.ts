@@ -2,10 +2,11 @@ import { create } from "zustand";
 import * as chatService from "@/services/chat.service";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import type {
-  Attachment,
+  AttachmentPayload,
   ChatHistoryItem,
   ChatMessageDto,
   Citation,
+  ComposerAttachment,
   Message,
 } from "@/types/chat";
 import { translate } from "@/lib/i18n/translations";
@@ -37,6 +38,10 @@ interface ChatState {
   // trước đây làm mất trắng chữ đang gõ dở. Store là module-level, sống
   // xuyên suốt các lần mount/unmount đó.
   drafts: Record<string, string>;
+  // File đính kèm ĐANG SOẠN (chưa gửi), cùng key với `drafts` — tách map
+  // riêng thay vì gộp chung 1 object với text để không phải sửa lại API
+  // setDraft(key, text) đã có (chỉ đổi text). Xem ComposerAttachment.
+  draftAttachments: Record<string, ComposerAttachment[]>;
 
   fetchSessions: () => Promise<void>;
   selectSession: (
@@ -46,6 +51,7 @@ interface ChatState {
   loadOlderMessages: () => Promise<void>;
   createNewSession: () => void;
   setDraft: (key: string, text: string) => void;
+  setDraftAttachments: (key: string, attachments: ComposerAttachment[]) => void;
   togglePin: (id: number) => Promise<void>;
   renameSession: (id: number, title: string) => Promise<void>;
   deleteSession: (id: number) => Promise<void>;
@@ -54,7 +60,10 @@ interface ChatState {
     prevId: number | null,
     nextId: number | null,
   ) => Promise<void>;
-  sendMessage: (text: string, attachments?: File[]) => Promise<void>;
+  sendMessage: (
+    text: string,
+    attachments?: AttachmentPayload[],
+  ) => Promise<void>;
   stopGenerating: () => void;
 }
 
@@ -82,6 +91,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   isLoadingMoreMessages: false,
   abortController: null,
   drafts: {},
+  draftAttachments: {},
 
   setDraft: (key, text) => {
     set((state) => {
@@ -93,6 +103,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
         return { drafts: rest };
       }
       return { drafts: { ...state.drafts, [key]: text } };
+    });
+  },
+
+  setDraftAttachments: (key, attachments) => {
+    set((state) => {
+      if (attachments.length === 0) {
+        if (!(key in state.draftAttachments)) return state;
+        const { [key]: _omit, ...rest } = state.draftAttachments;
+        return { draftAttachments: rest };
+      }
+      return {
+        draftAttachments: { ...state.draftAttachments, [key]: attachments },
+      };
     });
   },
 
@@ -245,7 +268,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     set((state) => {
       const { [String(id)]: _omit, ...restDrafts } = state.drafts;
-      return { chatHistory: nextHistory, drafts: restDrafts };
+      const { [String(id)]: _omitAtt, ...restDraftAttachments } =
+        state.draftAttachments;
+      return {
+        chatHistory: nextHistory,
+        drafts: restDrafts,
+        draftAttachments: restDraftAttachments,
+      };
     });
 
     if (wasActive) {
@@ -358,22 +387,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
         await get().selectSession(sessionId, { skipFetch: true });
       }
 
-      // Upload file/ảnh (nếu có) LÊN LÚC NÀY, không phải lúc bấm icon chọn —
-      // đảm bảo session thật đã tồn tại (xem nhánh tạo session ở trên). Patch
-      // vào bong bóng user message ngay khi xong, giống cách content/citations
-      // của bong bóng AI được điền dần bên dưới.
-      let uploadedAttachments: Attachment[] = [];
+      // File/ảnh (nếu có) đã upload + resolve sẵn ở composer LÚC ĐÍNH KÈM
+      // (không phải lúc gửi nữa — xem chat-interface.tsx::handleAttachmentsSelected),
+      // nên ở đây chỉ cần patch thẳng vào bong bóng user message, không cần
+      // gọi upload nào cả.
       if (attachments.length > 0) {
-        uploadedAttachments = await Promise.all(
-          attachments.map((file) =>
-            chatService.uploadAttachment(sessionId!, file),
-          ),
-        );
         set((state) => ({
           messages: state.messages.map((m) =>
-            m.id === userMessage.id
-              ? { ...m, attachments: uploadedAttachments }
-              : m,
+            m.id === userMessage.id ? { ...m, attachments } : m,
           ),
         }));
       }
@@ -466,7 +487,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
             error: message || t("chat.sendMessageError"),
           });
         },
-      }, controller.signal, uploadedAttachments);
+      }, controller.signal, attachments);
     } catch (err: unknown) {
       // Người dùng chủ động bấm nút Dừng — không phải lỗi, không hiện banner.
       if (err instanceof DOMException && err.name === "AbortError") {

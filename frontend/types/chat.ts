@@ -49,6 +49,44 @@ export interface Attachment {
   size: number;
 }
 
+// Kết quả upload+resolve (POST /chats/attachments) — chạy NGAY LÚC đính kèm
+// (không đợi Send), xem ChatAttachmentService bên BE. extractedText được
+// composer giữ lại và gửi kèm nguyên văn lúc Send, để AI service khỏi phải
+// tải+parse/OCR lại. `error` KHÔNG chặn gửi — chỉ để hiện cảnh báo nhẹ trên
+// chip (fail-soft, cùng triết lý AI service).
+export interface UploadedAttachment extends Attachment {
+  extractedText: string | null;
+  isImage: boolean;
+  error: string | null;
+}
+
+// Đúng field backend AttachmentDto chấp nhận (xem
+// create-message.dto.ts::AttachmentDto) — KHÔNG gửi nguyên UploadedAttachment
+// lúc Send: `isImage`/`error` chỉ dùng để hiện chip trong composer, backend
+// ValidationPipe bật forbidNonWhitelisted nên field lạ sẽ bị 400. `null` bị
+// bỏ qua thay vì gửi lên (extractedText optional).
+export interface AttachmentPayload extends Attachment {
+  extractedText?: string;
+}
+
+// State của 1 file đính kèm ĐANG SOẠN trong composer (chưa gửi) — sống ở
+// chat-store.ts::draftAttachments (không phải useState cục bộ trong
+// ChatInterface) để không mất khi chuyển session (xem ghi chú ở
+// chat-store.ts::drafts). `file` giữ nguyên object File JS thật (Zustand
+// không cần serialize, chỉ sống trong bộ nhớ) để preview ảnh phục hồi được
+// qua URL.createObjectURL sau khi remount.
+export interface ComposerAttachment {
+  localId: string;
+  file: File;
+  status: "uploading" | "ready" | "error";
+  // Có giá trị khi status === "ready" — kết quả upload+resolve thật.
+  result?: UploadedAttachment;
+  // Có giá trị khi status === "error" — lỗi UPLOAD (validate mime/size,
+  // mất mạng...), KHÁC lỗi đọc nội dung (result.error, vẫn coi là "ready").
+  errorMessage?: string;
+  abortController?: AbortController;
+}
+
 export interface Message {
   id: number | string;
   role: "user" | "assistant";

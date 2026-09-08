@@ -4,6 +4,7 @@ import type { Response } from 'express';
 import { Model } from 'mongoose';
 import {
   AiService,
+  AskAttachment,
   AskChatTurn,
   Citation,
   TokenUsage as AiTokenUsage,
@@ -102,6 +103,7 @@ export class ChatMessagesService {
       sessionId,
       role: createMessageDto.role,
       content: createMessageDto.content,
+      attachments: createMessageDto.attachments ?? null,
     });
     await userMessage.save();
 
@@ -123,6 +125,7 @@ export class ChatMessagesService {
       history,
       isFirstMessage,
       thinkingLevel,
+      createMessageDto.attachments,
     );
   }
 
@@ -143,6 +146,7 @@ export class ChatMessagesService {
       sessionId,
       role: createMessageDto.role,
       content: createMessageDto.content,
+      attachments: createMessageDto.attachments ?? null,
     });
     await userMessage.save();
 
@@ -166,6 +170,7 @@ export class ChatMessagesService {
       isFirstMessage,
       thinkingLevel,
       res,
+      createMessageDto.attachments,
     );
   }
 
@@ -177,6 +182,7 @@ export class ChatMessagesService {
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
     res: Response,
+    attachments?: AskAttachment[],
   ): Promise<void> {
     let citations: Citation[] = [];
     let fullAnswer = '';
@@ -203,6 +209,7 @@ export class ChatMessagesService {
         thinkingLevel.thinkingBudget,
         thinkingLevel.maxOutputTokens,
         thinkingLevel.promptGuidance,
+        attachments,
       );
 
       const onClientClose = () => {
@@ -221,7 +228,14 @@ export class ChatMessagesService {
 
       try {
         for await (const event of parseSseStream(upstream)) {
-          if (event.type === 'citations') {
+          if (event.type === 'status') {
+            // Chỉ relay nguyên văn cho FE hiện tạm (vd "Đang đọc tệp đính
+            // kèm...") trong lúc chờ OCR/parse — không lưu vào DB, không ảnh
+            // hưởng fullAnswer/citations.
+            if (!clientDisconnected) {
+              res.write(formatSseEvent({ type: 'status', text: event.text }));
+            }
+          } else if (event.type === 'citations') {
             citations = event.citations;
             if (!clientDisconnected) {
               res.write(formatSseEvent({ type: 'citations', citations }));
@@ -413,6 +427,7 @@ export class ChatMessagesService {
     history: AskChatTurn[],
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
+    attachments?: AskAttachment[],
   ) {
     const startedAt = Date.now();
     try {
@@ -422,6 +437,7 @@ export class ChatMessagesService {
         thinkingLevel.thinkingBudget,
         thinkingLevel.maxOutputTokens,
         thinkingLevel.promptGuidance,
+        attachments,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 

@@ -19,6 +19,16 @@ export class TokenUsage {
   embeddingCharacters: number;
 }
 
+// Snapshot metadata của 1 file đính kèm — objectKey trỏ tới Minio (bucket
+// dùng chung), KHÔNG lưu nội dung file trong Mongo. Chỉ có ở message
+// role="user" (xem ChatMessagesService.addMessage/addMessageStream).
+export class ChatAttachment {
+  objectKey: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+}
+
 @Schema({ timestamps: true })
 export class ChatMessage extends Document {
   // Trỏ về bảng ChatSessions bên Postgres (không có FK thật, chỉ là số id)
@@ -35,6 +45,10 @@ export class ChatMessage extends Document {
   // sự dùng để trả lời — xem ChatMessagesService.
   @Prop({ type: [Object], required: false, default: null })
   citations: Citation[] | null;
+
+  // File/ảnh người dùng đính kèm khi gửi tin nhắn này — xem ChatAttachment.
+  @Prop({ type: [Object], required: false, default: null })
+  attachments: ChatAttachment[] | null;
 
   // Ngôn ngữ AI service phát hiện được cho lượt hỏi-đáp này (vd "Vietnamese",
   // "English") — FE dùng để hiện đúng chữ "Nguồn"/"Source" theo ngôn ngữ CÂU

@@ -29,6 +29,14 @@ interface ChatState {
   // Controller của lượt gửi đang chạy — null khi không có request nào đang
   // stream. Dùng để huỷ (nút Dừng) mà không cần truyền signal qua nhiều lớp.
   abortController: AbortController | null;
+  // Nội dung ô nhập CHƯA GỬI, key theo id session (id âm = phiên nháp chưa
+  // lưu BE, "new" = chưa chọn session nào). Sống ở store (không phải
+  // useState trong ChatInterface) vì mỗi lần chuyển route
+  // "/" <-> "/sessions/[id]" là 1 page.tsx KHÁC nhau -> Next.js unmount hẳn
+  // ChatInterface, mất sạch state cục bộ — chuyển session khác rồi quay lại
+  // trước đây làm mất trắng chữ đang gõ dở. Store là module-level, sống
+  // xuyên suốt các lần mount/unmount đó.
+  drafts: Record<string, string>;
 
   fetchSessions: () => Promise<void>;
   selectSession: (
@@ -37,6 +45,7 @@ interface ChatState {
   ) => Promise<void>;
   loadOlderMessages: () => Promise<void>;
   createNewSession: () => void;
+  setDraft: (key: string, text: string) => void;
   togglePin: (id: number) => Promise<void>;
   renameSession: (id: number, title: string) => Promise<void>;
   deleteSession: (id: number) => Promise<void>;
@@ -72,6 +81,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
   messagesCursor: null,
   isLoadingMoreMessages: false,
   abortController: null,
+  drafts: {},
+
+  setDraft: (key, text) => {
+    set((state) => {
+      // Rỗng thì xoá hẳn key thay vì lưu chuỗi rỗng — tránh object `drafts`
+      // phình to vô hạn qua nhiều session đã gửi/xoá.
+      if (!text) {
+        if (!(key in state.drafts)) return state;
+        const { [key]: _omit, ...rest } = state.drafts;
+        return { drafts: rest };
+      }
+      return { drafts: { ...state.drafts, [key]: text } };
+    });
+  },
 
   fetchSessions: async () => {
     try {
@@ -220,7 +243,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const wasActive = get().activeSessionId === id;
     const nextHistory = chatHistory.filter((chat) => chat.id !== id);
 
-    set({ chatHistory: nextHistory });
+    set((state) => {
+      const { [String(id)]: _omit, ...restDrafts } = state.drafts;
+      return { chatHistory: nextHistory, drafts: restDrafts };
+    });
 
     if (wasActive) {
       const nextId = nextHistory.length > 0 ? nextHistory[0].id : null;

@@ -36,6 +36,16 @@ export interface Citation {
   score: number;
 }
 
+// Metadata 1 file/ảnh đã upload lên Minio qua POST .../attachments — KHÔNG
+// chứa nội dung file, chỉ tham chiếu (objectKey) + đủ thông tin để render
+// preview/chip (xem composer trong chat-interface.tsx).
+export interface Attachment {
+  objectKey: string;
+  fileName: string;
+  mimeType: string;
+  size: number;
+}
+
 export interface Message {
   id: number | string;
   role: "user" | "assistant";
@@ -49,6 +59,8 @@ export interface Message {
   // dùng để hiện đúng chữ "Nguồn"/"Source" theo ngôn ngữ trả lời, có thể khác
   // với ngôn ngữ giao diện đang chọn (xem chat-interface.tsx).
   language?: string | null;
+  // Chỉ có ở message role="user" đã đính kèm file/ảnh khi gửi.
+  attachments?: Attachment[] | null;
 }
 
 export interface ChatHistoryItem {
@@ -76,6 +88,7 @@ export interface ChatMessageDto {
   createdAt?: string;
   citations?: Citation[] | null;
   language?: string | null;
+  attachments?: Attachment[] | null;
 }
 
 // GET .../messages trả về theo trang, mới nhất trước — xem

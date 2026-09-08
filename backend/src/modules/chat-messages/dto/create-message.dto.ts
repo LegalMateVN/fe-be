@@ -1,9 +1,48 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsInt, IsNotEmpty, IsOptional, IsString } from 'class-validator';
 
 export enum MessageRole {
   USER = 'user',
   ASSISTANT = 'assistant',
+}
+
+// Chặn 1 tin nhắn đính kèm quá nhiều file — vừa tránh phình prompt Gemini
+// (mỗi ảnh/văn bản đính kèm đều cộng dồn vào 1 lượt generate), vừa tránh lạm
+// dụng upload hàng loạt núp dưới 1 tin nhắn.
+export const MAX_ATTACHMENTS_PER_MESSAGE = 5;
+
+// Tham chiếu tới 1 file đã upload sẵn qua
+// POST /chats/sessions/:sessionId/attachments (xem ChatAttachmentService) —
+// KHÔNG phải file thật, chỉ là metadata trả về từ bước upload đó.
+export class AttachmentDto {
+  @ApiProperty({ description: 'Object key trên Minio' })
+  @IsString()
+  @IsNotEmpty()
+  objectKey: string;
+
+  @ApiProperty({ description: 'Tên file gốc' })
+  @IsString()
+  @IsNotEmpty()
+  fileName: string;
+
+  @ApiProperty({ description: 'MIME type' })
+  @IsString()
+  @IsNotEmpty()
+  mimeType: string;
+
+  @ApiProperty({ description: 'Kích thước file (byte)' })
+  @IsInt()
+  size: number;
 }
 
 export class CreateMessageDto {
@@ -32,4 +71,16 @@ export class CreateMessageDto {
   @IsInt()
   @IsOptional()
   thinkingLevelId?: number;
+
+  @ApiProperty({
+    type: [AttachmentDto],
+    description: `File/ảnh đã upload sẵn qua POST .../attachments, đính kèm vào tin nhắn này (tối đa ${MAX_ATTACHMENTS_PER_MESSAGE})`,
+    required: false,
+  })
+  @IsArray()
+  @ArrayMaxSize(MAX_ATTACHMENTS_PER_MESSAGE)
+  @ValidateNested({ each: true })
+  @Type(() => AttachmentDto)
+  @IsOptional()
+  attachments?: AttachmentDto[];
 }

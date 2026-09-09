@@ -1,0 +1,88 @@
+import { apiClient, type ApiEnvelope } from "./api-client";
+import type {
+  ChangePasswordPayload,
+  CreateUserPayload,
+  UpdateProfilePayload,
+  UpdateUserPayload,
+  User,
+} from "@/types/user";
+import type { PaginatedResponse } from "@/types/pagination";
+
+export type UserStatusFilter = "active" | "locked";
+
+export interface GetUsersParams {
+  page: number;
+  limit: number;
+  search?: string;
+  status?: UserStatusFilter;
+  nameSortOrder?: "ASC" | "DESC";
+}
+
+export async function getUsers(
+  params: GetUsersParams,
+): Promise<PaginatedResponse<User>> {
+  const response = await apiClient.get<ApiEnvelope<User[]>>("/users", {
+    params,
+  });
+  return { items: response.data.data, meta: response.data.meta! };
+}
+
+export async function getCurrentUser(): Promise<User> {
+  const response = await apiClient.get<ApiEnvelope<User>>("/users/me");
+  return response.data.data;
+}
+
+export async function createUser(payload: CreateUserPayload): Promise<User> {
+  const response = await apiClient.post<ApiEnvelope<User>>("/users", payload);
+  return response.data.data;
+}
+
+export async function updateUser(
+  id: number | string,
+  payload: UpdateUserPayload,
+): Promise<User> {
+  const response = await apiClient.patch<ApiEnvelope<User>>(
+    `/users/${id}`,
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function updateCurrentUser(
+  payload: UpdateProfilePayload,
+): Promise<User> {
+  const response = await apiClient.patch<ApiEnvelope<User>>(
+    "/users/me",
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function changePassword(
+  payload: ChangePasswordPayload,
+): Promise<void> {
+  await apiClient.patch("/users/me/password", payload);
+}
+
+export async function uploadAvatar(file: File): Promise<User> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await apiClient.patch<ApiEnvelope<User>>(
+    "/users/me/avatar",
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return response.data.data;
+}
+
+export async function removeAvatar(): Promise<User> {
+  const response = await apiClient.delete<ApiEnvelope<User>>(
+    "/users/me/avatar",
+  );
+  return response.data.data;
+}
+
+export async function deleteUser(id: number | string): Promise<void> {
+  await apiClient.delete(`/users/${id}`);
+}

@@ -1,0 +1,377 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpStatus,
+  NotFoundException,
+  Param,
+  ParseIntPipe,
+  Patch,
+  Post,
+  Query,
+  UploadedFile,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiOperation,
+  ApiParam,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import { memoryStorage } from 'multer';
+import { Roles } from 'src/decorators/roles.decorator';
+import { CurrentUser } from 'src/decorators/current-user.decorator';
+import { ResponseData } from 'src/global/globalClass';
+import { HttpMessage, Role } from 'src/global/globalEnum';
+import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
+import { RolesGuard } from 'src/guards/roles.guard';
+import { ChangePasswordDto } from './dto/changePassword.dto';
+import { CreateUserDto } from './dto/createUserRequest.dto';
+import { QueryUserDto } from './dto/queryUser.dto';
+import { UpdateProfileDto } from './dto/updateProfile.dto';
+import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
+import { User } from './entities/user.entity';
+import { UserService } from './user.service';
+
+@ApiTags('Users')
+@Controller('users')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@ApiBearerAuth()
+export class UserController {
+  constructor(private readonly userService: UserService) {}
+
+  @Post()
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Create a regular user account',
+    description:
+      'Admin-only endpoint. The server always stores new users with role USER.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CREATED,
+    description: 'User created successfully.',
+    type: ResponseData,
+  })
+  async create(
+    @Body() createUserDto: CreateUserDto,
+  ): Promise<ResponseData<User>> {
+    const newUser = await this.userService.create(createUserDto);
+
+    return new ResponseData<User>(
+      newUser,
+      HttpStatus.CREATED,
+      HttpMessage.CREATED,
+    );
+  }
+
+  @Get()
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Get users (paginated)',
+    description: 'Admin-only endpoint for the user management dashboard.',
+  })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search by name, email, or phone (accent-insensitive)',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    type: String,
+    description: 'Filter by status: active or locked',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Users loaded successfully.',
+  })
+  async findAll(@Query() query: QueryUserDto): Promise<ResponseData<User[]>> {
+    const { items, meta } = await this.userService.findAll(query);
+
+    return new ResponseData<User[]>(items, HttpStatus.OK, HttpMessage.OK, meta);
+  }
+
+  @Get('me')
+  @ApiOperation({
+    summary: 'Get current user profile',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Current user profile loaded successfully.',
+  })
+  async getMe(@CurrentUser() currentUser: User): Promise<ResponseData<User>> {
+    const user = await this.userService.findOne(currentUser.id);
+
+    if (!user) {
+      throw new NotFoundException(
+        new ResponseData<User>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<User>(user, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Get(':id')
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Get user details by ID',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'User ID',
+    example: 1,
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'User found.',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'User not found.',
+  })
+  async findOne(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<User>> {
+    const user = await this.userService.findOne(id);
+
+    if (!user) {
+      throw new NotFoundException(
+        new ResponseData<User>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<User>(user, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Patch('me')
+  @ApiOperation({
+    summary: 'Update current user profile',
+    description: 'Updates safe profile fields for the authenticated user.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Profile updated successfully.',
+  })
+  async updateMe(
+    @CurrentUser() currentUser: User,
+    @Body() updateProfileDto: UpdateProfileDto,
+  ): Promise<ResponseData<User>> {
+    const updatedUser = await this.userService.updateProfile(
+      currentUser.id,
+      updateProfileDto,
+    );
+
+    if (!updatedUser) {
+      throw new NotFoundException(
+        new ResponseData<User>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Patch('me/password')
+  @ApiOperation({
+    summary: 'Change current user password',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Password changed successfully.',
+  })
+  async changePassword(
+    @CurrentUser() currentUser: User,
+    @Body() changePasswordDto: ChangePasswordDto,
+  ): Promise<ResponseData<null>> {
+    const result = await this.userService.changePassword(
+      currentUser.id,
+      changePasswordDto,
+    );
+
+    if (result.type === 'NOT_FOUND') {
+      throw new NotFoundException(
+        new ResponseData<null>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    if (result.type === 'INVALID_CURRENT_PASSWORD') {
+      throw new BadRequestException(
+        new ResponseData<null>(
+          null,
+          HttpStatus.BAD_REQUEST,
+          'user.currentPasswordInvalid',
+        ),
+      );
+    }
+
+    return new ResponseData<null>(
+      null,
+      HttpStatus.OK,
+      'user.changePasswordSuccess',
+    );
+  }
+
+  @Patch('me/avatar')
+  @ApiOperation({
+    summary: 'Upload current user avatar',
+    description:
+      'Replaces the current avatar, if any. Accepts JPEG/PNG/WEBP up to 3MB.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Avatar uploaded successfully.',
+  })
+  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
+  async uploadAvatar(
+    @CurrentUser() currentUser: User,
+    @UploadedFile() file: Express.Multer.File,
+  ): Promise<ResponseData<User>> {
+    const updatedUser = await this.userService.uploadAvatar(
+      currentUser.id,
+      file,
+    );
+
+    if (!updatedUser) {
+      throw new NotFoundException(
+        new ResponseData<User>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Delete('me/avatar')
+  @ApiOperation({
+    summary: 'Remove current user avatar',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Avatar removed successfully.',
+  })
+  async removeAvatar(
+    @CurrentUser() currentUser: User,
+  ): Promise<ResponseData<User>> {
+    const updatedUser = await this.userService.removeAvatar(currentUser.id);
+
+    if (!updatedUser) {
+      throw new NotFoundException(
+        new ResponseData<User>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Patch(':id')
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Update safe user profile fields',
+    description:
+      'Admin-only endpoint. Role, email, and password are intentionally not accepted here.',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'User ID',
+    example: 1,
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'User updated successfully.',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'User not found.',
+  })
+  async update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() updateUserDto: UpdateUserDto,
+  ): Promise<ResponseData<User>> {
+    const updatedUser = await this.userService.update(id, updateUserDto);
+
+    if (!updatedUser) {
+      throw new NotFoundException(
+        new ResponseData<User>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Delete(':id')
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Delete a user',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'User ID',
+    example: 1,
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'User deleted successfully.',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description: 'User not found.',
+  })
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<{ deletedId: number }>> {
+    const isDeleted = await this.userService.remove(id);
+
+    if (!isDeleted) {
+      throw new NotFoundException(
+        new ResponseData<{ deletedId: number }>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<{ deletedId: number }>(
+      { deletedId: id },
+      HttpStatus.OK,
+      HttpMessage.OK,
+    );
+  }
+}

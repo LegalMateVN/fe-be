@@ -30,6 +30,19 @@ export async function uploadAttachment(
   return response.data.data;
 }
 
+// Lấy presigned URL tạm (5 phút) để hiện lại ảnh/file đính kèm ĐÃ GỬI sau
+// khi reload — lúc gửi FE tự hiện bằng blob URL cục bộ (không cần gọi hàm
+// này), nhưng blob đó không sống sót qua reload trang, chỉ còn objectKey
+// trong lịch sử message load từ BE (xem SentImageAttachment trong
+// chat-interface.tsx).
+export async function getAttachmentViewUrl(objectKey: string): Promise<string> {
+  const response = await apiClient.get<ApiEnvelope<{ url: string }>>(
+    `/chats/attachments/view-url`,
+    { params: { objectKey } },
+  );
+  return response.data.data.url;
+}
+
 // Lazy loading: không có cursor -> session ghim (đủ) + trang mới nhất của
 // session không ghim. Truyền cursor (nextCursor của lần gọi trước) để lấy
 // tiếp trang session không ghim cũ hơn.

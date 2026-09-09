@@ -47,6 +47,12 @@ export interface Attachment {
   fileName: string;
   mimeType: string;
   size: number;
+  // CHỈ set client-side ngay lúc gửi (blob URL từ File gốc, xem onSubmit
+  // trong chat-interface.tsx) để bong bóng user message hiện thumbnail ảnh
+  // thật thay vì chip tên file — KHÔNG gửi lên BE (chat-store.ts tự lọc field
+  // này ra trước khi gọi API) và KHÔNG có khi load lại lịch sử từ BE (blob
+  // URL không sống sót qua reload).
+  previewUrl?: string;
 }
 
 // Kết quả upload+resolve (POST /chats/attachments) — chạy NGAY LÚC đính kèm
@@ -102,6 +108,11 @@ export interface Message {
   language?: string | null;
   // Chỉ có ở message role="user" đã đính kèm file/ảnh khi gửi.
   attachments?: Attachment[] | null;
+  // true khi content đang là text trạng thái tạm (vd "Đang đọc tệp đính
+  // kèm...") từ event "status", KHÔNG phải câu trả lời thật — dùng để hiện
+  // spinner giống lúc AI đang suy nghĩ. Chunk nội dung thật đầu tiên tắt cờ
+  // này (xem onStatus/onChunk trong chat-store.ts).
+  isStatusPlaceholder?: boolean;
 }
 
 export interface ChatHistoryItem {

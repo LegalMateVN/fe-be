@@ -57,6 +57,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -412,6 +413,80 @@ function AnswerSources({
   );
 }
 
+// Ảnh đính kèm, hiện TÁCH RIÊNG khỏi bong bóng màu của user message (xem nơi
+// dùng bên dưới) — không object-cover (cắt ảnh) mà object-contain trong 1 ô
+// vuông cố định, hiện TRỌN ảnh, phần dư trong ô lấp bằng nền mờ. Bấm vào ảnh
+// mở lightbox to hơn giữa màn hình (qua onOpen, xem lightboxImage ở
+// ChatInterface). `previewUrl` (blob cục bộ) chỉ có ngay lúc vừa gửi (xem
+// onSubmit) — với message load lại từ lịch sử BE (không có previewUrl), tự
+// fetch presigned URL qua endpoint view-url. Fetch lỗi (vd file đã bị dọn
+// khỏi Minio) thì lặng lẽ rơi về chip tên file, không chặn cả bong bóng message.
+function SentImageAttachment({
+  objectKey,
+  fileName,
+  previewUrl,
+  onOpen,
+}: {
+  objectKey: string;
+  fileName: string;
+  previewUrl?: string;
+  onOpen: (url: string, fileName: string) => void;
+}) {
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(
+    previewUrl ?? null,
+  );
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (previewUrl) return;
+
+    let cancelled = false;
+    chatService
+      .getAttachmentViewUrl(objectKey)
+      .then((url) => {
+        if (!cancelled) setResolvedUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [objectKey, previewUrl]);
+
+  if (failed || !resolvedUrl) {
+    return (
+      <div className="flex items-center gap-1.5 bg-muted border border-border rounded-lg px-2 py-1 max-w-50">
+        {failed ? (
+          <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+        ) : (
+          <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+        )}
+        <span className="text-xs truncate">{fileName}</span>
+      </div>
+    );
+  }
+
+  return (
+    // Không ép khung vuông cố định nữa — width/height để tự nhiên theo ảnh
+    // gốc (chỉ chặn trần bằng max-w/max-h), ảnh ngang thì rộng+thấp, ảnh dọc
+    // thì hẹp+cao, giống kiểu ChatGPT hiện ảnh đính kèm.
+    <button
+      type="button"
+      onClick={() => onOpen(resolvedUrl, fileName)}
+      className="block max-w-52 sm:max-w-72 rounded-xl overflow-hidden shrink-0 cursor-zoom-in"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={resolvedUrl}
+        alt={fileName}
+        className="block w-auto h-auto max-w-full max-h-52 sm:max-h-72 object-contain"
+      />
+    </button>
+  );
+}
+
 interface ChatListItemProps {
   chat: ChatHistoryItem;
   isActive: boolean;
@@ -752,6 +827,12 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const [activeCitationTitle, setActiveCitationTitle] = useState<
     string | null
   >(null);
+  // Ảnh đính kèm đang xem to (bấm vào thumbnail trong SentImageAttachment) —
+  // null khi lightbox đang đóng, xem <Dialog> cuối component.
+  const [lightboxImage, setLightboxImage] = useState<{
+    url: string;
+    fileName: string;
+  } | null>(null);
 
   // Panel là 1 div thường (không dùng Dialog/Sheet) nên không tự có phím Esc
   // để đóng như trước — thêm lại cho quen tay, chỉ khi panel đang mở.
@@ -1027,6 +1108,13 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           mimeType,
           size,
           extractedText: extractedText ?? undefined,
+          // Blob URL riêng cho bong bóng message vừa gửi — KHÔNG dùng chung
+          // với attachmentPreviews của composer vì mảng đó bị revoke ngay khi
+          // setAttachments(() => []) chạy bên dưới. chat-store.ts tự lọc field
+          // này ra trước khi gửi lên BE (BE không biết field này).
+          previewUrl: mimeType.startsWith("image/")
+            ? URL.createObjectURL(a.file)
+            : undefined,
         };
       });
     setInputValue("");
@@ -1759,8 +1847,17 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     <Loader2 className="w-4 h-4 text-muted-foreground animate-spin" />
                   </div>
                 )}
-                {messages.map((msg, idx) =>
-                  msg.role === "user" ? (
+                {messages.map((msg, idx) => {
+                  const imageAttachments =
+                    msg.attachments?.filter((a) =>
+                      a.mimeType.startsWith("image/"),
+                    ) ?? [];
+                  const fileAttachments =
+                    msg.attachments?.filter(
+                      (a) => !a.mimeType.startsWith("image/"),
+                    ) ?? [];
+
+                  return msg.role === "user" ? (
                     <div
                       key={msg.id}
                       className="flex gap-3 sm:gap-4 flex-row-reverse"
@@ -1772,32 +1869,46 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                         </AvatarFallback>
                       </Avatar>
 
-                      <div className="max-w-[85%] sm:max-w-[80%] px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
-                        {msg.attachments && msg.attachments.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mb-2">
-                            {msg.attachments.map((attachment, aIdx) => (
-                              <div
+                      <div className="flex flex-col items-end gap-2 max-w-[85%] sm:max-w-[80%]">
+                        {imageAttachments.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 justify-end">
+                            {imageAttachments.map((attachment, aIdx) => (
+                              <SentImageAttachment
                                 key={`${attachment.objectKey}-${aIdx}`}
-                                className="flex items-center gap-1.5 bg-primary-foreground/10 rounded-lg px-2 py-1 max-w-50"
-                              >
-                                {attachment.mimeType.startsWith("image/") ? (
-                                  <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-                                ) : (
-                                  <Paperclip className="w-3.5 h-3.5 shrink-0" />
-                                )}
-                                <span className="text-xs truncate">
-                                  {attachment.fileName}
-                                </span>
-                              </div>
+                                objectKey={attachment.objectKey}
+                                fileName={attachment.fileName}
+                                previewUrl={attachment.previewUrl}
+                                onOpen={(url, fileName) =>
+                                  setLightboxImage({ url, fileName })
+                                }
+                              />
                             ))}
                           </div>
                         )}
-                        <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
-                          {msg.content}
-                        </p>
-                        <span className="text-[10px] sm:text-xs mt-2 block text-primary-foreground/80 text-right">
-                          {msg.timestamp}
-                        </span>
+
+                        <div className="px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
+                          {fileAttachments.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mb-2">
+                              {fileAttachments.map((attachment, aIdx) => (
+                                <div
+                                  key={`${attachment.objectKey}-${aIdx}`}
+                                  className="flex items-center gap-1.5 bg-primary-foreground/10 rounded-lg px-2 py-1 max-w-50"
+                                >
+                                  <Paperclip className="w-3.5 h-3.5 shrink-0" />
+                                  <span className="text-xs truncate">
+                                    {attachment.fileName}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
+                            {msg.content}
+                          </p>
+                          <span className="text-[10px] sm:text-xs mt-2 block text-primary-foreground/80 text-right">
+                            {msg.timestamp}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -1805,19 +1916,28 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     // (theo phong cách các AI chat hiện đại như Claude). Render
                     // markdown vì AI trả lời kèm bullet point (*), in đậm, v.v.
                     <div key={msg.id} className="group pr-2 sm:pr-8">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm, remarkBreaks, remarkCitationRefs]}
-                        components={buildAnswerMarkdownComponents(
-                          new Map(
-                            (msg.citations ?? []).map(
-                              (c) => [c.index, c] as const,
+                      {msg.isStatusPlaceholder ? (
+                        <div className="flex items-center gap-2">
+                          <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" />
+                          <span className="text-xs sm:text-sm text-muted-foreground font-medium">
+                            {msg.content}
+                          </span>
+                        </div>
+                      ) : (
+                        <ReactMarkdown
+                          remarkPlugins={[remarkGfm, remarkBreaks, remarkCitationRefs]}
+                          components={buildAnswerMarkdownComponents(
+                            new Map(
+                              (msg.citations ?? []).map(
+                                (c) => [c.index, c] as const,
+                              ),
                             ),
-                          ),
-                          setActiveCitation,
-                        )}
-                      >
-                        {normalizeMarkdownLineBreaks(msg.content)}
-                      </ReactMarkdown>
+                            setActiveCitation,
+                          )}
+                        >
+                          {normalizeMarkdownLineBreaks(msg.content)}
+                        </ReactMarkdown>
+                      )}
                       {msg.citations && msg.citations.length > 0 && (
                         <AnswerSources
                           citations={msg.citations}
@@ -1882,8 +2002,8 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                         </div>
                       )}
                     </div>
-                  ),
-                )}
+                  );
+                })}
 
                 {isWaitingForFirstToken && (
                   <div className="flex items-center gap-2 pr-2 sm:pr-8">
@@ -1948,6 +2068,34 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog
+        open={!!lightboxImage}
+        onOpenChange={(open) => !open && setLightboxImage(null)}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="max-w-[92vw] sm:max-w-3xl border-none bg-transparent p-0 ring-0"
+        >
+          {/* Nút đóng tự làm (thay showCloseButton mặc định) — nền tối +
+              icon trắng để luôn thấy rõ dù ảnh nền sáng hay tối, nổi hẳn ra
+              ngoài góc ảnh cho người không biết bấm ra ngoài vẫn đóng được. */}
+          <DialogClose
+            aria-label={t("chat.closeImagePreview")}
+            className="absolute -top-3 -right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background shadow-md hover:opacity-90"
+          >
+            <X className="w-4 h-4" />
+          </DialogClose>
+          {lightboxImage && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.fileName}
+              className="max-h-[85vh] w-full rounded-lg object-contain"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Panel xem nguồn trích dẫn — 2 kiểu hành vi tùy bề rộng màn hình:
           - Từ sm (≥640px) trở lên: ĐẨY layout thật (khung chat thu hẹp lại

@@ -40,7 +40,11 @@ services:
 
   minio:
     image: minio/minio:latest
-    container_name: legalai_minio
+    # MinIO's own S3 request validation rejects Host headers containing "_"
+    # (RFC 1123 hostname rules) — hyphen, not underscore, so cross-repo
+    # callers (see ../../ai/docker-compose.yml) that reach this container by
+    # name as an S3 endpoint don't get "Invalid Request (invalid hostname)".
+    container_name: legalai-minio
     restart: always
     env_file:
       - .env

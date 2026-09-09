@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import { AiService } from '../ai/ai.service';
@@ -111,5 +115,25 @@ export class ChatAttachmentService {
       isImage,
       error,
     };
+  }
+
+  // Dùng để hiện lại ảnh/file đính kèm trong bong bóng chat SAU KHI reload
+  // (lúc gửi FE tự hiện bằng blob URL cục bộ — xem chat-interface.tsx —
+  // nhưng blob đó không sống sót qua reload, chỉ còn objectKey trong lịch sử
+  // load từ BE). objectKey LUÔN có dạng "chat-attachments/staging/{userId}/..."
+  // (xem uploadAttachment) — check tiền tố này là đủ để xác định quyền sở
+  // hữu, không cần tra DB: mỗi user chỉ có thể xem lại chính file mình đã
+  // upload, không đoán được objectKey của người khác (UUID ngẫu nhiên).
+  async getViewUrl(userId: number, objectKey: string): Promise<string> {
+    if (!objectKey) {
+      throw new BadRequestException('objectKey is required');
+    }
+
+    const ownPrefix = `chat-attachments/staging/${userId}/`;
+    if (!objectKey.startsWith(ownPrefix)) {
+      throw new ForbiddenException('Not allowed to view this attachment');
+    }
+
+    return this.minioService.getPresignedGetUrl(objectKey, 60 * 5);
   }
 }

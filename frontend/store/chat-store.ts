@@ -480,6 +480,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }));
 
     let sessionId = draftKey;
+    // Bong bóng AI đang hiện text trạng thái tạm (vd "Đang đọc tệp đính
+    // kèm...") thay vì nội dung câu trả lời thật — chunk ĐẦU TIÊN nhận về
+    // phải THAY THẾ (không nối thêm) text tạm này. Khai báo NGOÀI try để
+    // catch (xử lý AbortError khi bấm Dừng) cũng đọc được.
+    let showingStatusPlaceholder = false;
 
     try {
       let isNewSession = false;
@@ -556,12 +561,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // title_chunk sẽ THAY THẾ nó (không phải nối thêm), các token sau đó
       // mới nối tiếp, tạo hiệu ứng gõ dần cho tên phiên chat.
       let titleStarted = false;
-      // Bong bóng AI đang hiện text trạng thái tạm (vd "Đang đọc tệp đính
-      // kèm...") thay vì nội dung câu trả lời thật — chunk ĐẦU TIÊN nhận về
-      // phải THAY THẾ (không nối thêm) text tạm này.
-      let showingStatusPlaceholder = false;
 
       const thinkingLevelId = useThinkingLevelStore.getState().selectedId;
+
+      // previewUrl chỉ để FE hiện thumbnail ảnh trong bong bóng vừa gửi
+      // (blob URL cục bộ) — BE không khai báo field này, ValidationPipe bật
+      // forbidNonWhitelisted nên gửi nguyên `attachments` (còn previewUrl) sẽ
+      // bị 400. `attachments` local (đã set vào message ở trên) vẫn giữ
+      // previewUrl để render, chỉ payload gửi đi là bản đã lọc.
+      const networkAttachments = attachments?.map(
+        ({ previewUrl, ...rest }) => rest,
+      );
 
       await chatService.sendMessageStream(sessionId, trimmed, thinkingLevelId, {
         onStatus: (text) => {
@@ -570,7 +580,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
             messagesBySession: {
               ...state.messagesBySession,
               [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
-                m.id === botMessageId ? { ...m, content: text } : m,
+                m.id === botMessageId
+                  ? { ...m, content: text, isStatusPlaceholder: true }
+                  : m,
               ),
             },
           }));
@@ -595,7 +607,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
               ...state.messagesBySession,
               [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
                 m.id === botMessageId
-                  ? { ...m, content: (replacePlaceholder ? "" : m.content) + chunk }
+                  ? {
+                      ...m,
+                      content: (replacePlaceholder ? "" : m.content) + chunk,
+                      isStatusPlaceholder: false,
+                    }
                   : m,
               ),
             },
@@ -637,10 +653,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
             error: message || t("chat.sendMessageError"),
           });
         },
-      }, controller.signal, attachments);
+      }, controller.signal, networkAttachments);
     } catch (err: unknown) {
       // Người dùng chủ động bấm nút Dừng — không phải lỗi, không hiện banner.
       if (err instanceof DOMException && err.name === "AbortError") {
+        // Bị dừng khi CHƯA có chunk nội dung thật nào (bong bóng vẫn đang
+        // hiện text trạng thái tạm như "Đang đọc tệp đính kèm..." kèm
+        // spinner) — dọn sạch, không để lại text/spinner treo vĩnh viễn vì
+        // isGenerating tắt nhưng isStatusPlaceholder vẫn còn true mãi.
+        if (showingStatusPlaceholder) {
+          set((state) => ({
+            messagesBySession: {
+              ...state.messagesBySession,
+              [sessionId]: (state.messagesBySession[sessionId] ?? []).map(
+                (m) =>
+                  m.id === botMessageId
+                    ? { ...m, content: "", isStatusPlaceholder: false }
+                    : m,
+              ),
+            },
+          }));
+        }
         return;
       }
       logStoreError("Lỗi khi gửi tin nhắn", err);

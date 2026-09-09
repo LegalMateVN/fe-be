@@ -1,10 +1,89 @@
-import { Module } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_GUARD } from '@nestjs/core';
+import { MongooseModule } from '@nestjs/mongoose';
+import { ThrottlerModule } from '@nestjs/throttler';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { AppThrottlerGuard } from './guards/throttler.guard';
+import { LocaleMiddleware } from './i18n/locale.middleware';
+import { AiModule } from './modules/ai/ai.module';
+import { AuthModule } from './modules/auth/auth.module';
+import { ChatMessagesModule } from './modules/chat-messages/chat-messages.module';
+import { ChatSessionModule } from './modules/chat-session/chat-session.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
+import { DocumentModule } from './modules/document/document.module';
+import { DocumentChunkModule } from './modules/document_chunk/document-chunk.module';
+import { HealthModule } from './modules/health/health.module';
+import { ThinkingLevelModule } from './modules/thinking-level/thinking-level.module';
+import { UserModule } from './modules/user/user.module';
 
 @Module({
-  imports: [],
+  imports: [
+    ThrottlerModule.forRoot({
+      throttlers: [
+        {
+          name: 'default',
+          ttl: 60000,
+          limit: 100,
+        },
+      ],
+    }),
+
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env',
+    }),
+
+    TypeOrmModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        type: 'postgres',
+        host: configService.getOrThrow<string>('DB_HOST'),
+        port: Number(configService.getOrThrow<string>('DB_PORT')),
+        username: configService.getOrThrow<string>('DB_USERNAME'),
+        password: configService.getOrThrow<string>('DB_PASSWORD'),
+        database: configService.getOrThrow<string>('DB_NAME'),
+        autoLoadEntities: true,
+        // Migrations only — see src/database/migrations. Never enable
+        // synchronize in shared/prod envs, it fights the migration history.
+        // DB_SYNCHRONIZE is an opt-in local-dev escape hatch, off by default.
+        synchronize: configService.get<string>('DB_SYNCHRONIZE') === 'true',
+      }),
+    }),
+
+    MongooseModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (configService: ConfigService) => ({
+        uri: configService.get<string>('MONGODB_URI'),
+      }),
+    }),
+
+    HealthModule,
+    UserModule,
+    AuthModule,
+    ChatSessionModule,
+    ChatMessagesModule,
+    DocumentModule,
+    DocumentChunkModule,
+    AiModule,
+    DashboardModule,
+    ThinkingLevelModule,
+  ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_GUARD,
+      useClass: AppThrottlerGuard,
+    },
+  ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer): void {
+    consumer.apply(LocaleMiddleware).forRoutes('*');
+  }
+}

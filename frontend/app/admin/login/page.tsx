@@ -1,0 +1,183 @@
+"use client";
+
+import { AlertCircle, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import React, { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { getApiErrorMessage } from "@/lib/api-error";
+import { getEmailError, getRequiredError } from "@/lib/validation";
+import { login as loginRequest } from "@/services/auth.service";
+import { useAuthStore } from "@/store/auth-store";
+import { HeaderMenu } from "@/components/header-menu";
+import { useTranslation } from "@/hooks/use-translation";
+
+export default function AdminLoginPage() {
+  const router = useRouter();
+  const login = useAuthStore((state) => state.login);
+  const logout = useAuthStore((state) => state.logout);
+  const user = useAuthStore((state) => state.user);
+  const hasHydrated = useAuthStore((state) => state.hasHydrated);
+  const { t } = useTranslation();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [emailError, setEmailError] = useState<string | undefined>();
+  const [passwordError, setPasswordError] = useState<string | undefined>();
+
+  useEffect(() => {
+    if (hasHydrated && user?.role === "admin") {
+      router.push("/admin/dashboard");
+    }
+  }, [hasHydrated, user, router]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    const nextEmailError =
+      getEmailError(email, {
+        required: t("validation.emailRequired"),
+        invalid: t("validation.emailInvalid"),
+      }) || undefined;
+    const nextPasswordError =
+      getRequiredError(password, t("validation.passwordRequired")) ||
+      undefined;
+
+    setEmailError(nextEmailError);
+    setPasswordError(nextPasswordError);
+    if (nextEmailError || nextPasswordError) {
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      const { access_token, user: loggedInUser } = await loginRequest({
+        email,
+        password,
+      });
+
+      if (loggedInUser.role !== "admin") {
+        logout();
+        setError(t("adminLogin.notAdminError"));
+        return;
+      }
+
+      login(access_token, loggedInUser);
+      router.push("/admin/dashboard");
+    } catch (err: unknown) {
+      const serverErrorMessage = getApiErrorMessage(err);
+      setError(serverErrorMessage || t("common.connectionError"));
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-muted flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 font-sans">
+      <div className="fixed top-4 right-4 z-20">
+        <HeaderMenu />
+      </div>
+      <div className="sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="flex justify-center">
+          <div className="bg-primary p-3 rounded-xl shadow-lg">
+            <ShieldCheck className="text-primary-foreground w-8 h-8" />
+          </div>
+        </div>
+        <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground">
+          {t("adminLogin.title")}
+        </h2>
+        <p className="mt-2 text-center text-sm text-muted-foreground">
+          {t("adminLogin.subtitle")}
+        </p>
+      </div>
+
+      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="bg-card py-8 px-4 shadow sm:rounded-2xl sm:px-10 border border-border">
+          <form className="space-y-6" onSubmit={handleLogin} noValidate>
+            {error && (
+              <div className="p-3 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2">
+                <AlertCircle className="w-5 h-5 shrink-0" />
+                <p>{error}</p>
+              </div>
+            )}
+
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1">
+                {t("adminLogin.emailLabel")}
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <Mail className="h-5 w-5 text-muted-foreground" />
+                </div>
+                <Input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="pl-10 h-11"
+                  placeholder="admin@example.com"
+                  disabled={isLoading}
+                  aria-invalid={Boolean(emailError)}
+                />
+              </div>
+              {emailError && (
+                <p className="mt-1 text-xs text-destructive">{emailError}</p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-foreground mb-1">
+                {t("common.password")}
+              </label>
+              <div className="relative">
+                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                  <Lock className="h-5 w-5 text-muted-foreground" />
+                </div>
+                <Input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="pl-10 h-11"
+                  placeholder={t("adminLogin.passwordPlaceholder")}
+                  disabled={isLoading}
+                  aria-invalid={Boolean(passwordError)}
+                />
+              </div>
+              {passwordError && (
+                <p className="mt-1 text-xs text-destructive">{passwordError}</p>
+              )}
+              <div className="mt-1.5 text-right">
+                <Link
+                  href="/forgot-password"
+                  className="text-xs font-medium text-primary hover:underline"
+                >
+                  {t("login.forgotPassword")}
+                </Link>
+              </div>
+            </div>
+
+            <Button
+              type="submit"
+              className="w-full h-11 rounded-lg transition-colors"
+              disabled={isLoading}
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                  {t("adminLogin.submitting")}
+                </>
+              ) : (
+                t("adminLogin.submit")
+              )}
+            </Button>
+          </form>
+        </div>
+      </div>
+    </div>
+  );
+}

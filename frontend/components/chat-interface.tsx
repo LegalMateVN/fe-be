@@ -1,0 +1,1919 @@
+"use client";
+
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+
+import {
+  AlertCircle,
+  BrainCircuit,
+  Check,
+  ChevronDown,
+  Copy,
+  Edit,
+  FileOutput,
+  Gauge,
+  Image as ImageIcon,
+  Loader2,
+  LogOut,
+  Menu,
+  MessageSquare,
+  Mic,
+  MoreHorizontal,
+  Paperclip,
+  Pin,
+  Plus,
+  RotateCcw,
+  Scale,
+  Search,
+  Send,
+  Settings,
+  Square,
+  Trash2,
+  User,
+  X,
+  Zap,
+} from "lucide-react";
+
+import ReactMarkdown from "react-markdown";
+import remarkBreaks from "remark-breaks";
+import remarkGfm from "remark-gfm";
+
+import { DocumentCitationViewer } from "@/components/document-citation-viewer";
+import { HeaderMenu } from "@/components/header-menu";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useTranslation } from "@/hooks/use-translation";
+import { getApiErrorMessage } from "@/lib/api-error";
+import type { CitationHints } from "@/lib/document-viewer/citation-match";
+import { translate } from "@/lib/i18n/translations";
+import { stripDiacritics } from "@/lib/utils";
+import * as chatService from "@/services/chat.service";
+import { useAuthStore } from "@/store/auth-store";
+import { useChatStore } from "@/store/chat-store";
+import { useThinkingLevelStore } from "@/store/thinking-level-store";
+import type {
+  AttachmentPayload,
+  ChatHistoryItem,
+  Citation,
+  ComposerAttachment,
+  ThinkingLevelOption,
+} from "@/types/chat";
+import { usePathname, useRouter } from "next/navigation";
+
+const SEARCH_DEBOUNCE_MS = 500;
+
+// Khớp MAX_ATTACHMENTS_PER_MESSAGE bên BE
+// (backend/src/modules/chat-messages/dto/create-message.dto.ts) — chặn sớm
+// ở FE để người dùng thấy phản hồi ngay, BE vẫn tự validate lại (không tin
+// tưởng riêng phía client).
+const MAX_ATTACHMENTS_PER_MESSAGE = 5;
+
+// Số lượng/tên các mức là admin CRUD được (không còn cố định low/medium/
+// high) — không thể gán icon theo key cụ thể như trước. Thay vào đó xếp các
+// mức theo thinkingBudget (thấp -> cao) rồi trải đều icon: mức thấp nhất
+// luôn Zap, cao nhất luôn BrainCircuit, các mức giữa dùng Gauge — vẫn đúng
+// trực giác "nhanh -> sâu" dù admin thêm bao nhiêu mức.
+function iconForThinkingLevel(
+  option: ThinkingLevelOption,
+  sortedByBudget: ThinkingLevelOption[],
+): typeof Zap {
+  const index = sortedByBudget.findIndex((o) => o.id === option.id);
+  if (index <= 0) return Zap;
+  if (index === sortedByBudget.length - 1) return BrainCircuit;
+  return Gauge;
+}
+
+// Chữ "Nguồn"/"Source" đứng trước citation phải theo ngôn ngữ CÂU TRẢ LỜI
+// (msg.language, do AI service phát hiện) chứ không phải ngôn ngữ giao diện
+// đang chọn — 2 cái có thể lệch nhau (vd giao diện tiếng Việt nhưng người
+// dùng hỏi bằng tiếng Anh thì câu trả lời và trích dẫn cũng phải tiếng Anh).
+// App chỉ hỗ trợ dịch UI sang "vi"/"en" nên quy về đúng 2 nhóm này: coi mọi
+// ngôn ngữ không phải tiếng Việt là "en" thay vì cố dịch chữ này sang từng
+// ngôn ngữ AI có thể trả lời.
+function localeForAnswerLanguage(language?: string | null): "vi" | "en" {
+  return language?.toLowerCase().startsWith("vietnamese") ? "vi" : "en";
+}
+
+// Tính gợi ý (Điều/Khoản/Điểm, hoặc đoạn trích) để DocumentCitationViewer tự
+// tìm & cuộn tới đúng chỗ trong tài liệu nguồn — cùng logic trước đây dùng để
+// build query string cho link mở tab mới, giờ dùng trực tiếp làm props cho
+// panel mở ngay trong chat (xem Sheet ở cuối component ChatInterface).
+function citationHints(citation: Citation): CitationHints {
+  return {
+    article: citation.article,
+    clause: citation.clause,
+    point: citation.point,
+    q: !citation.article && citation.content
+      ? citation.content.slice(0, 200)
+      : null,
+  };
+}
+
+const markdownComponents = {
+  p: ({ children }: { children?: React.ReactNode }) => (
+    <p className="leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left text-foreground mb-2 last:mb-0">
+      {children}
+    </p>
+  ),
+  ul: ({ children }: { children?: React.ReactNode }) => (
+    <ul className="list-disc pl-5 space-y-1 sm:text-base text-sm text-foreground mb-2 last:mb-0">
+      {children}
+    </ul>
+  ),
+  ol: ({ children }: { children?: React.ReactNode }) => (
+    <ol className="list-decimal pl-5 space-y-1 sm:text-base text-sm text-foreground mb-2 last:mb-0">
+      {children}
+    </ol>
+  ),
+  li: ({ children }: { children?: React.ReactNode }) => (
+    <li className="leading-relaxed break-words [word-break:break-word]">
+      {children}
+    </li>
+  ),
+  strong: ({ children }: { children?: React.ReactNode }) => (
+    <strong className="font-semibold">{children}</strong>
+  ),
+  em: ({ children }: { children?: React.ReactNode }) => (
+    <em className="italic">{children}</em>
+  ),
+  a: ({ children, href }: { children?: React.ReactNode; href?: string }) => (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="text-primary underline underline-offset-2"
+    >
+      {children}
+    </a>
+  ),
+  // Bảng markdown (cú pháp GFM, cần remarkGfm mới parse được — thiếu plugin
+  // này thì "| a | b |" chỉ hiện thô dạng text, không thành bảng thật) —
+  // bọc trong div overflow-x-auto vì bảng nhiều cột dễ tràn ngang trên
+  // màn hình nhỏ, khung chat không tự cuộn ngang được nếu không bọc riêng.
+  table: ({ children }: { children?: React.ReactNode }) => (
+    <div className="mb-2 last:mb-0 overflow-x-auto">
+      <table className="w-full border-collapse text-sm sm:text-base text-foreground">
+        {children}
+      </table>
+    </div>
+  ),
+  thead: ({ children }: { children?: React.ReactNode }) => (
+    <thead className="bg-muted/60">{children}</thead>
+  ),
+  tr: ({ children }: { children?: React.ReactNode }) => (
+    <tr className="border-b border-border last:border-b-0">{children}</tr>
+  ),
+  th: ({ children }: { children?: React.ReactNode }) => (
+    <th className="border border-border px-3 py-1.5 text-left font-semibold whitespace-nowrap">
+      {children}
+    </th>
+  ),
+  td: ({ children }: { children?: React.ReactNode }) => (
+    <td className="border border-border px-3 py-1.5 align-top break-words [word-break:break-word]">
+      {children}
+    </td>
+  ),
+};
+
+// Cú pháp bảng GFM không cho xuống dòng thật trong 1 ô — model tự chèn thẻ
+// HTML "<br>" để xuống dòng trong ô (thấy thật trong câu trả lời), nhưng
+// react-markdown mặc định KHÔNG parse HTML thô trong text (an toàn, chống
+// XSS từ nội dung model tự sinh) nên nó hiện nguyên văn "<br>" ra màn hình.
+// Đổi thành "\n" NGAY TRÊN CHUỖI THÔ trước khi đưa vào ReactMarkdown, để
+// remarkBreaks (đã có sẵn, xử lý newline thường thành <br/> thật) lo nốt —
+// không cần bật rehype-raw (mở toang parse HTML thô, rủi ro hơn nhiều).
+const HTML_BR_RE = /<br\s*\/?>/gi;
+
+function normalizeMarkdownLineBreaks(content: string): string {
+  return content.replace(HTML_BR_RE, "\n");
+}
+
+// Tách marker "[[n]]" model chèn ngay tại chỗ trích dẫn (xem rule #3 trong
+// GENERATION_SYSTEM_PROMPT bên AI service) ra khỏi text node thường, thay
+// bằng 1 mdast node riêng — dùng data.hName/hProperties để mdast-util-to-hast
+// (chạy ngầm bên trong react-markdown) biến nó thành 1 custom element
+// <citation-ref citationindex="n">, map tới component riêng qua `components`
+// bên dưới. KHÔNG dùng cú pháp link "[n](citation:n)" như thử ban đầu vì
+// react-markdown tự sanitize href qua urlTransform, loại bỏ mọi scheme lạ
+// (chỉ giữ http/https/mailto/tel) — "citation:" bị rỗng hoá, bấm vào
+// <a href=""> chỉ nhảy lại đúng trang hiện tại thay vì mở tài liệu.
+const CITATION_MARKER_RE = /\[\[(\d+)\]\]/g;
+
+interface CitationRefNode {
+  type: "citationRef";
+  data: { hName: string; hProperties: { citationindex: number } };
+}
+
+function isParentNode(node: unknown): node is { children: unknown[] } {
+  return (
+    typeof node === "object" &&
+    node !== null &&
+    Array.isArray((node as { children?: unknown }).children)
+  );
+}
+
+function splitCitationMarkers(text: string): Array<{ type: "text"; value: string } | CitationRefNode> {
+  const parts: Array<{ type: "text"; value: string } | CitationRefNode> = [];
+  let lastIndex = 0;
+  CITATION_MARKER_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  while ((match = CITATION_MARKER_RE.exec(text))) {
+    if (match.index > lastIndex) {
+      parts.push({ type: "text", value: text.slice(lastIndex, match.index) });
+    }
+    parts.push({
+      type: "citationRef",
+      data: {
+        hName: "citation-ref",
+        // hast/property-information hạ thường mọi tên thuộc tính không nhận
+        // diện được -> đặt sẵn tên thường (citationindex), tránh lệch case
+        // giữa lúc đọc props ở component bên dưới.
+        hProperties: { citationindex: Number(match[1]) },
+      },
+    });
+    lastIndex = match.index + match[0].length;
+  }
+
+  if (parts.length === 0) return [{ type: "text", value: text }];
+  if (lastIndex < text.length) {
+    parts.push({ type: "text", value: text.slice(lastIndex) });
+  }
+  return parts;
+}
+
+// Remark plugin (viết tay, không cần thêm dependency unist-util-visit) —
+// duyệt đệ quy mdast tree, tách text node có marker "[[n]]" thành nhiều node
+// nhỏ hơn xen kẽ text thường/citationRef.
+function remarkCitationRefs() {
+  return (tree: unknown) => {
+    const walk = (node: unknown): void => {
+      if (!isParentNode(node)) return;
+
+      const nextChildren: unknown[] = [];
+      for (const child of node.children) {
+        if (
+          child &&
+          typeof child === "object" &&
+          (child as { type?: string }).type === "text" &&
+          typeof (child as { value?: unknown }).value === "string"
+        ) {
+          nextChildren.push(
+            ...splitCitationMarkers((child as { value: string }).value),
+          );
+        } else {
+          walk(child);
+          nextChildren.push(child);
+        }
+      }
+      node.children = nextChildren;
+    };
+
+    walk(tree);
+  };
+}
+
+// markdownComponents dùng chung cho mọi tin nhắn, nhưng riêng "citation-ref"
+// cần biết citations của ĐÚNG tin nhắn đang render để khớp marker -> citation,
+// nên phải build lại theo từng message thay vì dùng thẳng object tĩnh ở trên.
+function buildAnswerMarkdownComponents(
+  citationsByIndex: Map<number, Citation>,
+  onOpenCitation: (citation: Citation) => void,
+): typeof markdownComponents & Record<string, React.ElementType> {
+  return {
+    ...markdownComponents,
+    "citation-ref": ({ citationindex }: { citationindex?: number }) => {
+      if (citationindex === undefined) return null;
+
+      // Khi đang stream, chunk text tới trước sự kiện "citations" (xem
+      // AskService.ask_stream) nên citationsByIndex có thể rỗng lúc marker
+      // vừa xuất hiện — hiện số tĩnh không bấm được, tự chuyển sang bấm được
+      // ngay khi citations về tới ở lần render kế tiếp.
+      const citation = citationsByIndex.get(citationindex);
+      const badgeClassName =
+        "ml-1 inline-flex h-4 min-w-4 -translate-y-[1px] items-center justify-center rounded-full px-1 align-middle text-[10px] font-semibold leading-none no-underline transition-colors";
+
+      if (!citation || !citation.document_id) {
+        return (
+          <span className={`${badgeClassName} bg-muted text-muted-foreground`}>
+            {citationindex}
+          </span>
+        );
+      }
+
+      return (
+        <button
+          type="button"
+          onClick={() => onOpenCitation(citation)}
+          title={citation.text || citation.document_title || undefined}
+          className={`${badgeClassName} cursor-pointer bg-primary/10 text-primary hover:bg-primary/20`}
+        >
+          {citationindex}
+        </button>
+      );
+    },
+  };
+}
+
+// Danh sách nguồn cuối câu trả lời — mặc định thu gọn thành 1 nút đếm số
+// nguồn, bấm mới xổ ra list đầy đủ (thay vì luôn hiện cả list như trước, dễ
+// rối khi câu trả lời trích nhiều nguồn). Marker inline ở trên mới là cách
+// chính để mở nhanh 1 nguồn cụ thể; list này chỉ để xem lại toàn bộ nguồn.
+function AnswerSources({
+  citations,
+  language,
+  onOpenCitation,
+}: {
+  citations: Citation[];
+  language?: string | null;
+  onOpenCitation: (citation: Citation) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const answerLocale = localeForAnswerLanguage(language);
+
+  return (
+    <div className="mt-2 mb-1">
+      <button
+        type="button"
+        onClick={() => setExpanded((value) => !value)}
+        className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold leading-none text-primary transition-colors hover:bg-primary/20"
+      >
+        {translate(answerLocale, "chat.citationPrefix")} ({citations.length})
+        <ChevronDown
+          className={`w-3 h-3 transition-transform ${expanded ? "rotate-180" : ""}`}
+        />
+      </button>
+
+      {expanded && (
+        <div className="mt-1.5 space-y-1">
+          {citations.map((citation, cIdx) => {
+            const label =
+              citation.text ||
+              citation.document_title ||
+              translate(answerLocale, "chat.citationFallback");
+
+            return (
+              <p
+                key={cIdx}
+                className="leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-foreground"
+              >
+                {translate(answerLocale, "chat.citationPrefix")}:{" "}
+                {citation.document_id ? (
+                  <button
+                    type="button"
+                    onClick={() => onOpenCitation(citation)}
+                    className="cursor-pointer text-primary underline underline-offset-2"
+                  >
+                    {label}
+                  </button>
+                ) : (
+                  label
+                )}
+              </p>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface ChatListItemProps {
+  chat: ChatHistoryItem;
+  isActive: boolean;
+  isPinned: boolean;
+  isDragging: boolean;
+  showDropIndicatorAbove: boolean;
+  onSelect: () => void;
+  onTogglePin: (e: React.MouseEvent) => void;
+  onRename: (title: string) => void;
+  onRequestDelete: () => void;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+  onDragOverSelf: () => void;
+  onDropBefore: () => void;
+}
+
+function ChatListItem({
+  chat,
+  isActive,
+  isPinned,
+  isDragging,
+  showDropIndicatorAbove,
+  onSelect,
+  onTogglePin,
+  onRename,
+  onRequestDelete,
+  onDragStart,
+  onDragEnd,
+  onDragOverSelf,
+  onDropBefore,
+}: ChatListItemProps) {
+  const { t } = useTranslation();
+  const [isEditing, setIsEditing] = useState(false);
+  const [editValue, setEditValue] = useState(chat.title);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    }
+  }, [isEditing]);
+
+  const startEditing = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setEditValue(chat.title);
+    setIsEditing(true);
+  };
+
+  const commitEdit = () => {
+    setIsEditing(false);
+    onRename(editValue);
+  };
+
+  const cancelEdit = () => {
+    setIsEditing(false);
+    setEditValue(chat.title);
+  };
+
+  if (isEditing) {
+    return (
+      <div className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-accent">
+        <MessageSquare className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
+        <input
+          ref={inputRef}
+          value={editValue}
+          onChange={(e) => setEditValue(e.target.value)}
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") commitEdit();
+            if (e.key === "Escape") cancelEdit();
+          }}
+          onBlur={commitEdit}
+          className="flex-1 min-w-0 bg-transparent text-sm text-foreground outline-none border-b border-primary"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <>
+      {showDropIndicatorAbove && (
+        <div className="h-0.5 mx-3 my-0.5 rounded-full bg-red-500" />
+      )}
+      <Button
+        variant="ghost"
+        onClick={onSelect}
+        draggable
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = "move";
+          onDragStart();
+        }}
+        onDragEnd={onDragEnd}
+        onDragOver={(e) => {
+          e.preventDefault();
+          onDragOverSelf();
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          onDropBefore();
+        }}
+        className={`w-full justify-between px-3 py-6 rounded-lg font-normal group transition-colors cursor-grab active:cursor-grabbing ${
+          isDragging ? "opacity-40" : ""
+        } ${
+          isActive
+            ? "bg-primary/10 text-primary"
+            : "hover:bg-accent text-foreground"
+        }`}
+      >
+        <div className="flex items-center gap-3 overflow-hidden">
+          <MessageSquare
+            className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
+          />
+          <span className="truncate text-sm">{chat.title}</span>
+        </div>
+        <div className="hidden group-hover:flex items-center gap-0.5 flex-shrink-0">
+          <div
+            onClick={startEditing}
+            className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
+            title={t("chat.rename")}
+          >
+            <Edit className="w-3.5 h-3.5" />
+          </div>
+          <div
+            onClick={onTogglePin}
+            className="p-1 hover:bg-background/60 rounded text-muted-foreground hover:text-foreground"
+            title={isPinned ? t("chat.unpin") : t("chat.pin")}
+          >
+            <Pin
+              className={`w-3.5 h-3.5 ${isPinned ? "fill-current text-primary" : ""}`}
+            />
+          </div>
+          <div
+            onClick={(e) => {
+              e.stopPropagation();
+              onRequestDelete();
+            }}
+            className="p-1 hover:bg-destructive/10 rounded text-muted-foreground hover:text-destructive"
+            title={t("chat.delete")}
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </div>
+        </div>
+      </Button>
+    </>
+  );
+}
+
+interface ChatInterfaceProps {
+  // id phiên chat lấy từ route /sessions/[sessionId] — undefined khi đang ở
+  // route "/" (chưa chọn/đang ở màn hình cuộc trò chuyện mới).
+  routeSessionId?: string;
+}
+
+export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
+  const messages = useChatStore((state) => state.messages);
+  const isLoading = useChatStore((state) => state.isLoading);
+  const error = useChatStore((state) => state.error);
+  const chatHistory = useChatStore((state) => state.chatHistory);
+  const activeSessionId = useChatStore((state) => state.activeSessionId);
+  // Chưa chọn session thật (mới mở app) hoặc đang ở phiên nháp chưa gửi tin
+  // nào — hiện màn hình chào kiểu claude.ai/new, ô nhập nằm giữa. Ngay khi
+  // gửi tin đầu tiên, activeSessionId đổi thành id thật -> tự quay về layout
+  // thường (input dưới đáy, tin nhắn cuộn ở trên). Khai báo sớm vì vài effect
+  // phía dưới (đo scrollbar) cần dùng tới trước điểm nó từng được định nghĩa.
+  const isNewConversation = activeSessionId === null || activeSessionId < 0;
+  const messagesCursor = useChatStore((state) => state.messagesCursor);
+  const isLoadingMoreMessages = useChatStore(
+    (state) => state.isLoadingMoreMessages,
+  );
+  const loadOlderMessages = useChatStore((state) => state.loadOlderMessages);
+  const fetchSessions = useChatStore((state) => state.fetchSessions);
+  const selectSession = useChatStore((state) => state.selectSession);
+  const createNewSession = useChatStore((state) => state.createNewSession);
+  const togglePinStore = useChatStore((state) => state.togglePin);
+  const renameSession = useChatStore((state) => state.renameSession);
+  const deleteSession = useChatStore((state) => state.deleteSession);
+  const reorderSession = useChatStore((state) => state.reorderSession);
+  const sendMessage = useChatStore((state) => state.sendMessage);
+  const stopGenerating = useChatStore((state) => state.stopGenerating);
+  const setDraft = useChatStore((state) => state.setDraft);
+  const setDraftAttachments = useChatStore((state) => state.setDraftAttachments);
+  const thinkingLevelOptions = useThinkingLevelStore((state) => state.options);
+  const selectedThinkingLevelId = useThinkingLevelStore(
+    (state) => state.selectedId,
+  );
+  const setSelectedThinkingLevelId = useThinkingLevelStore(
+    (state) => state.setSelectedId,
+  );
+  const fetchThinkingLevelOptions = useThinkingLevelStore(
+    (state) => state.fetchOptions,
+  );
+
+  const router = useRouter();
+  const pathname = usePathname();
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+  const { t, locale } = useTranslation();
+
+  useEffect(() => {
+    fetchThinkingLevelOptions();
+  }, [fetchThinkingLevelOptions]);
+
+  // Key ổn định cho 1 session/phiên nháp — dùng chung với store.drafts để ô
+  // nhập chưa gửi sống sót qua việc chuyển session (xem ghi chú ở
+  // chat-store.ts::drafts, route "/" và "/sessions/[id]" là 2 page.tsx khác
+  // nhau nên Next.js unmount hẳn component này mỗi lần chuyển qua lại).
+  // Ưu tiên routeSessionId (có ngay từ URL, không phải chờ effect đồng bộ)
+  // cho session thật; "new" khi chưa từng chọn session nào (activeSessionId
+  // vẫn null, trước cả khi tạo phiên nháp đầu tiên).
+  const draftKey = routeSessionId ?? String(activeSessionId ?? "new");
+
+  const [inputValue, setInputValue] = useState<string>(
+    () => useChatStore.getState().drafts[draftKey] ?? "",
+  );
+  // Đồng bộ lại khi draftKey đổi TRONG LÚC component vẫn đang mount (phòng
+  // trường hợp Next.js tái dùng cùng 1 instance giữa 2 route "/sessions/[id]"
+  // khác id thay vì unmount hẳn) — case unmount hẳn đã tự đúng nhờ lazy
+  // initializer ở trên, effect này chỉ xử lý thêm case không unmount.
+  useEffect(() => {
+    setInputValue(useChatStore.getState().drafts[draftKey] ?? "");
+    setAttachments(useChatStore.getState().draftAttachments[draftKey] ?? []);
+    // Con trỏ mặc định nhảy về đầu văn bản khi React set lại `value` bằng
+    // code (khác lúc gõ tay, trình duyệt tự giữ đúng vị trí) — đợi 1
+    // animation frame để DOM textarea cập nhật xong giá trị mới rồi mới đẩy
+    // con trỏ về cuối, để người dùng gõ tiếp ngay không cần bấm chuột lại.
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      const end = el.value.length;
+      el.setSelectionRange(end, end);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey]);
+
+  const handleInputChange = (value: string) => {
+    setInputValue(value);
+    setDraft(draftKey, value);
+  };
+
+  // Upload + resolve (đọc/OCR) NGAY LÚC chọn file (không đợi Send) — xem
+  // handleAttachmentsSelected. `attachments` giờ theo dõi trạng thái từng
+  // file (uploading/ready/error), không còn là File[] thô. Khởi tạo lazy từ
+  // draftAttachments để sống sót qua remount (giống inputValue ở trên).
+  const [attachments, setAttachments] = useState<ComposerAttachment[]>(
+    () => useChatStore.getState().draftAttachments[draftKey] ?? [],
+  );
+  const updateAttachments = (
+    updater: (prev: ComposerAttachment[]) => ComposerAttachment[],
+  ) => {
+    setAttachments((prev) => {
+      const next = updater(prev);
+      setDraftAttachments(draftKey, next);
+      return next;
+    });
+  };
+  const hasBlockingAttachment = attachments.some(
+    (a) => a.status === "uploading" || a.status === "error",
+  );
+  // Hiện cảnh báo ngắn khi chọn vượt quá giới hạn — tự tắt ở lần thao tác kế
+  // tiếp (thêm/bớt file), không cần timer riêng.
+  const [attachmentLimitHit, setAttachmentLimitHit] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const [copiedMessageId, setCopiedMessageId] = useState<string | number | null>(
+    null,
+  );
+  const [searchQuery, setSearchQuery] = useState<string>("");
+  const debouncedSearchQuery = useDebouncedValue(
+    searchQuery,
+    SEARCH_DEBOUNCE_MS,
+  );
+  const [showScrollButton, setShowScrollButton] = useState<boolean>(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(
+    () => typeof window === "undefined" || window.innerWidth >= 768,
+  );
+  const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
+  const [deletingChat, setDeletingChat] = useState<ChatHistoryItem | null>(
+    null,
+  );
+  const [isDeletingChat, setIsDeletingChat] = useState<boolean>(false);
+  // Citation đang mở trong panel nguồn (trượt từ phải, đẩy layout — xem
+  // JSX cuối component) — null khi panel đang đóng. Title tài liệu tách
+  // riêng vì chỉ biết được sau khi DocumentCitationViewer fetch xong (xem
+  // onTitleChange).
+  const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
+  const [activeCitationTitle, setActiveCitationTitle] = useState<
+    string | null
+  >(null);
+
+  // Panel là 1 div thường (không dùng Dialog/Sheet) nên không tự có phím Esc
+  // để đóng như trước — thêm lại cho quen tay, chỉ khi panel đang mở.
+  useEffect(() => {
+    if (!activeCitation) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setActiveCitation(null);
+        setActiveCitationTitle(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [activeCitation]);
+  const [draggedChatId, setDraggedChatId] = useState<number | null>(null);
+  // "pinned-<id>" / "recent-<id>": vạch đỏ hiện NGAY TRÊN item đó.
+  // "pinned-end" / "recent-end": vạch đỏ hiện ở cuối danh sách nhóm đó.
+  const [dropIndicatorKey, setDropIndicatorKey] = useState<string | null>(null);
+
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // true trong lúc đang chèn tin nhắn cũ vào đầu danh sách (lazy load) — chặn
+  // effect auto-scroll-xuống-cuối bên dưới nhảy lộn xộn vì `messages` đổi.
+  const isLoadingOlderRef = useRef(false);
+  // true ở lần `messages` đổi đầu tiên sau khi mở/chuyển session (kể cả lần
+  // load đầu khi mount trang) — lần đó phải nhảy THẲNG xuống cuối (behavior
+  // "auto"), không animate "smooth", vì đang load nguyên 1 trang tin nhắn nên
+  // scrollIntoView(smooth) dễ bị ngắt giữa chừng do layout còn đang settle,
+  // gây cảm giác dừng lại ở giữa màn hình thay vì tới đáy.
+  const isInitialLoadRef = useRef(true);
+
+  useEffect(() => {
+    isInitialLoadRef.current = true;
+  }, [activeSessionId]);
+
+  // Độ rộng scrollbar thật của trình duyệt/OS hiện tại (khác nhau tuỳ máy,
+  // và bằng 0 khi nội dung chưa đủ dài để cuộn) — đo trực tiếp thay vì đoán
+  // 1 số cố định, để header chừa đúng khoảng này ra, không đè lên scrollbar.
+  const [scrollbarWidth, setScrollbarWidth] = useState(0);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = scrollContainerRef.current;
+      setScrollbarWidth(el ? el.offsetWidth - el.clientWidth : 0);
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [messages, isNewConversation]);
+
+  const userName = user?.name || t("common.user");
+
+  useEffect(() => {
+    fetchSessions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Đồng bộ MỘT CHIỀU từ URL -> store, chạy khi mount và mỗi khi id trên URL
+  // đổi. Route /sessions/<id> thì áp dụng đúng session đó (kể cả sau reload,
+  // vì lúc này store đã bị reset về null — đọc lại từ URL thay vì để
+  // fetchSessions tự đoán). Route "/" (routeSessionId undefined) đại diện
+  // "cuộc trò chuyện mới": chỉ reset về null nếu trước đó đang trỏ vào 1
+  // session THẬT (id dương) — ví dụ bấm Back từ 1 chat về lại "/" — để không
+  // xoá mất phiên nháp vừa tạo bởi nút "Cuộc trò chuyện mới" (xem
+  // navigateToSession + các handler gọi nó bên dưới).
+  useEffect(() => {
+    if (routeSessionId !== undefined) {
+      const id = Number(routeSessionId);
+      if (!Number.isNaN(id) && useChatStore.getState().activeSessionId !== id) {
+        selectSession(id);
+      }
+    } else {
+      const current = useChatStore.getState().activeSessionId;
+      if (current !== null && current > 0) {
+        selectSession(null);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [routeSessionId]);
+
+  // KHÔNG đồng bộ chiều store -> URL bằng effect nữa (từng làm vậy và bị
+  // lặp vô hạn: effect này đổi URL -> effect URL->store phía trên phản ứng
+  // lại -> có thể set lại store -> effect này lại chạy... hai effect tự động
+  // "đá" lẫn nhau). Thay vào đó, mọi chỗ THỰC SỰ muốn đổi session (chọn chat
+  // ở sidebar, gửi tin đầu tiên tạo session thật, xoá session đang mở, bấm
+  // "cuộc trò chuyện mới") tự gọi router.push/replace ngay tại nơi hành động
+  // xảy ra — xem các handler bên dưới. Effect URL -> store ở trên vẫn là nơi
+  // DUY NHẤT ghi vào store dựa trên URL, nên không còn 2 effect nào tranh
+  // nhau quyết định URL/store nữa.
+  const navigateToSession = (id: number | null) => {
+    const target = id && id > 0 ? `/sessions/${id}` : "/";
+    if (pathname !== target) router.replace(target);
+  };
+
+  const handleLogout = () => {
+    logout();
+    setShowUserMenu(false);
+    router.push("/login");
+  };
+
+  const handleOpenProfile = () => {
+    setShowUserMenu(false);
+    router.push("/profile");
+  };
+
+  const handleNewConversation = () => {
+    createNewSession();
+    navigateToSession(null);
+  };
+
+  const handleSelectSession = (id: number) => {
+    selectSession(id);
+    navigateToSession(id);
+  };
+
+  const togglePin = (id: number, e: React.MouseEvent) => {
+    e.stopPropagation();
+    togglePinStore(id);
+  };
+
+  // Thả item đang kéo NGAY TRƯỚC targetChatId trong `list` (list là
+  // pinnedChats hoặc recentChats — chỉ sắp xếp trong cùng nhóm ghim/không
+  // ghim, không kéo xuyên nhóm vì ghim/bỏ ghim đã có nút riêng).
+  const handleDropBefore = (list: ChatHistoryItem[], targetChatId: number) => {
+    if (draggedChatId === null || draggedChatId === targetChatId) return;
+
+    const withoutDragged = list.filter((chat) => chat.id !== draggedChatId);
+    const targetIndex = withoutDragged.findIndex(
+      (chat) => chat.id === targetChatId,
+    );
+    if (targetIndex === -1) return;
+
+    const prevId = withoutDragged[targetIndex - 1]?.id ?? null;
+    reorderSession(draggedChatId, prevId, targetChatId);
+    setDraggedChatId(null);
+  };
+
+  // Thả vào khoảng trống cuối danh sách — đẩy xuống vị trí cuối cùng của nhóm.
+  const handleDropAtEnd = (list: ChatHistoryItem[]) => {
+    if (draggedChatId === null) return;
+
+    const withoutDragged = list.filter((chat) => chat.id !== draggedChatId);
+    const lastId = withoutDragged[withoutDragged.length - 1]?.id ?? null;
+    if (lastId === null) return;
+
+    reorderSession(draggedChatId, lastId, null);
+    setDraggedChatId(null);
+  };
+
+  const handleConfirmDeleteChat = async () => {
+    if (!deletingChat) return;
+    setIsDeletingChat(true);
+    try {
+      await deleteSession(deletingChat.id);
+      navigateToSession(useChatStore.getState().activeSessionId);
+      setDeletingChat(null);
+    } finally {
+      setIsDeletingChat(false);
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (isLoadingOlderRef.current) return;
+
+    messagesEndRef.current?.scrollIntoView({
+      behavior: isInitialLoadRef.current ? "auto" : "smooth",
+    });
+    isInitialLoadRef.current = false;
+  }, [messages]);
+
+  useEffect(() => {
+    if (!isLoading) {
+      textareaRef.current?.focus();
+    }
+  }, [isLoading]);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        userMenuRef.current &&
+        !userMenuRef.current.contains(event.target as Node)
+      ) {
+        setShowUserMenu(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  const handleScroll = () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const { scrollTop, scrollHeight, clientHeight } = container;
+    setShowScrollButton(scrollHeight - scrollTop - clientHeight > 100);
+
+    if (
+      scrollTop < 200 &&
+      messagesCursor &&
+      !isLoadingMoreMessages &&
+      !isLoadingOlderRef.current
+    ) {
+      void handleLoadOlderMessages();
+    }
+  };
+
+  // Chèn tin nhắn cũ hơn vào đầu danh sách mà không làm màn hình giật: đo
+  // scrollHeight trước/sau khi DOM cập nhật rồi bù lại scrollTop đúng bằng
+  // phần chiều cao vừa thêm vào phía trên, để nội dung đang xem đứng yên.
+  const handleLoadOlderMessages = async () => {
+    const container = scrollContainerRef.current;
+    if (!container) return;
+
+    const prevScrollHeight = container.scrollHeight;
+    const prevScrollTop = container.scrollTop;
+    isLoadingOlderRef.current = true;
+
+    await loadOlderMessages();
+
+    requestAnimationFrame(() => {
+      const el = scrollContainerRef.current;
+      if (el) {
+        el.scrollTop = prevScrollTop + (el.scrollHeight - prevScrollHeight);
+      }
+      isLoadingOlderRef.current = false;
+    });
+  };
+
+  const onSubmit = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    // Chặn gửi nếu còn file đang upload/resolve (chưa có objectKey) hoặc
+    // upload lỗi (phải đợi xong hoặc xoá trước) — KHÁC lỗi đọc nội dung
+    // (result.error), file đó vẫn "ready", vẫn gửi được bình thường
+    // (fail-soft, AI service tự xử lý phần không đọc được).
+    if (!inputValue.trim() || isLoading || hasBlockingAttachment) return;
+
+    const textToSend = inputValue;
+    // CHỈ gửi đúng field backend AttachmentDto khai báo (xem
+    // types/chat.ts::AttachmentPayload) — gửi nguyên `result` (isImage/error,
+    // chỉ để hiện chip) sẽ bị 400 vì ValidationPipe bật forbidNonWhitelisted.
+    const attachmentsToSend: AttachmentPayload[] = attachments
+      .filter((a) => a.status === "ready" && a.result)
+      .map((a) => {
+        const { objectKey, fileName, mimeType, size, extractedText } =
+          a.result!;
+        return {
+          objectKey,
+          fileName,
+          mimeType,
+          size,
+          extractedText: extractedText ?? undefined,
+        };
+      });
+    setInputValue("");
+    setDraft(draftKey, "");
+    updateAttachments(() => []);
+    setAttachmentLimitHit(false);
+    await sendMessage(textToSend, attachmentsToSend);
+    navigateToSession(useChatStore.getState().activeSessionId);
+  };
+
+  const uploadOneAttachment = async (entry: ComposerAttachment) => {
+    try {
+      const result = await chatService.uploadAttachment(
+        entry.file,
+        entry.abortController?.signal,
+      );
+      updateAttachments((prev) =>
+        prev.map((a) =>
+          a.localId === entry.localId ? { ...a, status: "ready", result } : a,
+        ),
+      );
+    } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      updateAttachments((prev) =>
+        prev.map((a) =>
+          a.localId === entry.localId
+            ? {
+                ...a,
+                status: "error",
+                errorMessage:
+                  getApiErrorMessage(err) ?? t("chat.attachmentUploadError"),
+              }
+            : a,
+        ),
+      );
+    }
+  };
+
+  const handleAttachmentsSelected = (
+    e: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const selected = Array.from(e.target.files ?? []);
+    if (selected.length > 0) {
+      const room = Math.max(MAX_ATTACHMENTS_PER_MESSAGE - attachments.length, 0);
+      const accepted = selected.slice(0, room);
+      setAttachmentLimitHit(selected.length > accepted.length);
+
+      const newEntries: ComposerAttachment[] = accepted.map((file) => ({
+        localId:
+          typeof crypto !== "undefined" && "randomUUID" in crypto
+            ? crypto.randomUUID()
+            : `${Date.now()}-${Math.random()}`,
+        file,
+        status: "uploading",
+        abortController: new AbortController(),
+      }));
+
+      updateAttachments((prev) => [...prev, ...newEntries]);
+      // Upload+resolve NGAY, không đợi Send — xem AiService.resolveAttachment
+      // bên BE. Chạy song song giữa các file (không await tuần tự).
+      newEntries.forEach((entry) => {
+        void uploadOneAttachment(entry);
+      });
+    }
+    // Reset để chọn lại đúng file/ảnh đó ở lần sau vẫn kích hoạt onChange.
+    e.target.value = "";
+  };
+
+  const removeAttachment = (localId: string) => {
+    updateAttachments((prev) => {
+      const target = prev.find((a) => a.localId === localId);
+      if (target?.status === "uploading") target.abortController?.abort();
+      return prev.filter((a) => a.localId !== localId);
+    });
+    setAttachmentLimitHit(false);
+  };
+
+  const retryAttachment = (localId: string) => {
+    const entry = attachments.find((a) => a.localId === localId);
+    if (!entry) return;
+    const retried: ComposerAttachment = {
+      ...entry,
+      status: "uploading",
+      errorMessage: undefined,
+      abortController: new AbortController(),
+    };
+    updateAttachments((prev) =>
+      prev.map((a) => (a.localId === localId ? retried : a)),
+    );
+    void uploadOneAttachment(retried);
+  };
+
+  // Preview ảnh cần 1 object URL riêng cho mỗi file — tạo theo attachments
+  // hiện có, và PHẢI revoke khi attachments đổi/unmount để không rò rỉ bộ
+  // nhớ (object URL giữ tham chiếu tới blob cho tới khi bị revoke tường minh).
+  const attachmentPreviews = useMemo(
+    () =>
+      attachments.map((attachment) => ({
+        attachment,
+        url: attachment.file.type.startsWith("image/")
+          ? URL.createObjectURL(attachment.file)
+          : null,
+      })),
+    [attachments],
+  );
+
+  useEffect(() => {
+    return () => {
+      attachmentPreviews.forEach(({ url }) => {
+        if (url) URL.revokeObjectURL(url);
+      });
+    };
+  }, [attachmentPreviews]);
+
+  const handleCopyMessage = async (id: string | number, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedMessageId(id);
+      setTimeout(() => {
+        setCopiedMessageId((current) => (current === id ? null : current));
+      }, 1500);
+    } catch {
+      // Clipboard API có thể bị chặn (context không an toàn, thiếu quyền) —
+      // bỏ qua lặng lẽ, không phải lỗi nghiêm trọng cần báo người dùng.
+    }
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      onSubmit();
+    }
+  };
+
+  // Tìm kiếm tương đối: bỏ dấu cả 2 vế nên gõ "luat" vẫn khớp "luật".
+  const normalizedSearchQuery = stripDiacritics(
+    debouncedSearchQuery.trim().toLowerCase(),
+  );
+  const filteredChatHistory = normalizedSearchQuery
+    ? chatHistory.filter((chat) =>
+        stripDiacritics(chat.title.toLowerCase()).includes(
+          normalizedSearchQuery,
+        ),
+      )
+    : chatHistory;
+  const pinnedChats = filteredChatHistory.filter((chat) => chat.isPinned);
+  const recentChats = filteredChatHistory.filter((chat) => !chat.isPinned);
+  const hasNoSearchResults =
+    normalizedSearchQuery.length > 0 &&
+    pinnedChats.length === 0 &&
+    recentChats.length === 0;
+  const lastMessage = messages[messages.length - 1];
+  // Bong bóng trả lời được tạo rỗng ngay từ đầu rồi điền dần theo SSE — chỉ
+  // hiện spinner trước khi có token đầu tiên, tránh spinner nằm thừa dưới
+  // chữ đang chảy vào.
+  const isWaitingForFirstToken =
+    isLoading &&
+    lastMessage?.role === "assistant" &&
+    lastMessage.content === "";
+  const avatarChar = userName.charAt(0).toUpperCase();
+  const avatarUrl = user?.avatarUrl;
+
+  const errorBanner = error ? (
+    <div className="mb-3 px-4 py-2.5 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2 animate-in fade-in slide-in-from-bottom-2">
+      <AlertCircle className="w-4 h-4" />
+      <p>{error}</p>
+    </div>
+  ) : null;
+
+  const disclaimer = (
+    <div className="text-center mt-3">
+      <span className="text-[11px] sm:text-xs text-muted-foreground">
+        {t("chat.disclaimer")}
+      </span>
+    </div>
+  );
+
+  const composer = (
+    <form
+      onSubmit={onSubmit}
+      className="flex flex-col gap-1.5 bg-muted border border-border rounded-3xl p-1.5 sm:p-2 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary transition-all shadow-sm"
+    >
+      {attachments.length > 0 && (
+        <div className="flex flex-wrap gap-2 px-2 pt-1">
+          {attachmentPreviews.map(({ attachment, url }) => {
+            const { localId, file, status, result, errorMessage } = attachment;
+            // "ready" nhưng result.error có giá trị = đọc nội dung lỗi
+            // (fail-soft, KHÔNG chặn gửi) — khác "error" = upload thất bại
+            // hẳn (phải xoá/thử lại).
+            const contentWarning = status === "ready" ? result?.error : null;
+            return (
+              <div
+                key={localId}
+                title={errorMessage ?? contentWarning ?? undefined}
+                className={`relative flex items-center gap-2 rounded-xl pl-2 pr-7 py-1.5 max-w-50 ${
+                  status === "error"
+                    ? "bg-destructive/10 border border-destructive/30"
+                    : "bg-accent"
+                }`}
+              >
+                {status === "uploading" ? (
+                  <Loader2 className="w-4 h-4 text-muted-foreground shrink-0 animate-spin" />
+                ) : url ? (
+                  // next/image không tối ưu được blob: URL cục bộ (chỉ tồn tại
+                  // phía client, không phải asset tĩnh/remote) — dùng <img>
+                  // thường là lựa chọn đúng ở đây, không phải thiếu sót.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={url}
+                    alt={file.name}
+                    className="w-8 h-8 rounded-lg object-cover shrink-0"
+                  />
+                ) : (
+                  <Paperclip className="w-4 h-4 text-muted-foreground shrink-0" />
+                )}
+                <span className="text-xs text-foreground truncate">
+                  {file.name}
+                </span>
+                {(status === "error" || contentWarning) && (
+                  <AlertCircle className="w-3.5 h-3.5 text-destructive shrink-0" />
+                )}
+                {status === "error" && (
+                  <button
+                    type="button"
+                    onClick={() => retryAttachment(localId)}
+                    aria-label={t("chat.retryAttachment")}
+                    className="absolute right-7 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground hover:bg-background"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => removeAttachment(localId)}
+                  aria-label={t("chat.removeAttachment")}
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground hover:bg-background"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {attachmentLimitHit && (
+        <p className="px-2 text-xs text-destructive">
+          {t("chat.attachmentLimitHit").replace(
+            "{max}",
+            String(MAX_ATTACHMENTS_PER_MESSAGE),
+          )}
+        </p>
+      )}
+
+      <div className="flex items-end gap-1 sm:gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.doc,.docx,.txt"
+          multiple
+          className="hidden"
+          onChange={handleAttachmentsSelected}
+        />
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={handleAttachmentsSelected}
+        />
+        <div className="flex items-center gap-0.5 sm:gap-1 pb-1 sm:pb-1 pl-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => fileInputRef.current?.click()}
+            title={t("chat.attachFile")}
+            aria-label={t("chat.attachFile")}
+            className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
+          >
+            <Paperclip className="w-5 h-5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => imageInputRef.current?.click()}
+            title={t("chat.attachImage")}
+            aria-label={t("chat.attachImage")}
+            className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
+          >
+            <ImageIcon className="w-5 h-5" />
+          </Button>
+
+          {thinkingLevelOptions.length > 0 && (() => {
+          const sortedByBudget = [...thinkingLevelOptions].sort(
+            (a, b) => a.thinkingBudget - b.thinkingBudget,
+          );
+          const selected =
+            thinkingLevelOptions.find(
+              (o) => o.id === selectedThinkingLevelId,
+            ) ?? thinkingLevelOptions[0];
+          const SelectedIcon = iconForThinkingLevel(selected, sortedByBudget);
+          const labelFor = (option: ThinkingLevelOption) =>
+            locale === "en" ? option.labelEn : option.labelVi;
+
+          return (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    title={t("chat.thinkingLevelLabel")}
+                    className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent gap-1 h-10 px-2.5"
+                  >
+                    <SelectedIcon className="w-4 h-4" />
+                    <span className="hidden sm:inline text-xs font-medium">
+                      {labelFor(selected)}
+                    </span>
+                  </Button>
+                }
+              />
+              <DropdownMenuContent align="start" className="w-64">
+                <DropdownMenuRadioGroup
+                  value={String(selected.id)}
+                  onValueChange={(value) =>
+                    setSelectedThinkingLevelId(Number(value))
+                  }
+                >
+                  {thinkingLevelOptions
+                    .slice()
+                    .sort((a, b) => a.sortOrder - b.sortOrder)
+                    .map((option) => {
+                      const Icon = iconForThinkingLevel(
+                        option,
+                        sortedByBudget,
+                      );
+                      return (
+                        <DropdownMenuRadioItem
+                          key={option.id}
+                          value={String(option.id)}
+                        >
+                          <Icon className="w-4 h-4 shrink-0" />
+                          <div className="flex flex-col items-start">
+                            <span>{labelFor(option)}</span>
+                            {option.isMostUsed && (
+                              <span className="text-[10px] font-medium leading-tight text-amber-600 dark:text-amber-400">
+                                {t("chat.thinkingLevelMostUsed")}
+                              </span>
+                            )}
+                          </div>
+                        </DropdownMenuRadioItem>
+                      );
+                    })}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          );
+        })()}
+        </div>
+
+        <Textarea
+          ref={textareaRef}
+          value={inputValue}
+          onChange={(e) => handleInputChange(e.target.value)}
+          onKeyDown={handleKeyDown}
+          autoFocus
+          placeholder={t("chat.composerPlaceholder")}
+          className="min-h-0 w-full max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-3 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100"
+          rows={1}
+          disabled={isLoading}
+        />
+
+        <div className="flex items-center gap-1 pb-1 sm:pb-1 pr-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
+          >
+            <Mic className="w-5 h-5" />
+          </Button>
+          {isLoading ? (
+            <Button
+              type="button"
+              onClick={stopGenerating}
+              size="icon"
+              className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
+            >
+              <Square className="w-4 h-4 fill-current" />
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              disabled={!inputValue.trim() || hasBlockingAttachment}
+              size="icon"
+              className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
+            >
+              <Send className="w-5 h-5" />
+            </Button>
+          )}
+        </div>
+      </div>
+    </form>
+  );
+
+  return (
+    <div className="flex h-[100dvh] bg-background font-sans text-foreground overflow-hidden w-full relative">
+      {isSidebarOpen && (
+        <div
+          className="fixed inset-0 bg-black/30 z-20 md:hidden transition-opacity"
+          onClick={() => setIsSidebarOpen(false)}
+        />
+      )}
+
+      <aside
+        className={`fixed inset-y-0 left-0 z-30 flex flex-col bg-muted border-r border-border transition-[width,transform] duration-300 ease-in-out overflow-hidden ${
+          isSidebarOpen
+            ? "w-72 translate-x-0"
+            : "w-72 -translate-x-full md:w-0 md:translate-x-0 md:border-none"
+        } md:relative flex-shrink-0`}
+      >
+        <div className="w-72 flex flex-col h-full">
+          <div className="flex items-center justify-between p-4 h-16">
+            <div className="flex items-center gap-3">
+              <div className="bg-primary p-1.5 rounded-lg">
+                <Scale className="text-primary-foreground w-5 h-5" />
+              </div>
+              <span className="font-bold text-lg text-foreground">
+                Legal AI
+              </span>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:hidden h-8 w-8 text-muted-foreground hover:bg-muted-foreground/10"
+              onClick={() => setIsSidebarOpen(false)}
+            >
+              <X className="w-5 h-5" />
+            </Button>
+          </div>
+
+          <div className="px-4 pb-4 mt-2">
+            <Button
+              onClick={handleNewConversation}
+              variant="outline"
+              className="w-full justify-start rounded-full bg-background border-border text-foreground hover:bg-muted shadow-sm font-medium h-11"
+            >
+              <Plus className="w-5 h-5 mr-2 text-muted-foreground" />
+              {t("chat.newConversation")}
+            </Button>
+          </div>
+
+          <div className="px-4 mb-4">
+            <div className="relative flex items-center">
+              <Search className="absolute left-3 w-4 h-4 text-muted-foreground" />
+              <Input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t("chat.searchPlaceholder")}
+                className="pl-9 bg-muted-foreground/10 dark:bg-muted-foreground/10 border-transparent rounded-lg text-foreground h-10 focus-visible:ring-primary/50 focus-visible:ring-2"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto px-3 space-y-4 custom-scrollbar pb-2">
+            {pinnedChats.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-muted-foreground px-3 py-1 uppercase tracking-wider flex items-center gap-1.5">
+                  <Pin className="w-3.5 h-3.5" />
+                  {t("chat.pinnedSection")}
+                </p>
+                {pinnedChats.map((chat) => (
+                  <ChatListItem
+                    key={chat.id}
+                    chat={chat}
+                    isActive={activeSessionId === chat.id}
+                    isPinned
+                    isDragging={draggedChatId === chat.id}
+                    showDropIndicatorAbove={
+                      dropIndicatorKey === `pinned-${chat.id}`
+                    }
+                    onSelect={() => handleSelectSession(chat.id)}
+                    onTogglePin={(e) => togglePin(chat.id, e)}
+                    onRename={(title) => renameSession(chat.id, title)}
+                    onRequestDelete={() => setDeletingChat(chat)}
+                    onDragStart={() => setDraggedChatId(chat.id)}
+                    onDragEnd={() => {
+                      setDraggedChatId(null);
+                      setDropIndicatorKey(null);
+                    }}
+                    onDragOverSelf={() =>
+                      setDropIndicatorKey(`pinned-${chat.id}`)
+                    }
+                    onDropBefore={() => handleDropBefore(pinnedChats, chat.id)}
+                  />
+                ))}
+                {draggedChatId !== null &&
+                  pinnedChats.some((chat) => chat.id === draggedChatId) && (
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDropIndicatorKey("pinned-end");
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDropAtEnd(pinnedChats);
+                      }}
+                      className="py-1"
+                    >
+                      {dropIndicatorKey === "pinned-end" && (
+                        <div className="h-0.5 mx-3 rounded-full bg-red-500" />
+                      )}
+                    </div>
+                  )}
+              </div>
+            )}
+
+            {recentChats.length > 0 && (
+              <div className="space-y-1">
+                <p className="text-xs font-semibold text-muted-foreground px-3 py-1 uppercase tracking-wider mt-2">
+                  {t("chat.recentSection")}
+                </p>
+                {recentChats.map((chat) => (
+                  <ChatListItem
+                    key={chat.id}
+                    chat={chat}
+                    isActive={activeSessionId === chat.id}
+                    isPinned={false}
+                    isDragging={draggedChatId === chat.id}
+                    showDropIndicatorAbove={
+                      dropIndicatorKey === `recent-${chat.id}`
+                    }
+                    onSelect={() => handleSelectSession(chat.id)}
+                    onTogglePin={(e) => togglePin(chat.id, e)}
+                    onRename={(title) => renameSession(chat.id, title)}
+                    onRequestDelete={() => setDeletingChat(chat)}
+                    onDragStart={() => setDraggedChatId(chat.id)}
+                    onDragEnd={() => {
+                      setDraggedChatId(null);
+                      setDropIndicatorKey(null);
+                    }}
+                    onDragOverSelf={() =>
+                      setDropIndicatorKey(`recent-${chat.id}`)
+                    }
+                    onDropBefore={() => handleDropBefore(recentChats, chat.id)}
+                  />
+                ))}
+                {draggedChatId !== null &&
+                  recentChats.some((chat) => chat.id === draggedChatId) && (
+                    <div
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDropIndicatorKey("recent-end");
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleDropAtEnd(recentChats);
+                      }}
+                      className="py-1"
+                    >
+                      {dropIndicatorKey === "recent-end" && (
+                        <div className="h-0.5 mx-3 rounded-full bg-red-500" />
+                      )}
+                    </div>
+                  )}
+              </div>
+            )}
+
+            {hasNoSearchResults && (
+              <p className="text-sm text-muted-foreground text-center px-3 py-6">
+                {t("chat.noSearchResults")}
+              </p>
+            )}
+          </div>
+
+          <div
+            ref={userMenuRef}
+            className="p-4 border-t border-border mt-auto relative"
+          >
+            {showUserMenu && (
+              <div className="absolute bottom-20 left-4 right-4 bg-popover border border-border rounded-xl shadow-xl p-2 z-50 animate-in fade-in slide-in-from-bottom-2">
+                <button
+                  type="button"
+                  onClick={handleOpenProfile}
+                  className="mb-1 w-full rounded-lg border-b border-border px-3 py-3 text-left transition-colors hover:bg-accent"
+                >
+                  <div className="flex items-center gap-3">
+                    <Avatar className="h-10 w-10">
+                      {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
+                      <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
+                        {avatarChar}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div>
+                      <p className="text-sm font-semibold text-foreground">
+                        {userName}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {user?.role === "admin" ? "Admin" : t("common.user")}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+                {user?.role === "admin" && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => router.push("/admin/dashboard")}
+                    className="w-full justify-start gap-3 text-foreground"
+                  >
+                    <Settings className="w-4 h-4" />
+                    {t("chat.adminPanel")}
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  onClick={handleLogout}
+                  className="w-full justify-start gap-3 text-destructive hover:bg-destructive/10"
+                >
+                  <LogOut className="w-4 h-4" />
+                  {t("common.logout")}
+                </Button>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between p-2 -mx-2 rounded-lg transition-colors">
+              <button
+                type="button"
+                onClick={handleOpenProfile}
+                className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left transition-colors hover:bg-accent"
+              >
+                <Avatar className="h-9 w-9">
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
+                  <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
+                    {avatarChar}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex flex-col">
+                  <span className="text-sm font-semibold text-foreground">
+                    {userName}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {user?.role === "admin" ? "Admin" : t("common.user")}
+                  </span>
+                </div>
+              </button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setShowUserMenu((prev) => !prev)}
+                className={`h-9 w-9 rounded-lg transition-colors ${
+                  showUserMenu
+                    ? "bg-accent text-accent-foreground"
+                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                }`}
+              >
+                <Settings className="w-5 h-5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div className="flex-1 flex flex-col min-w-0 h-full relative bg-background">
+        <header
+          style={{ width: `calc(100% - ${scrollbarWidth}px)` }}
+          className="bg-background/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center gap-3 z-10 absolute top-0"
+        >
+          <Button
+            variant="ghost"
+            size="icon"
+            className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
+            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+            title={
+              isSidebarOpen ? t("chat.closeSidebar") : t("chat.openSidebar")
+            }
+          >
+            <Menu className="w-6 h-6" />
+          </Button>
+          <div
+            className={`font-bold text-foreground text-lg flex items-center gap-2 transition-opacity duration-300 ${
+              isSidebarOpen ? "opacity-0 md:hidden" : "opacity-100 block"
+            }`}
+          >
+            <Scale className="text-primary w-5 h-5 hidden md:block" />
+            Legal AI
+          </div>
+          <div className="ml-auto">
+            <HeaderMenu />
+          </div>
+        </header>
+
+        {isNewConversation ? (
+          <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6">
+            <div className="w-full max-w-3xl mx-auto text-center mb-6">
+              <h1 className="text-2xl sm:text-3xl font-semibold text-foreground mb-2">
+                {t("chat.greeting")}, {userName}
+              </h1>
+              <p className="text-muted-foreground text-sm sm:text-base">
+                {t("chat.welcomeSubtitle")}
+              </p>
+            </div>
+
+            <div className="w-full max-w-3xl mx-auto">
+              {errorBanner}
+              {composer}
+              {disclaimer}
+            </div>
+          </div>
+        ) : (
+          <>
+            <main
+              ref={scrollContainerRef}
+              onScroll={handleScroll}
+              className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 pt-20 md:pt-20"
+            >
+              <div className="w-full max-w-3xl mx-auto space-y-6">
+                {isLoadingMoreMessages && (
+                  <div className="flex justify-center py-2">
+                    <Loader2 className="w-4 h-4 text-muted-foreground animate-spin" />
+                  </div>
+                )}
+                {messages.map((msg, idx) =>
+                  msg.role === "user" ? (
+                    <div
+                      key={msg.id}
+                      className="flex gap-3 sm:gap-4 flex-row-reverse"
+                    >
+                      <Avatar className="w-8 h-8 sm:w-10 sm:h-10 border border-border bg-primary">
+                        {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
+                        <AvatarFallback className="bg-primary">
+                          <User className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
+                        </AvatarFallback>
+                      </Avatar>
+
+                      <div className="max-w-[85%] sm:max-w-[80%] px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
+                        {msg.attachments && msg.attachments.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mb-2">
+                            {msg.attachments.map((attachment, aIdx) => (
+                              <div
+                                key={`${attachment.objectKey}-${aIdx}`}
+                                className="flex items-center gap-1.5 bg-primary-foreground/10 rounded-lg px-2 py-1 max-w-50"
+                              >
+                                {attachment.mimeType.startsWith("image/") ? (
+                                  <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                                ) : (
+                                  <Paperclip className="w-3.5 h-3.5 shrink-0" />
+                                )}
+                                <span className="text-xs truncate">
+                                  {attachment.fileName}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                        <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
+                          {msg.content}
+                        </p>
+                        <span className="text-[10px] sm:text-xs mt-2 block text-primary-foreground/80 text-right">
+                          {msg.timestamp}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    // Trả lời AI hiển thị dạng văn bản thường, không bong bóng/avatar
+                    // (theo phong cách các AI chat hiện đại như Claude). Render
+                    // markdown vì AI trả lời kèm bullet point (*), in đậm, v.v.
+                    <div key={msg.id} className="group pr-2 sm:pr-8">
+                      <ReactMarkdown
+                        remarkPlugins={[remarkGfm, remarkBreaks, remarkCitationRefs]}
+                        components={buildAnswerMarkdownComponents(
+                          new Map(
+                            (msg.citations ?? []).map(
+                              (c) => [c.index, c] as const,
+                            ),
+                          ),
+                          setActiveCitation,
+                        )}
+                      >
+                        {normalizeMarkdownLineBreaks(msg.content)}
+                      </ReactMarkdown>
+                      {msg.citations && msg.citations.length > 0 && (
+                        <AnswerSources
+                          citations={msg.citations}
+                          language={msg.language}
+                          onOpenCitation={setActiveCitation}
+                        />
+                      )}
+                      {msg.content.trim() && (
+                        <div className="mt-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            title={t("chat.copy")}
+                            className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent"
+                            onClick={() => handleCopyMessage(msg.id, msg.content)}
+                          >
+                            {copiedMessageId === msg.id ? (
+                              <Check className="w-3.5 h-3.5" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" />
+                            )}
+                          </Button>
+                          {idx === messages.length - 1 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              title={t("chat.retry")}
+                              disabled={isLoading}
+                              className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent"
+                              onClick={() => {
+                                const question = messages[idx - 1]?.content;
+                                if (question) sendMessage(question);
+                              }}
+                            >
+                              <RotateCcw className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
+                          <DropdownMenu>
+                            <DropdownMenuTrigger
+                              render={
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  title={t("chat.moreOptions")}
+                                  className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent"
+                                />
+                              }
+                            >
+                              <MoreHorizontal className="w-3.5 h-3.5" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="start">
+                              {/* Xuất sang tài liệu: chỉ dựng sẵn UI, xử lý thật để làm ở task khác. */}
+                              <DropdownMenuItem disabled>
+                                <FileOutput className="w-4 h-4" />
+                                {t("chat.exportToDocument")}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </div>
+                      )}
+                    </div>
+                  ),
+                )}
+
+                {isWaitingForFirstToken && (
+                  <div className="flex items-center gap-2 pr-2 sm:pr-8">
+                    <Loader2 className="w-4 h-4 sm:w-5 sm:h-5 text-primary animate-spin" />
+                    <span className="text-xs sm:text-sm text-muted-foreground font-medium">
+                      {t("chat.aiThinking")}
+                    </span>
+                  </div>
+                )}
+                <div ref={messagesEndRef} className="h-1" />
+              </div>
+            </main>
+
+            {showScrollButton && (
+              <Button
+                size="icon"
+                onClick={() =>
+                  messagesEndRef.current?.scrollIntoView({ behavior: "smooth" })
+                }
+                className="absolute bottom-24 left-1/2 -translate-x-1/2 bg-background border border-border text-muted-foreground hover:bg-muted rounded-full shadow-lg transition-all z-20 flex items-center justify-center h-10 w-10"
+              >
+                <ChevronDown className="w-5 h-5" />
+              </Button>
+            )}
+
+            <footer className="bg-gradient-to-t from-background via-background to-transparent pt-2 pb-4 px-4 sm:px-6 w-full">
+              <div className="w-full max-w-3xl mx-auto relative">
+                {errorBanner}
+                {composer}
+                {disclaimer}
+              </div>
+            </footer>
+          </>
+        )}
+      </div>
+
+      <AlertDialog
+        open={!!deletingChat}
+        onOpenChange={(open) => !open && setDeletingChat(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("chat.deleteDialogTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("chat.deleteDialogConfirmPrefix")}{" "}
+              <strong>{deletingChat?.title}</strong>
+              {t("chat.deleteDialogConfirmSuffix")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleConfirmDeleteChat}
+              disabled={isDeletingChat}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {isDeletingChat && (
+                <Loader2 className="mr-2 w-4 h-4 animate-spin" />
+              )}
+              {t("chat.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Panel xem nguồn trích dẫn — 2 kiểu hành vi tùy bề rộng màn hình:
+          - Từ sm (≥640px) trở lên: ĐẨY layout thật (khung chat thu hẹp lại
+            nhường chỗ), là 1 sibling bình thường trong flex row của layout
+            chính (giống <aside> sidebar bên trái), không dùng portal/overlay
+            mờ nền. Đóng/mở bằng transition width (w-0 <-> w-150/w-180).
+          - Dưới sm (điện thoại): KHÔNG đủ chỗ để chia đôi màn hình có nghĩa,
+            nên chuyển hẳn sang toàn màn hình (fixed inset-0), trượt vào bằng
+            transform thay vì width — object luôn nằm ngoài flex-row bình
+            thường (fixed) nên không còn tranh chấp bề rộng với khung chat
+            (nguyên nhân gây vỡ layout khi thử ở màn hình hẹp). */}
+      <div
+        className={`fixed inset-y-0 right-0 z-40 h-full w-full shrink-0 transform overflow-hidden border-border bg-background shadow-xl transition-transform duration-300 ease-in-out ${
+          activeCitation ? "translate-x-0" : "translate-x-full"
+        } sm:static sm:z-auto sm:w-0 sm:translate-x-0 sm:shadow-none sm:transition-[width] sm:duration-300 sm:ease-in-out ${
+          activeCitation ? "sm:w-150 lg:w-180 sm:border-l" : ""
+        }`}
+      >
+        <div className="flex h-full w-full flex-col sm:w-150 lg:w-180">
+          <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
+            <span className="truncate text-sm font-medium text-foreground">
+              {activeCitationTitle || t("chat.citationFallback")}
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => {
+                setActiveCitation(null);
+                setActiveCitationTitle(null);
+              }}
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {activeCitation?.document_id && (
+              <div className="px-4 py-4">
+                <DocumentCitationViewer
+                  documentId={activeCitation.document_id}
+                  hints={citationHints(activeCitation)}
+                  onTitleChange={setActiveCitationTitle}
+                />
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

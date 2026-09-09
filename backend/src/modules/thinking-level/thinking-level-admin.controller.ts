@@ -21,8 +21,10 @@ import { UpdateThinkingLevelDto } from './dto/update-thinking-level.dto';
 import { ThinkingLevel } from './entities/thinking-level.entity';
 import { ThinkingLevelService } from './thinking-level.service';
 
-// Quản lý số lượng mức + trần token (thinkingBudget) là nghiệp vụ Admin —
-// xem ThinkingLevelController (thinking-levels) cho endpoint public đọc mức
+// Quản lý mức độ suy nghĩ là nghiệp vụ Admin. Trang admin đã bỏ khả năng
+// tạo mới ở UI (số mức cố định, chỉ sửa/ẩn) — endpoint POST vẫn giữ ở tầng
+// API cho dev tự gọi trực tiếp khi cần (script/Postman), không lộ ra UI.
+// Xem ThinkingLevelController (thinking-levels) cho endpoint public đọc mức
 // đang bật dùng ở composer.
 @ApiTags('Thinking Level Admin')
 @Controller('admin/thinking-levels')
@@ -44,7 +46,10 @@ export class ThinkingLevelAdminController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Create a new thinking level' })
+  @ApiOperation({
+    summary:
+      'Create a new thinking level (API-only — the admin UI no longer exposes this)',
+  })
   async create(
     @Body() dto: CreateThinkingLevelDto,
   ): Promise<ResponseData<ThinkingLevel>> {

@@ -25,20 +25,7 @@ export class UpdateThinkingLevelDto {
 
   @ApiProperty({
     description:
-      'Trần token cho bước "suy nghĩ" (thinking_budget) — CHIA CHUNG 1 quỹ token với maxOutputTokens, phải nhỏ hơn hẳn maxOutputTokens (xem mô tả field đó).',
-    required: false,
-    minimum: 0,
-    maximum: 32768,
-  })
-  @IsOptional()
-  @IsInt()
-  @Min(0, { message: () => t('thinkingLevel.minTokenNonNegative') })
-  @Max(32768, { message: () => t('thinkingLevel.maxTokenTooHigh') })
-  thinkingBudget?: number;
-
-  @ApiProperty({
-    description:
-      'Trần TỔNG token cho 1 lượt (thinking + câu trả lời hiển thị cùng chia sẻ quỹ này, đã kiểm chứng bằng test API thật — không phải 2 quỹ cộng dồn riêng). Server từ chối nếu thinkingBudget > 75% giá trị này.',
+      'Trần TỔNG token cho 1 lượt trả lời. Nếu không kèm thinkingBudget, server tự tính thinkingBudget = nửa giá trị này (xem ThinkingLevelService.update).',
     required: false,
     minimum: 1,
     maximum: 65536,
@@ -48,6 +35,19 @@ export class UpdateThinkingLevelDto {
   @Min(1, { message: () => t('thinkingLevel.minOutputTokenAtLeastOne') })
   @Max(65536, { message: () => t('thinkingLevel.maxOutputTokenTooHigh') })
   maxOutputTokens?: number;
+
+  @ApiProperty({
+    description:
+      'Trần token cho bước "suy nghĩ" — TUỲ CHỌN, chỉ dành cho dev tự gọi API khi cần override (UI admin không gửi field này, luôn để server tự tính = nửa maxOutputTokens). Nếu gửi, phải nhỏ hơn hẳn maxOutputTokens — server từ chối nếu vượt quá 75%.',
+    required: false,
+    minimum: 0,
+    maximum: 32768,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0, { message: () => t('thinkingLevel.minTokenNonNegative') })
+  @Max(32768, { message: () => t('thinkingLevel.maxTokenTooHigh') })
+  thinkingBudget?: number;
 
   @ApiProperty({ description: 'Thứ tự hiển thị', required: false })
   @IsOptional()

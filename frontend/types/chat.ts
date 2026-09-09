@@ -138,3 +138,12 @@ export interface GetMessagesPage {
   messages: ChatMessageDto[];
   nextCursor: string | null;
 }
+
+// GET /chats/sessions trả về theo trang — xem GetUserSessionsResult bên BE
+// (chat-session.service.ts). `pinned` luôn đủ (không phân trang), chỉ
+// `recent` (không ghim) mới lazy-load theo `nextCursor`.
+export interface GetSessionsPage {
+  pinned: ChatSessionDto[];
+  recent: ChatSessionDto[];
+  nextCursor: string | null;
+}

@@ -17,19 +17,47 @@ function t(key: Parameters<typeof translate>[1]) {
   return translate(useLocaleStore.getState().locale, key);
 }
 
+// Key tạm cho messagesBySession/generatingSessionIds/abortControllersBySession
+// khi CHƯA có session nào được chọn (activeSessionId === null, màn hình
+// "cuộc trò chuyện mới" trước khi gõ tin đầu tiên). 0 không trùng id thật
+// (BE auto-increment từ 1) lẫn id nháp (luôn âm, xem createNewSession).
+// Export để chat-interface.tsx dùng cùng key khi activeSessionId là null.
+export const NEW_SESSION_KEY = 0;
+
 interface ChatState {
-  messages: Message[];
+  // Theo session id (id thật dương, id nháp âm, hoặc NEW_SESSION_KEY) —
+  // KHÔNG dùng 1 mảng phẳng chung nữa. Lý do giống hệt `drafts` bên dưới:
+  // ChatInterface unmount/remount mỗi lần đổi route, và ngoài ra
+  // selectSession() còn có thể ghi đè state của session KHÁC session đang
+  // stream (xem sendMessage) — tách theo key mới giữ đúng nội dung/trạng
+  // thái đang chảy của từng session độc lập với session nào đang hiển thị.
+  messagesBySession: Record<number, Message[]>;
   chatHistory: ChatHistoryItem[];
   activeSessionId: number | null;
+  // Chỉ còn ý nghĩa "đang fetch lịch sử tin nhắn" (trong selectSession) —
+  // KHÔNG dùng cho "đang sinh câu trả lời" nữa (xem generatingSessionIds),
+  // vì trước đây dùng chung 1 cờ khiến chuyển session giữa lúc AI đang trả
+  // lời làm mất chỉ báo "đang suy nghĩ" của session cũ.
   isLoading: boolean;
+  // Session nào đang có 1 lượt sendMessage stream dở (khoá theo id, không
+  // phải theo session đang hiển thị) — dùng để: (1) hiện lại đúng chỉ báo
+  // "đang suy nghĩ"/nút Dừng khi quay lại session đó, (2) hiện dot nhấp
+  // nháy ở sidebar cho các session đang chạy ngầm.
+  generatingSessionIds: Record<number, true>;
   error: string | null;
   // Lazy loading lịch sử chat: cursor để lấy trang cũ hơn tiếp theo (null =
   // đã lấy tới message đầu tiên của session, không còn gì để load thêm).
   messagesCursor: string | null;
   isLoadingMoreMessages: boolean;
-  // Controller của lượt gửi đang chạy — null khi không có request nào đang
-  // stream. Dùng để huỷ (nút Dừng) mà không cần truyền signal qua nhiều lớp.
-  abortController: AbortController | null;
+  // Lazy loading danh sách session KHÔNG GHIM ở sidebar — session ghim luôn
+  // tải đủ (xem fetchSessions). null = đã lấy tới session không ghim cũ
+  // nhất, không còn gì để load thêm.
+  sessionsCursor: string | null;
+  isLoadingMoreSessions: boolean;
+  // Controller của từng lượt gửi đang chạy, theo session id — cho phép
+  // nhiều session cùng stream song song (gửi ở A rồi chuyển qua B gửi
+  // tiếp), và nút Dừng chỉ huỷ đúng session đang xem.
+  abortControllersBySession: Record<number, AbortController>;
   // Nội dung ô nhập CHƯA GỬI, key theo id session (id âm = phiên nháp chưa
   // lưu BE, "new" = chưa chọn session nào). Sống ở store (không phải
   // useState trong ChatInterface) vì mỗi lần chuyển route
@@ -44,6 +72,7 @@ interface ChatState {
   draftAttachments: Record<string, ComposerAttachment[]>;
 
   fetchSessions: () => Promise<void>;
+  loadOlderSessions: () => Promise<void>;
   selectSession: (
     id: number | null,
     opts?: { skipFetch?: boolean },
@@ -64,7 +93,7 @@ interface ChatState {
     text: string,
     attachments?: AttachmentPayload[],
   ) => Promise<void>;
-  stopGenerating: () => void;
+  stopGenerating: (sessionId: number) => void;
 }
 
 const now = () => new Date().toLocaleTimeString();
@@ -82,14 +111,17 @@ const toMessage = (dto: ChatMessageDto, index: number): Message => ({
 export const useChatStore = create<ChatState>((set, get) => ({
   // Màn hình "cuộc trò chuyện mới" (chưa có tin nhắn) tự hiện lời chào riêng
   // ở page.tsx khi messages rỗng — không cần bịa 1 message giả làm việc đó.
-  messages: [],
+  messagesBySession: {},
   chatHistory: [],
   activeSessionId: null,
   isLoading: false,
+  generatingSessionIds: {},
   error: null,
   messagesCursor: null,
   isLoadingMoreMessages: false,
-  abortController: null,
+  sessionsCursor: null,
+  isLoadingMoreSessions: false,
+  abortControllersBySession: {},
   drafts: {},
   draftAttachments: {},
 
@@ -121,19 +153,40 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   fetchSessions: async () => {
     try {
-      const sessions = await chatService.getSessions();
-      const history: ChatHistoryItem[] = sessions.map((s) => ({
-        id: s.id,
-        title: s.title,
-        isPinned: s.isPinned,
-      }));
+      // Không cursor -> session ghim (đủ) + trang đầu session không ghim
+      // (lazy-load, xem loadOlderSessions). Gọi lại mỗi lần mount/remount
+      // (không chỉ lần đầu) nên LUÔN thay hẳn phần "đã tải" bằng trang đầu
+      // mới nhất — nếu người dùng đang cuộn dở nhiều trang, quay lại từ đầu
+      // là hành vi chấp nhận được (giống loadOlderMessages reset mỗi lần mở
+      // lại session khác).
+      const page = await chatService.getSessions();
+      const history: ChatHistoryItem[] = [...page.pinned, ...page.recent].map(
+        (s) => ({
+          id: s.id,
+          title: s.title,
+          isPinned: s.isPinned,
+        }),
+      );
 
-      set((state) => ({
-        chatHistory: [
-          ...state.chatHistory.filter((chat) => chat.id < 0),
-          ...history,
-        ],
-      }));
+      set((state) => {
+        const drafts = state.chatHistory.filter((chat) => chat.id < 0);
+        // fetchSessions() chạy lại MỖI LẦN chuyển session (ChatInterface
+        // remount theo route /sessions/[id]), không chỉ lúc mount đầu —
+        // nếu dùng thẳng thứ tự `history` từ BE thì vị trí "lên đầu danh
+        // sách" mà sendMessage() đưa lên lúc gửi (xem khối reorder trong
+        // sendMessage) sẽ bị ghi đè ngay ở lần fetch kế tiếp, dù session đó
+        // vẫn đang stream dở — nhìn như đang chạy mà tự tụt xuống. Ghim lại
+        // NGAY ĐÂY, mỗi lần fetch, để tự "chữa lành" bất kể remount bao
+        // nhiêu lần trong lúc còn generate.
+        const generating = history.filter(
+          (chat) => state.generatingSessionIds[chat.id],
+        );
+        const rest = history.filter(
+          (chat) => !state.generatingSessionIds[chat.id],
+        );
+        return { chatHistory: [...drafts, ...generating, ...rest] };
+      });
+      set({ sessionsCursor: page.nextCursor });
       // Chỉ nạp danh sách cho sidebar — KHÔNG tự chọn session nào ở đây nữa.
       // Session nào đang active giờ do URL quyết định (xem effect đồng bộ
       // URL <-> store trong ChatInterface), tránh việc reload luôn nhảy về
@@ -143,26 +196,64 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
+  // Cuộn xuống ĐÁY sidebar gọi hàm này để lấy tiếp trang session KHÔNG GHIM
+  // cũ hơn — nối vào CUỐI chatHistory (giữ nguyên phần ghim + phần đã tải),
+  // mirror loadOlderMessages ở khung tin nhắn.
+  loadOlderSessions: async () => {
+    const { sessionsCursor, isLoadingMoreSessions } = get();
+    if (!sessionsCursor || isLoadingMoreSessions) return;
+
+    set({ isLoadingMoreSessions: true });
+    try {
+      const page = await chatService.getSessions(sessionsCursor);
+      const more: ChatHistoryItem[] = page.recent.map((s) => ({
+        id: s.id,
+        title: s.title,
+        isPinned: s.isPinned,
+      }));
+      set((state) => ({
+        chatHistory: [...state.chatHistory, ...more],
+        sessionsCursor: page.nextCursor,
+      }));
+    } catch (err) {
+      logStoreError("Lỗi lấy thêm danh sách chat", err);
+    } finally {
+      set({ isLoadingMoreSessions: false });
+    }
+  },
+
   selectSession: async (id, opts = {}) => {
     set({ activeSessionId: id });
 
     if (opts.skipFetch) return;
 
     if (!id || id < 0) {
-      set({ messages: [], messagesCursor: null });
+      set({ messagesCursor: null });
       return;
     }
+
+    // Session này đang có 1 lượt trả lời chạy ngầm (user rời đi rồi quay
+    // lại) — messagesBySession[id] đang được SSE handler của sendMessage
+    // cập nhật sống, fetch lại lịch sử lúc này có thể trả về dữ liệu
+    // thiếu/cũ hơn (BE chưa lưu xong), ghi đè sẽ làm mất phần đang stream.
+    if (get().generatingSessionIds[id]) return;
 
     set({ isLoading: true, messagesCursor: null });
     try {
       const page = await chatService.getMessages(id);
-      set({
-        messages: page.messages.map(toMessage),
+      set((state) => ({
+        messagesBySession: {
+          ...state.messagesBySession,
+          [id]: page.messages.map(toMessage),
+        },
         messagesCursor: page.nextCursor,
-      });
+      }));
     } catch (err) {
       logStoreError("Lỗi lấy lịch sử tin nhắn", err);
-      set({ messages: [], messagesCursor: null });
+      set((state) => ({
+        messagesBySession: { ...state.messagesBySession, [id]: [] },
+        messagesCursor: null,
+      }));
     } finally {
       set({ isLoading: false });
     }
@@ -183,7 +274,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
         messagesCursor,
       );
       set((state) => ({
-        messages: [...page.messages.map(toMessage), ...state.messages],
+        messagesBySession: {
+          ...state.messagesBySession,
+          [activeSessionId]: [
+            ...page.messages.map(toMessage),
+            ...(state.messagesBySession[activeSessionId] ?? []),
+          ],
+        },
         messagesCursor: page.nextCursor,
       }));
     } catch (err) {
@@ -266,14 +363,27 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const wasActive = get().activeSessionId === id;
     const nextHistory = chatHistory.filter((chat) => chat.id !== id);
 
+    // Xoá session lúc vẫn đang stream dở — huỷ luôn request đang chạy,
+    // tránh nó tiếp tục ghi vào messagesBySession[id] sau khi đã xoá.
+    get().abortControllersBySession[id]?.abort();
+
     set((state) => {
       const { [String(id)]: _omit, ...restDrafts } = state.drafts;
       const { [String(id)]: _omitAtt, ...restDraftAttachments } =
         state.draftAttachments;
+      const { [id]: _omitMsgs, ...restMessagesBySession } =
+        state.messagesBySession;
+      const { [id]: _omitGenerating, ...restGenerating } =
+        state.generatingSessionIds;
+      const { [id]: _omitController, ...restControllers } =
+        state.abortControllersBySession;
       return {
         chatHistory: nextHistory,
         drafts: restDrafts,
         draftAttachments: restDraftAttachments,
+        messagesBySession: restMessagesBySession,
+        generatingSessionIds: restGenerating,
+        abortControllersBySession: restControllers,
       };
     });
 
@@ -347,17 +457,31 @@ export const useChatStore = create<ChatState>((set, get) => ({
     };
 
     const controller = new AbortController();
+    // Key tạm cho state theo-session trước khi biết id thật (session mới
+    // hoặc phiên nháp) — migrate sang id thật ngay khi createSession xong,
+    // xem khối `isNewSession` bên dưới.
+    const draftKey = get().activeSessionId ?? NEW_SESSION_KEY;
 
     set((state) => ({
-      messages: [...state.messages, userMessage, botMessage],
-      isLoading: true,
+      messagesBySession: {
+        ...state.messagesBySession,
+        [draftKey]: [
+          ...(state.messagesBySession[draftKey] ?? []),
+          userMessage,
+          botMessage,
+        ],
+      },
+      generatingSessionIds: { ...state.generatingSessionIds, [draftKey]: true },
+      abortControllersBySession: {
+        ...state.abortControllersBySession,
+        [draftKey]: controller,
+      },
       error: null,
-      abortController: controller,
     }));
 
+    let sessionId = draftKey;
+
     try {
-      const draftId = get().activeSessionId;
-      let sessionId = draftId;
       let isNewSession = false;
 
       // Chưa có session thật (lần đầu chat, hoặc đang ở phiên nháp) — tạo
@@ -372,18 +496,29 @@ export const useChatStore = create<ChatState>((set, get) => ({
         const newSession = await chatService.createSession(title);
         sessionId = newSession.id;
 
-        set((state) => ({
-          chatHistory:
-            draftId && draftId < 0
-              ? state.chatHistory.map((chat) =>
-                  chat.id === draftId
-                    ? { id: newSession.id, title: newSession.title }
-                    : chat,
-                )
-              : [{ id: newSession.id, title: newSession.title }, ...state.chatHistory],
-        }));
-        // skipFetch: chỉ set activeSessionId, không đụng `messages` — user
-        // message + bong bóng trả lời rỗng ở trên vẫn còn nguyên.
+        set((state) => {
+          const { [draftKey]: draftMessages, ...restMessages } =
+            state.messagesBySession;
+          const { [draftKey]: _dropGenerating, ...restGenerating } =
+            state.generatingSessionIds;
+          const { [draftKey]: _dropController, ...restControllers } =
+            state.abortControllersBySession;
+          return {
+            chatHistory:
+              draftKey && draftKey < 0
+                ? state.chatHistory.map((chat) =>
+                    chat.id === draftKey
+                      ? { id: newSession.id, title: newSession.title }
+                      : chat,
+                  )
+                : [{ id: newSession.id, title: newSession.title }, ...state.chatHistory],
+            messagesBySession: { ...restMessages, [sessionId]: draftMessages ?? [] },
+            generatingSessionIds: { ...restGenerating, [sessionId]: true },
+            abortControllersBySession: { ...restControllers, [sessionId]: controller },
+          };
+        });
+        // skipFetch: chỉ set activeSessionId, không đụng messagesBySession —
+        // user message + bong bóng trả lời rỗng ở trên vẫn còn nguyên.
         await get().selectSession(sessionId, { skipFetch: true });
       }
 
@@ -393,9 +528,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
       // gọi upload nào cả.
       if (attachments.length > 0) {
         set((state) => ({
-          messages: state.messages.map((m) =>
-            m.id === userMessage.id ? { ...m, attachments } : m,
-          ),
+          messagesBySession: {
+            ...state.messagesBySession,
+            [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
+              m.id === userMessage.id ? { ...m, attachments } : m,
+            ),
+          },
         }));
       }
 
@@ -429,38 +567,50 @@ export const useChatStore = create<ChatState>((set, get) => ({
         onStatus: (text) => {
           showingStatusPlaceholder = true;
           set((state) => ({
-            messages: state.messages.map((m) =>
-              m.id === botMessageId ? { ...m, content: text } : m,
-            ),
+            messagesBySession: {
+              ...state.messagesBySession,
+              [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
+                m.id === botMessageId ? { ...m, content: text } : m,
+              ),
+            },
           }));
         },
         onCitations: (citations: Citation[]) => {
           set((state) => ({
-            messages: state.messages.map((m) =>
-              m.id === botMessageId
-                ? { ...m, citations: citations.length ? citations : undefined }
-                : m,
-            ),
+            messagesBySession: {
+              ...state.messagesBySession,
+              [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
+                m.id === botMessageId
+                  ? { ...m, citations: citations.length ? citations : undefined }
+                  : m,
+              ),
+            },
           }));
         },
         onChunk: (chunk) => {
           const replacePlaceholder = showingStatusPlaceholder;
           showingStatusPlaceholder = false;
           set((state) => ({
-            messages: state.messages.map((m) =>
-              m.id === botMessageId
-                ? { ...m, content: (replacePlaceholder ? "" : m.content) + chunk }
-                : m,
-            ),
+            messagesBySession: {
+              ...state.messagesBySession,
+              [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
+                m.id === botMessageId
+                  ? { ...m, content: (replacePlaceholder ? "" : m.content) + chunk }
+                  : m,
+              ),
+            },
           }));
         },
         onMessageSaved: (messageId, status, language) => {
           set((state) => ({
-            messages: state.messages.map((m) =>
-              m.id === botMessageId
-                ? { ...m, id: messageId, status, language: language ?? undefined }
-                : m,
-            ),
+            messagesBySession: {
+              ...state.messagesBySession,
+              [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
+                m.id === botMessageId
+                  ? { ...m, id: messageId, status, language: language ?? undefined }
+                  : m,
+              ),
+            },
           }));
         },
         onTitleChunk: (chunk) => {
@@ -498,11 +648,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
         error: getApiErrorMessage(err) || t("chat.sendMessageError"),
       });
     } finally {
-      set({ isLoading: false, abortController: null });
+      set((state) => {
+        const { [sessionId]: _c, ...restControllers } =
+          state.abortControllersBySession;
+        const { [sessionId]: _g, ...restGenerating } =
+          state.generatingSessionIds;
+        return {
+          abortControllersBySession: restControllers,
+          generatingSessionIds: restGenerating,
+        };
+      });
     }
   },
 
-  stopGenerating: () => {
-    get().abortController?.abort();
+  stopGenerating: (sessionId) => {
+    get().abortControllersBySession[sessionId]?.abort();
   },
 }));

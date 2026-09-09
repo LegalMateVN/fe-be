@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -47,10 +48,18 @@ export class ChatSessionController {
   @Get()
   @ApiOperation({
     summary: 'Get the chat session list for the current user',
+    description:
+      'Pinned sessions are always returned in full. Unpinned ("recent") sessions are cursor-paginated — pass the previous response\'s nextCursor to fetch the next page.',
   })
-  async getUserSessions(@CurrentUser() user: any) {
+  async getUserSessions(
+    @CurrentUser() user: any,
+    @Query('cursor') cursor?: string,
+  ) {
     try {
-      const data = await this.chatSessionService.getUserSessions(user.id);
+      const data = await this.chatSessionService.getUserSessions(
+        user.id,
+        cursor,
+      );
       return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
     } catch (error) {
       return new ResponseData(

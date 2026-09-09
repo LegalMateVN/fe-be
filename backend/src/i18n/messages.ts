@@ -63,14 +63,14 @@ const vi = {
   'thinkingLevel.keyExists': 'Key "{key}" đã tồn tại',
   'thinkingLevel.labelViRequired': 'Tên hiển thị (VI) là bắt buộc',
   'thinkingLevel.labelEnRequired': 'Tên hiển thị (EN) là bắt buộc',
-  'thinkingLevel.minTokenNonNegative': 'Max token phải >= 0',
-  'thinkingLevel.maxTokenTooHigh': 'Max token vượt quá giới hạn model hỗ trợ',
   'thinkingLevel.minOutputTokenAtLeastOne': 'Max output token phải >= 1',
   'thinkingLevel.maxOutputTokenTooHigh': 'Max output token vượt quá giới hạn model hỗ trợ',
-  'thinkingLevel.notFound': 'Không tìm thấy mức độ suy nghĩ',
-  'thinkingLevel.noneActive': 'Không còn mức độ suy nghĩ nào đang bật — admin cần kích hoạt lại ít nhất 1 mức',
+  'thinkingLevel.minTokenNonNegative': 'Max token (nghĩ) phải >= 0',
+  'thinkingLevel.maxTokenTooHigh': 'Max token (nghĩ) vượt quá giới hạn model hỗ trợ',
   'thinkingLevel.thinkingBudgetExceeded':
     'thinkingBudget ({thinkingBudget}) không được vượt quá {ratioPercent}% của maxOutputTokens ({maxOutputTokens}) — thinking và câu trả lời DÙNG CHUNG 1 quỹ token của Gemini, đặt quá gần/vượt trần sẽ làm câu trả lời bị cắt cụt hoặc mất trắng. Tối đa cho phép hiện tại: {limit}.',
+  'thinkingLevel.notFound': 'Không tìm thấy mức độ suy nghĩ',
+  'thinkingLevel.noneActive': 'Không còn mức độ suy nghĩ nào đang bật — admin cần kích hoạt lại ít nhất 1 mức',
 
   // chat session / chat messages
   'chatSession.notFound': 'Không tìm thấy phiên chat',
@@ -150,16 +150,17 @@ const en: Record<keyof typeof vi, string> = {
   'thinkingLevel.keyExists': 'Key "{key}" already exists',
   'thinkingLevel.labelViRequired': 'Display name (VI) is required',
   'thinkingLevel.labelEnRequired': 'Display name (EN) is required',
-  'thinkingLevel.minTokenNonNegative': 'Max token must be >= 0',
-  'thinkingLevel.maxTokenTooHigh': 'Max token exceeds the limit supported by the model',
   'thinkingLevel.minOutputTokenAtLeastOne': 'Max output token must be >= 1',
   'thinkingLevel.maxOutputTokenTooHigh':
     'Max output token exceeds the limit supported by the model',
+  'thinkingLevel.minTokenNonNegative': 'Max token (thinking) must be >= 0',
+  'thinkingLevel.maxTokenTooHigh':
+    'Max token (thinking) exceeds the limit supported by the model',
+  'thinkingLevel.thinkingBudgetExceeded':
+    "thinkingBudget ({thinkingBudget}) must not exceed {ratioPercent}% of maxOutputTokens ({maxOutputTokens}) — thinking and the answer SHARE Gemini's single token budget, so setting it too close to or over the cap can truncate or blank out the answer. Maximum allowed right now: {limit}.",
   'thinkingLevel.notFound': 'Thinking level not found',
   'thinkingLevel.noneActive':
     'No thinking level is currently active — an admin needs to re-enable at least one',
-  'thinkingLevel.thinkingBudgetExceeded':
-    "thinkingBudget ({thinkingBudget}) must not exceed {ratioPercent}% of maxOutputTokens ({maxOutputTokens}) — thinking and the answer SHARE Gemini's single token budget, so setting it too close to or over the cap can truncate or blank out the answer. Maximum allowed right now: {limit}.",
 
   'chatSession.notFound': 'Chat session not found',
   'chatSession.forbidden': 'You do not have permission to access this chat session',

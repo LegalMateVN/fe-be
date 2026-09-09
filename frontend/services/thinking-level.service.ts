@@ -12,7 +12,7 @@ export async function getActiveThinkingLevels(): Promise<
   return response.data.data;
 }
 
-// --- Admin CRUD (admin/thinking-levels) -----------------------------------
+// --- Admin: sửa/ẩn (không còn tạo mới) — admin/thinking-levels ------------
 
 export async function getAllThinkingLevels(): Promise<ThinkingLevelOption[]> {
   const response = await apiClient.get<ApiEnvelope<ThinkingLevelOption[]>>(
@@ -21,33 +21,15 @@ export async function getAllThinkingLevels(): Promise<ThinkingLevelOption[]> {
   return response.data.data;
 }
 
-export interface CreateThinkingLevelInput {
-  key: string;
-  labelVi: string;
-  labelEn: string;
-  thinkingBudget: number;
-  maxOutputTokens: number;
-  sortOrder?: number;
-  isDefault?: boolean;
-  promptGuidance?: string;
-}
-
-export async function createThinkingLevel(
-  input: CreateThinkingLevelInput,
-): Promise<ThinkingLevelOption> {
-  const response = await apiClient.post<ApiEnvelope<ThinkingLevelOption>>(
-    "/admin/thinking-levels",
-    input,
-  );
-  return response.data.data;
-}
-
+// Không còn tạo mới mức độ suy nghĩ qua UI/API — số mức cố định, admin chỉ
+// sửa mức có sẵn (xem admin/thinking-levels/page.tsx).
 export interface UpdateThinkingLevelInput {
   labelVi?: string;
   labelEn?: string;
-  thinkingBudget?: number;
+  // KHÔNG còn thinkingBudget — backend tự tính = nửa maxOutputTokens (xem
+  // ThinkingLevelService.update bên BE), admin không rành khái niệm token
+  // "suy nghĩ" nên bỏ hẳn khỏi bề mặt admin chỉnh được.
   maxOutputTokens?: number;
-  sortOrder?: number;
   isDefault?: boolean;
   isActive?: boolean;
   promptGuidance?: string;

@@ -12,47 +12,34 @@ import {
 } from 'class-validator';
 import { t } from 'src/i18n/messages';
 
+// Không còn endpoint UI nào gọi tới DTO này — trang admin đã bỏ khả năng tạo
+// mới (số mức cố định, chỉ sửa/ẩn qua UpdateThinkingLevelDto). Giữ lại
+// endpoint POST /admin/thinking-levels ở tầng API cho dev tự gọi trực tiếp
+// khi cần thêm mức mới (vd qua script/Postman), không lộ ra UI.
 export class CreateThinkingLevelDto {
   @ApiProperty({
-    description: 'Slug nội bộ, duy nhất (chỉ chữ thường/số/gạch dưới)',
-    example: 'ultra',
+    description: 'Định danh nội bộ, duy nhất, không đổi được sau khi tạo',
   })
-  @IsString()
   @IsNotEmpty({ message: () => t('thinkingLevel.keyRequired') })
+  @Matches(/^[a-z0-9_]+$/, { message: () => t('thinkingLevel.keyFormat') })
   @MaxLength(50)
-  @Matches(/^[a-z0-9_]+$/, {
-    message: () => t('thinkingLevel.keyFormat'),
-  })
   key: string;
 
-  @ApiProperty({ description: 'Tên hiển thị (tiếng Việt)', example: 'Siêu cao' })
-  @IsString()
+  @ApiProperty({ description: 'Tên hiển thị (tiếng Việt)' })
   @IsNotEmpty({ message: () => t('thinkingLevel.labelViRequired') })
+  @IsString()
   @MaxLength(50)
   labelVi: string;
 
-  @ApiProperty({ description: 'Tên hiển thị (tiếng Anh)', example: 'Ultra' })
-  @IsString()
+  @ApiProperty({ description: 'Tên hiển thị (tiếng Anh)' })
   @IsNotEmpty({ message: () => t('thinkingLevel.labelEnRequired') })
+  @IsString()
   @MaxLength(50)
   labelEn: string;
 
   @ApiProperty({
     description:
-      'Trần token dành cho bước "suy nghĩ" nội bộ của Gemini (thinking_config.thinking_budget) — 0 = tắt hẳn. CHIA CHUNG 1 quỹ token với maxOutputTokens (không phải cộng thêm riêng) — phải nhỏ hơn hẳn maxOutputTokens, xem mô tả field đó.',
-    example: 4096,
-    minimum: 0,
-    maximum: 32768,
-  })
-  @IsInt()
-  @Min(0, { message: () => t('thinkingLevel.minTokenNonNegative') })
-  @Max(32768, { message: () => t('thinkingLevel.maxTokenTooHigh') })
-  thinkingBudget: number;
-
-  @ApiProperty({
-    description:
-      'Trần TỔNG số token Gemini được sinh ra cho 1 lượt — thinking + câu trả lời hiển thị CÙNG CHIA SẺ quỹ này (đã kiểm chứng bằng test gọi API thật, KHÔNG PHẢI 2 quỹ cộng dồn riêng biệt). thinkingBudget đặt quá gần/vượt số này sẽ làm câu trả lời bị cắt cụt hoặc mất trắng — server sẽ từ chối nếu thinkingBudget > 75% giá trị này.',
-    example: 8192,
+      'Trần TỔNG token cho 1 lượt trả lời. Nếu không kèm thinkingBudget, server tự tính thinkingBudget = nửa giá trị này (xem ThinkingLevelService.create/update).',
     minimum: 1,
     maximum: 65536,
   })
@@ -61,7 +48,20 @@ export class CreateThinkingLevelDto {
   @Max(65536, { message: () => t('thinkingLevel.maxOutputTokenTooHigh') })
   maxOutputTokens: number;
 
-  @ApiProperty({ description: 'Thứ tự hiển thị trong bộ chọn', required: false })
+  @ApiProperty({
+    description:
+      'Trần token cho bước "suy nghĩ" — TUỲ CHỌN, chỉ dành cho dev tự gọi API khi cần override (UI admin không gửi field này, luôn để server tự tính = nửa maxOutputTokens). Nếu gửi, phải nhỏ hơn hẳn maxOutputTokens — server từ chối nếu vượt quá 75% (xem MAX_THINKING_BUDGET_RATIO).',
+    required: false,
+    minimum: 0,
+    maximum: 32768,
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0, { message: () => t('thinkingLevel.minTokenNonNegative') })
+  @Max(32768, { message: () => t('thinkingLevel.maxTokenTooHigh') })
+  thinkingBudget?: number;
+
+  @ApiProperty({ description: 'Thứ tự hiển thị', required: false })
   @IsOptional()
   @IsInt()
   sortOrder?: number;
@@ -76,9 +76,8 @@ export class CreateThinkingLevelDto {
 
   @ApiProperty({
     description:
-      'Hướng dẫn phong cách trả lời tự viết tay (vd "Suy nghĩ đơn giản, đi thẳng vào trọng tâm") — LUÔN được ghép THÊM vào hướng dẫn độ dài tự động (quy đổi từ maxOutputTokens - thinkingBudget), không thay thế. Để trống nếu không cần.',
+      'Hướng dẫn phong cách trả lời tự viết tay — LUÔN được ghép THÊM vào hướng dẫn độ dài tự động, không thay thế.',
     required: false,
-    example: 'Suy nghĩ đơn giản, đi thẳng vào trọng tâm.',
   })
   @IsOptional()
   @IsString()

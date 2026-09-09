@@ -214,13 +214,51 @@ const markdownComponents = {
 // HTML "<br>" để xuống dòng trong ô (thấy thật trong câu trả lời), nhưng
 // react-markdown mặc định KHÔNG parse HTML thô trong text (an toàn, chống
 // XSS từ nội dung model tự sinh) nên nó hiện nguyên văn "<br>" ra màn hình.
-// Đổi thành "\n" NGAY TRÊN CHUỖI THÔ trước khi đưa vào ReactMarkdown, để
-// remarkBreaks (đã có sẵn, xử lý newline thường thành <br/> thật) lo nốt —
-// không cần bật rehype-raw (mở toang parse HTML thô, rủi ro hơn nhiều).
+//
+// TỪNG thay bằng "\n" NGAY TRÊN CHUỖI THÔ trước khi parse — nhưng làm vậy
+// phá cú pháp bảng: mỗi dòng bảng GFM PHẢI nằm trên đúng 1 dòng vật lý, nên
+// "\n" chèn giữa 1 ô làm remark-gfm dừng parse bảng ngay tại đó, phần còn
+// lại (kể cả các dòng "|...|" sau đó) rơi xuống thành đoạn văn thường, hiện
+// nguyên dấu "|" ra màn hình (bug quan sát được ở bảng so sánh Điều 1/Điều 2).
+//
+// Sửa đúng: giữ nguyên "<br>" trong chuỗi thô cho remark-gfm parse bảng bình
+// thường (dòng vẫn 1 dòng vật lý), rồi xử lý SAU khi đã có mdast tree —
+// remarkHtmlBreaks bên dưới đổi các "<br>" thành node "break" (mdast chuẩn,
+// tự render thành <br/> thật), hoạt động đúng cả trong lẫn ngoài ô bảng vì
+// duyệt trực tiếp trên tree, không đụng tới chuỗi markdown thô nữa.
+//
+// Test thật bằng unified+remark-parse+remark-gfm (script tạm, không commit)
+// cho thấy 1 "<br>" đứng riêng (không dính chữ khác) được remark-gfm parse
+// thành mdast node type "html" (value nguyên văn "<br>"), KHÔNG phải node
+// "text" chứa chuỗi "<br>" — khác giả định ban đầu, nên phải check cả 2 loại
+// node dưới đây, không chỉ "text".
 const HTML_BR_RE = /<br\s*\/?>/gi;
 
-function normalizeMarkdownLineBreaks(content: string): string {
-  return content.replace(HTML_BR_RE, "\n");
+function isHtmlBreakNode(
+  node: unknown,
+): node is { type: "html"; value: string } {
+  return (
+    typeof node === "object" &&
+    node !== null &&
+    (node as { type?: unknown }).type === "html" &&
+    typeof (node as { value?: unknown }).value === "string" &&
+    /^<br\s*\/?>$/i.test((node as { value: string }).value.trim())
+  );
+}
+
+function splitHtmlBreaks(
+  text: string,
+): Array<{ type: "text"; value: string } | { type: "break" }> {
+  const segments = text.split(HTML_BR_RE);
+  if (segments.length === 1) return [{ type: "text", value: text }];
+
+  const parts: Array<{ type: "text"; value: string } | { type: "break" }> =
+    [];
+  segments.forEach((segment, i) => {
+    if (segment) parts.push({ type: "text", value: segment });
+    if (i < segments.length - 1) parts.push({ type: "break" });
+  });
+  return parts;
 }
 
 // Tách marker "[[n]]" model chèn ngay tại chỗ trích dẫn (xem rule #3 trong
@@ -295,6 +333,40 @@ function remarkCitationRefs() {
         ) {
           nextChildren.push(
             ...splitCitationMarkers((child as { value: string }).value),
+          );
+        } else {
+          walk(child);
+          nextChildren.push(child);
+        }
+      }
+      node.children = nextChildren;
+    };
+
+    walk(tree);
+  };
+}
+
+// Remark plugin tương tự remarkCitationRefs ở trên — đổi "<br>" (node "html"
+// đứng riêng, hoặc lẫn trong text — xem isHtmlBreakNode/splitHtmlBreaks)
+// thành node "break" chuẩn của mdast. Chạy trên mdast tree SAU khi remark-gfm
+// đã parse bảng xong nên không ảnh hưởng cú pháp bảng.
+function remarkHtmlBreaks() {
+  return (tree: unknown) => {
+    const walk = (node: unknown): void => {
+      if (!isParentNode(node)) return;
+
+      const nextChildren: unknown[] = [];
+      for (const child of node.children) {
+        if (isHtmlBreakNode(child)) {
+          nextChildren.push({ type: "break" });
+        } else if (
+          child &&
+          typeof child === "object" &&
+          (child as { type?: string }).type === "text" &&
+          typeof (child as { value?: unknown }).value === "string"
+        ) {
+          nextChildren.push(
+            ...splitHtmlBreaks((child as { value: string }).value),
           );
         } else {
           walk(child);
@@ -1925,7 +1997,12 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                         </div>
                       ) : (
                         <ReactMarkdown
-                          remarkPlugins={[remarkGfm, remarkBreaks, remarkCitationRefs]}
+                          remarkPlugins={[
+                            remarkGfm,
+                            remarkBreaks,
+                            remarkCitationRefs,
+                            remarkHtmlBreaks,
+                          ]}
                           components={buildAnswerMarkdownComponents(
                             new Map(
                               (msg.citations ?? []).map(
@@ -1935,7 +2012,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                             setActiveCitation,
                           )}
                         >
-                          {normalizeMarkdownLineBreaks(msg.content)}
+                          {msg.content}
                         </ReactMarkdown>
                       )}
                       {msg.citations && msg.citations.length > 0 && (

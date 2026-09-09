@@ -615,7 +615,28 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   // Ưu tiên routeSessionId (có ngay từ URL, không phải chờ effect đồng bộ)
   // cho session thật; "new" khi chưa từng chọn session nào (activeSessionId
   // vẫn null, trước cả khi tạo phiên nháp đầu tiên).
-  const draftKey = routeSessionId ?? String(activeSessionId ?? "new");
+  //
+  // Trên route "/" (routeSessionId undefined), CỐ TÌNH bỏ qua
+  // activeSessionId nếu nó đang là 1 id THẬT (dương) — effect đồng bộ URL ở
+  // dưới (dòng ~758) LUÔN reset id dương về null khi đang ở "/", nhưng việc
+  // đó chạy TRONG 1 effect (sau khi commit), không phải trước khi component
+  // này render lần đầu/render lại. Có 2 tình huống id dương "rơi rớt" lại
+  // trên "/" trước khi effect đó kịp chạy: (1) NGAY LÚC BẤM chọn 1 session
+  // khác — handleSelectSession() gọi selectSession() cập nhật
+  // activeSessionId TRƯỚC KHI router.replace() hoàn tất, nên instance CŨ
+  // (vẫn đang mounted trên "/") thấy activeSessionId đổi trong khi
+  // routeSessionId vẫn chưa đổi; (2) instance MỚI mount lại "/" sau khi rời
+  // khỏi 1 session thật — lần render đầu tiên đọc activeSessionId cũ (chưa
+  // kịp reset) trước khi effect chạy. Nếu không chặn, draftKey sẽ nhảy sang
+  // đúng id đó rồi nhảy lại "new" ngay sau — đủ để trục trặc: 2 render đó
+  // làm effect resync (dòng ~627) đọc nhầm draft rỗng của session kia rồi
+  // ghi đè mất draft thật đang có ở "new" (đã xảy ra thật, bắt được lúc
+  // test). Vì effect URL->store LUÔN xoá id dương khỏi "/" ngay sau đó, 1 id
+  // dương xuất hiện lúc đang ở "/" không bao giờ là trạng thái hợp lệ để
+  // khoá draft theo — coi như chưa từng có, dùng thẳng "new".
+  const draftKeyActiveSessionId =
+    activeSessionId !== null && activeSessionId > 0 ? null : activeSessionId;
+  const draftKey = routeSessionId ?? String(draftKeyActiveSessionId ?? "new");
 
   const [inputValue, setInputValue] = useState<string>(
     () => useChatStore.getState().drafts[draftKey] ?? "",
@@ -652,15 +673,17 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const [attachments, setAttachments] = useState<ComposerAttachment[]>(
     () => useChatStore.getState().draftAttachments[draftKey] ?? [],
   );
-  const updateAttachments = (
-    updater: (prev: ComposerAttachment[]) => ComposerAttachment[],
-  ) => {
-    setAttachments((prev) => {
-      const next = updater(prev);
-      setDraftAttachments(draftKey, next);
-      return next;
-    });
-  };
+  // Đồng bộ NGƯỢC LẠI (local -> store) mỗi khi `attachments` đổi — tách
+  // riêng thành effect thay vì gọi setDraftAttachments ngay trong callback
+  // updater của setAttachments (từng làm vậy, gây lỗi React thật: "Cannot
+  // update a component while rendering a different component", vì callback
+  // đó chạy ngay trong pha render lúc React xử lý state update, gọi thêm 1
+  // setState khác — dù là store ngoài — từ đó bị coi là "setState giữa lúc
+  // đang render"). Effect luôn chạy SAU khi commit xong, an toàn.
+  useEffect(() => {
+    setDraftAttachments(draftKey, attachments);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [attachments, draftKey]);
   const hasBlockingAttachment = attachments.some(
     (a) => a.status === "uploading" || a.status === "error",
   );
@@ -955,7 +978,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       });
     setInputValue("");
     setDraft(draftKey, "");
-    updateAttachments(() => []);
+    setAttachments(() => []);
     setAttachmentLimitHit(false);
     await sendMessage(textToSend, attachmentsToSend);
     navigateToSession(useChatStore.getState().activeSessionId);
@@ -967,14 +990,14 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         entry.file,
         entry.abortController?.signal,
       );
-      updateAttachments((prev) =>
+      setAttachments((prev) =>
         prev.map((a) =>
           a.localId === entry.localId ? { ...a, status: "ready", result } : a,
         ),
       );
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      updateAttachments((prev) =>
+      setAttachments((prev) =>
         prev.map((a) =>
           a.localId === entry.localId
             ? {
@@ -1008,7 +1031,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         abortController: new AbortController(),
       }));
 
-      updateAttachments((prev) => [...prev, ...newEntries]);
+      setAttachments((prev) => [...prev, ...newEntries]);
       // Upload+resolve NGAY, không đợi Send — xem AiService.resolveAttachment
       // bên BE. Chạy song song giữa các file (không await tuần tự).
       newEntries.forEach((entry) => {
@@ -1020,7 +1043,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   };
 
   const removeAttachment = (localId: string) => {
-    updateAttachments((prev) => {
+    setAttachments((prev) => {
       const target = prev.find((a) => a.localId === localId);
       if (target?.status === "uploading") target.abortController?.abort();
       return prev.filter((a) => a.localId !== localId);
@@ -1037,7 +1060,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       errorMessage: undefined,
       abortController: new AbortController(),
     };
-    updateAttachments((prev) =>
+    setAttachments((prev) =>
       prev.map((a) => (a.localId === localId ? retried : a)),
     );
     void uploadOneAttachment(retried);

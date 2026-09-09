@@ -1,0 +1,175 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Model } from 'mongoose';
+import { Repository } from 'typeorm';
+import { t } from '../../i18n/messages';
+import {
+  ChatMessage,
+  TokenUsage,
+} from '../chat-messages/schemas/chat-message.schema';
+import { ChatSession } from './entities/chat-session.entity';
+
+@Injectable()
+export class ChatSessionService {
+  constructor(
+    @InjectRepository(ChatSession)
+    private readonly sessionRepository: Repository<ChatSession>,
+    @InjectModel(ChatMessage.name)
+    private readonly chatMessageModel: Model<ChatMessage>,
+  ) {}
+
+  async createSession(
+    userId: number,
+    title: string = 'Cuộc trò chuyện mới',
+  ): Promise<ChatSession> {
+    const session = this.sessionRepository.create({
+      title,
+      user: { id: userId },
+    });
+    return this.sessionRepository.save(session);
+  }
+
+  async getUserSessions(userId: number): Promise<ChatSession[]> {
+    return this.sessionRepository.find({
+      where: { user: { id: userId } },
+      order: { updatedAt: 'DESC' },
+    });
+  }
+
+  // Ownership check reused by ChatMessagesService before it touches Mongo.
+  async getSessionForUser(
+    sessionId: number,
+    userId: number,
+  ): Promise<ChatSession> {
+    const session = await this.sessionRepository.findOne({
+      where: { id: sessionId },
+      relations: ['user'],
+    });
+
+    if (!session) throw new NotFoundException(t('chatSession.notFound'));
+    if (session.user.id !== userId)
+      throw new ForbiddenException(t('chatSession.forbidden'));
+
+    return session;
+  }
+
+  async touchSession(sessionId: number): Promise<void> {
+    await this.sessionRepository.update(sessionId, { updatedAt: new Date() });
+  }
+
+  // Cộng dồn token của 1 lượt hỏi-đáp (hoặc 1 lần AI tự đặt tên) vào tổng
+  // của session — gọi nội bộ từ ChatMessagesService, ngay sau khi quyền sở
+  // hữu đã được kiểm tra ở bước đầu request nên không check lại ở đây (giống
+  // touchSession). Dùng raw expression để cộng atomic ngay trong SQL (tránh
+  // race đọc-sửa-ghi nếu 2 request cùng session chạy song song), và giữ
+  // nguyên updatedAt cũ như updateSession() — cập nhật token không phải hoạt
+  // động chat thật nên không được tự bump updatedAt.
+  async addTokenUsage(
+    sessionId: number,
+    usage: Pick<
+      TokenUsage,
+      'promptTokens' | 'answerTokens' | 'thinkingTokens' | 'totalTokens'
+    >,
+  ): Promise<void> {
+    const session = await this.sessionRepository.findOneByOrFail({
+      id: sessionId,
+    });
+
+    await this.sessionRepository
+      .createQueryBuilder()
+      .update(ChatSession)
+      .set({
+        totalPromptTokens: () => `"totalPromptTokens" + :promptTokens`,
+        totalAnswerTokens: () => `"totalAnswerTokens" + :answerTokens`,
+        totalThinkingTokens: () =>
+          `"totalThinkingTokens" + :thinkingTokens`,
+        totalTokens: () => `"totalTokens" + :totalTokens`,
+        updatedAt: session.updatedAt,
+      })
+      .where('id = :id', {
+        id: sessionId,
+        promptTokens: usage.promptTokens,
+        answerTokens: usage.answerTokens,
+        thinkingTokens: usage.thinkingTokens,
+        totalTokens: usage.totalTokens,
+      })
+      .execute();
+  }
+
+  // Ghim/đổi tên (kể cả AI tự đặt tên) là sửa metadata, không phải hoạt động
+  // chat thật, nên không được đổi updatedAt (tránh làm session cũ nhảy lên
+  // đầu danh sách "Gần đây" chỉ vì bị ghim/đổi tên). @UpdateDateColumn tự
+  // bump updatedAt trên MỌI UPDATE (kể cả Repository.update(), không riêng
+  // save()) trừ khi cột đó được gán tường minh trong payload — nên phải tự
+  // đưa lại đúng giá trị cũ vào patch để "ghi đè" hành vi tự động đó.
+  async updateSession(
+    sessionId: number,
+    userId: number,
+    updates: { title?: string; isPinned?: boolean },
+  ): Promise<ChatSession> {
+    const session = await this.getSessionForUser(sessionId, userId);
+
+    const patch: Partial<ChatSession> = { updatedAt: session.updatedAt };
+    if (updates.title !== undefined) patch.title = updates.title;
+    if (updates.isPinned !== undefined) patch.isPinned = updates.isPinned;
+
+    await this.sessionRepository.update(sessionId, patch);
+
+    return this.sessionRepository.findOneByOrFail({ id: sessionId });
+  }
+
+  async deleteSession(sessionId: number, userId: number): Promise<void> {
+    await this.getSessionForUser(sessionId, userId);
+
+    await this.chatMessageModel.deleteMany({ sessionId });
+    await this.sessionRepository.delete(sessionId);
+  }
+
+  // Kéo-thả sắp xếp lại vị trí trong sidebar: tái dùng chính cột updatedAt
+  // (thay vì thêm cột "vị trí thủ công" riêng) bằng cách gán cho session vừa
+  // kéo một mốc thời gian nằm GIỮA 2 session lân cận mới — nhờ vậy nó tự
+  // "rơi đúng chỗ" khi danh sách vẫn sort theo updatedAt DESC như cũ, và vẫn
+  // tự nhảy lên đầu bình thường nếu sau đó người dùng thật sự chat tiếp
+  // trong session này (touchSession ghi đè bằng thời điểm hiện tại).
+  async reorderSession(
+    sessionId: number,
+    userId: number,
+    prevSessionId: number | null,
+    nextSessionId: number | null,
+  ): Promise<ChatSession> {
+    await this.getSessionForUser(sessionId, userId);
+
+    const [prevSession, nextSession] = await Promise.all([
+      prevSessionId ? this.getSessionForUser(prevSessionId, userId) : null,
+      nextSessionId ? this.getSessionForUser(nextSessionId, userId) : null,
+    ]);
+
+    let newUpdatedAt: Date;
+
+    if (prevSession && nextSession) {
+      newUpdatedAt = new Date(
+        (prevSession.updatedAt.getTime() + nextSession.updatedAt.getTime()) /
+          2,
+      );
+    } else if (nextSession) {
+      // Thả lên đầu danh sách — cho nó mới hơn mọi thứ hiện có.
+      newUpdatedAt = new Date();
+    } else if (prevSession) {
+      // Thả xuống cuối danh sách — cho nó cũ hơn session ngay phía trên.
+      newUpdatedAt = new Date(prevSession.updatedAt.getTime() - 1000);
+    } else {
+      newUpdatedAt = new Date();
+    }
+
+    await this.sessionRepository.update(sessionId, {
+      updatedAt: newUpdatedAt,
+    });
+
+    return this.sessionRepository.findOneByOrFail({ id: sessionId });
+  }
+}

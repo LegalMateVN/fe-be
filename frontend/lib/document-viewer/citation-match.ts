@@ -1,0 +1,279 @@
+// Tìm & cuộn tới đúng đoạn văn bản khớp với 1 citation trong nội dung tài
+// liệu đã render ra DOM (DOCX qua docx-preview, TXT render thô). Vì citation
+// (xem types/chat.ts) không có số trang/offset — chỉ có nhãn "Điều X" /
+// "Khoản Y" / "Điểm Z" và đoạn trích `content` — nên khớp bằng cách tìm
+// chính các nhãn/đoạn trích đó ngay trong văn bản đã hiển thị, thay vì dựa
+// vào vị trí vật lý trong file gốc.
+
+export interface CitationHints {
+  article?: string | null;
+  clause?: string | null;
+  point?: string | null;
+  q?: string | null;
+}
+
+interface TextSegment {
+  node: Text;
+  start: number;
+}
+
+export interface FlattenedText {
+  text: string;
+  segments: TextSegment[];
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+// Khoảng trắng/newline trong nhãn tìm kiếm không nhất thiết khớp y hệt với
+// khoảng trắng thật trong DOM đã render (docx-preview có thể chèn thêm
+// khoảng trắng/thẻ giữa các từ) — thay mọi khoảng trắng trong nhãn bằng
+// \s+ để linh hoạt hơn khi so khớp.
+function toFlexiblePattern(value: string): string {
+  return escapeRegExp(value.trim()).replace(/\s+/g, "\\s+");
+}
+
+// Duyệt toàn bộ text node trong `root`, ghép thành 1 chuỗi liền mạch kèm map
+// vị trí ký tự -> (text node, offset trong node) để có thể tách/bọc <mark>
+// đúng vị trí sau khi tìm thấy match trên chuỗi đã ghép.
+export function flattenTextNodes(root: HTMLElement): FlattenedText {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      const parentTag = node.parentElement?.tagName;
+      if (parentTag === "SCRIPT" || parentTag === "STYLE") {
+        return NodeFilter.FILTER_REJECT;
+      }
+      return NodeFilter.FILTER_ACCEPT;
+    },
+  });
+
+  let text = "";
+  const segments: TextSegment[] = [];
+  let node = walker.nextNode();
+  while (node) {
+    const textNode = node as Text;
+    if (textNode.data) {
+      segments.push({ node: textNode, start: text.length });
+      text += textNode.data;
+    }
+    node = walker.nextNode();
+  }
+
+  return { text, segments };
+}
+
+function locate(
+  segments: TextSegment[],
+  offset: number,
+): { node: Text; localOffset: number } | null {
+  for (let i = segments.length - 1; i >= 0; i -= 1) {
+    if (segments[i].start <= offset) {
+      return { node: segments[i].node, localOffset: offset - segments[i].start };
+    }
+  }
+  return null;
+}
+
+// "Điều 1" không được coi là khớp bên trong "Điều 12"/"Điều 10" — chặn bằng
+// cách đòi hỏi ký tự theo ngay sau không phải là 1 chữ số nữa (khớp cách làm
+// bên AI service, xem ask_service.py _is_citation_referenced).
+function isBoundaryOk(text: string, matchEnd: number): boolean {
+  const nextChar = text[matchEnd];
+  return !nextChar || !/\d/.test(nextChar);
+}
+
+// citation.clause/point (xem types/chat.ts) luôn có dạng nhãn hiển thị
+// "Khoản N" / "Điểm x" (xem LegalChunker._split_article_into_child_chunks
+// và _split_clause_into_point_chunks bên AI service) — NHƯNG văn bản luật
+// GỐC không viết chữ "Khoản"/"Điểm" trước số, chỉ có "N." / "N)" (khoản) hay
+// "x." / "x)" (điểm, chữ cái viết thường) — xem LegalStructureDetector.
+// _detect_clause/_detect_point. Tìm nguyên văn "Khoản 1" trong nội dung
+// hiển thị sẽ không bao giờ ra, phải bóc lại đúng số/chữ cái thô trước.
+function rawClauseNumber(clauseLabel?: string | null): string | null {
+  if (!clauseLabel) return null;
+  return clauseLabel.replace(/^Khoản\s+/i, "").trim() || null;
+}
+
+function rawPointLetter(pointLabel?: string | null): string | null {
+  if (!pointLabel) return null;
+  return pointLabel.replace(/^Điểm\s+/i, "").trim() || null;
+}
+
+// Khớp đúng cách LegalStructureDetector._detect_clause nhận diện 1 dòng là
+// "đầu khoản": số (có thể bọc ngoặc) rồi "." hoặc ")" rồi khoảng trắng.
+// Không đòi hỏi bắt đầu dòng (nội dung render ra DOM, nhất là từ DOCX, mất
+// hết ranh giới dòng đáng tin cậy khi ghép text node) — chỉ chặn bị số phía
+// trước (khỏi khớp nhầm "1." bên trong "10.") và số tiền dạng "1.000.000"
+// (không có khoảng trắng ngay sau dấu chấm).
+function findClauseHeading(
+  text: string,
+  clauseNumber: string,
+  from: number,
+  to: number,
+): { start: number; end: number } | null {
+  const pattern = new RegExp(
+    `(?<!\\d)\\(?${escapeRegExp(clauseNumber)}\\)?[.)]\\s`,
+    "g",
+  );
+  pattern.lastIndex = Math.max(from, 0);
+  const match = pattern.exec(text);
+  if (!match || match.index >= to) return null;
+  return { start: match.index, end: match.index + match[0].length - 1 };
+}
+
+// Tương tự, khớp LegalStructureDetector._detect_point: 1 chữ cái rồi "."
+// hoặc ")" rồi khoảng trắng (không bọc ngoặc quanh chữ cái).
+function findPointHeading(
+  text: string,
+  pointLetter: string,
+  from: number,
+  to: number,
+): { start: number; end: number } | null {
+  const pattern = new RegExp(
+    `(?<![a-zA-ZđĐ])${escapeRegExp(pointLetter)}[.)]\\s`,
+    "gi",
+  );
+  pattern.lastIndex = Math.max(from, 0);
+  const match = pattern.exec(text);
+  if (!match || match.index >= to) return null;
+  return { start: match.index, end: match.index + match[0].length - 1 };
+}
+
+// Vị trí bắt đầu của khoản KẾ TIẾP bất kỳ (không quan tâm số mấy) sau `from`
+// — dùng làm biên trên khi dò điểm bên trong 1 khoản cụ thể, tránh dò lố
+// sang nội dung của khoản sau nếu khoản hiện tại không có đủ điểm cần tìm.
+function findNextClauseBoundary(text: string, from: number): number {
+  const pattern = /(?<!\d)\d+[.)]\s/g;
+  pattern.lastIndex = Math.max(from, 0);
+  const match = pattern.exec(text);
+  return match ? match.index : text.length;
+}
+
+// Không tự dò "điều kế tiếp" để giới hạn phạm vi tìm khoản — dễ nhầm khi
+// điều luật có câu dẫn chiếu điều khác ngay trong nội dung (ví dụ "...theo
+// Điều 12 của Luật này..."), vốn cũng khớp pattern "Điều \d+" như 1 điều
+// thật. Dùng thẳng 1 khoảng ký tự đủ rộng — điều luật thực tế hiếm khi dài
+// hơn ngưỡng này.
+const CLAUSE_SEARCH_WINDOW_CHARS = 8000;
+const POINT_SEARCH_WINDOW_CHARS = 3000;
+
+export function findCitationMatch(
+  flattened: FlattenedText,
+  hints: CitationHints,
+): { start: number; end: number } | null {
+  const { text } = flattened;
+
+  if (hints.article) {
+    const pattern = new RegExp(toFlexiblePattern(hints.article), "gi");
+    const matches: { index: number; length: number }[] = [];
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(text))) {
+      const length = match[0].length;
+      if (isBoundaryOk(text, match.index + length)) {
+        matches.push({ index: match.index, length });
+      }
+      if (pattern.lastIndex === match.index) pattern.lastIndex += 1;
+    }
+
+    if (matches.length > 0) {
+      const chosen = matches[0];
+      let target = { start: chosen.index, end: chosen.index + chosen.length };
+
+      // Citation trỏ tới 1 khoản/điểm cụ thể bên trong điều này — thu hẹp vị
+      // trí cuộn/tô sáng xuống đúng khoản đó (và điểm, nếu có) thay vì luôn
+      // dừng ở đầu điều như trước.
+      const clauseNumber = rawClauseNumber(hints.clause);
+      if (clauseNumber) {
+        const clauseMatch = findClauseHeading(
+          text,
+          clauseNumber,
+          target.end,
+          Math.min(target.end + CLAUSE_SEARCH_WINDOW_CHARS, text.length),
+        );
+
+        if (clauseMatch) {
+          target = clauseMatch;
+
+          const pointLetter = rawPointLetter(hints.point);
+          if (pointLetter) {
+            const nextClauseBoundary = findNextClauseBoundary(text, target.end);
+            const pointMatch = findPointHeading(
+              text,
+              pointLetter,
+              target.end,
+              Math.min(
+                nextClauseBoundary,
+                target.end + POINT_SEARCH_WINDOW_CHARS,
+                text.length,
+              ),
+            );
+            if (pointMatch) target = pointMatch;
+          }
+        }
+      }
+
+      return target;
+    }
+  }
+
+  if (hints.q) {
+    const snippet = hints.q.trim().slice(0, 80);
+    if (snippet) {
+      const pattern = new RegExp(toFlexiblePattern(snippet), "i");
+      const match = pattern.exec(text);
+      if (match) {
+        return { start: match.index, end: match.index + match[0].length };
+      }
+    }
+  }
+
+  return null;
+}
+
+// Tách text node tại đúng ranh giới match rồi bọc phần đó trong <mark> — chỉ
+// cần xử lý trong phạm vi 1 text node (nhãn "Điều X"/"Khoản Y" luôn nằm gọn
+// trong 1 đoạn văn bản liên tục), tránh phải dùng Range đa-node phức tạp.
+export function highlightAndScroll(
+  flattened: FlattenedText,
+  range: { start: number; end: number },
+  options?: { scroll?: boolean },
+): boolean {
+  const located = locate(flattened.segments, range.start);
+  if (!located) return false;
+
+  const parent = located.node.parentNode;
+  if (!parent) return false;
+
+  let target: Text = located.node;
+  if (located.localOffset > 0) {
+    target = target.splitText(located.localOffset);
+  }
+  const matchLength = Math.min(
+    range.end - range.start,
+    target.data.length,
+  );
+  if (matchLength < target.data.length) {
+    target.splitText(matchLength);
+  }
+
+  const mark = document.createElement("mark");
+  mark.style.backgroundColor = "rgba(250, 204, 21, 0.45)";
+  mark.style.borderRadius = "2px";
+  mark.style.padding = "0 1px";
+  parent.replaceChild(mark, target);
+  mark.appendChild(target);
+
+  // options.scroll === false: chỉ tô sáng lại, KHÔNG tự cuộn — dùng khi vẽ
+  // lại nội dung do người dùng chủ động zoom (xem PdfCitationViewer), tránh
+  // giật ngược người dùng về đúng đoạn trích mỗi lần họ bấm +/-, dù trước đó
+  // họ đã cuộn đi chỗ khác để đọc.
+  if (options?.scroll !== false) {
+    mark.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  return true;
+}
+
+export function hasCitationHints(hints: CitationHints): boolean {
+  return Boolean(hints.article || hints.q);
+}

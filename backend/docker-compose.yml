@@ -1,3 +1,8 @@
+# Compose defaults the project name to this file's folder ("backend"), which
+# is why Docker Desktop grouped frontend/db/mongo/minio under "backend" too —
+# pinning it here groups the whole fe-be stack under a sane name instead.
+name: legalai-fe-be
+
 services:
   db:
     # pgvector/pgvector:pg15 is postgres:15 + the pgvector extension binaries
@@ -19,6 +24,8 @@ services:
       - "5433:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    networks:
+      - legalai_net
 
   mongo:
     image: mongo:latest
@@ -28,6 +35,8 @@ services:
       - "27018:27017"
     volumes:
       - mongo_data:/data/db
+    networks:
+      - legalai_net
 
   minio:
     image: minio/minio:latest
@@ -44,8 +53,69 @@ services:
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"
+    networks:
+      - legalai_net
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: legalai_backend
+    restart: always
+    env_file:
+      - .env
+    environment:
+      # Override the .env dev defaults (host-mapped ports / "localhost") so
+      # the container reaches its sibling services by their in-network name
+      # instead — the host-mapped ports below are only for your browser/host.
+      DB_HOST: db
+      DB_PORT: "5432"
+      MONGODB_URI: mongodb://mongo:27017/legalai
+      MINIO_ENDPOINT: minio
+      # AI service lives in the sibling ../ai repo, reachable on the shared
+      # legalai_net network by the container name it publishes itself under.
+      AI_SERVICE_URL: http://legalai_ai_service:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - db
+      - mongo
+      - minio
+    networks:
+      - legalai_net
+
+  frontend:
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+    container_name: legalai_frontend
+    restart: always
+    environment:
+      # Baked into the browser bundle, so it must stay a host-reachable URL
+      # (the backend's published port), not an in-network container name.
+      NEXT_PUBLIC_API_URL: http://localhost:3000
+    ports:
+      - "3001:3001"
+    depends_on:
+      - backend
+    networks:
+      - legalai_net
+
+networks:
+  # external: true — see ../../ai/docker-compose.yml for why: this network
+  # is shared across both repos' compose files and must be created once
+  # with `docker network create legalai_net` before starting either stack.
+  legalai_net:
+    external: true
 
 volumes:
+  # Pinned to their existing Docker volume names (created back when the
+  # project name defaulted to "backend") so renaming the project above
+  # doesn't make Compose look for differently-prefixed — and therefore
+  # empty — volumes and orphan your existing data.
   postgres_data:
+    name: backend_postgres_data
   mongo_data:
+    name: backend_mongo_data
   minio_data:
+    name: backend_minio_data

@@ -76,18 +76,25 @@ import { translate } from "@/lib/i18n/translations";
 import { stripDiacritics } from "@/lib/utils";
 import * as chatService from "@/services/chat.service";
 import { useAuthStore } from "@/store/auth-store";
-import { useChatStore } from "@/store/chat-store";
+import { NEW_SESSION_KEY, useChatStore } from "@/store/chat-store";
 import { useThinkingLevelStore } from "@/store/thinking-level-store";
 import type {
   AttachmentPayload,
   ChatHistoryItem,
   Citation,
   ComposerAttachment,
+  Message,
   ThinkingLevelOption,
 } from "@/types/chat";
 import { usePathname, useRouter } from "next/navigation";
 
 const SEARCH_DEBOUNCE_MS = 500;
+
+// Tham chiếu CỐ ĐỊNH cho trường hợp session chưa có message nào — nếu dùng
+// `?? []` ngay trong selector, mỗi lần store re-render sẽ tạo 1 mảng rỗng
+// MỚI, useSyncExternalStore/React coi là "state đổi" vô hạn -> "Maximum
+// update depth exceeded" (React error #185).
+const EMPTY_MESSAGES: Message[] = [];
 
 // Khớp MAX_ATTACHMENTS_PER_MESSAGE bên BE
 // (backend/src/modules/chat-messages/dto/create-message.dto.ts) — chặn sớm
@@ -410,6 +417,9 @@ interface ChatListItemProps {
   isActive: boolean;
   isPinned: boolean;
   isDragging: boolean;
+  // Session đang có 1 lượt trả lời chạy ngầm (có thể KHÔNG phải session
+  // đang xem) — hiện dot nhấp nháy để biết AI vẫn đang xử lý ở đó.
+  isGenerating: boolean;
   showDropIndicatorAbove: boolean;
   onSelect: () => void;
   onTogglePin: (e: React.MouseEvent) => void;
@@ -426,6 +436,7 @@ function ChatListItem({
   isActive,
   isPinned,
   isDragging,
+  isGenerating,
   showDropIndicatorAbove,
   onSelect,
   onTogglePin,
@@ -519,6 +530,9 @@ function ChatListItem({
             className={`w-4 h-4 flex-shrink-0 ${isActive ? "text-primary" : "text-muted-foreground group-hover:text-foreground"}`}
           />
           <span className="truncate text-sm">{chat.title}</span>
+          {isGenerating && !isActive && (
+            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse flex-shrink-0" />
+          )}
         </div>
         <div className="hidden group-hover:flex items-center gap-0.5 flex-shrink-0">
           <div
@@ -560,8 +574,24 @@ interface ChatInterfaceProps {
 }
 
 export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
-  const messages = useChatStore((state) => state.messages);
-  const isLoading = useChatStore((state) => state.isLoading);
+  const messages = useChatStore(
+    (state) =>
+      state.messagesBySession[state.activeSessionId ?? NEW_SESSION_KEY] ??
+      EMPTY_MESSAGES,
+  );
+  // "Đang sinh câu trả lời" CHO ĐÚNG SESSION ĐANG XEM — không dùng
+  // state.isLoading (giờ chỉ còn nghĩa "đang fetch lịch sử" bên trong
+  // selectSession), vì đó là field global từng bị đè khi chuyển session
+  // giữa lúc AI đang trả lời (xem ghi chú ở chat-store.ts).
+  const isGenerating = useChatStore(
+    (state) =>
+      !!state.generatingSessionIds[state.activeSessionId ?? NEW_SESSION_KEY],
+  );
+  // Cho dot nhấp nháy ở sidebar — session nào đang chạy ngầm (không phải
+  // session đang xem).
+  const generatingSessionIds = useChatStore(
+    (state) => state.generatingSessionIds,
+  );
   const error = useChatStore((state) => state.error);
   const chatHistory = useChatStore((state) => state.chatHistory);
   const activeSessionId = useChatStore((state) => state.activeSessionId);
@@ -576,6 +606,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     (state) => state.isLoadingMoreMessages,
   );
   const loadOlderMessages = useChatStore((state) => state.loadOlderMessages);
+  const sessionsCursor = useChatStore((state) => state.sessionsCursor);
+  const isLoadingMoreSessions = useChatStore(
+    (state) => state.isLoadingMoreSessions,
+  );
+  const loadOlderSessions = useChatStore((state) => state.loadOlderSessions);
   const fetchSessions = useChatStore((state) => state.fetchSessions);
   const selectSession = useChatStore((state) => state.selectSession);
   const createNewSession = useChatStore((state) => state.createNewSession);
@@ -741,6 +776,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const userMenuRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLElement>(null);
+  const sessionListRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   // true trong lúc đang chèn tin nhắn cũ vào đầu danh sách (lazy load) — chặn
   // effect auto-scroll-xuống-cuối bên dưới nhảy lộn xộn vì `messages` đổi.
@@ -892,10 +928,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   }, [messages]);
 
   useEffect(() => {
-    if (!isLoading) {
+    if (!isGenerating) {
       textareaRef.current?.focus();
     }
-  }, [isLoading]);
+  }, [isGenerating]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -951,13 +987,30 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     });
   };
 
+  // Sidebar chỉ NỐI THÊM vào cuối (không chèn đầu như message), nên không
+  // cần bù scrollTop — cuộn gần đáy là tải tiếp trang session không ghim
+  // cũ hơn.
+  const handleSessionListScroll = () => {
+    const container = sessionListRef.current;
+    if (!container) return;
+
+    const { scrollTop, scrollHeight, clientHeight } = container;
+    if (
+      scrollHeight - scrollTop - clientHeight < 150 &&
+      sessionsCursor &&
+      !isLoadingMoreSessions
+    ) {
+      void loadOlderSessions();
+    }
+  };
+
   const onSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
     // Chặn gửi nếu còn file đang upload/resolve (chưa có objectKey) hoặc
     // upload lỗi (phải đợi xong hoặc xoá trước) — KHÁC lỗi đọc nội dung
     // (result.error), file đó vẫn "ready", vẫn gửi được bình thường
     // (fail-soft, AI service tự xử lý phần không đọc được).
-    if (!inputValue.trim() || isLoading || hasBlockingAttachment) return;
+    if (!inputValue.trim() || isGenerating || hasBlockingAttachment) return;
 
     const textToSend = inputValue;
     // CHỈ gửi đúng field backend AttachmentDto khai báo (xem
@@ -1130,7 +1183,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   // hiện spinner trước khi có token đầu tiên, tránh spinner nằm thừa dưới
   // chữ đang chảy vào.
   const isWaitingForFirstToken =
-    isLoading &&
+    isGenerating &&
     lastMessage?.role === "assistant" &&
     lastMessage.content === "";
   const avatarChar = userName.charAt(0).toUpperCase();
@@ -1347,7 +1400,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           placeholder={t("chat.composerPlaceholder")}
           className="min-h-0 w-full max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-3 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100"
           rows={1}
-          disabled={isLoading}
+          disabled={isGenerating}
         />
 
         <div className="flex items-center gap-1 pb-1 sm:pb-1 pr-1">
@@ -1359,10 +1412,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           >
             <Mic className="w-5 h-5" />
           </Button>
-          {isLoading ? (
+          {isGenerating ? (
             <Button
               type="button"
-              onClick={stopGenerating}
+              onClick={() => stopGenerating(activeSessionId ?? NEW_SESSION_KEY)}
               size="icon"
               className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
             >
@@ -1443,7 +1496,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto px-3 space-y-4 custom-scrollbar pb-2">
+          <div
+            ref={sessionListRef}
+            onScroll={handleSessionListScroll}
+            className="flex-1 overflow-y-auto px-3 space-y-4 custom-scrollbar pb-2"
+          >
             {pinnedChats.length > 0 && (
               <div className="space-y-1">
                 <p className="text-xs font-semibold text-muted-foreground px-3 py-1 uppercase tracking-wider flex items-center gap-1.5">
@@ -1456,6 +1513,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     chat={chat}
                     isActive={activeSessionId === chat.id}
                     isPinned
+                    isGenerating={!!generatingSessionIds[chat.id]}
                     isDragging={draggedChatId === chat.id}
                     showDropIndicatorAbove={
                       dropIndicatorKey === `pinned-${chat.id}`
@@ -1507,6 +1565,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     chat={chat}
                     isActive={activeSessionId === chat.id}
                     isPinned={false}
+                    isGenerating={!!generatingSessionIds[chat.id]}
                     isDragging={draggedChatId === chat.id}
                     showDropIndicatorAbove={
                       dropIndicatorKey === `recent-${chat.id}`
@@ -1788,7 +1847,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                               variant="ghost"
                               size="icon"
                               title={t("chat.retry")}
-                              disabled={isLoading}
+                              disabled={isGenerating}
                               className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent"
                               onClick={() => {
                                 const question = messages[idx - 1]?.content;

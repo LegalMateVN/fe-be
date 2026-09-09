@@ -6,6 +6,7 @@ import type {
   ChatSessionDto,
   Citation,
   GetMessagesPage,
+  GetSessionsPage,
   UploadedAttachment,
 } from "@/types/chat";
 
@@ -29,9 +30,14 @@ export async function uploadAttachment(
   return response.data.data;
 }
 
-export async function getSessions(): Promise<ChatSessionDto[]> {
-  const response =
-    await apiClient.get<ApiEnvelope<ChatSessionDto[]>>("/chats/sessions");
+// Lazy loading: không có cursor -> session ghim (đủ) + trang mới nhất của
+// session không ghim. Truyền cursor (nextCursor của lần gọi trước) để lấy
+// tiếp trang session không ghim cũ hơn.
+export async function getSessions(cursor?: string): Promise<GetSessionsPage> {
+  const response = await apiClient.get<ApiEnvelope<GetSessionsPage>>(
+    "/chats/sessions",
+    { params: cursor ? { cursor } : undefined },
+  );
   return response.data.data;
 }
 

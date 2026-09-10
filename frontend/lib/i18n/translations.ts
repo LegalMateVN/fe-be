@@ -39,7 +39,6 @@ export const vi = {
   "chat.pinnedSection": "Đã ghim",
   "chat.recentSection": "Gần đây",
   "chat.noSearchResults": "Không tìm thấy cuộc trò chuyện nào.",
-  "chat.adminPanel": "Quản trị hệ thống",
   "chat.closeSidebar": "Đóng sidebar",
   "chat.openSidebar": "Mở sidebar",
   "chat.greeting": "Xin chào",
@@ -81,7 +80,6 @@ export const vi = {
   "adminLayout.navUsers": "Người dùng",
   "adminLayout.navDocuments": "Tài liệu",
   "adminLayout.navThinkingLevels": "Mức độ suy nghĩ",
-  "adminLayout.backToChat": "Quay lại Chat",
 
   // admin dashboard page
   "adminDashboard.title": "Tổng quan hệ thống",
@@ -417,7 +415,6 @@ export const en: Record<keyof typeof vi, string> = {
   "chat.pinnedSection": "Pinned",
   "chat.recentSection": "Recent",
   "chat.noSearchResults": "No conversations found.",
-  "chat.adminPanel": "System administration",
   "chat.closeSidebar": "Close sidebar",
   "chat.openSidebar": "Open sidebar",
   "chat.greeting": "Hello",
@@ -459,7 +456,6 @@ export const en: Record<keyof typeof vi, string> = {
   "adminLayout.navUsers": "Users",
   "adminLayout.navDocuments": "Documents",
   "adminLayout.navThinkingLevels": "Thinking levels",
-  "adminLayout.backToChat": "Back to Chat",
 
   // admin dashboard page
   "adminDashboard.title": "System overview",

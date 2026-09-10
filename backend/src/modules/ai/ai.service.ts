@@ -3,6 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { Readable } from 'stream';
+import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 
 export interface IngestDocumentPayload {
   documentId: number;
@@ -159,10 +160,11 @@ export class AiService {
   async ask(
     question: string,
     history: AskChatTurn[],
-    thinkingBudget: number,
+    targetWords: number,
     maxOutputTokens: number,
-    promptGuidance?: string | null,
+    styleKey?: string | null,
     attachments?: AskAttachment[],
+    geminiProvider?: GeminiProvider,
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -170,10 +172,11 @@ export class AiService {
       this.httpService.post<AskResult>(`${baseUrl}/ask`, {
         question,
         history,
-        thinking_budget: thinkingBudget,
+        target_words: targetWords,
         max_output_tokens: maxOutputTokens,
-        prompt_guidance: promptGuidance,
+        style_key: styleKey,
         attachments,
+        gemini_provider: geminiProvider,
       }),
     );
 
@@ -204,6 +207,7 @@ export class AiService {
     question: string,
     answer: string,
     language = 'Vietnamese',
+    geminiProvider?: GeminiProvider,
   ): Promise<GenerateTitleResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -212,6 +216,7 @@ export class AiService {
         question,
         answer,
         language,
+        gemini_provider: geminiProvider,
       }),
     );
 
@@ -221,10 +226,11 @@ export class AiService {
   async askStream(
     question: string,
     history: AskChatTurn[],
-    thinkingBudget: number,
+    targetWords: number,
     maxOutputTokens: number,
-    promptGuidance?: string | null,
+    styleKey?: string | null,
     attachments?: AskAttachment[],
+    geminiProvider?: GeminiProvider,
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -234,10 +240,11 @@ export class AiService {
         {
           question,
           history,
-          thinking_budget: thinkingBudget,
+          target_words: targetWords,
           max_output_tokens: maxOutputTokens,
-          prompt_guidance: promptGuidance,
+          style_key: styleKey,
           attachments,
+          gemini_provider: geminiProvider,
         },
         { responseType: 'stream' },
       ),
@@ -250,13 +257,14 @@ export class AiService {
     question: string,
     answer: string,
     language = 'Vietnamese',
+    geminiProvider?: GeminiProvider,
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
       this.httpService.post(
         `${baseUrl}/titles/stream`,
-        { question, answer, language },
+        { question, answer, language, gemini_provider: geminiProvider },
         { responseType: 'stream' },
       ),
     );

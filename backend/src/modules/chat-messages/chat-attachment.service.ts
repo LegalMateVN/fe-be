@@ -1,8 +1,18 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+} from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
+import { t } from '../../i18n/messages';
 import { AiService } from '../ai/ai.service';
-import { MinioService } from '../minio/minio.service';
+import {
+  CHAT_ATTACHMENT_COMMITTED_PREFIX,
+  CHAT_ATTACHMENT_STAGING_PREFIX,
+  MinioService,
+} from '../minio/minio.service';
+import { AttachmentDto } from './dto/create-message.dto';
 
 // File văn bản (tái dùng đúng 3 loại DocumentModule đã hỗ trợ ingestion —
 // xem document.service.ts) + ảnh phổ biến (Gemini đọc trực tiếp, không OCR —
@@ -73,7 +83,7 @@ export class ChatAttachmentService {
     }
 
     const extension = extname(file.originalname).toLowerCase();
-    const objectKey = `chat-attachments/staging/${userId}/${randomUUID()}${extension}`;
+    const objectKey = `${CHAT_ATTACHMENT_STAGING_PREFIX}${userId}/${randomUUID()}${extension}`;
 
     await this.minioService.uploadBuffer({
       objectKey,
@@ -111,5 +121,106 @@ export class ChatAttachmentService {
       isImage,
       error,
     };
+  }
+
+  // Dùng để hiện lại ảnh/file đính kèm trong bong bóng chat SAU KHI reload
+  // (lúc gửi FE tự hiện bằng blob URL cục bộ — xem chat-interface.tsx —
+  // nhưng blob đó không sống sót qua reload, chỉ còn objectKey trong lịch sử
+  // load từ BE). objectKey luôn có dạng "<prefix>/{userId}/..." (staging nếu
+  // tin nhắn chưa gửi xong lúc FE gọi, committed nếu đã gửi — xem
+  // commitAttachments) — check tiền tố + userId là đủ để xác định quyền sở
+  // hữu, không cần tra DB: mỗi user chỉ có thể xem lại chính file mình đã
+  // upload, không đoán được objectKey của người khác (UUID ngẫu nhiên).
+  async getViewUrl(userId: number, objectKey: string): Promise<string> {
+    if (!objectKey) {
+      throw new BadRequestException('objectKey is required');
+    }
+
+    // File có thể còn ở staging (chưa gửi/đang gửi) hoặc đã commit (gửi
+    // thành công, xem commitAttachments) — chấp nhận cả 2 vị trí, miễn đúng
+    // userId trong path.
+    const ownedPrefixes = [
+      `${CHAT_ATTACHMENT_STAGING_PREFIX}${userId}/`,
+      `${CHAT_ATTACHMENT_COMMITTED_PREFIX}${userId}/`,
+    ];
+    if (!ownedPrefixes.some((prefix) => objectKey.startsWith(prefix))) {
+      throw new ForbiddenException('Not allowed to view this attachment');
+    }
+
+    return this.minioService.getPresignedGetUrl(objectKey, 60 * 5);
+  }
+
+  // "Chốt" các attachment của 1 tin nhắn NGAY LÚC gửi thành công — move từng
+  // file ra khỏi CHAT_ATTACHMENT_STAGING_PREFIX (nơi lifecycle rule sẽ tự xoá
+  // theo tuổi, xem MinioService.onModuleInit) sang
+  // CHAT_ATTACHMENT_COMMITTED_PREFIX (vĩnh viễn, không bị lifecycle đụng tới).
+  // PHẢI gọi hàm này TRƯỚC khi lưu ChatMessage và TRƯỚC khi gọi AI service
+  // cho lượt này — cả 2 nơi đó đều cần objectKey ĐÍCH (đã move), không phải
+  // objectKey staging gốc (nếu không, AI service sẽ tải file ở vị trí cũ và
+  // 1 khi lifecycle dọn staging, ảnh trong lịch sử tin nhắn cũ sẽ vỡ dù đã
+  // gửi thành công).
+  //
+  // objectKey không thuộc đúng prefix staging của CHÍNH user này bị từ chối
+  // luôn (ForbiddenException) — chặn việc 1 user cố gắn objectKey của người
+  // khác (hoặc tài liệu admin ở prefix "documents/") vào tin nhắn của mình.
+  //
+  // Nguồn không còn tồn tại (bị lifecycle dọn vì để quá lâu không gửi) khiến
+  // MinioService.moveObject ném lỗi code "NoSuchKey" — bắt lại đây, báo
+  // BadRequestException với message dịch sẵn (t('chat.attachmentExpired'))
+  // để FE hiện đúng "File ... đã hết hạn, vui lòng gửi lại" thay vì lỗi hệ
+  // thống chung chung.
+  async commitAttachments(
+    userId: number,
+    attachments: AttachmentDto[],
+  ): Promise<AttachmentDto[]> {
+    const ownPrefix = `${CHAT_ATTACHMENT_STAGING_PREFIX}${userId}/`;
+
+    // Kiểm tra quyền sở hữu + sự tồn tại của TẤT CẢ file TRƯỚC KHI move bất kỳ
+    // file nào — 1 tin nhắn có thể đính kèm nhiều file (tối đa
+    // MAX_ATTACHMENTS_PER_MESSAGE), nếu move tuần tự rồi mới phát hiện file
+    // thứ 2-3 hết hạn, các file move trước đó sẽ mồ côi ở
+    // CHAT_ATTACHMENT_COMMITTED_PREFIX: không message nào tham chiếu (vì
+    // toàn bộ request fail, message chưa kịp lưu), mà cũng không còn bị
+    // lifecycle rule dọn (đã ra khỏi phạm vi staging). Validate hết trước rồi
+    // mới move không triệt để 100% (vẫn còn khoảng hở nhỏ giữa lúc check và
+    // lúc move thật nếu 2 request tình cờ đụng nhau), nhưng thu hẹp đáng kể
+    // khả năng dính race này so với move tuần tự từng file.
+    for (const attachment of attachments) {
+      if (!attachment.objectKey.startsWith(ownPrefix)) {
+        throw new ForbiddenException('Not allowed to attach this file');
+      }
+
+      const exists = await this.minioService.objectExists(attachment.objectKey);
+      if (!exists) {
+        throw new BadRequestException(
+          t('chat.attachmentExpired', { fileName: attachment.fileName }),
+        );
+      }
+    }
+
+    const committed: AttachmentDto[] = [];
+    for (const attachment of attachments) {
+      const destObjectKey =
+        CHAT_ATTACHMENT_COMMITTED_PREFIX +
+        attachment.objectKey.slice(CHAT_ATTACHMENT_STAGING_PREFIX.length);
+
+      try {
+        await this.minioService.moveObject(
+          attachment.objectKey,
+          destObjectKey,
+        );
+      } catch (error: any) {
+        if (error?.code === 'NoSuchKey') {
+          throw new BadRequestException(
+            t('chat.attachmentExpired', { fileName: attachment.fileName }),
+          );
+        }
+        throw error;
+      }
+
+      committed.push({ ...attachment, objectKey: destObjectKey });
+    }
+
+    return committed;
   }
 }

@@ -12,6 +12,7 @@ import { getEmailError, getRequiredError } from "@/lib/validation";
 import { login as loginRequest } from "@/services/auth.service";
 import { useAuthStore } from "@/store/auth-store";
 import { HeaderMenu } from "@/components/header-menu";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 
 export default function AdminLoginPage() {
@@ -21,6 +22,7 @@ export default function AdminLoginPage() {
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const { t } = useTranslation();
+  useDocumentTitle(`${t("adminLogin.title")} · Legal AI Admin`);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

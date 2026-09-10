@@ -229,9 +229,9 @@ export class ChatMessagesService {
       const upstream = await this.aiService.askStream(
         question,
         history,
-        thinkingLevel.thinkingBudget,
+        thinkingLevel.targetWords,
         thinkingLevel.maxOutputTokens,
-        thinkingLevel.promptGuidance,
+        thinkingLevel.styleKey,
         attachments,
       );
 
@@ -458,9 +458,9 @@ export class ChatMessagesService {
       const aiResult = await this.aiService.ask(
         question,
         history,
-        thinkingLevel.thinkingBudget,
+        thinkingLevel.targetWords,
         thinkingLevel.maxOutputTokens,
-        thinkingLevel.promptGuidance,
+        thinkingLevel.styleKey,
         attachments,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);

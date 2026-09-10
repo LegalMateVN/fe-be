@@ -175,6 +175,16 @@ export class ChatMessagesService {
 
     await this.chatSessionService.touchSession(sessionId);
 
+    // Báo FE objectKey THẬT (đã move sang CHAT_ATTACHMENT_COMMITTED_PREFIX ở
+    // commitAttachments trên) của các file vừa gửi — bong bóng user message
+    // FE vừa thêm optimistic vào state vẫn còn objectKey staging gốc lúc
+    // đính kèm (xem chat-store.ts::sendMessage), nên nếu không báo lại, mọi
+    // lần xem/tải file đó trong phiên hiện tại (không reload) sẽ gọi nhầm
+    // objectKey đã bị move đi, ra lỗi NoSuchKey.
+    if (attachments?.length) {
+      res.write(formatSseEvent({ type: 'attachments', attachments }));
+    }
+
     if (createMessageDto.role !== MessageRole.USER) {
       res.write(formatSseEvent({ type: 'end' }));
       return;

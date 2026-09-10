@@ -1,5 +1,5 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
-import type { ThinkingLevelOption } from "@/types/chat";
+import type { ResponseStyle, ThinkingLevelOption } from "@/types/chat";
 
 // Public — dùng cho bộ chọn ở composer, chỉ trả mức đang bật.
 export async function getActiveThinkingLevels(): Promise<
@@ -26,13 +26,17 @@ export async function getAllThinkingLevels(): Promise<ThinkingLevelOption[]> {
 export interface UpdateThinkingLevelInput {
   labelVi?: string;
   labelEn?: string;
-  // KHÔNG còn thinkingBudget — backend tự tính = nửa maxOutputTokens (xem
-  // ThinkingLevelService.update bên BE), admin không rành khái niệm token
-  // "suy nghĩ" nên bỏ hẳn khỏi bề mặt admin chỉnh được.
+  // Trần TỔNG token AN TOÀN — thinking_config bên AI service luôn AUTOMATIC,
+  // không còn thinkingBudget để admin chỉnh (đã bỏ hẳn, xem
+  // ThinkingLevelService bên BE).
   maxOutputTokens?: number;
+  // Số từ mục tiêu cho câu trả lời, độc lập với maxOutputTokens.
+  targetWords?: number;
   isDefault?: boolean;
   isActive?: boolean;
-  promptGuidance?: string;
+  // Phong cách trả lời — ENUM cố định, thay cho promptGuidance (text tự do)
+  // trước đây.
+  styleKey?: ResponseStyle;
 }
 
 export async function updateThinkingLevel(

@@ -163,6 +163,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const history: ChatHistoryItem[] = [...page.pinned, ...page.recent].map(
         (s) => ({
           id: s.id,
+          slug: s.slug,
           title: s.title,
           isPinned: s.isPinned,
         }),
@@ -208,6 +209,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       const page = await chatService.getSessions(sessionsCursor);
       const more: ChatHistoryItem[] = page.recent.map((s) => ({
         id: s.id,
+        slug: s.slug,
         title: s.title,
         isPinned: s.isPinned,
       }));
@@ -508,10 +510,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
               draftKey && draftKey < 0
                 ? state.chatHistory.map((chat) =>
                     chat.id === draftKey
-                      ? { id: newSession.id, title: newSession.title }
+                      ? {
+                          id: newSession.id,
+                          slug: newSession.slug,
+                          title: newSession.title,
+                        }
                       : chat,
                   )
-                : [{ id: newSession.id, title: newSession.title }, ...state.chatHistory],
+                : [
+                    {
+                      id: newSession.id,
+                      slug: newSession.slug,
+                      title: newSession.title,
+                    },
+                    ...state.chatHistory,
+                  ],
             messagesBySession: { ...restMessages, [sessionId]: draftMessages ?? [] },
             generatingSessionIds: { ...restGenerating, [sessionId]: true },
             abortControllersBySession: { ...restControllers, [sessionId]: controller },

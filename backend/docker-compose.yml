@@ -40,7 +40,7 @@ services:
 
   minio:
     image: minio/minio:latest
-    container_name: legalai_minio
+    container_name: legalai-minio
     restart: always
     env_file:
       - .env

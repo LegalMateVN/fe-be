@@ -90,6 +90,15 @@ import { usePathname, useRouter } from "next/navigation";
 
 const SEARCH_DEBOUNCE_MS = 500;
 
+// Bề rộng panel xem nguồn (px) — mặc định khớp "sm:w-150" cũ (150 * 4px),
+// kéo được trong khoảng [MIN, MAX], luôn chừa lại ít nhất MIN_CHAT_AREA_WIDTH
+// cho khung chat bên trái để không bị bóp còn quá hẹp.
+const DEFAULT_CITATION_PANEL_WIDTH = 600;
+const MIN_CITATION_PANEL_WIDTH = 360;
+const MAX_CITATION_PANEL_WIDTH = 960;
+const MIN_CHAT_AREA_WIDTH = 360;
+const CITATION_PANEL_WIDTH_STORAGE_KEY = "legalai:citation-panel-width";
+
 // Tham chiếu CỐ ĐỊNH cho trường hợp session chưa có message nào — nếu dùng
 // `?? []` ngay trong selector, mỗi lần store re-render sẽ tạo 1 mảng rỗng
 // MỚI, useSyncExternalStore/React coi là "state đổi" vô hạn -> "Maximum
@@ -137,6 +146,11 @@ function citationHints(citation: Citation): CitationHints {
     article: citation.article,
     clause: citation.clause,
     point: citation.point,
+    // content: dùng làm mỏ neo phân biệt đúng vị trí "Điều N" khi nhãn này
+    // lặp lại nhiều chỗ trong văn bản (xem findBestArticleMatch bên
+    // citation-match.ts) — truyền luôn kể cả khi có article, không chỉ dùng
+    // riêng cho nhánh q (điều kiện cũ chỉ áp dụng khi KHÔNG có article).
+    content: citation.content,
     q: !citation.article && citation.content
       ? citation.content.slice(0, 200)
       : null,
@@ -568,8 +582,12 @@ function ChatListItem({
 }
 
 interface ChatInterfaceProps {
-  // id phiên chat lấy từ route /sessions/[sessionId] — undefined khi đang ở
-  // route "/" (chưa chọn/đang ở màn hình cuộc trò chuyện mới).
+  // SLUG phiên chat lấy từ route /sessions/[slug] (không phải id — xem
+  // ChatSession.slug bên BE, tránh lộ id tăng dần lên URL) — undefined khi
+  // đang ở route "/" (chưa chọn/đang ở màn hình cuộc trò chuyện mới). Tên
+  // biến giữ nguyên "routeSessionId" để đỡ phải đổi lại toàn bộ chú thích
+  // bên dưới nói về nó — chỗ nào cần ID THẬT phải tự resolve qua
+  // resolvedRouteSessionId, không dùng thẳng giá trị này.
   routeSessionId?: string;
 }
 
@@ -671,7 +689,21 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   // khoá draft theo — coi như chưa từng có, dùng thẳng "new".
   const draftKeyActiveSessionId =
     activeSessionId !== null && activeSessionId > 0 ? null : activeSessionId;
-  const draftKey = routeSessionId ?? String(draftKeyActiveSessionId ?? "new");
+  // routeSessionId giờ là SLUG, nhưng drafts/draftAttachments ở store vẫn
+  // khoá theo id THẬT dạng chuỗi (xem deleteSession bên chat-store.ts:
+  // `state.drafts[String(id)]`) — đổi lại đúng id ở đây bằng cache
+  // chatHistory đã tải (luôn sẵn có khi điều hướng trong SPA, xem
+  // navigateToSession). Cache miss (mở thẳng URL, chưa fetchSessions xong)
+  // thì tạm dùng thẳng slug làm key — không có draft cũ nào khớp key này nên
+  // vô hại, và effect đồng bộ URL bên dưới sẽ tự chọn đúng session ngay khi
+  // resolve xong.
+  const resolvedRouteSessionIdStr = useMemo(() => {
+    if (routeSessionId === undefined) return undefined;
+    const cached = chatHistory.find((chat) => chat.slug === routeSessionId);
+    return cached ? String(cached.id) : routeSessionId;
+  }, [routeSessionId, chatHistory]);
+  const draftKey =
+    resolvedRouteSessionIdStr ?? String(draftKeyActiveSessionId ?? "new");
 
   const [inputValue, setInputValue] = useState<string>(
     () => useChatStore.getState().drafts[draftKey] ?? "",
@@ -727,6 +759,152 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const [attachmentLimitHit, setAttachmentLimitHit] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+
+  // Nhập bằng giọng nói qua Web Speech API có sẵn của trình duyệt (Chrome:
+  // webkitSpeechRecognition — KHÔNG cần gọi API/thư viện ngoài nào, nhận
+  // diện chạy thẳng trên máy người dùng qua trình duyệt). Safari/Firefox
+  // chưa hỗ trợ đầy đủ nên luôn kiểm tra tồn tại trước khi dùng, coi như 1
+  // tính năng "có thì dùng" chứ không bắt buộc.
+  const [isVoiceListening, setIsVoiceListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const recognitionRef = useRef<SpeechRecognition | null>(null);
+  // Phần text đã "chốt" (kể cả nội dung gõ tay từ trước khi bấm mic) — kết
+  // quả tạm (chưa isFinal) của lượt nhận diện hiện tại được NỐI THÊM vào đây
+  // mỗi lần render lại ô nhập, KHÔNG ghi đè, để không mất chữ đã có sẵn.
+  const voiceBaseTextRef = useRef<string>("");
+
+  const stopVoiceInput = () => {
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+
+    // Gỡ handler TRƯỚC khi dừng — stop() không huỷ ngay lập tức, trình
+    // duyệt còn xử lý nốt đoạn âm thanh đang đệm rồi bắn thêm onresult/onend
+    // sau đó (bất đồng bộ). Không gỡ thì kết quả trễ này vẫn đổ vào ô nhập
+    // qua handleInputChange — kể cả khi ô đã bị xoá trắng để gửi tin ngay
+    // sau khi bấm dừng (đúng bug đã gặp: gửi xong chữ vẫn còn nguyên trong
+    // ô, do 1 lượt onresult trễ ghi đè lại ngay sau setInputValue("")).
+    recognition.onresult = null;
+    recognition.onerror = null;
+    recognition.onend = null;
+    recognitionRef.current = null;
+    setIsVoiceListening(false);
+
+    try {
+      recognition.stop();
+    } catch (err) {
+      // Instance có thể đã ở trạng thái hỏng/không hợp lệ — state phía trên
+      // đã được dọn xong nên không ảnh hưởng gì, chỉ log lại để biết.
+      console.error("SpeechRecognition stop failed", err);
+    }
+  };
+
+  const startVoiceInput = () => {
+    const SpeechRecognitionCtor =
+      window.SpeechRecognition ?? window.webkitSpeechRecognition;
+
+    if (!SpeechRecognitionCtor) {
+      setVoiceError(t("chat.voiceInputUnsupported"));
+      return;
+    }
+
+    // Phòng trường hợp bấm bật lại trong khi phiên TRƯỚC còn chưa kịp dọn
+    // dẹp xong (Chrome đôi khi mất 1 nhịp giữa lúc gọi stop() và lúc thật sự
+    // giải phóng phiên ghi âm cũ) — start() một instance MỚI lúc này dễ ném
+    // "already started"/InvalidStateError. Chủ động abort() nốt instance cũ
+    // trước, không đợi onend của nó nữa.
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch {
+        // Đã ở trạng thái hỏng sẵn thì thôi, bỏ qua.
+      }
+      recognitionRef.current = null;
+    }
+
+    setVoiceError(null);
+    const recognition = new SpeechRecognitionCtor();
+    recognition.lang = locale === "vi" ? "vi-VN" : "en-US";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+
+    voiceBaseTextRef.current = inputValue ? `${inputValue.trimEnd()} ` : "";
+
+    recognition.onresult = (event) => {
+      let finalTranscript = "";
+      let interimTranscript = "";
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += transcript;
+        } else {
+          interimTranscript += transcript;
+        }
+      }
+      if (finalTranscript) {
+        voiceBaseTextRef.current += `${finalTranscript} `;
+      }
+      handleInputChange(
+        `${voiceBaseTextRef.current}${interimTranscript}`.trimEnd(),
+      );
+    };
+
+    // "no-speech" (im lặng quá lâu) xảy ra thường xuyên, tự nhiên khi người
+    // dùng ngừng nói giữa chừng để suy nghĩ — KHÔNG coi là lỗi để báo cho
+    // người dùng, chỉ cần để onend (luôn chạy ngay sau onerror theo spec) tự
+    // đưa nút mic về trạng thái nghỉ.
+    recognition.onerror = (event) => {
+      if (event.error === "no-speech" || event.error === "aborted") return;
+      setVoiceError(
+        event.error === "not-allowed" || event.error === "service-not-allowed"
+          ? t("chat.voiceInputPermissionDenied")
+          : t("chat.voiceInputError"),
+      );
+    };
+
+    // So sánh identity với chính instance đã tạo ở lượt gọi NÀY trước khi
+    // dọn state — nếu người dùng bấm bật lại rất nhanh, sự kiện onend của
+    // instance CŨ (đã bị thay bằng instance mới ở recognitionRef.current)
+    // có thể tới trễ và ghi đè nhầm lên trạng thái của phiên MỚI đang chạy.
+    recognition.onend = () => {
+      if (recognitionRef.current === recognition) {
+        recognitionRef.current = null;
+        setIsVoiceListening(false);
+      }
+    };
+
+    try {
+      recognitionRef.current = recognition;
+      recognition.start();
+      setIsVoiceListening(true);
+    } catch (err) {
+      console.error("SpeechRecognition start failed", err);
+      recognitionRef.current = null;
+      setIsVoiceListening(false);
+      setVoiceError(t("chat.voiceInputError"));
+    }
+  };
+
+  const handleMicClick = () => {
+    if (isVoiceListening) {
+      stopVoiceInput();
+    } else {
+      startVoiceInput();
+    }
+  };
+
+  // Dừng ghi âm nếu component unmount giữa chừng (chuyển session/route) —
+  // recognition.onend tự set isVoiceListening = false trong trường hợp bình
+  // thường, nhưng effect này đảm bảo micro thật sự tắt (không chỉ là state)
+  // khi rời trang.
+  useEffect(() => {
+    return () => {
+      try {
+        recognitionRef.current?.abort();
+      } catch {
+        // Component đang unmount, không còn ai đọc state nữa — bỏ qua.
+      }
+    };
+  }, []);
   const [copiedMessageId, setCopiedMessageId] = useState<string | number | null>(
     null,
   );
@@ -752,6 +930,73 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const [activeCitationTitle, setActiveCitationTitle] = useState<
     string | null
   >(null);
+
+  // Bề rộng panel xem nguồn (chỉ áp dụng từ sm trở lên — xem
+  // handleCitationPanelResizeStart), nhớ lại giữa các lần mở nhờ localStorage
+  // để không phải kéo lại mỗi lần. Khởi tạo lazy giống isSidebarOpen ở trên.
+  const [citationPanelWidth, setCitationPanelWidth] = useState<number>(() => {
+    if (typeof window === "undefined") return DEFAULT_CITATION_PANEL_WIDTH;
+    const stored = Number(
+      window.localStorage.getItem(CITATION_PANEL_WIDTH_STORAGE_KEY),
+    );
+    return Number.isFinite(stored) && stored >= MIN_CITATION_PANEL_WIDTH
+      ? stored
+      : DEFAULT_CITATION_PANEL_WIDTH;
+  });
+  // Tắt transition-width trong lúc đang kéo — nếu không, panel sẽ "đuổi
+  // theo" chuột với độ trễ 300ms (transition vốn để dùng cho animation
+  // đóng/mở) thay vì bám sát ngay theo từng pixel kéo.
+  const [isResizingCitationPanel, setIsResizingCitationPanel] =
+    useState(false);
+
+  // Kéo cạnh trái panel để đổi bề rộng — kéo sang trái (clientX giảm) phải
+  // LÀM RỘNG panel ra (nó nằm bên phải màn hình) nên delta lấy startX trừ
+  // clientX hiện tại, không phải ngược lại. Đăng ký listener thẳng lên
+  // window (không qua React state) vì mousemove bắn liên tục lúc kéo, tránh
+  // re-render cả cây component ngoài phần cần cập nhật.
+  const handleCitationPanelResizeStart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = citationPanelWidth;
+    const maxWidth = Math.min(
+      MAX_CITATION_PANEL_WIDTH,
+      window.innerWidth - MIN_CHAT_AREA_WIDTH,
+    );
+    let latestWidth = startWidth;
+
+    setIsResizingCitationPanel(true);
+
+    const handleMouseMove = (moveEvent: MouseEvent) => {
+      const delta = startX - moveEvent.clientX;
+      latestWidth = Math.min(
+        maxWidth,
+        Math.max(MIN_CITATION_PANEL_WIDTH, startWidth + delta),
+      );
+      setCitationPanelWidth(latestWidth);
+    };
+
+    const handleMouseUp = () => {
+      window.removeEventListener("mousemove", handleMouseMove);
+      window.removeEventListener("mouseup", handleMouseUp);
+      setIsResizingCitationPanel(false);
+      document.body.style.removeProperty("cursor");
+      document.body.style.removeProperty("user-select");
+      try {
+        window.localStorage.setItem(
+          CITATION_PANEL_WIDTH_STORAGE_KEY,
+          String(latestWidth),
+        );
+      } catch {
+        // localStorage có thể bị chặn (chế độ ẩn danh...) — bỏ qua, chỉ mất
+        // khả năng nhớ bề rộng lần sau, không ảnh hưởng lần kéo hiện tại.
+      }
+    };
+
+    document.body.style.cursor = "col-resize";
+    document.body.style.userSelect = "none";
+    window.addEventListener("mousemove", handleMouseMove);
+    window.addEventListener("mouseup", handleMouseUp);
+  };
 
   // Panel là 1 div thường (không dùng Dialog/Sheet) nên không tự có phím Esc
   // để đóng như trước — thêm lại cho quen tay, chỉ khi panel đang mở.
@@ -823,10 +1068,33 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   // xoá mất phiên nháp vừa tạo bởi nút "Cuộc trò chuyện mới" (xem
   // navigateToSession + các handler gọi nó bên dưới).
   useEffect(() => {
-    if (routeSessionId !== undefined) {
-      const id = Number(routeSessionId);
-      if (!Number.isNaN(id) && useChatStore.getState().activeSessionId !== id) {
+    let cancelled = false;
+
+    const applyId = (id: number) => {
+      if (cancelled) return;
+      if (useChatStore.getState().activeSessionId !== id) {
         selectSession(id);
+      }
+    };
+
+    if (routeSessionId !== undefined) {
+      // routeSessionId là SLUG, không phải id — ưu tiên tra trong danh sách
+      // sidebar đã tải (tức thì, không cần chờ mạng); cache miss (mở thẳng
+      // URL/bookmark/reload trước khi fetchSessions xong, hoặc session cũ
+      // chưa lazy-load tới) thì hỏi BE qua endpoint by-slug. Slug không tồn
+      // tại/không thuộc user này -> bỏ qua im lặng, giữ nguyên state hiện có
+      // thay vì crash cả trang.
+      const cached = useChatStore
+        .getState()
+        .chatHistory.find((chat) => chat.slug === routeSessionId);
+
+      if (cached) {
+        applyId(cached.id);
+      } else {
+        chatService
+          .getSessionBySlug(routeSessionId)
+          .then((session) => applyId(session.id))
+          .catch(() => {});
       }
     } else {
       const current = useChatStore.getState().activeSessionId;
@@ -834,6 +1102,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         selectSession(null);
       }
     }
+
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeSessionId]);
 
@@ -847,7 +1119,19 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   // DUY NHẤT ghi vào store dựa trên URL, nên không còn 2 effect nào tranh
   // nhau quyết định URL/store nữa.
   const navigateToSession = (id: number | null) => {
-    const target = id && id > 0 ? `/sessions/${id}` : "/";
+    if (!id || id <= 0) {
+      if (pathname !== "/") router.replace("/");
+      return;
+    }
+    // Session vừa tạo/chọn luôn đã có sẵn (kèm slug) trong chatHistory tại
+    // thời điểm này — mọi nơi gọi navigateToSession đều chạy SAU khi store
+    // đã ghi session đó vào chatHistory (xem sendMessage/handleSelectSession/
+    // handleConfirmDelete). Fallback về `id` chỉ để không vỡ trận nếu lỡ có
+    // trường hợp chưa lường tới, thà lộ id còn hơn crash điều hướng.
+    const slug = useChatStore
+      .getState()
+      .chatHistory.find((chat) => chat.id === id)?.slug;
+    const target = `/sessions/${slug ?? id}`;
     if (pathname !== target) router.replace(target);
   };
 
@@ -933,6 +1217,108 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     }
   }, [isGenerating]);
 
+  // Bố cục composer kiểu Gemini: chỉ 1 dòng thì icon + textarea + nút gửi
+  // nằm NGANG HÀNG; tràn quá 1 dòng mới đưa thanh công cụ XUỐNG dòng riêng
+  // bên dưới (xem JSX composer).
+  const [isComposerMultiline, setIsComposerMultiline] = useState(false);
+  // Đồng bộ với isComposerMultiline nhưng đọc được NGAY trong callback dưới
+  // (không lệch pha 1 nhịp như state, vì ResizeObserver có thể bắn nhiều
+  // lần liên tiếp trước khi React kịp re-render).
+  const isComposerMultilineRef = useRef(false);
+  // Bề rộng textarea LÚC ĐANG ở chế độ 1 dòng (hẹp hơn, chừa chỗ cho các
+  // icon nằm cùng hàng) — dùng làm bề rộng đo thử cho mirrorRef bên dưới.
+  const singleLineWidthRef = useRef(0);
+  // Bản sao ẩn (visibility:hidden, position:absolute — không chiếm layout,
+  // không hiện ra) của nội dung textarea, LUÔN đo ở đúng bề rộng "1 dòng"
+  // (singleLineWidthRef), bất kể textarea thật đang rộng hay hẹp. Bắt buộc
+  // phải tách riêng thế này: nếu đo thẳng lên textarea thật thì mỗi lần
+  // relayout wide/narrow lại đổi bề rộng, số dòng wrap tính lại có thể đảo
+  // ngược kết quả (1 dòng ở bề rộng đầy đủ nhưng 2 dòng ở bề rộng hẹp) ->
+  // 1 dòng/nhiều dòng cứ lật qua lật lại vô hạn mỗi khi layout đổi, gây
+  // hiện tượng trang giật liên tục lên xuống ngay khi vừa xuống dòng 2.
+  const composerMirrorRef = useRef<HTMLDivElement>(null);
+  // Cho phép gọi lại đúng hàm đo ở effect [inputValue] bên dưới — xem lý do
+  // cần gọi thêm ngoài ResizeObserver ngay tại đó.
+  const measureComposerRef = useRef<() => void>(() => {});
+
+  useEffect(() => {
+    const el = textareaRef.current;
+    const mirror = composerMirrorRef.current;
+    if (!el || !mirror) return;
+
+    const measure = () => {
+      // Chỉ cập nhật lại bề rộng "1 dòng" trong lúc đang thật sự ở chế độ 1
+      // dòng (textarea đang hẹp) — nếu đo cả lúc đang nhiều dòng (textarea
+      // đang rộng full) sẽ ghi đè sai giá trị, phá vỡ tính ổn định ở trên.
+      if (!isComposerMultilineRef.current) {
+        const width = el.getBoundingClientRect().width;
+        if (width > 0) singleLineWidthRef.current = width;
+      }
+      if (singleLineWidthRef.current <= 0) return;
+
+      // Copy y NGUYÊN font-size/line-height/padding ĐÃ RESOLVE của textarea
+      // thật sang mirror, thay vì lặp lại class Tailwind (text-sm sm:text-base
+      // ...) trên mirror — Textarea dùng chung component base (textarea.tsx)
+      // vốn đã có sẵn "text-base md:text-sm", cộng thêm class riêng của
+      // composer "text-sm sm:text-base" đè lên: 2 breakpoint "sm:" và "md:"
+      // không cùng nhóm nên Tailwind KHÔNG loại trùng, và "md:" luôn thắng ở
+      // màn hình >=768px do đứng sau trong CSS sinh ra — nghĩa là chữ trong
+      // textarea thật ra render 14px (text-sm), không phải 16px như tên class
+      // "sm:text-base" gợi ý. Nếu mirror tự khai lại class thay vì đọc từ
+      // computed style, nó sẽ tính nhầm sang 16px, ra chiều cao 1 dòng SAI
+      // lệch với chiều cao thật (luôn có vẻ "thừa dòng"), khiến composer bị
+      // coi là nhiều dòng NGAY CẢ KHI RỖNG.
+      const style = window.getComputedStyle(el);
+      mirror.style.fontSize = style.fontSize;
+      mirror.style.fontFamily = style.fontFamily;
+      mirror.style.fontWeight = style.fontWeight;
+      mirror.style.letterSpacing = style.letterSpacing;
+      mirror.style.lineHeight = style.lineHeight;
+      mirror.style.paddingTop = style.paddingTop;
+      mirror.style.paddingBottom = style.paddingBottom;
+      mirror.style.paddingLeft = style.paddingLeft;
+      mirror.style.paddingRight = style.paddingRight;
+      mirror.style.boxSizing = style.boxSizing;
+      mirror.style.width = `${singleLineWidthRef.current}px`;
+      mirror.textContent = el.value.length > 0 ? el.value : "​";
+
+      const lineHeight = parseFloat(style.lineHeight) || 0;
+      const paddingY =
+        parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      const singleLineHeight = lineHeight + paddingY;
+      // +1px dung sai làm tròn sub-pixel giữa các trình duyệt.
+      const next = mirror.scrollHeight > singleLineHeight + 1;
+
+      if (next !== isComposerMultilineRef.current) {
+        isComposerMultilineRef.current = next;
+        setIsComposerMultiline(next);
+      }
+    };
+
+    measureComposerRef.current = measure;
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
+
+  // Riêng ResizeObserver ở trên là KHÔNG ĐỦ khi đang ở chế độ nhiều dòng:
+  // textarea thật lúc này rộng full, nên khi người dùng xoá dần từng ký tự
+  // (backspace/delete) — khác với Ctrl+A rồi xoá 1 phát — chiều cao render
+  // của nó có thể đã tụt về đúng 1 dòng từ RẤT SỚM (vì rộng nên chứa được
+  // nhiều chữ hơn 1 dòng) và đứng yên ở đó cho mọi lần xoá tiếp theo, kể cả
+  // xoá tới rỗng — ResizeObserver không còn gì để báo nữa nên không gọi lại
+  // measure(), khiến isComposerMultiline bị kẹt ở true dù nội dung đã rỗng.
+  // Gọi thẳng measure() mỗi khi inputValue đổi để không phụ thuộc riêng vào
+  // việc textarea thật có tự đổi kích thước hay không.
+  useEffect(() => {
+    measureComposerRef.current();
+  }, [inputValue]);
+
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (
@@ -1011,6 +1397,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     // (result.error), file đó vẫn "ready", vẫn gửi được bình thường
     // (fail-soft, AI service tự xử lý phần không đọc được).
     if (!inputValue.trim() || isGenerating || hasBlockingAttachment) return;
+
+    // Gửi tin xong mà mic vẫn đang mở thì tắt luôn — tránh ghi âm "mồ côi"
+    // chạy ngầm trong lúc AI trả lời (kết quả nhận diện lúc đó có nối vào
+    // đâu cũng vô nghĩa, ô nhập đã được xoá trắng ngay bên dưới).
+    if (isVoiceListening) stopVoiceInput();
 
     const textToSend = inputValue;
     // CHỈ gửi đúng field backend AttachmentDto khai báo (xem
@@ -1281,24 +1672,42 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         </p>
       )}
 
-      <div className="flex items-end gap-1 sm:gap-2">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept=".pdf,.doc,.docx,.txt"
-          multiple
-          className="hidden"
-          onChange={handleAttachmentsSelected}
-        />
-        <input
-          ref={imageInputRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="hidden"
-          onChange={handleAttachmentsSelected}
-        />
-        <div className="flex items-center gap-0.5 sm:gap-1 pb-1 sm:pb-1 pl-1">
+      {voiceError && (
+        <p className="px-2 text-xs text-destructive">{voiceError}</p>
+      )}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept=".pdf,.doc,.docx,.txt"
+        multiple
+        className="hidden"
+        onChange={handleAttachmentsSelected}
+      />
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={handleAttachmentsSelected}
+      />
+
+      {/* 1 dòng: icon + textarea + nút gửi nằm ngang hàng (giống Gemini).
+          Tràn quá 1 dòng: `isComposerMultiline` bật `flex-wrap` + `order-first
+          basis-full` cho Textarea để nó tự xuống dòng riêng, đẩy 2 cụm nút
+          xuống hàng dưới (justify-between chỉ áp dụng cho HÀNG chứa 2 cụm
+          nút vì flexbox tính justify-content theo từng dòng đã wrap riêng
+          biệt). Giữ NGUYÊN cấu trúc DOM (chỉ đổi className) giữa 2 trạng
+          thái — nếu tách thành 2 nhánh JSX riêng, Textarea sẽ bị unmount/
+          remount mỗi lần chuyển 1 dòng <-> nhiều dòng, mất focus/con trỏ
+          đang gõ dở. */}
+      <div
+        className={`flex items-center gap-1 sm:gap-2 ${
+          isComposerMultiline ? "flex-wrap justify-between" : ""
+        }`}
+      >
+        <div className="flex items-center gap-0.5 sm:gap-1">
           <Button
             type="button"
             variant="ghost"
@@ -1398,17 +1807,47 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           onKeyDown={handleKeyDown}
           autoFocus
           placeholder={t("chat.composerPlaceholder")}
-          className="min-h-0 w-full max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-3 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100"
+          className={`min-h-0 max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-1.5 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100 ${
+            isComposerMultiline ? "order-first basis-full" : "flex-1 min-w-0"
+          }`}
           rows={1}
           disabled={isGenerating}
         />
+        {/* Bản sao ẩn để đo wrap ổn định ở bề rộng "1 dòng" — xem giải thích
+            ở composerMirrorRef. `absolute` đưa nó ra khỏi flex layout (không
+            ảnh hưởng các anh em trong hàng), `invisible` để không hiện ra.
+            KHÔNG khai class font-size/padding riêng ở đây — effect phía trên
+            copy thẳng computed style TỪ Textarea thật sang, để không bao giờ
+            lệch nhau dù sau này class của Textarea đổi. */}
+        <div
+          ref={composerMirrorRef}
+          aria-hidden="true"
+          className="invisible absolute left-0 top-0 -z-10 whitespace-pre-wrap break-words"
+        />
 
-        <div className="flex items-center gap-1 pb-1 sm:pb-1 pr-1">
+        <div className="flex items-center gap-1">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
+            onClick={handleMicClick}
+            disabled={isGenerating}
+            title={
+              isVoiceListening
+                ? t("chat.voiceInputStop")
+                : t("chat.voiceInputStart")
+            }
+            aria-label={
+              isVoiceListening
+                ? t("chat.voiceInputStop")
+                : t("chat.voiceInputStart")
+            }
+            aria-pressed={isVoiceListening}
+            className={`rounded-full h-10 w-10 transition-colors ${
+              isVoiceListening
+                ? "bg-destructive/10 text-destructive hover:bg-destructive/20 animate-pulse"
+                : "text-muted-foreground hover:text-foreground hover:bg-accent"
+            }`}
           >
             <Mic className="w-5 h-5" />
           </Button>
@@ -1960,13 +2399,35 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             thường (fixed) nên không còn tranh chấp bề rộng với khung chat
             (nguyên nhân gây vỡ layout khi thử ở màn hình hẹp). */}
       <div
+        style={
+          { "--citation-panel-w": `${citationPanelWidth}px` } as React.CSSProperties
+        }
         className={`fixed inset-y-0 right-0 z-40 h-full w-full shrink-0 transform overflow-hidden border-border bg-background shadow-xl transition-transform duration-300 ease-in-out ${
           activeCitation ? "translate-x-0" : "translate-x-full"
-        } sm:static sm:z-auto sm:w-0 sm:translate-x-0 sm:shadow-none sm:transition-[width] sm:duration-300 sm:ease-in-out ${
-          activeCitation ? "sm:w-150 lg:w-180 sm:border-l" : ""
+        } sm:static sm:z-auto sm:translate-x-0 sm:shadow-none ${
+          isResizingCitationPanel
+            ? ""
+            : "sm:transition-[width] sm:duration-300 sm:ease-in-out"
+        } ${
+          activeCitation
+            ? "sm:w-(--citation-panel-w) sm:border-l"
+            : "sm:w-0"
         }`}
       >
-        <div className="flex h-full w-full flex-col sm:w-150 lg:w-180">
+        <div className="relative flex h-full w-full flex-col sm:w-(--citation-panel-w)">
+          {/* Tay kéo đổi bề rộng — chỉ có ý nghĩa từ sm trở lên (dưới sm panel
+              chiếm toàn màn hình, không có gì để "kéo rộng thêm"). Vùng bấm
+              rộng hơn vạch hiển thị (w-1 giữa vùng w-4) để dễ trúng bằng
+              chuột mà không cần canh pixel chính xác. */}
+          <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t("chat.resizeCitationPanel")}
+            onMouseDown={handleCitationPanelResizeStart}
+            className="absolute inset-y-0 left-0 z-10 hidden w-4 -translate-x-1/2 cursor-col-resize touch-none items-center justify-center sm:flex"
+          >
+            <div className="h-full w-1 bg-transparent transition-colors hover:bg-primary/30 active:bg-primary/50" />
+          </div>
           <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
             <span className="truncate text-sm font-medium text-foreground">
               {activeCitationTitle || t("chat.citationFallback")}
@@ -1983,7 +2444,15 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
               <X className="size-4" />
             </Button>
           </div>
-          <div className="flex-1 overflow-y-auto">
+          {/* scrollbar-gutter: stable — LUÔN chừa sẵn chỗ cho thanh cuộn dọc kể
+              cả khi nội dung chưa tràn (chưa cần thanh cuộn thật). Không có
+              dòng này, PdfCitationViewer đo bề rộng khả dụng LÚC panel còn
+              trống/đang tải (chưa có thanh cuộn) rồi mới vẽ đủ nội dung khiến
+              thanh cuộn dọc xuất hiện NGAY SAU ĐÓ — bề rộng thật lúc này hụt
+              đi đúng bằng bề ngang thanh cuộn, kích hoạt ResizeObserver vẽ lại
+              lần 2 ở kích thước mới NGAY GIỮA LÚC hiệu ứng cuộn tới đoạn trích
+              đang chạy dở, tranh chấp vị trí cuộn cuối cùng (cuộn bị lố). */}
+          <div className="flex-1 overflow-y-auto scrollbar-gutter-stable">
             {activeCitation?.document_id && (
               <div className="px-4 py-4">
                 <DocumentCitationViewer

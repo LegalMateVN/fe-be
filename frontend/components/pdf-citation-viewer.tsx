@@ -73,37 +73,6 @@ function restoreScrollAnchor(container: HTMLElement, anchor: ScrollAnchor): void
   scroller.scrollTop += desiredTop - scrollerTop;
 }
 
-// Đặt đoạn trích lên GẦN ĐỈNH khung nhìn (chừa 1 khoảng đệm bằng chiều cao
-// thanh công cụ zoom sticky) thay vì canh giữa — canh giữa khi phóng to
-// nhiều dễ khiến đoạn trích bị đẩy khuất khỏi khung nhìn (nội dung phía trên
-// nó chiếm hết nửa trên màn hình), còn canh gần đỉnh thì luôn thấy ngay đoạn
-// trích và còn dư chỗ đọc tiếp bên dưới dù zoom cỡ nào.
-function applyScrollPaddingForToolbar(
-  scroller: HTMLElement,
-  toolbar: HTMLElement | null,
-): void {
-  const toolbarHeight = toolbar?.offsetHeight ?? 0;
-  scroller.style.scrollPaddingTop = `${toolbarHeight + 16}px`;
-}
-
-// Đảm bảo LUÔN có đủ khoảng trống bên dưới để cuộn đoạn trích lên hẳn đỉnh —
-// ngay sau bước A (dò trang), ta mới vẽ tới ĐÚNG trang chứa đoạn trích, các
-// trang sau còn chưa vẽ, nên tổng chiều cao nội dung có thể chưa vượt quá
-// chiều cao khung nhìn (nhất là khi đoạn trích rơi vào vài trang đầu) —
-// không có gì để cuộn thì đoạn trích đành nằm nguyên chỗ nó rơi vào trên
-// trang (bug đã gặp: đoạn trích kẹt giữa màn hình dù đã "cuộn"). Đệm tạm 1
-// khoảng bằng đúng chiều cao khung nhìn vào dưới containerRef (chỉ là
-// padding, không phải node con nên không ảnh hưởng thứ tự chèn trang ở bước
-// C) để LUÔN chắc chắn có chỗ cuộn, rồi dọn lại khi bước C vẽ xong toàn bộ
-// tài liệu (xem removeScrollRoom).
-function ensureScrollRoom(scroller: HTMLElement, container: HTMLElement): void {
-  container.style.paddingBottom = `${scroller.clientHeight}px`;
-}
-
-function removeScrollRoom(container: HTMLElement): void {
-  container.style.paddingBottom = "";
-}
-
 // Thanh cuộn ngang RIÊNG, ghim ở đáy khung nhìn (xem JSX cuối component) —
 // containerRef vẫn tự overflow-x-auto để vuốt/kéo được, nhưng thanh cuộn
 // NGUYÊN BẢN của nó nằm ở đáy containerRef, tức là đáy của TOÀN BỘ tài liệu
@@ -123,27 +92,24 @@ function syncHorizontalScrollbar(
   spacer.style.width = `${container.scrollWidth}px`;
 }
 
-// Đo vị trí "đỉnh" bằng CHÍNH trình duyệt (scrollIntoView với behavior mặc
-// định "auto" tức nhảy ngay, chỉ dùng để LẤY SỐ, không phải để cuộn thật) —
-// nhờ ensureScrollRoom/applyScrollPaddingForToolbar gọi trước nên luôn có đủ
-// chỗ để phép đo này ra đúng số, không như lần trước đo giữa lúc chưa vẽ đủ
-// nội dung nên có lúc lấy nhầm về đúng vị trí hiện tại (tưởng đã cuộn nhưng
-// thật ra không đổi gì).
-function measureTopAlignedScrollTop(
+// Tính TRỰC TIẾP scrollTop cần để đặt target lên GẦN ĐỈNH khung cuộn (chừa 1
+// khoảng đệm bằng chiều cao thanh công cụ zoom sticky, topPadding) bằng
+// getBoundingClientRect — KHÔNG dùng target.scrollIntoView() để "đo rồi
+// khôi phục" như trước nữa: scrollIntoView() có thể tự cuộn CẢ những khung
+// cha bao NGOÀI scroller (nếu có) để đưa target vào tầm nhìn, nhưng hàm cũ
+// chỉ đo/khôi phục lại đúng scrollTop của scroller — phần khung ngoài bị
+// scrollIntoView() cuộn lệch thì không có gì trả lại, cộng dồn với animation
+// cuộn scroller ngay sau đó thành CUỘN QUÁ ĐÀ (đúng bug đã gặp). Tính tay
+// bằng toạ độ tuyệt đối thì chỉ đụng đúng 1 chỗ duy nhất: scrollTop của
+// chính scroller, không có tác dụng phụ nào khác.
+function computeTopAlignedScrollTop(
   scroller: HTMLElement,
   target: Element,
+  topPadding: number,
 ): number {
-  const originalScrollTop = scroller.scrollTop;
-  const originalScrollBehavior = scroller.style.scrollBehavior;
-
-  scroller.style.scrollBehavior = "auto";
-  target.scrollIntoView({ block: "start", inline: "nearest" });
-  const measuredTop = scroller.scrollTop;
-
-  scroller.scrollTop = originalScrollTop;
-  scroller.style.scrollBehavior = originalScrollBehavior;
-
-  return measuredTop;
+  const scrollerRect = scroller.getBoundingClientRect();
+  const targetRect = target.getBoundingClientRect();
+  return scroller.scrollTop + (targetRect.top - scrollerRect.top) - topPadding;
 }
 
 function easeInOutQuad(t: number): number {
@@ -156,21 +122,36 @@ function easeInOutQuad(t: number): number {
 // lúc đó behavior:"smooth" âm thầm biến thành y hệt behavior:"auto" (nhảy 1
 // phát) mà code không hề hay biết. Tự tween scrollTop thì luôn hiển thị
 // hiệu ứng lăn như mong muốn, không phụ thuộc cài đặt hệ thống của người xem.
+//
+// Nhận thêm `isCancelled` — effect gọi hàm này có thể bị 1 lượt effect MỚI
+// hơn thế chỗ giữa chừng (vd ResizeObserver phát hiện container đổi bề rộng
+// ngay khi tài liệu vừa hiện đủ nội dung để lộ thanh cuộn dọc, tự kích hoạt
+// 1 lượt vẽ lại mới) — lượt cũ vẫn còn 1 vòng lặp rAF đang bay giữa chừng
+// KHÔNG tự biết mình đã bị thay thế nếu không được hỏi, cứ tiếp tục chỉnh
+// scrollTop ĐÈ LÊN kết quả của lượt mới ngay sau đó, tạo đúng cảm giác "cuộn
+// bị lố" (2 lượt tranh nhau, lượt cũ thắng ở khung hình cuối cùng vì nó lỡ
+// chạy xong SAU). Dừng ngay khi phát hiện bị huỷ để chỉ còn đúng 1 lượt toàn
+// quyền quyết định scrollTop.
 function animateScrollTo(
   scroller: HTMLElement,
   targetTop: number,
+  isCancelled: () => boolean,
   duration = 700,
 ): Promise<void> {
   return new Promise((resolve) => {
     const startTop = scroller.scrollTop;
     const delta = targetTop - startTop;
-    if (Math.abs(delta) < 1) {
+    if (Math.abs(delta) < 1 || isCancelled()) {
       resolve();
       return;
     }
     const startTime = performance.now();
 
     const step = (now: number) => {
+      if (isCancelled()) {
+        resolve();
+        return;
+      }
       const progress = Math.min((now - startTime) / duration, 1);
       scroller.scrollTop = startTop + delta * easeInOutQuad(progress);
       if (progress < 1) {
@@ -237,6 +218,17 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
   // quan nếu dùng thẳng object).
   const hintsKey = `${hints.article ?? ""}|${hints.clause ?? ""}|${hints.point ?? ""}|${hints.q ?? ""}`;
   const [isLoadingDoc, setIsLoadingDoc] = useState(true);
+  // Tiến trình quét text để tìm trang chứa trích dẫn (Bước A bên dưới) —
+  // null nghĩa là không đang quét. Tài liệu luật thật (vài trăm trang) quét
+  // LẦN ĐẦU (chưa có gì trong cache nội bộ của pdf.js — lần mở tài liệu này
+  // đầu tiên, hoặc đổi sang tài liệu khác) có thể mất vài giây; không hiện
+  // gì trong lúc đó dễ khiến người dùng tưởng bị treo. Đổi trích dẫn khác
+  // trong CÙNG tài liệu thì các trang đã quét rồi nên pdf.js trả nhanh, ít
+  // khi thấy tiến trình này kịp hiện lên.
+  const [scanProgress, setScanProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   // Trang PDF luật thường có khổ giấy in (chữ nhỏ) — mặc định fit-vừa-bề-rộng
   // panel để xem tổng quan không tràn ngang, người đọc tự bấm +/- để phóng to
   // khi cần đọc kỹ (giống mọi trình xem PDF thông thường: fit width + zoom
@@ -390,6 +382,53 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
     isSyncingHScrollRef.current = false;
   };
 
+  // Vẽ lại canvas theo ĐÚNG bề rộng khung nhìn hiện tại — cần thiết vì panel
+  // xem nguồn giờ kéo được để đổi bề rộng (xem chat-interface.tsx), nhưng
+  // effect Bước 2 bên dưới chỉ đọc container.clientWidth 1 LẦN mỗi khi TỰ nó
+  // vẽ lại (đổi zoom/trích dẫn) — không có gì báo cho nó biết CHA vừa đổi
+  // kích thước. Thiếu ResizeObserver này, kéo rộng panel để lại khoảng trắng
+  // cho tới khi người dùng lỡ bấm +/- (vô tình trigger vẽ lại) mới fit đúng
+  // khổ mới. Debounce 200ms giống hệt zoom (requestZoom) — kéo panel bắn
+  // resize event liên tục, không thể vẽ lại toàn bộ trang mỗi lần 1 pixel.
+  const lastObservedWidthRef = useRef(0);
+  const [widthRenderTrigger, setWidthRenderTrigger] = useState(0);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    let debounceTimer: number | null = null;
+
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width;
+      if (!width) return;
+
+      // Lần đo đầu tiên (mount, hoặc mở lại panel) chỉ để ghi nhận mốc —
+      // effect vẽ chính đã tự fit đúng bề rộng lúc đó rồi, không cần vẽ lại
+      // ngay lập tức nữa.
+      if (lastObservedWidthRef.current === 0) {
+        lastObservedWidthRef.current = width;
+        return;
+      }
+
+      if (Math.abs(width - lastObservedWidthRef.current) < 1) return;
+
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+      debounceTimer = window.setTimeout(() => {
+        debounceTimer = null;
+        lastObservedWidthRef.current = width;
+        setWidthRenderTrigger((v) => v + 1);
+      }, 200);
+    });
+
+    observer.observe(container);
+
+    return () => {
+      observer.disconnect();
+      if (debounceTimer !== null) window.clearTimeout(debounceTimer);
+    };
+  }, []);
+
   // Bước 1: load + parse file PDF — chỉ chạy lại khi đổi sang file khác,
   // KHÔNG chạy lại khi người dùng bấm zoom (parse lại nguyên file rất tốn,
   // trong khi chỉ cần vẽ lại canvas ở scale mới).
@@ -450,6 +489,21 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
     const container = containerRef.current;
     if (!container) return;
 
+    // Tắt CSS scroll anchoring (mặc định BẬT trên mọi khung overflow:auto ở
+    // Chrome/Firefox/Edge) trên chính khung cuộn cha — trình duyệt có cơ chế
+    // RIÊNG, TỰ ĐỘNG dịch scrollTop mỗi khi layout bên trong đổi, để "cảm
+    // giác" giữ nguyên vị trí đang xem. Cơ chế này chọn "điểm neo" theo
+    // heuristic riêng của nó, có thể tranh chấp với animateScrollTo/
+    // restoreScrollAnchor mà code tự làm ngay bên dưới (2 bên cùng chỉnh
+    // scrollTop trong cùng 1 lần vẽ) — tắt hẳn ở đây để chỉ còn 1 nguồn duy
+    // nhất quyết định vị trí cuộn. Phải tắt trên ĐÚNG phần tử đang
+    // overflow:auto/scroll (không phải containerRef, vốn chỉ là nội dung bên
+    // trong) mới vô hiệu hoá được toàn bộ cơ chế cho khung cuộn đó.
+    const scrollerToDisableAnchoring = findScrollableAncestor(container);
+    if (scrollerToDisableAnchoring) {
+      scrollerToDisableAnchoring.style.overflowAnchor = "none";
+    }
+
     let cancelled = false;
 
     (async () => {
@@ -467,17 +521,6 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
           ? null
           : captureScrollAnchor(container);
 
-        // CỐ TÌNH CHƯA xoá nội dung cũ ở đây (khác trước) — nếu đây là 1 lần
-        // ĐỔI ZOOM, containerRef đang hiển thị nội dung cũ được requestZoom
-        // phóng to/nhỏ tạm bằng CSS transform, nhìn mượt. Bước A ngay dưới
-        // (quét text toàn tài liệu) có thể mất một lúc với tài liệu nhiều
-        // trang — xoá sớm ở đây sẽ để lộ 1 khoảng trắng suốt thời gian đó.
-        // Việc xoá thật + trả containerRef về đúng scale được dời xuống SAU
-        // Bước B — cụ thể là vẽ xong HẲN (các) trang mới rồi mới xoá+chèn
-        // trong CÙNG 1 nhịp đồng bộ (xem đoạn "HOÁN ĐỔI nguyên khối" bên
-        // dưới), để không có lấy 1 khung hình trắng nào giữa lúc xoá cũ và
-        // có nội dung mới.
-
         // Vẽ dư độ phân giải hơn devicePixelRatio 1 chút để pinch-zoom/
         // browser-zoom (ngoài phạm vi nút +/- của mình) đỡ mờ ngay lập tức.
         const outputScale = (window.devicePixelRatio || 1) * 1.5;
@@ -488,19 +531,71 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
         // rất nhiều lần. Nhờ vậy không phải vẽ xong toàn bộ tài liệu (có thể
         // vài chục trang) mới biết đường cuộn tới đâu, vốn là nguyên nhân
         // khiến việc mở 1 trích dẫn ở cuối tài liệu dài cảm giác chậm/giật.
-        const pages: PDFPageProxy[] = [];
+        //
+        // Quét THEO LÔ song song (không phải tuần tự từng trang 1) — tuần tự
+        // nghĩa là cả trăm lượt round-trip qua worker của pdf.js nối đuôi
+        // nhau, với tài liệu luật thật (vài trăm trang, text dày) đủ chậm để
+        // panel trống trơn cả lúc lâu, CẢM GIÁC như đứng hình dù thực ra vẫn
+        // đang chạy. Giới hạn theo lô (không Promise.all cả tài liệu 1 lượt)
+        // để không dồn toàn bộ request lên worker cùng lúc. pageTexts tách
+        // riêng khỏi fullText vì thứ tự HOÀN THÀNH của các trang trong 1 lô
+        // không đảm bảo đúng thứ tự trang — phải gom xong hết rồi mới nối
+        // theo ĐÚNG thứ tự ở dưới, nếu không pageStartOffsets sẽ sai.
+        const pageCount = pdf.numPages;
+        const pages: PDFPageProxy[] = new Array(pageCount);
+        const pageTexts: string[] = new Array(pageCount);
+        const SCAN_BATCH_SIZE = 8;
+
+        setScanProgress({ done: 0, total: pageCount });
+        for (
+          let batchStart = 0;
+          batchStart < pageCount;
+          batchStart += SCAN_BATCH_SIZE
+        ) {
+          if (cancelled) return;
+          const batchEnd = Math.min(batchStart + SCAN_BATCH_SIZE, pageCount);
+          await Promise.all(
+            Array.from({ length: batchEnd - batchStart }, async (_, offset) => {
+              const pageNumber = batchStart + offset + 1;
+              const page = await pdf.getPage(pageNumber);
+              pages[pageNumber - 1] = page;
+              const textContent = await page.getTextContent();
+              // pdf.js đánh dấu ranh giới cuối dòng bằng cờ `hasEOL` trên
+              // item (thường kèm str RỖNG), KHÔNG bằng ký tự space/newline
+              // thật trong str — nối thẳng item.str với nhau (không xét cờ
+              // này) làm dính liền 2 dòng liên tiếp thành 1 từ (vd "Điều
+              // 1của Nghị quyết", "Hình sựBộ luật Hình sự..."), khiến các
+              // pattern tìm kiếm đòi hỏi khoảng trắng (\s+, xem
+              // toFlexiblePattern bên citation-match.ts) khớp trật ngay tại
+              // đúng ranh giới dòng.
+              // .normalize("NFC") — font nhúng trong PDF có thể mã hoá 1 số
+              // chữ có dấu tiếng Việt dưới dạng TỔ HỢP (chữ cái gốc + dấu
+              // riêng, vd "â" + dấu sắc rời) thay vì 1 code point dựng sẵn
+              // ("ấ"), tuỳ font/glyph — trong khi citation.content từ AI
+              // service luôn ở dạng dựng sẵn (NFC). Cùng 1 chữ nhìn giống hệt
+              // nhau nhưng so sánh chuỗi ký tự lệch hoàn toàn nếu không quy
+              // về cùng 1 dạng chuẩn hoá trước khi so khớp. Chuẩn hoá NGAY
+              // sau khi ghép xong 1 trang (không phải ghép hết mọi trang rồi
+              // mới chuẩn hoá 1 lần) để độ dài mỗi trang khớp đúng với
+              // `pageStartOffsets` tính bên dưới.
+              pageTexts[pageNumber - 1] = textContent.items
+                .map((item) =>
+                  "str" in item ? item.str + (item.hasEOL ? "\n" : "") : "",
+                )
+                .join("")
+                .normalize("NFC");
+            }),
+          );
+          if (cancelled) return;
+          setScanProgress({ done: batchEnd, total: pageCount });
+        }
+        setScanProgress(null);
+
         const pageStartOffsets: number[] = [];
         let fullText = "";
-
-        for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber += 1) {
-          if (cancelled) return;
-          const page = await pdf.getPage(pageNumber);
-          pages.push(page);
+        for (let i = 0; i < pageCount; i += 1) {
           pageStartOffsets.push(fullText.length);
-          const textContent = await page.getTextContent();
-          fullText += textContent.items
-            .map((item) => ("str" in item ? item.str : ""))
-            .join("");
+          fullText += pageTexts[i];
         }
 
         const quickMatch = hasCitationHints(hints)
@@ -524,8 +619,7 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
         // KHÔNG còn vẽ tuần tự từ trang 1 tới đây nữa (từng khiến mở/zoom 1
         // trích dẫn ở giữa/cuối tài liệu dài phải đợi vẽ xong CẢ ĐỐNG trang
         // không liên quan phía trước mới hiện được gì, đứng hình/giật hẳn).
-        // Trang KHÁC (trước và sau các trang ưu tiên) được vẽ dần ở Bước C —
-        // renderPage tự chèn đúng thứ tự trong DOM dù vẽ không tuần tự.
+        // Trang KHÁC (trước và sau các trang ưu tiên) được vẽ dần ở Bước C.
         const priorityPageIndexes = [targetPageIndex];
         if (priorAnchor) {
           const anchorPageIndex = Math.min(
@@ -537,26 +631,43 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
           }
         }
 
-        // Vẽ 1 trang thành 1 pageWrapper HOÀN CHỈNH (canvas đã render + text
-        // layer đã dựng) — KHÔNG tự chèn vào container. Chèn khi nào, vào
-        // đâu do bên gọi quyết định (xem renderPage vs Bước B/quy trình
-        // hoán đổi nguyên khối bên dưới) — tách riêng để có thể vẽ 1 trang
-        // "chờ sẵn" (detached) rồi hoán đổi vào 1 lượt duy nhất, không có
-        // khung hình trắng ở giữa.
-        const buildPage = async (page: PDFPageProxy, pageNumber: number) => {
+        // Kích thước 1 trang (khớp fit-width + renderZoom hiện tại) — chỉ đo
+        // viewport, KHÔNG vẽ canvas, nên rẻ và đồng bộ.
+        const computeViewport = (page: PDFPageProxy) => {
           const unscaledWidth = page.getViewport({ scale: 1 }).width;
           const fitScale =
             availableWidth > 0 ? availableWidth / unscaledWidth : 1;
-          const scale = fitScale * renderZoom;
-          const viewport = page.getViewport({ scale });
+          return page.getViewport({ scale: fitScale * renderZoom });
+        };
 
-          const pageWrapper = document.createElement("div");
-          pageWrapper.dataset.pageNumber = String(pageNumber);
-          pageWrapper.style.position = "relative";
-          pageWrapper.style.width = `${Math.floor(viewport.width)}px`;
-          pageWrapper.style.height = `${Math.floor(viewport.height)}px`;
-          pageWrapper.style.margin = "0 auto 16px";
-          pageWrapper.style.boxShadow = "0 1px 4px rgba(0,0,0,0.15)";
+        // Tạo 1 pageWrapper RỖNG nhưng ĐÃ ĐÚNG kích thước cuối cùng — mấu
+        // chốt để loại bỏ hẳn lớp bug "cuộn bị đẩy/giật khi vẽ nền": vẽ canvas
+        // thật vào bên trong 1 wrapper sẵn kích thước (paintPage bên dưới)
+        // không hề đổi width/height của nó, nên không làm BẤT KỲ trang nào
+        // khác xê dịch — không còn cần đo/bù scrollTop khi vẽ nền nữa, dù
+        // trang đó nằm trước hay sau vị trí người dùng đang xem, hay người
+        // dùng có tự cuộn đi chỗ khác giữa chừng hay không.
+        const buildPlaceholder = (pageNumber: number, page: PDFPageProxy) => {
+          const viewport = computeViewport(page);
+          const wrapper = document.createElement("div");
+          wrapper.dataset.pageNumber = String(pageNumber);
+          wrapper.style.position = "relative";
+          wrapper.style.width = `${Math.floor(viewport.width)}px`;
+          wrapper.style.height = `${Math.floor(viewport.height)}px`;
+          wrapper.style.margin = "0 auto 16px";
+          wrapper.style.boxShadow = "0 1px 4px rgba(0,0,0,0.15)";
+          return wrapper;
+        };
+
+        // Vẽ canvas + text layer thật vào ĐÚNG placeholder đã có sẵn (không
+        // đổi width/height của nó — xem buildPlaceholder).
+        const paintPage = async (page: PDFPageProxy, pageNumber: number) => {
+          const wrapper = container.querySelector<HTMLElement>(
+            `[data-page-number="${pageNumber}"]`,
+          );
+          if (!wrapper) return;
+
+          const viewport = computeViewport(page);
 
           const canvas = document.createElement("canvas");
           canvas.width = Math.floor(viewport.width * outputScale);
@@ -564,7 +675,12 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
           canvas.style.width = `${Math.floor(viewport.width)}px`;
           canvas.style.height = `${Math.floor(viewport.height)}px`;
           canvas.style.display = "block";
-          pageWrapper.appendChild(canvas);
+
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return;
+          const transform =
+            outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined;
+          await page.render({ canvasContext: ctx, viewport, transform }).promise;
 
           const textLayer = document.createElement("div");
           textLayer.style.position = "absolute";
@@ -572,101 +688,84 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
           textLayer.style.overflow = "hidden";
           textLayer.style.lineHeight = "1";
           textLayer.style.pointerEvents = "none";
-          pageWrapper.appendChild(textLayer);
-
-          const ctx = canvas.getContext("2d");
-          if (!ctx) return pageWrapper;
-          const transform =
-            outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : undefined;
-          await page.render({ canvasContext: ctx, viewport, transform }).promise;
 
           const textContent = await page.getTextContent();
           for (const item of textContent.items) {
-            if (!("str" in item) || !item.str) continue;
+            if (!("str" in item)) continue;
 
-            // Công thức đặt vị trí span text theo đúng cách pdf.js tự dùng
-            // cho text layer của nó (text_layer.js appendText) — fontAscent
-            // xấp xỉ 80% fontHeight, đủ để lớp text vô hình (chỉ phục vụ tìm
-            // kiếm/highlight, không cần chọn chữ) nằm đúng vị trí trên canvas.
-            const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
-            const angle = Math.atan2(tx[1], tx[0]);
-            const fontHeight = Math.hypot(tx[2], tx[3]);
-            const fontAscent = fontHeight * 0.8;
+            if (item.str) {
+              // Công thức đặt vị trí span text theo đúng cách pdf.js tự dùng
+              // cho text layer của nó (text_layer.js appendText) — fontAscent
+              // xấp xỉ 80% fontHeight, đủ để lớp text vô hình (chỉ phục vụ tìm
+              // kiếm/highlight, không cần chọn chữ) nằm đúng vị trí trên canvas.
+              const tx = pdfjsLib.Util.transform(viewport.transform, item.transform);
+              const angle = Math.atan2(tx[1], tx[0]);
+              const fontHeight = Math.hypot(tx[2], tx[3]);
+              const fontAscent = fontHeight * 0.8;
 
-            const left = angle === 0 ? tx[4] : tx[4] + fontAscent * Math.sin(angle);
-            const top =
-              angle === 0
-                ? tx[5] - fontAscent
-                : tx[5] - fontAscent * Math.cos(angle);
+              const left = angle === 0 ? tx[4] : tx[4] + fontAscent * Math.sin(angle);
+              const top =
+                angle === 0
+                  ? tx[5] - fontAscent
+                  : tx[5] - fontAscent * Math.cos(angle);
 
-            const span = document.createElement("span");
-            span.textContent = item.str;
-            span.style.position = "absolute";
-            span.style.left = `${left}px`;
-            span.style.top = `${top}px`;
-            span.style.fontSize = `${fontHeight}px`;
-            span.style.lineHeight = "1";
-            span.style.whiteSpace = "pre";
-            span.style.color = "transparent";
-            span.style.transformOrigin = "0% 0%";
-            if (angle !== 0) {
-              span.style.transform = `rotate(${angle}rad)`;
+              const span = document.createElement("span");
+              // .normalize("NFC") — xem ghi chú tương tự ở bước quét nhanh
+              // fullText phía trên: cùng 1 chữ có dấu có thể tới từ font dưới
+              // dạng tổ hợp, phải quy về cùng dạng với content citation
+              // trước khi flattenTextNodes nối các text node này lại để so
+              // khớp/highlight.
+              span.textContent = item.str.normalize("NFC");
+              span.style.position = "absolute";
+              span.style.left = `${left}px`;
+              span.style.top = `${top}px`;
+              span.style.fontSize = `${fontHeight}px`;
+              span.style.lineHeight = "1";
+              span.style.whiteSpace = "pre";
+              span.style.color = "transparent";
+              span.style.transformOrigin = "0% 0%";
+              if (angle !== 0) {
+                span.style.transform = `rotate(${angle}rad)`;
+              }
+              textLayer.appendChild(span);
             }
-            textLayer.appendChild(span);
+
+            // pdf.js đánh dấu ranh giới cuối dòng bằng cờ `hasEOL` (thường
+            // kèm str RỖNG, bị bỏ qua ở nhánh trên) — không chèn gì cho ranh
+            // giới này thì lớp text vô hình dùng để tìm kiếm/highlight
+            // (flattenTextNodes bên citation-match.ts, nối các text node
+            // KHÔNG có ký tự phân cách) sẽ dính liền 2 dòng thành 1 từ, y hệt
+            // bug đã sửa ở bước quét nhanh fullText phía trên. `position:
+            // absolute` không toạ độ để không ảnh hưởng layout — bản thân "\n"
+            // không phải glyph hiển thị nên không cần set color/kích thước.
+            if (item.hasEOL) {
+              const eolMarker = document.createElement("span");
+              eolMarker.textContent = "\n";
+              eolMarker.style.position = "absolute";
+              textLayer.appendChild(eolMarker);
+            }
           }
 
-          return pageWrapper;
-        };
-
-        // Vẽ 1 trang RỒI CHÈN NGAY vào container đang sống — dùng cho Bước C
-        // (vẽ nền, container đã có sẵn nội dung, cần chèn đúng thứ tự dù vẽ
-        // không tuần tự tuyệt đối).
-        const renderPage = async (page: PDFPageProxy, pageNumber: number) => {
-          const pageWrapper = await buildPage(page, pageNumber);
-          if (!pageWrapper) return;
-
-          // Chèn đúng thứ tự trang dù các trang có thể được vẽ xong không
-          // theo tuần tự tuyệt đối — tìm trang có số thứ tự lớn hơn gần nhất
-          // để chèn trước nó, thay vì luôn appendChild (chỉ đúng khi vẽ tuần
-          // tự từ đầu).
-          const nextSibling = Array.from(container.children).find(
-            (child) =>
-              Number((child as HTMLElement).dataset.pageNumber) > pageNumber,
-          );
-          container.insertBefore(pageWrapper, nextSibling ?? null);
+          wrapper.replaceChildren(canvas, textLayer);
         };
 
         if (cancelled) return;
 
-        // Bước B: vẽ (các) trang ƯU TIÊN thành pageWrapper HOÀN CHỈNH trước
-        // — CHƯA đụng gì tới container đang sống (nội dung CŨ, đã được
-        // requestZoom phóng to/nhỏ tạm bằng CSS transform, vẫn nguyên trên
-        // màn hình suốt lúc này). Vẽ canvas xong mới hoán đổi.
-        const sortedPriorityIndexes = [...priorityPageIndexes].sort(
-          (a, b) => a - b,
-        );
-        const priorityWrappers: HTMLDivElement[] = [];
-        for (const pageIndex of sortedPriorityIndexes) {
-          if (cancelled) return;
-          const wrapper = await buildPage(pages[pageIndex], pageIndex + 1);
-          if (wrapper) priorityWrappers.push(wrapper);
-        }
+        // Bước B: tạo placeholder cho TOÀN BỘ trang (rẻ, đồng bộ, không vẽ
+        // canvas) rồi hoán đổi 1 LẦN DUY NHẤT — tổng chiều cao thật của tài
+        // liệu ĐÃ ĐÚNG NGAY TỪ ĐÂY, trước khi vẽ bất kỳ canvas nào. Đây là
+        // điểm khác biệt cốt lõi so với cách cũ (chỉ vẽ trước 1-2 trang ưu
+        // tiên rồi chèn dần các trang còn lại ở nền, phải dò/bù scrollTop mỗi
+        // lần chèn — dễ vỡ khi người dùng tự cuộn trong lúc đó, không bao
+        // giờ ổn định thật sự). Giờ vẽ canvas vào placeholder có sẵn kích
+        // thước không làm bất kỳ trang nào xê dịch nữa nên phần cuộn tới
+        // đúng đoạn trích bên dưới không còn phụ thuộc thứ tự/tốc độ vẽ nền.
+        const placeholders = pages.map((page, i) => buildPlaceholder(i + 1, page));
         if (cancelled) return;
 
-        // HOÁN ĐỔI nguyên khối: xoá nội dung CŨ + chèn ngay (các) trang MỚI
-        // đã vẽ xong ở trên, trong CÙNG 1 nhịp đồng bộ (không có await/
-        // setTimeout xen giữa) — trình duyệt không vẽ lại màn hình giữa 2
-        // dòng lệnh JS đồng bộ liền nhau, nên sẽ không có lấy 1 khung hình
-        // trắng nào lọt vào giữa lúc xoá và lúc có nội dung mới, khác hẳn
-        // cách cũ (xoá trước, vẽ sau — hở ra đúng khoảng trắng đang bị kêu).
-        // Tiện thể trả containerRef về đúng scale thật (bỏ CSS transform
-        // preview của requestZoom, nếu có) — tắt tạm transition khi làm việc
-        // này (không thôi bị hoạt ảnh hoá dở dang), trả lại quyền cho
-        // className (transition-transform) ngay sau qua 1 lần ép reflow, để
-        // lần bấm zoom TIẾP THEO vẫn mượt bình thường.
         container.style.transition = "none";
         container.innerHTML = "";
-        for (const wrapper of priorityWrappers) {
+        for (const wrapper of placeholders) {
           container.appendChild(wrapper);
         }
         container.style.transform = "";
@@ -678,6 +777,24 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
         if (hScrollBarRef.current && hScrollSpacerRef.current) {
           syncHorizontalScrollbar(container, hScrollBarRef.current, hScrollSpacerRef.current);
         }
+
+        // Đổi zoom trên CÙNG 1 trích dẫn: khôi phục lại ĐÚNG vị trí đang xem
+        // ngay sau cú hoán đổi — chỉ cần làm 1 LẦN ở đây (không phải lặp lại
+        // mỗi lần vẽ thêm 1 trang như trước) vì từ đây trở đi không trang
+        // nào còn đổi kích thước nữa.
+        if (!isNewCitation && priorAnchor) {
+          restoreScrollAnchor(container, priorAnchor);
+        }
+
+        // Vẽ NGAY nội dung thật cho (các) trang ƯU TIÊN — trang chứa đoạn
+        // trích, và trang đang neo (nếu đổi zoom mà trước đó đã cuộn đi chỗ
+        // khác) — để có nội dung/tô sáng/cuộn tới ngay, không phải đợi vẽ
+        // xong toàn bộ tài liệu trước.
+        for (const pageIndex of priorityPageIndexes) {
+          if (cancelled) return;
+          await paintPage(pages[pageIndex], pageIndex + 1);
+        }
+        if (cancelled) return;
 
         // Luôn tô sáng đoạn trích nếu có (dù đây là trích dẫn mới hay chỉ
         // đổi zoom) — nhưng CHỈ CUỘN tới đúng đoạn trích (ghim lên gần đỉnh,
@@ -702,13 +819,19 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
         if (isNewCitation) {
           const scroller = mark ? findScrollableAncestor(container) : null;
           if (mark && scroller) {
-            // Thứ tự bắt buộc: đảm bảo chỗ cuộn + chừa chỗ cho toolbar TRƯỚC
-            // khi đo — đo trước rồi mới nới chỗ sẽ ra số đo dựa trên bố cục
-            // cũ (chưa nới), lại lệch y như bug ban đầu.
-            ensureScrollRoom(scroller, container);
-            applyScrollPaddingForToolbar(scroller, toolbarRef.current);
-            const targetTop = measureTopAlignedScrollTop(scroller, mark);
-            pendingScrollAnimation = animateScrollTo(scroller, targetTop);
+            // Không còn cần "ensureScrollRoom" nữa — toàn bộ placeholder (kể
+            // cả các trang chưa vẽ canvas) đã có mặt từ Bước B nên tổng
+            // chiều cao đã đúng NGAY TỪ ĐẦU, luôn đủ chỗ để cuộn đoạn trích
+            // lên đỉnh dù nó rơi vào trang nào. Chừa đệm bằng đúng chiều cao
+            // thanh công cụ zoom sticky (+16px) để đoạn trích không bị nó
+            // che mất.
+            const topPadding = (toolbarRef.current?.offsetHeight ?? 0) + 16;
+            const targetTop = computeTopAlignedScrollTop(scroller, mark, topPadding);
+            pendingScrollAnimation = animateScrollTo(
+              scroller,
+              targetTop,
+              () => cancelled,
+            );
           } else if (priorAnchor) {
             restoreScrollAnchor(container, priorAnchor);
           }
@@ -726,99 +849,62 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
           if (cancelled) return;
         }
 
-        // Bước C: vẽ MỌI trang còn lại (cả trước lẫn sau các trang ưu tiên ở
-        // Bước B) ở NỀN — dùng requestIdleCallback thay vì cứ vẽ liền tù tì,
-        // để không giành khung hình với thao tác cuộn/tương tác của người
-        // dùng.
-        //
-        // VẤN ĐỀ khi chèn trang NẰM TRƯỚC (số nhỏ hơn) trang đang xem: trang
-        // mới chèn vào ĐẨY trang đang xem (và cả khung nhìn, vì scrollTop là
-        // 1 giá trị pixel cố định, không tự "trôi theo" nội dung) xuống dưới
-        // — coi như đang xem Điều 134 (chỉ 1-2 trang được vẽ ngay từ đầu),
-        // lát sau Bước C âm thầm chèn xong các trang 1..133 ở TRÊN nó thì
-        // khung nhìn (vẫn đứng yên ở đúng scrollTop cũ) sẽ lộ ra đúng NỘI
-        // DUNG CỦA TRANG KHÁC (Điều 60, 70...) chứ không còn là Điều 134 nữa
-        // — đúng hiện tượng "tự nhảy lung tung" đang gặp, càng zoom nhiều
-        // lần (mỗi lần lại xoá vẽ lại từ đầu, Bước C lại chạy lại từ đầu)
-        // càng dễ trúng đúng lúc nó đang chèn dở phía trên.
-        //
-        // Khắc phục: theo dõi 1 trang MỐC (đang thật sự hiển thị — ưu tiên
-        // trang đang neo, nếu đổi zoom mà đã cuộn đi nơi khác; không thì
-        // trang chứa đoạn trích), đo lại vị trí của nó trên màn hình trước/
-        // sau mỗi lần chèn — hễ nó bị xê dịch (do trang mới chèn nằm phía
-        // trên nó) là bù lại NGAY bằng đúng ngần ấy vào scrollTop, giữ cho
-        // nội dung đang xem đứng yên tuyệt đối bất kể chèn thêm gì ở nền.
-        //
-        // BUG đã gặp (bấm 1 trích dẫn MỚI cách xa trích dẫn cũ, vd đang xem
-        // Điều 160 bấm sang Điều 60): điều kiện dưới đây trước đây LUÔN ưu
-        // tiên priorAnchor hễ nó tồn tại — kể cả khi isNewCitation=true.
-        // priorAnchor lúc này lại là trang CŨ (160), tức "trang mốc" đứng
-        // yên là trang mà người dùng VỪA RỜI ĐI, không phải trang họ vừa
-        // cuộn animateScrollTo tới (60). Hậu quả: các trang chèn nền NẰM
-        // GIỮA 60 và 160 (61..159) đẩy trang 160 xuống -> code bù lại
-        // scrollTop để giữ 160 đứng yên -> nhưng bù kiểu đó lại đẩy khung
-        // nhìn (đang đứng ở 60) TRÔI NGƯỢC LÊN, đúng hiện tượng "chèn 1 đống
-        // ở giữa, đẩy mất Điều 60 tuốt lên trên". CHỈ dùng priorAnchor làm
-        // mốc khi đây thực sự là đổi zoom trên CÙNG 1 trích dẫn
-        // (!isNewCitation, khớp đúng nhánh restoreScrollAnchor ở trên) —
-        // trích dẫn MỚI luôn phải neo theo trang đích MỚI (targetPageIndex),
-        // đúng nơi animateScrollTo vừa đưa người dùng tới.
-        const scrollAnchorPageNumber =
-          !isNewCitation && priorAnchor
-            ? Math.min(priorAnchor.pageNumber, pages.length)
-            : targetPageIndex + 1;
-        const scrollAnchorEl = container.querySelector<HTMLElement>(
-          `[data-page-number="${scrollAnchorPageNumber}"]`,
-        );
+        // Bước C: vẽ canvas thật cho MỌI trang còn lại ở NỀN — dùng
+        // requestIdleCallback thay vì vẽ liền tù tì, để không giành khung
+        // hình với thao tác cuộn/tương tác của người dùng. Khác về CĂN BẢN
+        // so với trước: placeholder của MỌI trang (kể cả các trang còn lại
+        // này) đã có mặt và đúng kích thước từ Bước B rồi — vẽ canvas vào
+        // bên trong 1 placeholder có sẵn KHÔNG đổi kích thước của nó, nên
+        // không làm bất kỳ trang nào khác xê dịch. Không còn cần đo/bù
+        // scrollTop ở đây nữa (khỏi phải theo dõi "trang mốc" gì cả) — dù
+        // người dùng đứng yên ở đúng đoạn trích hay tự cuộn đi đọc tiếp, vị
+        // trí của họ không bao giờ bị phần vẽ nền này làm xê dịch.
         const backgroundScroller = findScrollableAncestor(container);
-
+        const remainingPageIndexes = new Set<number>();
         for (let i = 0; i < pages.length; i += 1) {
-          if (priorityPageIndexes.includes(i)) continue;
+          if (!priorityPageIndexes.includes(i)) remainingPageIndexes.add(i);
+        }
+
+        while (remainingPageIndexes.size > 0) {
           if (cancelled) return;
           await yieldToIdle();
           if (cancelled) return;
 
-          const beforeTop =
-            scrollAnchorEl && backgroundScroller
-              ? scrollAnchorEl.getBoundingClientRect().top
-              : null;
-          await renderPage(pages[i], i + 1);
-          // Bấm 1 trích dẫn MỚI (đổi hintsKey) trong lúc Bước C của lượt
-          // TRƯỚC vẫn còn dở — cleanup đã set cancelled=true cho lượt cũ,
-          // nhưng renderPage() ở trên là 1 await đang bay giữa chừng, không
-          // "huỷ" ngay được — nó vẫn hoàn tất VÀ chèn xong trang vào DOM.
-          // Nếu không chặn ở đây, dòng bù scrollTop ngay dưới sẽ chạy tiếp
-          // dựa trên anchor CỦA TRÍCH DẪN CŨ, kéo scrollTop lệch NGAY GIỮA
-          // lúc hiệu ứng cuộn mượt tới trích dẫn MỚI (animateScrollTo của
-          // effect mới) đang chạy — đúng cảm giác "vừa cuộn tới nơi thì bị
-          // kéo lệch" người dùng gặp phải. Kiểm tra lại cancelled ngay sau
-          // await để lượt cũ dừng hẳn, không đụng thêm vào scrollTop nữa.
-          if (cancelled) return;
-          if (beforeTop !== null && scrollAnchorEl && backgroundScroller) {
-            const afterTop = scrollAnchorEl.getBoundingClientRect().top;
-            const delta = afterTop - beforeTop;
-            if (delta !== 0) {
-              backgroundScroller.scrollTop += delta;
+          // Ưu tiên vẽ trang GẦN vị trí đang xem nhất trước — chỉ để nội
+          // dung hiện ra gần chỗ đang đọc sớm hơn, KHÔNG ảnh hưởng gì tới độ
+          // chính xác của vị trí cuộn (không còn phụ thuộc thứ tự vẽ nữa).
+          const currentPageNumber =
+            (backgroundScroller
+              ? captureScrollAnchor(container)?.pageNumber
+              : null) ?? targetPageIndex + 1;
+
+          let nextIndex = -1;
+          let nextDistance = Infinity;
+          for (const idx of remainingPageIndexes) {
+            const distance = Math.abs(idx + 1 - currentPageNumber);
+            if (distance < nextDistance) {
+              nextDistance = distance;
+              nextIndex = idx;
             }
           }
+          if (nextIndex === -1) break;
+          remainingPageIndexes.delete(nextIndex);
+
+          await paintPage(pages[nextIndex], nextIndex + 1);
+          if (cancelled) return;
         }
         if (hScrollBarRef.current && hScrollSpacerRef.current) {
           syncHorizontalScrollbar(container, hScrollBarRef.current, hScrollSpacerRef.current);
         }
-
-        // Dọn khoảng đệm tạm (xem ensureScrollRoom) — giờ toàn bộ tài liệu đã
-        // vẽ xong, chiều cao thật của nội dung tự nó đã đủ (nếu có) để cuộn,
-        // không cần đệm giả nữa.
-        removeScrollRoom(container);
       } catch (err) {
         // Lỡ văng lỗi giữa chừng thì vẫn phải trả containerRef về trạng thái
-        // bình thường — không thôi panel kẹt phóng to/nhỏ, mất chỗ cuộn, hoặc
-        // kẹt "transition: none" (lỡ văng ngay giữa đoạn tắt/bật tạm ở trên)
+        // bình thường — không thôi panel kẹt phóng to/nhỏ hoặc kẹt
+        // "transition: none" (lỡ văng ngay giữa đoạn tắt/bật tạm ở trên)
         // vĩnh viễn.
         container.style.transition = "";
         container.style.transform = "";
         zoomAnchorRef.current = null;
-        removeScrollRoom(container);
+        setScanProgress(null);
         if (!cancelled) {
           console.error(err);
           onError("Không thể hiển thị tài liệu PDF.");
@@ -830,7 +916,7 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoadingDoc, renderZoom, hintsKey]);
+  }, [isLoadingDoc, renderZoom, hintsKey, widthRenderTrigger]);
 
   useEffect(() => {
     return () => {
@@ -879,6 +965,12 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
       {isLoadingDoc && (
         <div className="py-12 text-center text-sm text-muted-foreground">
           Đang tải tài liệu...
+        </div>
+      )}
+      {!isLoadingDoc && scanProgress && (
+        <div className="py-12 text-center text-sm text-muted-foreground">
+          Đang tìm vị trí trích dẫn... ({scanProgress.done}/{scanProgress.total}{" "}
+          trang)
         </div>
       )}
       <div

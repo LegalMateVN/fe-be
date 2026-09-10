@@ -13,9 +13,11 @@ import {
   BrainCircuit,
   Check,
   ChevronDown,
+  ChevronsUpDown,
   Copy,
   Edit,
   FileOutput,
+  FileText,
   Gauge,
   Image as ImageIcon,
   Loader2,
@@ -31,7 +33,6 @@ import {
   Scale,
   Search,
   Send,
-  Settings,
   Square,
   Trash2,
   User,
@@ -43,6 +44,7 @@ import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 
+import { ChatAttachmentViewer } from "@/components/chat-attachment-viewer";
 import { DocumentCitationViewer } from "@/components/document-citation-viewer";
 import { HeaderMenu } from "@/components/header-menu";
 import {
@@ -70,6 +72,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { CitationHints } from "@/lib/document-viewer/citation-match";
@@ -577,6 +580,63 @@ function SentImageAttachment({
   );
 }
 
+// Màu icon theo mimeType — chỉ để phân biệt trực quan (PDF đỏ, còn lại xanh
+// dương, giống quy ước phổ biến của các app file/office), KHÔNG đổi nhãn phụ
+// bên dưới tên file (luôn "Document"/"Tài liệu" chung, giống thẻ đính kèm của
+// ChatGPT — xem SentFileAttachment).
+const DOCX_MIME_TYPE =
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const ATTACHMENT_TYPE_ACCENT: Record<string, string> = {
+  "application/pdf":
+    "bg-red-500/10 text-red-600 dark:bg-red-500/15 dark:text-red-400",
+  [DOCX_MIME_TYPE]:
+    "bg-blue-500/10 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400",
+};
+const DEFAULT_ATTACHMENT_ACCENT =
+  "bg-blue-500/10 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400";
+
+// Thẻ file (PDF/DOC/TXT...) đính kèm trong tin nhắn ĐÃ GỬI — đứng riêng
+// (không lồng trong bong bóng đỏ, xem nơi gọi), phong cách thẻ trắng/nền
+// trung tính + icon vuông màu kiểu ChatGPT thay vì chip nhỏ nhét chữ. Bấm vào
+// mở panel xem file bên phải (onOpen, xem handleOpenAttachment trong
+// ChatInterface) — panel đó (ChatAttachmentViewer) mới là nơi resolve
+// presigned URL + tự render theo mimeType, ở đây chỉ cần biết mở panel.
+function SentFileAttachment({
+  fileName,
+  mimeType,
+  onOpen,
+}: {
+  fileName: string;
+  mimeType: string;
+  onOpen: () => void;
+}) {
+  const { t } = useTranslation();
+  const accentClass = ATTACHMENT_TYPE_ACCENT[mimeType] ?? DEFAULT_ATTACHMENT_ACCENT;
+
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      title={fileName}
+      className="flex w-56 items-center gap-3 rounded-xl border border-border bg-card px-3 py-2.5 text-left shadow-sm transition-colors hover:bg-accent sm:w-64"
+    >
+      <span
+        className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${accentClass}`}
+      >
+        <FileText className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-medium text-foreground">
+          {fileName}
+        </span>
+        <span className="block truncate text-xs text-muted-foreground">
+          {t("chat.attachmentTypeDocument")}
+        </span>
+      </span>
+    </button>
+  );
+}
+
 interface ChatListItemProps {
   chat: ChatHistoryItem;
   isActive: boolean;
@@ -1070,11 +1130,13 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(
     () => typeof window === "undefined" || window.innerWidth >= 768,
   );
-  const [showUserMenu, setShowUserMenu] = useState<boolean>(false);
   const [deletingChat, setDeletingChat] = useState<ChatHistoryItem | null>(
     null,
   );
   const [isDeletingChat, setIsDeletingChat] = useState<boolean>(false);
+  // Hộp thoại xác nhận trước khi đăng xuất — tránh bấm nhầm "Đăng xuất" ngay
+  // trong menu thả xuống (cạnh "Hồ sơ cá nhân") mà mất luôn phiên đang dùng.
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState<boolean>(false);
   // Citation đang mở trong panel nguồn (trượt từ phải, đẩy layout — xem
   // JSX cuối component) — null khi panel đang đóng. Title tài liệu tách
   // riêng vì chỉ biết được sau khi DocumentCitationViewer fetch xong (xem
@@ -1083,6 +1145,15 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const [activeCitationTitle, setActiveCitationTitle] = useState<string | null>(
     null,
   );
+  // File đính kèm (KHÔNG phải ảnh — ảnh có lightbox riêng, xem lightboxImage)
+  // đang xem trong panel bên phải — dùng CHUNG panel trượt với activeCitation
+  // ở trên (2 state loại trừ nhau: mở cái này thì đóng cái kia, xem
+  // handleOpenAttachment/JSX panel cuối component), không mở tab mới nữa.
+  const [activeAttachment, setActiveAttachment] = useState<{
+    objectKey: string;
+    fileName: string;
+    mimeType: string;
+  } | null>(null);
   // Ảnh đính kèm đang xem to (bấm vào thumbnail trong SentImageAttachment) —
   // null khi lightbox đang đóng, xem <Dialog> cuối component.
   const [lightboxImage, setLightboxImage] = useState<{
@@ -1158,26 +1229,27 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   };
 
   // Panel là 1 div thường (không dùng Dialog/Sheet) nên không tự có phím Esc
-  // để đóng như trước — thêm lại cho quen tay, chỉ khi panel đang mở.
+  // để đóng như trước — thêm lại cho quen tay, chỉ khi panel đang mở (citation
+  // hoặc attachment, dùng chung 1 panel — xem activeAttachment ở trên).
   useEffect(() => {
-    if (!activeCitation) return;
+    if (!activeCitation && !activeAttachment) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setActiveCitation(null);
         setActiveCitationTitle(null);
+        setActiveAttachment(null);
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [activeCitation]);
+  }, [activeCitation, activeAttachment]);
   const [draggedChatId, setDraggedChatId] = useState<number | null>(null);
   // "pinned-<id>" / "recent-<id>": vạch đỏ hiện NGAY TRÊN item đó.
   // "pinned-end" / "recent-end": vạch đỏ hiện ở cuối danh sách nhóm đó.
   const [dropIndicatorKey, setDropIndicatorKey] = useState<string | null>(null);
 
-  const userMenuRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLElement>(null);
   const sessionListRef = useRef<HTMLDivElement>(null);
@@ -1196,6 +1268,20 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     isInitialLoadRef.current = true;
   }, [activeSessionId]);
 
+  // Tên tab trình duyệt theo đúng tiêu đề cuộc trò chuyện đang mở (giống
+  // Gemini/ChatGPT) — không phải tên cố định "LegalMateVN" ở
+  // app/layout.tsx (đó chỉ còn là fallback lúc chưa mở session nào, vd trang
+  // "Cuộc trò chuyện mới"). Cập nhật lại mỗi khi activeSessionId đổi (chuyển
+  // session) LẪN mỗi khi title của session đang mở tự đổi (tên đang gõ dần
+  // từng chữ từ event title_chunk/title_done — xem chat-store.ts), nên phụ
+  // thuộc cả `chatHistory` chứ không chỉ activeSessionId. Xem
+  // hooks/use-document-title.ts để biết vì sao cần MutationObserver thay vì
+  // chỉ gán document.title 1 lần.
+  const activeSessionTitle = chatHistory.find(
+    (chat) => chat.id === activeSessionId,
+  )?.title;
+  useDocumentTitle(activeSessionTitle || "LegalMateVN");
+
   // Độ rộng scrollbar thật của trình duyệt/OS hiện tại (khác nhau tuỳ máy,
   // và bằng 0 khi nội dung chưa đủ dài để cuộn) — đo trực tiếp thay vì đoán
   // 1 số cố định, để header chừa đúng khoảng này ra, không đè lên scrollbar.
@@ -1210,6 +1296,29 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     window.addEventListener("resize", measure);
     return () => window.removeEventListener("resize", measure);
   }, [messages, isNewConversation]);
+
+  // Composer/footer giờ nằm ĐÈ (absolute, bottom-0) lên đáy main thay vì là 1
+  // flex sibling chiếm chỗ riêng — để main luôn cao đúng bằng hết phần còn
+  // lại của cột (thanh cuộn dọc thật của nó kéo dài hết xuống đáy trang, xem
+  // header main bên dưới), NHƯNG vẫn phải đo chiều cao footer thật (đổi liên
+  // tục: composer nhiều dòng, banner lỗi, preview đính kèm...) để chừa đúng
+  // khoảng đệm dưới cùng danh sách tin nhắn, tránh tin nhắn cuối bị footer đè
+  // lên. Dùng ResizeObserver (không phải giá trị cố định) vì nếu chỉ ước
+  // lượng 1 số px, footer cao hơn lúc composer xuống nhiều dòng sẽ che mất 1
+  // phần tin nhắn cuối.
+  const footerRef = useRef<HTMLDivElement>(null);
+  const [footerHeight, setFooterHeight] = useState(0);
+
+  useLayoutEffect(() => {
+    const el = footerRef.current;
+    if (!el) return;
+
+    const measure = () => setFooterHeight(el.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [isNewConversation]);
 
   const userName = user?.name || t("common.user");
 
@@ -1296,13 +1405,29 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
 
   const handleLogout = () => {
     logout();
-    setShowUserMenu(false);
     router.push("/login");
   };
 
   const handleOpenProfile = () => {
-    setShowUserMenu(false);
     router.push("/profile");
+  };
+
+  // Panel bên phải dùng chung cho citation lẫn attachment (2 state loại trừ
+  // nhau) — mở cái này phải đóng cái kia, không thì panel hiện lẫn lộn tiêu
+  // đề/nội dung cũ của loại trước đó trong khoảnh khắc chuyển tiếp.
+  const handleOpenCitation = (citation: Citation) => {
+    setActiveAttachment(null);
+    setActiveCitation(citation);
+  };
+
+  const handleOpenAttachment = (attachment: {
+    objectKey: string;
+    fileName: string;
+    mimeType: string;
+  }) => {
+    setActiveCitation(null);
+    setActiveCitationTitle(null);
+    setActiveAttachment(attachment);
   };
 
   const handleNewConversation = () => {
@@ -1477,21 +1602,6 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   useEffect(() => {
     measureComposerRef.current();
   }, [inputValue]);
-
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (
-        userMenuRef.current &&
-        !userMenuRef.current.contains(event.target as Node)
-      ) {
-        setShowUserMenu(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, []);
 
   const handleScroll = () => {
     const container = scrollContainerRef.current;
@@ -1703,7 +1813,15 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
 
   const handleCopyMessage = async (id: string | number, content: string) => {
     try {
-      await navigator.clipboard.writeText(content);
+      // Bỏ marker trích dẫn "[[n]]" (xem CITATION_MARKER_RE, model chèn
+      // inline ngay sau câu/mệnh đề — hiển thị trên màn hình thành số bấm
+      // được, xem remarkCitationRefs) trước khi copy — người dùng copy câu
+      // trả lời để dùng chỗ khác, không cần/không hiểu mấy con số trích dẫn
+      // nội bộ này.
+      const textToCopy = content
+        .replace(CITATION_MARKER_RE, "")
+        .replace(/[ \t]{2,}/g, " ");
+      await navigator.clipboard.writeText(textToCopy);
       setCopiedMessageId(id);
       setTimeout(() => {
         setCopiedMessageId((current) => (current === id ? null : current));
@@ -1777,18 +1895,23 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             // (fail-soft, KHÔNG chặn gửi) — khác "error" = upload thất bại
             // hẳn (phải xoá/thử lại).
             const contentWarning = status === "ready" ? result?.error : null;
+            const hasWarning = status === "error" || Boolean(contentWarning);
+            const accentClass =
+              ATTACHMENT_TYPE_ACCENT[file.type] ?? DEFAULT_ATTACHMENT_ACCENT;
             return (
               <div
                 key={localId}
                 title={errorMessage ?? contentWarning ?? undefined}
-                className={`relative flex items-center gap-2 rounded-xl pl-2 pr-7 py-1.5 max-w-50 ${
+                className={`group relative flex w-56 items-center gap-3 rounded-xl border px-3 py-2.5 pr-7 sm:w-64 ${
                   status === "error"
-                    ? "bg-destructive/10 border border-destructive/30"
-                    : "bg-accent"
+                    ? "border-destructive/30 bg-destructive/10"
+                    : "border-border bg-card"
                 }`}
               >
                 {status === "uploading" ? (
-                  <Loader2 className="w-4 h-4 text-muted-foreground shrink-0 animate-spin" />
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                  </span>
                 ) : url ? (
                   // next/image không tối ưu được blob: URL cục bộ (chỉ tồn tại
                   // phía client, không phải asset tĩnh/remote) — dùng <img>
@@ -1797,23 +1920,42 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                   <img
                     src={url}
                     alt={file.name}
-                    className="w-8 h-8 rounded-lg object-cover shrink-0"
+                    className="h-9 w-9 shrink-0 rounded-lg object-cover"
                   />
                 ) : (
-                  <Paperclip className="w-4 h-4 text-muted-foreground shrink-0" />
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${accentClass}`}
+                  >
+                    <FileText className="h-5 w-5" />
+                  </span>
                 )}
-                <span className="text-xs text-foreground truncate">
-                  {file.name}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-foreground">
+                    {file.name}
+                  </span>
+                  <span
+                    className={`flex items-center gap-1 truncate text-xs ${
+                      hasWarning ? "text-destructive" : "text-muted-foreground"
+                    }`}
+                  >
+                    {hasWarning && (
+                      <AlertCircle className="h-3 w-3 shrink-0" />
+                    )}
+                    <span className="truncate">
+                      {hasWarning
+                        ? errorMessage ?? contentWarning
+                        : status === "uploading"
+                          ? t("chat.attachmentUploading")
+                          : t("chat.attachmentTypeDocument")}
+                    </span>
+                  </span>
                 </span>
-                {(status === "error" || contentWarning) && (
-                  <AlertCircle className="w-3.5 h-3.5 text-destructive shrink-0" />
-                )}
                 {status === "error" && (
                   <button
                     type="button"
                     onClick={() => retryAttachment(localId)}
                     aria-label={t("chat.retryAttachment")}
-                    className="absolute right-7 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground hover:bg-background"
+                    className="absolute right-7 top-2 rounded-full p-0.5 text-muted-foreground hover:text-foreground hover:bg-background"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                   </button>
@@ -1822,7 +1964,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                   type="button"
                   onClick={() => removeAttachment(localId)}
                   aria-label={t("chat.removeAttachment")}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground hover:bg-background"
+                  className="absolute right-1.5 top-2 rounded-full p-0.5 text-muted-foreground hover:text-foreground hover:bg-background"
                 >
                   <X className="w-3.5 h-3.5" />
                 </button>
@@ -2066,14 +2208,19 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       >
         <div className="w-72 flex flex-col h-full">
           <div className="flex items-center justify-between p-4 h-16">
-            <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleNewConversation}
+              title={t("chat.newConversation")}
+              className="flex items-center gap-3 rounded-lg -m-1 p-1 transition-colors hover:bg-accent"
+            >
               <div className="bg-primary p-1.5 rounded-lg">
                 <Scale className="text-primary-foreground w-5 h-5" />
               </div>
               <span className="font-bold text-lg text-foreground">
                 LegalMateVN
               </span>
-            </div>
+            </button>
             <Button
               variant="ghost"
               size="icon"
@@ -2225,52 +2372,15 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             )}
           </div>
 
-          <div
-            ref={userMenuRef}
-            className="p-4 border-t border-border mt-auto relative"
-          >
-            {showUserMenu && (
-              <div className="absolute bottom-20 left-4 right-4 bg-popover border border-border rounded-xl shadow-xl p-2 z-50 animate-in fade-in slide-in-from-bottom-2">
-                <button
-                  type="button"
-                  onClick={handleOpenProfile}
-                  className="mb-1 w-full rounded-lg border-b border-border px-3 py-3 text-left transition-colors hover:bg-accent"
-                >
-                  <div className="flex items-center gap-3">
-                    <Avatar className="h-10 w-10">
-                      {avatarUrl && (
-                        <AvatarImage src={avatarUrl} alt={userName} />
-                      )}
-                      <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
-                        {avatarChar}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="text-sm font-semibold text-foreground">
-                        {userName}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {user?.role === "admin" ? "Admin" : t("common.user")}
-                      </p>
-                    </div>
-                  </div>
-                </button>
-                <Button
-                  variant="ghost"
-                  onClick={handleLogout}
-                  className="w-full justify-start gap-3 text-destructive hover:bg-destructive/10"
-                >
-                  <LogOut className="w-4 h-4" />
-                  {t("common.logout")}
-                </Button>
-              </div>
-            )}
-
-            <div className="flex items-center justify-between p-2 -mx-2 rounded-lg transition-colors">
-              <button
-                type="button"
-                onClick={handleOpenProfile}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left transition-colors hover:bg-accent"
+          <div className="p-4 border-t border-border mt-auto">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <button
+                    type="button"
+                    className="flex w-full items-center gap-3 rounded-lg p-2 -mx-2 text-left transition-colors hover:bg-accent data-open:bg-accent data-open:text-accent-foreground"
+                  />
+                }
               >
                 <Avatar className="h-9 w-9">
                   {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
@@ -2278,28 +2388,31 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     {avatarChar}
                   </AvatarFallback>
                 </Avatar>
-                <div className="flex flex-col">
-                  <span className="text-sm font-semibold text-foreground">
+                <div className="flex min-w-0 flex-1 flex-col overflow-hidden text-left">
+                  <span className="truncate text-sm font-semibold text-foreground">
                     {userName}
                   </span>
-                  <span className="text-xs text-muted-foreground">
+                  <span className="truncate text-xs text-muted-foreground">
                     {user?.role === "admin" ? "Admin" : t("common.user")}
                   </span>
                 </div>
-              </button>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => setShowUserMenu((prev) => !prev)}
-                className={`h-9 w-9 rounded-lg transition-colors ${
-                  showUserMenu
-                    ? "bg-accent text-accent-foreground"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
-                }`}
-              >
-                <Settings className="w-5 h-5" />
-              </Button>
-            </div>
+                <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="top" className="min-w-56">
+                <DropdownMenuItem onClick={handleOpenProfile} className="h-9">
+                  <User className="w-4 h-4" />
+                  {t("profile.title")}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={() => setShowLogoutConfirm(true)}
+                  className="h-9"
+                >
+                  <LogOut className="w-4 h-4" />
+                  {t("common.logout")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </div>
       </aside>
@@ -2320,14 +2433,17 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           >
             <Menu className="w-6 h-6" />
           </Button>
-          <div
-            className={`font-bold text-foreground text-lg flex items-center gap-2 transition-opacity duration-300 ${
+          <button
+            type="button"
+            onClick={handleNewConversation}
+            title={t("chat.newConversation")}
+            className={`font-bold text-foreground text-lg flex items-center gap-2 rounded-lg transition-opacity duration-300 ${
               isSidebarOpen ? "opacity-0 md:hidden" : "opacity-100 block"
             }`}
           >
             <Scale className="text-primary w-5 h-5 hidden md:block" />
             LegalMateVN
-          </div>
+          </button>
           <div className="ml-auto">
             <HeaderMenu />
           </div>
@@ -2355,9 +2471,12 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             <main
               ref={scrollContainerRef}
               onScroll={handleScroll}
-              className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-6 pt-20 md:pt-20"
+              className="flex-1 overflow-y-auto overflow-x-hidden"
             >
-              <div className="w-full max-w-3xl mx-auto space-y-6">
+              <div
+                className="w-full max-w-3xl mx-auto space-y-6 p-4 sm:p-6 pt-20 md:pt-20"
+                style={{ paddingBottom: footerHeight }}
+              >
                 {isLoadingMoreMessages && (
                   <div className="flex justify-center py-2">
                     <Loader2 className="w-4 h-4 text-muted-foreground animate-spin" />
@@ -2404,22 +2523,30 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                           </div>
                         )}
 
+                        {/* Đứng riêng NGOÀI bong bóng đỏ (giống ảnh ở trên),
+                            không lồng bên trong nữa — thẻ trắng/nền trung tính
+                            kiểu ChatGPT lồng trong bong bóng đỏ sẽ vỡ tông màu,
+                            đứng riêng mới nổi bật và dễ bấm để xem. */}
+                        {fileAttachments.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 justify-end">
+                            {fileAttachments.map((attachment, aIdx) => (
+                              <SentFileAttachment
+                                key={`${attachment.objectKey}-${aIdx}`}
+                                fileName={attachment.fileName}
+                                mimeType={attachment.mimeType}
+                                onOpen={() =>
+                                  handleOpenAttachment({
+                                    objectKey: attachment.objectKey,
+                                    fileName: attachment.fileName,
+                                    mimeType: attachment.mimeType,
+                                  })
+                                }
+                              />
+                            ))}
+                          </div>
+                        )}
+
                         <div className="px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
-                          {fileAttachments.length > 0 && (
-                            <div className="flex flex-wrap gap-1.5 mb-2">
-                              {fileAttachments.map((attachment, aIdx) => (
-                                <div
-                                  key={`${attachment.objectKey}-${aIdx}`}
-                                  className="flex items-center gap-1.5 bg-primary-foreground/10 rounded-lg px-2 py-1 max-w-50"
-                                >
-                                  <Paperclip className="w-3.5 h-3.5 shrink-0" />
-                                  <span className="text-xs truncate">
-                                    {attachment.fileName}
-                                  </span>
-                                </div>
-                              ))}
-                            </div>
-                          )}
                           <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
                             {msg.content}
                           </p>
@@ -2455,7 +2582,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                                 (c) => [c.index, c] as const,
                               ),
                             ),
-                            setActiveCitation,
+                            handleOpenCitation,
                           )}
                         >
                           {msg.content}
@@ -2465,7 +2592,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                         <AnswerSources
                           citations={msg.citations}
                           language={msg.language}
-                          onOpenCitation={setActiveCitation}
+                          onOpenCitation={handleOpenCitation}
                         />
                       )}
                       {msg.content.trim() && (
@@ -2554,7 +2681,18 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
               </Button>
             )}
 
-            <footer className="bg-gradient-to-t from-background via-background to-transparent pt-2 pb-4 px-4 sm:px-6 w-full">
+            {/* absolute (không phải flex sibling thường, và KHÔNG sticky bên
+                trong main) — luôn nằm đúng đáy cột bất kể main dài hay ngắn
+                (sticky chỉ "dính đáy" khi có đủ nội dung để cuộn, đoạn hội
+                thoại ngắn sẽ khiến nó trồi lên giữa trang). main vẫn luôn cao
+                đúng bằng hết phần còn lại của cột (không mất chỗ vào footer
+                nữa) nên thanh cuộn dọc thật của nó vẫn kéo dài hết xuống đáy
+                trang; div bọc trong main tự chừa đúng padding-bottom bằng
+                chiều cao footer đo được (footerHeight) để không bị đè lên. */}
+            <footer
+              ref={footerRef}
+              className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background via-background to-transparent pt-2 pb-4 px-4 sm:px-6 w-full"
+            >
               <div className="w-full max-w-3xl mx-auto relative">
                 {errorBanner}
                 {composer}
@@ -2594,6 +2732,29 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         </AlertDialogContent>
       </AlertDialog>
 
+      <AlertDialog
+        open={showLogoutConfirm}
+        onOpenChange={setShowLogoutConfirm}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("common.logoutDialogTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("common.logoutDialogDescription")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleLogout}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {t("common.logout")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       <Dialog
         open={!!lightboxImage}
         onOpenChange={(open) => !open && setLightboxImage(null)}
@@ -2622,7 +2783,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         </DialogContent>
       </Dialog>
 
-      {/* Panel xem nguồn trích dẫn — 2 kiểu hành vi tùy bề rộng màn hình:
+      {/* Panel xem nguồn trích dẫn / file đính kèm — dùng CHUNG 1 panel cho cả
+          2 (activeCitation lẫn activeAttachment, loại trừ nhau — xem
+          handleOpenAttachment và các nơi setActiveCitation). 2 kiểu hành vi
+          tùy bề rộng màn hình:
           - Từ sm (≥640px) trở lên: ĐẨY layout thật (khung chat thu hẹp lại
             nhường chỗ), là 1 sibling bình thường trong flex row của layout
             chính (giống <aside> sidebar bên trái), không dùng portal/overlay
@@ -2637,13 +2801,13 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           { "--citation-panel-w": `${citationPanelWidth}px` } as React.CSSProperties
         }
         className={`fixed inset-y-0 right-0 z-40 h-full w-full shrink-0 transform overflow-hidden border-border bg-background shadow-xl transition-transform duration-300 ease-in-out ${
-          activeCitation ? "translate-x-0" : "translate-x-full"
+          activeCitation || activeAttachment ? "translate-x-0" : "translate-x-full"
         } sm:static sm:z-auto sm:translate-x-0 sm:shadow-none ${
           isResizingCitationPanel
             ? ""
             : "sm:transition-[width] sm:duration-300 sm:ease-in-out"
         } ${
-          activeCitation
+          activeCitation || activeAttachment
             ? "sm:w-(--citation-panel-w) sm:border-l"
             : "sm:w-0"
         }`}
@@ -2664,7 +2828,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           </div>
           <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
             <span className="truncate text-sm font-medium text-foreground">
-              {activeCitationTitle || t("chat.citationFallback")}
+              {activeAttachment?.fileName ||
+                activeCitationTitle ||
+                t("chat.citationFallback")}
             </span>
             <Button
               type="button"
@@ -2673,6 +2839,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
               onClick={() => {
                 setActiveCitation(null);
                 setActiveCitationTitle(null);
+                setActiveAttachment(null);
               }}
             >
               <X className="size-4" />
@@ -2693,6 +2860,15 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                   documentId={activeCitation.document_id}
                   hints={citationHints(activeCitation)}
                   onTitleChange={setActiveCitationTitle}
+                />
+              </div>
+            )}
+            {activeAttachment && (
+              <div className="px-4 py-4">
+                <ChatAttachmentViewer
+                  objectKey={activeAttachment.objectKey}
+                  fileName={activeAttachment.fileName}
+                  mimeType={activeAttachment.mimeType}
                 />
               </div>
             )}

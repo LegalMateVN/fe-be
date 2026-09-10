@@ -110,6 +110,12 @@ export interface SendMessageStreamHandlers {
   onStatus?: (text: string) => void;
   onCitations?: (citations: Citation[]) => void;
   onChunk?: (text: string) => void;
+  // objectKey THẬT (đã commit, xem chat-messages.service.ts) của các file vừa
+  // gửi kèm tin nhắn này — khác objectKey staging FE đã dùng để append tin
+  // nhắn optimistic lúc bấm Send (xem chat-store.ts::sendMessage), phải patch
+  // lại để các lượt xem/tải file sau đó trong phiên hiện tại không gọi nhầm
+  // objectKey cũ đã bị move.
+  onAttachments?: (attachments: AttachmentPayload[]) => void;
   onMessageSaved?: (
     messageId: string,
     status: string,
@@ -196,6 +202,7 @@ interface StreamEvent {
   title?: string;
   message?: string;
   language?: string | null;
+  attachments?: AttachmentPayload[];
 }
 
 function dispatchStreamEvent(
@@ -208,6 +215,9 @@ function dispatchStreamEvent(
       break;
     case "citations":
       handlers.onCitations?.(event.citations ?? []);
+      break;
+    case "attachments":
+      handlers.onAttachments?.(event.attachments ?? []);
       break;
     case "chunk":
       handlers.onChunk?.(event.text ?? "");

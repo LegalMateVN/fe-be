@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AiModule } from '../ai/ai.module';
 import { ChatSessionModule } from '../chat-session/chat-session.module';
+import { GeminiProviderModule } from '../gemini-provider/gemini-provider.module';
 import { MinioModule } from '../minio/minio.module';
 import { ThinkingLevelModule } from '../thinking-level/thinking-level.module';
 import { ChatAttachmentController } from './chat-attachment.controller';
@@ -16,6 +17,7 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
     ChatSessionModule,
     AiModule,
     ThinkingLevelModule,
+    GeminiProviderModule,
     MinioModule,
     MongooseModule.forFeature([
       { name: ChatMessage.name, schema: ChatMessageSchema },

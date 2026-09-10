@@ -116,16 +116,18 @@ const MAX_ATTACHMENTS_PER_MESSAGE = 5;
 
 // Số lượng/tên các mức là admin CRUD được (không còn cố định low/medium/
 // high) — không thể gán icon theo key cụ thể như trước. Thay vào đó xếp các
-// mức theo thinkingBudget (thấp -> cao) rồi trải đều icon: mức thấp nhất
-// luôn Zap, cao nhất luôn BrainCircuit, các mức giữa dùng Gauge — vẫn đúng
-// trực giác "nhanh -> sâu" dù admin thêm bao nhiêu mức.
+// mức theo targetWords (thấp -> cao, xem ThinkingLevelOption — maxOutputTokens
+// không còn dùng được để xếp hạng vì nhiều mức có thể chia sẻ cùng 1 trần an
+// toàn, chỉ khác số từ mục tiêu) rồi trải đều icon: mức thấp nhất luôn Zap,
+// cao nhất luôn BrainCircuit, các mức giữa dùng Gauge — vẫn đúng trực giác
+// "nhanh -> sâu" dù admin thêm bao nhiêu mức.
 function iconForThinkingLevel(
   option: ThinkingLevelOption,
-  sortedByBudget: ThinkingLevelOption[],
+  sortedByWords: ThinkingLevelOption[],
 ): typeof Zap {
-  const index = sortedByBudget.findIndex((o) => o.id === option.id);
+  const index = sortedByWords.findIndex((o) => o.id === option.id);
   if (index <= 0) return Zap;
-  if (index === sortedByBudget.length - 1) return BrainCircuit;
+  if (index === sortedByWords.length - 1) return BrainCircuit;
   return Gauge;
 }
 
@@ -2016,8 +2018,8 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
 
           {thinkingLevelOptions.length > 0 &&
             (() => {
-              const sortedByBudget = [...thinkingLevelOptions].sort(
-                (a, b) => a.thinkingBudget - b.thinkingBudget,
+              const sortedByWords = [...thinkingLevelOptions].sort(
+                (a, b) => a.targetWords - b.targetWords,
               );
               const selected =
                 thinkingLevelOptions.find(
@@ -2025,7 +2027,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                 ) ?? thinkingLevelOptions[0];
               const SelectedIcon = iconForThinkingLevel(
                 selected,
-                sortedByBudget,
+                sortedByWords,
               );
               const labelFor = (option: ThinkingLevelOption) =>
                 locale === "en" ? option.labelEn : option.labelVi;
@@ -2061,7 +2063,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                         .map((option) => {
                           const Icon = iconForThinkingLevel(
                             option,
-                            sortedByBudget,
+                            sortedByWords,
                           );
                           return (
                             <DropdownMenuRadioItem

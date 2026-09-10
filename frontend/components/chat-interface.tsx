@@ -2253,16 +2253,6 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     </div>
                   </div>
                 </button>
-                {user?.role === "admin" && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => router.push("/admin/dashboard")}
-                    className="w-full justify-start gap-3 text-foreground"
-                  >
-                    <Settings className="w-4 h-4" />
-                    {t("chat.adminPanel")}
-                  </Button>
-                )}
                 <Button
                   variant="ghost"
                   onClick={handleLogout}

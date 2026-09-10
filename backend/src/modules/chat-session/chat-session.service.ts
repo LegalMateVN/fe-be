@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model } from 'mongoose';
@@ -57,6 +58,7 @@ export class ChatSessionService {
   ): Promise<ChatSession> {
     const session = this.sessionRepository.create({
       title,
+      slug: randomUUID(),
       user: { id: userId },
     });
     return this.sessionRepository.save(session);
@@ -110,6 +112,25 @@ export class ChatSessionService {
   ): Promise<ChatSession> {
     const session = await this.sessionRepository.findOne({
       where: { id: sessionId },
+      relations: ['user'],
+    });
+
+    if (!session) throw new NotFoundException(t('chatSession.notFound'));
+    if (session.user.id !== userId)
+      throw new ForbiddenException(t('chatSession.forbidden'));
+
+    return session;
+  }
+
+  // Tra cứu 1 lần khi FE mở thẳng URL /sessions/:slug (bookmark, reload,
+  // link chia sẻ) và chưa có sẵn session đó trong danh sách sidebar đã tải —
+  // trả về id thật để FE dùng cho mọi API còn lại như trước giờ.
+  async getSessionBySlugForUser(
+    slug: string,
+    userId: number,
+  ): Promise<ChatSession> {
+    const session = await this.sessionRepository.findOne({
+      where: { slug },
       relations: ['user'],
     });
 

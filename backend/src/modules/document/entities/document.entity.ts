@@ -14,6 +14,12 @@ export class Document {
   @PrimaryGeneratedColumn()
   id: number;
 
+  // Định danh dùng trên URL (/documents/:slug/view) thay vì `id` tăng dần —
+  // cùng lý do với ChatSession.slug. Sinh tường minh ở service
+  // (uploadDocument); default DB chỉ để backfill dữ liệu cũ.
+  @Column({ type: 'uuid', unique: true, default: () => 'gen_random_uuid()' })
+  slug: string;
+
   @Column()
   title: string;
 

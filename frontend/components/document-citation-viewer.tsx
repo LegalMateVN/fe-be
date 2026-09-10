@@ -18,7 +18,7 @@ interface DocumentCitationViewerProps {
   onTitleChange?: (title: string | null) => void;
 }
 
-// Phần "lõi" fetch + hiển thị tài liệu nguồn, tách ra từ app/documents/[id]/view
+// Phần "lõi" fetch + hiển thị tài liệu nguồn, tách ra từ app/documents/[slug]/view
 // để dùng lại được ở nhiều chỗ (trang xem riêng, và panel mở ngay trong khung
 // chat). Luôn hiển thị qua PdfCitationViewer — BE đã chuẩn hoá MỌI tài liệu
 // (PDF/DOCX/TXT) về dạng PDF để hiển thị (xem getDocumentDisplayContent),

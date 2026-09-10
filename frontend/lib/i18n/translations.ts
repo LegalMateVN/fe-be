@@ -145,11 +145,12 @@ export const vi = {
   "adminThinkingLevels.presetDetailed": "Chi tiết",
   "adminThinkingLevels.presetVeryDetailed": "Rất chi tiết",
   "adminThinkingLevels.wordsUnit": "từ",
-  "adminThinkingLevels.promptGuidanceLabel": "Hướng dẫn phong cách trả lời (tuỳ chọn)",
-  "adminThinkingLevels.promptGuidancePlaceholder":
-    "Vd: Suy nghĩ đơn giản, đi thẳng vào trọng tâm.",
-  "adminThinkingLevels.promptGuidanceHint":
-    "Chỉ CỘNG THÊM vào hướng dẫn độ dài AI tự tính theo lựa chọn bên trên, không thay thế. Để trống nếu không cần.",
+  "adminThinkingLevels.styleKeyLabel": "Phong cách trả lời",
+  "adminThinkingLevels.styleNeutral": "Trung lập",
+  "adminThinkingLevels.styleFormal": "Trang trọng",
+  "adminThinkingLevels.styleFriendly": "Gần gũi",
+  "adminThinkingLevels.styleKeyHint":
+    "Chỉ CỘNG THÊM vào hướng dẫn độ dài AI tự tính theo lựa chọn bên trên, không thay thế.",
   "adminThinkingLevels.isDefaultLabel": "Đặt làm mức mặc định",
   "adminThinkingLevels.isActiveLabel": "Đang bật (hiện trong bộ chọn)",
   "adminThinkingLevels.saveButton": "Lưu thay đổi",
@@ -516,11 +517,12 @@ export const en: Record<keyof typeof vi, string> = {
   "adminThinkingLevels.presetDetailed": "Detailed",
   "adminThinkingLevels.presetVeryDetailed": "Very detailed",
   "adminThinkingLevels.wordsUnit": "words",
-  "adminThinkingLevels.promptGuidanceLabel": "Answer style guidance (optional)",
-  "adminThinkingLevels.promptGuidancePlaceholder":
-    "E.g.: Keep reasoning simple, get straight to the point.",
-  "adminThinkingLevels.promptGuidanceHint":
-    "Only ADDS to the length guidance the AI computes from your choice above, never replaces it. Leave blank if not needed.",
+  "adminThinkingLevels.styleKeyLabel": "Answer style",
+  "adminThinkingLevels.styleNeutral": "Neutral",
+  "adminThinkingLevels.styleFormal": "Formal",
+  "adminThinkingLevels.styleFriendly": "Friendly",
+  "adminThinkingLevels.styleKeyHint":
+    "Only ADDS to the length guidance the AI computes from your choice above, never replaces it.",
   "adminThinkingLevels.isDefaultLabel": "Set as default level",
   "adminThinkingLevels.isActiveLabel": "Active (shown in the selector)",
   "adminThinkingLevels.saveButton": "Save changes",

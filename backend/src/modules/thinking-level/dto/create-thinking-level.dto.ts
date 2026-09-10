@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   IsBoolean,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -11,6 +12,7 @@ import {
   Min,
 } from 'class-validator';
 import { t } from 'src/i18n/messages';
+import { ResponseStyle } from '../enums/response-style.enum';
 
 // Không còn endpoint UI nào gọi tới DTO này — trang admin đã bỏ khả năng tạo
 // mới (số mức cố định, chỉ sửa/ẩn qua UpdateThinkingLevelDto). Giữ lại
@@ -39,7 +41,7 @@ export class CreateThinkingLevelDto {
 
   @ApiProperty({
     description:
-      'Trần TỔNG token cho 1 lượt trả lời. Nếu không kèm thinkingBudget, server tự tính thinkingBudget = nửa giá trị này (xem ThinkingLevelService.create/update).',
+      'Trần TỔNG token AN TOÀN cho 1 lượt trả lời (thinking_config luôn AUTOMATIC) — sàn tối thiểu an toàn đã benchmark: 4096.',
     minimum: 1,
     maximum: 65536,
   })
@@ -50,16 +52,14 @@ export class CreateThinkingLevelDto {
 
   @ApiProperty({
     description:
-      'Trần token cho bước "suy nghĩ" — TUỲ CHỌN, chỉ dành cho dev tự gọi API khi cần override (UI admin không gửi field này, luôn để server tự tính = nửa maxOutputTokens). Nếu gửi, phải nhỏ hơn hẳn maxOutputTokens — server từ chối nếu vượt quá 75% (xem MAX_THINKING_BUDGET_RATIO).',
-    required: false,
-    minimum: 0,
-    maximum: 32768,
+      'Số từ mục tiêu cho câu trả lời — dùng để build câu hướng dẫn độ dài, độc lập với maxOutputTokens.',
+    minimum: 10,
+    maximum: 5000,
   })
-  @IsOptional()
   @IsInt()
-  @Min(0, { message: () => t('thinkingLevel.minTokenNonNegative') })
-  @Max(32768, { message: () => t('thinkingLevel.maxTokenTooHigh') })
-  thinkingBudget?: number;
+  @Min(10, { message: () => t('thinkingLevel.targetWordsTooLow') })
+  @Max(5000, { message: () => t('thinkingLevel.targetWordsTooHigh') })
+  targetWords: number;
 
   @ApiProperty({ description: 'Thứ tự hiển thị', required: false })
   @IsOptional()
@@ -76,11 +76,13 @@ export class CreateThinkingLevelDto {
 
   @ApiProperty({
     description:
-      'Hướng dẫn phong cách trả lời tự viết tay — LUÔN được ghép THÊM vào hướng dẫn độ dài tự động, không thay thế.',
+      'Phong cách trả lời — ENUM cố định, LUÔN được ghép THÊM vào hướng dẫn độ dài tự động, không thay thế.',
     required: false,
+    enum: ResponseStyle,
   })
   @IsOptional()
-  @IsString()
-  @MaxLength(1000)
-  promptGuidance?: string;
+  @IsEnum(ResponseStyle, {
+    message: () => t('thinkingLevel.styleKeyInvalid'),
+  })
+  styleKey?: ResponseStyle;
 }

@@ -159,9 +159,9 @@ export class AiService {
   async ask(
     question: string,
     history: AskChatTurn[],
-    thinkingBudget: number,
+    targetWords: number,
     maxOutputTokens: number,
-    promptGuidance?: string | null,
+    styleKey?: string | null,
     attachments?: AskAttachment[],
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
@@ -170,9 +170,9 @@ export class AiService {
       this.httpService.post<AskResult>(`${baseUrl}/ask`, {
         question,
         history,
-        thinking_budget: thinkingBudget,
+        target_words: targetWords,
         max_output_tokens: maxOutputTokens,
-        prompt_guidance: promptGuidance,
+        style_key: styleKey,
         attachments,
       }),
     );
@@ -221,9 +221,9 @@ export class AiService {
   async askStream(
     question: string,
     history: AskChatTurn[],
-    thinkingBudget: number,
+    targetWords: number,
     maxOutputTokens: number,
-    promptGuidance?: string | null,
+    styleKey?: string | null,
     attachments?: AskAttachment[],
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
@@ -234,9 +234,9 @@ export class AiService {
         {
           question,
           history,
-          thinking_budget: thinkingBudget,
+          target_words: targetWords,
           max_output_tokens: maxOutputTokens,
-          prompt_guidance: promptGuidance,
+          style_key: styleKey,
           attachments,
         },
         { responseType: 'stream' },

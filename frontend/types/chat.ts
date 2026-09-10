@@ -1,3 +1,9 @@
+// Khớp enum ResponseStyle bên BE (backend/src/modules/thinking-level/enums/
+// response-style.enum.ts) — ENUM CỐ ĐỊNH thay cho promptGuidance (text tự do
+// trước đây), mỗi giá trị map cứng sang 1 đoạn prompt do dev viết (xem
+// ai/src/services/generation_service.py::STYLE_PROMPT_FRAGMENTS).
+export type ResponseStyle = "neutral" | "formal" | "friendly";
+
 // Hình dạng trả về từ GET /thinking-levels (chỉ mức đang bật) và
 // GET /admin/thinking-levels (admin, gồm cả mức đã ẩn) — khớp entity
 // ThinkingLevel bên BE. Số lượng/nội dung mức do admin CRUD, không còn cố
@@ -7,8 +13,12 @@ export interface ThinkingLevelOption {
   key: string;
   labelVi: string;
   labelEn: string;
-  thinkingBudget: number;
+  // Trần TỔNG token AN TOÀN cho 1 lượt — thinking_config bên AI service luôn
+  // AUTOMATIC (không ép trần riêng cho thinking nữa, đã benchmark thật).
   maxOutputTokens: number;
+  // Số từ mục tiêu cho câu trả lời, độc lập với maxOutputTokens — xem
+  // GenerationService._build_length_guidance bên AI service.
+  targetWords: number;
   sortOrder: number;
   isDefault: boolean;
   isActive: boolean;
@@ -16,10 +26,9 @@ export interface ThinkingLevelOption {
   // dùng nhất theo message thật (xem ThinkingLevelService.getMostUsedThinkingLevelId
   // bên BE). GET /admin/thinking-levels không trả, nên optional.
   isMostUsed?: boolean;
-  // Hướng dẫn phong cách trả lời admin tự viết tay — optional, LUÔN được AI
-  // service ghép THÊM vào hướng dẫn độ dài tự động, không thay thế. null =
-  // chỉ dùng hướng dẫn độ dài tự động.
-  promptGuidance?: string | null;
+  // Phong cách trả lời — ENUM cố định, LUÔN được AI service ghép THÊM vào
+  // hướng dẫn độ dài tự động, không thay thế.
+  styleKey: ResponseStyle;
 }
 
 // Khớp field name (snake_case) với schema Citation bên AI service

@@ -7,6 +7,8 @@ export type DocumentIngestionStatus =
 
 export interface LegalDocument {
   id: number;
+  // Dùng để route "/documents/:slug/view" thay vì lộ `id` trên URL.
+  slug: string;
   title: string;
   originalFileName: string;
   objectKey: string;

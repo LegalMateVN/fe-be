@@ -129,12 +129,12 @@ export default function AdminLayout({
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton
-                    isActive={pathname === "/admin/thinking-levels"}
-                    render={<Link href="/admin/thinking-levels" />}
+                    isActive={pathname === "/admin/ai-management"}
+                    render={<Link href="/admin/ai-management" />}
                     className="h-10 text-[15px] [&_svg]:size-4.5"
                   >
                     <BrainCircuit />
-                    <span>{t("adminLayout.navThinkingLevels")}</span>
+                    <span>{t("adminLayout.navAiManagement")}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>

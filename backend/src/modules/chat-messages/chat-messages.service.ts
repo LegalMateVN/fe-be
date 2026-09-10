@@ -10,6 +10,8 @@ import {
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
+import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
+import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
 import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity';
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
@@ -51,6 +53,7 @@ export class ChatMessagesService {
     private readonly chatSessionService: ChatSessionService,
     private readonly aiService: AiService,
     private readonly thinkingLevelService: ThinkingLevelService,
+    private readonly geminiProviderService: GeminiProviderService,
     private readonly chatAttachmentService: ChatAttachmentService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
@@ -129,6 +132,7 @@ export class ChatMessagesService {
     const thinkingLevel = await this.thinkingLevelService.resolveForRequest(
       createMessageDto.thinkingLevelId,
     );
+    const geminiProvider = await this.geminiProviderService.getCurrent();
 
     return this.replyWithAi(
       sessionId,
@@ -137,6 +141,7 @@ export class ChatMessagesService {
       history,
       isFirstMessage,
       thinkingLevel,
+      geminiProvider,
       attachments,
     );
   }
@@ -184,6 +189,7 @@ export class ChatMessagesService {
     const thinkingLevel = await this.thinkingLevelService.resolveForRequest(
       createMessageDto.thinkingLevelId,
     );
+    const geminiProvider = await this.geminiProviderService.getCurrent();
 
     await this.streamAiReply(
       sessionId,
@@ -192,6 +198,7 @@ export class ChatMessagesService {
       history,
       isFirstMessage,
       thinkingLevel,
+      geminiProvider,
       res,
       attachments,
     );
@@ -204,6 +211,7 @@ export class ChatMessagesService {
     history: AskChatTurn[],
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
+    geminiProvider: GeminiProvider,
     res: Response,
     attachments?: AskAttachment[],
   ): Promise<void> {
@@ -233,6 +241,7 @@ export class ChatMessagesService {
         thinkingLevel.maxOutputTokens,
         thinkingLevel.styleKey,
         attachments,
+        geminiProvider,
       );
 
       const onClientClose = () => {
@@ -318,6 +327,7 @@ export class ChatMessagesService {
           question,
           fullAnswer,
           language,
+          geminiProvider,
           res,
         );
       }
@@ -385,6 +395,7 @@ export class ChatMessagesService {
     question: string,
     answer: string,
     language: string,
+    geminiProvider: GeminiProvider,
     res: Response,
   ): Promise<void> {
     try {
@@ -392,6 +403,7 @@ export class ChatMessagesService {
         question,
         answer,
         language,
+        geminiProvider,
       );
 
       let title = '';
@@ -451,6 +463,7 @@ export class ChatMessagesService {
     history: AskChatTurn[],
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
+    geminiProvider: GeminiProvider,
     attachments?: AskAttachment[],
   ) {
     const startedAt = Date.now();
@@ -462,6 +475,7 @@ export class ChatMessagesService {
         thinkingLevel.maxOutputTokens,
         thinkingLevel.styleKey,
         attachments,
+        geminiProvider,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 
@@ -488,6 +502,7 @@ export class ChatMessagesService {
           question,
           aiResult.answer,
           aiResult.language,
+          geminiProvider,
         );
       }
 
@@ -516,12 +531,14 @@ export class ChatMessagesService {
     question: string,
     answer: string,
     language: string,
+    geminiProvider: GeminiProvider,
   ): Promise<void> {
     try {
       const result = await this.aiService.generateTitle(
         question,
         answer,
         language,
+        geminiProvider,
       );
 
       if (result.title?.trim()) {

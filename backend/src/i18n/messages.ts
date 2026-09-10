@@ -71,6 +71,9 @@ const vi = {
   'thinkingLevel.notFound': 'Không tìm thấy mức độ suy nghĩ',
   'thinkingLevel.noneActive': 'Không còn mức độ suy nghĩ nào đang bật — admin cần kích hoạt lại ít nhất 1 mức',
 
+  // gemini provider
+  'geminiProvider.providerInvalid': 'Kênh gọi Gemini không hợp lệ',
+
   // chat session / chat messages
   'chatSession.notFound': 'Không tìm thấy phiên chat',
   'chatSession.forbidden': 'Bạn không có quyền truy cập phiên chat này',
@@ -160,6 +163,8 @@ const en: Record<keyof typeof vi, string> = {
   'thinkingLevel.notFound': 'Thinking level not found',
   'thinkingLevel.noneActive':
     'No thinking level is currently active — an admin needs to re-enable at least one',
+
+  'geminiProvider.providerInvalid': 'Invalid Gemini provider',
 
   'chatSession.notFound': 'Chat session not found',
   'chatSession.forbidden': 'You do not have permission to access this chat session',

@@ -5,18 +5,26 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
   BrainCircuit,
+  ChevronsUpDown,
   LayoutDashboard,
   Scale,
   Users as UsersIcon,
   FileText,
   LogOut,
-  MessageSquare,
+  User as UserIcon,
 } from "lucide-react";
 
 import { useAuthStore } from "@/store/auth-store";
 import { DocumentProcessingWidget } from "@/components/document-processing-widget";
 import { HeaderMenu } from "@/components/header-menu";
 import { useTranslation } from "@/hooks/use-translation";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
 import {
   SidebarProvider,
   Sidebar,
@@ -64,6 +72,10 @@ export default function AdminLayout({
     logout();
     router.push("/admin/login");
   };
+
+  const userName = user.name || t("common.user");
+  const avatarUrl = user.avatarUrl;
+  const avatarChar = userName.charAt(0).toUpperCase();
 
   return (
     <SidebarProvider
@@ -132,22 +144,49 @@ export default function AdminLayout({
         <SidebarFooter className="p-4 border-t border-border">
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton
-                render={<Link href="/" />}
-                className="h-10 text-[15px] [&_svg]:size-4.5"
-              >
-                <MessageSquare />
-                <span>{t("adminLayout.backToChat")}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                onClick={handleLogout}
-                className="h-10 text-[15px] [&_svg]:size-4.5"
-              >
-                <LogOut />
-                <span>{t("common.logout")}</span>
-              </SidebarMenuButton>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <SidebarMenuButton
+                      size="lg"
+                      className="h-auto py-2 data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground"
+                    />
+                  }
+                >
+                  <Avatar className="h-8 w-8 rounded-lg">
+                    {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
+                    <AvatarFallback className="rounded-lg bg-primary text-primary-foreground font-bold text-xs">
+                      {avatarChar}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex flex-col overflow-hidden text-left">
+                    <span className="truncate text-sm font-semibold text-foreground">
+                      {userName}
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {t("profile.roleAdmin")}
+                    </span>
+                  </div>
+                  <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" side="top" className="min-w-56">
+                  <DropdownMenuItem
+                    onClick={() => router.push("/profile")}
+                    className="h-9"
+                  >
+                    <UserIcon />
+                    {t("profile.title")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={handleLogout}
+                    className="h-9"
+                  >
+                    <LogOut />
+                    {t("common.logout")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarFooter>

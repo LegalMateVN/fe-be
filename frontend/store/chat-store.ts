@@ -612,6 +612,31 @@ export const useChatStore = create<ChatState>((set, get) => ({
             },
           }));
         },
+        // Patch objectKey staging (lúc đính kèm) bằng objectKey đã commit BE
+        // vừa trả về (xem chat-messages.service.ts) — thứ tự mảng giữ nguyên
+        // (commitAttachments move tuần tự theo đúng thứ tự gửi lên) nên khớp
+        // theo index với `attachments` cục bộ là đủ, không cần so objectKey
+        // cũ. Giữ lại previewUrl (blob cục bộ) từ attachment cũ vì response
+        // commit không biết khái niệm này (chỉ FE dùng để hiện thumbnail ảnh
+        // ngay lúc gửi, xem AttachmentPayload).
+        onAttachments: (committedAttachments) => {
+          set((state) => ({
+            messagesBySession: {
+              ...state.messagesBySession,
+              [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
+                m.id === userMessage.id
+                  ? {
+                      ...m,
+                      attachments: committedAttachments.map((a, i) => ({
+                        ...a,
+                        previewUrl: m.attachments?.[i]?.previewUrl,
+                      })),
+                    }
+                  : m,
+              ),
+            },
+          }));
+        },
         onChunk: (chunk) => {
           const replacePlaceholder = showingStatusPlaceholder;
           showingStatusPlaceholder = false;

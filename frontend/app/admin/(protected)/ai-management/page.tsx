@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
@@ -156,6 +157,7 @@ const PROVIDER_OPTIONS: {
 
 export default function AiManagementPage() {
   const { t } = useTranslation();
+  useDocumentTitle(`${t("adminAiManagement.title")} · LegalMateVN Admin`);
 
   // --- Mức độ suy nghĩ ---------------------------------------------------
   const [levels, setLevels] = useState<ThinkingLevelOption[]>([]);

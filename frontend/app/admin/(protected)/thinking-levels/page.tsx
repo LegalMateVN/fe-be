@@ -25,38 +25,67 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import * as thinkingLevelService from "@/services/thinking-level.service";
-import type { ThinkingLevelOption } from "@/types/chat";
+import type { ResponseStyle, ThinkingLevelOption } from "@/types/chat";
 import type { TranslationKey } from "@/lib/i18n/translations";
 
 // 4 nấc độ dài câu trả lời — ẩn hẳn khái niệm "token" khỏi admin (không rành
-// kỹ thuật), chỉ hiện nhãn + ước lượng số từ. Giá trị maxOutputTokens khớp
-// ĐÚNG dữ liệu hiện có trong DB trước khi redesign (low=1024, medium=2048,
-// high=8192) nên mở sửa 1 mức có sẵn không bị "nhảy" sang giá trị khác
-// ngoài ý muốn — mỗi mốc đều là luỹ thừa 2 của 1024 nên quy đổi ngược bằng
+// kỹ thuật), chỉ hiện nhãn + ước lượng số từ. `words` (targetWords) là thứ
+// THỰC SỰ điều khiển độ dài câu trả lời (gửi trực tiếp cho AI service, xem
+// GenerationService._build_length_guidance) — `tokens` (maxOutputTokens)
+// giờ chỉ là trần AN TOÀN đứng sau (thinking_config luôn AUTOMATIC, không
+// còn quy đổi qua token nữa). Đã benchmark thật: sàn tối thiểu an toàn là
+// 4096 — mỗi mốc dưới đây đều là luỹ thừa 2 của 4096 nên quy đổi ngược bằng
 // log2 (xem presetIndexForTokens).
 const LENGTH_PRESETS: {
   tokens: number;
   words: number;
   labelKey: TranslationKey;
 }[] = [
-  { tokens: 1024, words: 150, labelKey: "adminThinkingLevels.presetShort" },
-  { tokens: 2048, words: 300, labelKey: "adminThinkingLevels.presetBalanced" },
-  { tokens: 4096, words: 600, labelKey: "adminThinkingLevels.presetDetailed" },
+  { tokens: 4096, words: 150, labelKey: "adminThinkingLevels.presetShort" },
+  { tokens: 8192, words: 300, labelKey: "adminThinkingLevels.presetBalanced" },
   {
-    tokens: 8192,
+    tokens: 16384,
+    words: 600,
+    labelKey: "adminThinkingLevels.presetDetailed",
+  },
+  {
+    tokens: 32768,
     words: 1200,
     labelKey: "adminThinkingLevels.presetVeryDetailed",
   },
 ];
 
 function presetIndexForTokens(maxOutputTokens: number): number {
-  const index = Math.round(Math.log2(Math.max(maxOutputTokens, 1) / 1024));
+  const index = Math.round(Math.log2(Math.max(maxOutputTokens, 1) / 4096));
   return Math.min(LENGTH_PRESETS.length - 1, Math.max(0, index));
 }
+
+// targetWords không phải luôn khớp ĐÚNG preset ứng với maxOutputTokens hiện
+// tại (vd mức "Cao" seed sẵn targetWords=1200 nhưng maxOutputTokens=16384,
+// khớp preset "Chi tiết" — token cao hơn cần thiết chỉ để dư headroom an
+// toàn, không có nghĩa là preset index sai) — tìm preset khớp ĐÚNG số từ
+// trước, chỉ fallback sang suy từ token nếu không khớp preset nào (dữ liệu
+// tuỳ chỉnh tay qua API).
+function presetIndexForLevel(level: ThinkingLevelOption): number {
+  const byWords = LENGTH_PRESETS.findIndex((p) => p.words === level.targetWords);
+  return byWords !== -1 ? byWords : presetIndexForTokens(level.maxOutputTokens);
+}
+
+const STYLE_OPTIONS: { value: ResponseStyle; labelKey: TranslationKey }[] = [
+  { value: "neutral", labelKey: "adminThinkingLevels.styleNeutral" },
+  { value: "formal", labelKey: "adminThinkingLevels.styleFormal" },
+  { value: "friendly", labelKey: "adminThinkingLevels.styleFriendly" },
+];
 
 interface FormState {
   labelVi: string;
@@ -64,17 +93,17 @@ interface FormState {
   lengthPresetIndex: number;
   isDefault: boolean;
   isActive: boolean;
-  promptGuidance: string;
+  styleKey: ResponseStyle;
 }
 
 function toFormState(level: ThinkingLevelOption): FormState {
   return {
     labelVi: level.labelVi,
     labelEn: level.labelEn,
-    lengthPresetIndex: presetIndexForTokens(level.maxOutputTokens),
+    lengthPresetIndex: presetIndexForLevel(level),
     isDefault: level.isDefault,
     isActive: level.isActive,
-    promptGuidance: level.promptGuidance ?? "",
+    styleKey: level.styleKey,
   };
 }
 
@@ -138,9 +167,10 @@ export default function ThinkingLevelsManagementPage() {
         labelVi: form.labelVi,
         labelEn: form.labelEn,
         maxOutputTokens: LENGTH_PRESETS[form.lengthPresetIndex].tokens,
+        targetWords: LENGTH_PRESETS[form.lengthPresetIndex].words,
         isDefault: form.isDefault,
         isActive: form.isActive,
-        promptGuidance: form.promptGuidance,
+        styleKey: form.styleKey,
       });
       handleCloseModal();
       await loadLevels();
@@ -371,25 +401,37 @@ export default function ThinkingLevelsManagementPage() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="promptGuidance">
-                  {t("adminThinkingLevels.promptGuidanceLabel")}
+                <Label htmlFor="styleKey">
+                  {t("adminThinkingLevels.styleKeyLabel")}
                 </Label>
-                <Textarea
-                  id="promptGuidance"
-                  rows={3}
-                  value={form.promptGuidance}
-                  onChange={(e) =>
+                <Select
+                  value={form.styleKey}
+                  onValueChange={(value) =>
                     setForm(
-                      (f) => f && { ...f, promptGuidance: e.target.value },
+                      (f) => f && { ...f, styleKey: value as ResponseStyle },
                     )
                   }
-                  placeholder={t(
-                    "adminThinkingLevels.promptGuidancePlaceholder",
-                  )}
                   disabled={isSubmitting}
-                />
+                >
+                  <SelectTrigger id="styleKey" className="w-full">
+                    <SelectValue>
+                      {t(
+                        STYLE_OPTIONS.find(
+                          (option) => option.value === form.styleKey,
+                        )?.labelKey ?? "adminThinkingLevels.styleNeutral",
+                      )}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {STYLE_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {t(option.labelKey)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <p className="text-xs text-muted-foreground">
-                  {t("adminThinkingLevels.promptGuidanceHint")}
+                  {t("adminThinkingLevels.styleKeyHint")}
                 </p>
               </div>
 

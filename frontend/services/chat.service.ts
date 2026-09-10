@@ -41,6 +41,16 @@ export async function getSessions(cursor?: string): Promise<GetSessionsPage> {
   return response.data.data;
 }
 
+// Tra cứu session bằng slug trên URL (/sessions/:slug) khi chưa có sẵn trong
+// danh sách sidebar đã tải (mở thẳng link/bookmark/reload) — trả về id thật
+// để dùng cho mọi API còn lại như trước giờ.
+export async function getSessionBySlug(slug: string): Promise<ChatSessionDto> {
+  const response = await apiClient.get<ApiEnvelope<ChatSessionDto>>(
+    `/chats/sessions/by-slug/${slug}`,
+  );
+  return response.data.data;
+}
+
 export async function createSession(title?: string): Promise<ChatSessionDto> {
   const response = await apiClient.post<ApiEnvelope<ChatSessionDto>>(
     "/chats/sessions",

@@ -70,6 +70,32 @@ export class ChatSessionController {
     }
   }
 
+  @Get('by-slug/:slug')
+  @ApiOperation({
+    summary: 'Resolve a chat session by its URL slug',
+    description:
+      'Used by the FE to resolve /sessions/:slug into the real session (and its numeric id) when opening a direct link/bookmark/reload that is not already in the loaded sidebar list.',
+  })
+  async getSessionBySlug(
+    @CurrentUser() user: any,
+    @Param('slug') slug: string,
+  ) {
+    try {
+      const data = await this.chatSessionService.getSessionBySlugForUser(
+        slug,
+        user.id,
+      );
+      return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
+    } catch (error: any) {
+      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
+      return new ResponseData(
+        null,
+        status,
+        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
   @Patch(':id')
   @ApiOperation({ summary: 'Rename and/or pin/unpin a chat session' })
   async updateSession(

@@ -76,6 +76,8 @@ const vi = {
   'chatSession.notFound': 'Không tìm thấy phiên chat',
   'chatSession.forbidden': 'Bạn không có quyền truy cập phiên chat này',
   'chat.aiUnavailable': 'Hệ thống AI đang gặp sự cố, vui lòng thử lại sau.',
+  'chat.attachmentExpired':
+    'File "{fileName}" đã hết hạn (đính kèm quá lâu mà chưa gửi), vui lòng xoá và đính kèm lại file này.',
 
   // password reset email
   'mail.resetPasswordSubject': 'Đặt lại mật khẩu - Legal AI',
@@ -165,6 +167,8 @@ const en: Record<keyof typeof vi, string> = {
   'chatSession.notFound': 'Chat session not found',
   'chatSession.forbidden': 'You do not have permission to access this chat session',
   'chat.aiUnavailable': 'The AI system is currently experiencing issues, please try again later.',
+  'chat.attachmentExpired':
+    'File "{fileName}" has expired (it was attached too long before sending) — please remove it and attach the file again.',
 
   'mail.resetPasswordSubject': 'Reset your password - Legal AI',
   'mail.resetPasswordGreeting': 'Hello,',

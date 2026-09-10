@@ -79,7 +79,7 @@ export const vi = {
   "adminLayout.navDashboard": "Tổng quan",
   "adminLayout.navUsers": "Người dùng",
   "adminLayout.navDocuments": "Tài liệu",
-  "adminLayout.navThinkingLevels": "Mức độ suy nghĩ",
+  "adminLayout.navAiManagement": "Quản lý AI",
 
   // admin dashboard page
   "adminDashboard.title": "Tổng quan hệ thống",
@@ -129,6 +129,11 @@ export const vi = {
   "adminDashboard.chartViewBar": "Xem dạng cột",
   "adminDashboard.chartViewLine": "Xem dạng đường",
 
+  // admin AI management page (gộp mức độ suy nghĩ + nguồn gọi Gemini)
+  "adminAiManagement.title": "Quản lý AI",
+  "adminAiManagement.subtitle":
+    "Cấu hình cách AI trả lời và nguồn gọi model dùng cho toàn hệ thống.",
+
   // admin thinking levels page
   "adminThinkingLevels.title": "Mức độ suy nghĩ",
   "adminThinkingLevels.subtitle":
@@ -147,6 +152,7 @@ export const vi = {
   "adminThinkingLevels.presetShort": "Ngắn gọn",
   "adminThinkingLevels.presetBalanced": "Vừa phải",
   "adminThinkingLevels.presetDetailed": "Chi tiết",
+  "adminThinkingLevels.presetIndepth": "Chuyên sâu",
   "adminThinkingLevels.presetVeryDetailed": "Rất chi tiết",
   "adminThinkingLevels.wordsUnit": "từ",
   "adminThinkingLevels.styleKeyLabel": "Phong cách trả lời",
@@ -165,6 +171,22 @@ export const vi = {
   "adminThinkingLevels.disableDialogDescSuffix":
     "sẽ không còn hiện trong bộ chọn của người dùng. Tin nhắn cũ dùng mức này vẫn giữ nguyên lịch sử.",
   "adminThinkingLevels.disableConfirm": "Ẩn mức này",
+
+  // admin gemini provider page
+  "adminGeminiProvider.title": "Nguồn gọi Gemini",
+  "adminGeminiProvider.subtitle":
+    "Chọn kênh gọi Gemini cho toàn hệ thống — quyết định billing trừ vào đâu, áp dụng cho mọi user, có hiệu lực ngay không cần khởi động lại.",
+  "adminGeminiProvider.fetchError": "Không thể tải cấu hình nguồn gọi Gemini.",
+  "adminGeminiProvider.saveError": "Không thể lưu cấu hình nguồn gọi Gemini.",
+  "adminGeminiProvider.saveSuccess": "Đã lưu — áp dụng ngay cho câu hỏi kế tiếp.",
+  "adminGeminiProvider.loading": "Đang tải cấu hình...",
+  "adminGeminiProvider.saveButton": "Lưu thay đổi",
+  "adminGeminiProvider.optionAiStudioLabel": "AI Studio (ví Prepay)",
+  "adminGeminiProvider.optionAiStudioDescription":
+    "Gọi Gemini bằng API key AI Studio — trừ tiền trực tiếp vào ví Prepay AI Studio.",
+  "adminGeminiProvider.optionVertexAiLabel": "Vertex AI (GCP Credit)",
+  "adminGeminiProvider.optionVertexAiDescription":
+    "Gọi Gemini qua Vertex AI — trừ vào Cloud Credit của Google Cloud (vd gói dùng thử $300).",
 
   // admin users page
   "adminUsers.fetchError": "Không thể tải danh sách người dùng.",
@@ -456,7 +478,7 @@ export const en: Record<keyof typeof vi, string> = {
   "adminLayout.navDashboard": "Overview",
   "adminLayout.navUsers": "Users",
   "adminLayout.navDocuments": "Documents",
-  "adminLayout.navThinkingLevels": "Thinking levels",
+  "adminLayout.navAiManagement": "AI Management",
 
   // admin dashboard page
   "adminDashboard.title": "System overview",
@@ -505,6 +527,11 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDashboard.chartViewBar": "View as bar chart",
   "adminDashboard.chartViewLine": "View as line chart",
 
+  // admin AI management page (merges thinking levels + Gemini provider)
+  "adminAiManagement.title": "AI Management",
+  "adminAiManagement.subtitle":
+    "Configure how the AI answers and which model channel the whole system uses.",
+
   // admin thinking levels page
   "adminThinkingLevels.title": "Thinking levels",
   "adminThinkingLevels.subtitle":
@@ -523,6 +550,7 @@ export const en: Record<keyof typeof vi, string> = {
   "adminThinkingLevels.presetShort": "Short",
   "adminThinkingLevels.presetBalanced": "Balanced",
   "adminThinkingLevels.presetDetailed": "Detailed",
+  "adminThinkingLevels.presetIndepth": "In-depth",
   "adminThinkingLevels.presetVeryDetailed": "Very detailed",
   "adminThinkingLevels.wordsUnit": "words",
   "adminThinkingLevels.styleKeyLabel": "Answer style",
@@ -541,6 +569,22 @@ export const en: Record<keyof typeof vi, string> = {
   "adminThinkingLevels.disableDialogDescSuffix":
     "will no longer appear in the user selector. Past messages that used it keep their history.",
   "adminThinkingLevels.disableConfirm": "Disable",
+
+  // admin gemini provider page
+  "adminGeminiProvider.title": "Gemini provider",
+  "adminGeminiProvider.subtitle":
+    "Choose the Gemini calling channel for the whole system — decides where billing is charged, applies to every user, takes effect immediately without a restart.",
+  "adminGeminiProvider.fetchError": "Unable to load the Gemini provider setting.",
+  "adminGeminiProvider.saveError": "Unable to save the Gemini provider setting.",
+  "adminGeminiProvider.saveSuccess": "Saved — applies to the next question immediately.",
+  "adminGeminiProvider.loading": "Loading setting...",
+  "adminGeminiProvider.saveButton": "Save changes",
+  "adminGeminiProvider.optionAiStudioLabel": "AI Studio (Prepay wallet)",
+  "adminGeminiProvider.optionAiStudioDescription":
+    "Call Gemini using the AI Studio API key — charged directly to the AI Studio Prepay wallet.",
+  "adminGeminiProvider.optionVertexAiLabel": "Vertex AI (GCP Credit)",
+  "adminGeminiProvider.optionVertexAiDescription":
+    "Call Gemini through Vertex AI — charged to Google Cloud Credit (e.g. the $300 trial).",
 
   // admin users page
   "adminUsers.fetchError": "Unable to load the user list.",

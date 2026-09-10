@@ -8,6 +8,24 @@ import { Readable } from 'stream';
 // presigned URL tạm thời, dùng thẳng URL cố định cho đơn giản/ổn định.
 export const AVATAR_OBJECT_PREFIX = 'avatars/';
 
+// File đính kèm chat được upload lên đây NGAY lúc đính kèm (trước khi biết
+// người dùng có bấm gửi hay không — xem ChatAttachmentService.uploadAttachment).
+// Nếu gửi thành công, ChatAttachmentService.commitAttachment move nó ra khỏi
+// prefix này; nếu bị bỏ dở (không gửi/đóng tab), object mãi nằm ở đây —
+// STAGING_LIFECYCLE_EXPIRATION_DAYS bên dưới (áp qua setBucketLifecycle ở
+// onModuleInit) tự dọn dùm sau X ngày, không cần cron job riêng ở app.
+export const CHAT_ATTACHMENT_STAGING_PREFIX = 'chat-attachments/staging/';
+// Đủ rộng cho người dùng đính kèm rồi để đó vài ngày mới gửi — quá ngắn sẽ
+// khiến file bị dọn TRƯỚC khi họ kịp bấm gửi (xem lỗi "hết hạn" ở
+// ChatAttachmentService.commitAttachment).
+const STAGING_LIFECYCLE_EXPIRATION_DAYS = 2;
+
+// Nơi attachment được move tới khi tin nhắn gửi thành công (xem
+// ChatAttachmentService.commitAttachment) — nằm NGOÀI phạm vi
+// CHAT_ATTACHMENT_STAGING_PREFIX nên không bao giờ bị lifecycle rule ở trên
+// đụng tới, dù tin nhắn đó có tồn tại bao lâu.
+export const CHAT_ATTACHMENT_COMMITTED_PREFIX = 'chat-attachments/committed/';
+
 @Injectable()
 export class MinioService implements OnModuleInit {
   private readonly logger = new Logger(MinioService.name);
@@ -83,6 +101,23 @@ export class MinioService implements OnModuleInit {
         ],
       }),
     );
+
+    // Idempotent như policy ở trên — setBucketLifecycle GHI ĐÈ toàn bộ config
+    // (không cộng dồn rule), nên chỉ set đúng 1 rule duy nhất app cần: tự xoá
+    // rác ở CHAT_ATTACHMENT_STAGING_PREFIX (xem giải thích ở khai báo hằng số
+    // đó). Nếu sau này cần thêm rule khác, sửa TẠI ĐÂY (danh sách Rule dưới)
+    // chứ không phải gọi setBucketLifecycle lần 2 ở nơi khác — lần gọi sau sẽ
+    // xoá mất rule của lần trước.
+    await this.internalClient.setBucketLifecycle(this.bucketName, {
+      Rule: [
+        {
+          ID: 'expire-chat-attachment-staging',
+          Status: 'Enabled',
+          Prefix: CHAT_ATTACHMENT_STAGING_PREFIX,
+          Expiration: { Days: STAGING_LIFECYCLE_EXPIRATION_DAYS },
+        },
+      ],
+    });
   }
 
   // URL cố định (không presign) cho object công khai — CHỈ dùng cho object
@@ -91,6 +126,28 @@ export class MinioService implements OnModuleInit {
   getPublicUrl(objectKey: string): string {
     const protocol = this.publicUseSSL ? 'https' : 'http';
     return `${protocol}://${this.publicEndpoint}:${this.publicPort}/${this.bucketName}/${objectKey}`;
+  }
+
+  // Dùng để "chốt" 1 file khỏi CHAT_ATTACHMENT_STAGING_PREFIX khi tin nhắn
+  // đính kèm nó gửi thành công (xem ChatAttachmentService.commitAttachment) —
+  // move = copy sang objectKey đích rồi xoá bản gốc, để object không còn nằm
+  // trong phạm vi prefix mà lifecycle rule sẽ tự xoá theo tuổi.
+  //
+  // Nguồn không còn tồn tại (đã bị lifecycle dọn vì để quá lâu KHÔNG gửi,
+  // hoặc lỡ gọi move 2 lần) ném lỗi thật từ S3 với code "NoSuchKey" — đã test
+  // trực tiếp với MinIO đang chạy để xác nhận đúng code này (không phải suy
+  // đoán từ tài liệu S3), caller (ChatAttachmentService) bắt lỗi này để báo
+  // người dùng "file đã hết hạn" thay vì lỗi hệ thống chung.
+  async moveObject(
+    sourceObjectKey: string,
+    destObjectKey: string,
+  ): Promise<void> {
+    await this.internalClient.copyObject(
+      this.bucketName,
+      destObjectKey,
+      `/${this.bucketName}/${sourceObjectKey}`,
+    );
+    await this.removeObject(sourceObjectKey);
   }
 
   async uploadBuffer(params: {

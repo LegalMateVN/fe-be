@@ -138,9 +138,10 @@ function citationHints(citation: Citation): CitationHints {
     article: citation.article,
     clause: citation.clause,
     point: citation.point,
-    q: !citation.article && citation.content
-      ? citation.content.slice(0, 200)
-      : null,
+    q:
+      !citation.article && citation.content
+        ? citation.content.slice(0, 200)
+        : null,
   };
 }
 
@@ -252,8 +253,7 @@ function splitHtmlBreaks(
   const segments = text.split(HTML_BR_RE);
   if (segments.length === 1) return [{ type: "text", value: text }];
 
-  const parts: Array<{ type: "text"; value: string } | { type: "break" }> =
-    [];
+  const parts: Array<{ type: "text"; value: string } | { type: "break" }> = [];
   segments.forEach((segment, i) => {
     if (segment) parts.push({ type: "text", value: segment });
     if (i < segments.length - 1) parts.push({ type: "break" });
@@ -285,7 +285,9 @@ function isParentNode(node: unknown): node is { children: unknown[] } {
   );
 }
 
-function splitCitationMarkers(text: string): Array<{ type: "text"; value: string } | CitationRefNode> {
+function splitCitationMarkers(
+  text: string,
+): Array<{ type: "text"; value: string } | CitationRefNode> {
   const parts: Array<{ type: "text"; value: string } | CitationRefNode> = [];
   let lastIndex = 0;
   CITATION_MARKER_RE.lastIndex = 0;
@@ -768,7 +770,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const sendMessage = useChatStore((state) => state.sendMessage);
   const stopGenerating = useChatStore((state) => state.stopGenerating);
   const setDraft = useChatStore((state) => state.setDraft);
-  const setDraftAttachments = useChatStore((state) => state.setDraftAttachments);
+  const setDraftAttachments = useChatStore(
+    (state) => state.setDraftAttachments,
+  );
   const thinkingLevelOptions = useThinkingLevelStore((state) => state.options);
   const selectedThinkingLevelId = useThinkingLevelStore(
     (state) => state.selectedId,
@@ -874,9 +878,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const [attachmentLimitHit, setAttachmentLimitHit] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
-  const [copiedMessageId, setCopiedMessageId] = useState<string | number | null>(
-    null,
-  );
+  const [copiedMessageId, setCopiedMessageId] = useState<
+    string | number | null
+  >(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const debouncedSearchQuery = useDebouncedValue(
     searchQuery,
@@ -896,9 +900,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   // riêng vì chỉ biết được sau khi DocumentCitationViewer fetch xong (xem
   // onTitleChange).
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
-  const [activeCitationTitle, setActiveCitationTitle] = useState<
-    string | null
-  >(null);
+  const [activeCitationTitle, setActiveCitationTitle] = useState<string | null>(
+    null,
+  );
   // Ảnh đính kèm đang xem to (bấm vào thumbnail trong SentImageAttachment) —
   // null khi lightbox đang đóng, xem <Dialog> cuối component.
   const [lightboxImage, setLightboxImage] = useState<{
@@ -1230,7 +1234,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   ) => {
     const selected = Array.from(e.target.files ?? []);
     if (selected.length > 0) {
-      const room = Math.max(MAX_ATTACHMENTS_PER_MESSAGE - attachments.length, 0);
+      const room = Math.max(
+        MAX_ATTACHMENTS_PER_MESSAGE - attachments.length,
+        0,
+      );
       const accepted = selected.slice(0, room);
       setAttachmentLimitHit(selected.length > accepted.length);
 
@@ -1482,73 +1489,77 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             <ImageIcon className="w-5 h-5" />
           </Button>
 
-          {thinkingLevelOptions.length > 0 && (() => {
-          const sortedByBudget = [...thinkingLevelOptions].sort(
-            (a, b) => a.thinkingBudget - b.thinkingBudget,
-          );
-          const selected =
-            thinkingLevelOptions.find(
-              (o) => o.id === selectedThinkingLevelId,
-            ) ?? thinkingLevelOptions[0];
-          const SelectedIcon = iconForThinkingLevel(selected, sortedByBudget);
-          const labelFor = (option: ThinkingLevelOption) =>
-            locale === "en" ? option.labelEn : option.labelVi;
+          {thinkingLevelOptions.length > 0 &&
+            (() => {
+              const sortedByBudget = [...thinkingLevelOptions].sort(
+                (a, b) => a.thinkingBudget - b.thinkingBudget,
+              );
+              const selected =
+                thinkingLevelOptions.find(
+                  (o) => o.id === selectedThinkingLevelId,
+                ) ?? thinkingLevelOptions[0];
+              const SelectedIcon = iconForThinkingLevel(
+                selected,
+                sortedByBudget,
+              );
+              const labelFor = (option: ThinkingLevelOption) =>
+                locale === "en" ? option.labelEn : option.labelVi;
 
-          return (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    title={t("chat.thinkingLevelLabel")}
-                    className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent gap-1 h-10 px-2.5"
-                  >
-                    <SelectedIcon className="w-4 h-4" />
-                    <span className="hidden sm:inline text-xs font-medium">
-                      {labelFor(selected)}
-                    </span>
-                  </Button>
-                }
-              />
-              <DropdownMenuContent align="start" className="w-64">
-                <DropdownMenuRadioGroup
-                  value={String(selected.id)}
-                  onValueChange={(value) =>
-                    setSelectedThinkingLevelId(Number(value))
-                  }
-                >
-                  {thinkingLevelOptions
-                    .slice()
-                    .sort((a, b) => a.sortOrder - b.sortOrder)
-                    .map((option) => {
-                      const Icon = iconForThinkingLevel(
-                        option,
-                        sortedByBudget,
-                      );
-                      return (
-                        <DropdownMenuRadioItem
-                          key={option.id}
-                          value={String(option.id)}
-                        >
-                          <Icon className="w-4 h-4 shrink-0" />
-                          <div className="flex flex-col items-start">
-                            <span>{labelFor(option)}</span>
-                            {option.isMostUsed && (
-                              <span className="text-[10px] font-medium leading-tight text-amber-600 dark:text-amber-400">
-                                {t("chat.thinkingLevelMostUsed")}
-                              </span>
-                            )}
-                          </div>
-                        </DropdownMenuRadioItem>
-                      );
-                    })}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          );
-        })()}
+              return (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        title={t("chat.thinkingLevelLabel")}
+                        className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent gap-1 h-10 px-2.5"
+                      >
+                        <SelectedIcon className="w-4 h-4" />
+                        <span className="hidden sm:inline text-xs font-medium">
+                          {labelFor(selected)}
+                        </span>
+                      </Button>
+                    }
+                  />
+                  <DropdownMenuContent align="start" className="w-64">
+                    <DropdownMenuRadioGroup
+                      value={String(selected.id)}
+                      onValueChange={(value) =>
+                        setSelectedThinkingLevelId(Number(value))
+                      }
+                    >
+                      {thinkingLevelOptions
+                        .slice()
+                        .sort((a, b) => a.sortOrder - b.sortOrder)
+                        .map((option) => {
+                          const Icon = iconForThinkingLevel(
+                            option,
+                            sortedByBudget,
+                          );
+                          return (
+                            <DropdownMenuRadioItem
+                              key={option.id}
+                              value={String(option.id)}
+                            >
+                              <Icon className="w-4 h-4 shrink-0" />
+                              <div className="flex flex-col items-start">
+                                <span>{labelFor(option)}</span>
+                                {option.isMostUsed && (
+                                  <span className="text-[10px] font-medium leading-tight text-amber-600 dark:text-amber-400">
+                                    {t("chat.thinkingLevelMostUsed")}
+                                  </span>
+                                )}
+                              </div>
+                            </DropdownMenuRadioItem>
+                          );
+                        })}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              );
+            })()}
         </div>
 
         <Textarea
@@ -1786,7 +1797,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                 >
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10">
-                      {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
+                      {avatarUrl && (
+                        <AvatarImage src={avatarUrl} alt={userName} />
+                      )}
                       <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
                         {avatarChar}
                       </AvatarFallback>
@@ -1935,7 +1948,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                       className="flex gap-3 sm:gap-4 flex-row-reverse"
                     >
                       <Avatar className="w-8 h-8 sm:w-10 sm:h-10 border border-border bg-primary">
-                        {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
+                        {avatarUrl && (
+                          <AvatarImage src={avatarUrl} alt={userName} />
+                        )}
                         <AvatarFallback className="bg-primary">
                           <User className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
                         </AvatarFallback>
@@ -2030,7 +2045,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                             size="icon"
                             title={t("chat.copy")}
                             className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent"
-                            onClick={() => handleCopyMessage(msg.id, msg.content)}
+                            onClick={() =>
+                              handleCopyMessage(msg.id, msg.content)
+                            }
                           >
                             {copiedMessageId === msg.id ? (
                               <Check className="w-3.5 h-3.5" />

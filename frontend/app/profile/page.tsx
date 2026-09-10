@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { HeaderMenu } from "@/components/header-menu";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { getDateOfBirthError, getPasswordError } from "@/lib/validation";
 import * as userService from "@/services/user.service";
@@ -80,6 +81,7 @@ const AVATAR_MAX_SIZE_BYTES = 3 * 1024 * 1024;
 export default function ProfilePage() {
   const router = useRouter();
   const { t, locale } = useTranslation();
+  useDocumentTitle(`${t("profile.title")} · Legal AI`);
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const updateStoredUser = useAuthStore((state) => state.updateUser);

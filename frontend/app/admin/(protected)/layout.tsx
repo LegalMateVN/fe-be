@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
@@ -15,6 +15,16 @@ import {
 } from "lucide-react";
 
 import { useAuthStore } from "@/store/auth-store";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { DocumentProcessingWidget } from "@/components/document-processing-widget";
 import { HeaderMenu } from "@/components/header-menu";
 import { useTranslation } from "@/hooks/use-translation";
@@ -52,6 +62,9 @@ export default function AdminLayout({
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useTranslation();
+  // Hộp thoại xác nhận trước khi đăng xuất — tránh bấm nhầm "Đăng xuất" ngay
+  // trong menu thả xuống (cạnh "Hồ sơ cá nhân") mà mất luôn phiên đang dùng.
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   useEffect(() => {
     if (!hasHydrated) return;
@@ -83,14 +96,18 @@ export default function AdminLayout({
     >
       <Sidebar>
         <SidebarHeader className="p-0">
-          <div className="flex items-center gap-3 p-4 h-16">
+          <button
+            type="button"
+            onClick={() => router.push("/admin/dashboard")}
+            className="flex items-center gap-3 p-4 h-16 text-left transition-colors hover:bg-accent"
+          >
             <div className="bg-primary p-1.5 rounded-lg">
               <Scale className="text-primary-foreground w-5 h-5" />
             </div>
             <span className="font-bold text-lg text-foreground">
               Legal AI Admin
             </span>
-          </div>
+          </button>
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>
@@ -179,7 +196,7 @@ export default function AdminLayout({
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     variant="destructive"
-                    onClick={handleLogout}
+                    onClick={() => setShowLogoutConfirm(true)}
                     className="h-9"
                   >
                     <LogOut />
@@ -204,6 +221,29 @@ export default function AdminLayout({
         <div className="flex-1 p-6 overflow-y-auto">{children}</div>
       </SidebarInset>
       <DocumentProcessingWidget />
+
+      <AlertDialog
+        open={showLogoutConfirm}
+        onOpenChange={setShowLogoutConfirm}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("common.logoutDialogTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("common.logoutDialogDescription")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleLogout}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {t("common.logout")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </SidebarProvider>
   );
 }

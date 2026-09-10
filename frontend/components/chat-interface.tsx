@@ -72,6 +72,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { CitationHints } from "@/lib/document-viewer/citation-match";
@@ -1133,6 +1134,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     null,
   );
   const [isDeletingChat, setIsDeletingChat] = useState<boolean>(false);
+  // Hộp thoại xác nhận trước khi đăng xuất — tránh bấm nhầm "Đăng xuất" ngay
+  // trong menu thả xuống (cạnh "Hồ sơ cá nhân") mà mất luôn phiên đang dùng.
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState<boolean>(false);
   // Citation đang mở trong panel nguồn (trượt từ phải, đẩy layout — xem
   // JSX cuối component) — null khi panel đang đóng. Title tài liệu tách
   // riêng vì chỉ biết được sau khi DocumentCitationViewer fetch xong (xem
@@ -1263,6 +1267,20 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   useEffect(() => {
     isInitialLoadRef.current = true;
   }, [activeSessionId]);
+
+  // Tên tab trình duyệt theo đúng tiêu đề cuộc trò chuyện đang mở (giống
+  // Gemini/ChatGPT) — không phải tên cố định "Legal AI Chatbot" ở
+  // app/layout.tsx (đó chỉ còn là fallback lúc chưa mở session nào, vd trang
+  // "Cuộc trò chuyện mới"). Cập nhật lại mỗi khi activeSessionId đổi (chuyển
+  // session) LẪN mỗi khi title của session đang mở tự đổi (tên đang gõ dần
+  // từng chữ từ event title_chunk/title_done — xem chat-store.ts), nên phụ
+  // thuộc cả `chatHistory` chứ không chỉ activeSessionId. Xem
+  // hooks/use-document-title.ts để biết vì sao cần MutationObserver thay vì
+  // chỉ gán document.title 1 lần.
+  const activeSessionTitle = chatHistory.find(
+    (chat) => chat.id === activeSessionId,
+  )?.title;
+  useDocumentTitle(activeSessionTitle || "Legal AI Chatbot");
 
   // Độ rộng scrollbar thật của trình duyệt/OS hiện tại (khác nhau tuỳ máy,
   // và bằng 0 khi nội dung chưa đủ dài để cuộn) — đo trực tiếp thay vì đoán
@@ -1795,7 +1813,15 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
 
   const handleCopyMessage = async (id: string | number, content: string) => {
     try {
-      await navigator.clipboard.writeText(content);
+      // Bỏ marker trích dẫn "[[n]]" (xem CITATION_MARKER_RE, model chèn
+      // inline ngay sau câu/mệnh đề — hiển thị trên màn hình thành số bấm
+      // được, xem remarkCitationRefs) trước khi copy — người dùng copy câu
+      // trả lời để dùng chỗ khác, không cần/không hiểu mấy con số trích dẫn
+      // nội bộ này.
+      const textToCopy = content
+        .replace(CITATION_MARKER_RE, "")
+        .replace(/[ \t]{2,}/g, " ");
+      await navigator.clipboard.writeText(textToCopy);
       setCopiedMessageId(id);
       setTimeout(() => {
         setCopiedMessageId((current) => (current === id ? null : current));
@@ -2182,14 +2208,19 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       >
         <div className="w-72 flex flex-col h-full">
           <div className="flex items-center justify-between p-4 h-16">
-            <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleNewConversation}
+              title={t("chat.newConversation")}
+              className="flex items-center gap-3 rounded-lg -m-1 p-1 transition-colors hover:bg-accent"
+            >
               <div className="bg-primary p-1.5 rounded-lg">
                 <Scale className="text-primary-foreground w-5 h-5" />
               </div>
               <span className="font-bold text-lg text-foreground">
                 Legal AI
               </span>
-            </div>
+            </button>
             <Button
               variant="ghost"
               size="icon"
@@ -2374,7 +2405,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   variant="destructive"
-                  onClick={handleLogout}
+                  onClick={() => setShowLogoutConfirm(true)}
                   className="h-9"
                 >
                   <LogOut className="w-4 h-4" />
@@ -2402,14 +2433,17 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           >
             <Menu className="w-6 h-6" />
           </Button>
-          <div
-            className={`font-bold text-foreground text-lg flex items-center gap-2 transition-opacity duration-300 ${
+          <button
+            type="button"
+            onClick={handleNewConversation}
+            title={t("chat.newConversation")}
+            className={`font-bold text-foreground text-lg flex items-center gap-2 rounded-lg transition-opacity duration-300 ${
               isSidebarOpen ? "opacity-0 md:hidden" : "opacity-100 block"
             }`}
           >
             <Scale className="text-primary w-5 h-5 hidden md:block" />
             Legal AI
-          </div>
+          </button>
           <div className="ml-auto">
             <HeaderMenu />
           </div>
@@ -2693,6 +2727,29 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                 <Loader2 className="mr-2 w-4 h-4 animate-spin" />
               )}
               {t("chat.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={showLogoutConfirm}
+        onOpenChange={setShowLogoutConfirm}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("common.logoutDialogTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("common.logoutDialogDescription")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleLogout}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {t("common.logout")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

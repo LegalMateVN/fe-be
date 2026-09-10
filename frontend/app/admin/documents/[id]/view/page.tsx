@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import * as documentService from "@/services/document.service";
@@ -35,6 +36,7 @@ export default function DocumentViewPage() {
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  useDocumentTitle(title ? `${title} · Legal AI Admin` : undefined);
 
   const isAuthorized = hasHydrated && user?.role === "admin";
 

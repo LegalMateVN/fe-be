@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/table";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import * as userService from "@/services/user.service";
@@ -66,6 +67,7 @@ function formatDate(date: string | undefined, locale: Locale) {
 
 export default function UsersManagementPage() {
   const { t, locale } = useTranslation();
+  useDocumentTitle(`${t("adminUsers.title")} · Legal AI Admin`);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");

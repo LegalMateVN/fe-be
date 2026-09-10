@@ -89,6 +89,15 @@ export async function getDocument(id: number): Promise<LegalDocument> {
   return response.data.data;
 }
 
+// Tra cứu tài liệu bằng slug trên URL (/documents/:slug/view) — trả về id
+// thật để dùng cho mọi API còn lại (content, view-url,...) như trước giờ.
+export async function getDocumentBySlug(slug: string): Promise<LegalDocument> {
+  const response = await apiClient.get<ApiEnvelope<LegalDocument>>(
+    `/documents/slug/${slug}`,
+  );
+  return response.data.data;
+}
+
 export async function getViewUrl(id: number): Promise<DocumentViewUrl> {
   const response = await apiClient.get<ApiEnvelope<DocumentViewUrl>>(
     `/documents/${id}/view-url`,

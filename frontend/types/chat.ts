@@ -126,6 +126,9 @@ export interface Message {
 
 export interface ChatHistoryItem {
   id: number;
+  // Dùng để route "/sessions/:slug" thay vì lộ `id` trên URL — undefined chỉ
+  // ở phiên nháp chưa lưu BE (id âm, xem createNewSession bên chat-store.ts).
+  slug?: string;
   title: string;
   isPinned?: boolean;
 }
@@ -133,6 +136,7 @@ export interface ChatHistoryItem {
 // Hình dạng session thô trả về từ BE (chat-session module, Postgres).
 export interface ChatSessionDto {
   id: number;
+  slug: string;
   title: string;
   isPinned: boolean;
   createdAt: string;

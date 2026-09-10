@@ -106,6 +106,7 @@ export class DocumentService {
 
     const document = this.documentRepository.create({
       title: createDocumentDto.title,
+      slug: randomUUID(),
       originalFileName: file.originalname,
       objectKey,
       mimeType: storedMimeType,
@@ -226,6 +227,14 @@ export class DocumentService {
   async findOne(id: number): Promise<Document | null> {
     return this.documentRepository.findOne({
       where: { id, isDeleted: false },
+    });
+  }
+
+  // Tra cứu 1 lần khi FE mở thẳng URL /documents/:slug/view (bookmark, link
+  // chia sẻ) để lấy về id thật, dùng cho mọi API còn lại như trước giờ.
+  async findOneBySlug(slug: string): Promise<Document | null> {
+    return this.documentRepository.findOne({
+      where: { slug, isDeleted: false },
     });
   }
 

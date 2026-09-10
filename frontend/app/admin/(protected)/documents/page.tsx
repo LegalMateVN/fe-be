@@ -781,7 +781,12 @@ export default function DocumentsManagementPage() {
                     key={doc.id}
                     className={doc.isDeleted ? "opacity-60" : undefined}
                   >
-                    <TableCell className="font-medium">{doc.title}</TableCell>
+                    <TableCell
+                      className="max-w-50 truncate font-medium"
+                      title={doc.title}
+                    >
+                      {doc.title}
+                    </TableCell>
                     <TableCell
                       className="max-w-50 truncate text-muted-foreground"
                       title={doc.originalFileName}

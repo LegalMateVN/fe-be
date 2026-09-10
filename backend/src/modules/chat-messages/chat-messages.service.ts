@@ -14,6 +14,7 @@ import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity'
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
 import { t } from '../../i18n/messages';
+import { ChatAttachmentService } from './chat-attachment.service';
 import { ChatMessage, TokenUsage } from './schemas/chat-message.schema';
 import { CreateMessageDto, MessageRole } from './dto/create-message.dto';
 
@@ -50,6 +51,7 @@ export class ChatMessagesService {
     private readonly chatSessionService: ChatSessionService,
     private readonly aiService: AiService,
     private readonly thinkingLevelService: ThinkingLevelService,
+    private readonly chatAttachmentService: ChatAttachmentService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
@@ -97,11 +99,23 @@ export class ChatMessagesService {
 
     const history = await this.getRecentHistory(sessionId);
 
+    // PHẢI commit (move ra khỏi staging) TRƯỚC KHI lưu message/gọi AI service
+    // — xem giải thích đầy đủ ở ChatAttachmentService.commitAttachments. Có
+    // thể ném BadRequestException (file hết hạn) hoặc ForbiddenException
+    // (objectKey không hợp lệ) — để văng thẳng lên controller, KHÔNG lưu
+    // message rỗng/dở dang khi việc này thất bại.
+    const attachments = createMessageDto.attachments?.length
+      ? await this.chatAttachmentService.commitAttachments(
+          userId,
+          createMessageDto.attachments,
+        )
+      : createMessageDto.attachments;
+
     const userMessage = new this.chatMessageModel({
       sessionId,
       role: createMessageDto.role,
       content: createMessageDto.content,
-      attachments: createMessageDto.attachments ?? null,
+      attachments: attachments ?? null,
     });
     await userMessage.save();
 
@@ -123,7 +137,7 @@ export class ChatMessagesService {
       history,
       isFirstMessage,
       thinkingLevel,
-      createMessageDto.attachments,
+      attachments,
     );
   }
 
@@ -140,11 +154,22 @@ export class ChatMessagesService {
 
     const history = await this.getRecentHistory(sessionId);
 
+    // Xem chú thích tương ứng ở addMessage() — cùng lý do, cùng cách xử lý.
+    // Lỗi ở đây ném ra NGOÀI hàm này (controller bắt, relay qua SSE event
+    // "error" — xem ChatMessagesController.addMessageStream), không rơi vào
+    // nhánh catch bên trong streamAiReply.
+    const attachments = createMessageDto.attachments?.length
+      ? await this.chatAttachmentService.commitAttachments(
+          userId,
+          createMessageDto.attachments,
+        )
+      : createMessageDto.attachments;
+
     const userMessage = new this.chatMessageModel({
       sessionId,
       role: createMessageDto.role,
       content: createMessageDto.content,
-      attachments: createMessageDto.attachments ?? null,
+      attachments: attachments ?? null,
     });
     await userMessage.save();
 
@@ -168,7 +193,7 @@ export class ChatMessagesService {
       isFirstMessage,
       thinkingLevel,
       res,
-      createMessageDto.attachments,
+      attachments,
     );
   }
 

@@ -57,6 +57,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -151,9 +152,10 @@ function citationHints(citation: Citation): CitationHints {
     // citation-match.ts) — truyền luôn kể cả khi có article, không chỉ dùng
     // riêng cho nhánh q (điều kiện cũ chỉ áp dụng khi KHÔNG có article).
     content: citation.content,
-    q: !citation.article && citation.content
-      ? citation.content.slice(0, 200)
-      : null,
+    q:
+      !citation.article && citation.content
+        ? citation.content.slice(0, 200)
+        : null,
   };
 }
 
@@ -227,13 +229,50 @@ const markdownComponents = {
 // HTML "<br>" để xuống dòng trong ô (thấy thật trong câu trả lời), nhưng
 // react-markdown mặc định KHÔNG parse HTML thô trong text (an toàn, chống
 // XSS từ nội dung model tự sinh) nên nó hiện nguyên văn "<br>" ra màn hình.
-// Đổi thành "\n" NGAY TRÊN CHUỖI THÔ trước khi đưa vào ReactMarkdown, để
-// remarkBreaks (đã có sẵn, xử lý newline thường thành <br/> thật) lo nốt —
-// không cần bật rehype-raw (mở toang parse HTML thô, rủi ro hơn nhiều).
+//
+// TỪNG thay bằng "\n" NGAY TRÊN CHUỖI THÔ trước khi parse — nhưng làm vậy
+// phá cú pháp bảng: mỗi dòng bảng GFM PHẢI nằm trên đúng 1 dòng vật lý, nên
+// "\n" chèn giữa 1 ô làm remark-gfm dừng parse bảng ngay tại đó, phần còn
+// lại (kể cả các dòng "|...|" sau đó) rơi xuống thành đoạn văn thường, hiện
+// nguyên dấu "|" ra màn hình (bug quan sát được ở bảng so sánh Điều 1/Điều 2).
+//
+// Sửa đúng: giữ nguyên "<br>" trong chuỗi thô cho remark-gfm parse bảng bình
+// thường (dòng vẫn 1 dòng vật lý), rồi xử lý SAU khi đã có mdast tree —
+// remarkHtmlBreaks bên dưới đổi các "<br>" thành node "break" (mdast chuẩn,
+// tự render thành <br/> thật), hoạt động đúng cả trong lẫn ngoài ô bảng vì
+// duyệt trực tiếp trên tree, không đụng tới chuỗi markdown thô nữa.
+//
+// Test thật bằng unified+remark-parse+remark-gfm (script tạm, không commit)
+// cho thấy 1 "<br>" đứng riêng (không dính chữ khác) được remark-gfm parse
+// thành mdast node type "html" (value nguyên văn "<br>"), KHÔNG phải node
+// "text" chứa chuỗi "<br>" — khác giả định ban đầu, nên phải check cả 2 loại
+// node dưới đây, không chỉ "text".
 const HTML_BR_RE = /<br\s*\/?>/gi;
 
-function normalizeMarkdownLineBreaks(content: string): string {
-  return content.replace(HTML_BR_RE, "\n");
+function isHtmlBreakNode(
+  node: unknown,
+): node is { type: "html"; value: string } {
+  return (
+    typeof node === "object" &&
+    node !== null &&
+    (node as { type?: unknown }).type === "html" &&
+    typeof (node as { value?: unknown }).value === "string" &&
+    /^<br\s*\/?>$/i.test((node as { value: string }).value.trim())
+  );
+}
+
+function splitHtmlBreaks(
+  text: string,
+): Array<{ type: "text"; value: string } | { type: "break" }> {
+  const segments = text.split(HTML_BR_RE);
+  if (segments.length === 1) return [{ type: "text", value: text }];
+
+  const parts: Array<{ type: "text"; value: string } | { type: "break" }> = [];
+  segments.forEach((segment, i) => {
+    if (segment) parts.push({ type: "text", value: segment });
+    if (i < segments.length - 1) parts.push({ type: "break" });
+  });
+  return parts;
 }
 
 // Tách marker "[[n]]" model chèn ngay tại chỗ trích dẫn (xem rule #3 trong
@@ -260,7 +299,9 @@ function isParentNode(node: unknown): node is { children: unknown[] } {
   );
 }
 
-function splitCitationMarkers(text: string): Array<{ type: "text"; value: string } | CitationRefNode> {
+function splitCitationMarkers(
+  text: string,
+): Array<{ type: "text"; value: string } | CitationRefNode> {
   const parts: Array<{ type: "text"; value: string } | CitationRefNode> = [];
   let lastIndex = 0;
   CITATION_MARKER_RE.lastIndex = 0;
@@ -308,6 +349,40 @@ function remarkCitationRefs() {
         ) {
           nextChildren.push(
             ...splitCitationMarkers((child as { value: string }).value),
+          );
+        } else {
+          walk(child);
+          nextChildren.push(child);
+        }
+      }
+      node.children = nextChildren;
+    };
+
+    walk(tree);
+  };
+}
+
+// Remark plugin tương tự remarkCitationRefs ở trên — đổi "<br>" (node "html"
+// đứng riêng, hoặc lẫn trong text — xem isHtmlBreakNode/splitHtmlBreaks)
+// thành node "break" chuẩn của mdast. Chạy trên mdast tree SAU khi remark-gfm
+// đã parse bảng xong nên không ảnh hưởng cú pháp bảng.
+function remarkHtmlBreaks() {
+  return (tree: unknown) => {
+    const walk = (node: unknown): void => {
+      if (!isParentNode(node)) return;
+
+      const nextChildren: unknown[] = [];
+      for (const child of node.children) {
+        if (isHtmlBreakNode(child)) {
+          nextChildren.push({ type: "break" });
+        } else if (
+          child &&
+          typeof child === "object" &&
+          (child as { type?: string }).type === "text" &&
+          typeof (child as { value?: unknown }).value === "string"
+        ) {
+          nextChildren.push(
+            ...splitHtmlBreaks((child as { value: string }).value),
           );
         } else {
           walk(child);
@@ -423,6 +498,80 @@ function AnswerSources({
         </div>
       )}
     </div>
+  );
+}
+
+// Ảnh đính kèm, hiện TÁCH RIÊNG khỏi bong bóng màu của user message (xem nơi
+// dùng bên dưới) — không object-cover (cắt ảnh) mà object-contain trong 1 ô
+// vuông cố định, hiện TRỌN ảnh, phần dư trong ô lấp bằng nền mờ. Bấm vào ảnh
+// mở lightbox to hơn giữa màn hình (qua onOpen, xem lightboxImage ở
+// ChatInterface). `previewUrl` (blob cục bộ) chỉ có ngay lúc vừa gửi (xem
+// onSubmit) — với message load lại từ lịch sử BE (không có previewUrl), tự
+// fetch presigned URL qua endpoint view-url. Fetch lỗi (vd file đã bị dọn
+// khỏi Minio) thì lặng lẽ rơi về chip tên file, không chặn cả bong bóng message.
+function SentImageAttachment({
+  objectKey,
+  fileName,
+  previewUrl,
+  onOpen,
+}: {
+  objectKey: string;
+  fileName: string;
+  previewUrl?: string;
+  onOpen: (url: string, fileName: string) => void;
+}) {
+  const [resolvedUrl, setResolvedUrl] = useState<string | null>(
+    previewUrl ?? null,
+  );
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (previewUrl) return;
+
+    let cancelled = false;
+    chatService
+      .getAttachmentViewUrl(objectKey)
+      .then((url) => {
+        if (!cancelled) setResolvedUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [objectKey, previewUrl]);
+
+  if (failed || !resolvedUrl) {
+    return (
+      <div className="flex items-center gap-1.5 bg-muted border border-border rounded-lg px-2 py-1 max-w-50">
+        {failed ? (
+          <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+        ) : (
+          <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin" />
+        )}
+        <span className="text-xs truncate">{fileName}</span>
+      </div>
+    );
+  }
+
+  return (
+    // Không ép khung vuông cố định nữa — width/height để tự nhiên theo ảnh
+    // gốc (chỉ chặn trần bằng max-w/max-h), ảnh ngang thì rộng+thấp, ảnh dọc
+    // thì hẹp+cao, giống kiểu ChatGPT hiện ảnh đính kèm.
+    <button
+      type="button"
+      onClick={() => onOpen(resolvedUrl, fileName)}
+      className="block max-w-52 sm:max-w-72 rounded-xl overflow-hidden shrink-0 cursor-zoom-in"
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={resolvedUrl}
+        alt={fileName}
+        className="block w-auto h-auto max-w-full max-h-52 sm:max-h-72 object-contain"
+      />
+    </button>
   );
 }
 
@@ -639,7 +788,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const sendMessage = useChatStore((state) => state.sendMessage);
   const stopGenerating = useChatStore((state) => state.stopGenerating);
   const setDraft = useChatStore((state) => state.setDraft);
-  const setDraftAttachments = useChatStore((state) => state.setDraftAttachments);
+  const setDraftAttachments = useChatStore(
+    (state) => state.setDraftAttachments,
+  );
   const thinkingLevelOptions = useThinkingLevelStore((state) => state.options);
   const selectedThinkingLevelId = useThinkingLevelStore(
     (state) => state.selectedId,
@@ -905,9 +1056,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       }
     };
   }, []);
-  const [copiedMessageId, setCopiedMessageId] = useState<string | number | null>(
-    null,
-  );
+  const [copiedMessageId, setCopiedMessageId] = useState<
+    string | number | null
+  >(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const debouncedSearchQuery = useDebouncedValue(
     searchQuery,
@@ -927,9 +1078,15 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   // riêng vì chỉ biết được sau khi DocumentCitationViewer fetch xong (xem
   // onTitleChange).
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
-  const [activeCitationTitle, setActiveCitationTitle] = useState<
-    string | null
-  >(null);
+  const [activeCitationTitle, setActiveCitationTitle] = useState<string | null>(
+    null,
+  );
+  // Ảnh đính kèm đang xem to (bấm vào thumbnail trong SentImageAttachment) —
+  // null khi lightbox đang đóng, xem <Dialog> cuối component.
+  const [lightboxImage, setLightboxImage] = useState<{
+    url: string;
+    fileName: string;
+  } | null>(null);
 
   // Bề rộng panel xem nguồn (chỉ áp dụng từ sm trở lên — xem
   // handleCitationPanelResizeStart), nhớ lại giữa các lần mở nhờ localStorage
@@ -1418,6 +1575,13 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           mimeType,
           size,
           extractedText: extractedText ?? undefined,
+          // Blob URL riêng cho bong bóng message vừa gửi — KHÔNG dùng chung
+          // với attachmentPreviews của composer vì mảng đó bị revoke ngay khi
+          // setAttachments(() => []) chạy bên dưới. chat-store.ts tự lọc field
+          // này ra trước khi gửi lên BE (BE không biết field này).
+          previewUrl: mimeType.startsWith("image/")
+            ? URL.createObjectURL(a.file)
+            : undefined,
         };
       });
     setInputValue("");
@@ -1461,7 +1625,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   ) => {
     const selected = Array.from(e.target.files ?? []);
     if (selected.length > 0) {
-      const room = Math.max(MAX_ATTACHMENTS_PER_MESSAGE - attachments.length, 0);
+      const room = Math.max(
+        MAX_ATTACHMENTS_PER_MESSAGE - attachments.length,
+        0,
+      );
       const accepted = selected.slice(0, room);
       setAttachmentLimitHit(selected.length > accepted.length);
 
@@ -1731,73 +1898,77 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             <ImageIcon className="w-5 h-5" />
           </Button>
 
-          {thinkingLevelOptions.length > 0 && (() => {
-          const sortedByBudget = [...thinkingLevelOptions].sort(
-            (a, b) => a.thinkingBudget - b.thinkingBudget,
-          );
-          const selected =
-            thinkingLevelOptions.find(
-              (o) => o.id === selectedThinkingLevelId,
-            ) ?? thinkingLevelOptions[0];
-          const SelectedIcon = iconForThinkingLevel(selected, sortedByBudget);
-          const labelFor = (option: ThinkingLevelOption) =>
-            locale === "en" ? option.labelEn : option.labelVi;
+          {thinkingLevelOptions.length > 0 &&
+            (() => {
+              const sortedByBudget = [...thinkingLevelOptions].sort(
+                (a, b) => a.thinkingBudget - b.thinkingBudget,
+              );
+              const selected =
+                thinkingLevelOptions.find(
+                  (o) => o.id === selectedThinkingLevelId,
+                ) ?? thinkingLevelOptions[0];
+              const SelectedIcon = iconForThinkingLevel(
+                selected,
+                sortedByBudget,
+              );
+              const labelFor = (option: ThinkingLevelOption) =>
+                locale === "en" ? option.labelEn : option.labelVi;
 
-          return (
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    title={t("chat.thinkingLevelLabel")}
-                    className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent gap-1 h-10 px-2.5"
-                  >
-                    <SelectedIcon className="w-4 h-4" />
-                    <span className="hidden sm:inline text-xs font-medium">
-                      {labelFor(selected)}
-                    </span>
-                  </Button>
-                }
-              />
-              <DropdownMenuContent align="start" className="w-64">
-                <DropdownMenuRadioGroup
-                  value={String(selected.id)}
-                  onValueChange={(value) =>
-                    setSelectedThinkingLevelId(Number(value))
-                  }
-                >
-                  {thinkingLevelOptions
-                    .slice()
-                    .sort((a, b) => a.sortOrder - b.sortOrder)
-                    .map((option) => {
-                      const Icon = iconForThinkingLevel(
-                        option,
-                        sortedByBudget,
-                      );
-                      return (
-                        <DropdownMenuRadioItem
-                          key={option.id}
-                          value={String(option.id)}
-                        >
-                          <Icon className="w-4 h-4 shrink-0" />
-                          <div className="flex flex-col items-start">
-                            <span>{labelFor(option)}</span>
-                            {option.isMostUsed && (
-                              <span className="text-[10px] font-medium leading-tight text-amber-600 dark:text-amber-400">
-                                {t("chat.thinkingLevelMostUsed")}
-                              </span>
-                            )}
-                          </div>
-                        </DropdownMenuRadioItem>
-                      );
-                    })}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          );
-        })()}
+              return (
+                <DropdownMenu>
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        title={t("chat.thinkingLevelLabel")}
+                        className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent gap-1 h-10 px-2.5"
+                      >
+                        <SelectedIcon className="w-4 h-4" />
+                        <span className="hidden sm:inline text-xs font-medium">
+                          {labelFor(selected)}
+                        </span>
+                      </Button>
+                    }
+                  />
+                  <DropdownMenuContent align="start" className="w-64">
+                    <DropdownMenuRadioGroup
+                      value={String(selected.id)}
+                      onValueChange={(value) =>
+                        setSelectedThinkingLevelId(Number(value))
+                      }
+                    >
+                      {thinkingLevelOptions
+                        .slice()
+                        .sort((a, b) => a.sortOrder - b.sortOrder)
+                        .map((option) => {
+                          const Icon = iconForThinkingLevel(
+                            option,
+                            sortedByBudget,
+                          );
+                          return (
+                            <DropdownMenuRadioItem
+                              key={option.id}
+                              value={String(option.id)}
+                            >
+                              <Icon className="w-4 h-4 shrink-0" />
+                              <div className="flex flex-col items-start">
+                                <span>{labelFor(option)}</span>
+                                {option.isMostUsed && (
+                                  <span className="text-[10px] font-medium leading-tight text-amber-600 dark:text-amber-400">
+                                    {t("chat.thinkingLevelMostUsed")}
+                                  </span>
+                                )}
+                              </div>
+                            </DropdownMenuRadioItem>
+                          );
+                        })}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              );
+            })()}
         </div>
 
         <Textarea
@@ -2065,7 +2236,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                 >
                   <div className="flex items-center gap-3">
                     <Avatar className="h-10 w-10">
-                      {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
+                      {avatarUrl && (
+                        <AvatarImage src={avatarUrl} alt={userName} />
+                      )}
                       <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
                         {avatarChar}
                       </AvatarFallback>
@@ -2198,45 +2371,70 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     <Loader2 className="w-4 h-4 text-muted-foreground animate-spin" />
                   </div>
                 )}
-                {messages.map((msg, idx) =>
-                  msg.role === "user" ? (
+                {messages.map((msg, idx) => {
+                  const imageAttachments =
+                    msg.attachments?.filter((a) =>
+                      a.mimeType.startsWith("image/"),
+                    ) ?? [];
+                  const fileAttachments =
+                    msg.attachments?.filter(
+                      (a) => !a.mimeType.startsWith("image/"),
+                    ) ?? [];
+
+                  return msg.role === "user" ? (
                     <div
                       key={msg.id}
                       className="flex gap-3 sm:gap-4 flex-row-reverse"
                     >
                       <Avatar className="w-8 h-8 sm:w-10 sm:h-10 border border-border bg-primary">
-                        {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
+                        {avatarUrl && (
+                          <AvatarImage src={avatarUrl} alt={userName} />
+                        )}
                         <AvatarFallback className="bg-primary">
                           <User className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
                         </AvatarFallback>
                       </Avatar>
 
-                      <div className="max-w-[85%] sm:max-w-[80%] px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
-                        {msg.attachments && msg.attachments.length > 0 && (
-                          <div className="flex flex-wrap gap-1.5 mb-2">
-                            {msg.attachments.map((attachment, aIdx) => (
-                              <div
+                      <div className="flex flex-col items-end gap-2 max-w-[85%] sm:max-w-[80%]">
+                        {imageAttachments.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 justify-end">
+                            {imageAttachments.map((attachment, aIdx) => (
+                              <SentImageAttachment
                                 key={`${attachment.objectKey}-${aIdx}`}
-                                className="flex items-center gap-1.5 bg-primary-foreground/10 rounded-lg px-2 py-1 max-w-50"
-                              >
-                                {attachment.mimeType.startsWith("image/") ? (
-                                  <ImageIcon className="w-3.5 h-3.5 shrink-0" />
-                                ) : (
-                                  <Paperclip className="w-3.5 h-3.5 shrink-0" />
-                                )}
-                                <span className="text-xs truncate">
-                                  {attachment.fileName}
-                                </span>
-                              </div>
+                                objectKey={attachment.objectKey}
+                                fileName={attachment.fileName}
+                                previewUrl={attachment.previewUrl}
+                                onOpen={(url, fileName) =>
+                                  setLightboxImage({ url, fileName })
+                                }
+                              />
                             ))}
                           </div>
                         )}
-                        <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
-                          {msg.content}
-                        </p>
-                        <span className="text-[10px] sm:text-xs mt-2 block text-primary-foreground/80 text-right">
-                          {msg.timestamp}
-                        </span>
+
+                        <div className="px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
+                          {fileAttachments.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mb-2">
+                              {fileAttachments.map((attachment, aIdx) => (
+                                <div
+                                  key={`${attachment.objectKey}-${aIdx}`}
+                                  className="flex items-center gap-1.5 bg-primary-foreground/10 rounded-lg px-2 py-1 max-w-50"
+                                >
+                                  <Paperclip className="w-3.5 h-3.5 shrink-0" />
+                                  <span className="text-xs truncate">
+                                    {attachment.fileName}
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
+                            {msg.content}
+                          </p>
+                          <span className="text-[10px] sm:text-xs mt-2 block text-primary-foreground/80 text-right">
+                            {msg.timestamp}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   ) : (
@@ -2244,19 +2442,33 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     // (theo phong cách các AI chat hiện đại như Claude). Render
                     // markdown vì AI trả lời kèm bullet point (*), in đậm, v.v.
                     <div key={msg.id} className="group pr-2 sm:pr-8">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm, remarkBreaks, remarkCitationRefs]}
-                        components={buildAnswerMarkdownComponents(
-                          new Map(
-                            (msg.citations ?? []).map(
-                              (c) => [c.index, c] as const,
+                      {msg.isStatusPlaceholder ? (
+                        <div className="flex items-center gap-2">
+                          <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" />
+                          <span className="text-xs sm:text-sm text-muted-foreground font-medium">
+                            {msg.content}
+                          </span>
+                        </div>
+                      ) : (
+                        <ReactMarkdown
+                          remarkPlugins={[
+                            remarkGfm,
+                            remarkBreaks,
+                            remarkCitationRefs,
+                            remarkHtmlBreaks,
+                          ]}
+                          components={buildAnswerMarkdownComponents(
+                            new Map(
+                              (msg.citations ?? []).map(
+                                (c) => [c.index, c] as const,
+                              ),
                             ),
-                          ),
-                          setActiveCitation,
-                        )}
-                      >
-                        {normalizeMarkdownLineBreaks(msg.content)}
-                      </ReactMarkdown>
+                            setActiveCitation,
+                          )}
+                        >
+                          {msg.content}
+                        </ReactMarkdown>
+                      )}
                       {msg.citations && msg.citations.length > 0 && (
                         <AnswerSources
                           citations={msg.citations}
@@ -2272,7 +2484,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                             size="icon"
                             title={t("chat.copy")}
                             className="h-7 w-7 rounded-full text-muted-foreground hover:text-foreground hover:bg-accent"
-                            onClick={() => handleCopyMessage(msg.id, msg.content)}
+                            onClick={() =>
+                              handleCopyMessage(msg.id, msg.content)
+                            }
                           >
                             {copiedMessageId === msg.id ? (
                               <Check className="w-3.5 h-3.5" />
@@ -2321,8 +2535,8 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                         </div>
                       )}
                     </div>
-                  ),
-                )}
+                  );
+                })}
 
                 {isWaitingForFirstToken && (
                   <div className="flex items-center gap-2 pr-2 sm:pr-8">
@@ -2387,6 +2601,34 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog
+        open={!!lightboxImage}
+        onOpenChange={(open) => !open && setLightboxImage(null)}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="max-w-[92vw] sm:max-w-3xl border-none bg-transparent p-0 ring-0"
+        >
+          {/* Nút đóng tự làm (thay showCloseButton mặc định) — nền tối +
+              icon trắng để luôn thấy rõ dù ảnh nền sáng hay tối, nổi hẳn ra
+              ngoài góc ảnh cho người không biết bấm ra ngoài vẫn đóng được. */}
+          <DialogClose
+            aria-label={t("chat.closeImagePreview")}
+            className="absolute -top-3 -right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background shadow-md hover:opacity-90"
+          >
+            <X className="w-4 h-4" />
+          </DialogClose>
+          {lightboxImage && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={lightboxImage.url}
+              alt={lightboxImage.fileName}
+              className="max-h-[85vh] w-full rounded-lg object-contain"
+            />
+          )}
+        </DialogContent>
+      </Dialog>
 
       {/* Panel xem nguồn trích dẫn — 2 kiểu hành vi tùy bề rộng màn hình:
           - Từ sm (≥640px) trở lên: ĐẨY layout thật (khung chat thu hẹp lại

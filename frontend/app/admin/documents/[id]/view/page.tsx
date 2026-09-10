@@ -20,7 +20,7 @@ import { useAuthStore } from "@/store/auth-store";
 // URL vì trình duyệt tự render được — xem handleView() ở trang danh sách).
 // Xem file gốc, không phải bản đã qua xử lý — nên KHÔNG dùng docx-preview
 // (thư viện tự vẽ lại thành HTML) như trang xem nguồn trích dẫn của user
-// (app/documents/[id]/view), vì cách đó chỉ để phục vụ việc cuộn tới đúng
+// (app/documents/[slug]/view), vì cách đó chỉ để phục vụ việc cuộn tới đúng
 // đoạn trích dẫn. Ở đây nhúng Google Docs Viewer để xem đúng định dạng file
 // gốc — lưu ý viewer này cần URL truy cập được từ Internet công khai nên chỉ
 // hoạt động khi MinIO có domain public thật (không load được trên localhost).

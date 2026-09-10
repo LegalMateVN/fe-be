@@ -1,7 +1,9 @@
 import {
   Controller,
+  Get,
   HttpStatus,
   Post,
+  Query,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -54,5 +56,25 @@ export class ChatAttachmentController {
       file,
     );
     return new ResponseData(data, HttpStatus.CREATED, HttpMessage.CREATED);
+  }
+
+  // objectKey chứa "/" (xem uploadAttachment) nên nhận qua query, không phải
+  // path param. Dùng để FE hiện lại ảnh trong bong bóng chat SAU KHI reload
+  // (blob URL cục bộ lúc gửi không sống sót qua reload) — xem
+  // ChatAttachmentService.getViewUrl.
+  @Get('view-url')
+  @ApiOperation({
+    summary:
+      'Lấy presigned URL tạm để xem lại 1 file/ảnh đính kèm đã gửi (chỉ file của chính user)',
+  })
+  async getViewUrl(
+    @CurrentUser() user: any,
+    @Query('objectKey') objectKey: string,
+  ) {
+    const url = await this.chatAttachmentService.getViewUrl(
+      user.id,
+      objectKey,
+    );
+    return new ResponseData({ url }, HttpStatus.OK, HttpMessage.OK);
   }
 }

@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AiModule } from '../ai/ai.module';
 import { ChatSessionModule } from '../chat-session/chat-session.module';
+import { DocumentModule } from '../document/document.module';
 import { GeminiProviderModule } from '../gemini-provider/gemini-provider.module';
 import { MinioModule } from '../minio/minio.module';
 import { ThinkingLevelModule } from '../thinking-level/thinking-level.module';
@@ -20,6 +21,9 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
     ThinkingLevelModule,
     GeminiProviderModule,
     MinioModule,
+    // Chỉ để lấy DocumentConversionService (LibreOffice) — xem
+    // ChatAttachmentService.getDisplayContent.
+    DocumentModule,
     MongooseModule.forFeature([
       { name: ChatMessage.name, schema: ChatMessageSchema },
     ]),

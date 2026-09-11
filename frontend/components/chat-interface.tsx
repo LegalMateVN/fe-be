@@ -401,11 +401,25 @@ function remarkHtmlBreaks() {
   };
 }
 
+// citation.index là thứ hạng tìm kiếm nội bộ của AI service cho lượt hỏi
+// NÀY (vd 4, 5 — vì còn nhiều tài liệu khác được truy hồi nhưng model không
+// trích dẫn), không phải số thứ tự cố định — đúng về logic nhưng nhìn trên
+// giao diện gây khó hiểu (badge đầu tiên hiện "4" thay vì "1"). Đánh số lại
+// CHỈ để hiển thị, theo đúng thứ tự citations xuất hiện trong mảng của tin
+// nhắn — không đổi citation.index thật (vẫn cần để khớp marker "[[n]]" model
+// chèn inline với đúng citation).
+function buildCitationDisplayNumbers(
+  citations: Citation[],
+): Map<number, number> {
+  return new Map(citations.map((c, i) => [c.index, i + 1] as const));
+}
+
 // markdownComponents dùng chung cho mọi tin nhắn, nhưng riêng "citation-ref"
 // cần biết citations của ĐÚNG tin nhắn đang render để khớp marker -> citation,
 // nên phải build lại theo từng message thay vì dùng thẳng object tĩnh ở trên.
 function buildAnswerMarkdownComponents(
   citationsByIndex: Map<number, Citation>,
+  displayNumberByIndex: Map<number, number>,
   onOpenCitation: (citation: Citation) => void,
 ): typeof markdownComponents & Record<string, React.ElementType> {
   return {
@@ -418,13 +432,14 @@ function buildAnswerMarkdownComponents(
       // vừa xuất hiện — hiện số tĩnh không bấm được, tự chuyển sang bấm được
       // ngay khi citations về tới ở lần render kế tiếp.
       const citation = citationsByIndex.get(citationindex);
+      const displayNumber = displayNumberByIndex.get(citationindex) ?? citationindex;
       const badgeClassName =
         "ml-1 inline-flex h-4 min-w-4 -translate-y-[1px] items-center justify-center rounded-full px-1 align-middle text-[10px] font-semibold leading-none no-underline transition-colors";
 
       if (!citation || !citation.document_id) {
         return (
           <span className={`${badgeClassName} bg-muted text-muted-foreground`}>
-            {citationindex}
+            {displayNumber}
           </span>
         );
       }
@@ -436,7 +451,7 @@ function buildAnswerMarkdownComponents(
           title={citation.text || citation.document_title || undefined}
           className={`${badgeClassName} cursor-pointer bg-primary/10 text-primary hover:bg-primary/20`}
         >
-          {citationindex}
+          {displayNumber}
         </button>
       );
     },
@@ -486,11 +501,17 @@ function AnswerSources({
             // (chunk_level=point luôn dài do gộp cả article+article_title)
             // hay bị đẩy hẳn xuống dòng dưới, để lại "Nguồn:" trơ trọi 1
             // mình phía trên — xem góp ý người dùng.
+            //
+            // Số thứ tự (cIdx + 1) khớp đúng với badge trích dẫn inline
+            // trong câu trả lời (xem buildCitationDisplayNumbers — cùng thứ
+            // tự xuất hiện trong mảng citations này), để người dùng đối
+            // chiếu 2 chỗ dễ dàng thay vì chỉ có list không đánh số.
             return (
               <p
                 key={cIdx}
                 className="leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-foreground"
               >
+                <span className="mr-1 text-muted-foreground">{cIdx + 1}.</span>
                 {citation.document_id ? (
                   <button
                     type="button"
@@ -2587,6 +2608,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                                 (c) => [c.index, c] as const,
                               ),
                             ),
+                            buildCitationDisplayNumbers(msg.citations ?? []),
                             handleOpenCitation,
                           )}
                         >

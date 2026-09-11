@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   Injectable,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import { t } from '../../i18n/messages';
@@ -53,6 +54,7 @@ export class ChatAttachmentService {
   constructor(
     private readonly minioService: MinioService,
     private readonly aiService: AiService,
+    private readonly configService: ConfigService,
   ) {}
 
   // Upload lên Minio (prefix "staging" — chưa chắc đã có session thật lúc
@@ -131,11 +133,7 @@ export class ChatAttachmentService {
   // commitAttachments) — check tiền tố + userId là đủ để xác định quyền sở
   // hữu, không cần tra DB: mỗi user chỉ có thể xem lại chính file mình đã
   // upload, không đoán được objectKey của người khác (UUID ngẫu nhiên).
-  async getViewUrl(userId: number, objectKey: string): Promise<string> {
-    if (!objectKey) {
-      throw new BadRequestException('objectKey is required');
-    }
-
+  private assertOwnsObjectKey(userId: number, objectKey: string): void {
     // File có thể còn ở staging (chưa gửi/đang gửi) hoặc đã commit (gửi
     // thành công, xem commitAttachments) — chấp nhận cả 2 vị trí, miễn đúng
     // userId trong path.
@@ -146,8 +144,39 @@ export class ChatAttachmentService {
     if (!ownedPrefixes.some((prefix) => objectKey.startsWith(prefix))) {
       throw new ForbiddenException('Not allowed to view this attachment');
     }
+  }
 
-    return this.minioService.getPresignedGetUrl(objectKey, 60 * 5);
+  // Trả về URL trỏ vào domain Backend (không phải MinIO — xem
+  // MinioService.signFileAccessToken) để FE mở lại được file/ảnh đính kèm
+  // sau khi reload trang, không cần domain public riêng cho MinIO.
+  getViewUrl(userId: number, objectKey: string): string {
+    if (!objectKey) {
+      throw new BadRequestException('objectKey is required');
+    }
+
+    this.assertOwnsObjectKey(userId, objectKey);
+
+    const token = this.minioService.signFileAccessToken({ objectKey }, 60 * 5);
+    const backendPublicUrl =
+      this.configService.getOrThrow<string>('BACKEND_PUBLIC_URL');
+
+    return `${backendPublicUrl}/chats/attachments/raw-file?token=${token}`;
+  }
+
+  // Dùng bởi ChatAttachmentPublicController.getRawFile — token chỉ xác nhận
+  // "ai đó đã từng sở hữu quyền xem objectKey này lúc gọi getViewUrl", không
+  // xác thực lại session hiện tại (route này không có JwtAuthGuard, xem
+  // comment ở controller) nên KHÔNG gọi lại assertOwnsObjectKey ở đây — chữ
+  // ký + hạn dùng ngắn của token đã là lớp bảo vệ duy nhất và đủ dùng, y hệt
+  // presigned URL của MinIO trước đây.
+  getObjectKeyForToken(token: string): string {
+    try {
+      return this.minioService.verifyFileAccessToken<{ objectKey: string }>(
+        token,
+      ).objectKey;
+    } catch {
+      throw new ForbiddenException('Invalid or expired token');
+    }
   }
 
   // "Chốt" các attachment của 1 tin nhắn NGAY LÚC gửi thành công — move từng

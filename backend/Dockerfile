@@ -30,16 +30,18 @@ ENV NODE_ENV=production
 # Bắt buộc cho DocumentConversionService (convert DOCX/TXT sang PDF để xem
 # trước — xem document-conversion.service.ts) — image gốc không có sẵn, thiếu
 # dòng này thì mọi lần xem trước DOCX đều lỗi "spawn libreoffice ENOENT".
-# fonts-liberation (Liberation Serif/Sans) — bản thay thế tương thích số đo
-# với Times New Roman/Arial (font chuẩn văn bản pháp luật VN). Không có gói
-# này, LibreOffice thay bằng DejaVu Serif: kerning lệch hẳn so với bản gốc,
-# vừa làm PDF hiển thị sai layout vừa từng gây chèn khoảng trắng lạ giữa các
-# ký tự có dấu (vd "đất" -> "đ ất") khiến so khớp trích dẫn bị lệch vị trí.
-# fonts-noto-core — Liberation Serif lại THIẾU 1 số ký tự tiếng Việt có dấu
-# (LibreOffice embed glyph rỗng/"tofu" cho các ký tự đó thay vì fallback) —
-# xem docker/times-new-roman-vietnamese-fallback.conf để biết cách phối hợp
-# cả 2 font.
-RUN apt-get update && apt-get install -y --no-install-recommends libreoffice fonts-liberation fonts-noto-core && rm -rf /var/lib/apt/lists/*
+#
+# fonts-noto-core — CHỈ 1 font duy nhất thay Times New Roman (không cài thêm
+# fonts-liberation nữa — xem lịch sử: từng thử Liberation Serif trước vì
+# tương thích số đo tốt hơn, nhưng nó thiếu 1 số ký tự tiếng Việt có dấu, nên
+# LibreOffice tự trộn thêm Noto Serif cho riêng những ký tự đó. TRỘN 2 FONT
+# CÓ CHIỀU CAO DÒNG KHÁC NHAU trong cùng 1 đoạn văn khiến LibreOffice tính
+# sai độ cao dòng/ngắt trang, làm PDF xuất ra vỡ bố cục — trang gần như
+# trống, nội dung rải rác khắp nơi). Dùng NHẤT QUÁN 1 mình Noto Serif (đủ
+# toàn bộ ký tự tiếng Việt, "No Tofu" đúng nghĩa đen) đánh đổi số đo không
+# khớp Times New Roman tuyệt đối, lấy lại bố cục trang ổn định — ưu tiên bố
+# cục đúng hơn là giống hệt font gốc.
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice fonts-noto-core && rm -rf /var/lib/apt/lists/*
 COPY docker/times-new-roman-vietnamese-fallback.conf /etc/fonts/local.conf
 
 COPY --from=build /app/node_modules ./node_modules

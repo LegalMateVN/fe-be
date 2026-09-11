@@ -30,7 +30,12 @@ ENV NODE_ENV=production
 # Bắt buộc cho DocumentConversionService (convert DOCX/TXT sang PDF để xem
 # trước — xem document-conversion.service.ts) — image gốc không có sẵn, thiếu
 # dòng này thì mọi lần xem trước DOCX đều lỗi "spawn libreoffice ENOENT".
-RUN apt-get update && apt-get install -y --no-install-recommends libreoffice && rm -rf /var/lib/apt/lists/*
+# fonts-liberation (Liberation Serif/Sans) — bản thay thế tương thích số đo
+# với Times New Roman/Arial (font chuẩn văn bản pháp luật VN). Không có gói
+# này, LibreOffice thay bằng DejaVu Serif: kerning lệch hẳn so với bản gốc,
+# vừa làm PDF hiển thị sai layout vừa từng gây chèn khoảng trắng lạ giữa các
+# ký tự có dấu (vd "đất" -> "đ ất") khiến so khớp trích dẫn bị lệch vị trí.
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice fonts-liberation && rm -rf /var/lib/apt/lists/*
 
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

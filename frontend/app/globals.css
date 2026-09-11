@@ -130,4 +130,14 @@
   html {
     @apply font-sans;
   }
+  /* Sidebar chat dùng position:fixed + translate-x để ẩn ngoài màn hình
+     (xem chat-interface.tsx <aside>) — trên mobile Safari, phần tử fixed bị
+     dịch ra ngoài viewport vẫn có thể nới vùng cuộn ngang của trang, khiến
+     layout bị lệch/khuất mép khi có tương tác (gõ chữ mở bàn phím, chuyển
+     route). Khoá cứng cuộn ngang ở gốc để chặn hẳn, trang không có chỗ nào
+     cần cuộn ngang thật sự. */
+  html,
+  body {
+    overflow-x: hidden;
+  }
 }

@@ -188,6 +188,23 @@ function extractArticleBodyAnchor(content?: string | null): string | null {
   return anchor.length >= ARTICLE_ANCHOR_MIN_LENGTH ? anchor : null;
 }
 
+// Bỏ HẾT khoảng trắng (không chỉ gộp nhiều khoảng trắng thành 1 như
+// toFlexiblePattern) trước khi so khớp anchor — bản PDF hiển thị là do
+// LibreOffice convert lại từ DOCX/TXT gốc, và việc trích xuất text-layer từ
+// PDF đó đôi khi chèn khoảng trắng lạ NGAY GIỮA 1 từ có dấu (vd "đất" ->
+// "đ ất") tuỳ font/engine. toFlexiblePattern chỉ linh hoạt ở CHỖ vốn đã có
+// khoảng trắng trong anchor (giữa các từ), không cứu được trường hợp này vì
+// đây là khoảng trắng chèn thêm ở vị trí anchor gốc KHÔNG có — khớp
+// regex theo ký tự literal ngay sau đó sẽ trượt, khiến hàm này luôn lùi về
+// matches[0] (sai) dù có anchor. So khớp dạng "bỏ hết khoảng trắng" tránh
+// được toàn bộ lớp lỗi này, đổi lại chấp nhận đánh đổi nhỏ: 1 anchor lẽ ra
+// phải cách nhau bằng khoảng trắng thật (2 từ khác nhau) và 1 anchor bị dính
+// liền do lỗi trích xuất sẽ bị coi là khớp như nhau — chấp nhận được vì
+// anchor đủ dài (20-120 ký tự) để việc này khó gây khớp nhầm sang đoạn khác.
+function stripWhitespace(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, "");
+}
+
 // Trong số các vị trí khớp nhãn "Điều N", chọn đúng chỗ là tiêu đề điều thật
 // (thân điều theo ngay sau khớp với citation.content) thay vì 1 câu dẫn
 // chiếu tình cờ chứa cùng nhãn (vd "...quy định tại Điều 1 của Nghị quyết
@@ -204,7 +221,7 @@ function findBestArticleMatch(
   const anchor = extractArticleBodyAnchor(content);
   if (!anchor) return matches[0];
 
-  const anchorPattern = new RegExp(toFlexiblePattern(anchor), "i");
+  const anchorNormalized = stripWhitespace(anchor);
   const windowLength = anchor.length + ARTICLE_HEADING_GAP_CHARS;
   for (const candidate of matches) {
     const windowStart = candidate.index + candidate.length;
@@ -212,7 +229,7 @@ function findBestArticleMatch(
       windowStart,
       Math.min(windowStart + windowLength, text.length),
     );
-    if (anchorPattern.test(window)) return candidate;
+    if (stripWhitespace(window).includes(anchorNormalized)) return candidate;
   }
 
   return matches[0];

@@ -28,7 +28,10 @@ services:
       - legalai_net
 
   mongo:
-    image: mongo:latest
+    # Pinned — mongo:latest (8.x) từ chối khởi động trên kernel Linux >= 6.19
+    # (bug đã biết của MongoDB, xem SERVER-121912), gây crash loop. 7.x không
+    # dính bug này.
+    image: mongo:7
     container_name: legalai_mongo
     restart: always
     ports:
@@ -119,12 +122,17 @@ services:
     build:
       context: ../frontend
       dockerfile: Dockerfile
+      args:
+        # Build-arg, KHÔNG phải `environment:` bên dưới — NEXT_PUBLIC_* được
+        # Next.js bake thẳng vào bundle lúc `npm run build` (chạy trong bước
+        # build image), còn `environment:` chỉ set env lúc container CHẠY nên
+        # không có tác dụng gì với biến này (đã từng nhầm, xem git blame).
+        # Đọc từ .env (biến NEXT_PUBLIC_API_URL) — mặc định localhost:3000 khi
+        # chưa set, giữ đúng hành vi dev cũ. Server thật set biến này trong
+        # .env trỏ về IP/domain public của backend trước khi build.
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3000}
     container_name: legalai_frontend
     restart: always
-    environment:
-      # Baked into the browser bundle, so it must stay a host-reachable URL
-      # (the backend's published port), not an in-network container name.
-      NEXT_PUBLIC_API_URL: http://localhost:3000
     ports:
       - "3001:3001"
     depends_on:

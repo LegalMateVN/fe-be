@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -13,6 +13,14 @@ const inter = Inter({
 export const metadata: Metadata = {
   title: "LegalMateVN",
   description: "Trợ lý ảo hỏi đáp pháp luật dựa trên RAG",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  // Khi bàn phím ảo mở trên mobile, layout dùng theo visual viewport thay vì
+  // giữ nguyên kích thước cũ rồi bị đẩy/che khuất — phải pinch zoom mới hết.
+  interactiveWidget: "resizes-content",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

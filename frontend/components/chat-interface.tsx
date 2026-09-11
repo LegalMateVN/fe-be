@@ -2127,7 +2127,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           onKeyDown={handleKeyDown}
           autoFocus
           placeholder={t("chat.composerPlaceholder")}
-          className={`min-h-0 max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-1.5 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100 ${
+          className={`min-h-0 max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-1.5 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100 placeholder:truncate placeholder:overflow-hidden placeholder:whitespace-nowrap ${
             isComposerMultiline ? "order-first basis-full" : "flex-1 min-w-0"
           }`}
           rows={1}
@@ -2601,7 +2601,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                         />
                       )}
                       {msg.content.trim() && (
-                        <div className="mt-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+                        <div className="mt-1.5 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
                           <Button
                             type="button"
                             variant="ghost"

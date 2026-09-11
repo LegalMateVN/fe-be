@@ -51,7 +51,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="min-h-screen bg-muted flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
+    <div className="min-h-dvh bg-muted flex flex-col justify-center py-12 sm:px-6 lg:px-8 font-sans">
       <div className="fixed top-4 right-4 z-20">
         <HeaderMenu />
       </div>

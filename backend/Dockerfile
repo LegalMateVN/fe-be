@@ -27,6 +27,11 @@ FROM node:22-slim AS production
 WORKDIR /app
 ENV NODE_ENV=production
 
+# Bắt buộc cho DocumentConversionService (convert DOCX/TXT sang PDF để xem
+# trước — xem document-conversion.service.ts) — image gốc không có sẵn, thiếu
+# dòng này thì mọi lần xem trước DOCX đều lỗi "spawn libreoffice ENOENT".
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./

@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, Minus, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { PdfCitationViewer } from "@/components/pdf-citation-viewer";
+import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import * as chatService from "@/services/chat.service";
 
@@ -15,6 +16,12 @@ interface ChatAttachmentViewerProps {
 
 const DOCX_MIME_TYPE =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+// Cùng ngưỡng với PdfCitationViewer (xem MIN_ZOOM/MAX_ZOOM/ZOOM_STEP ở đó) để
+// 2 khung xem trong chat cảm giác đồng nhất, dù cơ chế zoom khác hẳn nhau.
+const DOCX_MIN_ZOOM = 0.6;
+const DOCX_MAX_ZOOM = 3;
+const DOCX_ZOOM_STEP = 1.25;
 
 // Xem trước file đính kèm chat (PDF/DOCX/TXT/ảnh) NGAY TRONG panel bên phải —
 // tái dùng đúng panel trượt đang dùng cho "xem nguồn trích dẫn" (activeCitation
@@ -36,6 +43,7 @@ export function ChatAttachmentViewer({
   const [pdfData, setPdfData] = useState<ArrayBuffer | null>(null);
   const [textContent, setTextContent] = useState<string | null>(null);
   const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [docxZoom, setDocxZoom] = useState(1);
   const docxContainerRef = useRef<HTMLDivElement>(null);
   const isDocx = mimeType === DOCX_MIME_TYPE;
 
@@ -48,6 +56,7 @@ export function ChatAttachmentViewer({
       setPdfData(null);
       setTextContent(null);
       setImageUrl(null);
+      setDocxZoom(1);
       if (docxContainerRef.current) docxContainerRef.current.innerHTML = "";
 
       try {
@@ -138,10 +147,46 @@ export function ChatAttachmentViewer({
         />
       )}
 
+      {isDocx && !isLoading && !error && (
+        // docx-preview vẽ ra HTML thường (không phải canvas như PDF) — dùng
+        // CSS `zoom` thay vì `transform: scale()` vì `zoom` khiến trình duyệt
+        // TỰ TÍNH LẠI layout ở kích thước mới (kể cả overflow/scroll), trong
+        // khi `transform: scale()` chỉ phóng to hình ảnh mà không đổi kích
+        // thước chiếm chỗ thực sự, gây cắt viền/tràn nội dung.
+        <div className="sticky top-0 z-10 mb-2 flex items-center justify-end gap-1 rounded-b-md bg-background/95 py-1 backdrop-blur-sm">
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            disabled={docxZoom <= DOCX_MIN_ZOOM}
+            onClick={() =>
+              setDocxZoom((z) => Math.max(z / DOCX_ZOOM_STEP, DOCX_MIN_ZOOM))
+            }
+          >
+            <Minus />
+          </Button>
+          <span className="min-w-10 text-center text-xs text-muted-foreground">
+            {Math.round(docxZoom * 100)}%
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            disabled={docxZoom >= DOCX_MAX_ZOOM}
+            onClick={() =>
+              setDocxZoom((z) => Math.min(z * DOCX_ZOOM_STEP, DOCX_MAX_ZOOM))
+            }
+          >
+            <Plus />
+          </Button>
+        </div>
+      )}
+
       {/* Luôn render (không điều kiện theo isDocx) để ref sẵn sàng NGAY lúc
           effect ở trên gọi renderAsync — chỉ ẩn/hiện bằng class. */}
       <div
         ref={docxContainerRef}
+        style={isDocx ? { zoom: docxZoom } : undefined}
         className={
           isDocx && !isLoading && !error
             ? "docx-preview-container overflow-x-auto"

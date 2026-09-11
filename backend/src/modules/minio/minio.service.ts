@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import * as Minio from 'minio';
 import { Readable } from 'stream';
 
@@ -30,13 +31,12 @@ export const CHAT_ATTACHMENT_COMMITTED_PREFIX = 'chat-attachments/committed/';
 export class MinioService implements OnModuleInit {
   private readonly logger = new Logger(MinioService.name);
   private readonly internalClient: Minio.Client;
-  private readonly publicClient: Minio.Client;
   private readonly bucketName: string;
-  private readonly publicEndpoint: string;
-  private readonly publicPort: number;
-  private readonly publicUseSSL: boolean;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly jwtService: JwtService,
+  ) {
     this.bucketName = this.configService.getOrThrow<string>('MINIO_BUCKET');
 
     const accessKey = this.configService.getOrThrow<string>('MINIO_ACCESS_KEY');
@@ -44,28 +44,15 @@ export class MinioService implements OnModuleInit {
     const region =
       this.configService.get<string>('MINIO_REGION') ?? 'us-east-1';
 
+    // Chỉ 1 client nội bộ (qua tên container trên Docker network) — MinIO tự
+    // host không có endpoint public sẵn như AWS S3 nên không còn client
+    // "public" riêng để tự ký presigned URL nữa (xem
+    // signFileAccessToken/getObjectContentType: Backend tự stream lại bytes
+    // qua endpoint public của chính nó thay vì đưa thẳng URL MinIO cho FE).
     this.internalClient = new Minio.Client({
       endPoint: this.configService.getOrThrow<string>('MINIO_ENDPOINT'),
       port: Number(this.configService.getOrThrow<string>('MINIO_PORT')),
       useSSL: this.configService.get<string>('MINIO_USE_SSL') === 'true',
-      accessKey,
-      secretKey,
-      region,
-    });
-
-    this.publicEndpoint = this.configService.getOrThrow<string>(
-      'MINIO_PUBLIC_ENDPOINT',
-    );
-    this.publicPort = Number(
-      this.configService.getOrThrow<string>('MINIO_PUBLIC_PORT'),
-    );
-    this.publicUseSSL =
-      this.configService.get<string>('MINIO_PUBLIC_USE_SSL') === 'true';
-
-    this.publicClient = new Minio.Client({
-      endPoint: this.publicEndpoint,
-      port: this.publicPort,
-      useSSL: this.publicUseSSL,
       accessKey,
       secretKey,
       region,
@@ -118,14 +105,6 @@ export class MinioService implements OnModuleInit {
         },
       ],
     });
-  }
-
-  // URL cố định (không presign) cho object công khai — CHỈ dùng cho object
-  // nằm trong AVATAR_OBJECT_PREFIX (đã set bucket policy public-read ở
-  // onModuleInit); dùng cho object khác (document...) sẽ trả về link 403.
-  getPublicUrl(objectKey: string): string {
-    const protocol = this.publicUseSSL ? 'https' : 'http';
-    return `${protocol}://${this.publicEndpoint}:${this.publicPort}/${this.bucketName}/${objectKey}`;
   }
 
   // Dùng để "chốt" 1 file khỏi CHAT_ATTACHMENT_STAGING_PREFIX khi tin nhắn
@@ -213,26 +192,37 @@ export class MinioService implements OnModuleInit {
     return Buffer.concat(chunks);
   }
 
-  async getPresignedGetUrl(
-    objectKey: string,
-    expiryInSeconds = 60 * 5,
-    responseContentType?: string,
-  ): Promise<string> {
-    if (responseContentType) {
-      return this.publicClient.presignedGetObject(
-        this.bucketName,
-        objectKey,
-        expiryInSeconds,
-        {
-          'response-content-type': responseContentType,
-        },
-      );
-    }
+  // Ký token cho các endpoint public mới (documents/raw-file,
+  // chats/attachments/raw-file, avatar) — token này do CHÍNH BACKEND ký (JWT,
+  // JWT_SECRET), không phải MinIO ký, nên URL trả về trỏ vào domain Backend
+  // (đã có sẵn qua reverse proxy/domain thật) thay vì domain/IP của MinIO.
+  // MinIO tự host không có sẵn 1 endpoint public như AWS S3
+  // (s3.amazonaws.com) nên không thể chỉ dựa vào presigned URL của MinIO như
+  // cách làm thông thường với S3 — phải để Backend đứng ra "ký hộ" và tự
+  // stream lại bytes (xem *-public.controller.ts của từng module).
+  signFileAccessToken(
+    payload: Record<string, unknown>,
+    expirySeconds: number,
+  ): string {
+    return this.jwtService.sign(payload, { expiresIn: expirySeconds });
+  }
 
-    return this.publicClient.presignedGetObject(
+  // Ném JsonWebTokenError/TokenExpiredError (từ jsonwebtoken) nếu token sai
+  // chữ ký hoặc hết hạn — nơi gọi tự bắt và quy về 401/403 phù hợp ngữ cảnh.
+  verifyFileAccessToken<T extends object>(token: string): T {
+    return this.jwtService.verify<T>(token);
+  }
+
+  // Dùng cho endpoint public stream lại 1 object mà không tra DB được (chỉ có
+  // objectKey từ token, vd chat attachment) — Content-Type đã lưu làm object
+  // metadata ngay lúc uploadBuffer(), đọc lại qua statObject thay vì đoán từ
+  // đuôi file.
+  async getObjectContentType(objectKey: string): Promise<string | undefined> {
+    const stat = await this.internalClient.statObject(
       this.bucketName,
       objectKey,
-      expiryInSeconds,
     );
+    const metaData = stat.metaData as Record<string, string> | undefined;
+    return metaData?.['content-type'];
   }
 }

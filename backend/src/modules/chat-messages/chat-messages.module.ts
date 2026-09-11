@@ -7,6 +7,7 @@ import { GeminiProviderModule } from '../gemini-provider/gemini-provider.module'
 import { MinioModule } from '../minio/minio.module';
 import { ThinkingLevelModule } from '../thinking-level/thinking-level.module';
 import { ChatAttachmentController } from './chat-attachment.controller';
+import { ChatAttachmentPublicController } from './chat-attachment-public.controller';
 import { ChatAttachmentService } from './chat-attachment.service';
 import { ChatMessagesController } from './chat-messages.controller';
 import { ChatMessagesService } from './chat-messages.service';
@@ -38,7 +39,11 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
       },
     ]),
   ],
-  controllers: [ChatMessagesController, ChatAttachmentController],
+  controllers: [
+    ChatMessagesController,
+    ChatAttachmentController,
+    ChatAttachmentPublicController,
+  ],
   providers: [ChatMessagesService, ChatAttachmentService],
 })
 export class ChatMessagesModule {}

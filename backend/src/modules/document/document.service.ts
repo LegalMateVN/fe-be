@@ -1,9 +1,11 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
@@ -53,6 +55,7 @@ export class DocumentService {
     private readonly minioService: MinioService,
     private readonly aiService: AiService,
     private readonly documentConversionService: DocumentConversionService,
+    private readonly configService: ConfigService,
   ) {}
 
   async uploadDocument(
@@ -238,6 +241,19 @@ export class DocumentService {
     });
   }
 
+  private resolveResponseContentType(mimeType: string): string {
+    return mimeType === 'text/plain' || mimeType === 'text/plain; charset=utf-8'
+      ? 'text/plain; charset=utf-8'
+      : mimeType;
+  }
+
+  // Trả về 1 URL trỏ vào ĐÚNG domain Backend (không phải MinIO) mà trình
+  // duyệt/Google Docs Viewer có thể mở thẳng (window.open, <iframe src>) mà
+  // không cần header Authorization — bảo mật bằng token BE tự ký kèm hạn
+  // dùng ngắn (query param "token"), xác thực lại ở
+  // DocumentPublicController.getRawFile. Thay cho presigned URL của MinIO
+  // trước đây vì MinIO tự host không có domain public — xem comment ở
+  // MinioService.signFileAccessToken.
   async getViewUrl(
     id: number,
     expiresInSeconds = 60 * 5,
@@ -253,23 +269,53 @@ export class DocumentService {
       return null;
     }
 
-    const responseContentType =
-      document.mimeType === 'text/plain' ||
-      document.mimeType === 'text/plain; charset=utf-8'
-        ? 'text/plain; charset=utf-8'
-        : document.mimeType;
-
-    return this.minioService.getPresignedGetUrl(
-      document.objectKey,
+    const token = this.minioService.signFileAccessToken(
+      { documentId: id },
       expiresInSeconds,
-      responseContentType,
     );
+    const backendPublicUrl =
+      this.configService.getOrThrow<string>('BACKEND_PUBLIC_URL');
+
+    return `${backendPublicUrl}/documents/${id}/raw-file?token=${token}`;
+  }
+
+  // Dùng bởi DocumentPublicController.getRawFile — xác thực token khớp đúng
+  // :id trên URL (không chỉ khớp chữ ký, tránh trường hợp token của tài liệu
+  // A bị dùng lại cho tài liệu B) rồi trả về document nếu còn hợp lệ.
+  async getDocumentForRawFileToken(
+    id: number,
+    token: string,
+  ): Promise<{ document: Document; responseContentType: string }> {
+    let payload: { documentId: number };
+    try {
+      payload = this.minioService.verifyFileAccessToken(token);
+    } catch {
+      throw new ForbiddenException('Invalid or expired token');
+    }
+
+    if (payload.documentId !== id) {
+      throw new ForbiddenException('Token does not match this document');
+    }
+
+    const document = await this.documentRepository.findOne({
+      where: { id, isDeleted: false },
+    });
+
+    if (!document) {
+      throw new NotFoundException(t('document.notFound'));
+    }
+
+    return {
+      document,
+      responseContentType: this.resolveResponseContentType(document.mimeType),
+    };
   }
 
   // Dùng để xem docx ngay trên trình duyệt (FE tự render bằng docx-preview
-  // với bytes thật) — khác getViewUrl (presigned URL public, dùng cho
-  // PDF/TXT mà trình duyệt tự mở được), endpoint này đi qua JWT của app nên
-  // không cần cấu hình CORS cho MinIO.
+  // với bytes thật) — khác getViewUrl (URL public ký bởi Backend, dùng cho
+  // PDF/TXT/Google Docs Viewer mà trình duyệt/Google tự mở thẳng, không gửi
+  // kèm header được), endpoint này đi qua JWT của app nên không cần cấu hình
+  // CORS cho MinIO.
   async getContentStream(objectKey: string): Promise<Readable> {
     return this.minioService.getObjectStream(objectKey);
   }

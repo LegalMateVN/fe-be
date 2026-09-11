@@ -106,6 +106,17 @@ function rawPointLetter(pointLabel?: string | null): string | null {
   return pointLabel.replace(/^Điểm\s+/i, "").trim() || null;
 }
 
+// Số chú thích chân trang (vd điểm/khoản từng được sửa đổi bởi luật khác)
+// thường được PDF/trình duyệt chèn NGAY GIỮA dấu đóng nhãn ("d)", "1.") và
+// nội dung thật, đè luôn mất khoảng trắng đáng lẽ phải có ở đó (vd text-layer
+// thực tế là "d)\n3\nNghiêm trị..." thay vì "d) Nghiêm trị..." — xem PDF gốc,
+// "3" ở đây là số chú thích, không phải khoảng trắng). Cho phép xen 1 chuỗi
+// khoảng trắng/chữ số bất kỳ trước khi đòi hỏi khoảng trắng thật sự — vẫn
+// chặn được số tiền dạng "1.000.000" vì "." không nằm trong lớp ký tự này,
+// nên gặp ngay dấu chấm thứ 2 sẽ dừng lại và không tìm được khoảng trắng bắt
+// buộc phía sau.
+const HEADING_TRAILING_NOISE = "[\\s\\d]*\\s";
+
 // Khớp đúng cách LegalStructureDetector._detect_clause nhận diện 1 dòng là
 // "đầu khoản": số (có thể bọc ngoặc) rồi "." hoặc ")" rồi khoảng trắng.
 // Không đòi hỏi bắt đầu dòng (nội dung render ra DOM, nhất là từ DOCX, mất
@@ -119,7 +130,7 @@ function findClauseHeading(
   to: number,
 ): { start: number; end: number } | null {
   const pattern = new RegExp(
-    `(?<!\\d)\\(?${escapeRegExp(clauseNumber)}\\)?[.)]\\s`,
+    `(?<!\\d)\\(?${escapeRegExp(clauseNumber)}\\)?[.)]${HEADING_TRAILING_NOISE}`,
     "g",
   );
   pattern.lastIndex = Math.max(from, 0);
@@ -137,7 +148,7 @@ function findPointHeading(
   to: number,
 ): { start: number; end: number } | null {
   const pattern = new RegExp(
-    `(?<![a-zA-ZđĐ])${escapeRegExp(pointLetter)}[.)]\\s`,
+    `(?<![a-zA-ZđĐ])${escapeRegExp(pointLetter)}[.)]${HEADING_TRAILING_NOISE}`,
     "gi",
   );
   pattern.lastIndex = Math.max(from, 0);
@@ -150,7 +161,7 @@ function findPointHeading(
 // — dùng làm biên trên khi dò điểm bên trong 1 khoản cụ thể, tránh dò lố
 // sang nội dung của khoản sau nếu khoản hiện tại không có đủ điểm cần tìm.
 function findNextClauseBoundary(text: string, from: number): number {
-  const pattern = /(?<!\d)\d+[.)]\s/g;
+  const pattern = new RegExp(`(?<!\\d)\\d+[.)]${HEADING_TRAILING_NOISE}`, "g");
   pattern.lastIndex = Math.max(from, 0);
   const match = pattern.exec(text);
   return match ? match.index : text.length;

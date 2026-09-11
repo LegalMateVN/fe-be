@@ -1,5 +1,5 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
-import type { ThinkingLevelOption } from "@/types/chat";
+import type { ResponseStyle, ThinkingLevelOption } from "@/types/chat";
 
 // Public — dùng cho bộ chọn ở composer, chỉ trả mức đang bật.
 export async function getActiveThinkingLevels(): Promise<
@@ -12,7 +12,7 @@ export async function getActiveThinkingLevels(): Promise<
   return response.data.data;
 }
 
-// --- Admin CRUD (admin/thinking-levels) -----------------------------------
+// --- Admin: sửa/ẩn (không còn tạo mới) — admin/thinking-levels ------------
 
 export async function getAllThinkingLevels(): Promise<ThinkingLevelOption[]> {
   const response = await apiClient.get<ApiEnvelope<ThinkingLevelOption[]>>(
@@ -21,36 +21,22 @@ export async function getAllThinkingLevels(): Promise<ThinkingLevelOption[]> {
   return response.data.data;
 }
 
-export interface CreateThinkingLevelInput {
-  key: string;
-  labelVi: string;
-  labelEn: string;
-  thinkingBudget: number;
-  maxOutputTokens: number;
-  sortOrder?: number;
-  isDefault?: boolean;
-  promptGuidance?: string;
-}
-
-export async function createThinkingLevel(
-  input: CreateThinkingLevelInput,
-): Promise<ThinkingLevelOption> {
-  const response = await apiClient.post<ApiEnvelope<ThinkingLevelOption>>(
-    "/admin/thinking-levels",
-    input,
-  );
-  return response.data.data;
-}
-
+// Không còn tạo mới mức độ suy nghĩ qua UI/API — số mức cố định, admin chỉ
+// sửa mức có sẵn (xem admin/thinking-levels/page.tsx).
 export interface UpdateThinkingLevelInput {
   labelVi?: string;
   labelEn?: string;
-  thinkingBudget?: number;
+  // Trần TỔNG token AN TOÀN — thinking_config bên AI service luôn AUTOMATIC,
+  // không còn thinkingBudget để admin chỉnh (đã bỏ hẳn, xem
+  // ThinkingLevelService bên BE).
   maxOutputTokens?: number;
-  sortOrder?: number;
+  // Số từ mục tiêu cho câu trả lời, độc lập với maxOutputTokens.
+  targetWords?: number;
   isDefault?: boolean;
   isActive?: boolean;
-  promptGuidance?: string;
+  // Phong cách trả lời — ENUM cố định, thay cho promptGuidance (text tự do)
+  // trước đây.
+  styleKey?: ResponseStyle;
 }
 
 export async function updateThinkingLevel(

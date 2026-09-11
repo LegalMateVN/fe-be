@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   InternalServerErrorException,
@@ -14,15 +13,6 @@ import { ChatMessage } from '../chat-messages/schemas/chat-message.schema';
 import { CreateThinkingLevelDto } from './dto/create-thinking-level.dto';
 import { UpdateThinkingLevelDto } from './dto/update-thinking-level.dto';
 import { ThinkingLevel } from './entities/thinking-level.entity';
-
-// thinkingBudget và maxOutputTokens CHIA CHUNG 1 quỹ token thật của Gemini
-// (đã kiểm chứng bằng test gọi API thật: ép thinking_budget=2000 với
-// max_output_tokens=60 ra response.text RỖNG HOÀN TOÀN — 60 token bị suy
-// nghĩ ẩn chiếm hết trước khi kịp viết chữ, KHÔNG PHẢI 2 quỹ cộng dồn riêng
-// biệt). Giới hạn tỉ lệ này để luôn chừa đủ chỗ cho câu trả lời — mức "Cao"
-// từng bị đặt thinkingBudget=8192 > maxOutputTokens=4096 (vượt hẳn, không
-// còn chỗ nào cho câu trả lời) gây câu trả lời bị hụt/mất trắng thật.
-const MAX_THINKING_BUDGET_RATIO = 0.75;
 
 @Injectable()
 export class ThinkingLevelService {
@@ -46,6 +36,9 @@ export class ThinkingLevelService {
     return this.repository.find({ order: { sortOrder: 'ASC', id: 'ASC' } });
   }
 
+  // Không còn UI nào gọi endpoint này (trang admin bỏ khả năng tạo mới, số
+  // mức cố định) — giữ lại ở tầng API cho dev tự gọi trực tiếp khi cần thêm
+  // mức mới (script/Postman), xem comment ở CreateThinkingLevelDto.
   async create(dto: CreateThinkingLevelDto): Promise<ThinkingLevel> {
     const existing = await this.repository.findOneBy({ key: dto.key });
     if (existing) {
@@ -53,8 +46,6 @@ export class ThinkingLevelService {
         t('thinkingLevel.keyExists', { key: dto.key }),
       );
     }
-
-    this.assertValidTokenBudget(dto.thinkingBudget, dto.maxOutputTokens);
 
     if (dto.isDefault) {
       await this.clearCurrentDefault();
@@ -82,42 +73,14 @@ export class ThinkingLevelService {
     // riêng dù field đó không có trong body PATCH — giá trị là `undefined`,
     // không phải "không tồn tại" (đã kiểm chứng: Object.keys(dto) vẫn liệt
     // kê field không gửi lên). Object.assign(level, dto) ngây thơ do đó sẽ
-    // GHI ĐÈ field không gửi thành undefined trên `level` (mất giá trị cũ
-    // trong bộ nhớ trước khi validate/save — TypeORM tình cờ bỏ qua cột
-    // undefined khi build SQL UPDATE nên DB không bị xoá mất, nhưng logic
-    // đọc `level` trong request này, như assertValidTokenBudget bên dưới,
-    // sẽ đọc nhầm undefined thay vì giá trị thật đang lưu). Chỉ merge field
+    // GHI ĐÈ field không gửi thành undefined trên `level` — chỉ merge field
     // THỰC SỰ có trong body.
     const updates = Object.fromEntries(
       Object.entries(dto).filter(([, value]) => value !== undefined),
     );
     Object.assign(level, updates);
 
-    // Validate SAU KHI merge đúng — PATCH có thể chỉ gửi 1 trong 2 field, nên
-    // phải xét giá trị CUỐI CÙNG (cũ + mới đè lên) chứ không chỉ mỗi phần vừa
-    // gửi, nếu không sẽ lọt qua trường hợp sửa 1 field làm field còn lại
-    // (giữ nguyên từ trước) trở nên không hợp lệ.
-    this.assertValidTokenBudget(level.thinkingBudget, level.maxOutputTokens);
     return this.repository.save(level);
-  }
-
-  // Chặn admin lưu 1 mức có thinkingBudget quá gần/vượt maxOutputTokens —
-  // xem giải thích đầy đủ ở comment của MAX_THINKING_BUDGET_RATIO phía trên.
-  private assertValidTokenBudget(
-    thinkingBudget: number,
-    maxOutputTokens: number,
-  ): void {
-    const limit = Math.floor(maxOutputTokens * MAX_THINKING_BUDGET_RATIO);
-    if (thinkingBudget > limit) {
-      throw new BadRequestException(
-        t('thinkingLevel.thinkingBudgetExceeded', {
-          thinkingBudget,
-          ratioPercent: MAX_THINKING_BUDGET_RATIO * 100,
-          maxOutputTokens,
-          limit,
-        }),
-      );
-    }
   }
 
   // Soft-disable, không xoá cứng — message cũ vẫn còn tham chiếu

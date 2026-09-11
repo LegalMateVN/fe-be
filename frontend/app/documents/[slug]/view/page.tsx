@@ -8,6 +8,7 @@ import { Suspense, useEffect, useState } from "react";
 import { DocumentCitationViewer } from "@/components/document-citation-viewer";
 import { useTranslation } from "@/hooks/use-translation";
 import type { CitationHints } from "@/lib/document-viewer/citation-match";
+import * as documentService from "@/services/document.service";
 import { useAuthStore } from "@/store/auth-store";
 
 // Route dùng chung cho MỌI user đã đăng nhập (khác /admin/documents/[id]/view
@@ -18,6 +19,9 @@ import { useAuthStore } from "@/store/auth-store";
 // Nhận thêm query param article/clause/point (hoặc q, khi citation không có
 // Điều/Khoản) để tự tìm & cuộn tới đúng đoạn đã trích (xem
 // lib/document-viewer/citation-match.ts).
+// URL dùng slug (không phải id — xem Document.slug bên BE, tránh lộ id tăng
+// dần) — resolve sang id thật 1 lần lúc mount rồi mới truyền xuống
+// DocumentCitationViewer như trước giờ.
 export default function DocumentViewPage() {
   return (
     <Suspense fallback={null}>
@@ -27,13 +31,15 @@ export default function DocumentViewPage() {
 }
 
 function DocumentViewContent() {
-  const params = useParams<{ id: string }>();
+  const params = useParams<{ slug: string }>();
   const searchParams = useSearchParams();
   const router = useRouter();
   const { t } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const [title, setTitle] = useState<string | null>(null);
+  const [documentId, setDocumentId] = useState<number | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   const isAuthorized = hasHydrated && Boolean(user);
 
@@ -51,8 +57,34 @@ function DocumentViewContent() {
     }
   }, [hasHydrated, user, router]);
 
+  useEffect(() => {
+    if (!isAuthorized) return;
+    let cancelled = false;
+
+    documentService
+      .getDocumentBySlug(params.slug)
+      .then((document) => {
+        if (!cancelled) setDocumentId(document.id);
+      })
+      .catch(() => {
+        if (!cancelled) setNotFound(true);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthorized, params.slug]);
+
   if (!isAuthorized) {
     return null;
+  }
+
+  if (notFound) {
+    return (
+      <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">
+        {t("adminDocuments.fetchError")}
+      </div>
+    );
   }
 
   return (
@@ -71,11 +103,13 @@ function DocumentViewContent() {
       </header>
 
       <div className="mx-auto max-w-4xl px-4 py-8">
-        <DocumentCitationViewer
-          documentId={Number(params.id)}
-          hints={hints}
-          onTitleChange={setTitle}
-        />
+        {documentId !== null && (
+          <DocumentCitationViewer
+            documentId={documentId}
+            hints={hints}
+            onTitleChange={setTitle}
+          />
+        )}
       </div>
     </div>
   );

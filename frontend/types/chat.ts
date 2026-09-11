@@ -1,3 +1,9 @@
+// Khớp enum ResponseStyle bên BE (backend/src/modules/thinking-level/enums/
+// response-style.enum.ts) — ENUM CỐ ĐỊNH thay cho promptGuidance (text tự do
+// trước đây), mỗi giá trị map cứng sang 1 đoạn prompt do dev viết (xem
+// ai/src/services/generation_service.py::STYLE_PROMPT_FRAGMENTS).
+export type ResponseStyle = "neutral" | "formal" | "friendly";
+
 // Hình dạng trả về từ GET /thinking-levels (chỉ mức đang bật) và
 // GET /admin/thinking-levels (admin, gồm cả mức đã ẩn) — khớp entity
 // ThinkingLevel bên BE. Số lượng/nội dung mức do admin CRUD, không còn cố
@@ -7,8 +13,12 @@ export interface ThinkingLevelOption {
   key: string;
   labelVi: string;
   labelEn: string;
-  thinkingBudget: number;
+  // Trần TỔNG token AN TOÀN cho 1 lượt — thinking_config bên AI service luôn
+  // AUTOMATIC (không ép trần riêng cho thinking nữa, đã benchmark thật).
   maxOutputTokens: number;
+  // Số từ mục tiêu cho câu trả lời, độc lập với maxOutputTokens — xem
+  // GenerationService._build_length_guidance bên AI service.
+  targetWords: number;
   sortOrder: number;
   isDefault: boolean;
   isActive: boolean;
@@ -16,10 +26,9 @@ export interface ThinkingLevelOption {
   // dùng nhất theo message thật (xem ThinkingLevelService.getMostUsedThinkingLevelId
   // bên BE). GET /admin/thinking-levels không trả, nên optional.
   isMostUsed?: boolean;
-  // Hướng dẫn phong cách trả lời admin tự viết tay — optional, LUÔN được AI
-  // service ghép THÊM vào hướng dẫn độ dài tự động, không thay thế. null =
-  // chỉ dùng hướng dẫn độ dài tự động.
-  promptGuidance?: string | null;
+  // Phong cách trả lời — ENUM cố định, LUÔN được AI service ghép THÊM vào
+  // hướng dẫn độ dài tự động, không thay thế.
+  styleKey: ResponseStyle;
 }
 
 // Khớp field name (snake_case) với schema Citation bên AI service
@@ -47,6 +56,12 @@ export interface Attachment {
   fileName: string;
   mimeType: string;
   size: number;
+  // CHỈ set client-side ngay lúc gửi (blob URL từ File gốc, xem onSubmit
+  // trong chat-interface.tsx) để bong bóng user message hiện thumbnail ảnh
+  // thật thay vì chip tên file — KHÔNG gửi lên BE (chat-store.ts tự lọc field
+  // này ra trước khi gọi API) và KHÔNG có khi load lại lịch sử từ BE (blob
+  // URL không sống sót qua reload).
+  previewUrl?: string;
 }
 
 // Kết quả upload+resolve (POST /chats/attachments) — chạy NGAY LÚC đính kèm
@@ -102,10 +117,18 @@ export interface Message {
   language?: string | null;
   // Chỉ có ở message role="user" đã đính kèm file/ảnh khi gửi.
   attachments?: Attachment[] | null;
+  // true khi content đang là text trạng thái tạm (vd "Đang đọc tệp đính
+  // kèm...") từ event "status", KHÔNG phải câu trả lời thật — dùng để hiện
+  // spinner giống lúc AI đang suy nghĩ. Chunk nội dung thật đầu tiên tắt cờ
+  // này (xem onStatus/onChunk trong chat-store.ts).
+  isStatusPlaceholder?: boolean;
 }
 
 export interface ChatHistoryItem {
   id: number;
+  // Dùng để route "/sessions/:slug" thay vì lộ `id` trên URL — undefined chỉ
+  // ở phiên nháp chưa lưu BE (id âm, xem createNewSession bên chat-store.ts).
+  slug?: string;
   title: string;
   isPinned?: boolean;
 }
@@ -113,6 +136,7 @@ export interface ChatHistoryItem {
 // Hình dạng session thô trả về từ BE (chat-session module, Postgres).
 export interface ChatSessionDto {
   id: number;
+  slug: string;
   title: string;
   isPinned: boolean;
   createdAt: string;
@@ -136,5 +160,14 @@ export interface ChatMessageDto {
 // GetSessionMessagesResult bên BE (chat-messages.service.ts).
 export interface GetMessagesPage {
   messages: ChatMessageDto[];
+  nextCursor: string | null;
+}
+
+// GET /chats/sessions trả về theo trang — xem GetUserSessionsResult bên BE
+// (chat-session.service.ts). `pinned` luôn đủ (không phân trang), chỉ
+// `recent` (không ghim) mới lazy-load theo `nextCursor`.
+export interface GetSessionsPage {
+  pinned: ChatSessionDto[];
+  recent: ChatSessionDto[];
   nextCursor: string | null;
 }

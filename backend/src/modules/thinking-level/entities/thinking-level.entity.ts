@@ -5,12 +5,12 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { ResponseStyle } from '../enums/response-style.enum';
 
 // Admin CRUD toàn quyền số lượng mức + ngưỡng token — KHÔNG còn cố định
 // đúng 3 mức low/medium/high như bản đầu. `key` chỉ còn là 1 slug nội bộ
-// (để phân biệt/log), UI và AI service đều dựa vào `id` (xem
-// ChatMessage.thinkingLevelId) và thinkingBudget, không giả định key nào
-// tồn tại.
+// (để phân biệt/log), UI và AI service đều dựa vào `id`, không giả định key
+// nào tồn tại (xem ChatMessage.thinkingLevelId).
 @Entity('ThinkingLevels')
 export class ThinkingLevel {
   @PrimaryGeneratedColumn()
@@ -25,28 +25,33 @@ export class ThinkingLevel {
   @Column()
   labelEn: string;
 
-  // Map thẳng sang thinking_config.thinking_budget của Gemini (AI service) —
-  // 0 = tắt hẳn thinking, xem ai/src/services/generation_service.py.
-  @Column({ type: 'int' })
-  thinkingBudget: number;
-
-  // Map thẳng sang max_output_tokens của Gemini — trần TỔNG cho 1 lượt,
-  // thinkingBudget và câu trả lời hiển thị CÙNG CHIA SẺ quỹ này (đã kiểm
-  // chứng bằng test gọi Gemini API thật — KHÔNG PHẢI 2 quỹ cộng dồn riêng
-  // biệt như tưởng ban đầu). thinkingBudget phải nhỏ hơn hẳn giá trị này —
-  // xem ThinkingLevelService.assertValidTokenBudget (chặn ở tầng service).
+  // Map thẳng sang max_output_tokens của Gemini — trần TỔNG AN TOÀN DUY NHẤT
+  // cho 1 lượt (thinking_config luôn AUTOMATIC, thinking_budget=-1, không ép
+  // trần riêng cho thinking nữa — đã benchmark thật: ép trần cứng dễ khiến
+  // model bị cắt suy nghĩ giữa chừng hơn để tự động + trần này đủ rộng).
+  // Sàn tối thiểu an toàn đã benchmark: 4096 — thấp hơn dễ bị cắt cụt câu
+  // trả lời với câu hỏi khó. Xem GenerationService.generate_answer bên AI
+  // service.
   @Column({ type: 'int' })
   maxOutputTokens: number;
 
-  // Hướng dẫn phong cách trả lời admin tự viết tay (vd "Suy nghĩ đơn giản,
-  // đi thẳng vào trọng tâm") — optional, LUÔN được AI service ghép THÊM vào
-  // hướng dẫn độ dài tự động (quy đổi từ maxOutputTokens - thinkingBudget),
-  // không thay thế. null = chỉ dùng hướng dẫn độ dài tự động. Xem
-  // GenerationService._build_length_guidance bên AI service.
-  @Column({ type: 'text', nullable: true })
-  promptGuidance: string | null;
+  // Số từ MỤC TIÊU cho câu trả lời — dùng để build câu hướng dẫn độ dài
+  // trong system prompt (xem GenerationService._build_length_guidance bên AI
+  // service), ĐỘC LẬP với maxOutputTokens (không còn quy đổi qua token nữa
+  // vì thinking không còn trần cụ thể để trừ ra). Đã benchmark thật: chỉ dẫn
+  // số từ CỤ THỂ mới điều khiển được độ dài câu trả lời cuối đáng tin cậy
+  // (chỉ dẫn định tính như "ngắn gọn" không ổn định).
+  @Column({ type: 'int' })
+  targetWords: number;
 
-  // Thứ tự hiển thị trong bộ chọn ở composer — không suy từ thinkingBudget
+  // Phong cách trả lời — ENUM CỐ ĐỊNH (không phải text tự do như
+  // promptGuidance trước đây, tránh rủi ro tiêm prompt qua field admin tự
+  // viết tay) — LUÔN được AI service ghép THÊM vào hướng dẫn độ dài tự động,
+  // không thay thế. Xem ResponseStyle + GenerationService.STYLE_PROMPT_FRAGMENTS.
+  @Column({ type: 'enum', enum: ResponseStyle, default: ResponseStyle.NEUTRAL })
+  styleKey: ResponseStyle;
+
+  // Thứ tự hiển thị trong bộ chọn ở composer — không suy từ maxOutputTokens
   // vì admin có thể muốn sắp xếp khác thứ tự giá trị token.
   @Column({ type: 'int', default: 0 })
   sortOrder: number;

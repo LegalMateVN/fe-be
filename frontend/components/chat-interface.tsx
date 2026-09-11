@@ -480,17 +480,22 @@ function AnswerSources({
               citation.document_title ||
               translate(answerLocale, "chat.citationFallback");
 
+            // Không lặp lại "Nguồn:" trước mỗi dòng nữa — nút thu gọn phía
+            // trên đã nói rõ đây là danh sách nguồn ("Nguồn (n)"), lặp lại
+            // tiền tố ở từng dòng vừa dư thừa vừa gây layout xấu: nhãn dài
+            // (chunk_level=point luôn dài do gộp cả article+article_title)
+            // hay bị đẩy hẳn xuống dòng dưới, để lại "Nguồn:" trơ trọi 1
+            // mình phía trên — xem góp ý người dùng.
             return (
               <p
                 key={cIdx}
                 className="leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-foreground"
               >
-                {translate(answerLocale, "chat.citationPrefix")}:{" "}
                 {citation.document_id ? (
                   <button
                     type="button"
                     onClick={() => onOpenCitation(citation)}
-                    className="cursor-pointer text-primary underline underline-offset-2"
+                    className="cursor-pointer text-left text-primary underline underline-offset-2"
                   >
                     {label}
                   </button>

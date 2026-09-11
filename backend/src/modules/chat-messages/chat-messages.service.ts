@@ -132,7 +132,8 @@ export class ChatMessagesService {
     const thinkingLevel = await this.thinkingLevelService.resolveForRequest(
       createMessageDto.thinkingLevelId,
     );
-    const geminiProvider = await this.geminiProviderService.getCurrent();
+    const { provider: geminiProvider, model: geminiModel } =
+      await this.geminiProviderService.getCurrentConfig();
 
     return this.replyWithAi(
       sessionId,
@@ -142,6 +143,7 @@ export class ChatMessagesService {
       isFirstMessage,
       thinkingLevel,
       geminiProvider,
+      geminiModel,
       attachments,
     );
   }
@@ -199,7 +201,8 @@ export class ChatMessagesService {
     const thinkingLevel = await this.thinkingLevelService.resolveForRequest(
       createMessageDto.thinkingLevelId,
     );
-    const geminiProvider = await this.geminiProviderService.getCurrent();
+    const { provider: geminiProvider, model: geminiModel } =
+      await this.geminiProviderService.getCurrentConfig();
 
     await this.streamAiReply(
       sessionId,
@@ -209,6 +212,7 @@ export class ChatMessagesService {
       isFirstMessage,
       thinkingLevel,
       geminiProvider,
+      geminiModel,
       res,
       attachments,
     );
@@ -222,6 +226,7 @@ export class ChatMessagesService {
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
     geminiProvider: GeminiProvider,
+    geminiModel: string,
     res: Response,
     attachments?: AskAttachment[],
   ): Promise<void> {
@@ -252,6 +257,7 @@ export class ChatMessagesService {
         thinkingLevel.styleKey,
         attachments,
         geminiProvider,
+        geminiModel,
       );
 
       const onClientClose = () => {
@@ -338,6 +344,7 @@ export class ChatMessagesService {
           fullAnswer,
           language,
           geminiProvider,
+          geminiModel,
           res,
         );
       }
@@ -406,6 +413,7 @@ export class ChatMessagesService {
     answer: string,
     language: string,
     geminiProvider: GeminiProvider,
+    geminiModel: string,
     res: Response,
   ): Promise<void> {
     try {
@@ -414,6 +422,7 @@ export class ChatMessagesService {
         answer,
         language,
         geminiProvider,
+        geminiModel,
       );
 
       let title = '';
@@ -474,6 +483,7 @@ export class ChatMessagesService {
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
     geminiProvider: GeminiProvider,
+    geminiModel: string,
     attachments?: AskAttachment[],
   ) {
     const startedAt = Date.now();
@@ -486,6 +496,7 @@ export class ChatMessagesService {
         thinkingLevel.styleKey,
         attachments,
         geminiProvider,
+        geminiModel,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 
@@ -513,6 +524,7 @@ export class ChatMessagesService {
           aiResult.answer,
           aiResult.language,
           geminiProvider,
+          geminiModel,
         );
       }
 
@@ -542,6 +554,7 @@ export class ChatMessagesService {
     answer: string,
     language: string,
     geminiProvider: GeminiProvider,
+    geminiModel: string,
   ): Promise<void> {
     try {
       const result = await this.aiService.generateTitle(
@@ -549,6 +562,7 @@ export class ChatMessagesService {
         answer,
         language,
         geminiProvider,
+        geminiModel,
       );
 
       if (result.title?.trim()) {

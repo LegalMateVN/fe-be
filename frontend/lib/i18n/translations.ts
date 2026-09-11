@@ -187,6 +187,10 @@ export const vi = {
   "adminGeminiProvider.saveSuccess": "Đã lưu — áp dụng ngay cho câu hỏi kế tiếp.",
   "adminGeminiProvider.loading": "Đang tải cấu hình...",
   "adminGeminiProvider.saveButton": "Lưu thay đổi",
+  "adminGeminiProvider.modelLabel": "Model trả lời",
+  "adminGeminiProvider.modelAutoLabel": "Tự động (Vertex AI Model Optimizer)",
+  "adminGeminiProvider.modelAutoHint":
+    "Hệ thống tự chọn model phù hợp nhất cho từng câu hỏi.",
   "adminGeminiProvider.optionAiStudioLabel": "AI Studio (ví Prepay)",
   "adminGeminiProvider.optionAiStudioDescription":
     "Gọi Gemini bằng API key AI Studio — trừ tiền trực tiếp vào ví Prepay AI Studio.",
@@ -591,6 +595,10 @@ export const en: Record<keyof typeof vi, string> = {
   "adminGeminiProvider.saveSuccess": "Saved — applies to the next question immediately.",
   "adminGeminiProvider.loading": "Loading setting...",
   "adminGeminiProvider.saveButton": "Save changes",
+  "adminGeminiProvider.modelLabel": "Answering model",
+  "adminGeminiProvider.modelAutoLabel": "Automatic (Vertex AI Model Optimizer)",
+  "adminGeminiProvider.modelAutoHint":
+    "The system automatically picks the best-fit model for each question.",
   "adminGeminiProvider.optionAiStudioLabel": "AI Studio (Prepay wallet)",
   "adminGeminiProvider.optionAiStudioDescription":
     "Call Gemini using the AI Studio API key — charged directly to the AI Studio Prepay wallet.",

@@ -165,6 +165,7 @@ export class AiService {
     styleKey?: string | null,
     attachments?: AskAttachment[],
     geminiProvider?: GeminiProvider,
+    geminiModel?: string,
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -177,6 +178,7 @@ export class AiService {
         style_key: styleKey,
         attachments,
         gemini_provider: geminiProvider,
+        gemini_model: geminiModel,
       }),
     );
 
@@ -208,6 +210,7 @@ export class AiService {
     answer: string,
     language = 'Vietnamese',
     geminiProvider?: GeminiProvider,
+    geminiModel?: string,
   ): Promise<GenerateTitleResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -217,6 +220,7 @@ export class AiService {
         answer,
         language,
         gemini_provider: geminiProvider,
+        gemini_model: geminiModel,
       }),
     );
 
@@ -231,6 +235,7 @@ export class AiService {
     styleKey?: string | null,
     attachments?: AskAttachment[],
     geminiProvider?: GeminiProvider,
+    geminiModel?: string,
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -245,6 +250,7 @@ export class AiService {
           style_key: styleKey,
           attachments,
           gemini_provider: geminiProvider,
+          gemini_model: geminiModel,
         },
         { responseType: 'stream' },
       ),
@@ -258,13 +264,20 @@ export class AiService {
     answer: string,
     language = 'Vietnamese',
     geminiProvider?: GeminiProvider,
+    geminiModel?: string,
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
       this.httpService.post(
         `${baseUrl}/titles/stream`,
-        { question, answer, language, gemini_provider: geminiProvider },
+        {
+          question,
+          answer,
+          language,
+          gemini_provider: geminiProvider,
+          gemini_model: geminiModel,
+        },
         { responseType: 'stream' },
       ),
     );

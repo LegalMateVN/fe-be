@@ -73,6 +73,7 @@ const vi = {
 
   // gemini provider
   'geminiProvider.providerInvalid': 'Kênh gọi Gemini không hợp lệ',
+  'geminiProvider.modelInvalid': 'Tên model Gemini không hợp lệ',
 
   // chat session / chat messages
   'chatSession.notFound': 'Không tìm thấy phiên chat',
@@ -165,6 +166,7 @@ const en: Record<keyof typeof vi, string> = {
     'No thinking level is currently active — an admin needs to re-enable at least one',
 
   'geminiProvider.providerInvalid': 'Invalid Gemini provider',
+  'geminiProvider.modelInvalid': 'Invalid Gemini model name',
 
   'chatSession.notFound': 'Chat session not found',
   'chatSession.forbidden': 'You do not have permission to access this chat session',

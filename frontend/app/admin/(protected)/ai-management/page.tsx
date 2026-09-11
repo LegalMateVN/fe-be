@@ -35,6 +35,13 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -155,6 +162,31 @@ const PROVIDER_OPTIONS: {
   },
 ];
 
+// Danh sách model cố định cho dropdown — cập nhật tay khi Google ra model
+// mới (không phải text tự do nữa, tránh gõ sai tên model).
+const MODEL_OPTIONS = [
+  "gemini-2.5-flash",
+  "gemini-2.5-pro",
+  "gemini-3.5-flash",
+  "gemini-3.6-flash",
+  "gemini-3.7-flash",
+  "gemini-3.8-flash",
+];
+
+// Vertex AI Model Optimizer — endpoint ĐẶC BIỆT (không phải tên model cố
+// định) tự chọn model Gemini phù hợp nhất (Pro/Flash...) cho TỪNG câu hỏi
+// theo cân bằng chất lượng/chi phí (xem GenerationService._model_selection_config
+// bên AI service) — CHỈ Vertex AI hỗ trợ, AI Studio không có, nên chỉ thêm
+// lựa chọn này vào dropdown của thẻ Vertex AI.
+const VERTEX_AUTO_MODEL = "model-optimizer-exp-04-09";
+
+// Google chưa cấp quyền dùng Model Optimizer cho project này (đã test thật:
+// lỗi 404 "not found or your project does not have access to it" ở mọi
+// vùng) — đang chờ duyệt allowlist. Tạm ẩn khỏi dropdown để tránh admin chọn
+// nhầm rồi gặp lỗi; bật lại (true) ngay khi được Google cấp quyền, không
+// cần sửa gì khác.
+const VERTEX_AUTO_MODEL_AVAILABLE = false;
+
 export default function AiManagementPage() {
   const { t } = useTranslation();
   useDocumentTitle(`${t("adminAiManagement.title")} · Legal AI Admin`);
@@ -206,6 +238,13 @@ export default function AiManagementPage() {
   );
   const [isSavingProvider, setIsSavingProvider] = useState(false);
   const [providerSavedJustNow, setProviderSavedJustNow] = useState(false);
+  // Model Gemini dùng để trả lời, RIÊNG theo từng provider — draft (đang
+  // gõ) và saved (đã lưu) tách riêng giống provider ở trên, để phát hiện
+  // "có thay đổi chưa lưu" đúng cho cả model lẫn provider.
+  const [aiStudioModel, setAiStudioModel] = useState("");
+  const [vertexAiModel, setVertexAiModel] = useState("");
+  const [savedAiStudioModel, setSavedAiStudioModel] = useState("");
+  const [savedVertexAiModel, setSavedVertexAiModel] = useState("");
 
   const loadProviderSetting = async () => {
     setIsLoadingProvider(true);
@@ -214,6 +253,10 @@ export default function AiManagementPage() {
       const setting = await geminiProviderService.getGeminiProviderSetting();
       setCurrentProvider(setting.provider);
       setSelectedProvider(setting.provider);
+      setAiStudioModel(setting.aiStudioModel);
+      setSavedAiStudioModel(setting.aiStudioModel);
+      setVertexAiModel(setting.vertexAiModel);
+      setSavedVertexAiModel(setting.vertexAiModel);
     } catch (err: unknown) {
       setProviderFetchError(
         getApiErrorMessage(err) || t("adminGeminiProvider.fetchError"),
@@ -291,19 +334,33 @@ export default function AiManagementPage() {
     setProviderSavedJustNow(false);
   };
 
+  const handleModelChange = (provider: GeminiProvider, value: string) => {
+    if (provider === "ai_studio") {
+      setAiStudioModel(value);
+    } else {
+      setVertexAiModel(value);
+    }
+    setProviderSavedJustNow(false);
+  };
+
   const handleSaveProvider = async () => {
-    if (!selectedProvider || selectedProvider === currentProvider) return;
+    if (!selectedProvider || !hasUnsavedProviderChange) return;
 
     setProviderSaveError(null);
     setProviderSavedJustNow(false);
     setIsSavingProvider(true);
     try {
-      const setting =
-        await geminiProviderService.updateGeminiProviderSetting(
-          selectedProvider,
-        );
+      const setting = await geminiProviderService.updateGeminiProviderSetting({
+        provider: selectedProvider,
+        aiStudioModel,
+        vertexAiModel,
+      });
       setCurrentProvider(setting.provider);
       setSelectedProvider(setting.provider);
+      setAiStudioModel(setting.aiStudioModel);
+      setSavedAiStudioModel(setting.aiStudioModel);
+      setVertexAiModel(setting.vertexAiModel);
+      setSavedVertexAiModel(setting.vertexAiModel);
       setProviderSavedJustNow(true);
     } catch (err: unknown) {
       setProviderSaveError(
@@ -315,7 +372,10 @@ export default function AiManagementPage() {
   };
 
   const hasUnsavedProviderChange =
-    selectedProvider !== null && selectedProvider !== currentProvider;
+    selectedProvider !== null &&
+    (selectedProvider !== currentProvider ||
+      aiStudioModel !== savedAiStudioModel ||
+      vertexAiModel !== savedVertexAiModel);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -477,41 +537,107 @@ export default function AiManagementPage() {
                 {PROVIDER_OPTIONS.map((option) => {
                   const Icon = option.icon;
                   const isSelected = selectedProvider === option.value;
+                  const modelValue =
+                    option.value === "ai_studio" ? aiStudioModel : vertexAiModel;
                   return (
-                    <button
+                    <div
                       key={option.value}
-                      type="button"
-                      onClick={() => handleSelectProvider(option.value)}
-                      disabled={isSavingProvider}
                       className={cn(
-                        "flex flex-col gap-3 rounded-xl border p-4 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                        "flex flex-col gap-3 rounded-xl border p-4 transition-colors",
                         isSelected
                           ? "border-primary bg-primary/5 ring-1 ring-primary"
-                          : "border-border hover:border-primary/40 hover:bg-accent/40",
+                          : "border-border hover:border-primary/40",
                       )}
                     >
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={cn(
-                            "flex size-9 items-center justify-center rounded-full",
-                            isSelected
-                              ? "bg-primary text-primary-foreground"
-                              : "bg-muted text-muted-foreground",
+                      <button
+                        type="button"
+                        onClick={() => handleSelectProvider(option.value)}
+                        disabled={isSavingProvider}
+                        className="flex flex-col gap-3 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={cn(
+                              "flex size-9 items-center justify-center rounded-full",
+                              isSelected
+                                ? "bg-primary text-primary-foreground"
+                                : "bg-muted text-muted-foreground",
+                            )}
+                          >
+                            <Icon className="size-4.5" />
+                          </span>
+                          {isSelected && (
+                            <CheckCircle2 className="size-5 text-primary" />
                           )}
+                        </div>
+                        <div>
+                          <div className="font-medium">{t(option.labelKey)}</div>
+                          {/* min-h dành sẵn chỗ cho 2 dòng — mô tả AI Studio
+                          (1 dòng) và Vertex AI (2 dòng) dài ngắn khác nhau,
+                          không có min-h thì phần chọn model bên dưới bị lệch
+                          hàng giữa 2 thẻ. */}
+                          <p className="mt-1 min-h-8 text-xs text-muted-foreground">
+                            {t(option.descriptionKey)}
+                          </p>
+                        </div>
+                      </button>
+
+                      <div
+                        className="space-y-1.5 border-t pt-3"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <Label
+                          htmlFor={`model-${option.value}`}
+                          className="text-xs text-muted-foreground"
                         >
-                          <Icon className="size-4.5" />
-                        </span>
-                        {isSelected && (
-                          <CheckCircle2 className="size-5 text-primary" />
-                        )}
+                          {t("adminGeminiProvider.modelLabel")}
+                        </Label>
+                        <Select
+                          value={modelValue}
+                          onValueChange={(value) =>
+                            value && handleModelChange(option.value, value)
+                          }
+                          disabled={isSavingProvider}
+                        >
+                          <SelectTrigger
+                            id={`model-${option.value}`}
+                            className="w-full font-mono text-sm"
+                          >
+                            <SelectValue>
+                              {modelValue === VERTEX_AUTO_MODEL
+                                ? t("adminGeminiProvider.modelAutoLabel")
+                                : modelValue}
+                            </SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {option.value === "vertex_ai" &&
+                              VERTEX_AUTO_MODEL_AVAILABLE && (
+                                <SelectItem
+                                  value={VERTEX_AUTO_MODEL}
+                                  className="font-sans"
+                                >
+                                  {t("adminGeminiProvider.modelAutoLabel")}
+                                </SelectItem>
+                              )}
+                            {MODEL_OPTIONS.map((name) => (
+                              <SelectItem
+                                key={name}
+                                value={name}
+                                className="font-mono"
+                              >
+                                {name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {option.value === "vertex_ai" &&
+                          modelValue === VERTEX_AUTO_MODEL && (
+                            <p className="text-xs text-muted-foreground">
+                              {t("adminGeminiProvider.modelAutoHint")}
+                            </p>
+                          )}
                       </div>
-                      <div>
-                        <div className="font-medium">{t(option.labelKey)}</div>
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          {t(option.descriptionKey)}
-                        </p>
-                      </div>
-                    </button>
+                    </div>
                   );
                 })}
               </div>

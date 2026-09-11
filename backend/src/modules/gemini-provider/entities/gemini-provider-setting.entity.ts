@@ -22,6 +22,21 @@ export class GeminiProviderSetting {
   })
   provider: GeminiProvider;
 
+  // Tên model Gemini thật sự dùng để trả lời (vd "gemini-2.5-flash",
+  // "gemini-3.8-flash") — lưu RIÊNG theo từng provider (không phải 1 cột
+  // chung) vì admin có thể muốn dùng model khác nhau tuỳ kênh billing (vd
+  // model rẻ hơn cho AI Studio, model mạnh hơn cho Vertex AI đang có GCP
+  // credit). Chỉ model của provider ĐANG CHỌN (cột `provider` ở trên) mới
+  // thực sự được gửi cho AI service — xem GeminiProviderService.getCurrent().
+  // Text tự do (không phải enum) vì model Google ra mắt liên tục, không thể
+  // liệt kê hết trước — validate tối thiểu ở DTO, không phải rủi ro tiêm
+  // prompt (đây là tham số model cho SDK, không lọt vào nội dung prompt).
+  @Column({ default: 'gemini-3.8-flash' })
+  aiStudioModel: string;
+
+  @Column({ default: 'gemini-3.8-flash' })
+  vertexAiModel: string;
+
   @UpdateDateColumn()
   updatedAt: Date;
 }

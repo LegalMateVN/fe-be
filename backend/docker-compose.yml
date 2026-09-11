@@ -82,8 +82,13 @@ services:
       # AI service lives in the sibling ../ai repo, reachable on the shared
       # legalai_net network by the container name it publishes itself under.
       AI_SERVICE_URL: http://legalai_ai_service:8000
+    # Đọc từ .env (biến BACKEND_HOST_PORT) — mặc định 3000 khi chưa set, giữ
+    # đúng hành vi dev cũ. Server thật đặt biến này khi port 3000 đã bị
+    # service khác chiếm — KHÔNG dùng docker-compose.override.yml cho việc
+    # này: Compose CỘNG DỒN danh sách "ports" giữa override và file gốc thay
+    # vì thay thế, nên override chỉ THÊM port mới chứ không bỏ port cũ.
     ports:
-      - "3000:3000"
+      - "${BACKEND_HOST_PORT:-3000}:3000"
     depends_on:
       - db
       - mongo
@@ -133,8 +138,9 @@ services:
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:3000}
     container_name: legalai_frontend
     restart: always
+    # Cùng lý do với BACKEND_HOST_PORT ở service "backend" phía trên.
     ports:
-      - "3001:3001"
+      - "${FRONTEND_HOST_PORT:-3001}:3001"
     depends_on:
       - backend
     networks:

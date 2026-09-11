@@ -15,9 +15,12 @@ RUN npm ci
 
 COPY . .
 RUN npm run build
-# Drop devDependencies now that dist/ exists, keeping the already-compiled
-# bcrypt binary — avoids recompiling (and needing build tools) in the next stage.
-RUN npm prune --omit=dev
+# devDependencies (ts-node, tsconfig-paths) stay in THIS stage on purpose —
+# this stage doubles as the migration-runner image (see docker-compose.yml's
+# "migrate" service), which needs ts-node + the raw src/ tree to run
+# `npm run migration:run` (data-source.ts's migrations glob points at
+# src/database/migrations/*, not dist/ — see comment there). Pruning moved to
+# the production stage below so the final app image stays just as small.
 
 # ---- production ----
 FROM node:22-slim AS production
@@ -27,6 +30,10 @@ ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
 COPY package.json ./
+# Drop devDependencies here instead — keeps the already-compiled bcrypt
+# binary from the build stage (avoids recompiling/needing build tools again)
+# while still shipping a production-only node_modules in the final image.
+RUN npm prune --omit=dev
 
 EXPOSE 3000
 

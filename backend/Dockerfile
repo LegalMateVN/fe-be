@@ -35,7 +35,12 @@ ENV NODE_ENV=production
 # này, LibreOffice thay bằng DejaVu Serif: kerning lệch hẳn so với bản gốc,
 # vừa làm PDF hiển thị sai layout vừa từng gây chèn khoảng trắng lạ giữa các
 # ký tự có dấu (vd "đất" -> "đ ất") khiến so khớp trích dẫn bị lệch vị trí.
-RUN apt-get update && apt-get install -y --no-install-recommends libreoffice fonts-liberation && rm -rf /var/lib/apt/lists/*
+# fonts-noto-core — Liberation Serif lại THIẾU 1 số ký tự tiếng Việt có dấu
+# (LibreOffice embed glyph rỗng/"tofu" cho các ký tự đó thay vì fallback) —
+# xem docker/times-new-roman-vietnamese-fallback.conf để biết cách phối hợp
+# cả 2 font.
+RUN apt-get update && apt-get install -y --no-install-recommends libreoffice fonts-liberation fonts-noto-core && rm -rf /var/lib/apt/lists/*
+COPY docker/times-new-roman-vietnamese-fallback.conf /etc/fonts/local.conf
 
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist

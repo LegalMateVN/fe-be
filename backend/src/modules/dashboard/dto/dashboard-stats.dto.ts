@@ -90,3 +90,30 @@ export class DashboardStatsDto {
   topActiveUsers: TopActiveUserDto[];
   thinkingLevelUsage: ThinkingLevelUsageDto[];
 }
+
+// Drill-down khi admin bấm vào 1 tháng trên các biểu đồ theo tháng ở trên
+// (lượt hỏi / token / thời gian phản hồi) — cùng 3 chỉ số đó nhưng chi tiết
+// theo từng ngày trong đúng tháng được chọn.
+export class DailyQuestionCountDto {
+  date: string;
+  count: number;
+}
+
+export class DailyTokenUsageDto {
+  date: string;
+  promptTokens: number;
+  completionTokens: number;
+}
+
+export class DailyResponseTimeDto {
+  date: string;
+  // null nếu ngày đó không có message assistant nào ghi được responseTimeMs.
+  avgMs: number | null;
+}
+
+export class DailyStatsDto {
+  month: string;
+  dailyQuestions: DailyQuestionCountDto[];
+  dailyTokenUsage: DailyTokenUsageDto[];
+  dailyResponseTime: DailyResponseTimeDto[];
+}

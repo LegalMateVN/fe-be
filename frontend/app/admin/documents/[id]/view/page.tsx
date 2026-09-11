@@ -88,7 +88,7 @@ export default function DocumentViewPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-muted/30">
+    <div className="flex min-h-dvh flex-col bg-muted/30">
       <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-3 border-b bg-background px-4 shadow-sm">
         <Link
           href="/admin/documents"

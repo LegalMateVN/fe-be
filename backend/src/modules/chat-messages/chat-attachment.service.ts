@@ -8,12 +8,19 @@ import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import { t } from '../../i18n/messages';
 import { AiService } from '../ai/ai.service';
+import { DocumentConversionService } from '../document/document-conversion.service';
 import {
   CHAT_ATTACHMENT_COMMITTED_PREFIX,
   CHAT_ATTACHMENT_STAGING_PREFIX,
   MinioService,
 } from '../minio/minio.service';
 import { AttachmentDto } from './dto/create-message.dto';
+
+// Trong ALLOWED_MIME_TYPES bên dưới, chỉ DOCX là không có engine xem sẵn
+// trong trình duyệt (khác PDF/TXT/ảnh) — cần convert sang PDF qua
+// DocumentConversionService (LibreOffice) trước khi FE hiển thị được, giống
+// hệt cách DocumentModule làm cho tài liệu luật đã ingest.
+const DOCX_EXTENSION = '.docx';
 
 // File văn bản (tái dùng đúng 3 loại DocumentModule đã hỗ trợ ingestion —
 // xem document.service.ts) + ảnh phổ biến (Gemini đọc trực tiếp, không OCR —
@@ -55,6 +62,7 @@ export class ChatAttachmentService {
     private readonly minioService: MinioService,
     private readonly aiService: AiService,
     private readonly configService: ConfigService,
+    private readonly documentConversionService: DocumentConversionService,
   ) {}
 
   // Upload lên Minio (prefix "staging" — chưa chắc đã có session thật lúc
@@ -177,6 +185,30 @@ export class ChatAttachmentService {
     } catch {
       throw new ForbiddenException('Invalid or expired token');
     }
+  }
+
+  // Dùng bởi ChatAttachmentPublicController.getRawFile — DOCX convert sang
+  // PDF ngay lúc phục vụ (không cache lại vào MinIO như displayObjectKey của
+  // DocumentModule, vì đây là file đính kèm chat, không có bảng riêng để lưu
+  // key đã convert) để FE dùng chung PdfCitationViewer thay vì docx-preview.
+  // Các loại khác (PDF/ảnh/TXT) trả thẳng, không convert gì.
+  async getDisplayContent(
+    objectKey: string,
+  ): Promise<{ buffer: Buffer; contentType: string }> {
+    if (extname(objectKey).toLowerCase() !== DOCX_EXTENSION) {
+      const buffer = await this.minioService.getObjectBuffer(objectKey);
+      const contentType =
+        (await this.minioService.getObjectContentType(objectKey)) ??
+        'application/octet-stream';
+      return { buffer, contentType };
+    }
+
+    const original = await this.minioService.getObjectBuffer(objectKey);
+    const pdfBuffer = await this.documentConversionService.convertToPdf(
+      original,
+      DOCX_EXTENSION,
+    );
+    return { buffer: pdfBuffer, contentType: 'application/pdf' };
   }
 
   // "Chốt" các attachment của 1 tin nhắn NGAY LÚC gửi thành công — move từng

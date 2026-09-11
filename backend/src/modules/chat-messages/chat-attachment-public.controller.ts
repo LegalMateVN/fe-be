@@ -1,7 +1,6 @@
 import { Controller, Get, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
-import { MinioService } from '../minio/minio.service';
 import { ChatAttachmentService } from './chat-attachment.service';
 
 // Controller RIÊNG, KHÔNG @UseGuards — ChatAttachmentController áp
@@ -13,10 +12,7 @@ import { ChatAttachmentService } from './chat-attachment.service';
 @ApiTags('Chat Attachments')
 @Controller('chats/attachments')
 export class ChatAttachmentPublicController {
-  constructor(
-    private readonly chatAttachmentService: ChatAttachmentService,
-    private readonly minioService: MinioService,
-  ) {}
+  constructor(private readonly chatAttachmentService: ChatAttachmentService) {}
 
   @Get('raw-file')
   async getRawFile(
@@ -25,14 +21,13 @@ export class ChatAttachmentPublicController {
   ): Promise<void> {
     const objectKey = this.chatAttachmentService.getObjectKeyForToken(token);
 
-    const [stream, contentType] = await Promise.all([
-      this.minioService.getObjectStream(objectKey),
-      this.minioService.getObjectContentType(objectKey),
-    ]);
+    // DOCX convert sang PDF ngay trong đây (xem
+    // ChatAttachmentService.getDisplayContent) — trả buffer thay vì stream vì
+    // convert cần đọc hết bytes gốc trước, không có gì để stream ngay từ đầu.
+    const { buffer, contentType } =
+      await this.chatAttachmentService.getDisplayContent(objectKey);
 
-    if (contentType) {
-      res.setHeader('Content-Type', contentType);
-    }
-    stream.pipe(res);
+    res.setHeader('Content-Type', contentType);
+    res.send(buffer);
   }
 }

@@ -88,6 +88,33 @@ services:
     networks:
       - legalai_net
 
+  # Chạy migration TypeORM — tách riêng khỏi service "backend" vì image
+  # production của "backend" đã prune hết devDependencies (ts-node,
+  # tsconfig-paths) và không có thư mục src/, nên "npm run migration:run"
+  # (chạy trực tiếp .ts qua ts-node) không thể chạy được trong đó (xem
+  # comment ở Dockerfile). Dùng target "build" — vẫn còn nguyên devDependencies
+  # + src/ — chỉ để chạy migration rồi thoát, không phục vụ traffic.
+  # `profiles: [tools]` để "docker compose up" KHÔNG tự chạy service này —
+  # chỉ chạy khi gọi tay: `docker compose run --rm migrate`.
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: build
+    container_name: legalai_backend_migrate
+    env_file:
+      - .env
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+    command: ["npm", "run", "migration:run"]
+    depends_on:
+      - db
+    networks:
+      - legalai_net
+    profiles:
+      - tools
+
   frontend:
     build:
       context: ../frontend

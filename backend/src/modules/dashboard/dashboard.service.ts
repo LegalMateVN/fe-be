@@ -11,6 +11,9 @@ import { DocumentIngestionStatus } from '../document/enums/documentIngestionStat
 import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity';
 import { User } from '../user/entities/user.entity';
 import {
+  DailyResponseTimeDto,
+  DailyStatsDto,
+  DailyTokenUsageDto,
   DashboardStatsDto,
   DocumentTypeCountDto,
   MonthlyResponseTimeDto,
@@ -53,6 +56,10 @@ function growthPercent(current: number, previous: number): number | null {
 
 function monthKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function dayKey(date: Date): string {
+  return `${monthKey(date)}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
 @Injectable()
@@ -176,6 +183,173 @@ export class DashboardService {
       topActiveUsers,
       thinkingLevelUsage,
     };
+  }
+
+  // Drill-down cho 1 tháng cụ thể — bấm vào 1 cột/điểm trên biểu đồ theo
+  // tháng (lượt hỏi/token/thời gian phản hồi) ở trên để xem chi tiết theo
+  // từng ngày trong đúng tháng đó.
+  async getDailyStats(month: string): Promise<DailyStatsDto> {
+    const [year, monthNum] = month.split('-').map(Number);
+    const start = new Date(year, monthNum - 1, 1);
+    const end = new Date(year, monthNum, 1);
+    const daysInMonth = new Date(year, monthNum, 0).getDate();
+
+    const [dailyQuestionRows, dailyTokenUsageRows, dailyResponseTimeRows] =
+      await Promise.all([
+        this.aggregateDailyQuestions(start, end),
+        this.aggregateDailyTokenUsage(start, end),
+        this.aggregateDailyResponseTime(start, end),
+      ]);
+
+    return {
+      month,
+      dailyQuestions: this.fillDailyQuestions(
+        start,
+        daysInMonth,
+        dailyQuestionRows,
+      ),
+      dailyTokenUsage: this.fillDailyTokenUsage(
+        start,
+        daysInMonth,
+        dailyTokenUsageRows,
+      ),
+      dailyResponseTime: this.fillDailyResponseTime(
+        start,
+        daysInMonth,
+        dailyResponseTimeRows,
+      ),
+    };
+  }
+
+  private async aggregateDailyQuestions(
+    start: Date,
+    end: Date,
+  ): Promise<{ date: string; count: number }[]> {
+    const rows = await this.chatMessageModel.aggregate<{
+      _id: string;
+      count: number;
+    }>([
+      { $match: { role: 'user', createdAt: { $gte: start, $lt: end } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+          count: { $sum: 1 },
+        },
+      },
+    ]);
+
+    return rows.map((row) => ({ date: row._id, count: row.count }));
+  }
+
+  private fillDailyQuestions(
+    start: Date,
+    daysInMonth: number,
+    rows: { date: string; count: number }[],
+  ): { date: string; count: number }[] {
+    const countByDate = new Map(rows.map((row) => [row.date, row.count]));
+
+    return Array.from({ length: daysInMonth }, (_, i) => {
+      const date = new Date(start.getFullYear(), start.getMonth(), i + 1);
+      const key = dayKey(date);
+      return { date: key, count: countByDate.get(key) ?? 0 };
+    });
+  }
+
+  private async aggregateDailyTokenUsage(
+    start: Date,
+    end: Date,
+  ): Promise<
+    { date: string; promptTokens: number; completionTokens: number }[]
+  > {
+    const rows = await this.chatMessageModel.aggregate<{
+      _id: string;
+      promptTokens: number;
+      completionTokens: number;
+    }>([
+      { $match: { role: 'assistant', createdAt: { $gte: start, $lt: end } } },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+          promptTokens: { $sum: '$tokenUsage.promptTokens' },
+          completionTokens: {
+            $sum: {
+              $ifNull: [
+                '$tokenUsage.answerTokens',
+                '$tokenUsage.completionTokens',
+              ],
+            },
+          },
+        },
+      },
+    ]);
+
+    return rows.map((row) => ({
+      date: row._id,
+      promptTokens: row.promptTokens,
+      completionTokens: row.completionTokens,
+    }));
+  }
+
+  private fillDailyTokenUsage(
+    start: Date,
+    daysInMonth: number,
+    rows: { date: string; promptTokens: number; completionTokens: number }[],
+  ): DailyTokenUsageDto[] {
+    const rowByDate = new Map(rows.map((row) => [row.date, row]));
+
+    return Array.from({ length: daysInMonth }, (_, i) => {
+      const date = new Date(start.getFullYear(), start.getMonth(), i + 1);
+      const key = dayKey(date);
+      const row = rowByDate.get(key);
+      return {
+        date: key,
+        promptTokens: row?.promptTokens ?? 0,
+        completionTokens: row?.completionTokens ?? 0,
+      };
+    });
+  }
+
+  private async aggregateDailyResponseTime(
+    start: Date,
+    end: Date,
+  ): Promise<{ date: string; avgMs: number }[]> {
+    const rows = await this.chatMessageModel.aggregate<{
+      _id: string;
+      avgMs: number;
+    }>([
+      {
+        $match: {
+          role: 'assistant',
+          createdAt: { $gte: start, $lt: end },
+          responseTimeMs: { $ne: null },
+        },
+      },
+      {
+        $group: {
+          _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+          avgMs: { $avg: '$responseTimeMs' },
+        },
+      },
+    ]);
+
+    return rows.map((row) => ({
+      date: row._id,
+      avgMs: Math.round(row.avgMs),
+    }));
+  }
+
+  private fillDailyResponseTime(
+    start: Date,
+    daysInMonth: number,
+    rows: { date: string; avgMs: number }[],
+  ): DailyResponseTimeDto[] {
+    const avgByDate = new Map(rows.map((row) => [row.date, row.avgMs]));
+
+    return Array.from({ length: daysInMonth }, (_, i) => {
+      const date = new Date(start.getFullYear(), start.getMonth(), i + 1);
+      const key = dayKey(date);
+      return { date: key, avgMs: avgByDate.get(key) ?? null };
+    });
   }
 
   private countUsers(start?: Date, end?: Date): Promise<number> {

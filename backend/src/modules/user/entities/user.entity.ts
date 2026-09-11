@@ -40,9 +40,10 @@ export class User {
   @Column({ type: 'varchar', nullable: true })
   avatarObjectKey: string | null;
 
-  // KHÔNG phải cột DB (không có @Column) — UserService tự gắn giá trị này
-  // (dựng từ avatarObjectKey qua MinioService.getPublicUrl) trước khi trả
-  // về response, để FE dùng thẳng URL thay vì tự ráp từ object key.
+  // KHÔNG phải cột DB (không có @Column) — UserService.withAvatarUrl() tự
+  // gắn giá trị này (dựng từ avatarObjectKey, trỏ vào AvatarPublicController
+  // ở domain Backend) trước khi trả về response, để FE dùng thẳng URL thay
+  // vì tự ráp từ object key.
   avatarUrl?: string | null;
 
   @CreateDateColumn()

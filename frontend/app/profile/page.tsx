@@ -290,7 +290,7 @@ export default function ProfilePage() {
   }
 
   return (
-    <main className="min-h-screen bg-muted/40 text-foreground">
+    <main className="min-h-dvh bg-muted/40 text-foreground">
       <div className="fixed top-4 right-4 z-20">
         <HeaderMenu />
       </div>

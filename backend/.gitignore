@@ -35,6 +35,11 @@ lerna-debug.log*
 !.vscode/launch.json
 !.vscode/extensions.json
 
+# Ghi đè cấu hình compose CHỈ cho máy dev này (vd giữ mongo:latest thay vì
+# mongo:7 đã pin cho production — xem docker-compose.override.yml.example
+# nếu cần, không tạo sẵn vì mỗi máy dev có thể cần ghi đè khác nhau).
+docker-compose.override.yml
+
 # dotenv environment variable files
 .env
 .env.development.local

@@ -45,6 +45,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
@@ -887,6 +888,7 @@ function ChartViewToggle({
 
 export default function AdminDashboardPage() {
   const { t, locale } = useTranslation();
+  useDocumentTitle(`${t("adminDashboard.title")} · Legal AI Admin`);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

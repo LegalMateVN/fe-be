@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model } from 'mongoose';
@@ -13,6 +14,34 @@ import {
   TokenUsage,
 } from '../chat-messages/schemas/chat-message.schema';
 import { ChatSession } from './entities/chat-session.entity';
+
+// Khớp MESSAGES_PAGE_SIZE bên chat-messages.service.ts — cùng cỡ trang cho
+// cả 2 kiểu lazy-load (message + session list).
+const SESSIONS_PAGE_SIZE = 30;
+
+export interface GetUserSessionsResult {
+  // Luôn trả ĐỦ, không phân trang — số lượng ghim luôn ít, và sidebar cũng
+  // tách riêng khu "GHIM" hiện trọn vẹn bất kể đang cuộn tới đâu ở khu
+  // "GẦN ĐÂY".
+  pinned: ChatSession[];
+  recent: ChatSession[];
+  // null = đã lấy tới session KHÔNG GHIM cũ nhất, không còn gì để tải thêm.
+  nextCursor: string | null;
+}
+
+// Cursor keyset 2 cột "updatedAt|id" (không dùng offset/skip — chậm dần khi
+// danh sách dài, giống lý do getSessionMessages dùng cursor theo _id thay
+// vì skip). Chỉ dùng updatedAt đơn lẻ không đủ: reorderSession() gán
+// updatedAt nội suy giữa 2 session lân cận nên có thể trùng giá trị giữa
+// nhiều session — thêm id làm tie-breaker để thứ tự luôn ổn định.
+function encodeSessionsCursor(session: ChatSession): string {
+  return `${session.updatedAt.toISOString()}|${session.id}`;
+}
+
+function decodeSessionsCursor(cursor: string): { updatedAt: Date; id: number } {
+  const [updatedAtStr, idStr] = cursor.split('|');
+  return { updatedAt: new Date(updatedAtStr), id: Number(idStr) };
+}
 
 @Injectable()
 export class ChatSessionService {
@@ -29,16 +58,51 @@ export class ChatSessionService {
   ): Promise<ChatSession> {
     const session = this.sessionRepository.create({
       title,
+      slug: randomUUID(),
       user: { id: userId },
     });
     return this.sessionRepository.save(session);
   }
 
-  async getUserSessions(userId: number): Promise<ChatSession[]> {
-    return this.sessionRepository.find({
-      where: { user: { id: userId } },
+  async getUserSessions(
+    userId: number,
+    cursor?: string,
+    limit: number = SESSIONS_PAGE_SIZE,
+  ): Promise<GetUserSessionsResult> {
+    const pinned = await this.sessionRepository.find({
+      where: { user: { id: userId }, isPinned: true },
       order: { updatedAt: 'DESC' },
     });
+
+    const qb = this.sessionRepository
+      .createQueryBuilder('session')
+      .where('session.userId = :userId', { userId })
+      .andWhere('session.isPinned = false');
+
+    if (cursor) {
+      const decoded = decodeSessionsCursor(cursor);
+      qb.andWhere('(session.updatedAt, session.id) < (:cursorUpdatedAt, :cursorId)', {
+        cursorUpdatedAt: decoded.updatedAt,
+        cursorId: decoded.id,
+      });
+    }
+
+    // Lấy dư 1 bản ghi để biết còn trang cũ hơn hay không, khỏi phải đếm
+    // tổng số session riêng (giống getSessionMessages).
+    const page = await qb
+      .orderBy('session.updatedAt', 'DESC')
+      .addOrderBy('session.id', 'DESC')
+      .take(limit + 1)
+      .getMany();
+
+    const hasMore = page.length > limit;
+    const recent = hasMore ? page.slice(0, limit) : page;
+
+    return {
+      pinned,
+      recent,
+      nextCursor: hasMore ? encodeSessionsCursor(recent[recent.length - 1]) : null,
+    };
   }
 
   // Ownership check reused by ChatMessagesService before it touches Mongo.
@@ -48,6 +112,25 @@ export class ChatSessionService {
   ): Promise<ChatSession> {
     const session = await this.sessionRepository.findOne({
       where: { id: sessionId },
+      relations: ['user'],
+    });
+
+    if (!session) throw new NotFoundException(t('chatSession.notFound'));
+    if (session.user.id !== userId)
+      throw new ForbiddenException(t('chatSession.forbidden'));
+
+    return session;
+  }
+
+  // Tra cứu 1 lần khi FE mở thẳng URL /sessions/:slug (bookmark, reload,
+  // link chia sẻ) và chưa có sẵn session đó trong danh sách sidebar đã tải —
+  // trả về id thật để FE dùng cho mọi API còn lại như trước giờ.
+  async getSessionBySlugForUser(
+    slug: string,
+    userId: number,
+  ): Promise<ChatSession> {
+    const session = await this.sessionRepository.findOne({
+      where: { slug },
       relations: ['user'],
     });
 

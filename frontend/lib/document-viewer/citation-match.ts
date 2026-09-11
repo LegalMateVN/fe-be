@@ -10,6 +10,12 @@ export interface CitationHints {
   clause?: string | null;
   point?: string | null;
   q?: string | null;
+  // Nội dung thật của điều (citation.content) — dùng làm "mỏ neo" để chọn
+  // đúng vị trí trong số nhiều chỗ khớp nhãn "Điều N" (xem findBestArticleMatch):
+  // nhãn "Điều 1" có thể xuất hiện lặp lại như 1 câu dẫn chiếu ("...quy định
+  // tại Điều 1 của Nghị quyết số...") nằm TRƯỚC tiêu đề điều thật trong văn
+  // bản, nên không thể cứ lấy chỗ khớp đầu tiên.
+  content?: string | null;
 }
 
 interface TextSegment {
@@ -157,6 +163,60 @@ function findNextClauseBoundary(text: string, from: number): number {
 // hơn ngưỡng này.
 const CLAUSE_SEARCH_WINDOW_CHARS = 8000;
 const POINT_SEARCH_WINDOW_CHARS = 3000;
+const ARTICLE_ANCHOR_MIN_LENGTH = 20;
+const ARTICLE_ANCHOR_MAX_LENGTH = 120;
+// Khoảng đệm cho phần còn lại của nhãn (". " hay ")" sau số điều) đứng giữa
+// chỗ khớp "Điều N" và điểm bắt đầu thân điều thật — không phải khoảng cách
+// để "tìm đại đâu đó phía sau". Cố tình hẹp: nếu để rộng (như từng thử với
+// vài nghìn ký tự), body/tiêu đề của điều THẬT nằm CÁCH XA phía sau 1 câu
+// dẫn chiếu tình cờ trùng nhãn vẫn lọt vào cửa sổ và bị nhận nhầm là khớp,
+// vô hiệu hoá hoàn toàn mục đích phân biệt của hàm này.
+const ARTICLE_HEADING_GAP_CHARS = 20;
+
+
+
+// Bóc phần thân (bỏ nhãn "Điều N" + tiêu đề nếu có) khỏi citation.content để
+// làm chuỗi neo nhận diện đúng chỗ khớp — thân điều là phần khó bị trùng lặp
+// ở nơi khác trong văn bản (khác với nhãn "Điều N" có thể lặp lại nhiều lần
+// dưới dạng dẫn chiếu).
+function extractArticleBodyAnchor(content?: string | null): string | null {
+  if (!content) return null;
+  const withoutLabel = content
+    .trim()
+    .replace(/^(?:ĐIỀU|Điều|ARTICLE)\s+\d+[a-zA-Z]?\.?\s*/i, "");
+  const anchor = withoutLabel.slice(0, ARTICLE_ANCHOR_MAX_LENGTH).trim();
+  return anchor.length >= ARTICLE_ANCHOR_MIN_LENGTH ? anchor : null;
+}
+
+// Trong số các vị trí khớp nhãn "Điều N", chọn đúng chỗ là tiêu đề điều thật
+// (thân điều theo ngay sau khớp với citation.content) thay vì 1 câu dẫn
+// chiếu tình cờ chứa cùng nhãn (vd "...quy định tại Điều 1 của Nghị quyết
+// số..."). Không tìm được chuỗi neo hoặc không khớp chỗ nào thì lùi về hành
+// vi cũ (lấy chỗ khớp đầu tiên) để không làm hỏng các trường hợp đang chạy
+// đúng (vd trang xem qua URL query, chưa có content).
+function findBestArticleMatch(
+  text: string,
+  matches: { index: number; length: number }[],
+  content?: string | null,
+): { index: number; length: number } {
+  if (matches.length <= 1) return matches[0];
+
+  const anchor = extractArticleBodyAnchor(content);
+  if (!anchor) return matches[0];
+
+  const anchorPattern = new RegExp(toFlexiblePattern(anchor), "i");
+  const windowLength = anchor.length + ARTICLE_HEADING_GAP_CHARS;
+  for (const candidate of matches) {
+    const windowStart = candidate.index + candidate.length;
+    const window = text.slice(
+      windowStart,
+      Math.min(windowStart + windowLength, text.length),
+    );
+    if (anchorPattern.test(window)) return candidate;
+  }
+
+  return matches[0];
+}
 
 export function findCitationMatch(
   flattened: FlattenedText,
@@ -177,7 +237,7 @@ export function findCitationMatch(
     }
 
     if (matches.length > 0) {
-      const chosen = matches[0];
+      const chosen = findBestArticleMatch(text, matches, hints.content ?? hints.q);
       let target = { start: chosen.index, end: chosen.index + chosen.length };
 
       // Citation trỏ tới 1 khoản/điểm cụ thể bên trong điều này — thu hẹp vị
@@ -261,6 +321,12 @@ export function highlightAndScroll(
   mark.style.backgroundColor = "rgba(250, 204, 21, 0.45)";
   mark.style.borderRadius = "2px";
   mark.style.padding = "0 1px";
+  // Trình duyệt tự áp color mặc định (thường là đen) lên <mark> — text bên
+  // trong đây vốn được PdfCitationViewer vẽ trong suốt (lớp text vô hình đè
+  // lên canvas, chỉ để tìm kiếm/highlight), nếu không ép lại transparent ở
+  // đây thì <mark> sẽ hiện chữ đen đè ngay lên đúng chữ đã vẽ sẵn trên canvas
+  // bên dưới, trông như bị lỗi 2 lớp chữ chồng nhau.
+  mark.style.color = "transparent";
   parent.replaceChild(mark, target);
   mark.appendChild(target);
 

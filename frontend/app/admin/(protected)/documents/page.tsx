@@ -58,6 +58,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
+import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { TranslationKey } from "@/lib/i18n/translations";
@@ -259,6 +260,7 @@ function DocumentFileDropzone({
 
 export default function DocumentsManagementPage() {
   const { t, locale } = useTranslation();
+  useDocumentTitle(`${t("adminDocuments.title")} · Legal AI Admin`);
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -781,7 +783,12 @@ export default function DocumentsManagementPage() {
                     key={doc.id}
                     className={doc.isDeleted ? "opacity-60" : undefined}
                   >
-                    <TableCell className="font-medium">{doc.title}</TableCell>
+                    <TableCell
+                      className="max-w-50 truncate font-medium"
+                      title={doc.title}
+                    >
+                      {doc.title}
+                    </TableCell>
                     <TableCell
                       className="max-w-50 truncate text-muted-foreground"
                       title={doc.originalFileName}

@@ -10,10 +10,13 @@ import {
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
+import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
+import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
 import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity';
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
 import { t } from '../../i18n/messages';
+import { ChatAttachmentService } from './chat-attachment.service';
 import { ChatMessage, TokenUsage } from './schemas/chat-message.schema';
 import { CreateMessageDto, MessageRole } from './dto/create-message.dto';
 
@@ -50,6 +53,8 @@ export class ChatMessagesService {
     private readonly chatSessionService: ChatSessionService,
     private readonly aiService: AiService,
     private readonly thinkingLevelService: ThinkingLevelService,
+    private readonly geminiProviderService: GeminiProviderService,
+    private readonly chatAttachmentService: ChatAttachmentService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
@@ -97,11 +102,23 @@ export class ChatMessagesService {
 
     const history = await this.getRecentHistory(sessionId);
 
+    // PHẢI commit (move ra khỏi staging) TRƯỚC KHI lưu message/gọi AI service
+    // — xem giải thích đầy đủ ở ChatAttachmentService.commitAttachments. Có
+    // thể ném BadRequestException (file hết hạn) hoặc ForbiddenException
+    // (objectKey không hợp lệ) — để văng thẳng lên controller, KHÔNG lưu
+    // message rỗng/dở dang khi việc này thất bại.
+    const attachments = createMessageDto.attachments?.length
+      ? await this.chatAttachmentService.commitAttachments(
+          userId,
+          createMessageDto.attachments,
+        )
+      : createMessageDto.attachments;
+
     const userMessage = new this.chatMessageModel({
       sessionId,
       role: createMessageDto.role,
       content: createMessageDto.content,
-      attachments: createMessageDto.attachments ?? null,
+      attachments: attachments ?? null,
     });
     await userMessage.save();
 
@@ -115,6 +132,7 @@ export class ChatMessagesService {
     const thinkingLevel = await this.thinkingLevelService.resolveForRequest(
       createMessageDto.thinkingLevelId,
     );
+    const geminiProvider = await this.geminiProviderService.getCurrent();
 
     return this.replyWithAi(
       sessionId,
@@ -123,7 +141,8 @@ export class ChatMessagesService {
       history,
       isFirstMessage,
       thinkingLevel,
-      createMessageDto.attachments,
+      geminiProvider,
+      attachments,
     );
   }
 
@@ -140,15 +159,36 @@ export class ChatMessagesService {
 
     const history = await this.getRecentHistory(sessionId);
 
+    // Xem chú thích tương ứng ở addMessage() — cùng lý do, cùng cách xử lý.
+    // Lỗi ở đây ném ra NGOÀI hàm này (controller bắt, relay qua SSE event
+    // "error" — xem ChatMessagesController.addMessageStream), không rơi vào
+    // nhánh catch bên trong streamAiReply.
+    const attachments = createMessageDto.attachments?.length
+      ? await this.chatAttachmentService.commitAttachments(
+          userId,
+          createMessageDto.attachments,
+        )
+      : createMessageDto.attachments;
+
     const userMessage = new this.chatMessageModel({
       sessionId,
       role: createMessageDto.role,
       content: createMessageDto.content,
-      attachments: createMessageDto.attachments ?? null,
+      attachments: attachments ?? null,
     });
     await userMessage.save();
 
     await this.chatSessionService.touchSession(sessionId);
+
+    // Báo FE objectKey THẬT (đã move sang CHAT_ATTACHMENT_COMMITTED_PREFIX ở
+    // commitAttachments trên) của các file vừa gửi — bong bóng user message
+    // FE vừa thêm optimistic vào state vẫn còn objectKey staging gốc lúc
+    // đính kèm (xem chat-store.ts::sendMessage), nên nếu không báo lại, mọi
+    // lần xem/tải file đó trong phiên hiện tại (không reload) sẽ gọi nhầm
+    // objectKey đã bị move đi, ra lỗi NoSuchKey.
+    if (attachments?.length) {
+      res.write(formatSseEvent({ type: 'attachments', attachments }));
+    }
 
     if (createMessageDto.role !== MessageRole.USER) {
       res.write(formatSseEvent({ type: 'end' }));
@@ -159,6 +199,7 @@ export class ChatMessagesService {
     const thinkingLevel = await this.thinkingLevelService.resolveForRequest(
       createMessageDto.thinkingLevelId,
     );
+    const geminiProvider = await this.geminiProviderService.getCurrent();
 
     await this.streamAiReply(
       sessionId,
@@ -167,8 +208,9 @@ export class ChatMessagesService {
       history,
       isFirstMessage,
       thinkingLevel,
+      geminiProvider,
       res,
-      createMessageDto.attachments,
+      attachments,
     );
   }
 
@@ -179,6 +221,7 @@ export class ChatMessagesService {
     history: AskChatTurn[],
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
+    geminiProvider: GeminiProvider,
     res: Response,
     attachments?: AskAttachment[],
   ): Promise<void> {
@@ -204,10 +247,11 @@ export class ChatMessagesService {
       const upstream = await this.aiService.askStream(
         question,
         history,
-        thinkingLevel.thinkingBudget,
+        thinkingLevel.targetWords,
         thinkingLevel.maxOutputTokens,
-        thinkingLevel.promptGuidance,
+        thinkingLevel.styleKey,
         attachments,
+        geminiProvider,
       );
 
       const onClientClose = () => {
@@ -293,6 +337,7 @@ export class ChatMessagesService {
           question,
           fullAnswer,
           language,
+          geminiProvider,
           res,
         );
       }
@@ -360,6 +405,7 @@ export class ChatMessagesService {
     question: string,
     answer: string,
     language: string,
+    geminiProvider: GeminiProvider,
     res: Response,
   ): Promise<void> {
     try {
@@ -367,6 +413,7 @@ export class ChatMessagesService {
         question,
         answer,
         language,
+        geminiProvider,
       );
 
       let title = '';
@@ -426,6 +473,7 @@ export class ChatMessagesService {
     history: AskChatTurn[],
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
+    geminiProvider: GeminiProvider,
     attachments?: AskAttachment[],
   ) {
     const startedAt = Date.now();
@@ -433,10 +481,11 @@ export class ChatMessagesService {
       const aiResult = await this.aiService.ask(
         question,
         history,
-        thinkingLevel.thinkingBudget,
+        thinkingLevel.targetWords,
         thinkingLevel.maxOutputTokens,
-        thinkingLevel.promptGuidance,
+        thinkingLevel.styleKey,
         attachments,
+        geminiProvider,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 
@@ -463,6 +512,7 @@ export class ChatMessagesService {
           question,
           aiResult.answer,
           aiResult.language,
+          geminiProvider,
         );
       }
 
@@ -491,12 +541,14 @@ export class ChatMessagesService {
     question: string,
     answer: string,
     language: string,
+    geminiProvider: GeminiProvider,
   ): Promise<void> {
     try {
       const result = await this.aiService.generateTitle(
         question,
         answer,
         language,
+        geminiProvider,
       );
 
       if (result.title?.trim()) {

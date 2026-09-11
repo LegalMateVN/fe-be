@@ -51,6 +51,11 @@ export default function LoginPage() {
     try {
       const { access_token, user } = await loginRequest({ email, password });
       login(access_token, user);
+      if (user.role === "admin") {
+        // Admin quản lý riêng ở khu vực /admin, không dùng chung giao diện chat.
+        router.push("/admin/dashboard");
+        return;
+      }
       // Vào thẳng màn hình "cuộc trò chuyện mới" sau khi đăng nhập, không tự
       // mở lại session gần nhất — fetchSessions() ở trang chat sẽ giữ
       // nguyên draft này (activeSessionId < 0) thay vì chọn session[0].

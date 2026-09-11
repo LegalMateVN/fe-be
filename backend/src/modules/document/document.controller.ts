@@ -96,6 +96,29 @@ export class DocumentController {
     );
   }
 
+  // Đặt TRƯỚC ':id' về mặt khai báo cho rõ ý, dù không bắt buộc — 'slug' là
+  // literal segment nên không đụng route ':id' (số) dù đứng trước hay sau.
+  @Get('slug/:slug')
+  @Roles(Role.USER, Role.ADMIN)
+  @ApiGetDocument()
+  async findOneBySlug(
+    @Param('slug') slug: string,
+  ): Promise<ResponseData<Document>> {
+    const document = await this.documentService.findOneBySlug(slug);
+
+    if (!document) {
+      throw new NotFoundException(
+        new ResponseData<Document>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<Document>(document, HttpStatus.OK, HttpMessage.OK);
+  }
+
   @Get(':id')
   @Roles(Role.USER, Role.ADMIN)
   @ApiGetDocument()

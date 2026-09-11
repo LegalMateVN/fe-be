@@ -14,6 +14,14 @@ export class ChatSession {
   @PrimaryGeneratedColumn()
   id: number;
 
+  // Định danh dùng trên URL (/sessions/:slug) thay vì `id` tăng dần — tránh
+  // lộ số thứ tự/tổng số phiên chat của user ra thanh địa chỉ. Chỉ dùng ở
+  // route FE và endpoint tra cứu findBySlug(); mọi API/quan hệ nội bộ khác
+  // vẫn dùng `id` như cũ. Sinh tường minh ở service (createSession) —
+  // default DB chỉ để backfill dữ liệu cũ và làm lưới an toàn.
+  @Column({ type: 'uuid', unique: true, default: () => 'gen_random_uuid()' })
+  slug: string;
+
   @Column({ default: 'Cuộc trò chuyện mới' })
   title: string;
 

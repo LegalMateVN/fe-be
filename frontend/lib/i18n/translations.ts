@@ -12,6 +12,8 @@ export const vi = {
   "common.statusLocked": "Đã khóa",
   "common.user": "Người dùng",
   "common.logout": "Đăng xuất",
+  "common.logoutDialogTitle": "Đăng xuất?",
+  "common.logoutDialogDescription": "Bạn có chắc chắn muốn đăng xuất khỏi tài khoản này không?",
   "common.connectionError": "Không thể kết nối đến máy chủ. Vui lòng thử lại sau.",
   "common.passwordMismatch": "Mật khẩu xác nhận không khớp.",
   "common.dob": "Ngày sinh",
@@ -39,7 +41,6 @@ export const vi = {
   "chat.pinnedSection": "Đã ghim",
   "chat.recentSection": "Gần đây",
   "chat.noSearchResults": "Không tìm thấy cuộc trò chuyện nào.",
-  "chat.adminPanel": "Quản trị hệ thống",
   "chat.closeSidebar": "Đóng sidebar",
   "chat.openSidebar": "Mở sidebar",
   "chat.greeting": "Xin chào",
@@ -49,14 +50,25 @@ export const vi = {
   "chat.attachImage": "Đính kèm hình ảnh",
   "chat.removeAttachment": "Bỏ đính kèm",
   "chat.retryAttachment": "Thử lại",
+  "chat.closeImagePreview": "Đóng xem ảnh",
   "chat.attachmentUploadError": "Không tải được tệp lên",
   "chat.attachmentLimitHit": "Chỉ được đính kèm tối đa {max} tệp mỗi tin nhắn.",
+  "chat.attachmentPreviewUnsupported": "Không thể xem trước loại tệp này.",
+  "chat.attachmentPreviewError": "Không mở được tệp đính kèm này.",
+  "chat.attachmentTypeDocument": "Tài liệu",
+  "chat.attachmentUploading": "Đang tải lên...",
+  "chat.voiceInputStart": "Nhập bằng giọng nói",
+  "chat.voiceInputStop": "Dừng ghi âm",
+  "chat.voiceInputUnsupported": "Trình duyệt này không hỗ trợ nhập bằng giọng nói. Hãy thử Google Chrome.",
+  "chat.voiceInputPermissionDenied": "Không có quyền truy cập micro. Hãy cấp quyền micro cho trang này rồi thử lại.",
+  "chat.voiceInputError": "Không nhận diện được giọng nói. Vui lòng thử lại.",
   "chat.thinkingLevelLabel": "Mức độ suy nghĩ",
   "chat.thinkingLevelMostUsed": "Được nhiều người tin dùng",
   "chat.disclaimer": "AI có thể tạo ra thông tin không chính xác. Hãy xác minh các thông tin quan trọng.",
   "chat.aiThinking": "AI đang suy nghĩ...",
   "chat.citationPrefix": "Nguồn",
   "chat.citationFallback": "Nguồn tham khảo",
+  "chat.resizeCitationPanel": "Kéo để đổi bề rộng",
   "chat.deleteDialogTitle": "Xoá cuộc trò chuyện?",
   "chat.deleteDialogConfirmPrefix": "Bạn có chắc chắn muốn xoá",
   "chat.deleteDialogConfirmSuffix":
@@ -73,8 +85,7 @@ export const vi = {
   "adminLayout.navDashboard": "Tổng quan",
   "adminLayout.navUsers": "Người dùng",
   "adminLayout.navDocuments": "Tài liệu",
-  "adminLayout.navThinkingLevels": "Mức độ suy nghĩ",
-  "adminLayout.backToChat": "Quay lại Chat",
+  "adminLayout.navAiManagement": "Quản lý AI",
 
   // admin dashboard page
   "adminDashboard.title": "Tổng quan hệ thống",
@@ -124,46 +135,41 @@ export const vi = {
   "adminDashboard.chartViewBar": "Xem dạng cột",
   "adminDashboard.chartViewLine": "Xem dạng đường",
 
+  // admin AI management page (gộp mức độ suy nghĩ + nguồn gọi Gemini)
+  "adminAiManagement.title": "Quản lý AI",
+  "adminAiManagement.subtitle":
+    "Cấu hình cách AI trả lời và nguồn gọi model dùng cho toàn hệ thống.",
+
   // admin thinking levels page
   "adminThinkingLevels.title": "Mức độ suy nghĩ",
   "adminThinkingLevels.subtitle":
-    "Quản lý các mức độ suy nghĩ của AI và trần token dành cho mỗi mức.",
+    "Quản lý các mức độ suy nghĩ của AI — đặt tên và độ dài câu trả lời cho từng mức.",
   "adminThinkingLevels.fetchError": "Không thể tải danh sách mức độ suy nghĩ.",
   "adminThinkingLevels.saveError": "Không thể lưu mức độ suy nghĩ.",
   "adminThinkingLevels.deleteError": "Không thể vô hiệu hoá mức độ suy nghĩ.",
-  "adminThinkingLevels.invalidBudget": "Max token (nghĩ) phải là số nguyên >= 0.",
-  "adminThinkingLevels.invalidMaxOutputTokens":
-    "Max token (trả lời) phải là số nguyên >= 1.",
   "adminThinkingLevels.loading": "Đang tải danh sách...",
   "adminThinkingLevels.empty": "Chưa có mức độ suy nghĩ nào.",
-  "adminThinkingLevels.addButton": "Thêm mức",
-  "adminThinkingLevels.addTitle": "Thêm mức độ suy nghĩ",
   "adminThinkingLevels.editTitle": "Sửa mức độ suy nghĩ",
   "adminThinkingLevels.formDescription":
-    "Trần token càng cao, AI càng \"suy nghĩ\" sâu trước khi trả lời — nhưng cũng chậm và tốn hơn.",
-  "adminThinkingLevels.keyLabel": "Key (định danh nội bộ)",
-  "adminThinkingLevels.keyHint":
-    "Chỉ chữ thường, số và dấu gạch dưới — không đổi được sau khi tạo.",
+    "Đặt tên và chọn độ dài câu trả lời phù hợp cho mức này.",
   "adminThinkingLevels.labelViLabel": "Tên hiển thị (Tiếng Việt)",
   "adminThinkingLevels.labelEnLabel": "Tên hiển thị (English)",
-  "adminThinkingLevels.budgetLabel": "Max token — nghĩ (thinking budget)",
-  "adminThinkingLevels.budgetHint":
-    "0 = tắt hẳn suy nghĩ. Dùng CHUNG quỹ với max token trả lời bên cạnh (không phải cộng thêm riêng) — phải nhỏ hơn hẳn số đó, hệ thống sẽ từ chối nếu vượt quá 75%. Tối đa 32768.",
-  "adminThinkingLevels.maxOutputTokensLabel": "Max token — trả lời (max output)",
-  "adminThinkingLevels.maxOutputTokensHint":
-    "Trần TỔNG token cho 1 lượt — suy nghĩ và câu trả lời hiển thị CÙNG CHIA SẺ quỹ này (không phải 2 quỹ cộng dồn riêng biệt). Tối đa 65536.",
-  "adminThinkingLevels.promptGuidanceLabel": "Hướng dẫn phong cách trả lời (tuỳ chọn)",
-  "adminThinkingLevels.promptGuidancePlaceholder":
-    "Vd: Suy nghĩ đơn giản, đi thẳng vào trọng tâm.",
-  "adminThinkingLevels.promptGuidanceHint":
-    "Chỉ CỘNG THÊM vào hướng dẫn độ dài hệ thống tự tính (dựa trên 2 ô token bên trên), không thay thế. Để trống nếu không cần.",
-  "adminThinkingLevels.sortOrderLabel": "Thứ tự hiển thị",
+  "adminThinkingLevels.lengthLabel": "Độ dài câu trả lời",
+  "adminThinkingLevels.presetShort": "Ngắn gọn",
+  "adminThinkingLevels.presetBalanced": "Vừa phải",
+  "adminThinkingLevels.presetDetailed": "Chi tiết",
+  "adminThinkingLevels.presetIndepth": "Chuyên sâu",
+  "adminThinkingLevels.presetVeryDetailed": "Rất chi tiết",
+  "adminThinkingLevels.wordsUnit": "từ",
+  "adminThinkingLevels.styleKeyLabel": "Phong cách trả lời",
+  "adminThinkingLevels.styleNeutral": "Trung lập",
+  "adminThinkingLevels.styleFormal": "Trang trọng",
+  "adminThinkingLevels.styleFriendly": "Gần gũi",
+  "adminThinkingLevels.styleKeyHint":
+    "Chỉ CỘNG THÊM vào hướng dẫn độ dài AI tự tính theo lựa chọn bên trên, không thay thế.",
   "adminThinkingLevels.isDefaultLabel": "Đặt làm mức mặc định",
   "adminThinkingLevels.isActiveLabel": "Đang bật (hiện trong bộ chọn)",
   "adminThinkingLevels.saveButton": "Lưu thay đổi",
-  "adminThinkingLevels.colLabel": "Tên hiển thị",
-  "adminThinkingLevels.colKey": "Key",
-  "adminThinkingLevels.colBudget": "Nghĩ / Trả lời",
   "adminThinkingLevels.statusDisabled": "Đã ẩn",
   "adminThinkingLevels.disableAction": "Ẩn mức này",
   "adminThinkingLevels.disableDialogTitle": "Ẩn mức độ suy nghĩ?",
@@ -171,6 +177,22 @@ export const vi = {
   "adminThinkingLevels.disableDialogDescSuffix":
     "sẽ không còn hiện trong bộ chọn của người dùng. Tin nhắn cũ dùng mức này vẫn giữ nguyên lịch sử.",
   "adminThinkingLevels.disableConfirm": "Ẩn mức này",
+
+  // admin gemini provider page
+  "adminGeminiProvider.title": "Nguồn gọi Gemini",
+  "adminGeminiProvider.subtitle":
+    "Chọn kênh gọi Gemini cho toàn hệ thống — quyết định billing trừ vào đâu, áp dụng cho mọi user, có hiệu lực ngay không cần khởi động lại.",
+  "adminGeminiProvider.fetchError": "Không thể tải cấu hình nguồn gọi Gemini.",
+  "adminGeminiProvider.saveError": "Không thể lưu cấu hình nguồn gọi Gemini.",
+  "adminGeminiProvider.saveSuccess": "Đã lưu — áp dụng ngay cho câu hỏi kế tiếp.",
+  "adminGeminiProvider.loading": "Đang tải cấu hình...",
+  "adminGeminiProvider.saveButton": "Lưu thay đổi",
+  "adminGeminiProvider.optionAiStudioLabel": "AI Studio (ví Prepay)",
+  "adminGeminiProvider.optionAiStudioDescription":
+    "Gọi Gemini bằng API key AI Studio — trừ tiền trực tiếp vào ví Prepay AI Studio.",
+  "adminGeminiProvider.optionVertexAiLabel": "Vertex AI (GCP Credit)",
+  "adminGeminiProvider.optionVertexAiDescription":
+    "Gọi Gemini qua Vertex AI — trừ vào Cloud Credit của Google Cloud (vd gói dùng thử $300).",
 
   // admin users page
   "adminUsers.fetchError": "Không thể tải danh sách người dùng.",
@@ -395,6 +417,8 @@ export const en: Record<keyof typeof vi, string> = {
   "common.statusLocked": "Locked",
   "common.user": "User",
   "common.logout": "Log out",
+  "common.logoutDialogTitle": "Log out?",
+  "common.logoutDialogDescription": "Are you sure you want to log out of this account?",
   "common.connectionError": "Unable to connect to the server. Please try again later.",
   "common.passwordMismatch": "Passwords do not match.",
   "common.dob": "Date of birth",
@@ -422,7 +446,6 @@ export const en: Record<keyof typeof vi, string> = {
   "chat.pinnedSection": "Pinned",
   "chat.recentSection": "Recent",
   "chat.noSearchResults": "No conversations found.",
-  "chat.adminPanel": "System administration",
   "chat.closeSidebar": "Close sidebar",
   "chat.openSidebar": "Open sidebar",
   "chat.greeting": "Hello",
@@ -432,14 +455,25 @@ export const en: Record<keyof typeof vi, string> = {
   "chat.attachImage": "Attach image",
   "chat.removeAttachment": "Remove attachment",
   "chat.retryAttachment": "Retry",
+  "chat.closeImagePreview": "Close image preview",
   "chat.attachmentUploadError": "Failed to upload file",
   "chat.attachmentLimitHit": "You can attach at most {max} files per message.",
+  "chat.attachmentPreviewUnsupported": "Preview isn't available for this file type.",
+  "chat.attachmentPreviewError": "Couldn't open this attachment.",
+  "chat.attachmentTypeDocument": "Document",
+  "chat.attachmentUploading": "Uploading...",
+  "chat.voiceInputStart": "Voice input",
+  "chat.voiceInputStop": "Stop recording",
+  "chat.voiceInputUnsupported": "This browser doesn't support voice input. Try Google Chrome.",
+  "chat.voiceInputPermissionDenied": "Microphone access denied. Please allow microphone access for this site and try again.",
+  "chat.voiceInputError": "Couldn't recognize speech. Please try again.",
   "chat.thinkingLevelLabel": "Thinking level",
   "chat.thinkingLevelMostUsed": "Trusted by most users",
   "chat.disclaimer": "AI can produce inaccurate information. Please verify important details.",
   "chat.aiThinking": "AI is thinking...",
   "chat.citationPrefix": "Source",
   "chat.citationFallback": "Reference",
+  "chat.resizeCitationPanel": "Drag to resize",
   "chat.deleteDialogTitle": "Delete conversation?",
   "chat.deleteDialogConfirmPrefix": "Are you sure you want to delete",
   "chat.deleteDialogConfirmSuffix":
@@ -456,8 +490,7 @@ export const en: Record<keyof typeof vi, string> = {
   "adminLayout.navDashboard": "Overview",
   "adminLayout.navUsers": "Users",
   "adminLayout.navDocuments": "Documents",
-  "adminLayout.navThinkingLevels": "Thinking levels",
-  "adminLayout.backToChat": "Back to Chat",
+  "adminLayout.navAiManagement": "AI Management",
 
   // admin dashboard page
   "adminDashboard.title": "System overview",
@@ -506,47 +539,41 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDashboard.chartViewBar": "View as bar chart",
   "adminDashboard.chartViewLine": "View as line chart",
 
+  // admin AI management page (merges thinking levels + Gemini provider)
+  "adminAiManagement.title": "AI Management",
+  "adminAiManagement.subtitle":
+    "Configure how the AI answers and which model channel the whole system uses.",
+
   // admin thinking levels page
   "adminThinkingLevels.title": "Thinking levels",
   "adminThinkingLevels.subtitle":
-    "Manage the AI's thinking levels and the token budget for each one.",
+    "Manage the AI's thinking levels — set a name and answer length for each one.",
   "adminThinkingLevels.fetchError": "Unable to load thinking levels.",
   "adminThinkingLevels.saveError": "Unable to save the thinking level.",
   "adminThinkingLevels.deleteError": "Unable to disable the thinking level.",
-  "adminThinkingLevels.invalidBudget":
-    "Max token (thinking) must be an integer >= 0.",
-  "adminThinkingLevels.invalidMaxOutputTokens":
-    "Max token (answer) must be an integer >= 1.",
   "adminThinkingLevels.loading": "Loading thinking levels...",
   "adminThinkingLevels.empty": "No thinking levels yet.",
-  "adminThinkingLevels.addButton": "Add level",
-  "adminThinkingLevels.addTitle": "Add thinking level",
   "adminThinkingLevels.editTitle": "Edit thinking level",
   "adminThinkingLevels.formDescription":
-    "A higher token budget lets the AI \"think\" more deeply before answering — but it's slower and costs more.",
-  "adminThinkingLevels.keyLabel": "Key (internal identifier)",
-  "adminThinkingLevels.keyHint":
-    "Lowercase letters, numbers and underscores only — can't be changed after creation.",
+    "Set a name and pick the answer length that fits this level.",
   "adminThinkingLevels.labelViLabel": "Display name (Vietnamese)",
   "adminThinkingLevels.labelEnLabel": "Display name (English)",
-  "adminThinkingLevels.budgetLabel": "Max token — thinking (thinking budget)",
-  "adminThinkingLevels.budgetHint":
-    "0 disables thinking entirely. SHARES the same pool as the max output token field next to it (not added on top) — must stay well under it; the server rejects values above 75% of it. Max 32768.",
-  "adminThinkingLevels.maxOutputTokensLabel": "Max token — answer (max output)",
-  "adminThinkingLevels.maxOutputTokensHint":
-    "Total token cap for one turn — thinking and the visible answer SHARE this pool (not two separate pools added together). Max 65536.",
-  "adminThinkingLevels.promptGuidanceLabel": "Answer style guidance (optional)",
-  "adminThinkingLevels.promptGuidancePlaceholder":
-    "E.g.: Keep reasoning simple, get straight to the point.",
-  "adminThinkingLevels.promptGuidanceHint":
-    "Only ADDS to the system-computed length guidance (based on the two token fields above), never replaces it. Leave blank if not needed.",
-  "adminThinkingLevels.sortOrderLabel": "Display order",
+  "adminThinkingLevels.lengthLabel": "Answer length",
+  "adminThinkingLevels.presetShort": "Short",
+  "adminThinkingLevels.presetBalanced": "Balanced",
+  "adminThinkingLevels.presetDetailed": "Detailed",
+  "adminThinkingLevels.presetIndepth": "In-depth",
+  "adminThinkingLevels.presetVeryDetailed": "Very detailed",
+  "adminThinkingLevels.wordsUnit": "words",
+  "adminThinkingLevels.styleKeyLabel": "Answer style",
+  "adminThinkingLevels.styleNeutral": "Neutral",
+  "adminThinkingLevels.styleFormal": "Formal",
+  "adminThinkingLevels.styleFriendly": "Friendly",
+  "adminThinkingLevels.styleKeyHint":
+    "Only ADDS to the length guidance the AI computes from your choice above, never replaces it.",
   "adminThinkingLevels.isDefaultLabel": "Set as default level",
   "adminThinkingLevels.isActiveLabel": "Active (shown in the selector)",
   "adminThinkingLevels.saveButton": "Save changes",
-  "adminThinkingLevels.colLabel": "Display name",
-  "adminThinkingLevels.colKey": "Key",
-  "adminThinkingLevels.colBudget": "Thinking / Answer",
   "adminThinkingLevels.statusDisabled": "Disabled",
   "adminThinkingLevels.disableAction": "Disable this level",
   "adminThinkingLevels.disableDialogTitle": "Disable this thinking level?",
@@ -554,6 +581,22 @@ export const en: Record<keyof typeof vi, string> = {
   "adminThinkingLevels.disableDialogDescSuffix":
     "will no longer appear in the user selector. Past messages that used it keep their history.",
   "adminThinkingLevels.disableConfirm": "Disable",
+
+  // admin gemini provider page
+  "adminGeminiProvider.title": "Gemini provider",
+  "adminGeminiProvider.subtitle":
+    "Choose the Gemini calling channel for the whole system — decides where billing is charged, applies to every user, takes effect immediately without a restart.",
+  "adminGeminiProvider.fetchError": "Unable to load the Gemini provider setting.",
+  "adminGeminiProvider.saveError": "Unable to save the Gemini provider setting.",
+  "adminGeminiProvider.saveSuccess": "Saved — applies to the next question immediately.",
+  "adminGeminiProvider.loading": "Loading setting...",
+  "adminGeminiProvider.saveButton": "Save changes",
+  "adminGeminiProvider.optionAiStudioLabel": "AI Studio (Prepay wallet)",
+  "adminGeminiProvider.optionAiStudioDescription":
+    "Call Gemini using the AI Studio API key — charged directly to the AI Studio Prepay wallet.",
+  "adminGeminiProvider.optionVertexAiLabel": "Vertex AI (GCP Credit)",
+  "adminGeminiProvider.optionVertexAiDescription":
+    "Call Gemini through Vertex AI — charged to Google Cloud Credit (e.g. the $300 trial).",
 
   // admin users page
   "adminUsers.fetchError": "Unable to load the user list.",

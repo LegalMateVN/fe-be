@@ -6,6 +6,7 @@ import type {
   ChatSessionDto,
   Citation,
   GetMessagesPage,
+  GetSessionsPage,
   UploadedAttachment,
 } from "@/types/chat";
 
@@ -29,9 +30,37 @@ export async function uploadAttachment(
   return response.data.data;
 }
 
-export async function getSessions(): Promise<ChatSessionDto[]> {
-  const response =
-    await apiClient.get<ApiEnvelope<ChatSessionDto[]>>("/chats/sessions");
+// Lấy presigned URL tạm (5 phút) để hiện lại ảnh/file đính kèm ĐÃ GỬI sau
+// khi reload — lúc gửi FE tự hiện bằng blob URL cục bộ (không cần gọi hàm
+// này), nhưng blob đó không sống sót qua reload trang, chỉ còn objectKey
+// trong lịch sử message load từ BE (xem SentImageAttachment trong
+// chat-interface.tsx).
+export async function getAttachmentViewUrl(objectKey: string): Promise<string> {
+  const response = await apiClient.get<ApiEnvelope<{ url: string }>>(
+    `/chats/attachments/view-url`,
+    { params: { objectKey } },
+  );
+  return response.data.data.url;
+}
+
+// Lazy loading: không có cursor -> session ghim (đủ) + trang mới nhất của
+// session không ghim. Truyền cursor (nextCursor của lần gọi trước) để lấy
+// tiếp trang session không ghim cũ hơn.
+export async function getSessions(cursor?: string): Promise<GetSessionsPage> {
+  const response = await apiClient.get<ApiEnvelope<GetSessionsPage>>(
+    "/chats/sessions",
+    { params: cursor ? { cursor } : undefined },
+  );
+  return response.data.data;
+}
+
+// Tra cứu session bằng slug trên URL (/sessions/:slug) khi chưa có sẵn trong
+// danh sách sidebar đã tải (mở thẳng link/bookmark/reload) — trả về id thật
+// để dùng cho mọi API còn lại như trước giờ.
+export async function getSessionBySlug(slug: string): Promise<ChatSessionDto> {
+  const response = await apiClient.get<ApiEnvelope<ChatSessionDto>>(
+    `/chats/sessions/by-slug/${slug}`,
+  );
   return response.data.data;
 }
 
@@ -81,6 +110,12 @@ export interface SendMessageStreamHandlers {
   onStatus?: (text: string) => void;
   onCitations?: (citations: Citation[]) => void;
   onChunk?: (text: string) => void;
+  // objectKey THẬT (đã commit, xem chat-messages.service.ts) của các file vừa
+  // gửi kèm tin nhắn này — khác objectKey staging FE đã dùng để append tin
+  // nhắn optimistic lúc bấm Send (xem chat-store.ts::sendMessage), phải patch
+  // lại để các lượt xem/tải file sau đó trong phiên hiện tại không gọi nhầm
+  // objectKey cũ đã bị move.
+  onAttachments?: (attachments: AttachmentPayload[]) => void;
   onMessageSaved?: (
     messageId: string,
     status: string,
@@ -167,6 +202,7 @@ interface StreamEvent {
   title?: string;
   message?: string;
   language?: string | null;
+  attachments?: AttachmentPayload[];
 }
 
 function dispatchStreamEvent(
@@ -179,6 +215,9 @@ function dispatchStreamEvent(
       break;
     case "citations":
       handlers.onCitations?.(event.citations ?? []);
+      break;
+    case "attachments":
+      handlers.onAttachments?.(event.attachments ?? []);
       break;
     case "chunk":
       handlers.onChunk?.(event.text ?? "");

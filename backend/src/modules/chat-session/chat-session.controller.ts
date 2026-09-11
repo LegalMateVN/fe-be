@@ -7,6 +7,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -47,16 +48,50 @@ export class ChatSessionController {
   @Get()
   @ApiOperation({
     summary: 'Get the chat session list for the current user',
+    description:
+      'Pinned sessions are always returned in full. Unpinned ("recent") sessions are cursor-paginated — pass the previous response\'s nextCursor to fetch the next page.',
   })
-  async getUserSessions(@CurrentUser() user: any) {
+  async getUserSessions(
+    @CurrentUser() user: any,
+    @Query('cursor') cursor?: string,
+  ) {
     try {
-      const data = await this.chatSessionService.getUserSessions(user.id);
+      const data = await this.chatSessionService.getUserSessions(
+        user.id,
+        cursor,
+      );
       return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
     } catch (error) {
       return new ResponseData(
         null,
         HttpStatus.INTERNAL_SERVER_ERROR,
         HttpMessage.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Get('by-slug/:slug')
+  @ApiOperation({
+    summary: 'Resolve a chat session by its URL slug',
+    description:
+      'Used by the FE to resolve /sessions/:slug into the real session (and its numeric id) when opening a direct link/bookmark/reload that is not already in the loaded sidebar list.',
+  })
+  async getSessionBySlug(
+    @CurrentUser() user: any,
+    @Param('slug') slug: string,
+  ) {
+    try {
+      const data = await this.chatSessionService.getSessionBySlugForUser(
+        slug,
+        user.id,
+      );
+      return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
+    } catch (error: any) {
+      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
+      return new ResponseData(
+        null,
+        status,
+        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
       );
     }
   }

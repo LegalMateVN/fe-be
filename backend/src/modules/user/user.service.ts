@@ -5,6 +5,7 @@ import {
   Logger,
   UnauthorizedException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
@@ -37,6 +38,7 @@ export class UserService {
     @InjectRepository(User)
     private userRepository: Repository<User>,
     private readonly minioService: MinioService,
+    private readonly configService: ConfigService,
   ) {}
 
   // Gắn avatarUrl (dựng từ avatarObjectKey) trước khi trả user ra ngoài —
@@ -44,9 +46,16 @@ export class UserService {
   // controller, không chỉ mấy chỗ liên quan avatar, để field này luôn có mặt
   // nhất quán trên toàn bộ response chứa User. Public — AuthService.login()
   // cũng cần gọi (user đăng nhập lấy từ validateUser(), không qua findOne()).
+  //
+  // Trỏ vào domain Backend (AvatarPublicController), không phải domain/IP
+  // MinIO trực tiếp nữa — MinIO tự host không có endpoint public sẵn như AWS
+  // S3, xem MinioService.signFileAccessToken. Avatar "không nhạy cảm" (theo
+  // đúng tinh thần comment cũ ở AVATAR_OBJECT_PREFIX) nên route public này
+  // không cần ký token có hạn như document/chat-attachment — objectKey nằm
+  // ngay trong path đã đủ (UUID ngẫu nhiên, không đoán được).
   withAvatarUrl(user: User): User {
     user.avatarUrl = user.avatarObjectKey
-      ? this.minioService.getPublicUrl(user.avatarObjectKey)
+      ? `${this.configService.getOrThrow<string>('BACKEND_PUBLIC_URL')}/${user.avatarObjectKey}`
       : null;
     return user;
   }

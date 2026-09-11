@@ -134,6 +134,13 @@ export const vi = {
   "adminDashboard.topUsersEmpty": "Chưa có lượt hỏi nào trong tháng này.",
   "adminDashboard.chartViewBar": "Xem dạng cột",
   "adminDashboard.chartViewLine": "Xem dạng đường",
+  "adminDashboard.drilldownHint": "Bấm vào một tháng để xem chi tiết theo ngày",
+  "adminDashboard.drilldownSubtitle": "Chi tiết theo từng ngày trong tháng",
+  "adminDashboard.drilldownLoading": "Đang tải dữ liệu theo ngày...",
+  "adminDashboard.drilldownFetchError": "Không thể tải dữ liệu theo ngày.",
+  "adminDashboard.dailyQuestionsTitle": "Lượt hỏi theo ngày",
+  "adminDashboard.dailyTokenUsageTitle": "Token sử dụng theo ngày",
+  "adminDashboard.dailyResponseTimeTitle": "Thời gian phản hồi theo ngày",
 
   // admin AI management page (gộp mức độ suy nghĩ + nguồn gọi Gemini)
   "adminAiManagement.title": "Quản lý AI",
@@ -538,6 +545,13 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDashboard.topUsersEmpty": "No questions asked yet this month.",
   "adminDashboard.chartViewBar": "View as bar chart",
   "adminDashboard.chartViewLine": "View as line chart",
+  "adminDashboard.drilldownHint": "Click a month to see the daily breakdown",
+  "adminDashboard.drilldownSubtitle": "Day-by-day breakdown for the month",
+  "adminDashboard.drilldownLoading": "Loading daily data...",
+  "adminDashboard.drilldownFetchError": "Unable to load daily data.",
+  "adminDashboard.dailyQuestionsTitle": "Questions per day",
+  "adminDashboard.dailyTokenUsageTitle": "Token usage per day",
+  "adminDashboard.dailyResponseTimeTitle": "Response time per day",
 
   // admin AI management page (merges thinking levels + Gemini provider)
   "adminAiManagement.title": "AI Management",

@@ -1,4 +1,4 @@
-import { Controller, Get, HttpStatus, UseGuards } from '@nestjs/common';
+import { Controller, Get, HttpStatus, Query, UseGuards } from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -11,7 +11,8 @@ import { HttpMessage, Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { DashboardService } from './dashboard.service';
-import { DashboardStatsDto } from './dto/dashboard-stats.dto';
+import { DailyStatsQueryDto } from './dto/daily-stats-query.dto';
+import { DailyStatsDto, DashboardStatsDto } from './dto/dashboard-stats.dto';
 
 @ApiTags('Dashboard')
 @Controller('dashboard')
@@ -39,6 +40,30 @@ export class DashboardController {
     const stats = await this.dashboardService.getStats();
 
     return new ResponseData<DashboardStatsDto>(
+      stats,
+      HttpStatus.OK,
+      HttpMessage.OK,
+    );
+  }
+
+  @Get('daily-stats')
+  @ApiOperation({
+    summary: 'Get admin dashboard daily drill-down for one month',
+    description:
+      'Admin-only endpoint. Returns per-day question volume, token usage, and ' +
+      'response time for the given month (YYYY-MM) — used to drill down from ' +
+      "a point on the dashboard's monthly charts.",
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Daily statistics loaded successfully.',
+  })
+  async getDailyStats(
+    @Query() query: DailyStatsQueryDto,
+  ): Promise<ResponseData<DailyStatsDto>> {
+    const stats = await this.dashboardService.getDailyStats(query.month);
+
+    return new ResponseData<DailyStatsDto>(
       stats,
       HttpStatus.OK,
       HttpMessage.OK,

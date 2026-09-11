@@ -38,6 +38,12 @@ import type { PieLabelRenderProps, TooltipContentProps } from "recharts";
 
 import { Button } from "@/components/ui/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
   Table,
   TableBody,
   TableCell,
@@ -52,6 +58,7 @@ import { cn } from "@/lib/utils";
 import * as dashboardService from "@/services/dashboard.service";
 import type { Locale } from "@/store/locale-store";
 import type {
+  DailyStats,
   DashboardStats,
   DocumentStatusCount,
   DocumentTypeCount,
@@ -138,6 +145,20 @@ function formatMonthLabel(monthKey: string, locale: Locale): string {
   return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", {
     month: "short",
   }).format(date);
+}
+
+function formatMonthTitle(monthKey: string, locale: Locale): string {
+  const [year, month] = monthKey.split("-").map(Number);
+  const date = new Date(year, month - 1, 1);
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", {
+    month: "long",
+    year: "numeric",
+  }).format(date);
+}
+
+function formatDayLabel(dateKey: string): string {
+  const day = dateKey.split("-")[2];
+  return String(Number(day));
 }
 
 const RADIAN = Math.PI / 180;
@@ -359,18 +380,33 @@ function EmptyChartState({ label }: { label: string }) {
   );
 }
 
+function chartClickHandler(
+  chartData: { monthKey: string }[],
+  onMonthClick?: (month: string) => void,
+) {
+  if (!onMonthClick) return undefined;
+  return (state: { activeIndex?: number | string | null }) => {
+    const index = Number(state.activeIndex);
+    const point = Number.isInteger(index) ? chartData[index] : undefined;
+    if (point) onMonthClick(point.monthKey);
+  };
+}
+
 function MonthlyQuestionsChart({
   data,
   locale,
   view,
+  onMonthClick,
 }: {
   data: MonthlyQuestionCount[];
   locale: Locale;
   view: "bar" | "line";
+  onMonthClick?: (month: string) => void;
 }) {
   const { t } = useTranslation();
   const hasData = data.some((d) => d.count > 0);
   const chartData = data.map((d) => ({
+    monthKey: d.month,
     label: formatMonthLabel(d.month, locale),
     count: d.count,
   }));
@@ -384,10 +420,17 @@ function MonthlyQuestionsChart({
   }
 
   return (
-    <div style={{ height: CHART_HEIGHT_PX }}>
+    <div
+      style={{ height: CHART_HEIGHT_PX }}
+      className={onMonthClick ? "cursor-pointer" : undefined}
+    >
       <ResponsiveContainer width="100%" height="100%">
         {view === "bar" ? (
-          <BarChart data={chartData} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
+          <BarChart
+            data={chartData}
+            margin={{ top: 16, right: 8, left: 0, bottom: 0 }}
+            onClick={chartClickHandler(chartData, onMonthClick)}
+          >
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
             <XAxis dataKey="label" stroke={CHART_COLORS.axis} fontSize={12} tickLine={false} axisLine={false} />
             <YAxis stroke={CHART_COLORS.axis} fontSize={12} tickLine={false} axisLine={false} allowDecimals={false} width={32} />
@@ -406,7 +449,11 @@ function MonthlyQuestionsChart({
             />
           </BarChart>
         ) : (
-          <LineChart data={chartData} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
+          <LineChart
+            data={chartData}
+            margin={{ top: 16, right: 16, left: 0, bottom: 0 }}
+            onClick={chartClickHandler(chartData, onMonthClick)}
+          >
             <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
             <XAxis
               dataKey="label"
@@ -642,13 +689,16 @@ function ThinkingLevelUsageChart({
 function TokenUsageChart({
   data,
   locale,
+  onMonthClick,
 }: {
   data: MonthlyTokenUsage[];
   locale: Locale;
+  onMonthClick?: (month: string) => void;
 }) {
   const { t } = useTranslation();
   const hasData = data.some((d) => d.promptTokens > 0 || d.completionTokens > 0);
   const chartData = data.map((d) => ({
+    monthKey: d.month,
     label: formatMonthLabel(d.month, locale),
     promptTokens: d.promptTokens,
     completionTokens: d.completionTokens,
@@ -663,9 +713,16 @@ function TokenUsageChart({
   }
 
   return (
-    <div style={{ height: CHART_HEIGHT_PX }}>
+    <div
+      style={{ height: CHART_HEIGHT_PX }}
+      className={onMonthClick ? "cursor-pointer" : undefined}
+    >
       <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={chartData} margin={{ top: 16, right: 8, left: 0, bottom: 0 }}>
+        <AreaChart
+          data={chartData}
+          margin={{ top: 16, right: 8, left: 0, bottom: 0 }}
+          onClick={chartClickHandler(chartData, onMonthClick)}
+        >
           <defs>
             <linearGradient id="promptTokensGradient" x1="0" y1="0" x2="0" y2="1">
               <stop offset="5%" stopColor={CHART_COLORS.promptTokens} stopOpacity={0.4} />
@@ -715,13 +772,16 @@ function TokenUsageChart({
 function ResponseTimeChart({
   data,
   locale,
+  onMonthClick,
 }: {
   data: MonthlyResponseTime[];
   locale: Locale;
+  onMonthClick?: (month: string) => void;
 }) {
   const { t } = useTranslation();
   const hasData = data.some((d) => d.avgMs !== null);
   const chartData = data.map((d) => ({
+    monthKey: d.month,
     label: formatMonthLabel(d.month, locale),
     avgMs: d.avgMs,
   }));
@@ -735,9 +795,16 @@ function ResponseTimeChart({
   }
 
   return (
-    <div style={{ height: CHART_HEIGHT_PX }}>
+    <div
+      style={{ height: CHART_HEIGHT_PX }}
+      className={onMonthClick ? "cursor-pointer" : undefined}
+    >
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={chartData} margin={{ top: 16, right: 16, left: 0, bottom: 0 }}>
+        <LineChart
+          data={chartData}
+          margin={{ top: 16, right: 16, left: 0, bottom: 0 }}
+          onClick={chartClickHandler(chartData, onMonthClick)}
+        >
           <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
           <XAxis
             dataKey="label"
@@ -771,6 +838,246 @@ function ResponseTimeChart({
         </LineChart>
       </ResponsiveContainer>
     </div>
+  );
+}
+
+const DRILLDOWN_CHART_HEIGHT_PX = 280;
+
+function DailyQuestionsMiniChart({
+  data,
+  locale,
+}: {
+  data: DailyStats["dailyQuestions"];
+  locale: Locale;
+}) {
+  const chartData = data.map((d) => ({
+    label: formatDayLabel(d.date),
+    count: d.count,
+  }));
+
+  return (
+    <div style={{ height: DRILLDOWN_CHART_HEIGHT_PX }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+          <XAxis dataKey="label" stroke={CHART_COLORS.axis} fontSize={11} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+          <YAxis stroke={CHART_COLORS.axis} fontSize={11} tickLine={false} axisLine={false} allowDecimals={false} width={28} />
+          <Tooltip
+            cursor={{ fill: "var(--muted)" }}
+            content={(tooltipProps) => (
+              <ChartTooltipContent {...tooltipProps} valueFormatter={(v) => formatNumber(v, locale)} />
+            )}
+          />
+          <Bar dataKey="count" fill={CHART_COLORS.questions} radius={[4, 4, 0, 0]} maxBarSize={18} />
+        </BarChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function DailyTokenUsageMiniChart({
+  data,
+  locale,
+}: {
+  data: DailyStats["dailyTokenUsage"];
+  locale: Locale;
+}) {
+  const { t } = useTranslation();
+  const chartData = data.map((d) => ({
+    label: formatDayLabel(d.date),
+    promptTokens: d.promptTokens,
+    completionTokens: d.completionTokens,
+  }));
+
+  return (
+    <div style={{ height: DRILLDOWN_CHART_HEIGHT_PX }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id="dailyPromptTokensGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor={CHART_COLORS.promptTokens} stopOpacity={0.4} />
+              <stop offset="95%" stopColor={CHART_COLORS.promptTokens} stopOpacity={0.05} />
+            </linearGradient>
+            <linearGradient id="dailyCompletionTokensGradient" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="5%" stopColor={CHART_COLORS.completionTokens} stopOpacity={0.4} />
+              <stop offset="95%" stopColor={CHART_COLORS.completionTokens} stopOpacity={0.05} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+          <XAxis dataKey="label" stroke={CHART_COLORS.axis} fontSize={11} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+          <YAxis
+            stroke={CHART_COLORS.axis}
+            fontSize={11}
+            tickLine={false}
+            axisLine={false}
+            width={36}
+            tickFormatter={(value: number) => formatCompactNumber(value, locale)}
+          />
+          <Tooltip content={(tooltipProps) => (
+              <ChartTooltipContent {...tooltipProps} valueFormatter={(v) => formatNumber(v, locale)} />
+            )} />
+          <Legend formatter={legendLabel} />
+          <Area
+            type="monotone"
+            dataKey="promptTokens"
+            name={t("adminDashboard.tokenUsagePrompt")}
+            stackId="1"
+            stroke={CHART_COLORS.promptTokens}
+            fill="url(#dailyPromptTokensGradient)"
+          />
+          <Area
+            type="monotone"
+            dataKey="completionTokens"
+            name={t("adminDashboard.tokenUsageCompletion")}
+            stackId="1"
+            stroke={CHART_COLORS.completionTokens}
+            fill="url(#dailyCompletionTokensGradient)"
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+function DailyResponseTimeMiniChart({
+  data,
+  locale,
+}: {
+  data: DailyStats["dailyResponseTime"];
+  locale: Locale;
+}) {
+  const chartData = data.map((d) => ({
+    label: formatDayLabel(d.date),
+    avgMs: d.avgMs,
+  }));
+
+  return (
+    <div style={{ height: DRILLDOWN_CHART_HEIGHT_PX }}>
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={chartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} vertical={false} />
+          <XAxis dataKey="label" stroke={CHART_COLORS.axis} fontSize={11} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+          <YAxis
+            stroke={CHART_COLORS.axis}
+            fontSize={11}
+            tickLine={false}
+            axisLine={false}
+            width={44}
+            tickFormatter={(value: number) => formatDuration(value, locale)}
+          />
+          <Tooltip content={(tooltipProps) => (
+            <ChartTooltipContent {...tooltipProps} valueFormatter={(v) => formatDuration(v, locale)} />
+          )} />
+          <Line
+            type="monotone"
+            dataKey="avgMs"
+            stroke={CHART_COLORS.responseTime}
+            strokeWidth={2}
+            dot={{ r: 3, fill: CHART_COLORS.responseTime }}
+            activeDot={{ r: 5 }}
+            connectNulls
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+type DrilldownMetric = "questions" | "tokenUsage" | "responseTime";
+
+interface DrilldownTarget {
+  month: string;
+  metric: DrilldownMetric;
+}
+
+const DRILLDOWN_METRIC_TITLE_KEY: Record<DrilldownMetric, TranslationKey> = {
+  questions: "adminDashboard.dailyQuestionsTitle",
+  tokenUsage: "adminDashboard.dailyTokenUsageTitle",
+  responseTime: "adminDashboard.dailyResponseTimeTitle",
+};
+
+function DailyDrilldownDialog({
+  target,
+  onOpenChange,
+  locale,
+}: {
+  target: DrilldownTarget | null;
+  onOpenChange: (open: boolean) => void;
+  locale: Locale;
+}) {
+  const { t } = useTranslation();
+  const [data, setData] = useState<DailyStats | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const month = target?.month ?? null;
+  const metric = target?.metric ?? null;
+
+  useEffect(() => {
+    if (!month) return;
+
+    let cancelled = false;
+
+    (async () => {
+      setData(null);
+      setError(null);
+      setIsLoading(true);
+      try {
+        const result = await dashboardService.getDailyStats(month);
+        if (!cancelled) setData(result);
+      } catch (err: unknown) {
+        if (!cancelled) {
+          setError(
+            getApiErrorMessage(err) || t("adminDashboard.drilldownFetchError"),
+          );
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [month]);
+
+  return (
+    <Dialog open={target !== null} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-xl sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>
+            {metric ? t(DRILLDOWN_METRIC_TITLE_KEY[metric]) : ""}
+            {month ? ` · ${formatMonthTitle(month, locale)}` : ""}
+          </DialogTitle>
+          <p className="text-sm text-muted-foreground">
+            {t("adminDashboard.drilldownSubtitle")}
+          </p>
+        </DialogHeader>
+
+        {isLoading && (
+          <div className="flex items-center justify-center py-16">
+            <Loader2 className="mr-2 size-5 animate-spin text-primary" />
+            {t("adminDashboard.drilldownLoading")}
+          </div>
+        )}
+
+        {!isLoading && error && (
+          <div className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive">
+            <AlertCircle className="size-5" /> {error}
+          </div>
+        )}
+
+        {!isLoading && !error && data && metric === "questions" && (
+          <DailyQuestionsMiniChart data={data.dailyQuestions} locale={locale} />
+        )}
+        {!isLoading && !error && data && metric === "tokenUsage" && (
+          <DailyTokenUsageMiniChart data={data.dailyTokenUsage} locale={locale} />
+        )}
+        {!isLoading && !error && data && metric === "responseTime" && (
+          <DailyResponseTimeMiniChart data={data.dailyResponseTime} locale={locale} />
+        )}
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -893,6 +1200,8 @@ export default function AdminDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [questionsView, setQuestionsView] = useState<"bar" | "line">("bar");
+  const [drilldownTarget, setDrilldownTarget] =
+    useState<DrilldownTarget | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -995,7 +1304,7 @@ export default function AdminDashboardPage() {
           <div className="mt-6 space-y-4">
             <ChartCard
               title={t("adminDashboard.monthlyQuestionsTitle")}
-              subtitle={t("adminDashboard.monthlyQuestionsSubtitle")}
+              subtitle={`${t("adminDashboard.monthlyQuestionsSubtitle")} ${t("adminDashboard.drilldownHint")}`}
               action={
                 <ChartViewToggle view={questionsView} onChange={setQuestionsView} />
               }
@@ -1004,6 +1313,9 @@ export default function AdminDashboardPage() {
                 data={stats.monthlyQuestions}
                 locale={locale}
                 view={questionsView}
+                onMonthClick={(month) =>
+                  setDrilldownTarget({ month, metric: "questions" })
+                }
               />
             </ChartCard>
 
@@ -1045,16 +1357,28 @@ export default function AdminDashboardPage() {
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
               <ChartCard
                 title={t("adminDashboard.tokenUsageTitle")}
-                subtitle={t("adminDashboard.tokenUsageSubtitle")}
+                subtitle={`${t("adminDashboard.tokenUsageSubtitle")} ${t("adminDashboard.drilldownHint")}`}
               >
-                <TokenUsageChart data={stats.monthlyTokenUsage} locale={locale} />
+                <TokenUsageChart
+                  data={stats.monthlyTokenUsage}
+                  locale={locale}
+                  onMonthClick={(month) =>
+                    setDrilldownTarget({ month, metric: "tokenUsage" })
+                  }
+                />
               </ChartCard>
 
               <ChartCard
                 title={t("adminDashboard.responseTimeTitle")}
-                subtitle={t("adminDashboard.responseTimeSubtitle")}
+                subtitle={`${t("adminDashboard.responseTimeSubtitle")} ${t("adminDashboard.drilldownHint")}`}
               >
-                <ResponseTimeChart data={stats.monthlyResponseTime} locale={locale} />
+                <ResponseTimeChart
+                  data={stats.monthlyResponseTime}
+                  locale={locale}
+                  onMonthClick={(month) =>
+                    setDrilldownTarget({ month, metric: "responseTime" })
+                  }
+                />
               </ChartCard>
             </div>
 
@@ -1065,6 +1389,12 @@ export default function AdminDashboardPage() {
               <TopActiveUsersTable data={stats.topActiveUsers} locale={locale} />
             </ChartCard>
           </div>
+
+          <DailyDrilldownDialog
+            target={drilldownTarget}
+            onOpenChange={(open) => !open && setDrilldownTarget(null)}
+            locale={locale}
+          />
         </>
       )}
     </div>

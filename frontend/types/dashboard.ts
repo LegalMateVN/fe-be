@@ -73,3 +73,26 @@ export interface DashboardStats {
   topActiveUsers: TopActiveUser[];
   thinkingLevelUsage: ThinkingLevelUsage[];
 }
+
+export interface DailyQuestionCount {
+  date: string;
+  count: number;
+}
+
+export interface DailyTokenUsage {
+  date: string;
+  promptTokens: number;
+  completionTokens: number;
+}
+
+export interface DailyResponseTime {
+  date: string;
+  avgMs: number | null;
+}
+
+export interface DailyStats {
+  month: string;
+  dailyQuestions: DailyQuestionCount[];
+  dailyTokenUsage: DailyTokenUsage[];
+  dailyResponseTime: DailyResponseTime[];
+}

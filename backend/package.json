@@ -40,6 +40,7 @@
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "marked": "^18.0.13",
     "minio": "^8.0.7",
     "mongoose": "^9.8.0",
     "multer": "^2.2.0",

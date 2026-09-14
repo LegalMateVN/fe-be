@@ -15,7 +15,9 @@ import {
   ChevronDown,
   ChevronsUpDown,
   Copy,
+  Download,
   Edit,
+  ExternalLink,
   FileOutput,
   FileText,
   Gauge,
@@ -66,6 +68,9 @@ import {
   DropdownMenuItem,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -1147,6 +1152,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const [copiedMessageId, setCopiedMessageId] = useState<
     string | number | null
   >(null);
+  // Đang chờ BE convert câu trả lời sang .docx (LibreOffice mất vài giây) —
+  // xem handleExportMessage, dùng để hiện spinner/disable đúng item đang bấm.
+  const [exportingMessageId, setExportingMessageId] = useState<
+    string | number | null
+  >(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const debouncedSearchQuery = useDebouncedValue(
     searchQuery,
@@ -1849,6 +1859,42 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     } catch {
       // Clipboard API có thể bị chặn (context không an toàn, thiếu quyền) —
       // bỏ qua lặng lẽ, không phải lỗi nghiêm trọng cần báo người dùng.
+    }
+  };
+
+  // "download": mở thẳng URL — BE đã ép Content-Disposition "attachment" nên
+  // trình duyệt tự tải về, không cần xử lý gì thêm ở FE. "view": lồng URL đó
+  // vào Google Docs Viewer, mở tab mới (không có viewer nhúng sẵn trong app
+  // cho tin nhắn chat như trang admin xem tài liệu, nên mở tab mới là hợp lý
+  // nhất). Cùng 1 URL BE dùng được cho cả 2 việc — xem
+  // ChatMessageExportService.getExportUrl.
+  const handleExportMessage = async (
+    messageId: string | number,
+    mode: "download" | "view",
+  ) => {
+    if (!activeSessionId) return;
+
+    setExportingMessageId(messageId);
+    try {
+      const url = await chatService.getMessageExportUrl(
+        activeSessionId,
+        messageId,
+      );
+      if (mode === "download") {
+        window.open(url, "_blank");
+      } else {
+        window.open(
+          `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`,
+          "_blank",
+        );
+      }
+    } catch {
+      // Mất mạng/LibreOffice lỗi lúc convert — bỏ qua lặng lẽ giống
+      // handleCopyMessage, spinner tắt là người dùng biết để bấm lại.
+    } finally {
+      setExportingMessageId((current) =>
+        current === messageId ? null : current,
+      );
     }
   };
 
@@ -2672,11 +2718,36 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                               <MoreHorizontal className="w-3.5 h-3.5" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start">
-                              {/* Xuất sang tài liệu: chỉ dựng sẵn UI, xử lý thật để làm ở task khác. */}
-                              <DropdownMenuItem disabled>
-                                <FileOutput className="w-4 h-4" />
-                                {t("chat.exportToDocument")}
-                              </DropdownMenuItem>
+                              <DropdownMenuSub>
+                                <DropdownMenuSubTrigger
+                                  disabled={exportingMessageId === msg.id}
+                                >
+                                  {exportingMessageId === msg.id ? (
+                                    <Loader2 className="w-4 h-4 animate-spin" />
+                                  ) : (
+                                    <FileOutput className="w-4 h-4" />
+                                  )}
+                                  {t("chat.exportToDocument")}
+                                </DropdownMenuSubTrigger>
+                                <DropdownMenuSubContent>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      handleExportMessage(msg.id, "download")
+                                    }
+                                  >
+                                    <Download className="w-4 h-4" />
+                                    {t("chat.exportDownload")}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem
+                                    onClick={() =>
+                                      handleExportMessage(msg.id, "view")
+                                    }
+                                  >
+                                    <ExternalLink className="w-4 h-4" />
+                                    {t("chat.exportViewGoogleDocs")}
+                                  </DropdownMenuItem>
+                                </DropdownMenuSubContent>
+                              </DropdownMenuSub>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>

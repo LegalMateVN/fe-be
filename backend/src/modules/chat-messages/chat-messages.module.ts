@@ -10,6 +10,8 @@ import { ThinkingLevelModule } from '../thinking-level/thinking-level.module';
 import { ChatAttachmentController } from './chat-attachment.controller';
 import { ChatAttachmentPublicController } from './chat-attachment-public.controller';
 import { ChatAttachmentService } from './chat-attachment.service';
+import { ChatMessageExportPublicController } from './chat-message-export-public.controller';
+import { ChatMessageExportService } from './chat-message-export.service';
 import { ChatMessagesController } from './chat-messages.controller';
 import { ChatMessagesService } from './chat-messages.service';
 import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
@@ -22,7 +24,7 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
     GeminiProviderModule,
     MinioModule,
     // Chỉ để lấy DocumentConversionService (LibreOffice) — xem
-    // ChatAttachmentService.getDisplayContent.
+    // ChatAttachmentService.getDisplayContent/ChatMessageExportService.
     DocumentModule,
     MongooseModule.forFeature([
       { name: ChatMessage.name, schema: ChatMessageSchema },
@@ -47,7 +49,12 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
     ChatMessagesController,
     ChatAttachmentController,
     ChatAttachmentPublicController,
+    ChatMessageExportPublicController,
   ],
-  providers: [ChatMessagesService, ChatAttachmentService],
+  providers: [
+    ChatMessagesService,
+    ChatAttachmentService,
+    ChatMessageExportService,
+  ],
 })
 export class ChatMessagesModule {}

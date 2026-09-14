@@ -1883,8 +1883,12 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       if (mode === "download") {
         window.open(url, "_blank");
       } else {
+        // KHÔNG kèm "embedded=true" — tham số đó chỉ hợp khi nhúng trong
+        // <iframe> (như trang admin xem tài liệu), còn ở đây mở hẳn 1 tab
+        // mới nên cần bản Google Docs Viewer ĐẦY ĐỦ (có toolbar + nút "Mở
+        // bằng Google Tài liệu"), không phải bản rút gọn không toolbar.
         window.open(
-          `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`,
+          `https://docs.google.com/viewer?url=${encodeURIComponent(url)}`,
           "_blank",
         );
       }

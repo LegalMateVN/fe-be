@@ -27,6 +27,14 @@ const STAGING_LIFECYCLE_EXPIRATION_DAYS = 2;
 // đụng tới, dù tin nhắn đó có tồn tại bao lâu.
 export const CHAT_ATTACHMENT_COMMITTED_PREFIX = 'chat-attachments/committed/';
 
+// File .docx sinh ra từ câu trả lời AI lúc người dùng bấm "Xuất sang tài
+// liệu" (xem ChatMessageExportService.getExportUrl) — KHÔNG có bước "commit"
+// như chat attachment, luôn sinh lại mới mỗi lần bấm nên object ở đây không
+// bao giờ được tham chiếu lâu dài. EXPORT_LIFECYCLE_EXPIRATION_DAYS bên dưới
+// tự dọn, đủ dài để 1 request tải về/mở Google Docs Viewer kịp hoàn tất.
+export const CHAT_EXPORT_PREFIX = 'chat-exports/';
+const EXPORT_LIFECYCLE_EXPIRATION_DAYS = 1;
+
 @Injectable()
 export class MinioService implements OnModuleInit {
   private readonly logger = new Logger(MinioService.name);
@@ -102,6 +110,12 @@ export class MinioService implements OnModuleInit {
           Status: 'Enabled',
           Prefix: CHAT_ATTACHMENT_STAGING_PREFIX,
           Expiration: { Days: STAGING_LIFECYCLE_EXPIRATION_DAYS },
+        },
+        {
+          ID: 'expire-chat-exports',
+          Status: 'Enabled',
+          Prefix: CHAT_EXPORT_PREFIX,
+          Expiration: { Days: EXPORT_LIFECYCLE_EXPIRATION_DAYS },
         },
       ],
     });

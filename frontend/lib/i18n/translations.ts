@@ -79,6 +79,8 @@ export const vi = {
   "chat.copy": "Sao chép",
   "chat.moreOptions": "Tuỳ chọn khác",
   "chat.exportToDocument": "Xuất sang tài liệu",
+  "chat.exportDownload": "Tải về máy",
+  "chat.exportViewGoogleDocs": "Xem trên Google Docs",
 
   // admin layout
   "adminLayout.groupLabel": "Quản trị",
@@ -495,6 +497,8 @@ export const en: Record<keyof typeof vi, string> = {
   "chat.copy": "Copy",
   "chat.moreOptions": "More options",
   "chat.exportToDocument": "Export to document",
+  "chat.exportDownload": "Download",
+  "chat.exportViewGoogleDocs": "View on Google Docs",
 
   // admin layout
   "adminLayout.groupLabel": "Administration",

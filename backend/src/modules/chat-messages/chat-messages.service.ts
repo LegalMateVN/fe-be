@@ -129,11 +129,17 @@ export class ChatMessagesService {
     }
 
     const isFirstMessage = history.length === 0;
-    const thinkingLevel = await this.thinkingLevelService.resolveForRequest(
-      createMessageDto.thinkingLevelId,
-    );
-    const { provider: geminiProvider, model: geminiModel } =
-      await this.geminiProviderService.getCurrentConfig();
+    // 2 lookup độc lập (không cái nào phụ thuộc kết quả cái kia) — chạy song
+    // song thay vì tuần tự để đỡ vài chục ms trước khi gọi AI service, xem
+    // latency-optimization-notes.md ở repo "ai" (phần backend chỉ đóng góp
+    // rất nhỏ so với AI service, nhưng đây là win an toàn, không đánh đổi gì).
+    const [thinkingLevel, { provider: geminiProvider, model: geminiModel }] =
+      await Promise.all([
+        this.thinkingLevelService.resolveForRequest(
+          createMessageDto.thinkingLevelId,
+        ),
+        this.geminiProviderService.getCurrentConfig(),
+      ]);
 
     return this.replyWithAi(
       sessionId,
@@ -198,11 +204,17 @@ export class ChatMessagesService {
     }
 
     const isFirstMessage = history.length === 0;
-    const thinkingLevel = await this.thinkingLevelService.resolveForRequest(
-      createMessageDto.thinkingLevelId,
-    );
-    const { provider: geminiProvider, model: geminiModel } =
-      await this.geminiProviderService.getCurrentConfig();
+    // 2 lookup độc lập (không cái nào phụ thuộc kết quả cái kia) — chạy song
+    // song thay vì tuần tự để đỡ vài chục ms trước khi gọi AI service, xem
+    // latency-optimization-notes.md ở repo "ai" (phần backend chỉ đóng góp
+    // rất nhỏ so với AI service, nhưng đây là win an toàn, không đánh đổi gì).
+    const [thinkingLevel, { provider: geminiProvider, model: geminiModel }] =
+      await Promise.all([
+        this.thinkingLevelService.resolveForRequest(
+          createMessageDto.thinkingLevelId,
+        ),
+        this.geminiProviderService.getCurrentConfig(),
+      ]);
 
     await this.streamAiReply(
       sessionId,

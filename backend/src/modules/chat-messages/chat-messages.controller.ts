@@ -11,6 +11,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+import { ChatMessageExportService } from './chat-message-export.service';
 import { ChatMessagesService } from './chat-messages.service';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { GetMessagesQueryDto } from './dto/get-messages-query.dto';
@@ -25,7 +26,10 @@ import { formatSseEvent } from 'src/global/sse';
 @ApiBearerAuth()
 @Controller('chats/sessions/:sessionId/messages')
 export class ChatMessagesController {
-  constructor(private readonly chatMessagesService: ChatMessagesService) {}
+  constructor(
+    private readonly chatMessagesService: ChatMessagesService,
+    private readonly chatMessageExportService: ChatMessageExportService,
+  ) {}
 
   @Get()
   @ApiOperation({
@@ -69,6 +73,33 @@ export class ChatMessagesController {
         dto,
       );
       return new ResponseData(data, HttpStatus.CREATED, HttpMessage.CREATED);
+    } catch (error: any) {
+      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
+      return new ResponseData(
+        null,
+        status,
+        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
+      );
+    }
+  }
+
+  @Get(':messageId/export-url')
+  @ApiOperation({
+    summary:
+      'Get a short-lived public URL to download/view an AI answer as a .docx file',
+  })
+  async getExportUrl(
+    @Param('sessionId') sessionId: string,
+    @Param('messageId') messageId: string,
+    @CurrentUser() user: any,
+  ) {
+    try {
+      const url = await this.chatMessageExportService.getExportUrl(
+        user.id,
+        +sessionId,
+        messageId,
+      );
+      return new ResponseData({ url }, HttpStatus.OK, HttpMessage.OK);
     } catch (error: any) {
       const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
       return new ResponseData(

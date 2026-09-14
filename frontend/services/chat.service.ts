@@ -85,6 +85,20 @@ export async function getMessages(
   return response.data.data;
 }
 
+// URL công khai ngắn hạn (5 phút) trỏ vào file .docx sinh từ câu trả lời AI —
+// dùng để vừa tải về máy (window.open thẳng URL, BE ép Content-Disposition
+// "attachment") vừa xem qua Google Docs Viewer (lồng URL này vào
+// docs.google.com/viewer?url=...), xem ChatMessageExportService bên BE.
+export async function getMessageExportUrl(
+  sessionId: number,
+  messageId: string | number,
+): Promise<string> {
+  const response = await apiClient.get<ApiEnvelope<{ url: string }>>(
+    `/chats/sessions/${sessionId}/messages/${messageId}/export-url`,
+  );
+  return response.data.data.url;
+}
+
 export async function sendMessage(
   sessionId: number,
   content: string,

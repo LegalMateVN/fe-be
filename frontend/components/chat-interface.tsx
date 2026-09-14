@@ -1567,17 +1567,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       if (singleLineWidthRef.current <= 0) return;
 
       // Copy y NGUYÊN font-size/line-height/padding ĐÃ RESOLVE của textarea
-      // thật sang mirror, thay vì lặp lại class Tailwind (text-sm sm:text-base
-      // ...) trên mirror — Textarea dùng chung component base (textarea.tsx)
-      // vốn đã có sẵn "text-base md:text-sm", cộng thêm class riêng của
-      // composer "text-sm sm:text-base" đè lên: 2 breakpoint "sm:" và "md:"
-      // không cùng nhóm nên Tailwind KHÔNG loại trùng, và "md:" luôn thắng ở
-      // màn hình >=768px do đứng sau trong CSS sinh ra — nghĩa là chữ trong
-      // textarea thật ra render 14px (text-sm), không phải 16px như tên class
-      // "sm:text-base" gợi ý. Nếu mirror tự khai lại class thay vì đọc từ
-      // computed style, nó sẽ tính nhầm sang 16px, ra chiều cao 1 dòng SAI
-      // lệch với chiều cao thật (luôn có vẻ "thừa dòng"), khiến composer bị
-      // coi là nhiều dòng NGAY CẢ KHI RỖNG.
+      // thật sang mirror, thay vì lặp lại class Tailwind trên mirror — nếu
+      // sau này class font-size của composer đổi (breakpoint khác đi) mà
+      // quên sửa theo ở mirror, chiều cao "1 dòng" tính ra sẽ sai lệch với
+      // chiều cao thật, khiến composer bị coi là nhiều dòng NGAY CẢ KHI
+      // RỖNG. Đọc trực tiếp từ computed style tránh được rủi ro lệch pha đó.
       const style = window.getComputedStyle(el);
       mirror.style.fontSize = style.fontSize;
       mirror.style.fontFamily = style.fontFamily;
@@ -2148,7 +2142,14 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           onKeyDown={handleKeyDown}
           autoFocus
           placeholder={t("chat.composerPlaceholder")}
-          className={`min-h-0 max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-1.5 text-sm sm:text-base text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100 placeholder:truncate placeholder:overflow-hidden placeholder:whitespace-nowrap ${
+          // text-base md:text-sm (khớp breakpoint "md:" mặc định của
+          // Textarea base ở ui/textarea.tsx, không dùng "sm:") — dưới 768px
+          // (mọi điện thoại) PHẢI >=16px, nếu không Safari iOS tự động zoom
+          // cả trang khi focus vào ô này, vỡ layout mà chỉ pinch zoom ra mới
+          // hết. Trước đây dùng "text-sm sm:text-base" (14px dưới 640px) nên
+          // vẫn dính zoom trên điện thoại; xem thêm giải thích ở effect đo
+          // mirror bên dưới.
+          className={`min-h-0 max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-1.5 text-base md:text-sm text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100 placeholder:truncate placeholder:overflow-hidden placeholder:whitespace-nowrap ${
             isComposerMultiline ? "order-first basis-full" : "flex-1 min-w-0"
           }`}
           rows={1}

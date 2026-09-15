@@ -48,7 +48,7 @@ end
 %% External Services
 %% =========================
 subgraph External_APIs["5. External Services"]
-    LLM(("OpenAI API<br/>GPT-4o-mini")):::external
+    LLM(("Gemini API<br/>(AI Studio / Vertex AI)")):::external
 end
 
 %% =========================

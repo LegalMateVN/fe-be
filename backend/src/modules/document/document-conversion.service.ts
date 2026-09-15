@@ -9,16 +9,18 @@ import { promisify } from 'util';
 const execFileAsync = promisify(execFile);
 const CONVERT_TIMEOUT_MS = 60_000;
 
-// Convert DOCX/TXT sang PDF, hoặc HTML sang DOCX, bằng LibreOffice chạy ẩn
-// (--headless) — cùng engine render mà LibreOffice Writer/Word dùng để hiển
-// thị, giữ đúng định dạng gốc (đậm, bảng, canh lề) tốt hơn nhiều so với tự
-// dựng lại bằng thư viện JS (docx-preview từng dùng trước đây, chỉ là xấp
-// xỉ). Chiều DOCX/TXT->PDF chạy 1 lần lúc tài liệu được tải lên (xem
-// DocumentService.uploadDocument) để từ đó panel xem nguồn trong chat chỉ
-// cần đúng 1 trình xem PDF cho MỌI định dạng, thay vì 2-3 bộ hiển thị khác
-// nhau (PDF canvas, docx-preview HTML, text thô) — nguyên nhân khiến các
-// file trông rời rạc/không đồng bộ. Chiều HTML->DOCX (convertHtmlToDocx)
-// dùng để xuất câu trả lời AI ra file Word (xem ChatMessageExportService).
+// Converts DOCX/TXT to PDF, or HTML to DOCX, using LibreOffice run headless
+// (--headless) — the same rendering engine LibreOffice Writer/Word use to
+// display, preserving the original formatting (bold, tables, margins)
+// much better than re-rendering it with a JS library (docx-preview, used
+// previously, was only an approximation). The DOCX/TXT->PDF direction runs
+// once when a document is uploaded (see DocumentService.uploadDocument) so
+// the source-viewing panel in chat only needs a single PDF viewer for
+// EVERY format, instead of 2-3 different renderers (PDF canvas,
+// docx-preview HTML, raw text) — which used to make files look
+// inconsistent/out of sync. The HTML->DOCX direction
+// (convertHtmlToDocx) is used to export an AI answer to a Word file (see
+// ChatMessageExportService).
 @Injectable()
 export class DocumentConversionService {
   private readonly logger = new Logger(DocumentConversionService.name);
@@ -32,10 +34,11 @@ export class DocumentConversionService {
       return;
     }
 
-    // Ngay sau khi cài LibreOffice, biến PATH hệ thống có thể chưa được nạp
-    // lại vào tiến trình backend đang chạy (Windows/macOS cần mở terminal
-    // mới) — thử thêm đường dẫn cài đặt mặc định của từng OS làm phương án
-    // dự phòng, thay vì chỉ trông chờ "soffice" đã có sẵn trong PATH.
+    // Right after installing LibreOffice, the system PATH variable may not
+    // have been reloaded into the already-running backend process yet
+    // (Windows/macOS need a new terminal window) — try each OS's default
+    // install path as a fallback, instead of only relying on "soffice"
+    // already being on PATH.
     if (process.platform === 'win32') {
       this.binaryCandidates = [
         'soffice.exe',
@@ -56,11 +59,11 @@ export class DocumentConversionService {
     return this.runConversion(buffer, extension || '.docx', 'pdf');
   }
 
-  // Sinh file .docx từ HTML (xem ChatMessageExportService — câu trả lời AI
-  // vốn là markdown, được render ra HTML trước khi tới đây) — cùng engine
-  // LibreOffice headless với chiều convertToPdf ở trên, chỉ khác định dạng
-  // đích, nên dùng chung runConversion() thay vì lặp lại toàn bộ logic tìm
-  // binary/temp dir/timeout.
+  // Produces a .docx file from HTML (see ChatMessageExportService — an AI
+  // answer is originally markdown, rendered to HTML before reaching here)
+  // — the same headless LibreOffice engine as the convertToPdf direction
+  // above, just a different target format, so it shares runConversion()
+  // instead of duplicating all the binary-lookup/temp-dir/timeout logic.
   async convertHtmlToDocx(html: string): Promise<Buffer> {
     return this.runConversion(Buffer.from(html, 'utf-8'), '.html', 'docx');
   }
@@ -74,13 +77,15 @@ export class DocumentConversionService {
       path.join(os.tmpdir(), 'legalai-convert-'),
     );
     const inputPath = path.join(workDir, `input${inputExtension}`);
-    // "pdf" không cần chỉ định filter (chỉ 1 export filter PDF khả dĩ, không
-    // mơ hồ). "docx" từ input HTML thì NGƯỢC LẠI: LibreOffice có nhiều filter
-    // .docx nhưng không tự chọn được filter nào cho input HTML, nên "docx"
-    // trơn thất bại với "no export filter found" — và tệ hơn, vẫn thoát mã 0
-    // (KHÔNG throw), khiến bước đọc file kết quả bên dưới báo ENOENT khó hiểu
-    // thay vì lỗi convert rõ ràng. Phải chỉ đích danh filter "MS Word 2007
-    // XML" (tên nội bộ LibreOffice cho .docx) để nó chọn đúng.
+    // "pdf" doesn't need a filter specified (only one possible PDF export
+    // filter, no ambiguity). "docx" from HTML input is the OPPOSITE:
+    // LibreOffice has multiple .docx filters but can't auto-pick one for
+    // HTML input, so plain "docx" fails with "no export filter found" —
+    // and worse, it still exits code 0 (does NOT throw), leaving the
+    // result-file-reading step below to report a confusing ENOENT instead
+    // of a clear conversion error. The filter must be named explicitly as
+    // "MS Word 2007 XML" (LibreOffice's internal name for .docx) so it
+    // picks the right one.
     const convertToArg =
       targetFormat === 'docx' ? 'docx:MS Word 2007 XML' : targetFormat;
 
@@ -118,9 +123,10 @@ export class DocumentConversionService {
         workDir,
         `${path.basename(inputPath, path.extname(inputPath))}.${targetFormat}`,
       );
-      // LibreOffice có thể thoát mã 0 dù convert thất bại (vd thiếu filter,
-      // xem comment ở convertToArg) — kiểm tra file kết quả thật sự tồn tại
-      // thay vì để fs.readFile ném ENOENT mù mờ, khó chẩn đoán hơn nhiều.
+      // LibreOffice can exit code 0 even when conversion fails (e.g. a
+      // missing filter, see the comment on convertToArg) — check that the
+      // result file actually exists instead of letting fs.readFile throw
+      // a vague ENOENT, which is much harder to diagnose.
       try {
         await fs.access(outputPath);
       } catch {

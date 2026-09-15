@@ -4,14 +4,14 @@ import { Repository } from 'typeorm';
 import { GeminiProviderSetting } from './entities/gemini-provider-setting.entity';
 import { GeminiProvider } from './enums/gemini-provider.enum';
 
-// id cố định = luôn đúng 1 dòng cấu hình toàn hệ thống, không phải danh sách
-// nhiều preset như ThinkingLevel.
+// A fixed id = always exactly one system-wide configuration row, not a
+// list of multiple presets like ThinkingLevel.
 const SETTING_ID = 1;
 const DEFAULT_MODEL = 'gemini-3.8-flash';
 
-// provider + model THẬT SỰ áp dụng cho request kế tiếp — model được chọn
-// theo ĐÚNG provider đang active (aiStudioModel hoặc vertexAiModel), không
-// phải cả 2.
+// The provider + model ACTUALLY applied to the next request — the model
+// is picked according to whichever provider is currently active
+// (aiStudioModel or vertexAiModel), not both.
 export interface ResolvedGeminiConfig {
   provider: GeminiProvider;
   model: string;
@@ -30,10 +30,11 @@ export class GeminiProviderService {
     private readonly repository: Repository<GeminiProviderSetting>,
   ) {}
 
-  // Đọc TOÀN BỘ setting (provider hiện chọn + model riêng của CẢ 2 provider)
-  // — dùng cho trang admin hiển thị/sửa đồng thời cả 2 thẻ. Không tự ý ghi
-  // vào DB nếu chưa có dòng nào (tránh side-effect trong 1 lệnh GET) — trả
-  // về giá trị mặc định an toàn, dòng thật sẽ được tạo ở lần update() đầu.
+  // Reads the WHOLE setting (currently chosen provider + each of the 2
+  // providers' own model) — used by the admin page to show/edit both
+  // cards at once. Doesn't write to the DB on its own if no row exists
+  // yet (avoids a side effect on a GET call) — returns a safe default
+  // value, the real row gets created on the first update() call.
   async getSetting(): Promise<GeminiProviderSetting> {
     const setting = await this.repository.findOneBy({ id: SETTING_ID });
     if (setting) return setting;
@@ -45,11 +46,12 @@ export class GeminiProviderService {
     });
   }
 
-  // Nguồn sự thật duy nhất cho "provider + model nào áp dụng cho request
-  // này" — dùng bởi ChatMessagesService trước khi gọi AI service. Đọc sống
-  // từ DB mỗi lần gọi (không cache), để admin đổi provider HOẶC model ở
-  // trang quản trị có hiệu lực ngay cho câu hỏi kế tiếp, không cần
-  // redeploy/restart AI service.
+  // The single source of truth for "which provider + model applies to
+  // this request" — used by ChatMessagesService before calling the AI
+  // service. Reads live from the DB on every call (no caching), so an
+  // admin changing the provider OR model on the management page takes
+  // effect immediately for the next question, with no need to
+  // redeploy/restart the AI service.
   async getCurrentConfig(): Promise<ResolvedGeminiConfig> {
     const setting = await this.getSetting();
     const model =

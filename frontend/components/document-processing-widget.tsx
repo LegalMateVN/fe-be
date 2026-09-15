@@ -12,9 +12,10 @@ import {
   type ProcessingDocument,
 } from "@/store/document-processing-store";
 
-// Mount 1 lần ở layout admin (không phải trong page Documents) — nhờ đó
-// việc theo dõi tiến trình ingest sống độc lập với trang đang xem, chuyển
-// qua Users hay bấm vào document khác đều không làm mất widget này.
+// Mounted once in the admin layout (not inside the Documents page) — so
+// ingest-progress tracking lives independently of whatever page is being
+// viewed; switching to Users or clicking another document doesn't lose
+// this widget.
 export function DocumentProcessingWidget() {
   const items = useDocumentProcessingStore((state) => state.items);
   const dismiss = useDocumentProcessingStore((state) => state.dismiss);
@@ -44,19 +45,21 @@ function TaskCard({
   const { t } = useTranslation();
   const [isCancelling, setIsCancelling] = useState(false);
 
-  // Embedding xong (processedChunks == totalChunks) không có nghĩa là đã
-  // xong hẳn — vẫn còn bước lưu vào Postgres/Elasticsearch phía sau, có thể
-  // mất thêm vài giây với tài liệu lớn. Tách riêng trạng thái này ra để
-  // không hiện "100%" đứng yên trông như bị treo.
+  // Embedding finishing (processedChunks == totalChunks) doesn't mean
+  // it's fully done yet — there's still a save-to-Postgres/Elasticsearch
+  // step afterward, which can take a few more seconds for a large
+  // document. This state is split out separately so a stuck-looking
+  // "100%" isn't shown standing still.
   const isFinalizing =
     task.phase === "processing" &&
     task.totalChunks !== null &&
     task.processedChunks >= task.totalChunks;
 
-  // totalChunks chỉ xuất hiện sau khi parse xong (xem
-  // _store_parsed_document trong ingestion_service.py) — còn null nghĩa là
-  // vẫn đang ở pha parse/OCR. PDF scan nhiều trang có thể mất vài phút ở
-  // đây mà trước đây không có gì hiện cho biết đang chạy tới đâu.
+  // totalChunks only appears once parsing is done (see
+  // _store_parsed_document in ingestion_service.py) — still null means
+  // it's still in the parse/OCR phase. A multi-page scanned PDF can take
+  // a few minutes here, and previously there was nothing shown to
+  // indicate how far along it was.
   const isOcrPhase =
     task.phase === "processing" &&
     task.totalChunks === null &&
@@ -71,11 +74,13 @@ function TaskCard({
     ? Math.min(100, Math.round((task.processedPages / task.totalPages) * 100))
     : null;
 
-  // Hủy chỉ là "xin hủy" — AI service đang chunking/embedding phía nó mới
-  // là nơi thật sự dừng, nên bấm xong task card vẫn hiện "Đang xử lý" tới
-  // khi vòng poll kế tiếp thấy ingestionStatus đã chuyển "cancelled". Lỗi ở
-  // đây (vd job vừa xong trước khi kịp hủy) không cần báo ồn ào — poll tiếp
-  // theo sẽ tự phản ánh đúng trạng thái cuối cùng.
+  // Cancelling is only a "request to cancel" — the AI service, actively
+  // chunking/embedding, is where it actually stops, so right after
+  // clicking, the task card still shows "Processing" until the next poll
+  // sees ingestionStatus has become "cancelled". An error here (e.g. the
+  // job just finished right before the cancel got through) doesn't need
+  // a loud warning — the next poll will reflect the real final state on
+  // its own.
   const handleCancel = async () => {
     setIsCancelling(true);
     try {
@@ -121,11 +126,14 @@ function TaskCard({
         </div>
 
         {task.phase === "processing" ? (
-          // Ẩn nút "Đóng" trong lúc đang xử lý: dismiss() chỉ dừng theo dõi ở
-          // client (poll loop tự thoát khi item bị xoá khỏi store) chứ không
-          // huỷ job phía server, nên nếu để cả 2 nút cạnh nhau người dùng dễ
-          // bấm nhầm "Đóng" tưởng là dừng — job vẫn chạy ngầm mà mất luôn
-          // theo dõi. Chỉ còn duy nhất nút Dừng, tách biệt hẳn khỏi hình chữ X.
+          // Hides the "Close" button while processing: dismiss() only
+          // stops tracking on the client (the poll loop exits on its own
+          // once the item is removed from the store), it doesn't cancel
+          // the job on the server — so having both buttons side by side
+          // would make it easy to mistakenly click "Close" thinking it
+          // stops the job, when the job keeps running in the background
+          // with tracking lost entirely. Only the Stop button remains,
+          // clearly distinct from an X icon.
           <Button
             type="button"
             variant="ghost"

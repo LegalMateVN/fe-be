@@ -2,38 +2,45 @@
 
 import { useEffect } from "react";
 
-// Đặt tên tab trình duyệt cho 1 trang cụ thể (giống Gemini/ChatGPT: mỗi
-// trang/cuộc trò chuyện có tên tab riêng) — thay cho tên tĩnh cố định
-// "LegalMateVN" khai báo ở app/layout.tsx.
+// Sets the browser tab title for a specific page (like Gemini/ChatGPT:
+// each page/conversation gets its own tab name) — replacing the fixed
+// static "LegalMateVN" title declared in app/layout.tsx.
 //
-// ĐÃ THỬ 2 CÁCH "sạch" hơn và ĐỀU KHÔNG ăn, kiểm chứng bằng MutationObserver
-// + polling (document.title đọc lại NGAY sau khi gán vẫn đúng giá trị mới,
-// nhưng bị Next.js App Router âm thầm ghi đè lại thành metadata tĩnh của
-// layout gốc chỉ ~20ms sau, dù không có code nào trong app này tự làm việc
-// đó):
-//   1) document.title = "..." thẳng trong 1 useEffect — bị ghi đè lại.
-//   2) Render thẳng <title>...</title> khai báo (React 19 lẽ ra tự "hoist"
-//      lên <head> và khử trùng lặp, thẻ render sau/sâu hơn thắng) — CŨNG bị
-//      ghi đè lại y hệt, cho thấy cơ chế đồng bộ metadata nội bộ của Next
-//      không tham gia dedupe kiểu React 19, mà chủ động ép lại theo
-//      metadata đã resolve cho route hiện tại.
-// Cách DUY NHẤT ăn: tự "giữ" giá trị bằng MutationObserver — hễ thấy
-// <title> bị đổi khác giá trị mong muốn (bất kể ai/cơ chế nào đổi) thì gán
-// lại ngay lập tức. Không đẹp, nhưng không phụ thuộc việc hiểu đúng/đoán
-// đúng cơ chế nội bộ của Next đang làm gì.
+// 2 "cleaner" approaches were TRIED and BOTH FAILED, verified with a
+// MutationObserver + polling (document.title read back IMMEDIATELY after
+// assignment still shows the correct new value, but gets silently
+// overwritten back to the root layout's static metadata by the Next.js
+// App Router only ~20ms later, even though no code in this app does that
+// itself):
+//   1) document.title = "..." directly inside a useEffect — gets
+//      overwritten.
+//   2) Rendering a declarative <title>...</title> directly (React 19
+//      should "hoist" it to <head> and dedupe, the later/deeper-rendered
+//      tag winning) — ALSO got overwritten the exact same way, showing
+//      that Next's internal metadata-syncing mechanism doesn't
+//      participate in React 19-style deduping, it actively forces its own
+//      value back based on the metadata resolved for the current route.
+// The ONLY approach that works: actively "holding" the value with a
+// MutationObserver — the moment <title> is seen changed away from the
+// desired value (regardless of who/what changed it), reassign it
+// immediately. Not pretty, but it doesn't depend on correctly
+// understanding/guessing what Next's internals are doing.
 //
-// QUAN TRỌNG: observe thẳng document.head (KHÔNG phải chính thẻ <title>) —
-// đã thử gắn observer vào thẻ <title> cụ thể lúc effect chạy, ăn được ở lần
-// tải trang đầy đủ (hard navigation) nhưng KHÔNG ăn khi điều hướng client-
-// side (Link/router.push) sang route khác: Next.js App Router thay hẳn node
-// <title> cũ bằng 1 node MỚI cho route mới thay vì sửa text tại chỗ, khiến
-// observer (đang gắn vào node cũ, giờ đã bị gỡ khỏi DOM) im lặng không còn
-// nhận được sự kiện nào nữa. document.head là node ổn định, không bao giờ bị
-// thay thế, nên observer gắn vào đó (subtree: true) vẫn bắt được mọi thay
-// đổi bên trong, kể cả khi <title> bị thay nguyên node.
+// IMPORTANT: observes document.head directly (NOT the <title> tag
+// itself) — attaching the observer to the specific <title> tag at effect
+// time was tried, and it worked on a full page load (hard navigation) but
+// did NOT work on a client-side navigation (Link/router.push) to another
+// route: the Next.js App Router replaces the old <title> node entirely
+// with a NEW node for the new route instead of editing the text in place,
+// leaving the observer (attached to the old node, now removed from the
+// DOM) silently receiving no more events. document.head is a stable node
+// that's never replaced, so an observer attached there (subtree: true)
+// still catches every change inside it, even when <title> is swapped out
+// as a whole node.
 //
-// `title` rỗng/undefined thì giữ nguyên tên tab hiện tại — dùng cho các
-// trang cần đợi dữ liệu (vd tên tài liệu) tải xong mới có tên thật.
+// An empty/undefined `title` keeps the current tab name as-is — used for
+// pages that need to wait for data (e.g. a document's name) to load
+// before they have a real title.
 export function useDocumentTitle(title: string | undefined | null): void {
   useEffect(() => {
     if (!title) return;

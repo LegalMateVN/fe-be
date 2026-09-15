@@ -1,13 +1,14 @@
 import * as bcrypt from 'bcrypt';
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Tài khoản admin mặc định (email "admin" / mật khẩu "admin") để môi trường
-// mới (xoá db tạo lại, deploy lần đầu...) luôn có sẵn 1 lối vào admin portal
-// mà không cần thao tác tay trên DB. CHỈ tạo khi chưa có user nào dùng đúng
-// email "admin" — không đụng tới admin thật đã tự đăng ký (vd tài khoản
-// admin hiện tại của dev dùng email cá nhân, không phải "admin"). Đổi ngay
-// mật khẩu này sau lần đăng nhập đầu tiên ở môi trường production — đây chỉ
-// là lối vào khởi tạo, không phải tài khoản dùng lâu dài.
+// A default admin account (email "admin" / password "admin") so a new
+// environment (DB wiped and recreated, first deploy...) always has a
+// ready-made way into the admin portal without manual DB work. ONLY
+// created when no user already uses exactly the email "admin" — doesn't
+// touch a real admin who already registered (e.g. a dev's current admin
+// account using a personal email, not "admin"). Change this password
+// right after the first login in production — this is only meant as a
+// bootstrap entry point, not a long-term account.
 export class SeedDefaultAdminUser1700000000017 implements MigrationInterface {
   name = 'SeedDefaultAdminUser1700000000017';
 

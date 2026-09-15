@@ -16,8 +16,8 @@ export class AddCancellationToDocuments1700000000010 implements MigrationInterfa
     await queryRunner.query(
       `ALTER TABLE "documents" DROP COLUMN "cancelRequested"`,
     );
-    // Postgres không hỗ trợ xóa 1 value khỏi enum trực tiếp — bỏ qua ở down,
-    // giữ nguyên value 'cancelled' thừa trong type (không ảnh hưởng dữ liệu
-    // cũ, chỉ cần không dùng tới nữa).
+    // Postgres doesn't support directly removing a value from an enum —
+    // skipped in down, leaving the leftover 'cancelled' value in the type
+    // (doesn't affect existing data, it just needs to no longer be used).
   }
 }

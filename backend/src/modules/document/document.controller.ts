@@ -44,11 +44,12 @@ import {
   ApiUploadDocument,
 } from './swagger/document.swagger';
 
-// Quản lý tài liệu luật (tải lên/cập nhật/xóa/khôi phục/danh sách) là nghiệp
-// vụ của Admin — mặc định cả controller yêu cầu role Admin. Riêng các
-// endpoint đọc để xem tài liệu gốc (findOne, view-url, content) được mở lại
-// cho user thường ở method-level @Roles bên dưới, phục vụ việc bấm vào nguồn
-// trích dẫn trong khung chat để mở đúng tài liệu.
+// Managing legal documents (upload/update/delete/restore/list) is an
+// Admin concern — the whole controller requires the Admin role by
+// default. The read-only endpoints for viewing the source document
+// (findOne, view-url, content) are reopened for regular users via the
+// method-level @Roles below, serving the "click a citation source in the
+// chat" flow that opens the right document.
 @Controller('documents')
 @ApiTags('Document')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -96,8 +97,9 @@ export class DocumentController {
     );
   }
 
-  // Đặt TRƯỚC ':id' về mặt khai báo cho rõ ý, dù không bắt buộc — 'slug' là
-  // literal segment nên không đụng route ':id' (số) dù đứng trước hay sau.
+  // Declared BEFORE ':id' for clarity, though not strictly required —
+  // 'slug' is a literal segment, so it never collides with the ':id'
+  // (numeric) route regardless of declaration order.
   @Get('slug/:slug')
   @Roles(Role.USER, Role.ADMIN)
   @ApiGetDocument()
@@ -146,18 +148,19 @@ export class DocumentController {
   async getViewUrl(
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<{ url: string; expiresInSeconds: number }>> {
-    // 60 phút (không phải 5 phút như trước) — URL này còn được
-    // app/admin/documents/[id]/view/page.tsx bọc qua Google Docs Viewer
-    // (`docs.google.com/viewer?url=...`) cho DOCX: TRÌNH DUYỆT của người
-    // dùng không phải bên fetch URL này, mà là SERVER của Google, ở 1 thời
-    // điểm không kiểm soát được sau khi token được ký (độ trễ mạng, hàng đợi
-    // crawl của Google, hoặc Google re-validate lại khi người dùng ở lại
-    // trang lâu) — 5 phút từng đủ ngắn để hết hạn trước khi Google kịp fetch,
-    // khiến /raw-file trả 403 và Google fallback sang mời tải file thay vì
-    // hiển thị (đúng hiện tượng "Save As" thay vì xem được). Flow mở trực
-    // tiếp bằng window.open() (PDF/TXT, xem admin/documents/page.tsx) không
-    // bị ảnh hưởng bởi việc tăng hạn này — trình duyệt fetch ngay lập tức bất
-    // kể TTL dài hay ngắn.
+    // 60 minutes (not 5 minutes like before) — this URL also gets wrapped
+    // by app/admin/documents/[id]/view/page.tsx through the Google Docs
+    // Viewer (`docs.google.com/viewer?url=...`) for DOCX: the user's
+    // BROWSER isn't what fetches this URL, Google's SERVER is, at some
+    // uncontrolled point after the token is signed (network delay,
+    // Google's crawl queue, or Google re-validating while the user stays
+    // on the page a while) — 5 minutes used to be short enough to expire
+    // before Google got around to fetching, making /raw-file return 403
+    // and Google fall back to offering a download instead of displaying it
+    // (the exact "Save As" symptom instead of viewing). The flow that
+    // opens directly via window.open() (PDF/TXT, see
+    // admin/documents/page.tsx) is unaffected by raising this expiry — the
+    // browser fetches it immediately regardless of a long or short TTL.
     const expiresInSeconds = 60 * 60;
 
     const url = await this.documentService.getViewUrl(id, expiresInSeconds);

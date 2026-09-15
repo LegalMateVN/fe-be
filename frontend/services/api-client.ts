@@ -16,15 +16,17 @@ apiClient.interceptors.request.use(
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
     }
-    // Backend dịch mọi message (lỗi lẫn thành công) theo header này — xem
-    // LocaleMiddleware bên backend. Không có header thì backend fallback "vi".
+    // The backend translates every message (both errors and successes)
+    // based on this header — see LocaleMiddleware on the backend. Without
+    // this header, the backend falls back to "vi".
     config.headers["Accept-Language"] = useLocaleStore.getState().locale;
     return config;
   },
   (error) => Promise.reject(error),
 );
 
-// 401 = token hết hạn/không hợp lệ — dọn phiên đăng nhập và đưa về trang login.
+// 401 = the token expired/is invalid — clears the login session and
+// redirects to the login page.
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
@@ -42,8 +44,9 @@ apiClient.interceptors.response.use(
   },
 );
 
-// Envelope chuẩn mà mọi endpoint NestJS trả về, xem src/global/globalClass.ts bên backend.
-// `meta` chỉ có mặt ở các endpoint danh sách có phân trang.
+// The standard envelope every NestJS endpoint returns, see
+// src/global/globalClass.ts on the backend. `meta` is only present on
+// paginated list endpoints.
 export interface ApiEnvelope<T> {
   data: T;
   statusCode: number;

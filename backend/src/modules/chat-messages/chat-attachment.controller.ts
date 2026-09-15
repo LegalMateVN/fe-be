@@ -18,14 +18,16 @@ import { HttpMessage } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { ChatAttachmentService } from './chat-attachment.service';
 
-// 10 lần/phút/user — đủ thoải mái cho dùng thật (vài file/tin nhắn), chặn
-// được spam tự động. Track theo user (JwtAuthGuard chạy TRƯỚC ThrottlerGuard
-// trong danh sách @UseGuards, nên req.user đã có sẵn khi getTracker chạy —
-// xem app.module.ts::ThrottlerModule.forRoot).
+// 10 times/minute/user — comfortable enough for real usage (a few
+// files/messages), while blocking automated spam. Tracked per user
+// (JwtAuthGuard runs BEFORE ThrottlerGuard in the @UseGuards list, so
+// req.user is already set by the time getTracker runs — see
+// app.module.ts::ThrottlerModule.forRoot).
 const UPLOAD_RATE_LIMIT = { default: { limit: 10, ttl: 60_000 } };
 
-// Không cần session tồn tại — chọn file lúc màn "cuộc trò chuyện mới" (chưa
-// tạo session) vẫn upload+resolve được, xem chat-attachment.service.ts.
+// Doesn't require a session to exist — picking a file on the "new
+// conversation" screen (no session created yet) can still upload+resolve,
+// see chat-attachment.service.ts.
 @ApiTags('Chat Attachments')
 @UseGuards(JwtAuthGuard, ThrottlerGuard)
 @ApiBearerAuth()
@@ -44,13 +46,15 @@ export class ChatAttachmentController {
     @CurrentUser() user: any,
     @UploadedFile() file: Express.Multer.File,
   ) {
-    // KHÔNG tự bắt lỗi rồi bọc lại ResponseData ở đây — làm vậy sẽ trả về
-    // đúng HTTP status THÀNH CÔNG (201, mặc định của POST) kèm statusCode
-    // lỗi CHỈ nằm trong JSON body, mà FE (axios) không đọc field đó nên
-    // KHÔNG BAO GIỜ phát hiện được lỗi validate mime/size (đã test thật:
-    // upload file .json bị chặn vẫn nhận HTTP 201). Để BadRequestException
-    // từ service tự lan lên AllExceptionsFilter (đăng ký global ở main.ts)
-    // — filter đó tự set đúng HTTP status thật + bọc đúng ResponseData.
+    // Do NOT catch the error and wrap it in a ResponseData here — doing so
+    // would return the SUCCESSFUL HTTP status (201, POST's default) with
+    // the error statusCode ONLY inside the JSON body, and the FE (axios)
+    // doesn't read that field, so it would NEVER detect a mime/size
+    // validation error (really tested: uploading a blocked .json file
+    // still got HTTP 201). Let the BadRequestException from the service
+    // propagate up to AllExceptionsFilter (registered globally in
+    // main.ts) instead — that filter sets the real HTTP status itself +
+    // wraps it in the correct ResponseData.
     const data = await this.chatAttachmentService.uploadAttachment(
       user.id,
       file,
@@ -58,10 +62,10 @@ export class ChatAttachmentController {
     return new ResponseData(data, HttpStatus.CREATED, HttpMessage.CREATED);
   }
 
-  // objectKey chứa "/" (xem uploadAttachment) nên nhận qua query, không phải
-  // path param. Dùng để FE hiện lại ảnh trong bong bóng chat SAU KHI reload
-  // (blob URL cục bộ lúc gửi không sống sót qua reload) — xem
-  // ChatAttachmentService.getViewUrl.
+  // objectKey contains "/" (see uploadAttachment) so it's received via a
+  // query param, not a path param. Used by the FE to re-display an image
+  // in a chat bubble AFTER a reload (the local blob URL used at send time
+  // doesn't survive a reload) — see ChatAttachmentService.getViewUrl.
   @Get('view-url')
   @ApiOperation({
     summary:

@@ -1,20 +1,22 @@
-// Tìm & cuộn tới đúng đoạn văn bản khớp với 1 citation trong nội dung tài
-// liệu đã render ra DOM (DOCX qua docx-preview, TXT render thô). Vì citation
-// (xem types/chat.ts) không có số trang/offset — chỉ có nhãn "Điều X" /
-// "Khoản Y" / "Điểm Z" và đoạn trích `content` — nên khớp bằng cách tìm
-// chính các nhãn/đoạn trích đó ngay trong văn bản đã hiển thị, thay vì dựa
-// vào vị trí vật lý trong file gốc.
+// Finds & scrolls to the exact passage matching a citation within
+// document content already rendered to the DOM (DOCX via docx-preview,
+// TXT rendered raw). Since a citation (see types/chat.ts) has no page
+// number/offset — only labels "Điều X" / "Khoản Y" / "Điểm Z" and the
+// `content` excerpt — matching works by finding those exact
+// labels/excerpts right within the displayed text, instead of relying on
+// a physical position in the source file.
 
 export interface CitationHints {
   article?: string | null;
   clause?: string | null;
   point?: string | null;
   q?: string | null;
-  // Nội dung thật của điều (citation.content) — dùng làm "mỏ neo" để chọn
-  // đúng vị trí trong số nhiều chỗ khớp nhãn "Điều N" (xem findBestArticleMatch):
-  // nhãn "Điều 1" có thể xuất hiện lặp lại như 1 câu dẫn chiếu ("...quy định
-  // tại Điều 1 của Nghị quyết số...") nằm TRƯỚC tiêu đề điều thật trong văn
-  // bản, nên không thể cứ lấy chỗ khớp đầu tiên.
+  // The article's real content (citation.content) — used as an "anchor"
+  // to pick the correct position among multiple "Điều N" label matches
+  // (see findBestArticleMatch): the "Điều 1" label can appear repeated as
+  // a cross-reference sentence ("...as provided in Điều 1 of Resolution
+  // No...") sitting BEFORE the real article heading in the text, so the
+  // first match can't just be taken as-is.
   content?: string | null;
 }
 
@@ -32,17 +34,18 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-// Khoảng trắng/newline trong nhãn tìm kiếm không nhất thiết khớp y hệt với
-// khoảng trắng thật trong DOM đã render (docx-preview có thể chèn thêm
-// khoảng trắng/thẻ giữa các từ) — thay mọi khoảng trắng trong nhãn bằng
-// \s+ để linh hoạt hơn khi so khớp.
+// Whitespace/newlines in the search label don't necessarily match exactly
+// against the real whitespace in the rendered DOM (docx-preview can
+// insert extra whitespace/tags between words) — replaces every space in
+// the label with \s+ for more flexible matching.
 function toFlexiblePattern(value: string): string {
   return escapeRegExp(value.trim()).replace(/\s+/g, "\\s+");
 }
 
-// Duyệt toàn bộ text node trong `root`, ghép thành 1 chuỗi liền mạch kèm map
-// vị trí ký tự -> (text node, offset trong node) để có thể tách/bọc <mark>
-// đúng vị trí sau khi tìm thấy match trên chuỗi đã ghép.
+// Walks every text node in `root`, joining them into one continuous
+// string along with a character position -> (text node, offset within
+// node) map, so a <mark> can be split/wrapped at the right position once
+// a match is found on the joined string.
 export function flattenTextNodes(root: HTMLElement): FlattenedText {
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
@@ -81,21 +84,24 @@ function locate(
   return null;
 }
 
-// "Điều 1" không được coi là khớp bên trong "Điều 12"/"Điều 10" — chặn bằng
-// cách đòi hỏi ký tự theo ngay sau không phải là 1 chữ số nữa (khớp cách làm
-// bên AI service, xem ask_service.py _is_citation_referenced).
+// "Điều 1" must not be treated as a match inside "Điều 12"/"Điều 10" —
+// blocked by requiring the character right after the match to not be a
+// digit (matching the approach on the AI service side, see
+// ask_service.py _is_citation_referenced).
 function isBoundaryOk(text: string, matchEnd: number): boolean {
   const nextChar = text[matchEnd];
   return !nextChar || !/\d/.test(nextChar);
 }
 
-// citation.clause/point (xem types/chat.ts) luôn có dạng nhãn hiển thị
-// "Khoản N" / "Điểm x" (xem LegalChunker._split_article_into_child_chunks
-// và _split_clause_into_point_chunks bên AI service) — NHƯNG văn bản luật
-// GỐC không viết chữ "Khoản"/"Điểm" trước số, chỉ có "N." / "N)" (khoản) hay
-// "x." / "x)" (điểm, chữ cái viết thường) — xem LegalStructureDetector.
-// _detect_clause/_detect_point. Tìm nguyên văn "Khoản 1" trong nội dung
-// hiển thị sẽ không bao giờ ra, phải bóc lại đúng số/chữ cái thô trước.
+// citation.clause/point (see types/chat.ts) is always a display label
+// shaped "Khoản N" / "Điểm x" (see
+// LegalChunker._split_article_into_child_chunks and
+// _split_clause_into_point_chunks on the AI service side) — BUT the
+// ORIGINAL legal text never writes the word "Khoản"/"Điểm" before the
+// number, only "N." / "N)" (a clause) or "x." / "x)" (a point, lowercase
+// letter) — see LegalStructureDetector._detect_clause/_detect_point.
+// Searching for the literal string "Khoản 1" in the displayed content
+// would never find it, the raw number/letter must be extracted first.
 function rawClauseNumber(clauseLabel?: string | null): string | null {
   if (!clauseLabel) return null;
   return clauseLabel.replace(/^Khoản\s+/i, "").trim() || null;
@@ -106,23 +112,26 @@ function rawPointLetter(pointLabel?: string | null): string | null {
   return pointLabel.replace(/^Điểm\s+/i, "").trim() || null;
 }
 
-// Số chú thích chân trang (vd điểm/khoản từng được sửa đổi bởi luật khác)
-// thường được PDF/trình duyệt chèn NGAY GIỮA dấu đóng nhãn ("d)", "1.") và
-// nội dung thật, đè luôn mất khoảng trắng đáng lẽ phải có ở đó (vd text-layer
-// thực tế là "d)\n3\nNghiêm trị..." thay vì "d) Nghiêm trị..." — xem PDF gốc,
-// "3" ở đây là số chú thích, không phải khoảng trắng). Cho phép xen 1 chuỗi
-// khoảng trắng/chữ số bất kỳ trước khi đòi hỏi khoảng trắng thật sự — vẫn
-// chặn được số tiền dạng "1.000.000" vì "." không nằm trong lớp ký tự này,
-// nên gặp ngay dấu chấm thứ 2 sẽ dừng lại và không tìm được khoảng trắng bắt
-// buộc phía sau.
+// A footnote number (e.g. a point/clause once amended by another law) is
+// often inserted by the PDF/browser RIGHT IN BETWEEN a label's closing
+// character ("d)", "1.") and the real content, swallowing the whitespace
+// that should be there (e.g. the text layer is actually
+// "d)\n3\nNghiêm trị..." instead of "d) Nghiêm trị..." — looking at the
+// source PDF, "3" here is the footnote number, not whitespace). Allows
+// any run of whitespace/digits to be interspersed before requiring real
+// whitespace — still blocks a currency amount like "1.000.000" since "."
+// isn't in this character class, so hitting the 2nd period stops the
+// match and it fails to find the required whitespace after it.
 const HEADING_TRAILING_NOISE = "[\\s\\d]*\\s";
 
-// Khớp đúng cách LegalStructureDetector._detect_clause nhận diện 1 dòng là
-// "đầu khoản": số (có thể bọc ngoặc) rồi "." hoặc ")" rồi khoảng trắng.
-// Không đòi hỏi bắt đầu dòng (nội dung render ra DOM, nhất là từ DOCX, mất
-// hết ranh giới dòng đáng tin cậy khi ghép text node) — chỉ chặn bị số phía
-// trước (khỏi khớp nhầm "1." bên trong "10.") và số tiền dạng "1.000.000"
-// (không có khoảng trắng ngay sau dấu chấm).
+// Matches exactly how LegalStructureDetector._detect_clause recognizes a
+// line as the "start of a clause": a number (optionally parenthesized)
+// then "." or ")" then whitespace. Doesn't require being at the start of
+// a line (content rendered to the DOM, especially from DOCX, loses all
+// reliable line boundaries once text nodes are joined) — only blocks a
+// preceding digit (so it doesn't wrongly match "1." inside "10.") and a
+// currency amount like "1.000.000" (no whitespace right after the
+// period).
 function findClauseHeading(
   text: string,
   clauseNumber: string,
@@ -139,8 +148,8 @@ function findClauseHeading(
   return { start: match.index, end: match.index + match[0].length - 1 };
 }
 
-// Tương tự, khớp LegalStructureDetector._detect_point: 1 chữ cái rồi "."
-// hoặc ")" rồi khoảng trắng (không bọc ngoặc quanh chữ cái).
+// Similarly, matches LegalStructureDetector._detect_point: one letter
+// then "." or ")" then whitespace (no parentheses around the letter).
 function findPointHeading(
   text: string,
   pointLetter: string,
@@ -157,19 +166,22 @@ function findPointHeading(
   return { start: match.index, end: match.index + match[0].length - 1 };
 }
 
-// Vị trí bắt đầu của khoản KẾ TIẾP bất kỳ (không quan tâm số mấy) sau `from`
-// — dùng làm biên trên khi dò điểm bên trong 1 khoản cụ thể, tránh dò lố
-// sang nội dung của khoản sau nếu khoản hiện tại không có đủ điểm cần tìm.
-// Giới hạn \d{1,2} (không phải \d+) CÓ CHỦ ĐÍCH: khoản trong luật thực tế
-// không bao giờ đánh số quá 2 chữ số, còn PDF xuất từ LibreOffice có thể lặp
-// lại nguyên văn 1 chú thích chân trang (footnote) ở đầu trang kế tiếp khi
-// chú thích đó nằm sát mép trang (bug phân trang của LibreOffice, gặp ở bản
-// 7.4.7.2) — nội dung chú thích thường chứa năm dạng "...năm 2018." ngay
-// trước điểm cần tìm, vốn khớp \d+[.)] và cắt cụt vùng tìm kiếm bên dưới
-// TRƯỚC khi chạm tới điểm thật (khiến "Điểm đ"/"Điểm e" v.v. không tìm được,
-// rơi về đúng vị trí Khoản thay vì Điểm). \d{1,2} không khớp số 4 chữ số như
-// "2018" (xem isBoundaryOk/(?<!\d) chặn bắt đầu giữa số) nên tránh được lớp
-// lỗi này mà vẫn nhận đúng "2." / "12." của khoản thật.
+// The start position of ANY next clause (regardless of its number) after
+// `from` — used as the upper bound when searching for a point inside a
+// specific clause, avoiding searching too far into the next clause's
+// content if the current one doesn't have enough points to find. The
+// \d{1,2} limit (not \d+) is DELIBERATE: a clause in real legal text
+// never numbers past 2 digits, whereas a PDF exported from LibreOffice
+// can repeat a footnote verbatim at the top of the next page when that
+// footnote sits right at the page edge (a LibreOffice pagination bug,
+// seen in version 7.4.7.2) — the footnote content often contains a year
+// like "...năm 2018." right before the point being searched for, which
+// would match \d+[.)] and cut the search range short BEFORE reaching the
+// real point (making "Điểm đ"/"Điểm e" etc. unfindable, falling back to
+// the Khoản position instead of the Điểm). \d{1,2} doesn't match a
+// 4-digit number like "2018" (see isBoundaryOk/(?<!\d) blocking a start
+// mid-number), avoiding this whole class of bug while still recognizing a
+// real clause's "2." / "12." correctly.
 function findNextClauseBoundary(text: string, from: number): number {
   const pattern = new RegExp(`(?<!\\d)\\d{1,2}[.)]${HEADING_TRAILING_NOISE}`, "g");
   pattern.lastIndex = Math.max(from, 0);
@@ -177,29 +189,33 @@ function findNextClauseBoundary(text: string, from: number): number {
   return match ? match.index : text.length;
 }
 
-// Không tự dò "điều kế tiếp" để giới hạn phạm vi tìm khoản — dễ nhầm khi
-// điều luật có câu dẫn chiếu điều khác ngay trong nội dung (ví dụ "...theo
-// Điều 12 của Luật này..."), vốn cũng khớp pattern "Điều \d+" như 1 điều
-// thật. Dùng thẳng 1 khoảng ký tự đủ rộng — điều luật thực tế hiếm khi dài
-// hơn ngưỡng này.
+// Doesn't auto-detect the "next article" to bound the clause search —
+// easy to get wrong when an article contains a cross-reference sentence
+// to another article right in its content (e.g. "...per Điều 12 of this
+// Law..."), which also matches the "Điều \d+" pattern like a real
+// article heading. Uses a plain, wide-enough character window instead —
+// a real article rarely runs longer than this threshold.
 const CLAUSE_SEARCH_WINDOW_CHARS = 8000;
 const POINT_SEARCH_WINDOW_CHARS = 3000;
 const ARTICLE_ANCHOR_MIN_LENGTH = 20;
 const ARTICLE_ANCHOR_MAX_LENGTH = 120;
-// Khoảng đệm cho phần còn lại của nhãn (". " hay ")" sau số điều) đứng giữa
-// chỗ khớp "Điều N" và điểm bắt đầu thân điều thật — không phải khoảng cách
-// để "tìm đại đâu đó phía sau". Cố tình hẹp: nếu để rộng (như từng thử với
-// vài nghìn ký tự), body/tiêu đề của điều THẬT nằm CÁCH XA phía sau 1 câu
-// dẫn chiếu tình cờ trùng nhãn vẫn lọt vào cửa sổ và bị nhận nhầm là khớp,
-// vô hiệu hoá hoàn toàn mục đích phân biệt của hàm này.
+// The buffer for whatever remains of the label (". " or ")" after the
+// article number) sitting between the "Điều N" match and where the real
+// article body starts — not a range to "search anywhere further down
+// in". Deliberately narrow: making it wide (as was once tried, with a few
+// thousand characters) would let the REAL article's body/heading, sitting
+// FAR after a cross-reference sentence that happens to share the label,
+// still fall inside the window and get wrongly accepted as a match,
+// completely defeating this function's purpose of telling them apart.
 const ARTICLE_HEADING_GAP_CHARS = 20;
 
 
 
-// Bóc phần thân (bỏ nhãn "Điều N" + tiêu đề nếu có) khỏi citation.content để
-// làm chuỗi neo nhận diện đúng chỗ khớp — thân điều là phần khó bị trùng lặp
-// ở nơi khác trong văn bản (khác với nhãn "Điều N" có thể lặp lại nhiều lần
-// dưới dạng dẫn chiếu).
+// Extracts the body (strips the "Điều N" label + heading if any) from
+// citation.content to use as an anchor string identifying the right
+// match — an article's body is the part unlikely to be duplicated
+// elsewhere in the text (unlike the "Điều N" label, which can repeat
+// multiple times as cross-references).
 function extractArticleBodyAnchor(content?: string | null): string | null {
   if (!content) return null;
   const withoutLabel = content
@@ -209,29 +225,35 @@ function extractArticleBodyAnchor(content?: string | null): string | null {
   return anchor.length >= ARTICLE_ANCHOR_MIN_LENGTH ? anchor : null;
 }
 
-// Bỏ HẾT khoảng trắng (không chỉ gộp nhiều khoảng trắng thành 1 như
-// toFlexiblePattern) trước khi so khớp anchor — bản PDF hiển thị là do
-// LibreOffice convert lại từ DOCX/TXT gốc, và việc trích xuất text-layer từ
-// PDF đó đôi khi chèn khoảng trắng lạ NGAY GIỮA 1 từ có dấu (vd "đất" ->
-// "đ ất") tuỳ font/engine. toFlexiblePattern chỉ linh hoạt ở CHỖ vốn đã có
-// khoảng trắng trong anchor (giữa các từ), không cứu được trường hợp này vì
-// đây là khoảng trắng chèn thêm ở vị trí anchor gốc KHÔNG có — khớp
-// regex theo ký tự literal ngay sau đó sẽ trượt, khiến hàm này luôn lùi về
-// matches[0] (sai) dù có anchor. So khớp dạng "bỏ hết khoảng trắng" tránh
-// được toàn bộ lớp lỗi này, đổi lại chấp nhận đánh đổi nhỏ: 1 anchor lẽ ra
-// phải cách nhau bằng khoảng trắng thật (2 từ khác nhau) và 1 anchor bị dính
-// liền do lỗi trích xuất sẽ bị coi là khớp như nhau — chấp nhận được vì
-// anchor đủ dài (20-120 ký tự) để việc này khó gây khớp nhầm sang đoạn khác.
+// Strips ALL whitespace (not just collapsing runs of it into one like
+// toFlexiblePattern) before matching the anchor — the displayed PDF is
+// converted by LibreOffice from the original DOCX/TXT, and extracting the
+// text layer from that PDF sometimes inserts a stray space RIGHT IN THE
+// MIDDLE of an accented word (e.g. "đất" -> "đ ất") depending on the
+// font/engine. toFlexiblePattern is only flexible WHERE the anchor
+// already had whitespace (between words), it can't rescue this case since
+// this is extra whitespace inserted at a position the original anchor
+// does NOT have — a literal-character regex match right after it would
+// fail, always making this function fall back to matches[0] (wrong) even
+// with a valid anchor. A "strip all whitespace" comparison avoids this
+// entire class of bug, at the cost of a small tradeoff: an anchor that
+// should legitimately be separated by real whitespace (2 different words)
+// and one glued together by an extraction bug would be treated as
+// equivalent — acceptable since the anchor is long enough (20-120
+// characters) that this is unlikely to cause a false match to another
+// passage.
 function stripWhitespace(value: string): string {
   return value.toLowerCase().replace(/\s+/g, "");
 }
 
-// Trong số các vị trí khớp nhãn "Điều N", chọn đúng chỗ là tiêu đề điều thật
-// (thân điều theo ngay sau khớp với citation.content) thay vì 1 câu dẫn
-// chiếu tình cờ chứa cùng nhãn (vd "...quy định tại Điều 1 của Nghị quyết
-// số..."). Không tìm được chuỗi neo hoặc không khớp chỗ nào thì lùi về hành
-// vi cũ (lấy chỗ khớp đầu tiên) để không làm hỏng các trường hợp đang chạy
-// đúng (vd trang xem qua URL query, chưa có content).
+// Among positions matching the "Điều N" label, picks the one that's the
+// real article heading (the body right after it matches
+// citation.content) instead of a cross-reference sentence that happens
+// to contain the same label (e.g. "...as provided in Điều 1 of Resolution
+// No..."). If no anchor string can be extracted or none of the positions
+// match, falls back to the old behavior (take the first match) so cases
+// that already work correctly aren't broken (e.g. a page viewed via a
+// URL query, with no content yet).
 function findBestArticleMatch(
   text: string,
   matches: { index: number; length: number }[],
@@ -278,9 +300,10 @@ export function findCitationMatch(
       const chosen = findBestArticleMatch(text, matches, hints.content ?? hints.q);
       let target = { start: chosen.index, end: chosen.index + chosen.length };
 
-      // Citation trỏ tới 1 khoản/điểm cụ thể bên trong điều này — thu hẹp vị
-      // trí cuộn/tô sáng xuống đúng khoản đó (và điểm, nếu có) thay vì luôn
-      // dừng ở đầu điều như trước.
+      // The citation points to a specific clause/point within this
+      // article — narrows the scroll/highlight position down to that
+      // exact clause (and point, if any) instead of always stopping at
+      // the article's start like before.
       const clauseNumber = rawClauseNumber(hints.clause);
       if (clauseNumber) {
         const clauseMatch = findClauseHeading(
@@ -329,9 +352,10 @@ export function findCitationMatch(
   return null;
 }
 
-// Tách text node tại đúng ranh giới match rồi bọc phần đó trong <mark> — chỉ
-// cần xử lý trong phạm vi 1 text node (nhãn "Điều X"/"Khoản Y" luôn nằm gọn
-// trong 1 đoạn văn bản liên tục), tránh phải dùng Range đa-node phức tạp.
+// Splits a text node exactly at the match boundary then wraps that part
+// in a <mark> — only needs handling within a single text node (the
+// "Điều X"/"Khoản Y" label always sits fully within one continuous run
+// of text), avoiding a more complex multi-node Range.
 export function highlightAndScroll(
   flattened: FlattenedText,
   range: { start: number; end: number },
@@ -359,19 +383,22 @@ export function highlightAndScroll(
   mark.style.backgroundColor = "rgba(250, 204, 21, 0.45)";
   mark.style.borderRadius = "2px";
   mark.style.padding = "0 1px";
-  // Trình duyệt tự áp color mặc định (thường là đen) lên <mark> — text bên
-  // trong đây vốn được PdfCitationViewer vẽ trong suốt (lớp text vô hình đè
-  // lên canvas, chỉ để tìm kiếm/highlight), nếu không ép lại transparent ở
-  // đây thì <mark> sẽ hiện chữ đen đè ngay lên đúng chữ đã vẽ sẵn trên canvas
-  // bên dưới, trông như bị lỗi 2 lớp chữ chồng nhau.
+  // The browser applies its own default color (usually black) to
+  // <mark> — the text inside here is drawn transparent by
+  // PdfCitationViewer (an invisible text layer overlaid on the canvas,
+  // only there for search/highlight), so without forcing transparent
+  // here, the <mark> would show black text right on top of the same text
+  // already drawn on the canvas below, looking like a double-text-layer
+  // glitch.
   mark.style.color = "transparent";
   parent.replaceChild(mark, target);
   mark.appendChild(target);
 
-  // options.scroll === false: chỉ tô sáng lại, KHÔNG tự cuộn — dùng khi vẽ
-  // lại nội dung do người dùng chủ động zoom (xem PdfCitationViewer), tránh
-  // giật ngược người dùng về đúng đoạn trích mỗi lần họ bấm +/-, dù trước đó
-  // họ đã cuộn đi chỗ khác để đọc.
+  // options.scroll === false: only re-highlights, does NOT scroll — used
+  // when content is re-rendered because the user actively zoomed (see
+  // PdfCitationViewer), avoiding yanking the user back to the cited
+  // passage every time they click +/-, even if they'd already scrolled
+  // elsewhere to read.
   if (options?.scroll !== false) {
     mark.scrollIntoView({ behavior: "smooth", block: "center" });
   }

@@ -23,7 +23,8 @@ export class ThinkingLevelService {
     private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
 
-  // Dùng cho bộ chọn ở composer — chỉ mức đang bật, đúng thứ tự admin đặt.
+  // Used by the composer's picker — only enabled levels, in the exact
+  // order the admin set.
   async findAllActive(): Promise<ThinkingLevel[]> {
     return this.repository.find({
       where: { isActive: true },
@@ -31,14 +32,16 @@ export class ThinkingLevelService {
     });
   }
 
-  // Dùng cho trang quản trị — thấy cả mức đã ẩn để có thể bật lại/sửa.
+  // Used by the admin page — shows hidden levels too so they can be
+  // re-enabled/edited.
   async findAllForAdmin(): Promise<ThinkingLevel[]> {
     return this.repository.find({ order: { sortOrder: 'ASC', id: 'ASC' } });
   }
 
-  // Không còn UI nào gọi endpoint này (trang admin bỏ khả năng tạo mới, số
-  // mức cố định) — giữ lại ở tầng API cho dev tự gọi trực tiếp khi cần thêm
-  // mức mới (script/Postman), xem comment ở CreateThinkingLevelDto.
+  // No UI calls this endpoint anymore (the admin page removed the ability
+  // to create new ones, a fixed set of levels) — kept at the API layer
+  // for a dev to call directly when a new level is needed (script/
+  // Postman), see the comment on CreateThinkingLevelDto.
   async create(dto: CreateThinkingLevelDto): Promise<ThinkingLevel> {
     const existing = await this.repository.findOneBy({ key: dto.key });
     if (existing) {
@@ -68,13 +71,14 @@ export class ThinkingLevelService {
       await this.clearCurrentDefault();
     }
 
-    // ValidationPipe (transform: true) dựng dto qua class-transformer, LUÔN
-    // tạo đủ mọi field khai báo trên UpdateThinkingLevelDto thành thuộc tính
-    // riêng dù field đó không có trong body PATCH — giá trị là `undefined`,
-    // không phải "không tồn tại" (đã kiểm chứng: Object.keys(dto) vẫn liệt
-    // kê field không gửi lên). Object.assign(level, dto) ngây thơ do đó sẽ
-    // GHI ĐÈ field không gửi thành undefined trên `level` — chỉ merge field
-    // THỰC SỰ có trong body.
+    // ValidationPipe (transform: true) builds the dto via
+    // class-transformer, which ALWAYS creates every field declared on
+    // UpdateThinkingLevelDto as its own property even when that field
+    // isn't in the PATCH body — its value is `undefined`, not "doesn't
+    // exist" (verified: Object.keys(dto) still lists a field that wasn't
+    // sent). A naive Object.assign(level, dto) would therefore OVERWRITE
+    // an unsent field with undefined on `level` — only merge fields that
+    // ACTUALLY exist in the body.
     const updates = Object.fromEntries(
       Object.entries(dto).filter(([, value]) => value !== undefined),
     );
@@ -83,8 +87,9 @@ export class ThinkingLevelService {
     return this.repository.save(level);
   }
 
-  // Soft-disable, không xoá cứng — message cũ vẫn còn tham chiếu
-  // thinkingLevelId, xoá cứng sẽ để lại reference gãy vô nghĩa hơn là ẩn đi.
+  // Soft-disable, not a hard delete — old messages still reference
+  // thinkingLevelId, and a hard delete would leave a broken reference,
+  // worse than just hiding it.
   async softDelete(id: number): Promise<ThinkingLevel> {
     const level = await this.repository.findOneBy({ id });
     if (!level) {
@@ -92,25 +97,28 @@ export class ThinkingLevelService {
     }
 
     level.isActive = false;
-    // Mức mặc định bị ẩn thì không còn ý nghĩa là "mặc định" nữa —
-    // resolveForRequest() tự rơi về mức active đầu tiên thay thế.
+    // A hidden default level no longer makes sense as "the default" —
+    // resolveForRequest() falls back to the first active level instead.
     level.isDefault = false;
     return this.repository.save(level);
   }
 
-  // Đếm theo message role="assistant" (chỉ tin nhắn AI mới gắn thinkingLevelId
-  // — xem comment trong chat-message.schema.ts), lấy mức có nhiều lượt dùng
-  // nhất để FE hiện badge "được nhiều người tin dùng" ở bộ chọn composer.
-  // Chỉ xét trong `activeIds` (mức admin còn cho chọn) — nếu không giới hạn,
-  // 1 mức đã bị ẩn nhưng từng dùng nhiều trong quá khứ có thể "thắng" và làm
-  // badge không hiện ở bất kỳ mức nào đang hiển thị, dù có mức đang active
-  // đáng được đề xuất hơn. null khi activeIds rỗng hoặc chưa có message nào.
+  // Counts by role="assistant" messages (only AI messages carry a
+  // thinkingLevelId — see the comment in chat-message.schema.ts), takes
+  // the level with the most uses so the FE can show a "most trusted"
+  // badge in the composer's picker. Only considers `activeIds` (levels
+  // the admin still allows choosing) — without this limit, a hidden level
+  // that was heavily used in the past could "win" and leave the badge
+  // showing on no currently-displayed level at all, even though an active
+  // level would deserve the recommendation more. null when activeIds is
+  // empty or there's no message yet.
   //
-  // Sort phụ theo _id (thinkingLevelId) khi hoà điểm — bắt buộc phải có, vì
-  // MongoDB KHÔNG đảm bảo thứ tự ổn định giữa các bản ghi bằng điểm ở
-  // $sort: { count: -1 } một mình: đã kiểm chứng thật, gọi lại nhiều lần với
-  // cùng dữ liệu (hoà điểm) ra kết quả khác nhau giữa các lần gọi. Không có
-  // khoá phụ này thì badge "nhảy" ngẫu nhiên giữa các mức mỗi lần fetch.
+  // A secondary sort by _id (thinkingLevelId) on ties is REQUIRED, since
+  // MongoDB does NOT guarantee stable ordering between records tied on
+  // $sort: { count: -1 } alone — really verified: calling this repeatedly
+  // with the same (tied) data produced different results across calls.
+  // Without this tiebreaker, the badge would "jump" randomly between
+  // levels on every fetch.
   async getMostUsedThinkingLevelId(
     activeIds: number[],
   ): Promise<number | null> {
@@ -132,11 +140,12 @@ export class ThinkingLevelService {
     await this.repository.update({ isDefault: true }, { isDefault: false });
   }
 
-  // Nguồn sự thật duy nhất cho "mức nào áp dụng cho request này" — dùng bởi
-  // ChatMessagesService trước khi gọi AI service. Luôn trả về 1 mức hợp lệ
-  // (fail-safe qua 2 lớp fallback), chỉ throw khi DB thực sự không còn mức
-  // active nào (không nên xảy ra sau migration seed, nhưng admin có thể vô
-  // hiệu hoá hết nếu không cẩn thận).
+  // The single source of truth for "which level applies to this request"
+  // — used by ChatMessagesService before calling the AI service. Always
+  // returns a valid level (fail-safe through 2 fallback layers), only
+  // throws when the DB genuinely has no active level left (shouldn't
+  // happen after the seed migration, but an admin could disable them all
+  // if not careful).
   async resolveForRequest(
     requestedId: number | null | undefined,
   ): Promise<ThinkingLevel> {

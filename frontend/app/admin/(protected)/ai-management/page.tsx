@@ -52,26 +52,31 @@ import type { GeminiProvider } from "@/services/gemini-provider.service";
 import type { ResponseStyle, ThinkingLevelOption } from "@/types/chat";
 import type { TranslationKey } from "@/lib/i18n/translations";
 
-// 5 nấc độ dài câu trả lời — ẩn hẳn khái niệm "token" khỏi admin (không rành
-// kỹ thuật), chỉ hiện nhãn + ước lượng số từ. `words` (targetWords) là thứ
-// THỰC SỰ điều khiển độ dài câu trả lời (gửi trực tiếp cho AI service, xem
-// GenerationService._build_length_guidance) — `tokens` (maxOutputTokens)
-// giờ chỉ là trần AN TOÀN đứng sau (thinking_config luôn AUTOMATIC). Đã
-// benchmark thật: sàn tối thiểu an toàn là 4096, và thinking tự động có thể
-// ăn gần hết trần ở các mốc dài (vd 1200 từ từng ghi nhận thinking dùng
-// 15728/16384 token — 96% trần cũ) nên trần các mốc trên không còn tăng đúng
-// luỹ thừa 2 nữa (mốc 900 từ dùng 24576, không phải 16384*2) — presetIndexForTokens
-// vì vậy không còn suy ngược bằng log2 được nữa, phải tìm mốc khớp gần nhất.
+// 5 answer-length presets — hides the "token" concept entirely from admins
+// (not technical), only shows the label + an estimated word count. `words`
+// (targetWords) is what ACTUALLY controls the answer's length (sent
+// directly to the AI service, see
+// GenerationService._build_length_guidance) — `tokens` (maxOutputTokens) is
+// now only a SAFETY ceiling behind it (thinking_config is always
+// AUTOMATIC). Real benchmarks confirmed: the minimum safe floor is 4096,
+// and automatic thinking can eat up nearly the whole ceiling at the longer
+// presets (e.g. the 1200-word preset was once observed using
+// 15728/16384 tokens of thinking — 96% of the old ceiling), so the
+// ceilings above no longer scale by an exact power of 2 (the 900-word
+// preset uses 24576, not 16384*2) — presetIndexForTokens can therefore no
+// longer be inverted via log2, it must find the closest matching preset
+// instead.
 //
-// `words` giảm ~1/3 mỗi mốc so với trước (150/300/600/900/1200 -> 100/200/
-// 400/600/800) — đo thật xác nhận targetWords ảnh hưởng trực tiếp tới thời
-// gian "generate" kể cả khi thinking_config vẫn AUTOMATIC: cùng dạng câu
-// hỏi, mức 150 từ mất ~13s, mức 300 từ mất ~21-26s (xem
-// latency-optimization-notes.md, repo ai). `tokens` GIỮ NGUYÊN không đổi
-// theo — targetWords thấp hơn với cùng trần rộng chỉ CÀNG an toàn hơn cho
-// rủi ro cắt cụt câu trả lời, không phải rủi ro ngược lại. Dữ liệu DB hiện
-// có (key=low/medium/high) được đồng bộ theo mốc mới qua migration
-// 1700000000025-ReduceThinkingLevelTargetWords (backend).
+// `words` is reduced by ~1/3 at each preset compared to before (150/300/
+// 600/900/1200 -> 100/200/400/600/800) — real measurements confirmed
+// targetWords directly affects "generate" time even while thinking_config
+// stays AUTOMATIC: for the same type of question, the 150-word preset
+// takes ~13s, the 300-word preset ~21-26s (see
+// latency-optimization-notes.md, ai repo). `tokens` is KEPT UNCHANGED —
+// a lower targetWords with the same wide ceiling only makes it SAFER
+// against the risk of a truncated answer, not the opposite risk. Existing
+// DB data (key=low/medium/high) was synced to the new presets via the
+// migration 1700000000025-ReduceThinkingLevelTargetWords (backend).
 const LENGTH_PRESETS: {
   tokens: number;
   words: number;
@@ -102,9 +107,10 @@ function presetIndexForTokens(maxOutputTokens: number): number {
   );
   if (exactIndex !== -1) return exactIndex;
 
-  // Không khớp chính xác (dữ liệu chỉnh tay qua API, không qua UI này) —
-  // chọn mốc có tokens gần nhất thay vì suy ngược bằng công thức, vì các mốc
-  // không còn cách đều theo luỹ thừa 2 (xem comment LENGTH_PRESETS).
+  // No exact match (data was edited by hand via the API, not through this
+  // UI) — picks the closest tokens preset instead of inverting a formula,
+  // since the presets are no longer evenly spaced by a power of 2 (see
+  // the LENGTH_PRESETS comment).
   let closestIndex = 0;
   let closestDiff = Infinity;
   LENGTH_PRESETS.forEach((preset, index) => {
@@ -117,10 +123,11 @@ function presetIndexForTokens(maxOutputTokens: number): number {
   return closestIndex;
 }
 
-// targetWords không phải luôn khớp ĐÚNG preset ứng với maxOutputTokens hiện
-// tại (vd chỉnh tay trần token riêng để dư headroom an toàn, không đổi
-// targetWords) — tìm preset khớp ĐÚNG số từ trước, chỉ fallback sang suy từ
-// token nếu không khớp preset nào (dữ liệu tuỳ chỉnh tay qua API).
+// targetWords doesn't always match EXACTLY the preset corresponding to the
+// current maxOutputTokens (e.g. the token ceiling was edited by hand for
+// extra safety headroom without changing targetWords) — finds the preset
+// matching the EXACT word count first, only falling back to inferring
+// from tokens if no preset matches (data customized by hand via the API).
 function presetIndexForLevel(level: ThinkingLevelOption): number {
   const byWords = LENGTH_PRESETS.findIndex((p) => p.words === level.targetWords);
   return byWords !== -1 ? byWords : presetIndexForTokens(level.maxOutputTokens);
@@ -172,8 +179,9 @@ const PROVIDER_OPTIONS: {
   },
 ];
 
-// Danh sách model cố định cho dropdown — cập nhật tay khi Google ra model
-// mới (không phải text tự do nữa, tránh gõ sai tên model).
+// A fixed model list for the dropdown — updated by hand whenever Google
+// releases a new model (no longer free-text, to avoid mistyping a model
+// name).
 const MODEL_OPTIONS = [
   "gemini-2.5-flash",
   "gemini-2.5-pro",
@@ -183,25 +191,27 @@ const MODEL_OPTIONS = [
   "gemini-3.8-flash",
 ];
 
-// Vertex AI Model Optimizer — endpoint ĐẶC BIỆT (không phải tên model cố
-// định) tự chọn model Gemini phù hợp nhất (Pro/Flash...) cho TỪNG câu hỏi
-// theo cân bằng chất lượng/chi phí (xem GenerationService._model_selection_config
-// bên AI service) — CHỈ Vertex AI hỗ trợ, AI Studio không có, nên chỉ thêm
-// lựa chọn này vào dropdown của thẻ Vertex AI.
+// Vertex AI Model Optimizer — a SPECIAL endpoint (not a fixed model name)
+// that automatically picks the most suitable Gemini model (Pro/Flash...)
+// for EACH question, balancing quality/cost (see
+// GenerationService._model_selection_config on the AI service) — supported
+// ONLY by Vertex AI, not AI Studio, so this option is only added to the
+// Vertex AI card's dropdown.
 const VERTEX_AUTO_MODEL = "model-optimizer-exp-04-09";
 
-// Google chưa cấp quyền dùng Model Optimizer cho project này (đã test thật:
-// lỗi 404 "not found or your project does not have access to it" ở mọi
-// vùng) — đang chờ duyệt allowlist. Tạm ẩn khỏi dropdown để tránh admin chọn
-// nhầm rồi gặp lỗi; bật lại (true) ngay khi được Google cấp quyền, không
-// cần sửa gì khác.
+// Google hasn't granted access to Model Optimizer for this project yet
+// (actually tested: a 404 "not found or your project does not have access
+// to it" error in every region) — waiting on allowlist approval.
+// Temporarily hidden from the dropdown to prevent admins from selecting it
+// and hitting an error; flip back to (true) as soon as Google grants
+// access, no other change needed.
 const VERTEX_AUTO_MODEL_AVAILABLE = false;
 
 export default function AiManagementPage() {
   const { t } = useTranslation();
   useDocumentTitle(`${t("adminAiManagement.title")} · LegalMateVN Admin`);
 
-  // --- Mức độ suy nghĩ ---------------------------------------------------
+  // --- Thinking levels -----------------------------------------------------
   const [levels, setLevels] = useState<ThinkingLevelOption[]>([]);
   const [isLoadingLevels, setIsLoadingLevels] = useState(true);
   const [levelsFetchError, setLevelsFetchError] = useState<string | null>(
@@ -234,7 +244,7 @@ export default function AiManagementPage() {
     }
   };
 
-  // --- Nguồn gọi Gemini ----------------------------------------------------
+  // --- Gemini provider source ----------------------------------------------
   const [currentProvider, setCurrentProvider] =
     useState<GeminiProvider | null>(null);
   const [selectedProvider, setSelectedProvider] =
@@ -248,9 +258,10 @@ export default function AiManagementPage() {
   );
   const [isSavingProvider, setIsSavingProvider] = useState(false);
   const [providerSavedJustNow, setProviderSavedJustNow] = useState(false);
-  // Model Gemini dùng để trả lời, RIÊNG theo từng provider — draft (đang
-  // gõ) và saved (đã lưu) tách riêng giống provider ở trên, để phát hiện
-  // "có thay đổi chưa lưu" đúng cho cả model lẫn provider.
+  // The Gemini model used to answer, SEPARATE per provider — draft
+  // (currently being typed) and saved (already saved) are kept separate
+  // like the provider above, so "has unsaved changes" is detected
+  // correctly for both the model and the provider.
   const [aiStudioModel, setAiStudioModel] = useState("");
   const [vertexAiModel, setVertexAiModel] = useState("");
   const [savedAiStudioModel, setSavedAiStudioModel] = useState("");
@@ -396,7 +407,7 @@ export default function AiManagementPage() {
         </p>
       </div>
 
-      {/* --- Mức độ suy nghĩ ------------------------------------------- */}
+      {/* --- Thinking levels --------------------------------------------- */}
       <section className="space-y-4">
         <div>
           <div className="flex items-center gap-2">
@@ -430,10 +441,12 @@ export default function AiManagementPage() {
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {levels.map((level) => {
-              // Khớp NHÃN theo targetWords trước (giống form sửa) — không
-              // suy nhãn từ maxOutputTokens nữa (từng lệch thật khi chỉnh
-              // trần token riêng để tăng an toàn mà không đổi targetWords).
-              // Số từ hiển thị luôn lấy trực tiếp level.targetWords.
+              // Matches the LABEL by targetWords first (same as the edit
+              // form) — no longer infers the label from maxOutputTokens
+              // (used to genuinely drift when the token ceiling was
+              // adjusted by hand for extra safety without changing
+              // targetWords). The displayed word count always comes
+              // directly from level.targetWords.
               const preset = LENGTH_PRESETS[presetIndexForLevel(level)];
               return (
                 <div
@@ -501,7 +514,7 @@ export default function AiManagementPage() {
 
       <div className="my-10 border-t" />
 
-      {/* --- Nguồn gọi Gemini -------------------------------------------- */}
+      {/* --- Gemini provider source ---------------------------------------- */}
       <section className="space-y-4">
         <div>
           <div className="flex items-center gap-2">
@@ -582,10 +595,11 @@ export default function AiManagementPage() {
                         </div>
                         <div>
                           <div className="font-medium">{t(option.labelKey)}</div>
-                          {/* min-h dành sẵn chỗ cho 2 dòng — mô tả AI Studio
-                          (1 dòng) và Vertex AI (2 dòng) dài ngắn khác nhau,
-                          không có min-h thì phần chọn model bên dưới bị lệch
-                          hàng giữa 2 thẻ. */}
+                          {/* min-h reserves room for 2 lines — the AI Studio
+                          (1 line) and Vertex AI (2 lines) descriptions
+                          differ in length, without min-h the model
+                          selector below would end up misaligned between
+                          the two cards. */}
                           <p className="mt-1 min-h-8 text-xs text-muted-foreground">
                             {t(option.descriptionKey)}
                           </p>

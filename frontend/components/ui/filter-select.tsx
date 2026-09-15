@@ -16,13 +16,14 @@ interface FilterSelectOption {
 
 interface FilterSelectProps {
   /**
-   * Tên bộ lọc (vd: "Trạng thái"). Hiển thị ngay trong trigger khi đang ở giá
-   * trị mặc định ("all"), thay cho việc để riêng một nhãn bên cạnh select.
+   * The filter's name (e.g. "Status"). Shown right inside the trigger
+   * while at the default value ("all"), instead of a separate label next
+   * to the select.
    */
   label: string;
   value: string;
   onValueChange: (value: string) => void;
-  /** Danh sách lựa chọn, phải có 1 item value="all" làm giá trị mặc định/reset. */
+  /** The list of options; must include one item with value="all" as the default/reset value. */
   options: FilterSelectOption[];
   className?: string;
 }

@@ -99,34 +99,39 @@ import { usePathname, useRouter } from "next/navigation";
 
 const SEARCH_DEBOUNCE_MS = 500;
 
-// Bề rộng panel xem nguồn (px) — mặc định khớp "sm:w-150" cũ (150 * 4px),
-// kéo được trong khoảng [MIN, MAX], luôn chừa lại ít nhất MIN_CHAT_AREA_WIDTH
-// cho khung chat bên trái để không bị bóp còn quá hẹp.
+// Source-viewer panel width (px) — default matches the old "sm:w-150"
+// (150 * 4px), resizable within [MIN, MAX], always leaves at least
+// MIN_CHAT_AREA_WIDTH for the chat panel on the left so it never gets
+// squeezed too narrow.
 const DEFAULT_CITATION_PANEL_WIDTH = 600;
 const MIN_CITATION_PANEL_WIDTH = 360;
 const MAX_CITATION_PANEL_WIDTH = 960;
 const MIN_CHAT_AREA_WIDTH = 360;
 const CITATION_PANEL_WIDTH_STORAGE_KEY = "legalai:citation-panel-width";
 
-// Tham chiếu CỐ ĐỊNH cho trường hợp session chưa có message nào — nếu dùng
-// `?? []` ngay trong selector, mỗi lần store re-render sẽ tạo 1 mảng rỗng
-// MỚI, useSyncExternalStore/React coi là "state đổi" vô hạn -> "Maximum
-// update depth exceeded" (React error #185).
+// A FIXED reference for the case where a session has no messages yet — if
+// `?? []` were used directly in the selector, every store re-render would
+// create a NEW empty array, which useSyncExternalStore/React treats as
+// "state changed" forever -> "Maximum update depth exceeded" (React error
+// #185).
 const EMPTY_MESSAGES: Message[] = [];
 
-// Khớp MAX_ATTACHMENTS_PER_MESSAGE bên BE
-// (backend/src/modules/chat-messages/dto/create-message.dto.ts) — chặn sớm
-// ở FE để người dùng thấy phản hồi ngay, BE vẫn tự validate lại (không tin
-// tưởng riêng phía client).
+// Matches MAX_ATTACHMENTS_PER_MESSAGE on the BE
+// (backend/src/modules/chat-messages/dto/create-message.dto.ts) — checked
+// early on the FE so the user gets immediate feedback, the BE still
+// validates it again independently (the client side is never trusted
+// alone).
 const MAX_ATTACHMENTS_PER_MESSAGE = 5;
 
-// Số lượng/tên các mức là admin CRUD được (không còn cố định low/medium/
-// high) — không thể gán icon theo key cụ thể như trước. Thay vào đó xếp các
-// mức theo targetWords (thấp -> cao, xem ThinkingLevelOption — maxOutputTokens
-// không còn dùng được để xếp hạng vì nhiều mức có thể chia sẻ cùng 1 trần an
-// toàn, chỉ khác số từ mục tiêu) rồi trải đều icon: mức thấp nhất luôn Zap,
-// cao nhất luôn BrainCircuit, các mức giữa dùng Gauge — vẫn đúng trực giác
-// "nhanh -> sâu" dù admin thêm bao nhiêu mức.
+// The number/names of levels are admin-CRUD-able (no longer fixed as
+// low/medium/high) — an icon can no longer be assigned by a specific key
+// like before. Instead, levels are sorted by targetWords (low -> high, see
+// ThinkingLevelOption — maxOutputTokens can no longer be used to rank them
+// since multiple levels can share the same safety ceiling while only
+// differing in target word count) and icons are spread across them: the
+// lowest level always gets Zap, the highest always gets BrainCircuit, the
+// levels in between use Gauge — still matching the "fast -> deep"
+// intuition no matter how many levels the admin adds.
 function iconForThinkingLevel(
   option: ThinkingLevelOption,
   sortedByWords: ThinkingLevelOption[],
@@ -137,30 +142,34 @@ function iconForThinkingLevel(
   return Gauge;
 }
 
-// Chữ "Nguồn"/"Source" đứng trước citation phải theo ngôn ngữ CÂU TRẢ LỜI
-// (msg.language, do AI service phát hiện) chứ không phải ngôn ngữ giao diện
-// đang chọn — 2 cái có thể lệch nhau (vd giao diện tiếng Việt nhưng người
-// dùng hỏi bằng tiếng Anh thì câu trả lời và trích dẫn cũng phải tiếng Anh).
-// App chỉ hỗ trợ dịch UI sang "vi"/"en" nên quy về đúng 2 nhóm này: coi mọi
-// ngôn ngữ không phải tiếng Việt là "en" thay vì cố dịch chữ này sang từng
-// ngôn ngữ AI có thể trả lời.
+// The "Nguồn"/"Source" label before a citation must follow the ANSWER's
+// language (msg.language, detected by the AI service), not the currently
+// selected UI language — the two can differ (e.g. the UI is in Vietnamese
+// but the user asked in English, so the answer and citations must also be
+// in English). The app only supports translating the UI into "vi"/"en", so
+// this reduces to exactly those two groups: any non-Vietnamese language is
+// treated as "en" instead of trying to translate this label into every
+// language the AI could possibly answer in.
 function localeForAnswerLanguage(language?: string | null): "vi" | "en" {
   return language?.toLowerCase().startsWith("vietnamese") ? "vi" : "en";
 }
 
-// Tính gợi ý (Điều/Khoản/Điểm, hoặc đoạn trích) để DocumentCitationViewer tự
-// tìm & cuộn tới đúng chỗ trong tài liệu nguồn — cùng logic trước đây dùng để
-// build query string cho link mở tab mới, giờ dùng trực tiếp làm props cho
-// panel mở ngay trong chat (xem Sheet ở cuối component ChatInterface).
+// Computes the hints (Article/Clause/Point, or a text excerpt) so
+// DocumentCitationViewer can find & scroll to the right spot in the source
+// document on its own — same logic previously used to build the query
+// string for a "open in new tab" link, now used directly as props for the
+// panel that opens right inside the chat (see the Sheet at the end of the
+// ChatInterface component).
 function citationHints(citation: Citation): CitationHints {
   return {
     article: citation.article,
     clause: citation.clause,
     point: citation.point,
-    // content: dùng làm mỏ neo phân biệt đúng vị trí "Điều N" khi nhãn này
-    // lặp lại nhiều chỗ trong văn bản (xem findBestArticleMatch bên
-    // citation-match.ts) — truyền luôn kể cả khi có article, không chỉ dùng
-    // riêng cho nhánh q (điều kiện cũ chỉ áp dụng khi KHÔNG có article).
+    // content: used as an anchor to disambiguate the correct "Article N"
+    // occurrence when that label repeats in multiple places in the text
+    // (see findBestArticleMatch in citation-match.ts) — always passed even
+    // when article is present, not only for the q branch (the old
+    // condition only applied when article was ABSENT).
     content: citation.content,
     q:
       !citation.article && citation.content
@@ -206,10 +215,11 @@ const markdownComponents = {
       {children}
     </a>
   ),
-  // Bảng markdown (cú pháp GFM, cần remarkGfm mới parse được — thiếu plugin
-  // này thì "| a | b |" chỉ hiện thô dạng text, không thành bảng thật) —
-  // bọc trong div overflow-x-auto vì bảng nhiều cột dễ tràn ngang trên
-  // màn hình nhỏ, khung chat không tự cuộn ngang được nếu không bọc riêng.
+  // Markdown table (GFM syntax, needs remarkGfm to parse — without this
+  // plugin, "| a | b |" just shows up as raw text, not a real table) —
+  // wrapped in an overflow-x-auto div since a table with many columns
+  // easily overflows horizontally on small screens, and the chat panel
+  // won't scroll horizontally on its own unless wrapped separately.
   table: ({ children }: { children?: React.ReactNode }) => (
     <div className="mb-2 last:mb-0 overflow-x-auto">
       <table className="w-full border-collapse text-sm sm:text-base text-foreground">
@@ -235,28 +245,35 @@ const markdownComponents = {
   ),
 };
 
-// Cú pháp bảng GFM không cho xuống dòng thật trong 1 ô — model tự chèn thẻ
-// HTML "<br>" để xuống dòng trong ô (thấy thật trong câu trả lời), nhưng
-// react-markdown mặc định KHÔNG parse HTML thô trong text (an toàn, chống
-// XSS từ nội dung model tự sinh) nên nó hiện nguyên văn "<br>" ra màn hình.
+// GFM table syntax doesn't allow a real line break inside a single cell —
+// the model inserts an HTML "<br>" tag to break a line within a cell
+// (actually seen in real answers), but react-markdown by default does NOT
+// parse raw HTML inside text (safe, protects against XSS from
+// model-generated content), so it renders the literal "<br>" text on
+// screen.
 //
-// TỪNG thay bằng "\n" NGAY TRÊN CHUỖI THÔ trước khi parse — nhưng làm vậy
-// phá cú pháp bảng: mỗi dòng bảng GFM PHẢI nằm trên đúng 1 dòng vật lý, nên
-// "\n" chèn giữa 1 ô làm remark-gfm dừng parse bảng ngay tại đó, phần còn
-// lại (kể cả các dòng "|...|" sau đó) rơi xuống thành đoạn văn thường, hiện
-// nguyên dấu "|" ra màn hình (bug quan sát được ở bảng so sánh Điều 1/Điều 2).
+// PREVIOUSLY replaced with "\n" DIRECTLY ON THE RAW STRING before parsing
+// — but that breaks table syntax: every GFM table row MUST sit on exactly
+// one physical line, so a "\n" inserted inside a cell makes remark-gfm
+// stop parsing the table right there, and everything after it (including
+// the "|...|" lines that follow) falls back to being a plain paragraph,
+// showing the raw "|" characters on screen (the bug observed in an
+// Article 1/Article 2 comparison table).
 //
-// Sửa đúng: giữ nguyên "<br>" trong chuỗi thô cho remark-gfm parse bảng bình
-// thường (dòng vẫn 1 dòng vật lý), rồi xử lý SAU khi đã có mdast tree —
-// remarkHtmlBreaks bên dưới đổi các "<br>" thành node "break" (mdast chuẩn,
-// tự render thành <br/> thật), hoạt động đúng cả trong lẫn ngoài ô bảng vì
-// duyệt trực tiếp trên tree, không đụng tới chuỗi markdown thô nữa.
+// The correct fix: keep "<br>" as-is in the raw string so remark-gfm
+// parses the table normally (each row is still one physical line), then
+// handle it AFTER the mdast tree already exists — remarkHtmlBreaks below
+// turns "<br>" occurrences into a standard mdast "break" node (rendered as
+// a real <br/>), working correctly both inside and outside table cells
+// since it walks the tree directly, no longer touching the raw markdown
+// string.
 //
-// Test thật bằng unified+remark-parse+remark-gfm (script tạm, không commit)
-// cho thấy 1 "<br>" đứng riêng (không dính chữ khác) được remark-gfm parse
-// thành mdast node type "html" (value nguyên văn "<br>"), KHÔNG phải node
-// "text" chứa chuỗi "<br>" — khác giả định ban đầu, nên phải check cả 2 loại
-// node dưới đây, không chỉ "text".
+// A real test using unified+remark-parse+remark-gfm (a throwaway script,
+// not committed) showed that a standalone "<br>" (not attached to other
+// text) is parsed by remark-gfm as an mdast node of type "html" (whose
+// value is the literal "<br>"), NOT a "text" node containing the string
+// "<br>" — different from the initial assumption, so both node types must
+// be checked below, not just "text".
 const HTML_BR_RE = /<br\s*\/?>/gi;
 
 function isHtmlBreakNode(
@@ -285,15 +302,17 @@ function splitHtmlBreaks(
   return parts;
 }
 
-// Tách marker "[[n]]" model chèn ngay tại chỗ trích dẫn (xem rule #3 trong
-// GENERATION_SYSTEM_PROMPT bên AI service) ra khỏi text node thường, thay
-// bằng 1 mdast node riêng — dùng data.hName/hProperties để mdast-util-to-hast
-// (chạy ngầm bên trong react-markdown) biến nó thành 1 custom element
-// <citation-ref citationindex="n">, map tới component riêng qua `components`
-// bên dưới. KHÔNG dùng cú pháp link "[n](citation:n)" như thử ban đầu vì
-// react-markdown tự sanitize href qua urlTransform, loại bỏ mọi scheme lạ
-// (chỉ giữ http/https/mailto/tel) — "citation:" bị rỗng hoá, bấm vào
-// <a href=""> chỉ nhảy lại đúng trang hiện tại thay vì mở tài liệu.
+// Splits the "[[n]]" marker the model inserts right at the citation spot
+// (see rule #3 in GENERATION_SYSTEM_PROMPT on the AI service) out of the
+// regular text node, replacing it with a dedicated mdast node — uses
+// data.hName/hProperties so mdast-util-to-hast (running under the hood
+// inside react-markdown) turns it into a custom element
+// <citation-ref citationindex="n">, mapped to a dedicated component via
+// `components` below. Does NOT use link syntax "[n](citation:n)" as first
+// attempted, because react-markdown sanitizes href via urlTransform,
+// stripping any unrecognized scheme (keeping only http/https/mailto/tel)
+// — "citation:" gets emptied out, so clicking <a href=""> would just
+// navigate back to the current page instead of opening the document.
 const CITATION_MARKER_RE = /\[\[(\d+)\]\]/g;
 
 interface CitationRefNode {
@@ -325,9 +344,10 @@ function splitCitationMarkers(
       type: "citationRef",
       data: {
         hName: "citation-ref",
-        // hast/property-information hạ thường mọi tên thuộc tính không nhận
-        // diện được -> đặt sẵn tên thường (citationindex), tránh lệch case
-        // giữa lúc đọc props ở component bên dưới.
+        // hast/property-information lowercases any attribute name it
+        // doesn't recognize -> use a lowercase name up front
+        // (citationindex) to avoid a case mismatch when reading props in
+        // the component below.
         hProperties: { citationindex: Number(match[1]) },
       },
     });
@@ -341,9 +361,10 @@ function splitCitationMarkers(
   return parts;
 }
 
-// Remark plugin (viết tay, không cần thêm dependency unist-util-visit) —
-// duyệt đệ quy mdast tree, tách text node có marker "[[n]]" thành nhiều node
-// nhỏ hơn xen kẽ text thường/citationRef.
+// A hand-written remark plugin (no need for the unist-util-visit
+// dependency) — recursively walks the mdast tree, splitting any text node
+// containing a "[[n]]" marker into smaller nodes alternating between plain
+// text and citationRef.
 function remarkCitationRefs() {
   return (tree: unknown) => {
     const walk = (node: unknown): void => {
@@ -372,10 +393,11 @@ function remarkCitationRefs() {
   };
 }
 
-// Remark plugin tương tự remarkCitationRefs ở trên — đổi "<br>" (node "html"
-// đứng riêng, hoặc lẫn trong text — xem isHtmlBreakNode/splitHtmlBreaks)
-// thành node "break" chuẩn của mdast. Chạy trên mdast tree SAU khi remark-gfm
-// đã parse bảng xong nên không ảnh hưởng cú pháp bảng.
+// A remark plugin similar to remarkCitationRefs above — turns "<br>"
+// occurrences (a standalone "html" node, or mixed into text — see
+// isHtmlBreakNode/splitHtmlBreaks) into a standard mdast "break" node.
+// Runs on the mdast tree AFTER remark-gfm has already parsed the table, so
+// it doesn't affect table syntax.
 function remarkHtmlBreaks() {
   return (tree: unknown) => {
     const walk = (node: unknown): void => {
@@ -406,22 +428,24 @@ function remarkHtmlBreaks() {
   };
 }
 
-// citation.index là thứ hạng tìm kiếm nội bộ của AI service cho lượt hỏi
-// NÀY (vd 4, 5 — vì còn nhiều tài liệu khác được truy hồi nhưng model không
-// trích dẫn), không phải số thứ tự cố định — đúng về logic nhưng nhìn trên
-// giao diện gây khó hiểu (badge đầu tiên hiện "4" thay vì "1"). Đánh số lại
-// CHỈ để hiển thị, theo đúng thứ tự citations xuất hiện trong mảng của tin
-// nhắn — không đổi citation.index thật (vẫn cần để khớp marker "[[n]]" model
-// chèn inline với đúng citation).
+// citation.index is the AI service's internal search ranking for THIS
+// particular question (e.g. 4, 5 — since more documents get retrieved than
+// the model ends up citing), not a stable sequence number — logically
+// correct but confusing in the UI (the first badge showing "4" instead of
+// "1"). Renumbered ONLY for display, following the order citations appear
+// in the message's array — the real citation.index is never changed
+// (still needed to match the "[[n]]" marker the model inserts inline to
+// the right citation).
 function buildCitationDisplayNumbers(
   citations: Citation[],
 ): Map<number, number> {
   return new Map(citations.map((c, i) => [c.index, i + 1] as const));
 }
 
-// markdownComponents dùng chung cho mọi tin nhắn, nhưng riêng "citation-ref"
-// cần biết citations của ĐÚNG tin nhắn đang render để khớp marker -> citation,
-// nên phải build lại theo từng message thay vì dùng thẳng object tĩnh ở trên.
+// markdownComponents is shared across every message, but "citation-ref"
+// specifically needs to know the citations of the EXACT message currently
+// being rendered to match marker -> citation, so it must be rebuilt per
+// message instead of reusing the static object above directly.
 function buildAnswerMarkdownComponents(
   citationsByIndex: Map<number, Citation>,
   displayNumberByIndex: Map<number, number>,
@@ -432,10 +456,11 @@ function buildAnswerMarkdownComponents(
     "citation-ref": ({ citationindex }: { citationindex?: number }) => {
       if (citationindex === undefined) return null;
 
-      // Khi đang stream, chunk text tới trước sự kiện "citations" (xem
-      // AskService.ask_stream) nên citationsByIndex có thể rỗng lúc marker
-      // vừa xuất hiện — hiện số tĩnh không bấm được, tự chuyển sang bấm được
-      // ngay khi citations về tới ở lần render kế tiếp.
+      // While streaming, text chunks arrive before the "citations" event
+      // (see AskService.ask_stream), so citationsByIndex can still be
+      // empty right when the marker first appears — shows a static,
+      // non-clickable number, and automatically becomes clickable as soon
+      // as citations arrive on the next render.
       const citation = citationsByIndex.get(citationindex);
       const displayNumber = displayNumberByIndex.get(citationindex) ?? citationindex;
       const badgeClassName =
@@ -463,10 +488,12 @@ function buildAnswerMarkdownComponents(
   };
 }
 
-// Danh sách nguồn cuối câu trả lời — mặc định thu gọn thành 1 nút đếm số
-// nguồn, bấm mới xổ ra list đầy đủ (thay vì luôn hiện cả list như trước, dễ
-// rối khi câu trả lời trích nhiều nguồn). Marker inline ở trên mới là cách
-// chính để mở nhanh 1 nguồn cụ thể; list này chỉ để xem lại toàn bộ nguồn.
+// The source list at the end of an answer — collapsed by default into a
+// single button showing the source count, clicking it expands the full
+// list (instead of always showing the whole list like before, which got
+// cluttered when an answer cites many sources). The inline marker above is
+// the main way to quickly open one specific source; this list is only for
+// reviewing every source at once.
 function AnswerSources({
   citations,
   language,
@@ -500,17 +527,20 @@ function AnswerSources({
               citation.document_title ||
               translate(answerLocale, "chat.citationFallback");
 
-            // Không lặp lại "Nguồn:" trước mỗi dòng nữa — nút thu gọn phía
-            // trên đã nói rõ đây là danh sách nguồn ("Nguồn (n)"), lặp lại
-            // tiền tố ở từng dòng vừa dư thừa vừa gây layout xấu: nhãn dài
-            // (chunk_level=point luôn dài do gộp cả article+article_title)
-            // hay bị đẩy hẳn xuống dòng dưới, để lại "Nguồn:" trơ trọi 1
-            // mình phía trên — xem góp ý người dùng.
+            // No longer repeats "Nguồn:" before every line — the collapse
+            // button above already makes it clear this is the source list
+            // ("Nguồn (n)"), repeating the prefix on every line was both
+            // redundant and made the layout look bad: long labels
+            // (chunk_level=point is always long since it combines both
+            // article+article_title) often got pushed entirely to the
+            // next line, leaving "Nguồn:" stranded alone above — per user
+            // feedback.
             //
-            // Số thứ tự (cIdx + 1) khớp đúng với badge trích dẫn inline
-            // trong câu trả lời (xem buildCitationDisplayNumbers — cùng thứ
-            // tự xuất hiện trong mảng citations này), để người dùng đối
-            // chiếu 2 chỗ dễ dàng thay vì chỉ có list không đánh số.
+            // The sequence number (cIdx + 1) matches exactly the inline
+            // citation badge in the answer (see buildCitationDisplayNumbers
+            // — the same order they appear in this citations array), so
+            // the user can cross-reference the two easily instead of just
+            // an unnumbered list.
             return (
               <p
                 key={cIdx}
@@ -537,14 +567,17 @@ function AnswerSources({
   );
 }
 
-// Ảnh đính kèm, hiện TÁCH RIÊNG khỏi bong bóng màu của user message (xem nơi
-// dùng bên dưới) — không object-cover (cắt ảnh) mà object-contain trong 1 ô
-// vuông cố định, hiện TRỌN ảnh, phần dư trong ô lấp bằng nền mờ. Bấm vào ảnh
-// mở lightbox to hơn giữa màn hình (qua onOpen, xem lightboxImage ở
-// ChatInterface). `previewUrl` (blob cục bộ) chỉ có ngay lúc vừa gửi (xem
-// onSubmit) — với message load lại từ lịch sử BE (không có previewUrl), tự
-// fetch presigned URL qua endpoint view-url. Fetch lỗi (vd file đã bị dọn
-// khỏi Minio) thì lặng lẽ rơi về chip tên file, không chặn cả bong bóng message.
+// An image attachment, shown SEPARATED from the user message's colored
+// bubble (see where it's used below) — not object-cover (which crops the
+// image) but object-contain inside a fixed square cell, showing the WHOLE
+// image, with any leftover space in the cell filled by a dim background.
+// Clicking the image opens a larger lightbox in the middle of the screen
+// (via onOpen, see lightboxImage in ChatInterface). `previewUrl` (a local
+// blob) only exists right at send time (see onSubmit) — for a message
+// loaded back from the BE's history (no previewUrl), it fetches a
+// presigned URL from the view-url endpoint itself. If the fetch fails
+// (e.g. the file was already cleaned up from Minio) it quietly falls back
+// to a filename chip, without blocking the whole message bubble.
 function SentImageAttachment({
   objectKey,
   fileName,
@@ -593,9 +626,10 @@ function SentImageAttachment({
   }
 
   return (
-    // Không ép khung vuông cố định nữa — width/height để tự nhiên theo ảnh
-    // gốc (chỉ chặn trần bằng max-w/max-h), ảnh ngang thì rộng+thấp, ảnh dọc
-    // thì hẹp+cao, giống kiểu ChatGPT hiện ảnh đính kèm.
+    // No longer forces a fixed square frame — width/height follow the
+    // original image naturally (only capped by max-w/max-h), a landscape
+    // image ends up wide+short, a portrait one narrow+tall, matching how
+    // ChatGPT displays image attachments.
     <button
       type="button"
       onClick={() => onOpen(resolvedUrl, fileName)}
@@ -611,10 +645,10 @@ function SentImageAttachment({
   );
 }
 
-// Màu icon theo mimeType — chỉ để phân biệt trực quan (PDF đỏ, còn lại xanh
-// dương, giống quy ước phổ biến của các app file/office), KHÔNG đổi nhãn phụ
-// bên dưới tên file (luôn "Document"/"Tài liệu" chung, giống thẻ đính kèm của
-// ChatGPT — xem SentFileAttachment).
+// Icon color by mimeType — purely a visual distinction (PDF red, everything
+// else blue, matching the common convention in file/office apps), does NOT
+// change the subtitle under the filename (always a generic "Document",
+// like ChatGPT's attachment card — see SentFileAttachment).
 const DOCX_MIME_TYPE =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const ATTACHMENT_TYPE_ACCENT: Record<string, string> = {
@@ -626,12 +660,14 @@ const ATTACHMENT_TYPE_ACCENT: Record<string, string> = {
 const DEFAULT_ATTACHMENT_ACCENT =
   "bg-blue-500/10 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400";
 
-// Thẻ file (PDF/DOC/TXT...) đính kèm trong tin nhắn ĐÃ GỬI — đứng riêng
-// (không lồng trong bong bóng đỏ, xem nơi gọi), phong cách thẻ trắng/nền
-// trung tính + icon vuông màu kiểu ChatGPT thay vì chip nhỏ nhét chữ. Bấm vào
-// mở panel xem file bên phải (onOpen, xem handleOpenAttachment trong
-// ChatInterface) — panel đó (ChatAttachmentViewer) mới là nơi resolve
-// presigned URL + tự render theo mimeType, ở đây chỉ cần biết mở panel.
+// A file card (PDF/DOC/TXT...) attached to an ALREADY-SENT message — stands
+// on its own (not nested inside the colored bubble, see where it's called),
+// styled as a white/neutral card + colored square icon like ChatGPT,
+// instead of a small chip cramming text in. Clicking it opens the file
+// viewer panel on the right (onOpen, see handleOpenAttachment in
+// ChatInterface) — that panel (ChatAttachmentViewer) is where the presigned
+// URL actually gets resolved + rendered by mimeType, here it only needs to
+// know how to open the panel.
 function SentFileAttachment({
   fileName,
   mimeType,
@@ -673,8 +709,9 @@ interface ChatListItemProps {
   isActive: boolean;
   isPinned: boolean;
   isDragging: boolean;
-  // Session đang có 1 lượt trả lời chạy ngầm (có thể KHÔNG phải session
-  // đang xem) — hiện dot nhấp nháy để biết AI vẫn đang xử lý ở đó.
+  // This session has an answer generating in the background (which may
+  // NOT be the session currently being viewed) — shows a pulsing dot to
+  // indicate the AI is still working there.
   isGenerating: boolean;
   showDropIndicatorAbove: boolean;
   onSelect: () => void;
@@ -824,12 +861,13 @@ function ChatListItem({
 }
 
 interface ChatInterfaceProps {
-  // SLUG phiên chat lấy từ route /sessions/[slug] (không phải id — xem
-  // ChatSession.slug bên BE, tránh lộ id tăng dần lên URL) — undefined khi
-  // đang ở route "/" (chưa chọn/đang ở màn hình cuộc trò chuyện mới). Tên
-  // biến giữ nguyên "routeSessionId" để đỡ phải đổi lại toàn bộ chú thích
-  // bên dưới nói về nó — chỗ nào cần ID THẬT phải tự resolve qua
-  // resolvedRouteSessionId, không dùng thẳng giá trị này.
+  // The chat session SLUG from the route /sessions/[slug] (not the id —
+  // see ChatSession.slug on the BE, to avoid exposing an incrementing id
+  // in the URL) — undefined while on the "/" route (nothing selected yet /
+  // on the new-conversation screen). The variable name is kept as
+  // "routeSessionId" to avoid having to update every comment below that
+  // refers to it — anywhere the REAL ID is needed must resolve it via
+  // resolvedRouteSessionId, not use this value directly.
   routeSessionId?: string;
 }
 
@@ -839,27 +877,30 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       state.messagesBySession[state.activeSessionId ?? NEW_SESSION_KEY] ??
       EMPTY_MESSAGES,
   );
-  // "Đang sinh câu trả lời" CHO ĐÚNG SESSION ĐANG XEM — không dùng
-  // state.isLoading (giờ chỉ còn nghĩa "đang fetch lịch sử" bên trong
-  // selectSession), vì đó là field global từng bị đè khi chuyển session
-  // giữa lúc AI đang trả lời (xem ghi chú ở chat-store.ts).
+  // "Answer is generating" for the EXACT session being viewed — doesn't use
+  // state.isLoading (which now only means "fetching history" inside
+  // selectSession), since that used to be a global field that got
+  // overwritten when switching sessions while the AI was still answering
+  // (see the note in chat-store.ts).
   const isGenerating = useChatStore(
     (state) =>
       !!state.generatingSessionIds[state.activeSessionId ?? NEW_SESSION_KEY],
   );
-  // Cho dot nhấp nháy ở sidebar — session nào đang chạy ngầm (không phải
-  // session đang xem).
+  // For the pulsing dot in the sidebar — which session is generating in
+  // the background (not the one currently being viewed).
   const generatingSessionIds = useChatStore(
     (state) => state.generatingSessionIds,
   );
   const error = useChatStore((state) => state.error);
   const chatHistory = useChatStore((state) => state.chatHistory);
   const activeSessionId = useChatStore((state) => state.activeSessionId);
-  // Chưa chọn session thật (mới mở app) hoặc đang ở phiên nháp chưa gửi tin
-  // nào — hiện màn hình chào kiểu claude.ai/new, ô nhập nằm giữa. Ngay khi
-  // gửi tin đầu tiên, activeSessionId đổi thành id thật -> tự quay về layout
-  // thường (input dưới đáy, tin nhắn cuộn ở trên). Khai báo sớm vì vài effect
-  // phía dưới (đo scrollbar) cần dùng tới trước điểm nó từng được định nghĩa.
+  // No real session selected yet (app just opened) or currently in a draft
+  // session with no messages sent — shows a claude.ai/new-style welcome
+  // screen with the input centered. As soon as the first message is sent,
+  // activeSessionId becomes a real id -> automatically returns to the
+  // normal layout (input at the bottom, messages scrolling above).
+  // Declared early since a few effects below (measuring the scrollbar)
+  // need it before the point where it used to be defined.
   const isNewConversation = activeSessionId === null || activeSessionId < 0;
   const messagesCursor = useChatStore((state) => state.messagesCursor);
   const isLoadingMoreMessages = useChatStore(
@@ -905,42 +946,49 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     fetchThinkingLevelOptions();
   }, [fetchThinkingLevelOptions]);
 
-  // Key ổn định cho 1 session/phiên nháp — dùng chung với store.drafts để ô
-  // nhập chưa gửi sống sót qua việc chuyển session (xem ghi chú ở
-  // chat-store.ts::drafts, route "/" và "/sessions/[id]" là 2 page.tsx khác
-  // nhau nên Next.js unmount hẳn component này mỗi lần chuyển qua lại).
-  // Ưu tiên routeSessionId (có ngay từ URL, không phải chờ effect đồng bộ)
-  // cho session thật; "new" khi chưa từng chọn session nào (activeSessionId
-  // vẫn null, trước cả khi tạo phiên nháp đầu tiên).
+  // A stable key for a session/draft — shared with store.drafts so an
+  // unsent draft survives switching sessions (see the note in
+  // chat-store.ts::drafts; "/" and "/sessions/[id]" are two different
+  // page.tsx files, so Next.js fully unmounts this component every time
+  // it switches between them). Prefers routeSessionId (available
+  // immediately from the URL, no need to wait for a sync effect) for a
+  // real session; "new" when no session has ever been selected
+  // (activeSessionId is still null, even before the first draft session
+  // is created).
   //
-  // Trên route "/" (routeSessionId undefined), CỐ TÌNH bỏ qua
-  // activeSessionId nếu nó đang là 1 id THẬT (dương) — effect đồng bộ URL ở
-  // dưới (dòng ~758) LUÔN reset id dương về null khi đang ở "/", nhưng việc
-  // đó chạy TRONG 1 effect (sau khi commit), không phải trước khi component
-  // này render lần đầu/render lại. Có 2 tình huống id dương "rơi rớt" lại
-  // trên "/" trước khi effect đó kịp chạy: (1) NGAY LÚC BẤM chọn 1 session
-  // khác — handleSelectSession() gọi selectSession() cập nhật
-  // activeSessionId TRƯỚC KHI router.replace() hoàn tất, nên instance CŨ
-  // (vẫn đang mounted trên "/") thấy activeSessionId đổi trong khi
-  // routeSessionId vẫn chưa đổi; (2) instance MỚI mount lại "/" sau khi rời
-  // khỏi 1 session thật — lần render đầu tiên đọc activeSessionId cũ (chưa
-  // kịp reset) trước khi effect chạy. Nếu không chặn, draftKey sẽ nhảy sang
-  // đúng id đó rồi nhảy lại "new" ngay sau — đủ để trục trặc: 2 render đó
-  // làm effect resync (dòng ~627) đọc nhầm draft rỗng của session kia rồi
-  // ghi đè mất draft thật đang có ở "new" (đã xảy ra thật, bắt được lúc
-  // test). Vì effect URL->store LUÔN xoá id dương khỏi "/" ngay sau đó, 1 id
-  // dương xuất hiện lúc đang ở "/" không bao giờ là trạng thái hợp lệ để
-  // khoá draft theo — coi như chưa từng có, dùng thẳng "new".
+  // On the "/" route (routeSessionId undefined), DELIBERATELY ignores
+  // activeSessionId if it's currently a REAL (positive) id — the URL sync
+  // effect below (~line 758) ALWAYS resets a positive id back to null
+  // while on "/", but that runs INSIDE an effect (after commit), not
+  // before this component's first render/re-render. There are 2 scenarios
+  // where a positive id can "leak" onto "/" before that effect gets a
+  // chance to run: (1) RIGHT AT THE MOMENT of clicking to select a
+  // different session — handleSelectSession() calls selectSession(),
+  // updating activeSessionId BEFORE router.replace() finishes, so the OLD
+  // instance (still mounted on "/") sees activeSessionId change while
+  // routeSessionId hasn't changed yet; (2) a NEW instance mounts on "/"
+  // again after leaving a real session — the first render reads the old
+  // activeSessionId (not yet reset) before the effect runs. Without
+  // guarding against this, draftKey would jump to that exact id and then
+  // jump back to "new" right after — enough to cause a real glitch: those
+  // 2 renders make the resync effect (~line 627) read that other
+  // session's empty draft by mistake and overwrite the real draft
+  // currently sitting under "new" (this actually happened, caught during
+  // testing). Since the URL->store effect ALWAYS clears a positive id off
+  // "/" right afterward, a positive id appearing while on "/" is never a
+  // valid state to key a draft by — treat it as if it never existed, and
+  // use "new" directly.
   const draftKeyActiveSessionId =
     activeSessionId !== null && activeSessionId > 0 ? null : activeSessionId;
-  // routeSessionId giờ là SLUG, nhưng drafts/draftAttachments ở store vẫn
-  // khoá theo id THẬT dạng chuỗi (xem deleteSession bên chat-store.ts:
-  // `state.drafts[String(id)]`) — đổi lại đúng id ở đây bằng cache
-  // chatHistory đã tải (luôn sẵn có khi điều hướng trong SPA, xem
-  // navigateToSession). Cache miss (mở thẳng URL, chưa fetchSessions xong)
-  // thì tạm dùng thẳng slug làm key — không có draft cũ nào khớp key này nên
-  // vô hại, và effect đồng bộ URL bên dưới sẽ tự chọn đúng session ngay khi
-  // resolve xong.
+  // routeSessionId is now a SLUG, but drafts/draftAttachments in the store
+  // are still keyed by the REAL id as a string (see deleteSession in
+  // chat-store.ts: `state.drafts[String(id)]`) — resolved back to the
+  // real id here using the already-loaded chatHistory cache (always
+  // available when navigating within the SPA, see navigateToSession). On
+  // a cache miss (opening the URL directly, before fetchSessions
+  // finishes), temporarily uses the slug itself as the key — no old draft
+  // can match this key so it's harmless, and the URL sync effect below
+  // will pick the right session automatically as soon as it resolves.
   const resolvedRouteSessionIdStr = useMemo(() => {
     if (routeSessionId === undefined) return undefined;
     const cached = chatHistory.find((chat) => chat.slug === routeSessionId);
@@ -952,17 +1000,20 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const [inputValue, setInputValue] = useState<string>(
     () => useChatStore.getState().drafts[draftKey] ?? "",
   );
-  // Đồng bộ lại khi draftKey đổi TRONG LÚC component vẫn đang mount (phòng
-  // trường hợp Next.js tái dùng cùng 1 instance giữa 2 route "/sessions/[id]"
-  // khác id thay vì unmount hẳn) — case unmount hẳn đã tự đúng nhờ lazy
-  // initializer ở trên, effect này chỉ xử lý thêm case không unmount.
+  // Re-syncs when draftKey changes WHILE the component stays mounted (in
+  // case Next.js reuses the same instance across two "/sessions/[id]"
+  // routes with different ids instead of fully unmounting) — the full
+  // unmount case is already handled correctly by the lazy initializer
+  // above, this effect only covers the additional non-unmount case.
   useEffect(() => {
     setInputValue(useChatStore.getState().drafts[draftKey] ?? "");
     setAttachments(useChatStore.getState().draftAttachments[draftKey] ?? []);
-    // Con trỏ mặc định nhảy về đầu văn bản khi React set lại `value` bằng
-    // code (khác lúc gõ tay, trình duyệt tự giữ đúng vị trí) — đợi 1
-    // animation frame để DOM textarea cập nhật xong giá trị mới rồi mới đẩy
-    // con trỏ về cuối, để người dùng gõ tiếp ngay không cần bấm chuột lại.
+    // The cursor defaults to jumping to the start of the text when React
+    // sets `value` programmatically (unlike typing by hand, where the
+    // browser keeps the cursor position correctly) — waits one animation
+    // frame for the textarea DOM to finish updating with the new value
+    // before moving the cursor to the end, so the user can keep typing
+    // right away without needing to click again.
     requestAnimationFrame(() => {
       const el = textareaRef.current;
       if (!el) return;
@@ -977,20 +1028,23 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     setDraft(draftKey, value);
   };
 
-  // Upload + resolve (đọc/OCR) NGAY LÚC chọn file (không đợi Send) — xem
-  // handleAttachmentsSelected. `attachments` giờ theo dõi trạng thái từng
-  // file (uploading/ready/error), không còn là File[] thô. Khởi tạo lazy từ
-  // draftAttachments để sống sót qua remount (giống inputValue ở trên).
+  // Uploads + resolves (reads/OCRs) RIGHT WHEN a file is selected (doesn't
+  // wait for Send) — see handleAttachmentsSelected. `attachments` now
+  // tracks each file's status (uploading/ready/error), no longer a raw
+  // File[]. Lazily initialized from draftAttachments so it survives a
+  // remount (same as inputValue above).
   const [attachments, setAttachments] = useState<ComposerAttachment[]>(
     () => useChatStore.getState().draftAttachments[draftKey] ?? [],
   );
-  // Đồng bộ NGƯỢC LẠI (local -> store) mỗi khi `attachments` đổi — tách
-  // riêng thành effect thay vì gọi setDraftAttachments ngay trong callback
-  // updater của setAttachments (từng làm vậy, gây lỗi React thật: "Cannot
-  // update a component while rendering a different component", vì callback
-  // đó chạy ngay trong pha render lúc React xử lý state update, gọi thêm 1
-  // setState khác — dù là store ngoài — từ đó bị coi là "setState giữa lúc
-  // đang render"). Effect luôn chạy SAU khi commit xong, an toàn.
+  // Syncs BACK (local -> store) every time `attachments` changes —
+  // separated into its own effect instead of calling setDraftAttachments
+  // directly inside setAttachments's updater callback (that was tried
+  // before, and caused a real React error: "Cannot update a component
+  // while rendering a different component", because that callback runs
+  // right during the render phase while React is processing the state
+  // update, and calling another setState — even on an external store —
+  // from there gets treated as "setState while rendering"). This effect
+  // always runs AFTER commit, which is safe.
   useEffect(() => {
     setDraftAttachments(draftKey, attachments);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -998,35 +1052,41 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const hasBlockingAttachment = attachments.some(
     (a) => a.status === "uploading" || a.status === "error",
   );
-  // Hiện cảnh báo ngắn khi chọn vượt quá giới hạn — tự tắt ở lần thao tác kế
-  // tiếp (thêm/bớt file), không cần timer riêng.
+  // Shows a brief warning when the selection exceeds the limit — turns
+  // off automatically on the next action (adding/removing a file), no
+  // separate timer needed.
   const [attachmentLimitHit, setAttachmentLimitHit] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
-  // Nhập bằng giọng nói qua Web Speech API có sẵn của trình duyệt (Chrome:
-  // webkitSpeechRecognition — KHÔNG cần gọi API/thư viện ngoài nào, nhận
-  // diện chạy thẳng trên máy người dùng qua trình duyệt). Safari/Firefox
-  // chưa hỗ trợ đầy đủ nên luôn kiểm tra tồn tại trước khi dùng, coi như 1
-  // tính năng "có thì dùng" chứ không bắt buộc.
+  // Voice input via the browser's built-in Web Speech API (Chrome:
+  // webkitSpeechRecognition — does NOT need calling any external API/
+  // library, recognition runs directly on the user's machine through the
+  // browser). Safari/Firefox don't fully support it yet, so its existence
+  // is always checked before use, treated as a "use it if available"
+  // feature rather than a requirement.
   const [isVoiceListening, setIsVoiceListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
-  // Phần text đã "chốt" (kể cả nội dung gõ tay từ trước khi bấm mic) — kết
-  // quả tạm (chưa isFinal) của lượt nhận diện hiện tại được NỐI THÊM vào đây
-  // mỗi lần render lại ô nhập, KHÔNG ghi đè, để không mất chữ đã có sẵn.
+  // The "committed" portion of text (including anything typed by hand
+  // before clicking the mic) — the current recognition pass's interim
+  // (not-yet-isFinal) result is APPENDED here on every re-render of the
+  // input, NEVER overwritten, so existing text is never lost.
   const voiceBaseTextRef = useRef<string>("");
 
   const stopVoiceInput = () => {
     const recognition = recognitionRef.current;
     if (!recognition) return;
 
-    // Gỡ handler TRƯỚC khi dừng — stop() không huỷ ngay lập tức, trình
-    // duyệt còn xử lý nốt đoạn âm thanh đang đệm rồi bắn thêm onresult/onend
-    // sau đó (bất đồng bộ). Không gỡ thì kết quả trễ này vẫn đổ vào ô nhập
-    // qua handleInputChange — kể cả khi ô đã bị xoá trắng để gửi tin ngay
-    // sau khi bấm dừng (đúng bug đã gặp: gửi xong chữ vẫn còn nguyên trong
-    // ô, do 1 lượt onresult trễ ghi đè lại ngay sau setInputValue("")).
+    // Removes the handlers BEFORE stopping — stop() doesn't cancel
+    // instantly, the browser still finishes processing the buffered audio
+    // segment and fires additional onresult/onend events afterward
+    // (asynchronously). Without removing them, this delayed result would
+    // still land in the input via handleInputChange — even after the
+    // input was already cleared to send the message right after clicking
+    // stop (a bug that actually happened: after sending, the text was
+    // still sitting in the input, because a delayed onresult overwrote it
+    // right after setInputValue("")).
     recognition.onresult = null;
     recognition.onerror = null;
     recognition.onend = null;
@@ -1036,8 +1096,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     try {
       recognition.stop();
     } catch (err) {
-      // Instance có thể đã ở trạng thái hỏng/không hợp lệ — state phía trên
-      // đã được dọn xong nên không ảnh hưởng gì, chỉ log lại để biết.
+      // The instance may already be in a broken/invalid state — the state
+      // above has already been cleaned up so this has no effect, just log
+      // it for awareness.
       console.error("SpeechRecognition stop failed", err);
     }
   };
@@ -1051,16 +1112,17 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       return;
     }
 
-    // Phòng trường hợp bấm bật lại trong khi phiên TRƯỚC còn chưa kịp dọn
-    // dẹp xong (Chrome đôi khi mất 1 nhịp giữa lúc gọi stop() và lúc thật sự
-    // giải phóng phiên ghi âm cũ) — start() một instance MỚI lúc này dễ ném
-    // "already started"/InvalidStateError. Chủ động abort() nốt instance cũ
-    // trước, không đợi onend của nó nữa.
+    // Guards against clicking to start again while the PREVIOUS session
+    // hasn't finished cleaning up yet (Chrome sometimes takes a beat
+    // between calling stop() and actually releasing the old recording
+    // session) — start()-ing a NEW instance at that moment easily throws
+    // "already started"/InvalidStateError. Proactively abort() the old
+    // instance first, without waiting for its onend anymore.
     if (recognitionRef.current) {
       try {
         recognitionRef.current.abort();
       } catch {
-        // Đã ở trạng thái hỏng sẵn thì thôi, bỏ qua.
+        // Already in a broken state, so just ignore it.
       }
       recognitionRef.current = null;
     }
@@ -1092,10 +1154,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       );
     };
 
-    // "no-speech" (im lặng quá lâu) xảy ra thường xuyên, tự nhiên khi người
-    // dùng ngừng nói giữa chừng để suy nghĩ — KHÔNG coi là lỗi để báo cho
-    // người dùng, chỉ cần để onend (luôn chạy ngay sau onerror theo spec) tự
-    // đưa nút mic về trạng thái nghỉ.
+    // "no-speech" (silence for too long) happens frequently and
+    // naturally, whenever the user pauses mid-sentence to think — NOT
+    // treated as an error to report to the user, just lets onend (always
+    // fires right after onerror per spec) return the mic button to its
+    // resting state on its own.
     recognition.onerror = (event) => {
       if (event.error === "no-speech" || event.error === "aborted") return;
       setVoiceError(
@@ -1105,10 +1168,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       );
     };
 
-    // So sánh identity với chính instance đã tạo ở lượt gọi NÀY trước khi
-    // dọn state — nếu người dùng bấm bật lại rất nhanh, sự kiện onend của
-    // instance CŨ (đã bị thay bằng instance mới ở recognitionRef.current)
-    // có thể tới trễ và ghi đè nhầm lên trạng thái của phiên MỚI đang chạy.
+    // Compares identity against the exact instance created in THIS call
+    // before clearing state — if the user clicks to restart very quickly,
+    // the OLD instance's onend event (already replaced by a new instance
+    // in recognitionRef.current) can arrive late and wrongly overwrite
+    // the state of the NEW session that's now running.
     recognition.onend = () => {
       if (recognitionRef.current === recognition) {
         recognitionRef.current = null;
@@ -1136,24 +1200,26 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     }
   };
 
-  // Dừng ghi âm nếu component unmount giữa chừng (chuyển session/route) —
-  // recognition.onend tự set isVoiceListening = false trong trường hợp bình
-  // thường, nhưng effect này đảm bảo micro thật sự tắt (không chỉ là state)
-  // khi rời trang.
+  // Stops recording if the component unmounts partway through (switching
+  // session/route) — recognition.onend already sets isVoiceListening =
+  // false in the normal case, but this effect ensures the mic is actually
+  // turned off (not just the state) when leaving the page.
   useEffect(() => {
     return () => {
       try {
         recognitionRef.current?.abort();
       } catch {
-        // Component đang unmount, không còn ai đọc state nữa — bỏ qua.
+        // The component is unmounting, no one reads the state anymore —
+        // ignore it.
       }
     };
   }, []);
   const [copiedMessageId, setCopiedMessageId] = useState<
     string | number | null
   >(null);
-  // Đang chờ BE convert câu trả lời sang .docx (LibreOffice mất vài giây) —
-  // xem handleExportMessage, dùng để hiện spinner/disable đúng item đang bấm.
+  // Waiting for the BE to convert the answer to .docx (LibreOffice takes a
+  // few seconds) — see handleExportMessage, used to show a spinner/disable
+  // the exact item being clicked.
   const [exportingMessageId, setExportingMessageId] = useState<
     string | number | null
   >(null);
@@ -1170,36 +1236,41 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     null,
   );
   const [isDeletingChat, setIsDeletingChat] = useState<boolean>(false);
-  // Hộp thoại xác nhận trước khi đăng xuất — tránh bấm nhầm "Đăng xuất" ngay
-  // trong menu thả xuống (cạnh "Hồ sơ cá nhân") mà mất luôn phiên đang dùng.
+  // A confirmation dialog before logging out — avoids accidentally
+  // clicking "Log out" right in the dropdown menu (next to "Profile") and
+  // instantly losing the current session.
   const [showLogoutConfirm, setShowLogoutConfirm] = useState<boolean>(false);
-  // Citation đang mở trong panel nguồn (trượt từ phải, đẩy layout — xem
-  // JSX cuối component) — null khi panel đang đóng. Title tài liệu tách
-  // riêng vì chỉ biết được sau khi DocumentCitationViewer fetch xong (xem
-  // onTitleChange).
+  // The citation currently open in the source panel (slides in from the
+  // right, pushing the layout — see the JSX at the end of the component) —
+  // null when the panel is closed. The document title is kept separate
+  // since it's only known after DocumentCitationViewer finishes fetching
+  // (see onTitleChange).
   const [activeCitation, setActiveCitation] = useState<Citation | null>(null);
   const [activeCitationTitle, setActiveCitationTitle] = useState<string | null>(
     null,
   );
-  // File đính kèm (KHÔNG phải ảnh — ảnh có lightbox riêng, xem lightboxImage)
-  // đang xem trong panel bên phải — dùng CHUNG panel trượt với activeCitation
-  // ở trên (2 state loại trừ nhau: mở cái này thì đóng cái kia, xem
-  // handleOpenAttachment/JSX panel cuối component), không mở tab mới nữa.
+  // The file attachment (NOT an image — images have their own lightbox,
+  // see lightboxImage) currently open in the right panel — SHARES the same
+  // sliding panel as activeCitation above (2 mutually exclusive states:
+  // opening one closes the other, see handleOpenAttachment/the panel JSX
+  // at the end of the component), no longer opens a new tab.
   const [activeAttachment, setActiveAttachment] = useState<{
     objectKey: string;
     fileName: string;
     mimeType: string;
   } | null>(null);
-  // Ảnh đính kèm đang xem to (bấm vào thumbnail trong SentImageAttachment) —
-  // null khi lightbox đang đóng, xem <Dialog> cuối component.
+  // The image attachment currently viewed enlarged (clicked from its
+  // thumbnail in SentImageAttachment) — null when the lightbox is closed,
+  // see the <Dialog> at the end of the component.
   const [lightboxImage, setLightboxImage] = useState<{
     url: string;
     fileName: string;
   } | null>(null);
 
-  // Bề rộng panel xem nguồn (chỉ áp dụng từ sm trở lên — xem
-  // handleCitationPanelResizeStart), nhớ lại giữa các lần mở nhờ localStorage
-  // để không phải kéo lại mỗi lần. Khởi tạo lazy giống isSidebarOpen ở trên.
+  // The source-viewer panel's width (only applies from sm breakpoint up —
+  // see handleCitationPanelResizeStart), remembered across opens via
+  // localStorage so it doesn't need to be resized every time. Lazily
+  // initialized like isSidebarOpen above.
   const [citationPanelWidth, setCitationPanelWidth] = useState<number>(() => {
     if (typeof window === "undefined") return DEFAULT_CITATION_PANEL_WIDTH;
     const stored = Number(
@@ -1209,17 +1280,20 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       ? stored
       : DEFAULT_CITATION_PANEL_WIDTH;
   });
-  // Tắt transition-width trong lúc đang kéo — nếu không, panel sẽ "đuổi
-  // theo" chuột với độ trễ 300ms (transition vốn để dùng cho animation
-  // đóng/mở) thay vì bám sát ngay theo từng pixel kéo.
+  // Turns off transition-width while actively dragging — otherwise the
+  // panel would "chase" the mouse with a 300ms delay (the transition is
+  // meant for the open/close animation) instead of tracking every dragged
+  // pixel immediately.
   const [isResizingCitationPanel, setIsResizingCitationPanel] =
     useState(false);
 
-  // Kéo cạnh trái panel để đổi bề rộng — kéo sang trái (clientX giảm) phải
-  // LÀM RỘNG panel ra (nó nằm bên phải màn hình) nên delta lấy startX trừ
-  // clientX hiện tại, không phải ngược lại. Đăng ký listener thẳng lên
-  // window (không qua React state) vì mousemove bắn liên tục lúc kéo, tránh
-  // re-render cả cây component ngoài phần cần cập nhật.
+  // Drags the panel's left edge to resize it — dragging left (clientX
+  // decreasing) must WIDEN the panel (it sits on the right side of the
+  // screen), so delta is startX minus the current clientX, not the other
+  // way around. Registers the listener directly on window (not through
+  // React state) since mousemove fires continuously while dragging,
+  // avoiding re-rendering the whole component tree beyond what needs
+  // updating.
   const handleCitationPanelResizeStart = (e: React.MouseEvent) => {
     e.preventDefault();
     const startX = e.clientX;
@@ -1253,8 +1327,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           String(latestWidth),
         );
       } catch {
-        // localStorage có thể bị chặn (chế độ ẩn danh...) — bỏ qua, chỉ mất
-        // khả năng nhớ bề rộng lần sau, không ảnh hưởng lần kéo hiện tại.
+        // localStorage may be blocked (private browsing, etc.) — ignore
+        // it, only loses the ability to remember the width next time, no
+        // effect on this current drag.
       }
     };
 
@@ -1264,9 +1339,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     window.addEventListener("mouseup", handleMouseUp);
   };
 
-  // Panel là 1 div thường (không dùng Dialog/Sheet) nên không tự có phím Esc
-  // để đóng như trước — thêm lại cho quen tay, chỉ khi panel đang mở (citation
-  // hoặc attachment, dùng chung 1 panel — xem activeAttachment ở trên).
+  // The panel is a plain div (not Dialog/Sheet), so it doesn't automatically
+  // support the Esc key to close like before — added back for the usual
+  // muscle memory, only while the panel is open (citation or attachment,
+  // sharing the same panel — see activeAttachment above).
   useEffect(() => {
     if (!activeCitation && !activeAttachment) return;
 
@@ -1282,45 +1358,52 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [activeCitation, activeAttachment]);
   const [draggedChatId, setDraggedChatId] = useState<number | null>(null);
-  // "pinned-<id>" / "recent-<id>": vạch đỏ hiện NGAY TRÊN item đó.
-  // "pinned-end" / "recent-end": vạch đỏ hiện ở cuối danh sách nhóm đó.
+  // "pinned-<id>" / "recent-<id>": the red indicator bar shows RIGHT ABOVE
+  // that item.
+  // "pinned-end" / "recent-end": the red indicator bar shows at the end of
+  // that group's list.
   const [dropIndicatorKey, setDropIndicatorKey] = useState<string | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLElement>(null);
   const sessionListRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  // true trong lúc đang chèn tin nhắn cũ vào đầu danh sách (lazy load) — chặn
-  // effect auto-scroll-xuống-cuối bên dưới nhảy lộn xộn vì `messages` đổi.
+  // true while older messages are being prepended to the list (lazy load)
+  // — blocks the auto-scroll-to-bottom effect below from jumping around
+  // erratically just because `messages` changed.
   const isLoadingOlderRef = useRef(false);
-  // true ở lần `messages` đổi đầu tiên sau khi mở/chuyển session (kể cả lần
-  // load đầu khi mount trang) — lần đó phải nhảy THẲNG xuống cuối (behavior
-  // "auto"), không animate "smooth", vì đang load nguyên 1 trang tin nhắn nên
-  // scrollIntoView(smooth) dễ bị ngắt giữa chừng do layout còn đang settle,
-  // gây cảm giác dừng lại ở giữa màn hình thay vì tới đáy.
+  // true on the first time `messages` changes after opening/switching a
+  // session (including the very first load on page mount) — that time
+  // must jump STRAIGHT to the bottom (behavior "auto"), not animate
+  // "smooth", since a whole page of messages is being loaded at once and
+  // scrollIntoView(smooth) can easily get interrupted mid-animation while
+  // the layout is still settling, giving the feeling of stopping in the
+  // middle of the screen instead of reaching the bottom.
   const isInitialLoadRef = useRef(true);
 
   useEffect(() => {
     isInitialLoadRef.current = true;
   }, [activeSessionId]);
 
-  // Tên tab trình duyệt theo đúng tiêu đề cuộc trò chuyện đang mở (giống
-  // Gemini/ChatGPT) — không phải tên cố định "LegalMateVN" ở
-  // app/layout.tsx (đó chỉ còn là fallback lúc chưa mở session nào, vd trang
-  // "Cuộc trò chuyện mới"). Cập nhật lại mỗi khi activeSessionId đổi (chuyển
-  // session) LẪN mỗi khi title của session đang mở tự đổi (tên đang gõ dần
-  // từng chữ từ event title_chunk/title_done — xem chat-store.ts), nên phụ
-  // thuộc cả `chatHistory` chứ không chỉ activeSessionId. Xem
-  // hooks/use-document-title.ts để biết vì sao cần MutationObserver thay vì
-  // chỉ gán document.title 1 lần.
+  // The browser tab's name follows the currently open conversation's title
+  // (like Gemini/ChatGPT) — not the fixed "LegalMateVN" name in
+  // app/layout.tsx (that's now only a fallback while no session is open,
+  // e.g. the "New conversation" screen). Updated both when activeSessionId
+  // changes (switching sessions) AND whenever the open session's own title
+  // changes (typed out gradually char by char from the title_chunk/
+  // title_done events — see chat-store.ts), so it depends on `chatHistory`
+  // too, not just activeSessionId. See hooks/use-document-title.ts for why
+  // a MutationObserver is needed instead of just assigning document.title
+  // once.
   const activeSessionTitle = chatHistory.find(
     (chat) => chat.id === activeSessionId,
   )?.title;
   useDocumentTitle(activeSessionTitle || "LegalMateVN");
 
-  // Độ rộng scrollbar thật của trình duyệt/OS hiện tại (khác nhau tuỳ máy,
-  // và bằng 0 khi nội dung chưa đủ dài để cuộn) — đo trực tiếp thay vì đoán
-  // 1 số cố định, để header chừa đúng khoảng này ra, không đè lên scrollbar.
+  // The current browser/OS's real scrollbar width (varies by machine, and
+  // is 0 when the content isn't tall enough to scroll yet) — measured
+  // directly instead of guessing a fixed number, so the header leaves
+  // exactly this much space and doesn't overlap the scrollbar.
   const [scrollbarWidth, setScrollbarWidth] = useState(0);
 
   useLayoutEffect(() => {
@@ -1333,15 +1416,18 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     return () => window.removeEventListener("resize", measure);
   }, [messages, isNewConversation]);
 
-  // Composer/footer giờ nằm ĐÈ (absolute, bottom-0) lên đáy main thay vì là 1
-  // flex sibling chiếm chỗ riêng — để main luôn cao đúng bằng hết phần còn
-  // lại của cột (thanh cuộn dọc thật của nó kéo dài hết xuống đáy trang, xem
-  // header main bên dưới), NHƯNG vẫn phải đo chiều cao footer thật (đổi liên
-  // tục: composer nhiều dòng, banner lỗi, preview đính kèm...) để chừa đúng
-  // khoảng đệm dưới cùng danh sách tin nhắn, tránh tin nhắn cuối bị footer đè
-  // lên. Dùng ResizeObserver (không phải giá trị cố định) vì nếu chỉ ước
-  // lượng 1 số px, footer cao hơn lúc composer xuống nhiều dòng sẽ che mất 1
-  // phần tin nhắn cuối.
+  // The composer/footer now sits OVERLAID (absolute, bottom-0) on top of
+  // main's bottom instead of being a flex sibling taking up its own space
+  // — so main is always exactly as tall as the rest of the column (its
+  // real vertical scrollbar runs all the way down to the bottom of the
+  // page, see the main header below), BUT the footer's real height (which
+  // changes constantly: a multi-line composer, an error banner, attachment
+  // previews...) still needs to be measured to leave the right amount of
+  // padding at the bottom of the message list, so the last message isn't
+  // covered by the footer. Uses a ResizeObserver (not a fixed value)
+  // because estimating a fixed number of px would let a taller footer
+  // (when the composer wraps to multiple lines) cover part of the last
+  // message.
   const footerRef = useRef<HTMLDivElement>(null);
   const [footerHeight, setFooterHeight] = useState(0);
 
@@ -1363,14 +1449,16 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Đồng bộ MỘT CHIỀU từ URL -> store, chạy khi mount và mỗi khi id trên URL
-  // đổi. Route /sessions/<id> thì áp dụng đúng session đó (kể cả sau reload,
-  // vì lúc này store đã bị reset về null — đọc lại từ URL thay vì để
-  // fetchSessions tự đoán). Route "/" (routeSessionId undefined) đại diện
-  // "cuộc trò chuyện mới": chỉ reset về null nếu trước đó đang trỏ vào 1
-  // session THẬT (id dương) — ví dụ bấm Back từ 1 chat về lại "/" — để không
-  // xoá mất phiên nháp vừa tạo bởi nút "Cuộc trò chuyện mới" (xem
-  // navigateToSession + các handler gọi nó bên dưới).
+  // ONE-WAY sync from URL -> store, runs on mount and whenever the id in
+  // the URL changes. Route /sessions/<id> applies that exact session
+  // (including after a reload, since the store has been reset to null at
+  // that point — read back from the URL instead of letting fetchSessions
+  // guess). Route "/" (routeSessionId undefined) represents "new
+  // conversation": only resets to null if it was previously pointing at a
+  // REAL session (a positive id) — e.g. clicking Back from a chat to "/"
+  // — so it doesn't wipe out a draft session just created by the "New
+  // conversation" button (see navigateToSession + the handlers calling it
+  // below).
   useEffect(() => {
     let cancelled = false;
 
@@ -1382,12 +1470,13 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     };
 
     if (routeSessionId !== undefined) {
-      // routeSessionId là SLUG, không phải id — ưu tiên tra trong danh sách
-      // sidebar đã tải (tức thì, không cần chờ mạng); cache miss (mở thẳng
-      // URL/bookmark/reload trước khi fetchSessions xong, hoặc session cũ
-      // chưa lazy-load tới) thì hỏi BE qua endpoint by-slug. Slug không tồn
-      // tại/không thuộc user này -> bỏ qua im lặng, giữ nguyên state hiện có
-      // thay vì crash cả trang.
+      // routeSessionId is a SLUG, not an id — prefer looking it up in the
+      // already-loaded sidebar list first (instant, no network wait); on
+      // a cache miss (opening the URL/bookmark/reload directly before
+      // fetchSessions finishes, or an older session not yet lazy-loaded),
+      // asks the BE through the by-slug endpoint. A slug that doesn't
+      // exist/doesn't belong to this user -> silently ignored, keeping
+      // the current state instead of crashing the whole page.
       const cached = useChatStore
         .getState()
         .chatHistory.find((chat) => chat.slug === routeSessionId);
@@ -1413,25 +1502,29 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeSessionId]);
 
-  // KHÔNG đồng bộ chiều store -> URL bằng effect nữa (từng làm vậy và bị
-  // lặp vô hạn: effect này đổi URL -> effect URL->store phía trên phản ứng
-  // lại -> có thể set lại store -> effect này lại chạy... hai effect tự động
-  // "đá" lẫn nhau). Thay vào đó, mọi chỗ THỰC SỰ muốn đổi session (chọn chat
-  // ở sidebar, gửi tin đầu tiên tạo session thật, xoá session đang mở, bấm
-  // "cuộc trò chuyện mới") tự gọi router.push/replace ngay tại nơi hành động
-  // xảy ra — xem các handler bên dưới. Effect URL -> store ở trên vẫn là nơi
-  // DUY NHẤT ghi vào store dựa trên URL, nên không còn 2 effect nào tranh
-  // nhau quyết định URL/store nữa.
+  // No longer syncs the store -> URL direction via an effect (that was
+  // tried before and caused an infinite loop: this effect changes the
+  // URL -> the URL->store effect above reacts to it -> may set the store
+  // again -> this effect runs again... the two effects kept "kicking"
+  // each other). Instead, every place that ACTUALLY wants to change the
+  // session (selecting a chat in the sidebar, sending the first message
+  // that creates a real session, deleting the open session, clicking
+  // "New conversation") calls router.push/replace itself right where the
+  // action happens — see the handlers below. The URL -> store effect
+  // above remains the ONLY place writing to the store based on the URL,
+  // so there's no longer 2 effects fighting over deciding the URL/store.
   const navigateToSession = (id: number | null) => {
     if (!id || id <= 0) {
       if (pathname !== "/") router.replace("/");
       return;
     }
-    // Session vừa tạo/chọn luôn đã có sẵn (kèm slug) trong chatHistory tại
-    // thời điểm này — mọi nơi gọi navigateToSession đều chạy SAU khi store
-    // đã ghi session đó vào chatHistory (xem sendMessage/handleSelectSession/
-    // handleConfirmDelete). Fallback về `id` chỉ để không vỡ trận nếu lỡ có
-    // trường hợp chưa lường tới, thà lộ id còn hơn crash điều hướng.
+    // A session that was just created/selected always already exists
+    // (with its slug) in chatHistory at this point — every place that
+    // calls navigateToSession runs AFTER the store has already written
+    // that session into chatHistory (see sendMessage/handleSelectSession/
+    // handleConfirmDelete). Falling back to `id` is only so nothing
+    // breaks if some unforeseen case slips through — better to leak an id
+    // than crash navigation.
     const slug = useChatStore
       .getState()
       .chatHistory.find((chat) => chat.id === id)?.slug;
@@ -1448,9 +1541,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     router.push("/profile");
   };
 
-  // Panel bên phải dùng chung cho citation lẫn attachment (2 state loại trừ
-  // nhau) — mở cái này phải đóng cái kia, không thì panel hiện lẫn lộn tiêu
-  // đề/nội dung cũ của loại trước đó trong khoảnh khắc chuyển tiếp.
+  // The right panel is shared between citation and attachment (2 mutually
+  // exclusive states) — opening one must close the other, otherwise the
+  // panel would briefly show a mix of the old title/content from the
+  // previous type during the transition.
   const handleOpenCitation = (citation: Citation) => {
     setActiveAttachment(null);
     setActiveCitation(citation);
@@ -1481,9 +1575,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     togglePinStore(id);
   };
 
-  // Thả item đang kéo NGAY TRƯỚC targetChatId trong `list` (list là
-  // pinnedChats hoặc recentChats — chỉ sắp xếp trong cùng nhóm ghim/không
-  // ghim, không kéo xuyên nhóm vì ghim/bỏ ghim đã có nút riêng).
+  // Drops the dragged item RIGHT BEFORE targetChatId within `list` (list is
+  // either pinnedChats or recentChats — only reorders within the same
+  // pinned/unpinned group, dragging across groups isn't supported since
+  // pinning/unpinning already has its own button).
   const handleDropBefore = (list: ChatHistoryItem[], targetChatId: number) => {
     if (draggedChatId === null || draggedChatId === targetChatId) return;
 
@@ -1498,7 +1593,8 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     setDraggedChatId(null);
   };
 
-  // Thả vào khoảng trống cuối danh sách — đẩy xuống vị trí cuối cùng của nhóm.
+  // Dropped into the empty space at the end of the list — moves it to the
+  // last position of the group.
   const handleDropAtEnd = (list: ChatHistoryItem[]) => {
     if (draggedChatId === null) return;
 
@@ -1537,28 +1633,33 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     }
   }, [isGenerating]);
 
-  // Bố cục composer kiểu Gemini: chỉ 1 dòng thì icon + textarea + nút gửi
-  // nằm NGANG HÀNG; tràn quá 1 dòng mới đưa thanh công cụ XUỐNG dòng riêng
-  // bên dưới (xem JSX composer).
+  // Gemini-style composer layout: a single line keeps the icons +
+  // textarea + send button all on ONE ROW; overflowing past one line
+  // moves the toolbar DOWN to its own row below (see the composer JSX).
   const [isComposerMultiline, setIsComposerMultiline] = useState(false);
-  // Đồng bộ với isComposerMultiline nhưng đọc được NGAY trong callback dưới
-  // (không lệch pha 1 nhịp như state, vì ResizeObserver có thể bắn nhiều
-  // lần liên tiếp trước khi React kịp re-render).
+  // Mirrors isComposerMultiline but readable IMMEDIATELY inside the
+  // callback below (no one-tick lag like state, since ResizeObserver can
+  // fire multiple times in a row before React gets a chance to
+  // re-render).
   const isComposerMultilineRef = useRef(false);
-  // Bề rộng textarea LÚC ĐANG ở chế độ 1 dòng (hẹp hơn, chừa chỗ cho các
-  // icon nằm cùng hàng) — dùng làm bề rộng đo thử cho mirrorRef bên dưới.
+  // The textarea's width WHILE in single-line mode (narrower, leaving
+  // room for the icons on the same row) — used as the width to measure
+  // against for mirrorRef below.
   const singleLineWidthRef = useRef(0);
-  // Bản sao ẩn (visibility:hidden, position:absolute — không chiếm layout,
-  // không hiện ra) của nội dung textarea, LUÔN đo ở đúng bề rộng "1 dòng"
-  // (singleLineWidthRef), bất kể textarea thật đang rộng hay hẹp. Bắt buộc
-  // phải tách riêng thế này: nếu đo thẳng lên textarea thật thì mỗi lần
-  // relayout wide/narrow lại đổi bề rộng, số dòng wrap tính lại có thể đảo
-  // ngược kết quả (1 dòng ở bề rộng đầy đủ nhưng 2 dòng ở bề rộng hẹp) ->
-  // 1 dòng/nhiều dòng cứ lật qua lật lại vô hạn mỗi khi layout đổi, gây
-  // hiện tượng trang giật liên tục lên xuống ngay khi vừa xuống dòng 2.
+  // A hidden copy (visibility:hidden, position:absolute — takes no layout
+  // space, never shown) of the textarea's content, ALWAYS measured at the
+  // exact "single line" width (singleLineWidthRef), regardless of whether
+  // the real textarea is currently wide or narrow. Must be kept separate
+  // like this: measuring directly against the real textarea would mean
+  // every wide/narrow relayout changes its width, and the recomputed wrap
+  // line count could flip the result (one line at full width but two
+  // lines at the narrow width) -> single-line/multi-line would keep
+  // flip-flopping forever every time the layout changes, causing the page
+  // to jitter up and down repeatedly right as it wraps to a second line.
   const composerMirrorRef = useRef<HTMLDivElement>(null);
-  // Cho phép gọi lại đúng hàm đo ở effect [inputValue] bên dưới — xem lý do
-  // cần gọi thêm ngoài ResizeObserver ngay tại đó.
+  // Lets the same measuring function be called again from the
+  // [inputValue] effect below — see the reason an extra call is needed
+  // beyond the ResizeObserver right there.
   const measureComposerRef = useRef<() => void>(() => {});
 
   useEffect(() => {
@@ -1567,21 +1668,24 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     if (!el || !mirror) return;
 
     const measure = () => {
-      // Chỉ cập nhật lại bề rộng "1 dòng" trong lúc đang thật sự ở chế độ 1
-      // dòng (textarea đang hẹp) — nếu đo cả lúc đang nhiều dòng (textarea
-      // đang rộng full) sẽ ghi đè sai giá trị, phá vỡ tính ổn định ở trên.
+      // Only updates the "single line" width while genuinely in
+      // single-line mode (the textarea is narrow) — measuring while in
+      // multi-line mode (the textarea is full width) would overwrite it
+      // with the wrong value, breaking the stability described above.
       if (!isComposerMultilineRef.current) {
         const width = el.getBoundingClientRect().width;
         if (width > 0) singleLineWidthRef.current = width;
       }
       if (singleLineWidthRef.current <= 0) return;
 
-      // Copy y NGUYÊN font-size/line-height/padding ĐÃ RESOLVE của textarea
-      // thật sang mirror, thay vì lặp lại class Tailwind trên mirror — nếu
-      // sau này class font-size của composer đổi (breakpoint khác đi) mà
-      // quên sửa theo ở mirror, chiều cao "1 dòng" tính ra sẽ sai lệch với
-      // chiều cao thật, khiến composer bị coi là nhiều dòng NGAY CẢ KHI
-      // RỖNG. Đọc trực tiếp từ computed style tránh được rủi ro lệch pha đó.
+      // Copies the RESOLVED font-size/line-height/padding of the real
+      // textarea onto the mirror exactly as-is, instead of repeating the
+      // Tailwind classes on the mirror — if the composer's font-size
+      // class changes later (a different breakpoint) and the mirror is
+      // forgotten, the computed "single line" height would drift out of
+      // sync with the real height, making the composer be treated as
+      // multi-line EVEN WHEN EMPTY. Reading directly from the computed
+      // style avoids that risk of drifting out of sync.
       const style = window.getComputedStyle(el);
       mirror.style.fontSize = style.fontSize;
       mirror.style.fontFamily = style.fontFamily;
@@ -1600,7 +1704,8 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       const paddingY =
         parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
       const singleLineHeight = lineHeight + paddingY;
-      // +1px dung sai làm tròn sub-pixel giữa các trình duyệt.
+      // +1px tolerance for sub-pixel rounding differences between
+      // browsers.
       const next = mirror.scrollHeight > singleLineHeight + 1;
 
       if (next !== isComposerMultilineRef.current) {
@@ -1620,15 +1725,17 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     };
   }, []);
 
-  // Riêng ResizeObserver ở trên là KHÔNG ĐỦ khi đang ở chế độ nhiều dòng:
-  // textarea thật lúc này rộng full, nên khi người dùng xoá dần từng ký tự
-  // (backspace/delete) — khác với Ctrl+A rồi xoá 1 phát — chiều cao render
-  // của nó có thể đã tụt về đúng 1 dòng từ RẤT SỚM (vì rộng nên chứa được
-  // nhiều chữ hơn 1 dòng) và đứng yên ở đó cho mọi lần xoá tiếp theo, kể cả
-  // xoá tới rỗng — ResizeObserver không còn gì để báo nữa nên không gọi lại
-  // measure(), khiến isComposerMultiline bị kẹt ở true dù nội dung đã rỗng.
-  // Gọi thẳng measure() mỗi khi inputValue đổi để không phụ thuộc riêng vào
-  // việc textarea thật có tự đổi kích thước hay không.
+  // The ResizeObserver above alone is NOT ENOUGH while in multi-line mode:
+  // the real textarea is full width at that point, so as the user deletes
+  // characters one at a time (backspace/delete) — unlike Ctrl+A then
+  // deleting in one go — its rendered height may have already dropped
+  // back to exactly one line VERY EARLY (since being wide lets it fit
+  // more characters per line) and then stays there for every subsequent
+  // deletion, even down to empty — the ResizeObserver has nothing left to
+  // report so it never calls measure() again, leaving isComposerMultiline
+  // stuck at true even though the content is empty. Calling measure()
+  // directly whenever inputValue changes removes the dependency on
+  // whether the real textarea happens to resize itself.
   useEffect(() => {
     measureComposerRef.current();
   }, [inputValue]);
@@ -1650,9 +1757,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     }
   };
 
-  // Chèn tin nhắn cũ hơn vào đầu danh sách mà không làm màn hình giật: đo
-  // scrollHeight trước/sau khi DOM cập nhật rồi bù lại scrollTop đúng bằng
-  // phần chiều cao vừa thêm vào phía trên, để nội dung đang xem đứng yên.
+  // Prepends older messages to the list without making the screen jump:
+  // measures scrollHeight before/after the DOM updates, then compensates
+  // scrollTop by exactly the height that was just added above, so the
+  // content currently being viewed stays put.
   const handleLoadOlderMessages = async () => {
     const container = scrollContainerRef.current;
     if (!container) return;
@@ -1672,9 +1780,9 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     });
   };
 
-  // Sidebar chỉ NỐI THÊM vào cuối (không chèn đầu như message), nên không
-  // cần bù scrollTop — cuộn gần đáy là tải tiếp trang session không ghim
-  // cũ hơn.
+  // The sidebar only APPENDS at the end (doesn't prepend like messages
+  // do), so no scrollTop compensation is needed — scrolling near the
+  // bottom loads the next page of older, unpinned sessions.
   const handleSessionListScroll = () => {
     const container = sessionListRef.current;
     if (!container) return;
@@ -1691,21 +1799,26 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
 
   const onSubmit = async (e?: React.FormEvent) => {
     e?.preventDefault();
-    // Chặn gửi nếu còn file đang upload/resolve (chưa có objectKey) hoặc
-    // upload lỗi (phải đợi xong hoặc xoá trước) — KHÁC lỗi đọc nội dung
-    // (result.error), file đó vẫn "ready", vẫn gửi được bình thường
-    // (fail-soft, AI service tự xử lý phần không đọc được).
+    // Blocks sending while a file is still uploading/resolving (no
+    // objectKey yet) or failed to upload (must wait for it to finish or
+    // remove it first) — DIFFERENT from a content-reading error
+    // (result.error), that file is still "ready" and can still be sent
+    // normally (fail-soft, the AI service handles the unreadable part on
+    // its own).
     if (!inputValue.trim() || isGenerating || hasBlockingAttachment) return;
 
-    // Gửi tin xong mà mic vẫn đang mở thì tắt luôn — tránh ghi âm "mồ côi"
-    // chạy ngầm trong lúc AI trả lời (kết quả nhận diện lúc đó có nối vào
-    // đâu cũng vô nghĩa, ô nhập đã được xoá trắng ngay bên dưới).
+    // If the mic is still open when the message is sent, turn it off too
+    // — avoids an "orphaned" recording running in the background while
+    // the AI is answering (whatever it recognizes at that point has
+    // nowhere meaningful to go, the input has already been cleared right
+    // below).
     if (isVoiceListening) stopVoiceInput();
 
     const textToSend = inputValue;
-    // CHỈ gửi đúng field backend AttachmentDto khai báo (xem
-    // types/chat.ts::AttachmentPayload) — gửi nguyên `result` (isImage/error,
-    // chỉ để hiện chip) sẽ bị 400 vì ValidationPipe bật forbidNonWhitelisted.
+    // Sends ONLY the exact fields the backend's AttachmentDto declares
+    // (see types/chat.ts::AttachmentPayload) — sending the raw `result`
+    // (isImage/error, only used to show the chip) would get a 400 since
+    // ValidationPipe has forbidNonWhitelisted enabled.
     const attachmentsToSend: AttachmentPayload[] = attachments
       .filter((a) => a.status === "ready" && a.result)
       .map((a) => {
@@ -1717,10 +1830,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           mimeType,
           size,
           extractedText: extractedText ?? undefined,
-          // Blob URL riêng cho bong bóng message vừa gửi — KHÔNG dùng chung
-          // với attachmentPreviews của composer vì mảng đó bị revoke ngay khi
-          // setAttachments(() => []) chạy bên dưới. chat-store.ts tự lọc field
-          // này ra trước khi gửi lên BE (BE không biết field này).
+          // A dedicated blob URL for the just-sent message bubble — NOT
+          // shared with the composer's attachmentPreviews since that array
+          // gets revoked as soon as setAttachments(() => []) runs below.
+          // chat-store.ts strips this field out before sending to the BE
+          // (the BE doesn't know about this field).
           previewUrl: mimeType.startsWith("image/")
             ? URL.createObjectURL(a.file)
             : undefined,
@@ -1785,13 +1899,15 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       }));
 
       setAttachments((prev) => [...prev, ...newEntries]);
-      // Upload+resolve NGAY, không đợi Send — xem AiService.resolveAttachment
-      // bên BE. Chạy song song giữa các file (không await tuần tự).
+      // Uploads+resolves IMMEDIATELY, without waiting for Send — see
+      // AiService.resolveAttachment on the BE. Runs in parallel across
+      // files (not awaited sequentially).
       newEntries.forEach((entry) => {
         void uploadOneAttachment(entry);
       });
     }
-    // Reset để chọn lại đúng file/ảnh đó ở lần sau vẫn kích hoạt onChange.
+    // Reset so selecting the exact same file/image again next time still
+    // triggers onChange.
     e.target.value = "";
   };
 
@@ -1819,9 +1935,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     void uploadOneAttachment(retried);
   };
 
-  // Preview ảnh cần 1 object URL riêng cho mỗi file — tạo theo attachments
-  // hiện có, và PHẢI revoke khi attachments đổi/unmount để không rò rỉ bộ
-  // nhớ (object URL giữ tham chiếu tới blob cho tới khi bị revoke tường minh).
+  // The image preview needs a dedicated object URL per file — created
+  // from the current attachments, and MUST be revoked when attachments
+  // changes/unmounts to avoid a memory leak (an object URL keeps a
+  // reference to the blob until explicitly revoked).
   const attachmentPreviews = useMemo(
     () =>
       attachments.map((attachment) => ({
@@ -1843,11 +1960,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
 
   const handleCopyMessage = async (id: string | number, content: string) => {
     try {
-      // Bỏ marker trích dẫn "[[n]]" (xem CITATION_MARKER_RE, model chèn
-      // inline ngay sau câu/mệnh đề — hiển thị trên màn hình thành số bấm
-      // được, xem remarkCitationRefs) trước khi copy — người dùng copy câu
-      // trả lời để dùng chỗ khác, không cần/không hiểu mấy con số trích dẫn
-      // nội bộ này.
+      // Strips the "[[n]]" citation marker (see CITATION_MARKER_RE, the
+      // model inserts it inline right after a sentence/clause — rendered
+      // on screen as a clickable number, see remarkCitationRefs) before
+      // copying — the user copies the answer to use elsewhere and doesn't
+      // need/understand these internal citation numbers.
       const textToCopy = content
         .replace(CITATION_MARKER_RE, "")
         .replace(/[ \t]{2,}/g, " ");
@@ -1857,16 +1974,19 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         setCopiedMessageId((current) => (current === id ? null : current));
       }, 1500);
     } catch {
-      // Clipboard API có thể bị chặn (context không an toàn, thiếu quyền) —
-      // bỏ qua lặng lẽ, không phải lỗi nghiêm trọng cần báo người dùng.
+      // The Clipboard API may be blocked (insecure context, missing
+      // permission) — ignored silently, not a serious error that needs
+      // reporting to the user.
     }
   };
 
-  // "download": mở thẳng URL — BE đã ép Content-Disposition "attachment" nên
-  // trình duyệt tự tải về, không cần xử lý gì thêm ở FE. "view": lồng URL đó
-  // vào Google Docs Viewer, mở tab mới (không có viewer nhúng sẵn trong app
-  // cho tin nhắn chat như trang admin xem tài liệu, nên mở tab mới là hợp lý
-  // nhất). Cùng 1 URL BE dùng được cho cả 2 việc — xem
+  // "download": opens the URL directly — the BE already forces
+  // Content-Disposition "attachment" so the browser downloads it on its
+  // own, nothing else needs handling on the FE. "view": embeds that URL
+  // into the Google Docs Viewer, opened in a new tab (there's no embedded
+  // viewer built into the app for chat messages like the admin document
+  // view page has, so opening a new tab is the most sensible option). The
+  // same URL from the BE works for both — see
   // ChatMessageExportService.getExportUrl.
   const handleExportMessage = async (
     messageId: string | number,
@@ -1883,18 +2003,20 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       if (mode === "download") {
         window.open(url, "_blank");
       } else {
-        // KHÔNG kèm "embedded=true" — tham số đó chỉ hợp khi nhúng trong
-        // <iframe> (như trang admin xem tài liệu), còn ở đây mở hẳn 1 tab
-        // mới nên cần bản Google Docs Viewer ĐẦY ĐỦ (có toolbar + nút "Mở
-        // bằng Google Tài liệu"), không phải bản rút gọn không toolbar.
+        // Does NOT include "embedded=true" — that parameter only makes
+        // sense when embedded in an <iframe> (like the admin document view
+        // page), but here a whole new tab is opened so the FULL Google
+        // Docs Viewer is needed (with a toolbar + an "Open with Google
+        // Docs" button), not the stripped-down toolbar-less version.
         window.open(
           `https://docs.google.com/viewer?url=${encodeURIComponent(url)}`,
           "_blank",
         );
       }
     } catch {
-      // Mất mạng/LibreOffice lỗi lúc convert — bỏ qua lặng lẽ giống
-      // handleCopyMessage, spinner tắt là người dùng biết để bấm lại.
+      // Network loss/LibreOffice error during conversion — ignored
+      // silently just like handleCopyMessage, the spinner turning off
+      // lets the user know to try again.
     } finally {
       setExportingMessageId((current) =>
         current === messageId ? null : current,
@@ -1909,7 +2031,8 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     }
   };
 
-  // Tìm kiếm tương đối: bỏ dấu cả 2 vế nên gõ "luat" vẫn khớp "luật".
+  // Fuzzy search: diacritics are stripped from both sides, so typing
+  // "luat" still matches "luật".
   const normalizedSearchQuery = stripDiacritics(
     debouncedSearchQuery.trim().toLowerCase(),
   );
@@ -1927,9 +2050,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     pinnedChats.length === 0 &&
     recentChats.length === 0;
   const lastMessage = messages[messages.length - 1];
-  // Bong bóng trả lời được tạo rỗng ngay từ đầu rồi điền dần theo SSE — chỉ
-  // hiện spinner trước khi có token đầu tiên, tránh spinner nằm thừa dưới
-  // chữ đang chảy vào.
+  // The answer bubble is created empty right from the start and filled in
+  // gradually via SSE — only shows the spinner before the first token
+  // arrives, avoiding a leftover spinner sitting below text that's
+  // already streaming in.
   const isWaitingForFirstToken =
     isGenerating &&
     lastMessage?.role === "assistant" &&
@@ -1961,9 +2085,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         <div className="flex flex-wrap gap-2 px-2 pt-1">
           {attachmentPreviews.map(({ attachment, url }) => {
             const { localId, file, status, result, errorMessage } = attachment;
-            // "ready" nhưng result.error có giá trị = đọc nội dung lỗi
-            // (fail-soft, KHÔNG chặn gửi) — khác "error" = upload thất bại
-            // hẳn (phải xoá/thử lại).
+            // "ready" but result.error has a value = failed to read the
+            // content (fail-soft, does NOT block sending) — different
+            // from "error" = the upload itself outright failed (must
+            // remove/retry).
             const contentWarning = status === "ready" ? result?.error : null;
             const hasWarning = status === "error" || Boolean(contentWarning);
             const accentClass =
@@ -1983,9 +2108,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                     <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                   </span>
                 ) : url ? (
-                  // next/image không tối ưu được blob: URL cục bộ (chỉ tồn tại
-                  // phía client, không phải asset tĩnh/remote) — dùng <img>
-                  // thường là lựa chọn đúng ở đây, không phải thiếu sót.
+                  // next/image can't optimize a local blob: URL (it only
+                  // exists client-side, not a static/remote asset) — using
+                  // a plain <img> is the correct choice here, not an
+                  // oversight.
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={url}
@@ -2074,15 +2200,17 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         onChange={handleAttachmentsSelected}
       />
 
-      {/* 1 dòng: icon + textarea + nút gửi nằm ngang hàng (giống Gemini).
-          Tràn quá 1 dòng: `isComposerMultiline` bật `flex-wrap` + `order-first
-          basis-full` cho Textarea để nó tự xuống dòng riêng, đẩy 2 cụm nút
-          xuống hàng dưới (justify-between chỉ áp dụng cho HÀNG chứa 2 cụm
-          nút vì flexbox tính justify-content theo từng dòng đã wrap riêng
-          biệt). Giữ NGUYÊN cấu trúc DOM (chỉ đổi className) giữa 2 trạng
-          thái — nếu tách thành 2 nhánh JSX riêng, Textarea sẽ bị unmount/
-          remount mỗi lần chuyển 1 dòng <-> nhiều dòng, mất focus/con trỏ
-          đang gõ dở. */}
+      {/* Single line: icons + textarea + send button sit on one row (like
+          Gemini). Overflowing past one line: `isComposerMultiline` turns
+          on `flex-wrap` + `order-first basis-full` for the Textarea so it
+          wraps to its own row, pushing the two button groups down to the
+          row below (justify-between only applies to the ROW containing
+          the two button groups, since flexbox computes justify-content
+          per individually wrapped line). Keeps the DOM structure UNCHANGED
+          (only the className differs) between the two states — splitting
+          this into two separate JSX branches would unmount/remount the
+          Textarea every time it switches between single-line <-> multi-line,
+          losing focus/the cursor mid-typing. */}
       <div
         className={`flex items-center gap-1 sm:gap-2 ${
           isComposerMultiline ? "flex-wrap justify-between" : ""
@@ -2192,25 +2320,28 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           onKeyDown={handleKeyDown}
           autoFocus
           placeholder={t("chat.composerPlaceholder")}
-          // text-base md:text-sm (khớp breakpoint "md:" mặc định của
-          // Textarea base ở ui/textarea.tsx, không dùng "sm:") — dưới 768px
-          // (mọi điện thoại) PHẢI >=16px, nếu không Safari iOS tự động zoom
-          // cả trang khi focus vào ô này, vỡ layout mà chỉ pinch zoom ra mới
-          // hết. Trước đây dùng "text-sm sm:text-base" (14px dưới 640px) nên
-          // vẫn dính zoom trên điện thoại; xem thêm giải thích ở effect đo
-          // mirror bên dưới.
+          // text-base md:text-sm (matches the "md:" breakpoint the base
+          // Textarea uses by default in ui/textarea.tsx, not "sm:") —
+          // below 768px (every phone) this MUST be >=16px, otherwise
+          // Safari on iOS auto-zooms the whole page when this field gets
+          // focused, breaking the layout until the user manually pinches
+          // back out. Previously used "text-sm sm:text-base" (14px below
+          // 640px) which still triggered the zoom on phones; see further
+          // explanation in the mirror-measuring effect below.
           className={`min-h-0 max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-1.5 text-base md:text-sm text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100 placeholder:truncate placeholder:overflow-hidden placeholder:whitespace-nowrap ${
             isComposerMultiline ? "order-first basis-full" : "flex-1 min-w-0"
           }`}
           rows={1}
           disabled={isGenerating}
         />
-        {/* Bản sao ẩn để đo wrap ổn định ở bề rộng "1 dòng" — xem giải thích
-            ở composerMirrorRef. `absolute` đưa nó ra khỏi flex layout (không
-            ảnh hưởng các anh em trong hàng), `invisible` để không hiện ra.
-            KHÔNG khai class font-size/padding riêng ở đây — effect phía trên
-            copy thẳng computed style TỪ Textarea thật sang, để không bao giờ
-            lệch nhau dù sau này class của Textarea đổi. */}
+        {/* A hidden copy used to measure wrapping stably at the "single
+            line" width — see the explanation at composerMirrorRef.
+            `absolute` takes it out of the flex layout (doesn't affect its
+            siblings in the row), `invisible` keeps it from showing. Does
+            NOT declare its own font-size/padding classes here — the
+            effect above copies the computed style directly FROM the real
+            Textarea, so they can never drift out of sync even if the
+            Textarea's classes change later. */}
         <div
           ref={composerMirrorRef}
           aria-hidden="true"
@@ -2600,10 +2731,12 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                           </div>
                         )}
 
-                        {/* Đứng riêng NGOÀI bong bóng đỏ (giống ảnh ở trên),
-                            không lồng bên trong nữa — thẻ trắng/nền trung tính
-                            kiểu ChatGPT lồng trong bong bóng đỏ sẽ vỡ tông màu,
-                            đứng riêng mới nổi bật và dễ bấm để xem. */}
+                        {/* Stands SEPARATE from the colored bubble (like
+                            the image above), no longer nested inside it —
+                            a white/neutral ChatGPT-style card nested inside
+                            the colored bubble would clash with the color
+                            scheme, standing separate makes it stand out and
+                            is easier to click to view. */}
                         {fileAttachments.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 justify-end">
                             {fileAttachments.map((attachment, aIdx) => (
@@ -2634,9 +2767,10 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                       </div>
                     </div>
                   ) : (
-                    // Trả lời AI hiển thị dạng văn bản thường, không bong bóng/avatar
-                    // (theo phong cách các AI chat hiện đại như Claude). Render
-                    // markdown vì AI trả lời kèm bullet point (*), in đậm, v.v.
+                    // The AI's answer is shown as plain text, no bubble/avatar
+                    // (following the style of modern AI chats like Claude).
+                    // Renders markdown since the AI's answer includes bullet
+                    // points (*), bold text, etc.
                     <div key={msg.id} className="group pr-2 sm:pr-8">
                       {msg.isStatusPlaceholder ? (
                         <div className="flex items-center gap-2">
@@ -2784,14 +2918,17 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
               </Button>
             )}
 
-            {/* absolute (không phải flex sibling thường, và KHÔNG sticky bên
-                trong main) — luôn nằm đúng đáy cột bất kể main dài hay ngắn
-                (sticky chỉ "dính đáy" khi có đủ nội dung để cuộn, đoạn hội
-                thoại ngắn sẽ khiến nó trồi lên giữa trang). main vẫn luôn cao
-                đúng bằng hết phần còn lại của cột (không mất chỗ vào footer
-                nữa) nên thanh cuộn dọc thật của nó vẫn kéo dài hết xuống đáy
-                trang; div bọc trong main tự chừa đúng padding-bottom bằng
-                chiều cao footer đo được (footerHeight) để không bị đè lên. */}
+            {/* absolute (not a regular flex sibling, and NOT sticky inside
+                main) — always sits exactly at the bottom of the column no
+                matter how tall or short main is (sticky only "sticks to
+                the bottom" when there's enough content to scroll, a short
+                conversation would leave it floating in the middle of the
+                page). main is still always exactly as tall as the rest of
+                the column (no longer loses space to the footer), so its
+                real vertical scrollbar still runs all the way down to the
+                bottom of the page; the div wrapped inside main leaves the
+                exact padding-bottom matching the measured footer height
+                (footerHeight) so it doesn't get covered. */}
             <footer
               ref={footerRef}
               className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-background via-background to-transparent pt-2 pb-4 px-4 sm:px-6 w-full"
@@ -2866,9 +3003,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           showCloseButton={false}
           className="max-w-[92vw] sm:max-w-3xl border-none bg-transparent p-0 ring-0"
         >
-          {/* Nút đóng tự làm (thay showCloseButton mặc định) — nền tối +
-              icon trắng để luôn thấy rõ dù ảnh nền sáng hay tối, nổi hẳn ra
-              ngoài góc ảnh cho người không biết bấm ra ngoài vẫn đóng được. */}
+          {/* A custom-built close button (replacing the default
+              showCloseButton) — a dark background + white icon so it's
+              always clearly visible whether the underlying image is light
+              or dark, floating clearly outside the image's corner so
+              someone who doesn't know to click outside can still close it. */}
           <DialogClose
             aria-label={t("chat.closeImagePreview")}
             className="absolute -top-3 -right-3 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-foreground text-background shadow-md hover:opacity-90"
@@ -2886,19 +3025,22 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         </DialogContent>
       </Dialog>
 
-      {/* Panel xem nguồn trích dẫn / file đính kèm — dùng CHUNG 1 panel cho cả
-          2 (activeCitation lẫn activeAttachment, loại trừ nhau — xem
-          handleOpenAttachment và các nơi setActiveCitation). 2 kiểu hành vi
-          tùy bề rộng màn hình:
-          - Từ sm (≥640px) trở lên: ĐẨY layout thật (khung chat thu hẹp lại
-            nhường chỗ), là 1 sibling bình thường trong flex row của layout
-            chính (giống <aside> sidebar bên trái), không dùng portal/overlay
-            mờ nền. Đóng/mở bằng transition width (w-0 <-> w-150/w-180).
-          - Dưới sm (điện thoại): KHÔNG đủ chỗ để chia đôi màn hình có nghĩa,
-            nên chuyển hẳn sang toàn màn hình (fixed inset-0), trượt vào bằng
-            transform thay vì width — object luôn nằm ngoài flex-row bình
-            thường (fixed) nên không còn tranh chấp bề rộng với khung chat
-            (nguyên nhân gây vỡ layout khi thử ở màn hình hẹp). */}
+      {/* The panel for viewing a citation source / a file attachment —
+          SHARES the same panel for both (activeCitation and
+          activeAttachment, mutually exclusive — see handleOpenAttachment
+          and the places calling setActiveCitation). 2 behaviors depending
+          on screen width:
+          - From sm (≥640px) up: ACTUALLY PUSHES the layout (the chat panel
+            shrinks to make room), a regular sibling in the main layout's
+            flex row (like the <aside> sidebar on the left), no portal/dim
+            overlay used. Opens/closes via a width transition (w-0 <->
+            w-150/w-180).
+          - Below sm (phones): NOT enough room to meaningfully split the
+            screen, so it switches entirely to full-screen (fixed
+            inset-0), sliding in via a transform instead of width — the
+            element always sits outside the normal flex-row (fixed), so it
+            no longer competes for width with the chat panel (the cause of
+            broken layout when tried on narrow screens). */}
       <div
         style={
           { "--citation-panel-w": `${citationPanelWidth}px` } as React.CSSProperties
@@ -2916,10 +3058,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         }`}
       >
         <div className="relative flex h-full w-full flex-col sm:w-(--citation-panel-w)">
-          {/* Tay kéo đổi bề rộng — chỉ có ý nghĩa từ sm trở lên (dưới sm panel
-              chiếm toàn màn hình, không có gì để "kéo rộng thêm"). Vùng bấm
-              rộng hơn vạch hiển thị (w-1 giữa vùng w-4) để dễ trúng bằng
-              chuột mà không cần canh pixel chính xác. */}
+          {/* The resize handle — only meaningful from sm up (below sm the
+              panel takes the whole screen, nothing to "resize wider").
+              The clickable area is wider than the visible bar (a w-1 bar
+              inside a w-4 hit area) so it's easy to grab with the mouse
+              without needing pixel-precise aim. */}
           <div
             role="separator"
             aria-orientation="vertical"
@@ -2948,14 +3091,18 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
               <X className="size-4" />
             </Button>
           </div>
-          {/* scrollbar-gutter: stable — LUÔN chừa sẵn chỗ cho thanh cuộn dọc kể
-              cả khi nội dung chưa tràn (chưa cần thanh cuộn thật). Không có
-              dòng này, PdfCitationViewer đo bề rộng khả dụng LÚC panel còn
-              trống/đang tải (chưa có thanh cuộn) rồi mới vẽ đủ nội dung khiến
-              thanh cuộn dọc xuất hiện NGAY SAU ĐÓ — bề rộng thật lúc này hụt
-              đi đúng bằng bề ngang thanh cuộn, kích hoạt ResizeObserver vẽ lại
-              lần 2 ở kích thước mới NGAY GIỮA LÚC hiệu ứng cuộn tới đoạn trích
-              đang chạy dở, tranh chấp vị trí cuộn cuối cùng (cuộn bị lố). */}
+          {/* scrollbar-gutter: stable — ALWAYS reserves space for the
+              vertical scrollbar even when the content doesn't overflow yet
+              (no real scrollbar needed yet). Without this line,
+              PdfCitationViewer measures the available width WHILE the
+              panel is still empty/loading (no scrollbar yet), then once
+              enough content is painted the vertical scrollbar appears
+              RIGHT AFTER — the real width at that point shrinks by exactly
+              the scrollbar's width, triggering the ResizeObserver to
+              re-render a second time at the new size RIGHT IN THE MIDDLE
+              of the scroll-to-citation animation still running,
+              fighting over the final scroll position (causing
+              over-scrolling). */}
           <div className="flex-1 overflow-y-auto scrollbar-gutter-stable">
             {activeCitation?.document_id && (
               <div className="px-4 py-4">

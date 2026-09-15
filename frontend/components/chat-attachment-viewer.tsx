@@ -16,16 +16,18 @@ interface ChatAttachmentViewerProps {
 const DOCX_MIME_TYPE =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-// Xem trước file đính kèm chat (PDF/DOCX/TXT/ảnh) NGAY TRONG panel bên phải —
-// tái dùng đúng panel trượt đang dùng cho "xem nguồn trích dẫn" (activeCitation
-// trong chat-interface.tsx), thay vì mở tab mới. Khác DocumentCitationViewer
-// (chỉ nhận documentId, đọc qua DocumentModule — dành cho văn bản luật đã
-// ingest): đây là file người dùng tự upload qua ChatAttachmentService, không
-// có Document entity riêng, nhưng BE (ChatAttachmentService.getDisplayContent)
-// vẫn tự convert DOCX sang PDF qua CÙNG LibreOffice pipeline mà DocumentModule
-// dùng — nên ở đây DOCX/PDF dùng chung PdfCitationViewer (pdf.js), không cần
-// docx-preview (tự vẽ HTML, chất lượng/zoom kém hơn hẳn) nữa. Chỉ TXT/ảnh là
-// còn render riêng vì trình duyệt vốn đã xem được thẳng, không cần convert.
+// Previews a chat attachment (PDF/DOCX/TXT/image) RIGHT IN the side panel
+// — reuses the exact same sliding panel used for "view citation source"
+// (activeCitation in chat-interface.tsx), instead of opening a new tab.
+// Unlike DocumentCitationViewer (only takes a documentId, read through
+// DocumentModule — for ingested legal documents): this is a file the user
+// uploaded themselves via ChatAttachmentService, with no dedicated
+// Document entity, but the BE (ChatAttachmentService.getDisplayContent)
+// still converts DOCX to PDF itself through the SAME LibreOffice pipeline
+// DocumentModule uses — so here DOCX/PDF share PdfCitationViewer (pdf.js),
+// no more need for docx-preview (renders its own HTML, much lower
+// quality/zoom). Only TXT/images still render separately since a browser
+// can already view them directly, no conversion needed.
 export function ChatAttachmentViewer({
   objectKey,
   fileName,
@@ -54,8 +56,9 @@ export function ChatAttachmentViewer({
         if (cancelled) return;
 
         if (isPdfLike) {
-          // DOCX cũng vào đây — BE đã tự convert sang PDF thật trước khi trả
-          // về (Content-Type: application/pdf), xem ChatAttachmentService.
+          // DOCX comes through here too — the BE has already converted
+          // it to a real PDF before returning it (Content-Type:
+          // application/pdf), see ChatAttachmentService.
           const buffer = await (await fetch(url)).arrayBuffer();
           if (cancelled) return;
           setPdfData(buffer);
@@ -85,12 +88,13 @@ export function ChatAttachmentViewer({
     return () => {
       cancelled = true;
     };
-    // t đổi tham chiếu mỗi lần component cha re-render (t đặc biệt không hề
-    // memo hoá — xem cùng lưu ý ở DocumentCitationViewer) — cố tình KHÔNG đưa
-    // vào deps, nếu không effect sẽ tự khởi động lại (setIsLoading(true)) mỗi
-    // khi ChatInterface re-render (vd SSE stream câu trả lời khác đang chạy),
-    // khiến panel kẹt mãi ở "Đang tải dữ liệu..." vì chưa kịp fetch xong đã
-    // bị reset lại từ đầu.
+    // t changes reference on every parent re-render (t in particular is
+    // never memoized — see the same note in DocumentCitationViewer) —
+    // deliberately NOT included in deps, otherwise the effect would
+    // restart itself (setIsLoading(true)) on every ChatInterface
+    // re-render (e.g. another answer's SSE stream running), leaving the
+    // panel stuck forever on "Loading..." since it keeps getting reset
+    // before the fetch finishes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [objectKey, mimeType, isPdfLike]);
 

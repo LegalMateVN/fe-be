@@ -23,16 +23,17 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
     ThinkingLevelModule,
     GeminiProviderModule,
     MinioModule,
-    // Chỉ để lấy DocumentConversionService (LibreOffice) — xem
+    // Only to get DocumentConversionService (LibreOffice) — see
     // ChatAttachmentService.getDisplayContent/ChatMessageExportService.
     DocumentModule,
     MongooseModule.forFeature([
       { name: ChatMessage.name, schema: ChatMessageSchema },
     ]),
-    // Chỉ dùng cho ChatAttachmentController (rate limit upload) — đăng ký ở
-    // đây (không phải AppModule) vì ThrottlerModule không tự @Global(), phải
-    // import đúng module cần dùng ThrottlerGuard. getTracker theo user (không
-    // theo IP) vì nhiều user có thể đứng sau cùng 1 NAT/proxy.
+    // Only used by ChatAttachmentController (upload rate limiting) —
+    // registered here (not AppModule) since ThrottlerModule isn't
+    // @Global() on its own, it must be imported into whichever module
+    // needs ThrottlerGuard. getTracker keys by user (not IP) since
+    // multiple users can sit behind the same NAT/proxy.
     ThrottlerModule.forRoot([
       {
         name: 'default',

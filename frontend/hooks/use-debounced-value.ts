@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 
-// Trả về `value` nhưng trễ `delayMs`, chỉ cập nhật sau khi value ngừng đổi
-// trong khoảng thời gian đó — dùng để hoãn lọc/gọi API theo ô tìm kiếm mà
-// không làm chậm việc hiển thị ký tự người dùng đang gõ.
+// Returns `value` delayed by `delayMs`, only updating once value has
+// stopped changing for that long — used to defer filtering/API calls
+// tied to a search box without slowing down displaying the characters
+// the user is typing.
 export function useDebouncedValue<T>(value: T, delayMs: number): T {
   const [debouncedValue, setDebouncedValue] = useState(value);
 

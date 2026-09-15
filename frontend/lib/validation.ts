@@ -1,7 +1,7 @@
-// Validate phía client để hiện lỗi rõ ràng ngay trong form, thay vì chỉ dựa
-// vào validation mặc định của trình duyệt (dễ bị bỏ sót/không rõ ràng).
-// Quy tắc phải khớp với các DTO tương ứng ở backend (xem
-// src/common/validators và src/modules/*/dto ở repo backend).
+// Client-side validation to show clear errors right in the form, instead
+// of relying only on the browser's default validation (easy to miss/
+// unclear). These rules must match the corresponding DTOs on the backend
+// (see src/common/validators and src/modules/*/dto in the backend repo).
 
 const LOWERCASE_RE = /[a-z]/;
 const UPPERCASE_RE = /[A-Z]/;
@@ -65,8 +65,8 @@ export function getDateOfBirthError(
   const birthDate = new Date(dateOfBirth);
   if (Number.isNaN(birthDate.getTime())) return messages.invalid;
 
-  // So tuổi theo năm sinh, không cần chính xác đến ngày/tháng — khớp với
-  // quy tắc IsMinAge ở backend.
+  // Compares age by birth year, no need for day/month precision — matches
+  // the IsMinAge rule on the backend.
   const ageInYears = new Date().getFullYear() - birthDate.getFullYear();
   return ageInYears >= minAgeYears ? null : messages.tooYoung;
 }

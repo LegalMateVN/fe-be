@@ -21,11 +21,12 @@ import { UpdateThinkingLevelDto } from './dto/update-thinking-level.dto';
 import { ThinkingLevel } from './entities/thinking-level.entity';
 import { ThinkingLevelService } from './thinking-level.service';
 
-// Quản lý mức độ suy nghĩ là nghiệp vụ Admin. Trang admin đã bỏ khả năng
-// tạo mới ở UI (số mức cố định, chỉ sửa/ẩn) — endpoint POST vẫn giữ ở tầng
-// API cho dev tự gọi trực tiếp khi cần (script/Postman), không lộ ra UI.
-// Xem ThinkingLevelController (thinking-levels) cho endpoint public đọc mức
-// đang bật dùng ở composer.
+// Managing thinking levels is an Admin concern. The admin page has
+// removed the ability to create new ones in the UI (a fixed set of
+// levels, only edit/hide) — the POST endpoint is still kept at the API
+// layer for a dev to call directly when needed (script/Postman), not
+// exposed in the UI. See ThinkingLevelController (thinking-levels) for
+// the public endpoint that reads the active levels used in the composer.
 @ApiTags('Thinking Level Admin')
 @Controller('admin/thinking-levels')
 @UseGuards(JwtAuthGuard, RolesGuard)

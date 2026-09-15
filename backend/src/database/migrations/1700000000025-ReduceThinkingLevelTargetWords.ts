@@ -1,26 +1,28 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Giảm targetWords của 3 mức seed sẵn (low/medium/high) — đo thật đã xác
-// nhận targetWords ảnh hưởng trực tiếp tới thời gian "generate" kể cả khi
-// thinking_config vẫn AUTOMATIC (thinking_budget=-1): cùng dạng câu hỏi, mức
-// "Thấp" (150 từ) mất ~13s, mức "Trung bình" (300 từ) mất ~21-26s — xem
-// latency-optimization-notes.md (repo ai) mục "target_words measurably
-// affects generate time". Trước đây admin CHỈ chọn được giữa các mốc cố định
-// trong LENGTH_PRESETS (frontend/app/admin/(protected)/ai-management/
-// page.tsx) — 100 từ (hoặc bất kỳ số nào không khớp mốc nào) không chọn
-// được qua UI, phải hạ thẳng mốc của từng preset.
+// Lowers targetWords for the 3 seeded levels (low/medium/high) — real
+// measurement confirmed targetWords directly affects "generate" time even
+// while thinking_config stays AUTOMATIC (thinking_budget=-1): for the same
+// kind of question, "Low" (150 words) took ~13s, "Medium" (300 words) took
+// ~21-26s — see latency-optimization-notes.md (ai repo), the
+// "target_words measurably affects generate time" section. Previously the
+// admin could ONLY pick between the fixed marks in LENGTH_PRESETS
+// (frontend/app/admin/(protected)/ai-management/page.tsx) — 100 words (or
+// any number not matching a mark) couldn't be selected via the UI, so the
+// mark for each preset had to be lowered directly.
 //
-// CHỈ đổi targetWords, KHÔNG đụng maxOutputTokens — trần token giữ nguyên
-// (không hạ theo) vì targetWords thấp hơn với cùng 1 trần rộng chỉ CÀNG an
-// toàn hơn cho rủi ro cắt cụt câu trả lời (finish_reason=MAX_TOKENS, xem
-// migration 022 RaiseThinkingLevelTokenCeilings) — không phải rủi ro ngược
-// lại.
+// ONLY changes targetWords, does NOT touch maxOutputTokens — the token cap
+// stays as-is (not lowered along with it) because a lower targetWords with
+// the same generous cap only makes truncation risk
+// (finish_reason=MAX_TOKENS, see migration 022
+// RaiseThinkingLevelTokenCeilings) SAFER, never the other way around.
 //
-// Điều kiện "targetWords" = <giá trị cũ ĐANG BIẾT> đảm bảo không hạ giá trị
-// nếu admin đã tự chỉnh tay sang con số khác migration 019/016 (xác nhận
-// trước khi viết migration này: dữ liệu production thật tại thời điểm viết
-// vẫn đúng y hệt 150/300/900 — chưa bị chỉnh tay), giữ đúng tinh thần thận
-// trọng của các migration ThinkingLevels trước đó.
+// The "targetWords" = <known old value> condition ensures the value isn't
+// lowered if the admin already manually changed it away from migration
+// 019/016's number (confirmed before writing this migration: real
+// production data at the time of writing still matched exactly
+// 150/300/900 — untouched by hand), preserving the same cautious spirit as
+// the earlier ThinkingLevels migrations.
 export class ReduceThinkingLevelTargetWords1700000000025
   implements MigrationInterface
 {

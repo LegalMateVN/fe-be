@@ -12,18 +12,22 @@ import * as documentService from "@/services/document.service";
 interface DocumentCitationViewerProps {
   documentId: number;
   hints: CitationHints;
-  // Gọi lại với title tài liệu ngay khi biết (null trong lúc đang tải/đổi
-  // sang tài liệu khác) — để nơi gọi (trang riêng, hoặc panel trong chat) tự
-  // hiển thị ở phần header của mình, không cần lặp lại logic fetch.
+  // Called back with the document's title as soon as it's known (null
+  // while loading/switching to another document) — so the caller (a
+  // dedicated page, or a panel in chat) can display it in its own header,
+  // without repeating the fetch logic.
   onTitleChange?: (title: string | null) => void;
 }
 
-// Phần "lõi" fetch + hiển thị tài liệu nguồn, tách ra từ app/documents/[slug]/view
-// để dùng lại được ở nhiều chỗ (trang xem riêng, và panel mở ngay trong khung
-// chat). Luôn hiển thị qua PdfCitationViewer — BE đã chuẩn hoá MỌI tài liệu
-// (PDF/DOCX/TXT) về dạng PDF để hiển thị (xem getDocumentDisplayContent),
-// nên FE không cần tự dựng lại DOCX/TXT theo từng kiểu riêng như trước (từng
-// khiến các file trông rời rạc, canh lề/khoảng cách không đồng nhất).
+// The "core" fetch + display piece for a source document, extracted from
+// app/documents/[slug]/view so it can be reused in multiple places (a
+// dedicated viewing page, and a panel opened right in the chat window).
+// Always displayed through PdfCitationViewer — the BE has normalized
+// EVERY document (PDF/DOCX/TXT) to PDF for display (see
+// getDocumentDisplayContent), so the FE no longer needs to render
+// DOCX/TXT with its own separate renderer per type like before (which
+// used to make files look inconsistent, with mismatched
+// margins/spacing).
 export function DocumentCitationViewer({
   documentId,
   hints,
@@ -65,16 +69,18 @@ export function DocumentCitationViewer({
     return () => {
       cancelled = true;
     };
-    // onTitleChange/t đổi tham chiếu mỗi lần component cha re-render (t đặc
-    // biệt không hề memo hoá) — cố tình KHÔNG đưa vào deps để tránh fetch lại
-    // toàn bộ tài liệu chỉ vì 1 re-render không liên quan, chỉ cần chạy lại
-    // đúng khi chuyển sang tài liệu khác.
+    // onTitleChange/t change reference on every parent re-render (t in
+    // particular is never memoized) — deliberately NOT included in deps
+    // to avoid refetching the whole document just from an unrelated
+    // re-render, it only needs to re-run exactly when switching to
+    // another document.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [documentId]);
 
   return (
-    // Nền xám nhạt + trang PDF nổi lên trên — giống Google Docs/Adobe
-    // Reader, đồng nhất cho mọi tài liệu vì giờ luôn là cùng 1 định dạng.
+    // A light gray background with the PDF page raised on top — like
+    // Google Docs/Adobe Reader, consistent across every document since
+    // it's now always the same format.
     <div className="rounded-lg border border-border bg-muted/40 p-3 sm:p-4">
       {isLoading && (
         <div className="flex items-center justify-center gap-2 py-24 text-muted-foreground">

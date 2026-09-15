@@ -41,18 +41,20 @@ export class UserService {
     private readonly configService: ConfigService,
   ) {}
 
-  // Gắn avatarUrl (dựng từ avatarObjectKey) trước khi trả user ra ngoài —
-  // xem comment trên User.avatarUrl. Áp dụng ở MỌI điểm trả về User cho
-  // controller, không chỉ mấy chỗ liên quan avatar, để field này luôn có mặt
-  // nhất quán trên toàn bộ response chứa User. Public — AuthService.login()
-  // cũng cần gọi (user đăng nhập lấy từ validateUser(), không qua findOne()).
+  // Attaches avatarUrl (built from avatarObjectKey) before returning a
+  // user — see the comment on User.avatarUrl. Applied at EVERY point a
+  // User is returned to a controller, not just avatar-related spots, so
+  // this field is consistently present across every response containing
+  // a User. Public — AuthService.login() needs to call it too (a logged-in
+  // user comes from validateUser(), not through findOne()).
   //
-  // Trỏ vào domain Backend (AvatarPublicController), không phải domain/IP
-  // MinIO trực tiếp nữa — MinIO tự host không có endpoint public sẵn như AWS
-  // S3, xem MinioService.signFileAccessToken. Avatar "không nhạy cảm" (theo
-  // đúng tinh thần comment cũ ở AVATAR_OBJECT_PREFIX) nên route public này
-  // không cần ký token có hạn như document/chat-attachment — objectKey nằm
-  // ngay trong path đã đủ (UUID ngẫu nhiên, không đoán được).
+  // Points at the Backend's domain (AvatarPublicController), no longer
+  // directly at MinIO's domain/IP — self-hosted MinIO has no ready-made
+  // public endpoint like AWS S3, see MinioService.signFileAccessToken. An
+  // avatar is "not sensitive" (in the same spirit as the old comment on
+  // AVATAR_OBJECT_PREFIX), so this public route doesn't need a
+  // time-limited signed token like document/chat-attachment — the
+  // objectKey right in the path is enough (a random, unguessable UUID).
   withAvatarUrl(user: User): User {
     user.avatarUrl = user.avatarObjectKey
       ? `${this.configService.getOrThrow<string>('BACKEND_PUBLIC_URL')}/${user.avatarObjectKey}`
@@ -90,8 +92,9 @@ export class UserService {
   }
 
   async findAll(query: QueryUserDto): Promise<Paginated<User>> {
-    // Hệ thống chỉ dự định có 1 admin duy nhất, danh sách quản lý user chỉ
-    // hiển thị user thường — lọc ngay ở query để phân trang/tổng số đúng.
+    // The system is only meant to have a single admin, and the user
+    // management list should only show regular users — filtered right in
+    // the query so pagination/totals come out correct.
     const qb = this.userRepository
       .createQueryBuilder('user')
       .where('user.role != :adminRole', { adminRole: Role.ADMIN });
@@ -169,10 +172,12 @@ export class UserService {
     return updated ? this.withAvatarUrl(updated) : null;
   }
 
-  // Ảnh cũ (nếu có) bị xoá khỏi MinIO SAU KHI ảnh mới lưu thành công — tránh
-  // để user mất avatar hoàn toàn nếu upload ảnh mới thất bại giữa chừng.
-  // Best-effort: lỗi xoá ảnh cũ chỉ log, không chặn response (khác lỗi upload
-  // ảnh mới — cái đó PHẢI chặn vì user sẽ không có avatar nào để hiện).
+  // The old image (if any) is deleted from MinIO AFTER the new one saves
+  // successfully — avoids leaving the user with no avatar at all if the
+  // new upload fails partway through. Best-effort: a failure deleting the
+  // old image is only logged, it doesn't block the response (unlike a new
+  // upload failure — that one MUST block, since the user would otherwise
+  // have no avatar to show at all).
   async uploadAvatar(
     id: number,
     file: Express.Multer.File,

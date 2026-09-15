@@ -13,9 +13,10 @@ import { ThinkingLevelService } from './thinking-level.service';
 @Module({
   imports: [
     TypeOrmModule.forFeature([ThinkingLevel]),
-    // Chỉ để đọc thống kê "mức nào được dùng nhiều nhất" (xem
-    // ThinkingLevelService.getMostUsedThinkingLevelId) — không tạo phụ thuộc
-    // vào ChatMessagesModule, chỉ đăng ký cùng 1 schema Mongo ở module khác.
+    // Only to read the "which level is used the most" statistic (see
+    // ThinkingLevelService.getMostUsedThinkingLevelId) — doesn't create a
+    // dependency on ChatMessagesModule, just registers the same Mongo
+    // schema in another module.
     MongooseModule.forFeature([
       { name: ChatMessage.name, schema: ChatMessageSchema },
     ]),

@@ -11,17 +11,19 @@ import type { CitationHints } from "@/lib/document-viewer/citation-match";
 import * as documentService from "@/services/document.service";
 import { useAuthStore } from "@/store/auth-store";
 
-// Route dùng chung cho MỌI user đã đăng nhập (khác /admin/documents/[id]/view
-// chỉ dành cho Admin) — mở khi vào thẳng URL (vd chia sẻ link), hoặc dùng làm
-// fallback khi cần 1 trang riêng thay vì panel trong chat. Luồng bấm citation
-// trong khung chat giờ mở DocumentCitationViewer ngay trong 1 Sheet trượt từ
-// bên phải (xem chat-interface.tsx), không qua route này nữa.
-// Nhận thêm query param article/clause/point (hoặc q, khi citation không có
-// Điều/Khoản) để tự tìm & cuộn tới đúng đoạn đã trích (xem
-// lib/document-viewer/citation-match.ts).
-// URL dùng slug (không phải id — xem Document.slug bên BE, tránh lộ id tăng
-// dần) — resolve sang id thật 1 lần lúc mount rồi mới truyền xuống
-// DocumentCitationViewer như trước giờ.
+// A route shared by EVERY logged-in user (unlike /admin/documents/[id]/view
+// which is Admin-only) — opened when navigating directly to the URL (e.g. a
+// shared link), or used as a fallback when a dedicated page is needed
+// instead of the panel inside chat. Clicking a citation inside the chat
+// panel now opens DocumentCitationViewer directly in a Sheet sliding in
+// from the right (see chat-interface.tsx), no longer going through this
+// route.
+// Accepts extra query params article/clause/point (or q, when the citation
+// has no Article/Clause) to find & scroll to the exact cited passage on its
+// own (see lib/document-viewer/citation-match.ts).
+// The URL uses a slug (not an id — see Document.slug on the BE, to avoid
+// exposing an incrementing id) — resolved to the real id once on mount,
+// then passed down to DocumentCitationViewer as before.
 export default function DocumentViewPage() {
   return (
     <Suspense fallback={null}>

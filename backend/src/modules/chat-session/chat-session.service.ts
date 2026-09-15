@@ -15,25 +15,26 @@ import {
 } from '../chat-messages/schemas/chat-message.schema';
 import { ChatSession } from './entities/chat-session.entity';
 
-// Khớp MESSAGES_PAGE_SIZE bên chat-messages.service.ts — cùng cỡ trang cho
-// cả 2 kiểu lazy-load (message + session list).
+// Matches MESSAGES_PAGE_SIZE in chat-messages.service.ts — the same page
+// size for both lazy-load flavors (messages + session list).
 const SESSIONS_PAGE_SIZE = 30;
 
 export interface GetUserSessionsResult {
-  // Luôn trả ĐỦ, không phân trang — số lượng ghim luôn ít, và sidebar cũng
-  // tách riêng khu "GHIM" hiện trọn vẹn bất kể đang cuộn tới đâu ở khu
-  // "GẦN ĐÂY".
+  // Always returns ALL of them, no pagination — the pinned count is
+  // always small, and the sidebar also shows the "PINNED" section in
+  // full separately, regardless of how far scrolled into "RECENT".
   pinned: ChatSession[];
   recent: ChatSession[];
-  // null = đã lấy tới session KHÔNG GHIM cũ nhất, không còn gì để tải thêm.
+  // null = reached the oldest UNPINNED session, nothing more to load.
   nextCursor: string | null;
 }
 
-// Cursor keyset 2 cột "updatedAt|id" (không dùng offset/skip — chậm dần khi
-// danh sách dài, giống lý do getSessionMessages dùng cursor theo _id thay
-// vì skip). Chỉ dùng updatedAt đơn lẻ không đủ: reorderSession() gán
-// updatedAt nội suy giữa 2 session lân cận nên có thể trùng giá trị giữa
-// nhiều session — thêm id làm tie-breaker để thứ tự luôn ổn định.
+// A 2-column keyset cursor "updatedAt|id" (not offset/skip — gets slower
+// as the list grows, same reason getSessionMessages uses an _id-based
+// cursor instead of skip). updatedAt alone isn't enough: reorderSession()
+// assigns an updatedAt interpolated between 2 neighboring sessions, so
+// values can collide across multiple sessions — adding id as a
+// tiebreaker keeps the order always stable.
 function encodeSessionsCursor(session: ChatSession): string {
   return `${session.updatedAt.toISOString()}|${session.id}`;
 }
@@ -87,8 +88,9 @@ export class ChatSessionService {
       });
     }
 
-    // Lấy dư 1 bản ghi để biết còn trang cũ hơn hay không, khỏi phải đếm
-    // tổng số session riêng (giống getSessionMessages).
+    // Fetches one extra record to know whether an older page still
+    // exists, without a separate total session count (same as
+    // getSessionMessages).
     const page = await qb
       .orderBy('session.updatedAt', 'DESC')
       .addOrderBy('session.id', 'DESC')
@@ -122,9 +124,10 @@ export class ChatSessionService {
     return session;
   }
 
-  // Tra cứu 1 lần khi FE mở thẳng URL /sessions/:slug (bookmark, reload,
-  // link chia sẻ) và chưa có sẵn session đó trong danh sách sidebar đã tải —
-  // trả về id thật để FE dùng cho mọi API còn lại như trước giờ.
+  // Looked up once when the FE opens the /sessions/:slug URL directly
+  // (bookmark, reload, shared link) and that session isn't already in the
+  // loaded sidebar list — returns the real id for the FE to use in every
+  // other API as before.
   async getSessionBySlugForUser(
     slug: string,
     userId: number,
@@ -145,13 +148,15 @@ export class ChatSessionService {
     await this.sessionRepository.update(sessionId, { updatedAt: new Date() });
   }
 
-  // Cộng dồn token của 1 lượt hỏi-đáp (hoặc 1 lần AI tự đặt tên) vào tổng
-  // của session — gọi nội bộ từ ChatMessagesService, ngay sau khi quyền sở
-  // hữu đã được kiểm tra ở bước đầu request nên không check lại ở đây (giống
-  // touchSession). Dùng raw expression để cộng atomic ngay trong SQL (tránh
-  // race đọc-sửa-ghi nếu 2 request cùng session chạy song song), và giữ
-  // nguyên updatedAt cũ như updateSession() — cập nhật token không phải hoạt
-  // động chat thật nên không được tự bump updatedAt.
+  // Accumulates the tokens of one question-answer turn (or one AI
+  // auto-naming call) into the session's totals — called internally from
+  // ChatMessagesService, right after ownership was already checked at the
+  // start of the request, so it's not re-checked here (same as
+  // touchSession). Uses a raw expression to add atomically right in SQL
+  // (avoiding a read-modify-write race if 2 requests on the same session
+  // run in parallel), and preserves the old updatedAt like
+  // updateSession() — a token update isn't real chat activity, so it must
+  // not bump updatedAt on its own.
   async addTokenUsage(
     sessionId: number,
     usage: Pick<
@@ -184,12 +189,13 @@ export class ChatSessionService {
       .execute();
   }
 
-  // Ghim/đổi tên (kể cả AI tự đặt tên) là sửa metadata, không phải hoạt động
-  // chat thật, nên không được đổi updatedAt (tránh làm session cũ nhảy lên
-  // đầu danh sách "Gần đây" chỉ vì bị ghim/đổi tên). @UpdateDateColumn tự
-  // bump updatedAt trên MỌI UPDATE (kể cả Repository.update(), không riêng
-  // save()) trừ khi cột đó được gán tường minh trong payload — nên phải tự
-  // đưa lại đúng giá trị cũ vào patch để "ghi đè" hành vi tự động đó.
+  // Pinning/renaming (including AI auto-naming) is a metadata edit, not
+  // real chat activity, so it must not change updatedAt (avoids an old
+  // session jumping to the top of "Recent" just from being pinned/
+  // renamed). @UpdateDateColumn auto-bumps updatedAt on EVERY UPDATE
+  // (including Repository.update(), not just save()) unless that column
+  // is explicitly assigned in the payload — so the old value must be put
+  // back into the patch to "override" that automatic behavior.
   async updateSession(
     sessionId: number,
     userId: number,
@@ -213,12 +219,13 @@ export class ChatSessionService {
     await this.sessionRepository.delete(sessionId);
   }
 
-  // Kéo-thả sắp xếp lại vị trí trong sidebar: tái dùng chính cột updatedAt
-  // (thay vì thêm cột "vị trí thủ công" riêng) bằng cách gán cho session vừa
-  // kéo một mốc thời gian nằm GIỮA 2 session lân cận mới — nhờ vậy nó tự
-  // "rơi đúng chỗ" khi danh sách vẫn sort theo updatedAt DESC như cũ, và vẫn
-  // tự nhảy lên đầu bình thường nếu sau đó người dùng thật sự chat tiếp
-  // trong session này (touchSession ghi đè bằng thời điểm hiện tại).
+  // Drag-and-drop reordering in the sidebar: reuses the updatedAt column
+  // itself (instead of adding a separate "manual position" column) by
+  // assigning the just-dragged session a timestamp BETWEEN its 2 new
+  // neighbors — so it naturally "falls into the right spot" while the
+  // list still sorts by updatedAt DESC as before, and still jumps to the
+  // top normally afterward if the user actually continues chatting in
+  // this session (touchSession overwrites it with the current time).
   async reorderSession(
     sessionId: number,
     userId: number,
@@ -240,10 +247,12 @@ export class ChatSessionService {
           2,
       );
     } else if (nextSession) {
-      // Thả lên đầu danh sách — cho nó mới hơn mọi thứ hiện có.
+      // Dropped at the top of the list — make it newer than everything
+      // that exists.
       newUpdatedAt = new Date();
     } else if (prevSession) {
-      // Thả xuống cuối danh sách — cho nó cũ hơn session ngay phía trên.
+      // Dropped at the bottom of the list — make it older than the
+      // session right above it.
       newUpdatedAt = new Date(prevSession.updatedAt.getTime() - 1000);
     } else {
       newUpdatedAt = new Date();

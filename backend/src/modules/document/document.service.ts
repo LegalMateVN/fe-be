@@ -88,13 +88,14 @@ export class DocumentService {
       mimeType: storedMimeType,
     });
 
-    // Tạo sẵn bản PDF dùng để hiển thị (xem ghi chú ở
-    // Document.displayObjectKey) ngay lúc upload — làm ngay ở đây (đợi xong
-    // mới trả response) vì convert 1 file thường chỉ mất chưa tới vài giây,
-    // khác hẳn ingestion (chunk + embed, có thể mất vài phút) nên không cần
-    // đẩy xuống nền như processIngestion(). Lỗi convert KHÔNG được chặn
-    // upload — đây là tính năng xem trước, không phải nghiệp vụ chính (hỏi
-    // đáp dựa trên ingestion) của app.
+    // Generates the display PDF (see the note on Document.displayObjectKey)
+    // right at upload time — done here synchronously (waiting for it
+    // before returning the response) since converting one file usually
+    // takes under a few seconds, very different from ingestion (chunk +
+    // embed, which can take minutes), so it doesn't need to be pushed to
+    // the background like processIngestion(). A conversion error must NOT
+    // block the upload — this is a preview feature, not the app's core
+    // business (Q&A based on ingestion).
     let displayObjectKey: string | undefined;
     try {
       displayObjectKey = storedMimeType.startsWith('application/pdf')
@@ -127,10 +128,11 @@ export class DocumentService {
     savedDocument.ingestionError = undefined;
     await this.documentRepository.save(savedDocument);
 
-    // Chunking + embedding phía AI service có thể mất vài phút với tài liệu
-    // nhiều Điều — không await ở đây để khỏi giữ request HTTP của client mở
-    // suốt thời gian đó. Tiến trình chạy nền, FE tự poll ingestionStatus qua
-    // findOne() để biết khi nào xong (xem DocumentController.findOne).
+    // Chunking + embedding on the AI service side can take minutes for a
+    // document with many Điều — not awaited here so the client's HTTP
+    // request doesn't stay open the whole time. It runs in the
+    // background, the FE polls ingestionStatus via findOne() to know when
+    // it's done (see DocumentController.findOne).
     void this.processIngestion(savedDocument);
 
     return savedDocument;
@@ -146,8 +148,9 @@ export class DocumentService {
       });
 
       if (result.cancelled) {
-        // AI service tự phát hiện cờ cancelRequested giữa vòng lặp embed và
-        // dừng sớm — không có gì để lưu (chunk mới chỉ ghi 1 lần ở cuối).
+        // The AI service detected the cancelRequested flag itself mid-way
+        // through the embed loop and stopped early — nothing to save
+        // (new chunks are only written once, at the very end).
         this.logger.log(`Document ingestion cancelled id=${document.id}`);
         document.ingestionStatus = DocumentIngestionStatus.CANCELLED;
         document.ingestionError = undefined;
@@ -169,17 +172,20 @@ export class DocumentService {
       document.ingestionError = message;
     }
 
-    // Luôn reset cờ hủy sau mỗi lần chạy, kể cả khi không bị hủy — tránh
-    // cờ còn sót lại (vd race hiếm: bấm hủy đúng lúc chunk cuối vừa xong)
-    // làm ảnh hưởng tới lần xử lý tiếp theo của tài liệu này.
+    // Always reset the cancel flag after every run, even when not
+    // actually cancelled — avoids a leftover flag (e.g. a rare race: hit
+    // cancel right as the last chunk just finished) affecting this
+    // document's next processing run.
     document.cancelRequested = false;
 
-    // update() thay vì save(document) — document là object trong bộ nhớ lấy
-    // từ lúc upload (chưa từng fetch lại từ DB) nên các cột do AI service ghi
-    // trực tiếp qua raw SQL trong lúc ingest (totalChunks, processedChunks,
-    // normalizedObjectKey — xem postgres_chunk_store.py) chưa từng được set
-    // trên object này. save() sẽ coi các cột đó là NULL và ghi đè mất giá trị
-    // AI service vừa ghi; update() chỉ đụng đúng các cột liệt kê dưới đây.
+    // update() instead of save(document) — document is an in-memory
+    // object from upload time (never re-fetched from the DB), so the
+    // columns the AI service writes directly via raw SQL during ingest
+    // (totalChunks, processedChunks, normalizedObjectKey — see
+    // postgres_chunk_store.py) were never set on this object. save()
+    // would treat those columns as NULL and overwrite the value the AI
+    // service just wrote; update() only touches the exact columns listed
+    // below.
     await this.documentRepository.update(document.id, {
       ingestionStatus: document.ingestionStatus,
       processedAt: document.processedAt,
@@ -189,9 +195,10 @@ export class DocumentService {
   }
 
   async findAll(query: QueryDocumentDto): Promise<Paginated<Document>> {
-    // Admin cần thấy cả tài liệu đã xóa mềm (kèm badge + nút khôi phục ở FE)
-    // nên danh sách quản lý không lọc isDeleted — các thao tác sửa/xóa/xem
-    // vẫn chặn tài liệu đã xóa ở findOne/updateTitle/softDelete/getViewUrl.
+    // The admin needs to see soft-deleted documents too (with a badge +
+    // restore button on the FE), so this management list doesn't filter
+    // by isDeleted — edit/delete/view operations still block a deleted
+    // document in findOne/updateTitle/softDelete/getViewUrl.
     const qb = this.documentRepository.createQueryBuilder('document');
 
     if (query.search?.trim()) {
@@ -233,8 +240,9 @@ export class DocumentService {
     });
   }
 
-  // Tra cứu 1 lần khi FE mở thẳng URL /documents/:slug/view (bookmark, link
-  // chia sẻ) để lấy về id thật, dùng cho mọi API còn lại như trước giờ.
+  // Looked up once when the FE opens the /documents/:slug/view URL
+  // directly (bookmark, shared link) to get the real id, used for every
+  // other API as before.
   async findOneBySlug(slug: string): Promise<Document | null> {
     return this.documentRepository.findOne({
       where: { slug, isDeleted: false },
@@ -247,13 +255,13 @@ export class DocumentService {
       : mimeType;
   }
 
-  // Trả về 1 URL trỏ vào ĐÚNG domain Backend (không phải MinIO) mà trình
-  // duyệt/Google Docs Viewer có thể mở thẳng (window.open, <iframe src>) mà
-  // không cần header Authorization — bảo mật bằng token BE tự ký kèm hạn
-  // dùng ngắn (query param "token"), xác thực lại ở
-  // DocumentPublicController.getRawFile. Thay cho presigned URL của MinIO
-  // trước đây vì MinIO tự host không có domain public — xem comment ở
-  // MinioService.signFileAccessToken.
+  // Returns a URL pointing at the Backend's OWN domain (not MinIO) that a
+  // browser/Google Docs Viewer can open directly (window.open, <iframe
+  // src>) without an Authorization header — secured by a token the BE
+  // signs itself with a short expiry (the "token" query param),
+  // re-verified in DocumentPublicController.getRawFile. Replaces the old
+  // MinIO presigned URL since self-hosted MinIO has no public domain —
+  // see the comment on MinioService.signFileAccessToken.
   async getViewUrl(
     id: number,
     expiresInSeconds = 60 * 5,
@@ -279,9 +287,10 @@ export class DocumentService {
     return `${backendPublicUrl}/documents/${id}/raw-file?token=${token}`;
   }
 
-  // Dùng bởi DocumentPublicController.getRawFile — xác thực token khớp đúng
-  // :id trên URL (không chỉ khớp chữ ký, tránh trường hợp token của tài liệu
-  // A bị dùng lại cho tài liệu B) rồi trả về document nếu còn hợp lệ.
+  // Used by DocumentPublicController.getRawFile — verifies the token
+  // matches the exact :id on the URL (not just a valid signature, to
+  // avoid document A's token being reused for document B), then returns
+  // the document if still valid.
   async getDocumentForRawFileToken(
     id: number,
     token: string,
@@ -311,19 +320,21 @@ export class DocumentService {
     };
   }
 
-  // Dùng để xem docx ngay trên trình duyệt (FE tự render bằng docx-preview
-  // với bytes thật) — khác getViewUrl (URL public ký bởi Backend, dùng cho
-  // PDF/TXT/Google Docs Viewer mà trình duyệt/Google tự mở thẳng, không gửi
-  // kèm header được), endpoint này đi qua JWT của app nên không cần cấu hình
-  // CORS cho MinIO.
+  // Used to view a docx right in the browser (the FE renders it itself
+  // with docx-preview using the real bytes) — unlike getViewUrl (a public
+  // URL signed by the Backend, used for PDF/TXT/the Google Docs Viewer,
+  // which the browser/Google opens directly without sending a header),
+  // this endpoint goes through the app's own JWT, so no CORS
+  // configuration is needed for MinIO.
   async getContentStream(objectKey: string): Promise<Readable> {
     return this.minioService.getObjectStream(objectKey);
   }
 
-  // Convert 1 buffer DOCX/TXT sang PDF (qua LibreOffice) rồi upload thành 1
-  // object PDF riêng, trả về objectKey của nó. Không gọi cho file PDF gốc —
-  // trường hợp đó dùng thẳng objectKey sẵn có làm displayObjectKey, khỏi lưu
-  // trùng 2 lần (xem 2 nơi gọi hàm này bên dưới).
+  // Converts a DOCX/TXT buffer to PDF (via LibreOffice) then uploads it
+  // as its own separate PDF object, returning its objectKey. Never called
+  // for an original PDF file — that case just reuses the existing
+  // objectKey as displayObjectKey, avoiding storing the same content
+  // twice (see the 2 call sites below).
   private async createDisplayPdf(
     buffer: Buffer,
     originalExtension: string,
@@ -343,19 +354,20 @@ export class DocumentService {
     return displayObjectKey;
   }
 
-  // Dùng cho panel xem nguồn trong chat (DocumentCitationViewer, FE) — MỌI
-  // tài liệu (PDF/DOCX/TXT) đều trả về dạng PDF để FE chỉ cần đúng 1 trình
-  // xem duy nhất. Tài liệu upload trước khi có tính năng này chưa có
-  // displayObjectKey -> tự convert bù ngay lần đọc đầu tiên rồi lưu lại,
-  // không cần chạy migration/backfill riêng.
+  // Used by the source-viewing panel in chat (DocumentCitationViewer, FE)
+  // — EVERY document (PDF/DOCX/TXT) is returned as PDF so the FE only
+  // needs a single viewer. A document uploaded before this feature
+  // existed has no displayObjectKey yet -> converted lazily on the first
+  // read and saved back, no separate migration/backfill needed.
   async getDisplayContentStream(document: Document): Promise<Readable> {
     if (document.displayObjectKey) {
       return this.minioService.getObjectStream(document.displayObjectKey);
     }
 
     if (document.mimeType.startsWith('application/pdf')) {
-      // File PDF gốc đã tự nó là bản hiển thị — chỉ cần ghi nhận lại để lần
-      // sau khỏi phải qua nhánh "chưa có displayObjectKey" này nữa.
+      // An original PDF file is already its own display version — just
+      // record it so next time it skips this "no displayObjectKey yet"
+      // branch entirely.
       await this.documentRepository.update(document.id, {
         displayObjectKey: document.objectKey,
       });
@@ -375,10 +387,10 @@ export class DocumentService {
     return this.minioService.getObjectStream(displayObjectKey);
   }
 
-  // Bản text đã chuẩn hóa (trước khi chunk/embed) — AI service ghi
-  // normalizedObjectKey trực tiếp vào bảng documents khi ingest (xem
-  // postgres_chunk_store.set_normalized_object_key). Tài liệu chưa từng
-  // ingest thành công thì chưa có gì để xem.
+  // The normalized text (before chunking/embedding) — the AI service
+  // writes normalizedObjectKey directly into the documents table during
+  // ingest (see postgres_chunk_store.set_normalized_object_key). A
+  // document never successfully ingested has nothing to view yet.
   async getNormalizedContentStream(document: Document): Promise<Readable> {
     if (!document.normalizedObjectKey) {
       throw new NotFoundException(t('document.normalizedContentUnavailable'));
@@ -471,20 +483,22 @@ export class DocumentService {
       return null;
     }
 
-    // File gốc thường vẫn còn trong MinIO (xóa mềm không đụng tới nó) nhưng
-    // vẫn kiểm tra lại trước khi đổi state — tránh việc chuyển isDeleted +
-    // "Đang xử lý" xong AI service mới báo lỗi không tìm thấy file, vừa mất
-    // thời gian vừa khó hiểu cho admin.
+    // The original file usually still exists in MinIO (a soft delete
+    // doesn't touch it), but this still double-checks before changing
+    // state — avoids flipping isDeleted + "Processing" only for the AI
+    // service to then report the file missing, wasting time and
+    // confusing the admin.
     const fileExists = await this.minioService.objectExists(document.objectKey);
 
     if (!fileExists) {
       throw new BadRequestException(t('document.restoreFileMissing'));
     }
 
-    // softDelete() đã xóa hẳn chunks/embeddings phía AI service (không chỉ
-    // ẩn), nên khôi phục không thể chỉ lật lại isDeleted — phải chunking +
-    // embedding lại từ đầu. File gốc trong MinIO không bị đụng tới lúc xóa
-    // nên dùng lại được, không cần upload lại.
+    // softDelete() already permanently deleted the chunks/embeddings on
+    // the AI service side (not just hidden them), so restoring can't just
+    // flip isDeleted back — it has to chunk + embed all over again. The
+    // original file in MinIO wasn't touched at delete time, so it can be
+    // reused, no need to re-upload.
     document.isDeleted = false;
     document.ingestionStatus = DocumentIngestionStatus.PROCESSING;
     document.ingestionError = undefined;
@@ -502,10 +516,11 @@ export class DocumentService {
     return restoredDocument;
   }
 
-  // Xóa hẳn — chỉ áp dụng cho tài liệu đã xóa mềm trước đó (isDeleted=true).
-  // Khác softDelete() (giữ lại file gốc trong MinIO để còn khôi phục được),
-  // thao tác này xóa cả file gốc lẫn bản chuẩn hóa khỏi MinIO và xóa hẳn
-  // dòng trong DB — không thể hoàn tác.
+  // Permanent delete — only applies to a document already soft-deleted
+  // (isDeleted=true). Unlike softDelete() (which keeps the original file
+  // in MinIO so it can still be restored), this operation deletes both
+  // the original file and the normalized version from MinIO and deletes
+  // the DB row for good — it cannot be undone.
   async permanentlyDelete(id: number): Promise<Document | null> {
     const document = await this.documentRepository.findOne({
       where: { id, isDeleted: true },
@@ -515,9 +530,10 @@ export class DocumentService {
       return null;
     }
 
-    // Best-effort: softDelete() đã dọn chunks/embeddings từ trước, gọi lại
-    // ở đây chỉ để phòng trường hợp lần dọn đó từng lỗi giữa chừng — không
-    // để lỗi dọn dẹp chặn việc xóa vĩnh viễn mà admin đã xác nhận.
+    // Best-effort: softDelete() already cleaned up the chunks/embeddings
+    // earlier, calling it again here just covers the case where that
+    // cleanup failed partway through — a cleanup error must not block a
+    // permanent delete the admin already confirmed.
     try {
       await this.aiService.deleteDocumentChunks(document.id);
     } catch (error) {
@@ -534,8 +550,8 @@ export class DocumentService {
         await this.minioService.removeObject(document.normalizedObjectKey);
       }
 
-      // File PDF gốc dùng chung objectKey làm displayObjectKey (xem
-      // createDisplayPdf) -> tránh xóa trùng 1 object 2 lần.
+      // An original PDF file shares objectKey as its displayObjectKey
+      // (see createDisplayPdf) -> avoid deleting the same object twice.
       if (
         document.displayObjectKey &&
         document.displayObjectKey !== document.objectKey
@@ -568,10 +584,11 @@ export class DocumentService {
       return null;
     }
 
-    // Chỉ đặt cờ — processIngestion() đang chờ response của AI service sẽ
-    // tự cập nhật ingestionStatus khi AI service phát hiện cờ này và dừng
-    // sớm (xem ingestion_service.py). Không có gì để hủy "ngay lập tức" ở
-    // phía NestJS vì công việc thật sự đang chạy bên AI service.
+    // Just sets the flag — processIngestion(), still waiting on the AI
+    // service's response, will update ingestionStatus itself once the AI
+    // service detects this flag and stops early (see
+    // ingestion_service.py). There's nothing to cancel "immediately" on
+    // the NestJS side since the real work is running on the AI service.
     document.cancelRequested = true;
     return this.documentRepository.save(document);
   }

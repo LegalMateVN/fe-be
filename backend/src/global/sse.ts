@@ -1,8 +1,8 @@
 import { Readable } from 'stream';
 
-// Đọc 1 stream Server-Sent Events (định dạng `data: <json>\n\n`) và yield ra
-// từng event đã parse JSON. Gom buffer vì 1 chunk từ socket có thể chứa
-// nhiều event hoặc chỉ 1 phần của event.
+// Reads a Server-Sent Events stream (`data: <json>\n\n` format) and yields
+// each event already parsed as JSON. Buffers input since one chunk from
+// the socket can contain multiple events or just part of one.
 export async function* parseSseStream(
   stream: Readable,
 ): AsyncGenerator<any> {

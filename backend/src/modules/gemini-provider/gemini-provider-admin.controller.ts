@@ -22,10 +22,10 @@ export interface GeminiProviderSettingResponse {
   vertexAiModel: string;
 }
 
-// Cấu hình kênh gọi Gemini (AI Studio API key vs Vertex AI/GCP credit) +
-// model dùng để trả lời RIÊNG theo từng kênh, cho TOÀN hệ thống — nghiệp vụ
-// Admin, quyết định billing đi đâu và model nào trả lời, không phải sở
-// thích từng user (xem GeminiProviderSetting).
+// Configures the Gemini calling channel (AI Studio API key vs Vertex
+// AI/GCP credit) + the answer model SEPARATELY per channel, for the WHOLE
+// system — an Admin concern, deciding where billing goes and which model
+// answers, not a per-user preference (see GeminiProviderSetting).
 @ApiTags('Gemini Provider Admin')
 @Controller('admin/gemini-provider')
 @UseGuards(JwtAuthGuard, RolesGuard)

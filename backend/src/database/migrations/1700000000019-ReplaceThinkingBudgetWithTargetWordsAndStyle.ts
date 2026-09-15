@@ -1,23 +1,26 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Bỏ hẳn thinkingBudget — đã benchmark thật (gọi Gemini API thật nhiều lần,
-// không phải suy đoán): ép trần cứng cho bước "suy nghĩ" (thinking_config.
-// thinking_budget) dễ khiến model bị CẮT CỤT suy nghĩ giữa chừng với câu hỏi
-// khó (từng thấy model dùng hết 95%+ trần chỉ cho thinking, câu trả lời hiển
-// thị mất trắng hoặc chỉ còn vài chữ). AI service giờ luôn dùng
-// thinking_budget=-1 (AUTOMATIC, để Gemini tự quyết định) — maxOutputTokens
-// trở thành trần AN TOÀN DUY NHẤT, phải đủ rộng (sàn tối thiểu đã benchmark:
-// 4096) để không bị cắt cụt.
+// Drops thinkingBudget entirely — really benchmarked (many real calls to
+// the Gemini API, not guesswork): forcing a hard cap on the "thinking"
+// step (thinking_config.thinking_budget) easily gets the model's thinking
+// CUT OFF mid-way on a hard question (the model was observed using 95%+
+// of the cap on thinking alone, leaving the visible answer empty or just
+// a few words). The AI service now always uses thinking_budget=-1
+// (AUTOMATIC, letting Gemini decide) — maxOutputTokens becomes the ONLY
+// SAFETY cap, and must be generous enough (the benchmarked minimum floor:
+// 4096) to avoid truncation.
 //
-// promptGuidance (text tự do admin viết tay) đổi thành styleKey (enum cố
-// định do dev viết prompt — xem ai/src/services/generation_service.py::
-// STYLE_PROMPT_FRAGMENTS) — tránh rủi ro tiêm prompt qua field admin.
+// promptGuidance (free text hand-written by an admin) becomes styleKey (a
+// fixed enum with prompts written by devs — see
+// ai/src/services/generation_service.py::STYLE_PROMPT_FRAGMENTS) — avoids
+// the prompt-injection risk of an admin-authored field.
 //
-// Thêm targetWords: hướng dẫn độ dài giờ dựa trực tiếp trên số từ mục tiêu
-// (không còn quy đổi từ max_output_tokens - thinking_budget, vì thinking
-// không còn trần cụ thể để trừ ra nữa) — giữ ĐÚNG số từ mục tiêu cũ theo
-// từng preset độ dài (150/300/.../1200) để không đổi ý đồ đang có, chỉ nâng
-// token ceiling bên dưới lên an toàn.
+// Adds targetWords: length guidance is now based directly on a target
+// word count (no longer derived from max_output_tokens - thinking_budget,
+// since thinking no longer has a specific cap to subtract from) — keeps
+// the EXACT SAME target word count per length preset (150/300/.../1200)
+// as before, not changing the existing intent, only safely raising the
+// token ceiling below.
 export class ReplaceThinkingBudgetWithTargetWordsAndStyle1700000000019
   implements MigrationInterface
 {
@@ -34,18 +37,21 @@ export class ReplaceThinkingBudgetWithTargetWordsAndStyle1700000000019
       `ALTER TABLE "ThinkingLevels" ADD "targetWords" integer NOT NULL DEFAULT 300`,
     );
 
-    // Nâng sàn an toàn cho mọi mức hiện có dưới 4096 — KHÔNG đụng mức đã
-    // >= 4096 (có thể admin đã tự chỉnh tay).
+    // Raises the safety floor for every level currently below 4096 — does
+    // NOT touch a level already >= 4096 (the admin may have set it by
+    // hand).
     await queryRunner.query(
       `UPDATE "ThinkingLevels" SET "maxOutputTokens" = 4096 WHERE "maxOutputTokens" < 4096`,
     );
-    // "medium"/"high" cần headroom RIÊNG, khác "low" — nếu để chung 1 trần,
-    // 2 mức chỉ khác nhau ở targetWords (hướng dẫn TRONG prompt), không có gì
-    // đảm bảo model tuân theo tuyệt đối (đã thấy thật: medium target=300 ra
-    // có 128 từ, gần bằng low target=150 ra 130 từ — trần rộng hơn tương ứng
-    // giúp model "có chỗ" để thực sự viết dài hơn khi cần). Khớp đúng preset
-    // "Balanced"/"Detailed" ở LENGTH_PRESETS (frontend/app/admin/(protected)/
-    // thinking-levels/page.tsx).
+    // "medium"/"high" need their OWN headroom, different from "low" — if
+    // left on one shared cap, the two levels would only differ in
+    // targetWords (a guideline WITHIN the prompt), with nothing guaranteeing
+    // the model strictly follows it (really observed: medium target=300
+    // produced 128 words, almost the same as low target=150 producing 130
+    // words — a correspondingly wider cap gives the model "room" to
+    // actually write longer when needed). Matches the
+    // "Balanced"/"Detailed" presets in LENGTH_PRESETS
+    // (frontend/app/admin/(protected)/thinking-levels/page.tsx).
     await queryRunner.query(
       `UPDATE "ThinkingLevels" SET "maxOutputTokens" = 8192 WHERE "key" = 'medium'`,
     );
@@ -53,9 +59,10 @@ export class ReplaceThinkingBudgetWithTargetWordsAndStyle1700000000019
       `UPDATE "ThinkingLevels" SET "maxOutputTokens" = 16384 WHERE "key" = 'high'`,
     );
 
-    // Giữ đúng số từ mục tiêu cũ theo từng mức (xem LENGTH_PRESETS cũ ở
-    // frontend/app/admin/(protected)/thinking-levels/page.tsx) — không đổi
-    // ý đồ độ dài đang có.
+    // Keeps the exact old target word count per level (see the old
+    // LENGTH_PRESETS at
+    // frontend/app/admin/(protected)/thinking-levels/page.tsx) — doesn't
+    // change the existing length intent.
     await queryRunner.query(
       `UPDATE "ThinkingLevels" SET "targetWords" = 150 WHERE "key" = 'low'`,
     );

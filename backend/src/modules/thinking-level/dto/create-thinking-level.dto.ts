@@ -14,10 +14,11 @@ import {
 import { t } from 'src/i18n/messages';
 import { ResponseStyle } from '../enums/response-style.enum';
 
-// Không còn endpoint UI nào gọi tới DTO này — trang admin đã bỏ khả năng tạo
-// mới (số mức cố định, chỉ sửa/ẩn qua UpdateThinkingLevelDto). Giữ lại
-// endpoint POST /admin/thinking-levels ở tầng API cho dev tự gọi trực tiếp
-// khi cần thêm mức mới (vd qua script/Postman), không lộ ra UI.
+// No UI endpoint calls this DTO anymore — the admin page has removed the
+// ability to create new ones (a fixed set of levels, only edit/hide via
+// UpdateThinkingLevelDto). The POST /admin/thinking-levels endpoint is
+// kept at the API layer for a dev to call directly when a new level is
+// needed (e.g. via script/Postman), not exposed in the UI.
 export class CreateThinkingLevelDto {
   @ApiProperty({
     description: 'Định danh nội bộ, duy nhất, không đổi được sau khi tạo',

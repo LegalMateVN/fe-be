@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { cn } from "@/lib/utils";
 
-// Số nút trang tối đa hiển thị cùng lúc (không tính nút đầu/cuối/dấu "...").
+// Max number of page buttons shown at once (not counting the first/last
+// button or the "..." marker).
 const MAX_VISIBLE_PAGES = 3;
 
 interface PaginationProps {
@@ -18,8 +19,9 @@ interface PaginationProps {
   className?: string;
 }
 
-// Tính danh sách nút trang cần hiển thị: luôn có trang đầu/cuối, các trang
-// quanh trang hiện tại, và "..." thay cho khoảng bị ẩn.
+// Computes the list of page buttons to show: always includes the
+// first/last page, the pages around the current one, and "..." in place
+// of any hidden range.
 function getPageItems(page: number, totalPages: number): (number | "ellipsis")[] {
   if (totalPages <= MAX_VISIBLE_PAGES + 2) {
     return Array.from({ length: totalPages }, (_, i) => i + 1);

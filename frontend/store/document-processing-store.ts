@@ -23,13 +23,14 @@ export interface ProcessingDocument {
 
 interface DocumentProcessingState {
   items: Record<number, ProcessingDocument>;
-  // Bắt đầu (hoặc tiếp tục) theo dõi 1 document đang ingest — an toàn khi
-  // gọi nhiều lần cho cùng 1 id (ví dụ Documents page tự "self-heal" khi
-  // load lại thấy document đang processing chưa được track). onSettled (nếu
-  // có) được gọi đúng 1 lần khi document chuyển hẳn sang completed/failed —
-  // dùng để báo cho nơi gọi (vd bảng Documents) refetch, vì store này chỉ tự
-  // cập nhật state của chính nó (đang phục vụ toast widget) chứ không biết
-  // ai khác đang quan tâm tới document đó.
+  // Starts (or continues) tracking a document being ingested — safe to
+  // call multiple times for the same id (e.g. the Documents page
+  // "self-heals" on reload when it sees a processing document not yet
+  // tracked). onSettled (if given) is called exactly once when the
+  // document fully transitions to completed/failed — used to tell the
+  // caller (e.g. the Documents table) to refetch, since this store only
+  // updates its own state (serving the toast widget) and has no idea who
+  // else cares about that document.
   track: (
     id: number,
     title: string,
@@ -38,8 +39,9 @@ interface DocumentProcessingState {
   dismiss: (id: number) => void;
 }
 
-// Callback theo dõi "khi nào xong" không phải là state UI (không cần re-render
-// khi set) nên giữ ngoài Zustand store thay vì nhét function vào state.
+// The "when it's done" tracking callback isn't UI state (no re-render
+// needed when set), so it's kept outside the Zustand store instead of
+// stuffing a function into state.
 const settledCallbacks = new Map<
   number,
   (phase: "completed" | "failed" | "cancelled") => void
@@ -70,7 +72,8 @@ export const useDocumentProcessingStore = create<DocumentProcessingState>(
       }));
 
       const poll = async () => {
-        // Đã bị dismiss trong lúc chờ — dừng luôn, khỏi tạo lại entry.
+        // Already dismissed while waiting — stop right here, don't
+        // recreate the entry.
         if (!get().items[id]) return;
 
         try {
@@ -127,7 +130,8 @@ export const useDocumentProcessingStore = create<DocumentProcessingState>(
 
           setTimeout(() => get().dismiss(id), AUTO_DISMISS_MS);
         } catch {
-          // Lỗi mạng tạm thời khi poll — thử lại, không huỷ theo dõi.
+          // A temporary network error while polling — retry, don't
+          // cancel tracking.
           setTimeout(() => void poll(), POLL_INTERVAL_MS);
         }
       };

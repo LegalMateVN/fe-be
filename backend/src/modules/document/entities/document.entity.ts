@@ -14,9 +14,10 @@ export class Document {
   @PrimaryGeneratedColumn()
   id: number;
 
-  // Định danh dùng trên URL (/documents/:slug/view) thay vì `id` tăng dần —
-  // cùng lý do với ChatSession.slug. Sinh tường minh ở service
-  // (uploadDocument); default DB chỉ để backfill dữ liệu cũ.
+  // Identifier used in the URL (/documents/:slug/view) instead of the
+  // auto-incrementing `id` — same reason as ChatSession.slug. Generated
+  // explicitly in the service (uploadDocument); the DB default is only
+  // for backfilling old data.
   @Column({ type: 'uuid', unique: true, default: () => 'gen_random_uuid()' })
   slug: string;
 
@@ -45,18 +46,20 @@ export class Document {
   @Column({ type: 'text', nullable: true })
   ingestionError?: string;
 
-  // Ghi bởi AI service (kết nối Postgres trực tiếp, xem
-  // ai/src/services/postgres_chunk_store.py) trong lúc chunking/embedding —
-  // dùng để FE hiện % tiến trình thật thay vì animation giả.
+  // Written by the AI service (connects directly to Postgres, see
+  // ai/src/services/postgres_chunk_store.py) during chunking/embedding —
+  // used by the FE to show a real progress percentage instead of a fake
+  // animation.
   @Column({ type: 'int', nullable: true })
   totalChunks?: number;
 
   @Column({ type: 'int', default: 0 })
   processedChunks: number;
 
-  // Cùng cơ chế với totalChunks/processedChunks nhưng cho pha parse/OCR
-  // (trước khi chunk) — chủ yếu có ý nghĩa với PDF scan cần OCR nhiều
-  // trang, vốn có thể mất vài phút mà trước đây FE không có gì để hiện.
+  // Same mechanism as totalChunks/processedChunks but for the parse/OCR
+  // phase (before chunking) — mainly meaningful for scanned PDFs needing
+  // OCR across many pages, which can take a few minutes and previously
+  // had nothing for the FE to show.
   @Column({ type: 'int', nullable: true })
   totalPages?: number;
 
@@ -66,32 +69,36 @@ export class Document {
   @Column({ nullable: true })
   processedAt?: Date;
 
-  // Vị trí MinIO của bản text đã chuẩn hóa (trước khi chunk/embed) — ghi
-  // bởi AI service qua raw SQL (postgres_chunk_store.set_normalized_object_key),
-  // cùng cơ chế với totalChunks/processedChunks ở trên. Null với tài liệu
-  // chưa từng ingest thành công.
+  // MinIO location of the normalized text (before chunking/embedding) —
+  // written by the AI service via raw SQL
+  // (postgres_chunk_store.set_normalized_object_key), same mechanism as
+  // totalChunks/processedChunks above. Null for a document never
+  // successfully ingested.
   @Column({ nullable: true })
   normalizedObjectKey?: string;
 
-  // Vị trí MinIO của bản PDF dùng để HIỂN THỊ (khác objectKey — bản gốc
-  // người dùng tải lên, và normalizedObjectKey — bản text dùng để chunk).
-  // File PDF gốc dùng luôn objectKey làm giá trị này (không cần convert).
-  // File DOCX/TXT được LibreOffice convert sang PDF 1 lần (xem
-  // DocumentConversionService) để panel xem nguồn trong chat chỉ cần 1
-  // trình xem PDF duy nhất cho mọi định dạng, thay vì dựng lại mỗi loại 1
-  // kiểu (từng bị lệch định dạng/canh lề giữa PDF và DOCX). Null nếu tài
-  // liệu upload trước tính năng này chưa từng được xem (tự convert bù lúc
-  // đọc lần đầu — xem DocumentService.getDisplayContentStream).
+  // MinIO location of the PDF used for DISPLAY (different from objectKey
+  // — the original file the user uploaded, and normalizedObjectKey — the
+  // text version used for chunking). An original PDF file just reuses
+  // objectKey as this value (no conversion needed). A DOCX/TXT file is
+  // converted to PDF once by LibreOffice (see DocumentConversionService)
+  // so the source-viewing panel in chat only needs a single PDF viewer for
+  // every format, instead of building a different one per type (which
+  // once caused formatting/margin mismatches between PDF and DOCX). Null
+  // if a document uploaded before this feature existed has never been
+  // viewed (converted lazily on first read — see
+  // DocumentService.getDisplayContentStream).
   @Column({ nullable: true })
   displayObjectKey?: string;
 
   @Column({ default: false })
   isDeleted: boolean;
 
-  // Đặt bởi PATCH /documents/:id/cancel-ingestion — AI service tự đọc cờ
-  // này (kết nối Postgres trực tiếp, xem postgres_chunk_store.py) mỗi vòng
-  // lặp embed 1 chunk để biết cần dừng sớm. NestJS reset lại false ngay khi
-  // processIngestion() kết thúc (dù hủy, xong, hay lỗi).
+  // Set by PATCH /documents/:id/cancel-ingestion — the AI service reads
+  // this flag itself (connects directly to Postgres, see
+  // postgres_chunk_store.py) on every embed-one-chunk loop iteration to
+  // know when to stop early. NestJS resets it back to false as soon as
+  // processIngestion() finishes (whether cancelled, done, or errored).
   @Column({ default: false })
   cancelRequested: boolean;
 

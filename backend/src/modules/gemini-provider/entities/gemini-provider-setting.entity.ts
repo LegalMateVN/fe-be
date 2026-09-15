@@ -1,15 +1,17 @@
 import { Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
 import { GeminiProvider } from '../enums/gemini-provider.enum';
 
-// Bảng 1 dòng duy nhất (id luôn = 1, xem GeminiProviderService) — chọn kênh
-// gọi Gemini cho TOÀN hệ thống (mọi user, mọi cuộc hội thoại): "ai_studio"
-// (trừ tiền ví Prepay AI Studio) hay "vertex_ai" (trừ vào GCP Cloud credit,
-// vd gói dùng thử $300). Đây là quyết định billing/hạ tầng của admin, không
-// phải sở thích từng user — khác ThinkingLevel (nhiều preset, mỗi tin nhắn
-// chọn 1 preset). Admin đổi ở đây có hiệu lực NGAY cho câu hỏi kế tiếp —
-// GeminiProviderService.getCurrent() đọc sống từ DB mỗi request, không cache,
-// và AI service cũng không cache provider trong tiến trình (build_genai_client
-// nhận provider theo từng request).
+// A single-row table (id is always = 1, see GeminiProviderService) —
+// picks the Gemini calling channel for the WHOLE system (every user,
+// every conversation): "ai_studio" (billed against the AI Studio prepay
+// wallet) or "vertex_ai" (billed against GCP Cloud credit, e.g. a $300
+// trial). This is an admin billing/infrastructure decision, not a
+// per-user preference — unlike ThinkingLevel (multiple presets, one
+// chosen per message). An admin change here takes effect IMMEDIATELY for
+// the next question — GeminiProviderService.getCurrent() reads live from
+// the DB on every request, no caching, and the AI service doesn't cache
+// the provider within its process either (build_genai_client receives the
+// provider per request).
 @Entity('GeminiProviderSettings')
 export class GeminiProviderSetting {
   @PrimaryColumn()
@@ -22,15 +24,18 @@ export class GeminiProviderSetting {
   })
   provider: GeminiProvider;
 
-  // Tên model Gemini thật sự dùng để trả lời (vd "gemini-2.5-flash",
-  // "gemini-3.8-flash") — lưu RIÊNG theo từng provider (không phải 1 cột
-  // chung) vì admin có thể muốn dùng model khác nhau tuỳ kênh billing (vd
-  // model rẻ hơn cho AI Studio, model mạnh hơn cho Vertex AI đang có GCP
-  // credit). Chỉ model của provider ĐANG CHỌN (cột `provider` ở trên) mới
-  // thực sự được gửi cho AI service — xem GeminiProviderService.getCurrent().
-  // Text tự do (không phải enum) vì model Google ra mắt liên tục, không thể
-  // liệt kê hết trước — validate tối thiểu ở DTO, không phải rủi ro tiêm
-  // prompt (đây là tham số model cho SDK, không lọt vào nội dung prompt).
+  // Name of the Gemini model actually used to answer (e.g.
+  // "gemini-2.5-flash", "gemini-3.8-flash") — stored SEPARATELY per
+  // provider (not one shared column) since the admin may want a different
+  // model depending on the billing channel (e.g. a cheaper model for AI
+  // Studio, a stronger model for Vertex AI while GCP credit is
+  // available). Only the model of the CURRENTLY SELECTED provider (the
+  // `provider` column above) is actually sent to the AI service — see
+  // GeminiProviderService.getCurrent(). Free text (not an enum) since
+  // Google releases new models continuously, impossible to enumerate
+  // upfront — minimally validated at the DTO level, not a prompt-injection
+  // risk (this is a model parameter for the SDK, it never lands in the
+  // prompt content).
   @Column({ default: 'gemini-3.8-flash' })
   aiStudioModel: string;
 

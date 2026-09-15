@@ -389,9 +389,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
       };
     });
 
+    // Xoá đúng session đang mở -> mở 1 cuộc trò chuyện MỚI (đồng nhất với nút
+    // "Cuộc trò chuyện mới", xem handleNewConversation trong chat-interface.tsx),
+    // KHÔNG nhảy sang session đầu danh sách còn lại — trước đây làm vậy khiến
+    // người dùng bất ngờ thấy nội dung 1 cuộc trò chuyện cũ khác ngay sau khi
+    // vừa bấm xoá.
     if (wasActive) {
-      const nextId = nextHistory.length > 0 ? nextHistory[0].id : null;
-      await get().selectSession(nextId);
+      get().createNewSession();
     }
 
     if (id < 0) return; // phiên nháp — chưa có gì trên BE để xoá

@@ -13,8 +13,9 @@ interface SortableTableHeadProps {
   className?: string;
 }
 
-// Bấm lần 1: sort xuôi, lần 2: sort ngược, lần 3: bỏ sort — logic tri-state
-// nằm ở nơi gọi (mỗi trang tự quản state), component này chỉ lo hiển thị.
+// 1st click: sort ascending, 2nd click: sort descending, 3rd click: clear
+// sort — the tri-state logic lives at the call site (each page manages
+// its own state), this component only handles the display.
 export function SortableTableHead({
   label,
   sorted,

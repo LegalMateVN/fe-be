@@ -1,16 +1,17 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
 
-// Khớp giá trị chuỗi với GeminiProvider bên backend
-// (backend/src/modules/gemini-provider/enums/gemini-provider.enum.ts) và AI
-// service (ai/src/core/gemini_provider.py).
+// Matches the string values of GeminiProvider on the backend
+// (backend/src/modules/gemini-provider/enums/gemini-provider.enum.ts) and
+// the AI service (ai/src/core/gemini_provider.py).
 export type GeminiProvider = "ai_studio" | "vertex_ai";
 
 export interface GeminiProviderSetting {
   provider: GeminiProvider;
-  // Model Gemini dùng để trả lời, RIÊNG theo từng provider (vd
-  // "gemini-2.5-flash", "gemini-3.8-flash") — chỉ model của `provider` đang
-  // chọn ở trên mới thực sự được dùng, model còn lại chỉ lưu sẵn để lần sau
-  // chuyển provider khỏi phải gõ lại.
+  // The Gemini model used to answer, SEPARATELY per provider (e.g.
+  // "gemini-2.5-flash", "gemini-3.8-flash") — only the model of the
+  // `provider` currently selected above is actually used, the other one
+  // is just kept saved so switching providers later doesn't require
+  // retyping it.
   aiStudioModel: string;
   vertexAiModel: string;
 }

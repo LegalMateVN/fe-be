@@ -1,9 +1,10 @@
-// Web Speech API (SpeechRecognition) — lib.dom.d.ts của TypeScript chỉ có
-// sẵn các interface con (SpeechRecognitionResult/-Alternative/-List), THIẾU
-// hẳn SpeechRecognition/-Event/-ErrorEvent và constructor trên Window (spec
-// vẫn ở dạng nháp, chưa được TC39/WHATWG chuẩn hoá vào lib chính thức). Chỉ
-// khai đúng phần dùng ở components/chat-interface.tsx (nút mic), không cố
-// khai đầy đủ spec.
+// The Web Speech API (SpeechRecognition) — TypeScript's lib.dom.d.ts only
+// has the child interfaces (SpeechRecognitionResult/-Alternative/-List),
+// entirely MISSING SpeechRecognition/-Event/-ErrorEvent and the
+// constructor on Window (the spec is still a draft, not yet standardized
+// by TC39/WHATWG into the official lib). Only declares what's actually
+// used in components/chat-interface.tsx (the mic button), doesn't try to
+// declare the full spec.
 export {};
 
 declare global {

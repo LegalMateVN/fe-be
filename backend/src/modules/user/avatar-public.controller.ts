@@ -3,11 +3,12 @@ import type { Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
 import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
 
-// Controller RIÊNG, KHÔNG @UseGuards — UserController áp JwtAuthGuard ở mức
-// class nên không mở public được 1 route lẻ trong đó. Avatar vốn đã được
-// coi là "không nhạy cảm" (xem AVATAR_OBJECT_PREFIX) nên route này public
-// hoàn toàn, không cần ký token có hạn dùng như document/chat-attachment —
-// tên file là 1 UUID ngẫu nhiên, không đoán được.
+// A SEPARATE controller, NO @UseGuards — UserController applies
+// JwtAuthGuard at the class level, so a single route inside it can't be
+// made public. An avatar is already considered "not sensitive" (see
+// AVATAR_OBJECT_PREFIX), so this route is fully public, with no need for
+// a time-limited signed token like document/chat-attachment — the file
+// name is a random, unguessable UUID.
 @ApiTags('users')
 @Controller('avatars')
 export class AvatarPublicController {

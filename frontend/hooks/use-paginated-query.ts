@@ -6,23 +6,25 @@ import type { PageMeta, PaginatedResponse } from "@/types/pagination";
 const DEFAULT_LIMIT = 10;
 
 interface UsePaginatedQueryOptions<T> {
-  /** Gọi API lấy 1 trang dữ liệu; page truyền vào tuỳ theo ngữ cảnh gọi. */
+  /** Calls the API to fetch one page of data; page is passed in depending on the calling context. */
   queryFn: (params: {
     page: number;
     limit: number;
   }) => Promise<PaginatedResponse<T>>;
   /**
-   * Các giá trị filter/search bên ngoài (đã debounce nếu cần) — thay đổi thì
-   * hook tự quay về trang 1 và fetch lại. Truyền mảng literal ở nơi gọi.
+   * External filter/search values (already debounced if needed) — when
+   * they change, the hook resets to page 1 and refetches on its own. Pass
+   * a literal array at the call site.
    */
   deps?: readonly unknown[];
-  /** Số dòng/trang cố định, không cho người dùng đổi. Mặc định 10. */
+  /** A fixed rows/page count the user can't change. Defaults to 10. */
   limit?: number;
 }
 
-// Cơ chế fetch + phân trang dùng chung cho mọi trang danh sách quản lý của
-// admin: mỗi trang chỉ cần cung cấp queryFn + deps (search/filter riêng),
-// còn state page/items/meta/loading/error được hook lo hết.
+// A shared fetch + pagination mechanism for every admin management list
+// page: each page only needs to provide queryFn + deps (its own
+// search/filter), the hook handles the page/items/meta/loading/error
+// state entirely.
 export function usePaginatedQuery<T>({
   queryFn,
   deps = [],
@@ -57,15 +59,17 @@ export function usePaginatedQuery<T>({
   );
 
   useEffect(() => {
-    // queueMicrotask để không setState đồng bộ ngay trong thân effect (cùng
-    // cách làm ở trang users trước đây) — tránh lint set-state-in-effect.
+    // queueMicrotask so setState doesn't run synchronously right inside
+    // the effect body (same approach used on the users page before) —
+    // avoids the set-state-in-effect lint rule.
     queueMicrotask(() => {
       const filtersChanged = prevDepsKeyRef.current !== depsKey;
       prevDepsKeyRef.current = depsKey;
 
-      // Filter/search vừa đổi và đang không ở trang 1: quay về trang 1 trước,
-      // effect sẽ tự chạy lại (vì page đổi) rồi mới thật sự fetch — tránh
-      // fetch nhầm "trang cũ" của bộ lọc mới.
+      // A filter/search just changed and we're not on page 1: reset to
+      // page 1 first, the effect will re-run itself (since page changed)
+      // and only then actually fetch — avoids wrongly fetching the "old
+      // page" for the new filter.
       if (filtersChanged && page !== 1) {
         setPage(1);
         return;

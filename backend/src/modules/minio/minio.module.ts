@@ -5,10 +5,11 @@ import { MinioService } from './minio.service';
 
 @Module({
   imports: [
-    // Ký/xác thực token cho MinioService.signFileAccessToken — dùng chung
-    // JWT_SECRET với AuthModule nhưng KHÔNG dùng chung JWT_EXPIRES_IN (đó là
-    // hạn phiên đăng nhập, dài ngày; token truy cập file phải ngắn hạn, xem
-    // expirySeconds truyền tay ở từng lời gọi sign()).
+    // Signs/verifies tokens for MinioService.signFileAccessToken — shares
+    // JWT_SECRET with AuthModule but does NOT share JWT_EXPIRES_IN (that's
+    // the login session's lifetime, many days long; a file-access token
+    // must be short-lived, see the expirySeconds passed manually at each
+    // sign() call).
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],

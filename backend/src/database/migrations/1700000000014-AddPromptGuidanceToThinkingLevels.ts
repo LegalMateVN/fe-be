@@ -1,10 +1,11 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Hướng dẫn phong cách trả lời admin tự viết tay cho từng mức (vd "Suy nghĩ
-// đơn giản, đi thẳng vào trọng tâm") — optional, LUÔN được AI service ghép
-// THÊM vào hướng dẫn độ dài tự động (quy đổi từ maxOutputTokens -
-// thinkingBudget), không thay thế. NULL = chỉ dùng hướng dẫn độ dài tự động.
-// Xem GenerationService._build_length_guidance bên AI service.
+// Answer-style guidance hand-written by the admin per level (e.g. "Think
+// simply, get straight to the point") — optional, ALWAYS appended by the
+// AI service ON TOP OF the automatic length guidance (derived from
+// maxOutputTokens - thinkingBudget), never replacing it. NULL = only the
+// automatic length guidance is used. See
+// GenerationService._build_length_guidance on the AI service side.
 export class AddPromptGuidanceToThinkingLevels1700000000014
   implements MigrationInterface
 {

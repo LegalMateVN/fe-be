@@ -89,8 +89,9 @@ export async function getDocument(id: number): Promise<LegalDocument> {
   return response.data.data;
 }
 
-// Tra cứu tài liệu bằng slug trên URL (/documents/:slug/view) — trả về id
-// thật để dùng cho mọi API còn lại (content, view-url,...) như trước giờ.
+// Looks up a document by the slug in the URL (/documents/:slug/view) —
+// returns the real id to use for every other API (content, view-url,...)
+// as before.
 export async function getDocumentBySlug(slug: string): Promise<LegalDocument> {
   const response = await apiClient.get<ApiEnvelope<LegalDocument>>(
     `/documents/slug/${slug}`,
@@ -105,9 +106,9 @@ export async function getViewUrl(id: number): Promise<DocumentViewUrl> {
   return response.data.data;
 }
 
-// Trả về bytes thật của file (không bọc trong ApiEnvelope) — dùng để render
-// docx ngay trên trình duyệt bằng docx-preview, khác getViewUrl (presigned
-// URL public cho PDF/TXT).
+// Returns the file's real bytes (not wrapped in an ApiEnvelope) — used to
+// render docx right in the browser with docx-preview, unlike getViewUrl
+// (a public presigned URL for PDF/TXT).
 export async function getDocumentContent(id: number): Promise<ArrayBuffer> {
   const response = await apiClient.get<ArrayBuffer>(
     `/documents/${id}/content`,
@@ -116,10 +117,12 @@ export async function getDocumentContent(id: number): Promise<ArrayBuffer> {
   return response.data;
 }
 
-// Bản PDF dùng để HIỂN THỊ (panel xem nguồn trong chat) — PDF gốc trả về y
-// nguyên, DOCX/TXT đã được BE convert qua LibreOffice lúc upload (hoặc convert
-// bù ngay lần đầu nếu tài liệu cũ chưa có). FE chỉ cần đúng 1 trình xem PDF
-// (PdfCitationViewer) cho mọi loại file nhờ endpoint này.
+// The PDF used for DISPLAY (the source-viewing panel in chat) — an
+// original PDF is returned as-is, DOCX/TXT has already been converted by
+// the BE via LibreOffice at upload time (or converted lazily on first
+// read for an older document that doesn't have it yet). The FE only
+// needs a single PDF viewer (PdfCitationViewer) for every file type
+// thanks to this endpoint.
 export async function getDocumentDisplayContent(id: number): Promise<ArrayBuffer> {
   const response = await apiClient.get<ArrayBuffer>(
     `/documents/${id}/display-content`,
@@ -128,8 +131,9 @@ export async function getDocumentDisplayContent(id: number): Promise<ArrayBuffer
   return response.data;
 }
 
-// Bản text đã chuẩn hóa (trước khi chunk/embed) — chỉ có sau khi tài liệu
-// đã ingest thành công ít nhất 1 lần (LegalDocument.normalizedObjectKey).
+// The normalized text (before chunking/embedding) — only exists after a
+// document has been ingested successfully at least once
+// (LegalDocument.normalizedObjectKey).
 export async function getNormalizedDocumentContent(
   id: number,
 ): Promise<ArrayBuffer> {

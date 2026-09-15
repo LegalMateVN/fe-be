@@ -17,10 +17,11 @@ import { ChatMessage } from './schemas/chat-message.schema';
 const DOCX_MIME_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
-// Model chèn marker "[[n]]" ngay tại chỗ trích dẫn để FE hiện số bấm được
-// (xem CITATION_MARKER_RE/remarkCitationRefs ở chat-interface.tsx) — người
-// dùng xuất file ra để dùng bên ngoài app thì mấy con số nội bộ này vô nghĩa,
-// bóc y hệt cách handleCopyMessage (chat-interface.tsx) làm trước khi copy.
+// The model inlines a "[[n]]" marker right at the citation spot so the FE
+// can show a clickable number (see CITATION_MARKER_RE/remarkCitationRefs
+// in chat-interface.tsx) — once a user exports the file to use outside
+// the app, these internal numbers are meaningless, stripped the exact
+// same way handleCopyMessage (chat-interface.tsx) does before copying.
 const CITATION_MARKER_RE = /\[\[(\d+)\]\]/g;
 
 @Injectable()
@@ -34,12 +35,13 @@ export class ChatMessageExportService {
     private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
 
-  // Sinh 1 file .docx MỚI từ nội dung markdown của câu trả lời AI (không lưu
-  // lại/tái dùng giữa các lần bấm — xem CHAT_EXPORT_PREFIX ở MinioService,
-  // object tự hết hạn sau 1 ngày) rồi trả URL công khai trỏ vào domain
-  // Backend, y hệt cơ chế getViewUrl của ChatAttachmentService/DocumentService
-  // (Google Docs Viewer/trình duyệt cần URL truy cập được từ Internet, MinIO
-  // tự host không có domain public).
+  // Generates a NEW .docx file from the AI answer's markdown content
+  // (never saved/reused between clicks — see CHAT_EXPORT_PREFIX on
+  // MinioService, the object expires itself after 1 day), then returns a
+  // public URL pointing at the Backend's domain, the exact same mechanism
+  // as ChatAttachmentService/DocumentService's getViewUrl (the Google Docs
+  // Viewer/a browser needs a URL reachable from the Internet, and
+  // self-hosted MinIO has no public domain).
   async getExportUrl(
     userId: number,
     sessionId: number,
@@ -58,9 +60,9 @@ export class ChatMessageExportService {
     if (!message) {
       throw new NotFoundException('Message not found');
     }
-    // Chỉ xuất câu trả lời AI — câu hỏi của user không có gì để "xuất tài
-    // liệu", nút này chỉ hiện ở message role="assistant" bên FE (xem
-    // chat-interface.tsx).
+    // Only an AI answer can be exported — a user's question has nothing
+    // to "export as a document", this button only appears on
+    // role="assistant" messages on the FE (see chat-interface.tsx).
     if (message.role !== 'assistant') {
       throw new BadRequestException('Only AI answers can be exported');
     }
@@ -86,11 +88,12 @@ export class ChatMessageExportService {
     return `${backendPublicUrl}/chats/messages/export/raw-file?token=${token}`;
   }
 
-  // Dùng bởi ChatMessageExportPublicController.getRawFile — cùng lý do với
-  // ChatAttachmentService.getObjectKeyForToken: route public không có
-  // JwtAuthGuard (trình duyệt điều hướng thẳng/Google Docs Viewer fetch
-  // không gửi kèm header Authorization được), chữ ký + hạn dùng ngắn của
-  // token là lớp bảo vệ duy nhất, không cần xác thực lại session hiện tại.
+  // Used by ChatMessageExportPublicController.getRawFile — same reason as
+  // ChatAttachmentService.getObjectKeyForToken: the public route has no
+  // JwtAuthGuard (a direct browser navigation/Google Docs Viewer fetch
+  // can't send an Authorization header), the token's signature + short
+  // expiry is the only protection layer, no need to re-authenticate the
+  // current session.
   getExportForToken(token: string): { objectKey: string; fileName: string } {
     try {
       return this.minioService.verifyFileAccessToken<{
@@ -108,15 +111,19 @@ export class ChatMessageExportService {
       .replace(/[ \t]{2,}/g, ' ');
     const body = marked.parse(withoutCitationMarkers, { async: false });
 
-    // charset khai rõ trong <head> — bắt buộc để LibreOffice giữ đúng dấu
-    // tiếng Việt lúc convert, thiếu dòng này dễ ra chữ lỗi font/dấu.
+    // The charset is explicitly declared in <head> — required for
+    // LibreOffice to preserve Vietnamese diacritics correctly during
+    // conversion; missing this line easily produces garbled
+    // font/diacritics.
     return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${body}</body></html>`;
   }
 
-  // Tên session (do AI tự đặt/người dùng đổi) là mô tả có ý nghĩa nhất cho
-  // file xuất ra — sanitize bỏ ký tự không hợp lệ trong tên file (giữ chữ có
-  // dấu, số, khoảng trắng, gạch ngang/dưới), rơi về tên chung chung kèm
-  // messageId nếu title rỗng/toàn ký tự bị lọc (vd session chưa đặt tên).
+  // The session's title (AI-generated/user-renamed) is the most
+  // meaningful description for the exported file — sanitize strips
+  // characters invalid in a file name (keeps accented letters, digits,
+  // spaces, hyphens/underscores), falling back to a generic name plus the
+  // messageId if the title is empty/entirely filtered out (e.g. an
+  // untitled session).
   private buildFileNameBase(title: string | null, messageId: string): string {
     const sanitized = (title ?? '')
       .replace(/[/\\?%*:|"<>]/g, ' ')

@@ -18,8 +18,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  // Khi bàn phím ảo mở trên mobile, layout dùng theo visual viewport thay vì
-  // giữ nguyên kích thước cũ rồi bị đẩy/che khuất — phải pinch zoom mới hết.
+  // When the virtual keyboard opens on mobile, the layout resizes to the
+  // visual viewport instead of keeping its old size and getting
+  // pushed/covered — which would otherwise need a pinch zoom to fix.
   interactiveWidget: "resizes-content",
 };
 

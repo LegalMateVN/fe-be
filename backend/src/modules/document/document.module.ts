@@ -12,10 +12,11 @@ import { Document } from './entities/document.entity';
   imports: [TypeOrmModule.forFeature([Document]), MinioModule, AiModule],
   controllers: [DocumentController, DocumentPublicController],
   providers: [DocumentService, DocumentConversionService],
-  // DocumentConversionService (LibreOffice) tái dùng ở ChatAttachmentService
-  // để xem trước DOCX đính kèm chat qua cùng pipeline PDF ổn định, thay vì
-  // docx-preview (tự vẽ HTML, chất lượng kém hơn nhiều — xem lịch sử sửa
-  // font ở Dockerfile).
+  // DocumentConversionService (LibreOffice) is reused by
+  // ChatAttachmentService to preview DOCX chat attachments through the
+  // same stable PDF pipeline, instead of docx-preview (renders its own
+  // HTML, much lower quality — see the font-fixing history in the
+  // Dockerfile).
   exports: [DocumentConversionService],
 })
 export class DocumentModule {}

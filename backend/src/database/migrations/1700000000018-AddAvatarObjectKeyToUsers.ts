@@ -1,10 +1,11 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Vị trí ảnh đại diện trong MinIO — cùng cơ chế với Document.objectKey,
-// khác ở chỗ prefix "avatars/" được set bucket policy public-read (xem
-// MinioService.onModuleInit) nên FE dùng thẳng URL, không cần endpoint
-// presign riêng như document (ảnh đại diện không nhạy cảm như tài liệu
-// pháp lý, không cần link tạm/hết hạn).
+// Avatar image location in MinIO — same mechanism as Document.objectKey,
+// except the "avatars/" prefix has a public-read bucket policy set (see
+// MinioService.onModuleInit), so the FE uses the URL directly, without
+// needing a separate presign endpoint like documents (an avatar isn't
+// sensitive like a legal document, it doesn't need a temporary/expiring
+// link).
 export class AddAvatarObjectKeyToUsers1700000000018 implements MigrationInterface {
   name = 'AddAvatarObjectKeyToUsers1700000000018';
 

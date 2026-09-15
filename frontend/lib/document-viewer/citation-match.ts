@@ -160,8 +160,18 @@ function findPointHeading(
 // Vị trí bắt đầu của khoản KẾ TIẾP bất kỳ (không quan tâm số mấy) sau `from`
 // — dùng làm biên trên khi dò điểm bên trong 1 khoản cụ thể, tránh dò lố
 // sang nội dung của khoản sau nếu khoản hiện tại không có đủ điểm cần tìm.
+// Giới hạn \d{1,2} (không phải \d+) CÓ CHỦ ĐÍCH: khoản trong luật thực tế
+// không bao giờ đánh số quá 2 chữ số, còn PDF xuất từ LibreOffice có thể lặp
+// lại nguyên văn 1 chú thích chân trang (footnote) ở đầu trang kế tiếp khi
+// chú thích đó nằm sát mép trang (bug phân trang của LibreOffice, gặp ở bản
+// 7.4.7.2) — nội dung chú thích thường chứa năm dạng "...năm 2018." ngay
+// trước điểm cần tìm, vốn khớp \d+[.)] và cắt cụt vùng tìm kiếm bên dưới
+// TRƯỚC khi chạm tới điểm thật (khiến "Điểm đ"/"Điểm e" v.v. không tìm được,
+// rơi về đúng vị trí Khoản thay vì Điểm). \d{1,2} không khớp số 4 chữ số như
+// "2018" (xem isBoundaryOk/(?<!\d) chặn bắt đầu giữa số) nên tránh được lớp
+// lỗi này mà vẫn nhận đúng "2." / "12." của khoản thật.
 function findNextClauseBoundary(text: string, from: number): number {
-  const pattern = new RegExp(`(?<!\\d)\\d+[.)]${HEADING_TRAILING_NOISE}`, "g");
+  const pattern = new RegExp(`(?<!\\d)\\d{1,2}[.)]${HEADING_TRAILING_NOISE}`, "g");
   pattern.lastIndex = Math.max(from, 0);
   const match = pattern.exec(text);
   return match ? match.index : text.length;

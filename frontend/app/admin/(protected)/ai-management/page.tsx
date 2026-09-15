@@ -62,26 +62,36 @@ import type { TranslationKey } from "@/lib/i18n/translations";
 // 15728/16384 token — 96% trần cũ) nên trần các mốc trên không còn tăng đúng
 // luỹ thừa 2 nữa (mốc 900 từ dùng 24576, không phải 16384*2) — presetIndexForTokens
 // vì vậy không còn suy ngược bằng log2 được nữa, phải tìm mốc khớp gần nhất.
+//
+// `words` giảm ~1/3 mỗi mốc so với trước (150/300/600/900/1200 -> 100/200/
+// 400/600/800) — đo thật xác nhận targetWords ảnh hưởng trực tiếp tới thời
+// gian "generate" kể cả khi thinking_config vẫn AUTOMATIC: cùng dạng câu
+// hỏi, mức 150 từ mất ~13s, mức 300 từ mất ~21-26s (xem
+// latency-optimization-notes.md, repo ai). `tokens` GIỮ NGUYÊN không đổi
+// theo — targetWords thấp hơn với cùng trần rộng chỉ CÀNG an toàn hơn cho
+// rủi ro cắt cụt câu trả lời, không phải rủi ro ngược lại. Dữ liệu DB hiện
+// có (key=low/medium/high) được đồng bộ theo mốc mới qua migration
+// 1700000000025-ReduceThinkingLevelTargetWords (backend).
 const LENGTH_PRESETS: {
   tokens: number;
   words: number;
   labelKey: TranslationKey;
 }[] = [
-  { tokens: 8192, words: 150, labelKey: "adminThinkingLevels.presetShort" },
-  { tokens: 16384, words: 300, labelKey: "adminThinkingLevels.presetBalanced" },
+  { tokens: 8192, words: 100, labelKey: "adminThinkingLevels.presetShort" },
+  { tokens: 16384, words: 200, labelKey: "adminThinkingLevels.presetBalanced" },
   {
     tokens: 20480,
-    words: 600,
+    words: 400,
     labelKey: "adminThinkingLevels.presetDetailed",
   },
   {
     tokens: 24576,
-    words: 900,
+    words: 600,
     labelKey: "adminThinkingLevels.presetIndepth",
   },
   {
     tokens: 32768,
-    words: 1200,
+    words: 800,
     labelKey: "adminThinkingLevels.presetVeryDetailed",
   },
 ];

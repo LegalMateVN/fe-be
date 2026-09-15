@@ -146,7 +146,19 @@ export class DocumentController {
   async getViewUrl(
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<{ url: string; expiresInSeconds: number }>> {
-    const expiresInSeconds = 60 * 5;
+    // 60 phút (không phải 5 phút như trước) — URL này còn được
+    // app/admin/documents/[id]/view/page.tsx bọc qua Google Docs Viewer
+    // (`docs.google.com/viewer?url=...`) cho DOCX: TRÌNH DUYỆT của người
+    // dùng không phải bên fetch URL này, mà là SERVER của Google, ở 1 thời
+    // điểm không kiểm soát được sau khi token được ký (độ trễ mạng, hàng đợi
+    // crawl của Google, hoặc Google re-validate lại khi người dùng ở lại
+    // trang lâu) — 5 phút từng đủ ngắn để hết hạn trước khi Google kịp fetch,
+    // khiến /raw-file trả 403 và Google fallback sang mời tải file thay vì
+    // hiển thị (đúng hiện tượng "Save As" thay vì xem được). Flow mở trực
+    // tiếp bằng window.open() (PDF/TXT, xem admin/documents/page.tsx) không
+    // bị ảnh hưởng bởi việc tăng hạn này — trình duyệt fetch ngay lập tức bất
+    // kể TTL dài hay ngắn.
+    const expiresInSeconds = 60 * 60;
 
     const url = await this.documentService.getViewUrl(id, expiresInSeconds);
 

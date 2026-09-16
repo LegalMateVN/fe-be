@@ -15,6 +15,7 @@ import { ChatSessionModule } from './modules/chat-session/chat-session.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DocumentModule } from './modules/document/document.module';
 import { DocumentChunkModule } from './modules/document_chunk/document-chunk.module';
+import { GeminiModelModule } from './modules/gemini-model/gemini-model.module';
 import { GeminiProviderModule } from './modules/gemini-provider/gemini-provider.module';
 import { HealthModule } from './modules/health/health.module';
 import { ThinkingLevelModule } from './modules/thinking-level/thinking-level.module';
@@ -74,6 +75,7 @@ import { UserModule } from './modules/user/user.module';
     DashboardModule,
     ThinkingLevelModule,
     GeminiProviderModule,
+    GeminiModelModule,
   ],
   controllers: [AppController],
   providers: [

@@ -123,6 +123,37 @@ const EMPTY_MESSAGES: Message[] = [];
 // alone).
 const MAX_ATTACHMENTS_PER_MESSAGE = 5;
 
+// Word cap for the composer textarea — a message this long is either a
+// mistake (should have been a file) or abuse. The BE backs this with its
+// own coarse char-based ceiling (see CreateMessageDto.content), this is
+// the precise word-based UX limit.
+const MAX_INPUT_WORDS = 2000;
+
+// A single paste longer than this is almost always a whole document/
+// contract pasted in by mistake, not something meant to be typed inline —
+// converted into a .txt attachment instead of dumped into the textarea,
+// see handleComposerPaste.
+const PASTE_TO_ATTACHMENT_WORD_THRESHOLD = 1000;
+
+// Word count = whitespace-separated tokens, not true Vietnamese syllable
+// segmentation — good enough to match a user's rough sense of "how many
+// words is this", same rough definition already used for the admin's
+// targetWords length guidance on the BE.
+function countWords(text: string): number {
+  const trimmed = text.trim();
+  return trimmed === "" ? 0 : trimmed.split(/\s+/).length;
+}
+
+// Truncates `text` down to at most `maxWords` whitespace-separated
+// tokens, keeping the original spacing/newlines between the words it
+// keeps (each match below is one "word" plus whatever whitespace follows
+// it) instead of collapsing everything to single spaces.
+function truncateToWordLimit(text: string, maxWords: number): string {
+  const tokens = text.match(/\S+\s*/g);
+  if (!tokens || tokens.length <= maxWords) return text;
+  return tokens.slice(0, maxWords).join("").trimEnd();
+}
+
 // The number/names of levels are admin-CRUD-able (no longer fixed as
 // low/medium/high) — an icon can no longer be assigned by a specific key
 // like before. Instead, levels are sorted by targetWords (low -> high, see
@@ -1024,8 +1055,12 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   }, [draftKey]);
 
   const handleInputChange = (value: string) => {
-    setInputValue(value);
-    setDraft(draftKey, value);
+    const capped =
+      countWords(value) > MAX_INPUT_WORDS
+        ? truncateToWordLimit(value, MAX_INPUT_WORDS)
+        : value;
+    setInputValue(capped);
+    setDraft(draftKey, capped);
   };
 
   // Uploads + resolves (reads/OCRs) RIGHT WHEN a file is selected (doesn't
@@ -1876,39 +1911,68 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     }
   };
 
+  // Shared by both the file picker (handleAttachmentsSelected) and pasting
+  // a long block of text (handleComposerPaste) — same room check against
+  // MAX_ATTACHMENTS_PER_MESSAGE, same upload+resolve pipeline
+  // (uploadOneAttachment), so a pasted-text file rides through commit ->
+  // AI service exactly like any normally picked file, with no special
+  // casing anywhere else (composer chip UI, onSubmit's attachmentsToSend
+  // mapping, etc. all just see another ComposerAttachment).
+  const addFilesAsAttachments = (files: File[]) => {
+    if (files.length === 0) return;
+
+    const room = Math.max(MAX_ATTACHMENTS_PER_MESSAGE - attachments.length, 0);
+    const accepted = files.slice(0, room);
+    setAttachmentLimitHit(files.length > accepted.length);
+
+    const newEntries: ComposerAttachment[] = accepted.map((file) => ({
+      localId:
+        typeof crypto !== "undefined" && "randomUUID" in crypto
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random()}`,
+      file,
+      status: "uploading",
+      abortController: new AbortController(),
+    }));
+
+    setAttachments((prev) => [...prev, ...newEntries]);
+    // Uploads+resolves IMMEDIATELY, without waiting for Send — see
+    // AiService.resolveAttachment on the BE. Runs in parallel across
+    // files (not awaited sequentially).
+    newEntries.forEach((entry) => {
+      void uploadOneAttachment(entry);
+    });
+  };
+
   const handleAttachmentsSelected = (
     e: React.ChangeEvent<HTMLInputElement>,
   ) => {
-    const selected = Array.from(e.target.files ?? []);
-    if (selected.length > 0) {
-      const room = Math.max(
-        MAX_ATTACHMENTS_PER_MESSAGE - attachments.length,
-        0,
-      );
-      const accepted = selected.slice(0, room);
-      setAttachmentLimitHit(selected.length > accepted.length);
-
-      const newEntries: ComposerAttachment[] = accepted.map((file) => ({
-        localId:
-          typeof crypto !== "undefined" && "randomUUID" in crypto
-            ? crypto.randomUUID()
-            : `${Date.now()}-${Math.random()}`,
-        file,
-        status: "uploading",
-        abortController: new AbortController(),
-      }));
-
-      setAttachments((prev) => [...prev, ...newEntries]);
-      // Uploads+resolves IMMEDIATELY, without waiting for Send — see
-      // AiService.resolveAttachment on the BE. Runs in parallel across
-      // files (not awaited sequentially).
-      newEntries.forEach((entry) => {
-        void uploadOneAttachment(entry);
-      });
-    }
+    addFilesAsAttachments(Array.from(e.target.files ?? []));
     // Reset so selecting the exact same file/image again next time still
     // triggers onChange.
     e.target.value = "";
+  };
+
+  // A paste longer than PASTE_TO_ATTACHMENT_WORD_THRESHOLD is almost
+  // always a whole document/contract, not something meant to be typed
+  // inline — convert it into a .txt attachment instead of dumping it into
+  // the textarea. Only plain-text pastes are intercepted here; anything
+  // else (e.g. an image copied to the clipboard) isn't handled by this
+  // composer at all, so the browser's default paste behavior is left
+  // alone for it.
+  const handleComposerPaste = (
+    e: React.ClipboardEvent<HTMLTextAreaElement>,
+  ) => {
+    const text = e.clipboardData.getData("text/plain");
+    if (!text || countWords(text) <= PASTE_TO_ATTACHMENT_WORD_THRESHOLD) {
+      return;
+    }
+
+    e.preventDefault();
+    const file = new File([text], `${t("chat.pastedTextFileName")}.txt`, {
+      type: "text/plain",
+    });
+    addFilesAsAttachments([file]);
   };
 
   const removeAttachment = (localId: string) => {
@@ -2075,6 +2139,8 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       </span>
     </div>
   );
+
+  const composerWordCount = countWords(inputValue);
 
   const composer = (
     <form
@@ -2318,6 +2384,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           value={inputValue}
           onChange={(e) => handleInputChange(e.target.value)}
           onKeyDown={handleKeyDown}
+          onPaste={handleComposerPaste}
           autoFocus
           placeholder={t("chat.composerPlaceholder")}
           // text-base md:text-sm (matches the "md:" breakpoint the base
@@ -2395,6 +2462,24 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
           )}
         </div>
       </div>
+
+      {/* Live word count against MAX_INPUT_WORDS — only shown once the
+          user has actually started typing, tucked in the bottom-right
+          corner of the composer box so it doesn't compete with the
+          placeholder/icons for attention while empty. */}
+      {inputValue.trim().length > 0 && (
+        <div className="flex justify-end px-2">
+          <span
+            className={`text-[11px] tabular-nums ${
+              composerWordCount >= MAX_INPUT_WORDS
+                ? "text-destructive"
+                : "text-muted-foreground"
+            }`}
+          >
+            {composerWordCount}/{MAX_INPUT_WORDS}
+          </span>
+        </div>
+      )}
     </form>
   );
 

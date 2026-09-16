@@ -111,11 +111,41 @@ export class ChatMessageExportService {
       .replace(/[ \t]{2,}/g, ' ');
     const body = marked.parse(withoutCitationMarkers, { async: false });
 
-    // The charset is explicitly declared in <head> — required for
-    // LibreOffice to preserve Vietnamese diacritics correctly during
-    // conversion; missing this line easily produces garbled
-    // font/diacritics.
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${body}</body></html>`;
+// TESTED IN PRACTICE with LibreOffice --headless: when converting HTML to DOCX,
+// tables are ALWAYS hardcoded to render at exactly 20cm (11,339 twips) during the
+// internal "Writer/Web" step — completely ignoring any CSS width/table-layout set
+// on <table> (tested with width: 100%, explicit cm widths, table-layout: fixed —
+// all yield the exact same value regardless of column count or content length).
+// Since the default PORTRAIT A4 page only has ~18cm of printable width (21cm - margins),
+// a 20cm table consistently overflows the right margin → breaking the layout
+// exactly as reported in the issue screenshots, both upon direct download and in
+// Google Docs Viewer (the defect is baked into the generated DOCX itself, not caused by the viewer).
+// WHAT WORKS: LibreOffice does respect `@page` CSS rules for the actual page size
+// and margins of the exported DOCX (verified that pgSz/pgMar match the CSS accurately).
+// Therefore, switching the page orientation to LANDSCAPE A4 (~28cm printable width)
+// whenever an answer contains tables is the most reliable workaround to ensure the
+// fixed 20cm table fits neatly within the margins, rather than fighting futile <table>
+// CSS rules. Keep portrait orientation for text-only answers to preserve the standard reading experience.
+    const hasTable = body.includes('<table');
+    const pageCss = hasTable
+      ? '@page { size: A4 landscape; margin: 1.5cm; }'
+      : '';
+    const style = `
+      ${pageCss}
+      table { border-collapse: collapse; }
+      th, td {
+        border: 1px solid #ccc;
+        padding: 4px 8px;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        vertical-align: top;
+        text-align: left;
+      }
+    `;
+
+// Explicitly declare the charset in <head> — required for LibreOffice to preserve
+// Vietnamese diacritics correctly during conversion; omitting this often leads to encoding or font-rendering issues.
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${style}</style></head><body>${body}</body></html>`;
   }
 
   // The session's title (AI-generated/user-renamed) is the most

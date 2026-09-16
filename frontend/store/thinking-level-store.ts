@@ -5,18 +5,18 @@ import type { ThinkingLevelOption } from "@/types/chat";
 
 interface ThinkingLevelState {
   options: ThinkingLevelOption[];
-  // Chỉ persist đúng id đã chọn — KHÔNG persist `options`, vì admin có thể
-  // thêm/sửa/xoá mức bất cứ lúc nào, danh sách phải luôn lấy mới từ API,
-  // không được tin vào bản cache cũ trong localStorage.
+  // Only persists the chosen id — does NOT persist `options`, since the
+  // admin can add/edit/delete a level anytime, the list must always come
+  // fresh from the API, never trusting a stale cache in localStorage.
   selectedId: number | null;
   hasFetched: boolean;
   fetchOptions: () => Promise<void>;
   setSelectedId: (id: number) => void;
 }
 
-// Tách store riêng (không gộp vào chat-store) vì đây là preference của
-// người dùng trên máy này — nhớ qua các phiên chat, không phải state của 1
-// cuộc trò chuyện cụ thể.
+// Kept as its own separate store (not merged into chat-store) since this
+// is a preference of the user on this machine — remembered across chat
+// sessions, not the state of one specific conversation.
 export const useThinkingLevelStore = create<ThinkingLevelState>()(
   persist(
     (set, get) => ({
@@ -29,9 +29,9 @@ export const useThinkingLevelStore = create<ThinkingLevelState>()(
           const options = await thinkingLevelService.getActiveThinkingLevels();
           set({ options, hasFetched: true });
 
-          // selectedId lưu từ trước có thể đã bị admin vô hiệu hoá/xoá — rơi
-          // về mức mặc định (hoặc mức đầu tiên) nếu không còn khớp mức nào
-          // đang active.
+          // A previously saved selectedId may have been disabled/deleted
+          // by the admin — falls back to the default level (or the first
+          // one) if it no longer matches any currently active level.
           const current = get().selectedId;
           const stillValid = options.some((o) => o.id === current);
           if (!stillValid) {
@@ -40,8 +40,9 @@ export const useThinkingLevelStore = create<ThinkingLevelState>()(
             set({ selectedId: fallback?.id ?? null });
           }
         } catch {
-          // Không có mức nào để chọn (lỗi mạng/BE) — giữ nguyên state hiện
-          // tại, composer tự ẩn bộ chọn nếu options rỗng.
+          // No level to choose from (network/BE error) — keep the
+          // current state as-is, the composer hides the picker itself if
+          // options is empty.
         }
       },
 

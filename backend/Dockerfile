@@ -31,6 +31,40 @@ ENV NODE_ENV=production
 # trước — xem document-conversion.service.ts) — image gốc không có sẵn, thiếu
 # dòng này thì mọi lần xem trước DOCX đều lỗi "spawn libreoffice ENOENT".
 #
+# Cài thẳng bản LibreOffice CHÍNH THỨC từ documentfoundation.org (KHÔNG dùng
+# `apt-get install libreoffice` nữa) — gói LibreOffice trong apt của Debian
+# bookworm bị khoá cứng ở nhánh cũ (7.4.7.2, phát hành 2022), và bản này có
+# bug phân trang footnote thật: khi 1 chú thích chân trang nằm sát mép trang,
+# nó LẶP LẠI nguyên văn chú thích đó ở đầu trang kế tiếp (xem PDF của tài
+# liệu Bộ luật Hình sự 2015 trên production, chú thích số 3/4 lặp y hệt ở 2
+# trang liền nhau) — vừa làm PDF trông vỡ bố cục, vừa từng làm sai lệch cả
+# việc cuộn tới đúng Điểm khi bấm trích dẫn (nội dung chú thích lặp chèn
+# thêm 1 cụm "...năm 2018." ngay trước Điểm thật, khớp nhầm pattern dò ranh
+# giới khoản kế tiếp bên citation-match.ts — xem comment ở
+# findNextClauseBoundary). Bản LibreOffice mới (26.2.6 "Still" — nhánh ổn
+# định khuyến nghị cho production, không phải "Fresh") không còn lặp footnote
+# kiểu này. ARG để dễ bump version sau này mà không phải sửa lại toàn bộ khối
+# lệnh cài đặt.
+#
+# dpkg -i thẳng vào bộ .deb chính thức (không qua apt repo — TDF không publish
+# apt repo công khai cho mọi bản) rồi `apt-get install -f` để apt tự kéo nốt
+# các thư viện hệ thống còn thiếu mà dpkg báo lỗi. `|| true` sau dpkg -i vì
+# bước này GẦN NHƯ LUÔN báo lỗi thiếu dependency trước khi apt -f install
+# chạy — đó là luồng cài đặt bình thường, không phải dấu hiệu cài thất bại
+# thật (thất bại thật sẽ lộ ra ở bước sau, khi soffice không chạy được).
+#
+# Các lib runtime liệt kê thẳng dưới đây (libxinerama1...libx11-xcb1) đã
+# NGHIỆM lại bằng `ldd soffice.bin` sau khi cài — --headless vẫn link tới
+# X11/đồ hoạ (không mở cửa sổ nhưng vẫn cần lib), và libnss3/libnspr4 là NSS
+# (Network Security Services của Mozilla — soffice.bin đòi đúng tên
+# libssl3.so/libnssutil3.so..., KHÔNG PHẢI libssl.so.3 của OpenSSL dù tên rất
+# giống nhau, dễ nhầm). Thiếu bất kỳ lib nào trong nhóm này thì soffice.bin tự
+# thoát ngay khi khởi động với lỗi "error while loading shared libraries",
+# không phải lỗi convert — image gốc `apt-get install libreoffice` không cần
+# khai riêng vì apt tự resolve toàn bộ Depends, còn cài thẳng .deb từ TDF thì
+# 1 số lib này chỉ là runtime dlopen (không khai trong .deb's Depends) nên
+# `apt-get install -f` ở dưới không tự kéo được, phải liệt kê tay.
+#
 # fonts-noto-core — CHỈ 1 font duy nhất thay Times New Roman (không cài thêm
 # fonts-liberation nữa — xem lịch sử: từng thử Liberation Serif trước vì
 # tương thích số đo tốt hơn, nhưng nó thiếu 1 số ký tự tiếng Việt có dấu, nên
@@ -41,7 +75,32 @@ ENV NODE_ENV=production
 # toàn bộ ký tự tiếng Việt, "No Tofu" đúng nghĩa đen) đánh đổi số đo không
 # khớp Times New Roman tuyệt đối, lấy lại bố cục trang ổn định — ưu tiên bố
 # cục đúng hơn là giống hệt font gốc.
-RUN apt-get update && apt-get install -y --no-install-recommends libreoffice fonts-noto-core && rm -rf /var/lib/apt/lists/*
+ARG LIBREOFFICE_VERSION=26.2.6
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        wget \
+        ca-certificates \
+        fonts-noto-core \
+        libxinerama1 \
+        libxrandr2 \
+        libxrender1 \
+        libxext6 \
+        libx11-xcb1 \
+        libcairo2 \
+        libcups2 \
+        libglu1-mesa \
+        libsm6 \
+        libdbus-glib-1-2 \
+        libnss3 \
+        libnspr4 \
+    && wget -q "https://download.documentfoundation.org/libreoffice/stable/${LIBREOFFICE_VERSION}/deb/x86_64/LibreOffice_${LIBREOFFICE_VERSION}_Linux_x86-64_deb.tar.gz" \
+    && tar -xzf "LibreOffice_${LIBREOFFICE_VERSION}_Linux_x86-64_deb.tar.gz" \
+    && (dpkg -i LibreOffice_*_Linux_x86-64_deb/DEBS/*.deb || true) \
+    && apt-get install -y -f --no-install-recommends \
+    && ln -sf /opt/libreoffice*/program/soffice /usr/bin/soffice \
+    && rm -rf "LibreOffice_${LIBREOFFICE_VERSION}_Linux_x86-64_deb.tar.gz" LibreOffice_*_Linux_x86-64_deb \
+    && apt-get purge -y wget \
+    && apt-get autoremove -y \
+    && rm -rf /var/lib/apt/lists/*
 COPY docker/times-new-roman-vietnamese-fallback.conf /etc/fonts/local.conf
 
 COPY --from=build /app/node_modules ./node_modules

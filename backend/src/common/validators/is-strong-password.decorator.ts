@@ -28,7 +28,7 @@ class IsStrongPasswordConstraint implements ValidatorConstraintInterface {
   }
 }
 
-/** Yêu cầu mật khẩu chứa ít nhất 1 chữ thường, 1 chữ hoa, 1 số và 1 ký tự đặc biệt. */
+/** Requires the password to contain at least 1 lowercase letter, 1 uppercase letter, 1 digit, and 1 special character. */
 export function IsStrongPassword(validationOptions?: ValidationOptions) {
   return function (object: object, propertyName: string) {
     registerDecorator({

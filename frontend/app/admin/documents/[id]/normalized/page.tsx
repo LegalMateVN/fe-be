@@ -11,10 +11,10 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import * as documentService from "@/services/document.service";
 import { useAuthStore } from "@/store/auth-store";
 
-// Route riêng, tách khỏi /admin/documents/[id]/view (xem bản gốc) — hiển thị
-// bản text đã qua LegalTextNormalizer, ngay trước khi bị chunk/embed. Luôn
-// là plain text bất kể file gốc là PDF/DOCX/TXT nên không cần trình xem nào
-// khác ngoài 1 khối text thuần.
+// A separate route from /admin/documents/[id]/view (the original file
+// view) — displays the text after LegalTextNormalizer, right before it's
+// chunked/embedded. Always plain text regardless of whether the original
+// file is PDF/DOCX/TXT, so no viewer is needed beyond a plain text block.
 export default function NormalizedDocumentViewPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();

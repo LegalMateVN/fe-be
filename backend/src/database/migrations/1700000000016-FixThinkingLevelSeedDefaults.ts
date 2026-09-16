@@ -1,21 +1,23 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Migration 012/013 seed sai giá trị mặc định cho 2 mức: "low" seed
-// thinkingBudget=0 (tắt hẳn thinking — không đúng ý đồ ban đầu của mức
-// "thấp", chỉ nên suy nghĩ ít chứ không tắt hẳn), và "high" bị NGƯỢC
-// thinkingBudget/maxOutputTokens (8192/4096 — thinkingBudget VƯỢT
-// maxOutputTokens, đúng lỗi mà comment trong
-// ThinkingLevelService.assertValidTokenBudget mô tả: "mức Cao từng bị đặt
-// thinkingBudget=8192 > maxOutputTokens=4096 ... gây câu trả lời bị hụt/mất
-// trắng thật"). KHÔNG sửa lại migration 012/013 (đã chạy trên nhiều môi
-// trường — sửa migration đã chạy không có tác dụng gì với DB đã migrate),
-// mà thêm migration mới để mọi DB tạo mới từ đầu (xoá db tạo lại, deploy
-// môi trường mới...) đều ra đúng giá trị ngay từ lúc seed.
+// Migrations 012/013 seeded the wrong default values for 2 levels: "low"
+// seeded thinkingBudget=0 (fully disabling thinking — not the original
+// intent of the "low" level, which should think a little, not disable it
+// entirely), and "high" had thinkingBudget/maxOutputTokens REVERSED
+// (8192/4096 — thinkingBudget EXCEEDING maxOutputTokens, exactly the bug
+// described in ThinkingLevelService.assertValidTokenBudget's comment:
+// "the High level was once set to thinkingBudget=8192 >
+// maxOutputTokens=4096 ... causing answers to really come back
+// truncated/empty"). Does NOT fix migrations 012/013 themselves (they've
+// already run in several environments — editing an already-run migration
+// has no effect on a DB that's already migrated), instead adds a new
+// migration so every freshly created DB (DB wiped and recreated, a new
+// environment deploy...) gets the correct value right from the seed.
 //
-// Đồng thời seed sẵn hướng dẫn phong cách trả lời (promptGuidance) cho cả 3
-// mức — trước đây cột này luôn NULL sau khi tạo (migration 014 chỉ thêm
-// cột, không seed nội dung), khiến AI chỉ dùng hướng dẫn độ dài tự động,
-// không có định hướng phong cách theo từng mức.
+// Also seeds the answer-style guidance (promptGuidance) for all 3 levels
+// — this column used to always be NULL after creation (migration 014 only
+// added the column, without seeding content), leaving the AI with only
+// the automatic length guidance and no per-level style direction.
 export class FixThinkingLevelSeedDefaults1700000000016 implements MigrationInterface {
   name = 'FixThinkingLevelSeedDefaults1700000000016';
 
@@ -29,8 +31,8 @@ export class FixThinkingLevelSeedDefaults1700000000016 implements MigrationInter
       WHERE "key" = 'high'
     `);
 
-    // WHERE "promptGuidance" IS NULL — không ghi đè nếu admin đã tự chỉnh
-    // tay trước khi migration này chạy.
+    // WHERE "promptGuidance" IS NULL — doesn't overwrite it if the admin
+    // already edited it by hand before this migration runs.
     await queryRunner.query(`
       UPDATE "ThinkingLevels"
       SET "promptGuidance" = 'Suy nghĩ đơn giản, đi thẳng vào trọng tâm — nêu ngay quy định pháp luật áp dụng và kết luận, không cần liệt kê ngoại lệ hiếm gặp hay phân tích nhiều tình huống phụ.'

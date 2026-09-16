@@ -40,17 +40,19 @@ export interface AskChatTurn {
   content: string;
 }
 
-// Tham chiếu file đã upload sẵn lên Minio (không phải bytes) — AI service tự
-// tải bằng objectKey (bucket dùng chung, xem chat-attachment.service.ts và
-// ai/src/services/minio_service.py), tránh phình payload HTTP giữa 2 service.
+// A reference to a file already uploaded to Minio (not bytes) — the AI
+// service downloads it itself by objectKey (a shared bucket, see
+// chat-attachment.service.ts and ai/src/services/minio_service.py),
+// avoiding bloating the HTTP payload between the two services.
 export interface AskAttachment {
   objectKey: string;
   fileName: string;
   mimeType: string;
-  // Text đã resolve sẵn lúc đính kèm (xem
-  // chat-attachment.service.ts::uploadAttachment) — có giá trị thì AI
-  // service bỏ qua tải+parse/OCR lại (xem AttachmentInput.resolved_text bên
-  // AI service). Không áp dụng cho ảnh.
+  // Text already resolved at attach time (see
+  // chat-attachment.service.ts::uploadAttachment) — when present, the AI
+  // service skips downloading+parsing/OCR-ing it again (see
+  // AttachmentInput.resolved_text on the AI service side). Doesn't apply
+  // to images.
   extractedText?: string;
 }
 
@@ -62,8 +64,9 @@ export interface ResolveAttachmentResult {
   error: string | null;
 }
 
-// Khớp field name (snake_case) với TokenUsage bên AI service — response từ
-// FastAPI không qua transform, giữ nguyên JSON gốc.
+// Matches the field names (snake_case) of TokenUsage on the AI service
+// side — the FastAPI response goes through no transform, kept as the
+// original JSON.
 export interface TokenUsage {
   prompt_tokens: number;
   answer_tokens: number;
@@ -72,11 +75,13 @@ export interface TokenUsage {
   embedding_characters: number;
 }
 
-// Khớp field name (snake_case) với schema Citation bên AI service
-// (src/schemas/ask.py) — response từ FastAPI không qua transform.
+// Matches the field names (snake_case) of the Citation schema on the AI
+// service side (src/schemas/ask.py) — the FastAPI response goes through
+// no transform.
 export interface Citation {
-  // Số thứ tự khối "TÀI LIỆU n" gốc — FE dùng để khớp marker "[[n]]" AI chèn
-  // inline trong answer với đúng citation này (xem chat-interface.tsx).
+  // The original "DOCUMENT n" block number — used by the FE to match the
+  // "[[n]]" marker the AI inlines in the answer to this exact citation
+  // (see chat-interface.tsx).
   index: number;
   text: string;
   content: string;
@@ -94,9 +99,10 @@ export interface AskResult {
   citations: Citation[];
   status: string;
   token_usage: TokenUsage;
-  // Ngôn ngữ phát hiện được từ câu hỏi (vd "Vietnamese", "English") — truyền
-  // lại nguyên giá trị này khi gọi generateTitle/generateTitleStream để tiêu
-  // đề cùng ngôn ngữ với câu trả lời, khỏi phải phát hiện lại lần nữa.
+  // Language detected from the question (e.g. "Vietnamese", "English") —
+  // passed back verbatim when calling generateTitle/generateTitleStream
+  // so the title is in the same language as the answer, without
+  // detecting it again.
   language: string;
 }
 
@@ -185,9 +191,10 @@ export class AiService {
     return response.data;
   }
 
-  // Gọi NGAY sau khi upload 1 file đính kèm lên Minio (lúc người dùng chọn
-  // file, chưa chắc đã bấm Send) — tải + parse/OCR sẵn, để lúc gửi tin thật
-  // AI service không phải làm lại (xem chat-attachment.service.ts).
+  // Called RIGHT AFTER an attachment is uploaded to Minio (when the user
+  // picks the file, before they've necessarily hit Send) — downloads +
+  // parses/OCRs it ahead of time, so at the real send moment the AI
+  // service doesn't have to redo it (see chat-attachment.service.ts).
   async resolveAttachment(
     objectKey: string,
     fileName: string,

@@ -11,20 +11,24 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import * as documentService from "@/services/document.service";
 import { useAuthStore } from "@/store/auth-store";
 
-// Route riêng, đặt ngoài app/admin/(protected) nên KHÔNG kế thừa layout
-// sidebar/header của trang quản trị — mở ra giống hệt cảm giác "mở 1 file"
-// (như PDF/TXT mở thẳng trong tab mới) thay vì "điều hướng sang trang admin
-// khác". Vì vậy tự kiểm tra quyền admin ở đây thay vì dựa vào
+// A separate route, placed outside app/admin/(protected) so it does NOT
+// inherit the admin area's sidebar/header layout — it opens with the
+// exact feel of "opening a file" (like a PDF/TXT opening directly in a
+// new tab) rather than "navigating to another admin page". Because of
+// that, it checks admin permission itself here instead of relying on
 // (protected)/layout.tsx.
 //
-// Chỉ DOCX mới vào route này (PDF/TXT được list page mở thẳng bằng presigned
-// URL vì trình duyệt tự render được — xem handleView() ở trang danh sách).
-// Xem file gốc, không phải bản đã qua xử lý — nên KHÔNG dùng docx-preview
-// (thư viện tự vẽ lại thành HTML) như trang xem nguồn trích dẫn của user
-// (app/documents/[slug]/view), vì cách đó chỉ để phục vụ việc cuộn tới đúng
-// đoạn trích dẫn. Ở đây nhúng Google Docs Viewer để xem đúng định dạng file
-// gốc — lưu ý viewer này cần URL truy cập được từ Internet công khai nên chỉ
-// hoạt động khi MinIO có domain public thật (không load được trên localhost).
+// Only DOCX ever reaches this route (PDF/TXT are opened directly by the
+// list page via a presigned URL since the browser can render them
+// itself — see handleView() on the list page). Views the original file,
+// not a processed version — so it does NOT use docx-preview (a library
+// that re-renders it as HTML) like the user's citation-source viewing
+// page does (app/documents/[slug]/view), since that approach only exists
+// to serve scrolling to the exact cited passage. Here, the Google Docs
+// Viewer is embedded to view the original file's exact formatting — note
+// this viewer needs a URL reachable from the public Internet, so it only
+// works when MinIO has a real public domain (it won't load on
+// localhost).
 export default function DocumentViewPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();

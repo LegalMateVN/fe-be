@@ -1,7 +1,8 @@
-// Các giá trị dưới đây là KEY tra vào dictionary ở src/i18n/messages.ts, không
-// phải text cuối cùng — LocalizationInterceptor (response thành công) và
-// AllExceptionsFilter (response lỗi) dịch key này sang đúng locale của
-// request trước khi trả về client.
+// The values below are KEYS looked up in the dictionary at
+// src/i18n/messages.ts, not the final text — LocalizationInterceptor (a
+// successful response) and AllExceptionsFilter (an error response)
+// translate this key into the request's locale before returning it to the
+// client.
 export enum HttpMessage {
   OK = 'common.ok',
   CREATED = 'common.created',

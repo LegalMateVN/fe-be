@@ -52,13 +52,15 @@ export default function LoginPage() {
       const { access_token, user } = await loginRequest({ email, password });
       login(access_token, user);
       if (user.role === "admin") {
-        // Admin quản lý riêng ở khu vực /admin, không dùng chung giao diện chat.
+        // Admin is managed separately under /admin, it doesn't share the
+        // chat UI.
         router.push("/admin/dashboard");
         return;
       }
-      // Vào thẳng màn hình "cuộc trò chuyện mới" sau khi đăng nhập, không tự
-      // mở lại session gần nhất — fetchSessions() ở trang chat sẽ giữ
-      // nguyên draft này (activeSessionId < 0) thay vì chọn session[0].
+      // Goes straight to the "new conversation" screen after login,
+      // rather than automatically reopening the most recent session —
+      // fetchSessions() on the chat page will keep this draft
+      // (activeSessionId < 0) instead of selecting session[0].
       useChatStore.getState().createNewSession();
       router.push("/");
     } catch (err: unknown) {

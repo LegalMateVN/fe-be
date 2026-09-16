@@ -1,7 +1,7 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
 import type { ResponseStyle, ThinkingLevelOption } from "@/types/chat";
 
-// Public — dùng cho bộ chọn ở composer, chỉ trả mức đang bật.
+// Public — used by the composer's picker, only returns enabled levels.
 export async function getActiveThinkingLevels(): Promise<
   ThinkingLevelOption[]
 > {
@@ -12,7 +12,7 @@ export async function getActiveThinkingLevels(): Promise<
   return response.data.data;
 }
 
-// --- Admin: sửa/ẩn (không còn tạo mới) — admin/thinking-levels ------------
+// --- Admin: edit/hide (no more creating new ones) — admin/thinking-levels --
 
 export async function getAllThinkingLevels(): Promise<ThinkingLevelOption[]> {
   const response = await apiClient.get<ApiEnvelope<ThinkingLevelOption[]>>(
@@ -21,21 +21,22 @@ export async function getAllThinkingLevels(): Promise<ThinkingLevelOption[]> {
   return response.data.data;
 }
 
-// Không còn tạo mới mức độ suy nghĩ qua UI/API — số mức cố định, admin chỉ
-// sửa mức có sẵn (xem admin/thinking-levels/page.tsx).
+// No longer creating new thinking levels via UI/API — a fixed set of
+// levels, the admin only edits existing ones (see
+// admin/thinking-levels/page.tsx).
 export interface UpdateThinkingLevelInput {
   labelVi?: string;
   labelEn?: string;
-  // Trần TỔNG token AN TOÀN — thinking_config bên AI service luôn AUTOMATIC,
-  // không còn thinkingBudget để admin chỉnh (đã bỏ hẳn, xem
-  // ThinkingLevelService bên BE).
+  // The SAFE TOTAL token cap — thinking_config on the AI service side is
+  // always AUTOMATIC, there's no more thinkingBudget for the admin to
+  // adjust (removed entirely, see ThinkingLevelService on the BE side).
   maxOutputTokens?: number;
-  // Số từ mục tiêu cho câu trả lời, độc lập với maxOutputTokens.
+  // Target word count for the answer, independent of maxOutputTokens.
   targetWords?: number;
   isDefault?: boolean;
   isActive?: boolean;
-  // Phong cách trả lời — ENUM cố định, thay cho promptGuidance (text tự do)
-  // trước đây.
+  // Answer style — a fixed enum, replacing the old promptGuidance (free
+  // text).
   styleKey?: ResponseStyle;
 }
 

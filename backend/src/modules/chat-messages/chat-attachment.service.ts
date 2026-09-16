@@ -16,15 +16,17 @@ import {
 } from '../minio/minio.service';
 import { AttachmentDto } from './dto/create-message.dto';
 
-// Trong ALLOWED_MIME_TYPES bên dưới, chỉ DOCX là không có engine xem sẵn
-// trong trình duyệt (khác PDF/TXT/ảnh) — cần convert sang PDF qua
-// DocumentConversionService (LibreOffice) trước khi FE hiển thị được, giống
-// hệt cách DocumentModule làm cho tài liệu luật đã ingest.
+// Of the ALLOWED_MIME_TYPES below, only DOCX has no ready-made viewing
+// engine in the browser (unlike PDF/TXT/images) — it needs converting to
+// PDF via DocumentConversionService (LibreOffice) before the FE can
+// display it, exactly like DocumentModule does for ingested legal
+// documents.
 const DOCX_EXTENSION = '.docx';
 
-// File văn bản (tái dùng đúng 3 loại DocumentModule đã hỗ trợ ingestion —
-// xem document.service.ts) + ảnh phổ biến (Gemini đọc trực tiếp, không OCR —
-// xem ai/src/services/generation_service.py::_build_contents).
+// Text documents (reusing the exact 3 types DocumentModule already
+// supports for ingestion — see document.service.ts) + common image types
+// (Gemini reads these directly, no OCR — see
+// ai/src/services/generation_service.py::_build_contents).
 const ALLOWED_MIME_TYPES = [
   'application/pdf',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -35,8 +37,8 @@ const ALLOWED_MIME_TYPES = [
   'image/gif',
 ];
 
-// Cùng ngưỡng với DocumentModule — an toàn dưới giới hạn inline data ~20MB
-// của Gemini kể cả sau khi base64 hoá (+33%).
+// Same threshold as DocumentModule — safely under Gemini's ~20MB inline
+// data limit even after base64 encoding (+33%).
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 export interface ChatAttachmentMetadata {
@@ -44,15 +46,16 @@ export interface ChatAttachmentMetadata {
   fileName: string;
   mimeType: string;
   size: number;
-  // 3 field dưới đây tới từ bước resolve NGAY SAU upload (xem
-  // AiService.resolveAttachment) — FE giữ lại, gửi kèm nguyên văn lúc Send
-  // (CreateMessageDto.attachments[].extractedText) để AI service khỏi phải
-  // tải+parse/OCR lại lần nữa.
+  // The 3 fields below come from the resolve step RIGHT AFTER upload (see
+  // AiService.resolveAttachment) — kept by the FE, sent verbatim at Send
+  // time (CreateMessageDto.attachments[].extractedText) so the AI service
+  // doesn't have to download+parse/OCR it again.
   extractedText: string | null;
   isImage: boolean;
-  // Lỗi ĐỌC NỘI DUNG (file hỏng/không parse được) — KHÔNG chặn đính kèm,
-  // chỉ để FE hiện cảnh báo nhẹ trên chip (khác lỗi validate mime/size ở
-  // trên, những lỗi đó throw BadRequestException chặn hẳn upload).
+  // An error READING THE CONTENT (a broken/unparseable file) — does NOT
+  // block the attachment, only makes the FE show a mild warning on the
+  // chip (unlike the mime/size validation errors above, which throw a
+  // BadRequestException that blocks the upload entirely).
   error: string | null;
 }
 
@@ -65,15 +68,16 @@ export class ChatAttachmentService {
     private readonly documentConversionService: DocumentConversionService,
   ) {}
 
-  // Upload lên Minio (prefix "staging" — chưa chắc đã có session thật lúc
-  // này, vd đang ở màn "cuộc trò chuyện mới") + resolve (tải+parse/OCR)
-  // NGAY LẬP TỨC, không đợi người dùng bấm Send — xem plan
-  // "eager upload + resolve". KHÔNG tạo Document entity, KHÔNG gọi
-  // aiService.ingestDocument (2 việc đó dành riêng cho ingestion tài liệu
-  // luật chính thức của admin, không liên quan file đính kèm chat).
-  // Metadata trả về chỉ thực sự được gắn vào 1 ChatMessage khi người dùng
-  // bấm gửi (xem CreateMessageDto.attachments) — nếu không gửi, object mồ
-  // côi trên Minio chấp nhận được ở bản v1 này (không có bước dọn dẹp).
+  // Uploads to Minio (the "staging" prefix — there may not be a real
+  // session yet at this point, e.g. on the "new conversation" screen) +
+  // resolves (downloads+parses/OCRs) IMMEDIATELY, without waiting for the
+  // user to hit Send — see the "eager upload + resolve" plan. Does NOT
+  // create a Document entity, does NOT call aiService.ingestDocument
+  // (those two are reserved for an admin's official legal-document
+  // ingestion, unrelated to a chat attachment). The returned metadata
+  // only actually gets attached to a ChatMessage once the user hits send
+  // (see CreateMessageDto.attachments) — if never sent, an orphaned
+  // object on Minio is accepted in this v1 (no cleanup step).
   async uploadAttachment(
     userId: number,
     file: Express.Multer.File,
@@ -101,11 +105,12 @@ export class ChatAttachmentService {
       mimeType: file.mimetype,
     });
 
-    // Lỗi ở bước resolve (AI service down/mất mạng) KHÔNG được làm hỏng cả
-    // upload — file đã lên Minio thành công rồi, chỉ là chưa đọc được nội
-    // dung ngay; vẫn coi là "ready" (FE hiện cảnh báo nhẹ), người dùng vẫn
-    // gửi được, AI service sẽ tự đọc lại lúc đó (fallback, xem
-    // AttachmentInput.resolved_text = null).
+    // An error at the resolve step (the AI service is down/network loss)
+    // must NOT break the whole upload — the file has already made it to
+    // Minio successfully, its content just isn't readable right away yet;
+    // still treated as "ready" (the FE shows a mild warning), the user can
+    // still send it, and the AI service will read it itself at that point
+    // (a fallback, see AttachmentInput.resolved_text = null).
     let extractedText: string | null = null;
     let isImage = file.mimetype.startsWith('image/');
     let error: string | null = null;
@@ -133,18 +138,20 @@ export class ChatAttachmentService {
     };
   }
 
-  // Dùng để hiện lại ảnh/file đính kèm trong bong bóng chat SAU KHI reload
-  // (lúc gửi FE tự hiện bằng blob URL cục bộ — xem chat-interface.tsx —
-  // nhưng blob đó không sống sót qua reload, chỉ còn objectKey trong lịch sử
-  // load từ BE). objectKey luôn có dạng "<prefix>/{userId}/..." (staging nếu
-  // tin nhắn chưa gửi xong lúc FE gọi, committed nếu đã gửi — xem
-  // commitAttachments) — check tiền tố + userId là đủ để xác định quyền sở
-  // hữu, không cần tra DB: mỗi user chỉ có thể xem lại chính file mình đã
-  // upload, không đoán được objectKey của người khác (UUID ngẫu nhiên).
+  // Used to re-display an attached image/file in a chat bubble AFTER a
+  // reload (at send time, the FE shows it via a local blob URL — see
+  // chat-interface.tsx — but that blob doesn't survive a reload, only the
+  // objectKey remains in history loaded from the BE). objectKey is always
+  // shaped "<prefix>/{userId}/..." (staging if the message wasn't
+  // finished sending yet when the FE calls this, committed if already
+  // sent — see commitAttachments) — checking the prefix + userId is
+  // enough to determine ownership, no DB lookup needed: each user can
+  // only view back files they themselves uploaded, they can't guess
+  // another user's objectKey (a random UUID).
   private assertOwnsObjectKey(userId: number, objectKey: string): void {
-    // File có thể còn ở staging (chưa gửi/đang gửi) hoặc đã commit (gửi
-    // thành công, xem commitAttachments) — chấp nhận cả 2 vị trí, miễn đúng
-    // userId trong path.
+    // The file could still be in staging (not sent yet/being sent) or
+    // already committed (sent successfully, see commitAttachments) —
+    // accepts either location, as long as the userId in the path matches.
     const ownedPrefixes = [
       `${CHAT_ATTACHMENT_STAGING_PREFIX}${userId}/`,
       `${CHAT_ATTACHMENT_COMMITTED_PREFIX}${userId}/`,
@@ -154,9 +161,10 @@ export class ChatAttachmentService {
     }
   }
 
-  // Trả về URL trỏ vào domain Backend (không phải MinIO — xem
-  // MinioService.signFileAccessToken) để FE mở lại được file/ảnh đính kèm
-  // sau khi reload trang, không cần domain public riêng cho MinIO.
+  // Returns a URL pointing at the Backend's domain (not MinIO — see
+  // MinioService.signFileAccessToken) so the FE can reopen an attached
+  // file/image after a page reload, with no separate public domain
+  // needed for MinIO.
   getViewUrl(userId: number, objectKey: string): string {
     if (!objectKey) {
       throw new BadRequestException('objectKey is required');
@@ -171,12 +179,13 @@ export class ChatAttachmentService {
     return `${backendPublicUrl}/chats/attachments/raw-file?token=${token}`;
   }
 
-  // Dùng bởi ChatAttachmentPublicController.getRawFile — token chỉ xác nhận
-  // "ai đó đã từng sở hữu quyền xem objectKey này lúc gọi getViewUrl", không
-  // xác thực lại session hiện tại (route này không có JwtAuthGuard, xem
-  // comment ở controller) nên KHÔNG gọi lại assertOwnsObjectKey ở đây — chữ
-  // ký + hạn dùng ngắn của token đã là lớp bảo vệ duy nhất và đủ dùng, y hệt
-  // presigned URL của MinIO trước đây.
+  // Used by ChatAttachmentPublicController.getRawFile — the token only
+  // confirms "someone had view permission for this objectKey at the time
+  // getViewUrl was called", it doesn't re-authenticate the current
+  // session (this route has no JwtAuthGuard, see the controller's
+  // comment), so assertOwnsObjectKey is NOT called again here — the
+  // token's signature + short expiry is already the only protection
+  // layer needed, exactly like a MinIO presigned URL used to be.
   getObjectKeyForToken(token: string): string {
     try {
       return this.minioService.verifyFileAccessToken<{ objectKey: string }>(
@@ -187,11 +196,12 @@ export class ChatAttachmentService {
     }
   }
 
-  // Dùng bởi ChatAttachmentPublicController.getRawFile — DOCX convert sang
-  // PDF ngay lúc phục vụ (không cache lại vào MinIO như displayObjectKey của
-  // DocumentModule, vì đây là file đính kèm chat, không có bảng riêng để lưu
-  // key đã convert) để FE dùng chung PdfCitationViewer thay vì docx-preview.
-  // Các loại khác (PDF/ảnh/TXT) trả thẳng, không convert gì.
+  // Used by ChatAttachmentPublicController.getRawFile — DOCX is converted
+  // to PDF right at serving time (not cached back to MinIO like
+  // DocumentModule's displayObjectKey, since this is a chat attachment
+  // with no dedicated table to store the converted key) so the FE can
+  // share PdfCitationViewer instead of docx-preview. Other types
+  // (PDF/image/TXT) are returned as-is, with no conversion.
   async getDisplayContent(
     objectKey: string,
   ): Promise<{ buffer: Buffer; contentType: string }> {
@@ -211,41 +221,47 @@ export class ChatAttachmentService {
     return { buffer: pdfBuffer, contentType: 'application/pdf' };
   }
 
-  // "Chốt" các attachment của 1 tin nhắn NGAY LÚC gửi thành công — move từng
-  // file ra khỏi CHAT_ATTACHMENT_STAGING_PREFIX (nơi lifecycle rule sẽ tự xoá
-  // theo tuổi, xem MinioService.onModuleInit) sang
-  // CHAT_ATTACHMENT_COMMITTED_PREFIX (vĩnh viễn, không bị lifecycle đụng tới).
-  // PHẢI gọi hàm này TRƯỚC khi lưu ChatMessage và TRƯỚC khi gọi AI service
-  // cho lượt này — cả 2 nơi đó đều cần objectKey ĐÍCH (đã move), không phải
-  // objectKey staging gốc (nếu không, AI service sẽ tải file ở vị trí cũ và
-  // 1 khi lifecycle dọn staging, ảnh trong lịch sử tin nhắn cũ sẽ vỡ dù đã
-  // gửi thành công).
+  // "Commits" a message's attachments RIGHT WHEN it's sent successfully —
+  // moves each file out of CHAT_ATTACHMENT_STAGING_PREFIX (where the
+  // lifecycle rule will age-delete it, see MinioService.onModuleInit) into
+  // CHAT_ATTACHMENT_COMMITTED_PREFIX (permanent, never touched by the
+  // lifecycle rule). This function MUST be called BEFORE saving the
+  // ChatMessage and BEFORE calling the AI service for this turn — both of
+  // those need the DESTINATION objectKey (already moved), not the
+  // original staging objectKey (otherwise the AI service would fetch the
+  // file at its old location, and once the lifecycle rule cleans up
+  // staging, the image in old message history would break even though it
+  // was sent successfully).
   //
-  // objectKey không thuộc đúng prefix staging của CHÍNH user này bị từ chối
-  // luôn (ForbiddenException) — chặn việc 1 user cố gắn objectKey của người
-  // khác (hoặc tài liệu admin ở prefix "documents/") vào tin nhắn của mình.
+  // An objectKey that doesn't belong to THIS SAME user's staging prefix is
+  // rejected outright (ForbiddenException) — blocks a user from trying to
+  // attach another user's objectKey (or an admin document under the
+  // "documents/" prefix) to their own message.
   //
-  // Nguồn không còn tồn tại (bị lifecycle dọn vì để quá lâu không gửi) khiến
-  // MinioService.moveObject ném lỗi code "NoSuchKey" — bắt lại đây, báo
-  // BadRequestException với message dịch sẵn (t('chat.attachmentExpired'))
-  // để FE hiện đúng "File ... đã hết hạn, vui lòng gửi lại" thay vì lỗi hệ
-  // thống chung chung.
+  // A source that no longer exists (cleaned up by the lifecycle rule for
+  // sitting too long unsent) makes MinioService.moveObject throw a
+  // "NoSuchKey" error code — caught here, reported as a
+  // BadRequestException with a pre-translated message
+  // (t('chat.attachmentExpired')) so the FE shows the correct "File ...
+  // has expired, please resend" instead of a generic system error.
   async commitAttachments(
     userId: number,
     attachments: AttachmentDto[],
   ): Promise<AttachmentDto[]> {
     const ownPrefix = `${CHAT_ATTACHMENT_STAGING_PREFIX}${userId}/`;
 
-    // Kiểm tra quyền sở hữu + sự tồn tại của TẤT CẢ file TRƯỚC KHI move bất kỳ
-    // file nào — 1 tin nhắn có thể đính kèm nhiều file (tối đa
-    // MAX_ATTACHMENTS_PER_MESSAGE), nếu move tuần tự rồi mới phát hiện file
-    // thứ 2-3 hết hạn, các file move trước đó sẽ mồ côi ở
-    // CHAT_ATTACHMENT_COMMITTED_PREFIX: không message nào tham chiếu (vì
-    // toàn bộ request fail, message chưa kịp lưu), mà cũng không còn bị
-    // lifecycle rule dọn (đã ra khỏi phạm vi staging). Validate hết trước rồi
-    // mới move không triệt để 100% (vẫn còn khoảng hở nhỏ giữa lúc check và
-    // lúc move thật nếu 2 request tình cờ đụng nhau), nhưng thu hẹp đáng kể
-    // khả năng dính race này so với move tuần tự từng file.
+    // Checks ownership + existence of ALL files BEFORE moving any of them
+    // — one message can attach multiple files (up to
+    // MAX_ATTACHMENTS_PER_MESSAGE); if moved sequentially and the 2nd-3rd
+    // file turns out expired, the files already moved would become
+    // orphaned in CHAT_ATTACHMENT_COMMITTED_PREFIX: referenced by no
+    // message (since the whole request fails, the message never gets
+    // saved), yet no longer cleaned up by the lifecycle rule either
+    // (already outside the staging scope). Validating everything first
+    // and then moving isn't 100% airtight (there's still a small gap
+    // between the check and the actual move if two requests happen to
+    // collide), but it significantly narrows this race compared to
+    // moving files one at a time.
     for (const attachment of attachments) {
       if (!attachment.objectKey.startsWith(ownPrefix)) {
         throw new ForbiddenException('Not allowed to attach this file');

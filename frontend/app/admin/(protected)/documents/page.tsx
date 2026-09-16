@@ -82,9 +82,10 @@ const STATUS_LABEL_KEY: Record<DocumentIngestionStatus, TranslationKey> = {
   cancelled: "adminDocuments.statusCancelled",
 };
 
-// Trạng thái xử lý và loại file trước đây dùng chung bảng màu của Badge nên
-// nhìn na ná nhau (pending/processing cùng "secondary", completed trùng đỏ
-// với PDF) — tách riêng 2 bảng màu để mỗi cột tự phân biệt được bằng mắt.
+// The processing status and file type used to share the same Badge color
+// palette, making them look alike (pending/processing both "secondary",
+// completed clashing red with PDF) — split into 2 separate color palettes
+// so each column is visually distinguishable on its own.
 const STATUS_VARIANT: Record<
   DocumentIngestionStatus,
   "outline" | "destructive"
@@ -149,9 +150,10 @@ function formatDate(iso: string, locale: Locale): string {
   });
 }
 
-// Thay input file mặc định của trình duyệt (xấu, không tuỳ biến được) bằng
-// vùng chọn tệp riêng: bấm hoặc kéo-thả đều được, xem trước tên/kích thước
-// tệp đã chọn với màu theo loại file giống badge ở bảng danh sách.
+// Replaces the browser's default file input (ugly, not customizable) with
+// a dedicated drop zone: click or drag-and-drop both work, previews the
+// selected file's name/size colored by file type, matching the badge in
+// the list table.
 function DocumentFileDropzone({
   file,
   onFileChange,
@@ -278,10 +280,11 @@ export default function DocumentsManagementPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  // % tải file lên thật (axios onUploadProgress) — chỉ còn đúng bước upload,
-  // phần chunking/embedding sau đó chạy nền và được theo dõi qua
-  // useDocumentProcessingStore (widget global ở admin layout), không còn
-  // giữ trong state của trang này nữa nên chuyển trang không bị mất.
+  // The real file upload % (axios onUploadProgress) — only covers the
+  // upload step itself, the chunking/embedding afterward runs in the
+  // background and is tracked via useDocumentProcessingStore (the global
+  // widget in the admin layout), no longer kept in this page's own state
+  // so navigating away doesn't lose it.
   const [uploadPercent, setUploadPercent] = useState<number | null>(null);
 
   const [deletingDocument, setDeletingDocument] =
@@ -327,10 +330,12 @@ export default function DocumentsManagementPage() {
     deps: [normalizedSearch, statusFilter, fileTypeFilter, deletedFilter, sort],
   });
 
-  // fetchDocuments đổi identity mỗi khi page/filter đổi (usePaginatedQuery
-  // tạo refetch mới) — giữ trong ref để callback truyền cho store luôn gọi
-  // đúng bản mới nhất thay vì bản đã bind lúc bắt đầu track (tránh fetch
-  // nhầm trang/filter cũ nếu người dùng đổi filter trong lúc chờ xử lý).
+  // fetchDocuments's identity changes every time page/filter changes
+  // (usePaginatedQuery creates a new refetch) — kept in a ref so the
+  // callback passed to the store always calls the latest version instead
+  // of the one bound at the moment tracking started (avoids fetching with
+  // a stale page/filter if the user changes the filter while waiting for
+  // processing).
   const fetchDocumentsRef = useRef(fetchDocuments);
   useEffect(() => {
     fetchDocumentsRef.current = fetchDocuments;
@@ -340,10 +345,12 @@ export default function DocumentsManagementPage() {
     void fetchDocumentsRef.current();
   }, []);
 
-  // Self-heal: nếu trang này được load/refresh trong lúc 1 document đang
-  // "processing" (widget global chưa từng track nó, ví dụ sau F5), bắt đầu
-  // theo dõi lại ngay khi thấy trong danh sách vừa fetch. Khi document đó
-  // xử lý xong, refetch bảng luôn thay vì chờ người dùng tự reload.
+  // Self-heal: if this page gets loaded/refreshed while a document is
+  // still "processing" (the global widget never tracked it, e.g. after an
+  // F5), starts tracking it again as soon as it's seen in the freshly
+  // fetched list. Once that document finishes processing, refetches the
+  // table automatically instead of waiting for the user to reload
+  // manually.
   useEffect(() => {
     documents
       .filter((doc) => doc.ingestionStatus === "processing")
@@ -405,11 +412,13 @@ export default function DocumentsManagementPage() {
         }
         setUploadPercent(0);
 
-        // Request này giờ trả về ngay sau khi backend lưu file + tạo
-        // document (status "processing") — không còn chờ AI service chunking
-        // xong mới trả response, nên chỉ còn % tải file lên là có ý nghĩa ở
-        // đây. Phần xử lý (chunking/embedding) chạy nền, theo dõi qua
-        // trackProcessingDocument() bên dưới thay vì giữ trong state trang.
+        // This request now returns right after the backend saves the
+        // file + creates the document (status "processing") — it no
+        // longer waits for the AI service to finish chunking before
+        // responding, so only the file upload % is meaningful here. The
+        // processing part (chunking/embedding) runs in the background,
+        // tracked via trackProcessingDocument() below instead of being
+        // kept in the page's state.
         const uploadedDocument = await documentService.uploadDocument(
           { title, file },
           {
@@ -439,9 +448,9 @@ export default function DocumentsManagementPage() {
   };
 
   const handleView = async (doc: LegalDocument) => {
-    // DOCX không có engine xem sẵn trong trình duyệt (khác PDF/TXT) — mở
-    // trang xem riêng tự render bằng docx-preview thay vì presigned URL sẽ
-    // bị bắt tải về.
+    // DOCX has no built-in browser viewer engine (unlike PDF/TXT) — opens
+    // a dedicated view page that renders it with docx-preview instead of
+    // a presigned URL, which would just trigger a download.
     if (isDocxMimeType(doc.mimeType)) {
       window.open(
         `/admin/documents/${doc.id}/view`,

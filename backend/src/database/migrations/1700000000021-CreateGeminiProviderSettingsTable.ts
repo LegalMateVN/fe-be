@@ -1,10 +1,11 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Bảng 1 dòng duy nhất (id luôn = 1) — chọn kênh gọi Gemini (AI Studio API
-// key vs Vertex AI/GCP credit) cho TOÀN hệ thống. Admin đổi ở trang quản trị
-// có hiệu lực NGAY cho câu hỏi kế tiếp — không cache ở NestJS lẫn AI service
-// (xem GeminiProviderService.getCurrent() và build_genai_client bên AI
-// service, ai/src/core/genai_client.py).
+// A single-row table (id is always = 1) — picks the Gemini calling channel
+// (AI Studio API key vs Vertex AI/GCP credit) for the WHOLE system. Admin
+// changes on the management page take effect IMMEDIATELY for the next
+// question — not cached on either NestJS or the AI service (see
+// GeminiProviderService.getCurrent() and build_genai_client on the AI
+// service side, ai/src/core/genai_client.py).
 export class CreateGeminiProviderSettingsTable1700000000021
   implements MigrationInterface
 {

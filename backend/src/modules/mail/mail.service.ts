@@ -26,9 +26,10 @@ export class MailService {
   }
 
   async sendPasswordResetEmail(to: string, resetLink: string): Promise<void> {
-    // t() đọc locale hiện tại của request đang gọi forgotPassword() qua
-    // AsyncLocalStorage (xem src/i18n/locale-context.ts) — email được soạn
-    // bằng đúng ngôn ngữ FE của người dùng tại thời điểm yêu cầu.
+    // t() reads the current locale of the request calling
+    // forgotPassword() via AsyncLocalStorage (see
+    // src/i18n/locale-context.ts) — the email is composed in the user's
+    // exact FE language at the time of the request.
     const subject = t('mail.resetPasswordSubject');
     const html = `
       <p>${t('mail.resetPasswordGreeting')}</p>
@@ -38,8 +39,9 @@ export class MailService {
     `;
 
     if (!this.transporter) {
-      // Chưa cấu hình SMTP (thường gặp khi chạy local) — log link ra console
-      // thay vì throw lỗi, để luồng vẫn test được end-to-end.
+      // SMTP isn't configured yet (common when running locally) — log the
+      // link to the console instead of throwing, so the flow can still be
+      // tested end-to-end.
       this.logger.warn(
         `SMTP chưa được cấu hình — link đặt lại mật khẩu cho ${to}: ${resetLink}`,
       );

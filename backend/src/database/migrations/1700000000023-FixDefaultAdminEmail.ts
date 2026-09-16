@@ -1,17 +1,19 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Đổi email tài khoản admin mặc định (seed ở SeedDefaultAdminUser1700000000017)
-// từ "admin" sang "admin@gmail.com" — "admin" không phải định dạng email hợp
-// lệ nên bị chặn ngay ở validate định dạng phía FE (trang login), khiến tài
-// khoản admin khởi tạo sẵn không đăng nhập được qua giao diện thật, chỉ gọi
-// thẳng API mới vào được (phát hiện lúc deploy lần đầu lên server thật).
-// Không đổi mật khẩu — vẫn "admin", đổi ngay sau lần đăng nhập đầu tiên ở môi
-// trường production như comment ở migration 017 đã ghi.
+// Changes the default admin account's email (seeded in
+// SeedDefaultAdminUser1700000000017) from "admin" to "admin@gmail.com" —
+// "admin" isn't a valid email format, so it's immediately blocked by the
+// FE's format validation (the login page), leaving the pre-seeded admin
+// account unable to log in through the real UI, only reachable by calling
+// the API directly (discovered on the first deploy to a real server).
+// Doesn't change the password — still "admin", to be changed right after
+// the first login in production as noted in migration 017's comment.
 //
-// Điều kiện NOT EXISTS tránh vi phạm ràng buộc unique nếu ai đó đã tự đăng ký
-// đúng email "admin@gmail.com" trước khi migration này chạy — trường hợp đó
-// bỏ qua, không đổi (giữ đúng tinh thần "không đụng admin thật đã tự đăng ký"
-// của migration 017).
+// The NOT EXISTS condition avoids violating the unique constraint if
+// someone already registered exactly the email "admin@gmail.com" before
+// this migration runs — in that case, skip it, don't change anything
+// (preserving migration 017's same "don't touch a real admin who already
+// registered" spirit).
 export class FixDefaultAdminEmail1700000000023 implements MigrationInterface {
   name = 'FixDefaultAdminEmail1700000000023';
 

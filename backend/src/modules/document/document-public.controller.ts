@@ -10,13 +10,14 @@ import type { Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
 import { DocumentService } from './document.service';
 
-// Controller RIÊNG, KHÔNG @UseGuards(JwtAuthGuard) — DocumentController áp
-// guard này ở mức class nên không thể mở 1 route lẻ ra public trong đó. Route
-// duy nhất ở đây (raw-file) tự bảo mật bằng token do DocumentService ký
-// (xem getViewUrl/getDocumentForRawFileToken), không dùng JWT phiên đăng
-// nhập — Google Docs Viewer và window.open() đều không gửi kèm header
-// Authorization được nên bắt buộc phải xác thực qua query param thay vì
-// header.
+// A SEPARATE controller, NO @UseGuards(JwtAuthGuard) — DocumentController
+// applies this guard at the class level, so a single route inside it
+// can't be made public. The one route here (raw-file) secures itself with
+// a token signed by DocumentService (see
+// getViewUrl/getDocumentForRawFileToken), not the login session's JWT —
+// neither the Google Docs Viewer nor window.open() can send an
+// Authorization header, so it must authenticate via a query param instead
+// of a header.
 @ApiTags('documents')
 @Controller('documents')
 export class DocumentPublicController {

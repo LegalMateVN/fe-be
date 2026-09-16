@@ -5,10 +5,11 @@ export const DEFAULT_LOCALE: Locale = 'vi';
 
 const localeStorage = new AsyncLocalStorage<Locale>();
 
-// Được set 1 lần bởi LocaleMiddleware ở đầu request — nhờ AsyncLocalStorage,
-// mọi guard/pipe/controller/service nằm sâu trong cùng chuỗi async của
-// request đó đều đọc lại được đúng locale qua getCurrentLocale() mà không
-// cần truyền tay qua từng tham số hàm.
+// Set once by LocaleMiddleware at the start of a request — thanks to
+// AsyncLocalStorage, every guard/pipe/controller/service deep within that
+// same request's async chain can read back the correct locale via
+// getCurrentLocale() without having to pass it manually through every
+// function parameter.
 export function runWithLocale<T>(locale: Locale, callback: () => T): T {
   return localeStorage.run(locale, callback);
 }

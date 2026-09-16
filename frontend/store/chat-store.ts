@@ -17,58 +17,66 @@ function t(key: Parameters<typeof translate>[1]) {
   return translate(useLocaleStore.getState().locale, key);
 }
 
-// Key tạm cho messagesBySession/generatingSessionIds/abortControllersBySession
-// khi CHƯA có session nào được chọn (activeSessionId === null, màn hình
-// "cuộc trò chuyện mới" trước khi gõ tin đầu tiên). 0 không trùng id thật
-// (BE auto-increment từ 1) lẫn id nháp (luôn âm, xem createNewSession).
-// Export để chat-interface.tsx dùng cùng key khi activeSessionId là null.
+// A temporary key for messagesBySession/generatingSessionIds/
+// abortControllersBySession when NO session is selected yet
+// (activeSessionId === null, the "new conversation" screen before the
+// first message is typed). 0 collides with neither a real id (the BE
+// auto-increments from 1) nor a draft id (always negative, see
+// createNewSession). Exported so chat-interface.tsx uses the same key
+// when activeSessionId is null.
 export const NEW_SESSION_KEY = 0;
 
 interface ChatState {
-  // Theo session id (id thật dương, id nháp âm, hoặc NEW_SESSION_KEY) —
-  // KHÔNG dùng 1 mảng phẳng chung nữa. Lý do giống hệt `drafts` bên dưới:
-  // ChatInterface unmount/remount mỗi lần đổi route, và ngoài ra
-  // selectSession() còn có thể ghi đè state của session KHÁC session đang
-  // stream (xem sendMessage) — tách theo key mới giữ đúng nội dung/trạng
-  // thái đang chảy của từng session độc lập với session nào đang hiển thị.
+  // Keyed by session id (a real positive id, a negative draft id, or
+  // NEW_SESSION_KEY) — NO LONGER one shared flat array. Same reason as
+  // `drafts` below: ChatInterface unmounts/remounts on every route
+  // change, and beyond that, selectSession() can also overwrite the state
+  // of a session OTHER THAN the one currently streaming (see sendMessage)
+  // — splitting by key keeps each session's own content/streaming state
+  // correct, independent of whichever session is currently displayed.
   messagesBySession: Record<number, Message[]>;
   chatHistory: ChatHistoryItem[];
   activeSessionId: number | null;
-  // Chỉ còn ý nghĩa "đang fetch lịch sử tin nhắn" (trong selectSession) —
-  // KHÔNG dùng cho "đang sinh câu trả lời" nữa (xem generatingSessionIds),
-  // vì trước đây dùng chung 1 cờ khiến chuyển session giữa lúc AI đang trả
-  // lời làm mất chỉ báo "đang suy nghĩ" của session cũ.
+  // Now only means "fetching message history" (inside selectSession) —
+  // NO LONGER used for "generating an answer" (see generatingSessionIds),
+  // since sharing one flag before meant switching sessions while the AI
+  // was answering lost the "thinking" indicator for the old session.
   isLoading: boolean;
-  // Session nào đang có 1 lượt sendMessage stream dở (khoá theo id, không
-  // phải theo session đang hiển thị) — dùng để: (1) hiện lại đúng chỉ báo
-  // "đang suy nghĩ"/nút Dừng khi quay lại session đó, (2) hiện dot nhấp
-  // nháy ở sidebar cho các session đang chạy ngầm.
+  // Which sessions currently have an in-flight sendMessage stream (keyed
+  // by id, not by the currently displayed session) — used to: (1)
+  // re-show the correct "thinking" indicator/Stop button when returning
+  // to that session, (2) show a blinking dot in the sidebar for sessions
+  // running in the background.
   generatingSessionIds: Record<number, true>;
   error: string | null;
-  // Lazy loading lịch sử chat: cursor để lấy trang cũ hơn tiếp theo (null =
-  // đã lấy tới message đầu tiên của session, không còn gì để load thêm).
+  // Lazy loading chat history: a cursor to fetch the next older page
+  // (null = reached the session's very first message, nothing more to
+  // load).
   messagesCursor: string | null;
   isLoadingMoreMessages: boolean;
-  // Lazy loading danh sách session KHÔNG GHIM ở sidebar — session ghim luôn
-  // tải đủ (xem fetchSessions). null = đã lấy tới session không ghim cũ
-  // nhất, không còn gì để load thêm.
+  // Lazy loading the UNPINNED session list in the sidebar — pinned
+  // sessions are always loaded in full (see fetchSessions). null =
+  // reached the oldest unpinned session, nothing more to load.
   sessionsCursor: string | null;
   isLoadingMoreSessions: boolean;
-  // Controller của từng lượt gửi đang chạy, theo session id — cho phép
-  // nhiều session cùng stream song song (gửi ở A rồi chuyển qua B gửi
-  // tiếp), và nút Dừng chỉ huỷ đúng session đang xem.
+  // The controller for each in-flight send, keyed by session id — allows
+  // multiple sessions to stream in parallel (send in A, then switch to B
+  // and send there too), and the Stop button only cancels the session
+  // currently being viewed.
   abortControllersBySession: Record<number, AbortController>;
-  // Nội dung ô nhập CHƯA GỬI, key theo id session (id âm = phiên nháp chưa
-  // lưu BE, "new" = chưa chọn session nào). Sống ở store (không phải
-  // useState trong ChatInterface) vì mỗi lần chuyển route
-  // "/" <-> "/sessions/[id]" là 1 page.tsx KHÁC nhau -> Next.js unmount hẳn
-  // ChatInterface, mất sạch state cục bộ — chuyển session khác rồi quay lại
-  // trước đây làm mất trắng chữ đang gõ dở. Store là module-level, sống
-  // xuyên suốt các lần mount/unmount đó.
+  // The UNSENT input box content, keyed by session id (a negative id =
+  // a draft session not yet saved on the BE, "new" = no session selected
+  // yet). Lives in the store (not useState in ChatInterface) because
+  // every route change "/" <-> "/sessions/[id]" is a DIFFERENT page.tsx
+  // -> Next.js fully unmounts ChatInterface, losing all local state —
+  // switching to another session and back used to wipe out whatever was
+  // half-typed. The store is module-level, surviving those mount/unmount
+  // cycles.
   drafts: Record<string, string>;
-  // File đính kèm ĐANG SOẠN (chưa gửi), cùng key với `drafts` — tách map
-  // riêng thay vì gộp chung 1 object với text để không phải sửa lại API
-  // setDraft(key, text) đã có (chỉ đổi text). Xem ComposerAttachment.
+  // Attachments CURRENTLY BEING COMPOSED (not yet sent), keyed the same
+  // as `drafts` — kept as a separate map instead of merging into one
+  // object with the text, so the existing setDraft(key, text) API doesn't
+  // need changing (it only touches text). See ComposerAttachment.
   draftAttachments: Record<string, ComposerAttachment[]>;
 
   fetchSessions: () => Promise<void>;
@@ -109,8 +117,9 @@ const toMessage = (dto: ChatMessageDto, index: number): Message => ({
 });
 
 export const useChatStore = create<ChatState>((set, get) => ({
-  // Màn hình "cuộc trò chuyện mới" (chưa có tin nhắn) tự hiện lời chào riêng
-  // ở page.tsx khi messages rỗng — không cần bịa 1 message giả làm việc đó.
+  // The "new conversation" screen (no messages yet) shows its own
+  // greeting in page.tsx when messages is empty — no need to fake a
+  // message to do that.
   messagesBySession: {},
   chatHistory: [],
   activeSessionId: null,
@@ -127,8 +136,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   setDraft: (key, text) => {
     set((state) => {
-      // Rỗng thì xoá hẳn key thay vì lưu chuỗi rỗng — tránh object `drafts`
-      // phình to vô hạn qua nhiều session đã gửi/xoá.
+      // Empty deletes the key entirely instead of storing an empty
+      // string — avoids the `drafts` object growing unbounded across
+      // many sent/deleted sessions.
       if (!text) {
         if (!(key in state.drafts)) return state;
         const { [key]: _omit, ...rest } = state.drafts;
@@ -153,12 +163,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
   fetchSessions: async () => {
     try {
-      // Không cursor -> session ghim (đủ) + trang đầu session không ghim
-      // (lazy-load, xem loadOlderSessions). Gọi lại mỗi lần mount/remount
-      // (không chỉ lần đầu) nên LUÔN thay hẳn phần "đã tải" bằng trang đầu
-      // mới nhất — nếu người dùng đang cuộn dở nhiều trang, quay lại từ đầu
-      // là hành vi chấp nhận được (giống loadOlderMessages reset mỗi lần mở
-      // lại session khác).
+      // No cursor -> pinned sessions (all of them) + the first page of
+      // unpinned sessions (lazy-loaded, see loadOlderSessions). Called
+      // again on every mount/remount (not just the first time), so it
+      // ALWAYS replaces the "already loaded" part with the freshest first
+      // page — if the user had scrolled through several pages, resetting
+      // back to the start is acceptable behavior (same as
+      // loadOlderMessages resetting every time another session is
+      // opened).
       const page = await chatService.getSessions();
       const history: ChatHistoryItem[] = [...page.pinned, ...page.recent].map(
         (s) => ({
@@ -171,14 +183,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
       set((state) => {
         const drafts = state.chatHistory.filter((chat) => chat.id < 0);
-        // fetchSessions() chạy lại MỖI LẦN chuyển session (ChatInterface
-        // remount theo route /sessions/[id]), không chỉ lúc mount đầu —
-        // nếu dùng thẳng thứ tự `history` từ BE thì vị trí "lên đầu danh
-        // sách" mà sendMessage() đưa lên lúc gửi (xem khối reorder trong
-        // sendMessage) sẽ bị ghi đè ngay ở lần fetch kế tiếp, dù session đó
-        // vẫn đang stream dở — nhìn như đang chạy mà tự tụt xuống. Ghim lại
-        // NGAY ĐÂY, mỗi lần fetch, để tự "chữa lành" bất kể remount bao
-        // nhiêu lần trong lúc còn generate.
+        // fetchSessions() re-runs EVERY TIME a session is switched
+        // (ChatInterface remounts per the /sessions/[id] route), not just
+        // on the initial mount — if the `history` order from the BE were
+        // used as-is, the "move to the top of the list" position that
+        // sendMessage() applies at send time (see the reorder block in
+        // sendMessage) would get overwritten right on the next fetch,
+        // even while that session is still streaming — looking like it's
+        // running yet sliding back down on its own. This re-pins it RIGHT
+        // HERE, on every fetch, to self-"heal" no matter how many times
+        // it remounts while still generating.
         const generating = history.filter(
           (chat) => state.generatingSessionIds[chat.id],
         );
@@ -188,18 +202,20 @@ export const useChatStore = create<ChatState>((set, get) => ({
         return { chatHistory: [...drafts, ...generating, ...rest] };
       });
       set({ sessionsCursor: page.nextCursor });
-      // Chỉ nạp danh sách cho sidebar — KHÔNG tự chọn session nào ở đây nữa.
-      // Session nào đang active giờ do URL quyết định (xem effect đồng bộ
-      // URL <-> store trong ChatInterface), tránh việc reload luôn nhảy về
-      // session đầu danh sách bất kể đang xem session nào.
+      // Only loads the list for the sidebar — no longer selects any
+      // session here on its own. Which session is active is now decided
+      // by the URL (see the URL <-> store sync effect in ChatInterface),
+      // avoiding a reload always jumping to the first session in the
+      // list regardless of which one was being viewed.
     } catch (err) {
       logStoreError("Lỗi lấy danh sách chat", err);
     }
   },
 
-  // Cuộn xuống ĐÁY sidebar gọi hàm này để lấy tiếp trang session KHÔNG GHIM
-  // cũ hơn — nối vào CUỐI chatHistory (giữ nguyên phần ghim + phần đã tải),
-  // mirror loadOlderMessages ở khung tin nhắn.
+  // Scrolling to the BOTTOM of the sidebar calls this to fetch the next,
+  // older page of UNPINNED sessions — appended to the END of chatHistory
+  // (keeping the pinned part + what's already loaded), mirroring
+  // loadOlderMessages in the message pane.
   loadOlderSessions: async () => {
     const { sessionsCursor, isLoadingMoreSessions } = get();
     if (!sessionsCursor || isLoadingMoreSessions) return;
@@ -234,10 +250,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
       return;
     }
 
-    // Session này đang có 1 lượt trả lời chạy ngầm (user rời đi rồi quay
-    // lại) — messagesBySession[id] đang được SSE handler của sendMessage
-    // cập nhật sống, fetch lại lịch sử lúc này có thể trả về dữ liệu
-    // thiếu/cũ hơn (BE chưa lưu xong), ghi đè sẽ làm mất phần đang stream.
+    // This session has an in-flight answer running in the background
+    // (the user left and came back) — messagesBySession[id] is being
+    // live-updated by sendMessage's SSE handler, refetching history now
+    // could return incomplete/stale data (the BE hasn't finished saving
+    // yet), and overwriting it would lose the in-progress stream.
     if (get().generatingSessionIds[id]) return;
 
     set({ isLoading: true, messagesCursor: null });
@@ -261,9 +278,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }
   },
 
-  // Cuộn lên đầu khung chat gọi hàm này để lấy tiếp trang cũ hơn — chèn vào
-  // ĐẦU mảng messages (giữ thứ tự cũ->mới), page.tsx tự bù lại scroll offset
-  // sau khi DOM cập nhật để không bị giật màn hình.
+  // Scrolling to the top of the chat pane calls this to fetch the next
+  // older page — prepended to the START of the messages array (keeping
+  // old->new order), page.tsx compensates the scroll offset itself after
+  // the DOM updates so the screen doesn't jump.
   loadOlderMessages: async () => {
     const { activeSessionId, messagesCursor, isLoadingMoreMessages } = get();
     if (!activeSessionId || activeSessionId < 0) return;
@@ -320,7 +338,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
       await chatService.updateSessionPin(id, nextPinned);
     } catch (err) {
       logStoreError("Lỗi khi ghim phiên chat", err);
-      // Rollback nếu BE từ chối/lỗi mạng.
+      // Rolls back if the BE rejects it/there's a network error.
       set((state) => ({
         chatHistory: state.chatHistory.map((chat) =>
           chat.id === id ? { ...chat, isPinned: !nextPinned } : chat,
@@ -365,8 +383,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const wasActive = get().activeSessionId === id;
     const nextHistory = chatHistory.filter((chat) => chat.id !== id);
 
-    // Xoá session lúc vẫn đang stream dở — huỷ luôn request đang chạy,
-    // tránh nó tiếp tục ghi vào messagesBySession[id] sau khi đã xoá.
+    // Deleting a session while it's still streaming — cancels the
+    // in-flight request too, so it doesn't keep writing to
+    // messagesBySession[id] after it's been deleted.
     get().abortControllersBySession[id]?.abort();
 
     set((state) => {
@@ -389,9 +408,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
       };
     });
 
+    // Deleting exactly the currently open session -> opens a NEW
+    // conversation (consistent with the "New conversation" button, see
+    // handleNewConversation in chat-interface.tsx), does NOT jump to the
+    // first remaining session in the list — that used to surprise users
+    // with the content of a different, old conversation right after
+    // clicking delete.
     if (wasActive) {
-      const nextId = nextHistory.length > 0 ? nextHistory[0].id : null;
-      await get().selectSession(nextId);
+      get().createNewSession();
     }
 
     if (id < 0) return; // phiên nháp — chưa có gì trên BE để xoá
@@ -415,8 +439,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
     const dragged = previousOrder.find((chat) => chat.id === id);
     if (!dragged) return;
 
-    // Optimistic: chèn ngay item đang kéo vào đúng vị trí mới trong danh
-    // sách hiện tại (giữa prevId và nextId), UI phản hồi ngay không cần đợi BE.
+    // Optimistic: immediately inserts the dragged item at its new
+    // position in the current list (between prevId and nextId), the UI
+    // responds right away without waiting for the BE.
     const withoutDragged = previousOrder.filter((chat) => chat.id !== id);
     const insertAt =
       nextId !== null
@@ -449,7 +474,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
       content: trimmed,
       timestamp: now(),
     };
-    // Bong bóng trả lời rỗng, sẽ được điền dần theo từng chunk SSE nhận về.
+    // An empty answer bubble, filled in gradually as each SSE chunk
+    // arrives.
     const botMessageId = `bot-${Date.now()}`;
     const botMessage: Message = {
       id: botMessageId,
@@ -459,9 +485,9 @@ export const useChatStore = create<ChatState>((set, get) => ({
     };
 
     const controller = new AbortController();
-    // Key tạm cho state theo-session trước khi biết id thật (session mới
-    // hoặc phiên nháp) — migrate sang id thật ngay khi createSession xong,
-    // xem khối `isNewSession` bên dưới.
+    // A temporary key for per-session state before the real id is known
+    // (a new session or a draft session) — migrated to the real id as
+    // soon as createSession finishes, see the `isNewSession` block below.
     const draftKey = get().activeSessionId ?? NEW_SESSION_KEY;
 
     set((state) => ({
@@ -482,17 +508,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }));
 
     let sessionId = draftKey;
-    // Bong bóng AI đang hiện text trạng thái tạm (vd "Đang đọc tệp đính
-    // kèm...") thay vì nội dung câu trả lời thật — chunk ĐẦU TIÊN nhận về
-    // phải THAY THẾ (không nối thêm) text tạm này. Khai báo NGOÀI try để
-    // catch (xử lý AbortError khi bấm Dừng) cũng đọc được.
+    // The AI bubble is showing temporary status text (e.g. "Đang đọc tệp
+    // đính kèm...") instead of real answer content — the FIRST content
+    // chunk received must REPLACE (not append to) this temporary text.
+    // Declared OUTSIDE the try so catch (handling an AbortError from
+    // clicking Stop) can read it too.
     let showingStatusPlaceholder = false;
 
     try {
       let isNewSession = false;
 
-      // Chưa có session thật (lần đầu chat, hoặc đang ở phiên nháp) — tạo
-      // session trên BE trước khi lưu tin nhắn.
+      // No real session yet (the first chat, or currently on a draft
+      // session) — creates the session on the BE before saving the
+      // message.
       if (!sessionId || sessionId < 0) {
         isNewSession = true;
 
@@ -535,15 +563,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
             abortControllersBySession: { ...restControllers, [sessionId]: controller },
           };
         });
-        // skipFetch: chỉ set activeSessionId, không đụng messagesBySession —
-        // user message + bong bóng trả lời rỗng ở trên vẫn còn nguyên.
+        // skipFetch: only sets activeSessionId, doesn't touch
+        // messagesBySession — the user message + empty answer bubble
+        // above stay as they are.
         await get().selectSession(sessionId, { skipFetch: true });
       }
 
-      // File/ảnh (nếu có) đã upload + resolve sẵn ở composer LÚC ĐÍNH KÈM
-      // (không phải lúc gửi nữa — xem chat-interface.tsx::handleAttachmentsSelected),
-      // nên ở đây chỉ cần patch thẳng vào bong bóng user message, không cần
-      // gọi upload nào cả.
+      // A file/image (if any) was already uploaded + resolved in the
+      // composer AT ATTACH TIME (no longer at send time — see
+      // chat-interface.tsx::handleAttachmentsSelected), so here it only
+      // needs to be patched directly into the user message bubble, no
+      // upload call needed.
       if (attachments.length > 0) {
         set((state) => ({
           messagesBySession: {
@@ -555,10 +585,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
         }));
       }
 
-// BE vừa touchSession() (cập nhật updatedAt = hiện tại) ngay khi lưu
-      // tin nhắn user — phản ánh lại y hệt ở FE: đưa session lên đầu
-      // chatHistory ngay lúc gửi, không đợi AI trả lời xong. Giữ nguyên thứ
-      // tự tương đối của các session còn lại (cả ghim lẫn không ghim).
+// The BE just called touchSession() (updating updatedAt = now) right
+      // when it saved the user message — mirrored exactly on the FE:
+      // moves the session to the top of chatHistory right at send time,
+      // without waiting for the AI to finish answering. Preserves the
+      // relative order of every other session (both pinned and
+      // unpinned).
       set((state) => {
         const index = state.chatHistory.findIndex(
           (chat) => chat.id === sessionId,
@@ -570,18 +602,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
         return { chatHistory: [target, ...rest] };
       });
 
-      // Tên tạm (vài từ đầu câu hỏi) chỉ là placeholder — token đầu tiên của
-      // title_chunk sẽ THAY THẾ nó (không phải nối thêm), các token sau đó
-      // mới nối tiếp, tạo hiệu ứng gõ dần cho tên phiên chat.
+      // The temporary name (the question's first few words) is just a
+      // placeholder — the first title_chunk token will REPLACE it (not
+      // append to it), later tokens then append, creating a typing-out
+      // effect for the session's name.
       let titleStarted = false;
 
       const thinkingLevelId = useThinkingLevelStore.getState().selectedId;
 
-      // previewUrl chỉ để FE hiện thumbnail ảnh trong bong bóng vừa gửi
-      // (blob URL cục bộ) — BE không khai báo field này, ValidationPipe bật
-      // forbidNonWhitelisted nên gửi nguyên `attachments` (còn previewUrl) sẽ
-      // bị 400. `attachments` local (đã set vào message ở trên) vẫn giữ
-      // previewUrl để render, chỉ payload gửi đi là bản đã lọc.
+      // previewUrl is only for the FE to show an image thumbnail in the
+      // just-sent bubble (a local blob URL) — the BE doesn't declare this
+      // field, and ValidationPipe has forbidNonWhitelisted enabled, so
+      // sending `attachments` as-is (with previewUrl still in it) would
+      // get a 400. The local `attachments` (already set on the message
+      // above) still keeps previewUrl for rendering, only the outgoing
+      // payload is the filtered version.
       const networkAttachments = attachments?.map(
         ({ previewUrl, ...rest }) => rest,
       );
@@ -612,13 +647,16 @@ export const useChatStore = create<ChatState>((set, get) => ({
             },
           }));
         },
-        // Patch objectKey staging (lúc đính kèm) bằng objectKey đã commit BE
-        // vừa trả về (xem chat-messages.service.ts) — thứ tự mảng giữ nguyên
-        // (commitAttachments move tuần tự theo đúng thứ tự gửi lên) nên khớp
-        // theo index với `attachments` cục bộ là đủ, không cần so objectKey
-        // cũ. Giữ lại previewUrl (blob cục bộ) từ attachment cũ vì response
-        // commit không biết khái niệm này (chỉ FE dùng để hiện thumbnail ảnh
-        // ngay lúc gửi, xem AttachmentPayload).
+        // Patches the staging objectKey (from attach time) with the
+        // committed objectKey the BE just returned (see
+        // chat-messages.service.ts) — the array order is preserved
+        // (commitAttachments moves them sequentially in the exact order
+        // sent), so matching by index against the local `attachments` is
+        // enough, no need to compare the old objectKey. Keeps previewUrl
+        // (a local blob) from the old attachment since the commit
+        // response knows nothing about that concept (only the FE uses it
+        // to show an image thumbnail right at send time, see
+        // AttachmentPayload).
         onAttachments: (committedAttachments) => {
           set((state) => ({
             messagesBySession: {
@@ -693,12 +731,14 @@ export const useChatStore = create<ChatState>((set, get) => ({
         },
       }, controller.signal, networkAttachments);
     } catch (err: unknown) {
-      // Người dùng chủ động bấm nút Dừng — không phải lỗi, không hiện banner.
+      // The user actively clicked the Stop button — not an error, no
+      // banner shown.
       if (err instanceof DOMException && err.name === "AbortError") {
-        // Bị dừng khi CHƯA có chunk nội dung thật nào (bong bóng vẫn đang
-        // hiện text trạng thái tạm như "Đang đọc tệp đính kèm..." kèm
-        // spinner) — dọn sạch, không để lại text/spinner treo vĩnh viễn vì
-        // isGenerating tắt nhưng isStatusPlaceholder vẫn còn true mãi.
+        // Stopped before any real content chunk arrived yet (the bubble
+        // is still showing temporary status text like "Đang đọc tệp đính
+        // kèm..." with a spinner) — cleans it up so no text/spinner is
+        // left stuck forever, since isGenerating turns off but
+        // isStatusPlaceholder would otherwise stay true forever.
         if (showingStatusPlaceholder) {
           set((state) => ({
             messagesBySession: {

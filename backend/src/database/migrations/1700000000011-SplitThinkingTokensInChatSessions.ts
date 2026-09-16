@@ -1,9 +1,10 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Tách totalCompletionTokens (gồm cả token "suy nghĩ" nội bộ của model) ra
-// thành 2 cột riêng: totalAnswerTokens (chỉ token câu trả lời hiển thị) và
-// totalThinkingTokens (mới) — xem TokenUsage trong chat-message.schema.ts.
-// Đổi tên cột (không xoá-tạo lại) để giữ nguyên số liệu đã cộng dồn trước đó.
+// Splits totalCompletionTokens (which included the model's internal
+// "thinking" tokens too) into 2 separate columns: totalAnswerTokens (only
+// the visible answer's tokens) and totalThinkingTokens (new) — see
+// TokenUsage in chat-message.schema.ts. Renames the column (instead of
+// drop-and-recreate) to preserve the figures already accumulated before.
 export class SplitThinkingTokensInChatSessions1700000000011
   implements MigrationInterface
 {

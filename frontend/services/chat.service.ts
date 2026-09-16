@@ -10,11 +10,11 @@ import type {
   UploadedAttachment,
 } from "@/types/chat";
 
-// Upload + đọc/OCR sẵn 1 file/ảnh lên Minio NGAY LÚC người dùng đính kèm
-// (không đợi Send, không cần session đã tồn tại — xem
-// ChatAttachmentController bên BE). Trả về metadata (objectKey +
-// extractedText đã resolve sẵn) dùng làm tham chiếu trong
-// sendMessage/sendMessageStream, không phải file thật.
+// Uploads + downloads/OCRs a file/image to Minio RIGHT WHEN the user
+// attaches it (not waiting for Send, no session needs to exist yet —
+// see ChatAttachmentController on the BE). Returns metadata (objectKey +
+// already-resolved extractedText) used as a reference in
+// sendMessage/sendMessageStream, not the real file.
 export async function uploadAttachment(
   file: File,
   signal?: AbortSignal,
@@ -30,10 +30,11 @@ export async function uploadAttachment(
   return response.data.data;
 }
 
-// Lấy presigned URL tạm (5 phút) để hiện lại ảnh/file đính kèm ĐÃ GỬI sau
-// khi reload — lúc gửi FE tự hiện bằng blob URL cục bộ (không cần gọi hàm
-// này), nhưng blob đó không sống sót qua reload trang, chỉ còn objectKey
-// trong lịch sử message load từ BE (xem SentImageAttachment trong
+// Fetches a temporary presigned URL (5 minutes) to redisplay an
+// already-sent attachment/image after a reload — at send time the FE
+// shows it itself via a local blob URL (no need to call this), but that
+// blob doesn't survive a page reload, leaving only the objectKey in
+// message history loaded from the BE (see SentImageAttachment in
 // chat-interface.tsx).
 export async function getAttachmentViewUrl(objectKey: string): Promise<string> {
   const response = await apiClient.get<ApiEnvelope<{ url: string }>>(
@@ -43,9 +44,9 @@ export async function getAttachmentViewUrl(objectKey: string): Promise<string> {
   return response.data.data.url;
 }
 
-// Lazy loading: không có cursor -> session ghim (đủ) + trang mới nhất của
-// session không ghim. Truyền cursor (nextCursor của lần gọi trước) để lấy
-// tiếp trang session không ghim cũ hơn.
+// Lazy loading: no cursor -> pinned sessions (all of them) + the most
+// recent page of unpinned sessions. Pass a cursor (the previous call's
+// nextCursor) to fetch the next, older page of unpinned sessions.
 export async function getSessions(cursor?: string): Promise<GetSessionsPage> {
   const response = await apiClient.get<ApiEnvelope<GetSessionsPage>>(
     "/chats/sessions",
@@ -54,9 +55,10 @@ export async function getSessions(cursor?: string): Promise<GetSessionsPage> {
   return response.data.data;
 }
 
-// Tra cứu session bằng slug trên URL (/sessions/:slug) khi chưa có sẵn trong
-// danh sách sidebar đã tải (mở thẳng link/bookmark/reload) — trả về id thật
-// để dùng cho mọi API còn lại như trước giờ.
+// Looks up a session by the slug in the URL (/sessions/:slug) when it
+// isn't already in the loaded sidebar list (opening a link/bookmark/
+// reload directly) — returns the real id to use for every other API as
+// before.
 export async function getSessionBySlug(slug: string): Promise<ChatSessionDto> {
   const response = await apiClient.get<ApiEnvelope<ChatSessionDto>>(
     `/chats/sessions/by-slug/${slug}`,
@@ -72,8 +74,8 @@ export async function createSession(title?: string): Promise<ChatSessionDto> {
   return response.data.data;
 }
 
-// Lazy loading: không có cursor -> trang mới nhất. Truyền cursor (nextCursor
-// của lần gọi trước) để lấy tiếp trang cũ hơn.
+// Lazy loading: no cursor -> the most recent page. Pass a cursor (the
+// previous call's nextCursor) to fetch the next, older page.
 export async function getMessages(
   sessionId: number,
   cursor?: string,
@@ -85,10 +87,12 @@ export async function getMessages(
   return response.data.data;
 }
 
-// URL công khai ngắn hạn (5 phút) trỏ vào file .docx sinh từ câu trả lời AI —
-// dùng để vừa tải về máy (window.open thẳng URL, BE ép Content-Disposition
-// "attachment") vừa xem qua Google Docs Viewer (lồng URL này vào
-// docs.google.com/viewer?url=...), xem ChatMessageExportService bên BE.
+// A short-lived (5-minute) public URL pointing to a .docx file generated
+// from an AI answer — used both to download it directly
+// (window.open on the URL, the BE forces Content-Disposition
+// "attachment") and to view it through the Google Docs Viewer (nesting
+// this URL into docs.google.com/viewer?url=...), see
+// ChatMessageExportService on the BE.
 export async function getMessageExportUrl(
   sessionId: number,
   messageId: string | number,
@@ -118,17 +122,19 @@ export async function sendMessage(
 }
 
 export interface SendMessageStreamHandlers {
-  // Cập nhật tiến trình xử lý TRƯỚC khi có chunk trả lời đầu tiên (hiện tại
-  // chỉ có lúc đang đọc file/ảnh đính kèm — có thể chậm nếu cần OCR) — không
-  // phải nội dung câu trả lời, chỉ để FE hiện tạm thay vì màn hình trống.
+  // A processing-progress update BEFORE the first answer chunk arrives
+  // (currently only fires while reading an attached file/image — can be
+  // slow if OCR is needed) — not answer content, only for the FE to show
+  // something temporary instead of a blank screen.
   onStatus?: (text: string) => void;
   onCitations?: (citations: Citation[]) => void;
   onChunk?: (text: string) => void;
-  // objectKey THẬT (đã commit, xem chat-messages.service.ts) của các file vừa
-  // gửi kèm tin nhắn này — khác objectKey staging FE đã dùng để append tin
-  // nhắn optimistic lúc bấm Send (xem chat-store.ts::sendMessage), phải patch
-  // lại để các lượt xem/tải file sau đó trong phiên hiện tại không gọi nhầm
-  // objectKey cũ đã bị move.
+  // The REAL objectKey (already committed, see chat-messages.service.ts)
+  // of the files just sent with this message — different from the
+  // staging objectKey the FE used to append the optimistic message at
+  // Send time (see chat-store.ts::sendMessage), must be patched back so
+  // later view/download attempts within the current session don't
+  // wrongly call the old, now-moved objectKey.
   onAttachments?: (attachments: AttachmentPayload[]) => void;
   onMessageSaved?: (
     messageId: string,
@@ -140,9 +146,10 @@ export interface SendMessageStreamHandlers {
   onError?: (message: string) => void;
 }
 
-// Gửi tin nhắn và nhận câu trả lời AI dạng SSE (server-sent events), stream
-// từng token thay vì đợi xong toàn bộ. Dùng fetch + ReadableStream thay vì
-// EventSource gốc vì EventSource không gửi được header Authorization.
+// Sends a message and receives the AI's answer as SSE (server-sent
+// events), streaming token by token instead of waiting for the whole
+// thing. Uses fetch + ReadableStream instead of the native EventSource
+// since EventSource can't send an Authorization header.
 export async function sendMessageStream(
   sessionId: number,
   content: string,

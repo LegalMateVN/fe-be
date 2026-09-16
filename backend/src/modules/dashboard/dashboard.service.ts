@@ -32,9 +32,10 @@ const SETTLED_STATUSES: SettledDocumentStatus[] = [
   DocumentIngestionStatus.CANCELLED,
 ];
 
-// mimeType lưu cho TXT có kèm charset ("text/plain; charset=utf-8") nên so
-// khớp theo tiền tố — cùng cách document.service.ts (FILE_TYPE_MIME_PREFIX)
-// lọc theo loại file, giữ nhất quán nhãn PDF/DOCX/TXT xuyên suốt app.
+// The mimeType stored for TXT includes a charset ("text/plain;
+// charset=utf-8"), so matching is done by prefix — the same approach as
+// document.service.ts (FILE_TYPE_MIME_PREFIX) filtering by file type,
+// keeping the PDF/DOCX/TXT labels consistent throughout the app.
 const FILE_TYPE_MIME_PREFIX: [DocumentTypeCountDto['fileType'], string][] = [
   ['PDF', 'application/pdf'],
   [
@@ -44,8 +45,9 @@ const FILE_TYPE_MIME_PREFIX: [DocumentTypeCountDto['fileType'], string][] = [
   ['TXT', 'text/plain'],
 ];
 
-// null = không có dữ liệu tháng trước để so sánh ("Mới") — khác 0%, tránh
-// hiểu nhầm là "không tăng trưởng" khi thực ra chưa từng có dữ liệu.
+// null = no previous month's data to compare against ("New") — different
+// from 0%, avoiding the misleading impression of "no growth" when there
+// was actually never any data at all.
 function growthPercent(current: number, previous: number): number | null {
   if (previous === 0) {
     return current === 0 ? 0 : null;
@@ -185,9 +187,9 @@ export class DashboardService {
     };
   }
 
-  // Drill-down cho 1 tháng cụ thể — bấm vào 1 cột/điểm trên biểu đồ theo
-  // tháng (lượt hỏi/token/thời gian phản hồi) ở trên để xem chi tiết theo
-  // từng ngày trong đúng tháng đó.
+  // A drill-down for one specific month — clicking a bar/point on the
+  // monthly chart above (questions/tokens/response time) to see the
+  // detail broken down by day within that exact month.
   async getDailyStats(month: string): Promise<DailyStatsDto> {
     const [year, monthNum] = month.split('-').map(Number);
     const start = new Date(year, monthNum - 1, 1);
@@ -405,8 +407,9 @@ export class DashboardService {
     return rows[0]?.total ?? 0;
   }
 
-  // null nếu tháng đó chưa có message nào ghi được responseTimeMs (chưa
-  // deploy field này, hoặc toàn bộ message trong khoảng đều bị dừng dở).
+  // null if no message in that month recorded a responseTimeMs (this
+  // field wasn't deployed yet, or every message in the range was a
+  // partial/stopped one).
   private async avgResponseTime(
     start: Date,
     end?: Date,
@@ -493,12 +496,12 @@ export class DashboardService {
             month: { $month: '$createdAt' },
           },
           promptTokens: { $sum: '$tokenUsage.promptTokens' },
-          // Field trên ChatMessage.tokenUsage tên là answerTokens (xem
-          // TokenUsage trong chat-message.schema.ts) — nhưng message ghi
-          // trước 1 đợt đổi tên còn lưu answerTokens dưới tên cũ
-          // completionTokens. $ifNull ưu tiên field hiện tại, rơi về field
-          // cũ nếu message đó không có, để không mất số liệu token đầu ra
-          // của các tháng cũ hơn.
+          // The field on ChatMessage.tokenUsage is named answerTokens
+          // (see TokenUsage in chat-message.schema.ts) — but a message
+          // written before a rename still stores it under the old name
+          // completionTokens. $ifNull prefers the current field, falling
+          // back to the old one when a message doesn't have it, so output
+          // token figures from older months aren't lost.
           completionTokens: {
             $sum: {
               $ifNull: [
@@ -628,9 +631,10 @@ export class DashboardService {
     }));
   }
 
-  // Số liệu "sống" thay cho 2 trạng thái pending/processing đã bỏ khỏi biểu
-  // đồ lịch sử ở trên — pending/processing đổi liên tục nên đọc real-time ở
-  // đây hợp lý hơn là gộp vào 1 biểu đồ vốn chỉ chốt lại theo tổng.
+  // A "live" figure replacing the pending/processing states dropped from
+  // the historical chart above — pending/processing change constantly,
+  // so reading them real-time here makes more sense than folding them
+  // into a chart meant to show settled totals.
   private async countDocumentsInProgress(): Promise<{
     pending: number;
     processing: number;
@@ -687,10 +691,11 @@ export class DashboardService {
     }));
   }
 
-  // "Hoạt động nhất" = tổng số câu hỏi đã gửi trong tháng (không phải số
-  // phiên chat — 1 phiên dài nhiều câu hỏi phải tính nặng hơn nhiều phiên
-  // ngắn). Đếm ở Mongo (chatMessage) rồi map sessionId -> user qua Postgres,
-  // vì quan hệ user chỉ có ở đó.
+  // "Most active" = total questions sent in the month (not the session
+  // count — one long session with many questions should weigh more than
+  // many short ones). Counted in Mongo (chatMessage) then mapped
+  // sessionId -> user through Postgres, since the user relation only
+  // exists there.
   private async aggregateTopActiveUsers(
     start: Date,
   ): Promise<TopActiveUserDto[]> {
@@ -719,10 +724,10 @@ export class DashboardService {
     >();
 
     for (const session of sessions) {
-      // Loại admin — trùng cách countUsers() ở trên bỏ admin khỏi tổng số
-      // người dùng. Admin thường tự chat để test tính năng, tính vào "top
-      // active users" sẽ làm bảng này phản ánh sai hoạt động thật của
-      // người dùng cuối.
+      // Excludes admin — matching how countUsers() above leaves the admin
+      // out of the total user count. An admin often chats to test
+      // features themselves; counting that into "top active users" would
+      // make this table misrepresent real end-user activity.
       if (!session.user || session.user.role === Role.ADMIN) continue;
       const count = countBySessionId.get(session.id) ?? 0;
       const existing = byUser.get(session.user.id);
@@ -743,12 +748,13 @@ export class DashboardService {
       .slice(0, TOP_ACTIVE_USERS_LIMIT);
   }
 
-  // Toàn thời gian (không lọc theo tháng) — mục đích là thấy phân bổ tổng
-  // thể mức nào được chọn nhiều nhất, không phải xu hướng theo tháng. Lấy
-  // TOÀN BỘ mức từ Postgres (kể cả đã ẩn — findAllForAdmin, không phải
-  // findAllActive) để mức có lịch sử dùng nhưng đã bị admin tắt vẫn hiện
-  // trong biểu đồ thay vì biến mất khỏi thống kê; mức mới tạo chưa ai dùng
-  // vẫn hiện với count=0 thay vì bị lược bỏ khỏi danh sách.
+  // All-time (not filtered by month) — the goal is to see the overall
+  // distribution of which level is chosen most, not a month-by-month
+  // trend. Fetches EVERY level from Postgres (including hidden ones —
+  // findAllForAdmin, not findAllActive) so a level with usage history
+  // that the admin later disabled still shows up in the chart instead of
+  // disappearing from the stats; a newly created level nobody has used
+  // yet still shows with count=0 instead of being dropped from the list.
   private async aggregateThinkingLevelUsage(): Promise<
     ThinkingLevelUsageDto[]
   > {
@@ -756,9 +762,10 @@ export class DashboardService {
       this.thinkingLevelRepository.find({
         order: { sortOrder: 'ASC', id: 'ASC' },
       }),
-      // Chỉ đếm message đã gắn thinkingLevelId — message cũ tạo trước khi
-      // tính năng này tồn tại (thinkingLevelId=null) không thuộc về mức nào
-      // nên bị loại thẳng ở $match, không tính vào biểu đồ.
+      // Only counts messages with a thinkingLevelId attached — old
+      // messages created before this feature existed
+      // (thinkingLevelId=null) don't belong to any level, so they're
+      // excluded right at $match, not counted in the chart.
       this.chatMessageModel.aggregate<{ _id: number; count: number }>([
         { $match: { role: 'assistant', thinkingLevelId: { $ne: null } } },
         { $group: { _id: '$thinkingLevelId', count: { $sum: 1 } } },

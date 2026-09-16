@@ -18,7 +18,8 @@ export interface MonthlyQuestionCount {
   count: number;
 }
 
-// Chỉ 3 trạng thái đã "chốt" — pending/processing xem DocumentsInProgress.
+// Only the 3 "settled" states — see DocumentsInProgress for
+// pending/processing.
 export type SettledDocumentStatus = "completed" | "failed" | "cancelled";
 
 export interface DocumentStatusCount {

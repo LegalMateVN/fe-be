@@ -15,7 +15,8 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
       router.push("/login");
       return;
     }
-    // Admin quản lý riêng ở khu vực /admin, không dùng chung giao diện chat.
+    // Admin is managed separately under /admin, it doesn't share the
+    // chat UI.
     if (user.role === "admin") {
       router.push("/admin/dashboard");
     }

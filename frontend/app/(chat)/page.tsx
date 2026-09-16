@@ -2,9 +2,10 @@
 
 import ChatInterface from "@/components/chat-interface";
 
-// Route "/" = màn hình "cuộc trò chuyện mới" (chưa gắn với session nào).
-// Logic chọn/route theo session thật nằm ở ChatInterface + route
-// /sessions/[slug] — xem ghi chú trong chat-interface.tsx.
+// Route "/" = the "new conversation" screen (not attached to any session
+// yet). The logic to select/route to a real session lives in
+// ChatInterface + the /sessions/[slug] route — see the notes in
+// chat-interface.tsx.
 export default function ChatHomePage() {
   return <ChatInterface />;
 }

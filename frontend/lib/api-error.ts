@@ -6,9 +6,10 @@ type ApiErrorResponse = {
   };
 };
 
-// Backend (LocaleMiddleware + AllExceptionsFilter, xem src/i18n bên backend)
-// đã dịch message theo đúng Accept-Language mà apiClient gửi lên — chỉ cần
-// hiển thị nguyên văn, không cần dịch lại ở đây.
+// The backend (LocaleMiddleware + AllExceptionsFilter, see src/i18n on
+// the backend) has already translated the message according to the
+// Accept-Language apiClient sent — just display it verbatim, no need to
+// translate it again here.
 export function getApiErrorMessage(err: unknown): string | null {
   if (typeof err !== "object" || err === null || !("response" in err)) {
     return null;
@@ -29,9 +30,10 @@ type ApiErrorStatus = {
   };
 };
 
-// 401 ở đây đã được apiClient's response interceptor xử lý xong (logout +
-// redirect về trang login) trước khi rơi tới catch của các store action —
-// log gọn 1 dòng thay vì in cả AxiosError/stack trace cho một lỗi đã "handled".
+// A 401 here has already been fully handled by apiClient's response
+// interceptor (logout + redirect to the login page) before falling into
+// a store action's catch — logs one short line instead of printing the
+// whole AxiosError/stack trace for an error that's already "handled".
 export function logStoreError(label: string, err: unknown): void {
   const status =
     typeof err === "object" && err !== null && "response" in err

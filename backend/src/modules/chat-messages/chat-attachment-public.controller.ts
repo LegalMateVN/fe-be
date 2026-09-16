@@ -3,12 +3,12 @@ import type { Response } from 'express';
 import { ApiTags } from '@nestjs/swagger';
 import { ChatAttachmentService } from './chat-attachment.service';
 
-// Controller RIÊNG, KHÔNG @UseGuards — ChatAttachmentController áp
-// JwtAuthGuard ở mức class nên không mở public được 1 route lẻ trong đó.
-// Route duy nhất ở đây tự bảo mật bằng token do ChatAttachmentService ký
-// (xem getViewUrl/getObjectKeyForToken), cùng lý do với
-// DocumentPublicController: <img src>/window.open() không gửi kèm header
-// Authorization được.
+// A SEPARATE controller, NO @UseGuards — ChatAttachmentController applies
+// JwtAuthGuard at the class level, so a single route inside it can't be
+// made public. The one route here secures itself with a token signed by
+// ChatAttachmentService (see getViewUrl/getObjectKeyForToken), for the
+// same reason as DocumentPublicController: <img src>/window.open() can't
+// send an Authorization header.
 @ApiTags('Chat Attachments')
 @Controller('chats/attachments')
 export class ChatAttachmentPublicController {
@@ -21,9 +21,10 @@ export class ChatAttachmentPublicController {
   ): Promise<void> {
     const objectKey = this.chatAttachmentService.getObjectKeyForToken(token);
 
-    // DOCX convert sang PDF ngay trong đây (xem
-    // ChatAttachmentService.getDisplayContent) — trả buffer thay vì stream vì
-    // convert cần đọc hết bytes gốc trước, không có gì để stream ngay từ đầu.
+    // DOCX is converted to PDF right in here (see
+    // ChatAttachmentService.getDisplayContent) — returns a buffer instead
+    // of a stream since the conversion needs to read all the original
+    // bytes first, there's nothing to stream from the start.
     const { buffer, contentType } =
       await this.chatAttachmentService.getDisplayContent(objectKey);
 

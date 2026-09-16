@@ -20,10 +20,11 @@ export class MonthlyQuestionCountDto {
   count: number;
 }
 
-// Chỉ 3 trạng thái "chốt" (đã hoàn tất/lỗi/hủy) — pending/processing chỉ
-// thoáng qua trong vài giây tới vài phút nên gần như không bao giờ kịp lên
-// biểu đồ lịch sử này, xem countDocumentsInProgress() cho số liệu "đang
-// chờ/xử lý" tức thời thay thế.
+// Only the 3 "settled" states (completed/failed/cancelled) —
+// pending/processing only last a few seconds to a few minutes, so they
+// almost never make it into this historical chart in time; see
+// countDocumentsInProgress() for the real-time "waiting/processing"
+// figures instead.
 export type SettledDocumentStatus =
   | DocumentIngestionStatus.COMPLETED
   | DocumentIngestionStatus.FAILED
@@ -52,8 +53,9 @@ export class MonthlyTokenUsageDto {
 
 export class MonthlyResponseTimeDto {
   month: string;
-  // null khi tháng đó chưa có message assistant nào ghi được responseTimeMs
-  // (vd toàn bộ tháng nằm trước khi field này được thêm vào).
+  // null when no assistant message in that month recorded a
+  // responseTimeMs (e.g. the whole month predates this field being
+  // added).
   avgMs: number | null;
 }
 
@@ -64,13 +66,14 @@ export class TopActiveUserDto {
   questionCount: number;
 }
 
-// Chỉ tính message assistant đã gắn thinkingLevelId — message cũ tạo trước
-// khi tính năng thinking level tồn tại (thinkingLevelId=null) không thuộc
-// mức nào nên bị loại khỏi thống kê này (xem aggregateThinkingLevelUsage).
-// labelVi/labelEn lấy nguyên từ bảng ThinkingLevels (Postgres) chứ KHÔNG
-// phải snapshot trên message, vì đây là thống kê theo mức HIỆN CÓ — admin
-// đổi tên mức thì thống kê phải theo tên mới nhất, khác với label hiển thị
-// trên từng message cũ.
+// Only counts assistant messages with a thinkingLevelId attached — old
+// messages created before the thinking level feature existed
+// (thinkingLevelId=null) don't belong to any level, so they're excluded
+// from this stat (see aggregateThinkingLevelUsage). labelVi/labelEn are
+// taken directly from the ThinkingLevels table (Postgres), NOT a snapshot
+// on the message, since this stat is about the CURRENT levels — if an
+// admin renames a level, this stat must follow the newest name, unlike
+// the label shown on each individual old message.
 export class ThinkingLevelUsageDto {
   thinkingLevelId: number;
   labelVi: string;
@@ -91,9 +94,9 @@ export class DashboardStatsDto {
   thinkingLevelUsage: ThinkingLevelUsageDto[];
 }
 
-// Drill-down khi admin bấm vào 1 tháng trên các biểu đồ theo tháng ở trên
-// (lượt hỏi / token / thời gian phản hồi) — cùng 3 chỉ số đó nhưng chi tiết
-// theo từng ngày trong đúng tháng được chọn.
+// A drill-down for when an admin clicks a month on the monthly charts
+// above (questions / tokens / response time) — the same 3 metrics but
+// broken down by day within the exact chosen month.
 export class DailyQuestionCountDto {
   date: string;
   count: number;
@@ -107,7 +110,7 @@ export class DailyTokenUsageDto {
 
 export class DailyResponseTimeDto {
   date: string;
-  // null nếu ngày đó không có message assistant nào ghi được responseTimeMs.
+  // null if no assistant message that day recorded a responseTimeMs.
   avgMs: number | null;
 }
 

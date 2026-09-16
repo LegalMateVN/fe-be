@@ -16,14 +16,15 @@ export enum MessageRole {
   ASSISTANT = 'assistant',
 }
 
-// Chặn 1 tin nhắn đính kèm quá nhiều file — vừa tránh phình prompt Gemini
-// (mỗi ảnh/văn bản đính kèm đều cộng dồn vào 1 lượt generate), vừa tránh lạm
-// dụng upload hàng loạt núp dưới 1 tin nhắn.
+// Caps how many files one message can attach — both to avoid bloating
+// the Gemini prompt (every attached image/text adds up in one generate
+// call), and to prevent abusing bulk uploads hidden behind a single
+// message.
 export const MAX_ATTACHMENTS_PER_MESSAGE = 5;
 
-// Tham chiếu tới 1 file đã upload sẵn qua POST /chats/attachments (xem
-// ChatAttachmentService) — KHÔNG phải file thật, chỉ là metadata (+ text đã
-// resolve sẵn) trả về từ bước upload đó.
+// A reference to a file already uploaded via POST /chats/attachments (see
+// ChatAttachmentService) — NOT the real file, just the metadata (+
+// already-resolved text) returned from that upload step.
 export class AttachmentDto {
   @ApiProperty({ description: 'Object key trên Minio' })
   @IsString()
@@ -44,9 +45,10 @@ export class AttachmentDto {
   @IsInt()
   size: number;
 
-  // Text đã resolve sẵn lúc đính kèm (xem
-  // ChatAttachmentService.uploadAttachment, gọi AI service NGAY sau upload)
-  // — có giá trị thì AI service bỏ qua tải+parse/OCR lại file này.
+  // Text already resolved at attach time (see
+  // ChatAttachmentService.uploadAttachment, which calls the AI service
+  // RIGHT AFTER upload) — when present, the AI service skips
+  // downloading+parsing/OCR-ing this file again.
   @ApiProperty({
     description: 'Text đã trích sẵn lúc đính kèm (bỏ trống nếu là ảnh)',
     required: false,
@@ -70,9 +72,9 @@ export class CreateMessageDto {
   @IsNotEmpty()
   content: string;
 
-  // Id trong bảng ThinkingLevels (admin CRUD được — không còn 1 enum cố
-  // định 3 giá trị). Optional: không gửi, hoặc gửi id không hợp lệ/đã bị
-  // vô hiệu hoá, đều tự rơi về mức mặc định — xem
+  // An id in the ThinkingLevels table (admin CRUD-able — no longer a
+  // fixed 3-value enum). Optional: not sending it, or sending an
+  // invalid/disabled id, both fall back to the default level — see
   // ThinkingLevelService.resolveForRequest().
   @ApiProperty({
     description:

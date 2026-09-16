@@ -20,7 +20,7 @@ class IsMinAgeConstraint implements ValidatorConstraintInterface {
     }
 
     const [minYears] = args.constraints as [number];
-    // So tuổi theo năm sinh, không cần chính xác đến ngày/tháng.
+    // Compares age by birth year, no need for day/month precision.
     const ageInYears = new Date().getFullYear() - birthDate.getFullYear();
     return ageInYears >= minYears;
   }
@@ -31,7 +31,7 @@ class IsMinAgeConstraint implements ValidatorConstraintInterface {
   }
 }
 
-/** Kiểm tra tuổi tối thiểu dựa trên chênh lệch năm sinh so với năm hiện tại. */
+/** Checks a minimum age based on the difference between birth year and the current year. */
 export function IsMinAge(
   minYears: number,
   validationOptions?: ValidationOptions,

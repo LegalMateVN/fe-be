@@ -4,34 +4,40 @@ import { JwtService } from '@nestjs/jwt';
 import * as Minio from 'minio';
 import { Readable } from 'stream';
 
-// Prefix duy nhất trong bucket được set policy public-read (xem
-// onModuleInit) — avatar không nhạy cảm như tài liệu pháp lý nên không cần
-// presigned URL tạm thời, dùng thẳng URL cố định cho đơn giản/ổn định.
+// The only prefix in the bucket with a public-read policy set (see
+// onModuleInit) — an avatar isn't sensitive like a legal document, so it
+// doesn't need a temporary presigned URL; it uses a plain fixed URL for
+// simplicity/stability.
 export const AVATAR_OBJECT_PREFIX = 'avatars/';
 
-// File đính kèm chat được upload lên đây NGAY lúc đính kèm (trước khi biết
-// người dùng có bấm gửi hay không — xem ChatAttachmentService.uploadAttachment).
-// Nếu gửi thành công, ChatAttachmentService.commitAttachment move nó ra khỏi
-// prefix này; nếu bị bỏ dở (không gửi/đóng tab), object mãi nằm ở đây —
-// STAGING_LIFECYCLE_EXPIRATION_DAYS bên dưới (áp qua setBucketLifecycle ở
-// onModuleInit) tự dọn dùm sau X ngày, không cần cron job riêng ở app.
+// Chat attachments are uploaded here RIGHT AT attach time (before knowing
+// whether the user will actually hit send — see
+// ChatAttachmentService.uploadAttachment). If sent successfully,
+// ChatAttachmentService.commitAttachment moves it out of this prefix; if
+// abandoned (never sent/tab closed), the object stays here forever —
+// STAGING_LIFECYCLE_EXPIRATION_DAYS below (applied via setBucketLifecycle
+// in onModuleInit) cleans it up automatically after X days, no separate
+// cron job needed in the app.
 export const CHAT_ATTACHMENT_STAGING_PREFIX = 'chat-attachments/staging/';
-// Đủ rộng cho người dùng đính kèm rồi để đó vài ngày mới gửi — quá ngắn sẽ
-// khiến file bị dọn TRƯỚC khi họ kịp bấm gửi (xem lỗi "hết hạn" ở
+// Generous enough for a user to attach something and leave it a few days
+// before sending — too short would clean up the file BEFORE they get to
+// hit send (see the "expired" error in
 // ChatAttachmentService.commitAttachment).
 const STAGING_LIFECYCLE_EXPIRATION_DAYS = 2;
 
-// Nơi attachment được move tới khi tin nhắn gửi thành công (xem
-// ChatAttachmentService.commitAttachment) — nằm NGOÀI phạm vi
-// CHAT_ATTACHMENT_STAGING_PREFIX nên không bao giờ bị lifecycle rule ở trên
-// đụng tới, dù tin nhắn đó có tồn tại bao lâu.
+// Where an attachment gets moved to once its message is sent successfully
+// (see ChatAttachmentService.commitAttachment) — OUTSIDE the
+// CHAT_ATTACHMENT_STAGING_PREFIX scope, so the lifecycle rule above never
+// touches it, no matter how long that message exists.
 export const CHAT_ATTACHMENT_COMMITTED_PREFIX = 'chat-attachments/committed/';
 
-// File .docx sinh ra từ câu trả lời AI lúc người dùng bấm "Xuất sang tài
-// liệu" (xem ChatMessageExportService.getExportUrl) — KHÔNG có bước "commit"
-// như chat attachment, luôn sinh lại mới mỗi lần bấm nên object ở đây không
-// bao giờ được tham chiếu lâu dài. EXPORT_LIFECYCLE_EXPIRATION_DAYS bên dưới
-// tự dọn, đủ dài để 1 request tải về/mở Google Docs Viewer kịp hoàn tất.
+// A .docx file generated from an AI answer when the user clicks "Export
+// to document" (see ChatMessageExportService.getExportUrl) — has NO
+// "commit" step like a chat attachment, it's regenerated fresh every
+// click, so an object here is never referenced long-term.
+// EXPORT_LIFECYCLE_EXPIRATION_DAYS below cleans it up automatically, long
+// enough for one download request/opening the Google Docs Viewer to
+// finish.
 export const CHAT_EXPORT_PREFIX = 'chat-exports/';
 const EXPORT_LIFECYCLE_EXPIRATION_DAYS = 1;
 
@@ -52,11 +58,12 @@ export class MinioService implements OnModuleInit {
     const region =
       this.configService.get<string>('MINIO_REGION') ?? 'us-east-1';
 
-    // Chỉ 1 client nội bộ (qua tên container trên Docker network) — MinIO tự
-    // host không có endpoint public sẵn như AWS S3 nên không còn client
-    // "public" riêng để tự ký presigned URL nữa (xem
-    // signFileAccessToken/getObjectContentType: Backend tự stream lại bytes
-    // qua endpoint public của chính nó thay vì đưa thẳng URL MinIO cho FE).
+    // Only ONE internal client (via the container name on the Docker
+    // network) — self-hosted MinIO has no ready-made public endpoint like
+    // AWS S3, so there's no separate "public" client to sign presigned
+    // URLs with anymore (see signFileAccessToken/getObjectContentType: the
+    // Backend streams the bytes back itself through its own public
+    // endpoint instead of handing the FE a raw MinIO URL).
     this.internalClient = new Minio.Client({
       endPoint: this.configService.getOrThrow<string>('MINIO_ENDPOINT'),
       port: Number(this.configService.getOrThrow<string>('MINIO_PORT')),
@@ -77,9 +84,10 @@ export class MinioService implements OnModuleInit {
       this.logger.log(`MinIO bucket ready=${this.bucketName}`);
     }
 
-    // Idempotent — set lại policy mỗi lần khởi động app không có tác dụng
-    // phụ gì (chỉ ghi đè bằng chính nội dung cũ), đảm bảo bucket luôn đúng
-    // policy kể cả khi ai đó lỡ đổi tay qua MinIO console.
+    // Idempotent — re-setting the policy on every app startup has no side
+    // effect (just overwrites it with the same content), ensuring the
+    // bucket always has the correct policy even if someone accidentally
+    // changed it by hand through the MinIO console.
     await this.internalClient.setBucketPolicy(
       this.bucketName,
       JSON.stringify({
@@ -97,12 +105,14 @@ export class MinioService implements OnModuleInit {
       }),
     );
 
-    // Idempotent như policy ở trên — setBucketLifecycle GHI ĐÈ toàn bộ config
-    // (không cộng dồn rule), nên chỉ set đúng 1 rule duy nhất app cần: tự xoá
-    // rác ở CHAT_ATTACHMENT_STAGING_PREFIX (xem giải thích ở khai báo hằng số
-    // đó). Nếu sau này cần thêm rule khác, sửa TẠI ĐÂY (danh sách Rule dưới)
-    // chứ không phải gọi setBucketLifecycle lần 2 ở nơi khác — lần gọi sau sẽ
-    // xoá mất rule của lần trước.
+    // Idempotent like the policy above — setBucketLifecycle OVERWRITES the
+    // entire config (rules don't accumulate), so this sets exactly the
+    // rules the app needs: auto-cleaning up junk at
+    // CHAT_ATTACHMENT_STAGING_PREFIX (see the explanation on that
+    // constant's declaration). If another rule is needed later, edit IT
+    // HERE (the Rule list below) rather than calling setBucketLifecycle a
+    // second time somewhere else — a later call would wipe out the
+    // earlier rules.
     await this.internalClient.setBucketLifecycle(this.bucketName, {
       Rule: [
         {
@@ -121,16 +131,19 @@ export class MinioService implements OnModuleInit {
     });
   }
 
-  // Dùng để "chốt" 1 file khỏi CHAT_ATTACHMENT_STAGING_PREFIX khi tin nhắn
-  // đính kèm nó gửi thành công (xem ChatAttachmentService.commitAttachment) —
-  // move = copy sang objectKey đích rồi xoá bản gốc, để object không còn nằm
-  // trong phạm vi prefix mà lifecycle rule sẽ tự xoá theo tuổi.
+  // Used to "commit" a file out of CHAT_ATTACHMENT_STAGING_PREFIX once the
+  // message attaching it is sent successfully (see
+  // ChatAttachmentService.commitAttachment) — move = copy to the
+  // destination objectKey then delete the original, so the object no
+  // longer sits within the prefix the lifecycle rule will age-delete.
   //
-  // Nguồn không còn tồn tại (đã bị lifecycle dọn vì để quá lâu KHÔNG gửi,
-  // hoặc lỡ gọi move 2 lần) ném lỗi thật từ S3 với code "NoSuchKey" — đã test
-  // trực tiếp với MinIO đang chạy để xác nhận đúng code này (không phải suy
-  // đoán từ tài liệu S3), caller (ChatAttachmentService) bắt lỗi này để báo
-  // người dùng "file đã hết hạn" thay vì lỗi hệ thống chung.
+  // A source that no longer exists (already cleaned up by the lifecycle
+  // rule for sitting too long WITHOUT being sent, or move accidentally
+  // called twice) throws a real S3 error with code "NoSuchKey" — directly
+  // tested against a running MinIO to confirm this exact code (not
+  // guessed from S3 docs), the caller (ChatAttachmentService) catches this
+  // error to tell the user "the file has expired" instead of a generic
+  // system error.
   async moveObject(
     sourceObjectKey: string,
     destObjectKey: string,
@@ -161,18 +174,19 @@ export class MinioService implements OnModuleInit {
     this.logger.log(`Uploaded object to MinIO key=${params.objectKey}`);
   }
 
-  // Dùng khi xóa vĩnh viễn 1 tài liệu đã xóa mềm — khác xóa mềm (không đụng
-  // tới MinIO), thao tác này gỡ hẳn object khỏi kho lưu trữ nên không thể
-  // khôi phục lại được nữa.
+  // Used to permanently delete a soft-deleted document — unlike a soft
+  // delete (which doesn't touch MinIO), this operation removes the object
+  // from storage for good, it can never be restored afterward.
   async removeObject(objectKey: string): Promise<void> {
     await this.internalClient.removeObject(this.bucketName, objectKey);
     this.logger.log(`Removed object from MinIO key=${objectKey}`);
   }
 
-  // Dùng trước khi restore 1 tài liệu đã xóa: file gốc thường vẫn còn (xóa
-  // mềm không đụng tới MinIO) nhưng vẫn kiểm tra lại để tránh trường hợp
-  // hiếm (xóa tay, thay đổi bucket,...) khiến việc khôi phục âm thầm thất
-  // bại giữa chừng thay vì báo lỗi rõ ràng ngay từ đầu.
+  // Used before restoring a deleted document: the original file usually
+  // still exists (a soft delete doesn't touch MinIO), but this still
+  // double-checks to avoid a rare case (manual deletion, a bucket change,
+  // etc.) silently failing the restore partway through instead of a clear
+  // error up front.
   async objectExists(objectKey: string): Promise<boolean> {
     try {
       await this.internalClient.statObject(this.bucketName, objectKey);
@@ -185,16 +199,18 @@ export class MinioService implements OnModuleInit {
     }
   }
 
-  // Dùng để xem file docx ngay trên trình duyệt: FE tự render bằng
-  // docx-preview nên cần bytes thật (fetch qua apiClient đã có sẵn JWT),
-  // không dùng presigned URL công khai như PDF/TXT — tránh phải cấu hình
-  // CORS cho MinIO chỉ để phục vụ 1 luồng xem file.
+  // Used to view a docx file right in the browser: the FE renders it
+  // itself with docx-preview, so it needs the real bytes (fetched via
+  // apiClient, which already carries the JWT), instead of a public
+  // presigned URL like PDF/TXT — avoids having to configure CORS on MinIO
+  // just to serve one file-viewing flow.
   async getObjectStream(objectKey: string): Promise<Readable> {
     return this.internalClient.getObject(this.bucketName, objectKey);
   }
 
-  // Dùng khi cần toàn bộ bytes trong bộ nhớ (vd đưa cho LibreOffice convert
-  // sang PDF) thay vì stream thẳng ra HTTP response như getObjectStream.
+  // Used when the whole byte content is needed in memory (e.g. handing it
+  // to LibreOffice to convert to PDF) instead of streaming straight to
+  // the HTTP response like getObjectStream.
   async getObjectBuffer(objectKey: string): Promise<Buffer> {
     const stream = await this.getObjectStream(objectKey);
     const chunks: Buffer[] = [];
@@ -206,14 +222,15 @@ export class MinioService implements OnModuleInit {
     return Buffer.concat(chunks);
   }
 
-  // Ký token cho các endpoint public mới (documents/raw-file,
-  // chats/attachments/raw-file, avatar) — token này do CHÍNH BACKEND ký (JWT,
-  // JWT_SECRET), không phải MinIO ký, nên URL trả về trỏ vào domain Backend
-  // (đã có sẵn qua reverse proxy/domain thật) thay vì domain/IP của MinIO.
-  // MinIO tự host không có sẵn 1 endpoint public như AWS S3
-  // (s3.amazonaws.com) nên không thể chỉ dựa vào presigned URL của MinIO như
-  // cách làm thông thường với S3 — phải để Backend đứng ra "ký hộ" và tự
-  // stream lại bytes (xem *-public.controller.ts của từng module).
+  // Signs a token for the new public endpoints (documents/raw-file,
+  // chats/attachments/raw-file, avatar) — this token is signed by the
+  // BACKEND ITSELF (JWT, JWT_SECRET), not by MinIO, so the returned URL
+  // points at the Backend's domain (already reachable via a reverse
+  // proxy/real domain) instead of MinIO's domain/IP. Self-hosted MinIO has
+  // no ready-made public endpoint like AWS S3 (s3.amazonaws.com), so it
+  // can't just rely on a MinIO presigned URL the way S3 usually would —
+  // the Backend has to stand in, "sign on its behalf", and stream the
+  // bytes back itself (see each module's *-public.controller.ts).
   signFileAccessToken(
     payload: Record<string, unknown>,
     expirySeconds: number,
@@ -221,16 +238,18 @@ export class MinioService implements OnModuleInit {
     return this.jwtService.sign(payload, { expiresIn: expirySeconds });
   }
 
-  // Ném JsonWebTokenError/TokenExpiredError (từ jsonwebtoken) nếu token sai
-  // chữ ký hoặc hết hạn — nơi gọi tự bắt và quy về 401/403 phù hợp ngữ cảnh.
+  // Throws JsonWebTokenError/TokenExpiredError (from jsonwebtoken) if the
+  // token's signature is wrong or it has expired — the caller catches it
+  // and maps it to a context-appropriate 401/403.
   verifyFileAccessToken<T extends object>(token: string): T {
     return this.jwtService.verify<T>(token);
   }
 
-  // Dùng cho endpoint public stream lại 1 object mà không tra DB được (chỉ có
-  // objectKey từ token, vd chat attachment) — Content-Type đã lưu làm object
-  // metadata ngay lúc uploadBuffer(), đọc lại qua statObject thay vì đoán từ
-  // đuôi file.
+  // Used by a public endpoint streaming back an object with no DB lookup
+  // available (only an objectKey from a token, e.g. a chat attachment) —
+  // Content-Type was already saved as object metadata at uploadBuffer()
+  // time, read back via statObject instead of guessed from the file
+  // extension.
   async getObjectContentType(objectKey: string): Promise<string | undefined> {
     const stat = await this.internalClient.statObject(
       this.bucketName,

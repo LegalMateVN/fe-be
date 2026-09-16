@@ -79,9 +79,10 @@ const STATUS_LABEL_KEY: Record<SettledDocumentStatus, TranslationKey> = {
   cancelled: "adminDocuments.statusCancelled",
 };
 
-// Cùng ngôn ngữ màu với STATUS_CLASS/FILE_TYPE_CLASS ở trang quản lý tài liệu
-// (adminDocuments/page.tsx) để nhất quán xuyên suốt phần admin — chỉ khác là
-// SVG fill cần string màu thật, không dùng được class Tailwind trực tiếp.
+// Uses the same color language as STATUS_CLASS/FILE_TYPE_CLASS in the
+// document management page (adminDocuments/page.tsx) for consistency
+// throughout the admin section — the only difference is SVG fill needs a
+// real color string, Tailwind classes can't be used directly.
 const STATUS_PIE_COLORS: Record<SettledDocumentStatus, string> = {
   completed: "#10b981",
   failed: "var(--destructive)",
@@ -94,10 +95,11 @@ const FILE_TYPE_PIE_COLORS: Record<DocumentTypeCount["fileType"], string> = {
   TXT: "#94a3b8",
 };
 
-// Mức độ suy nghĩ do admin tự CRUD (số lượng không cố định — xem
-// ThinkingLevel entity), khác STATUS_PIE_COLORS/FILE_TYPE_PIE_COLORS ở trên
-// vốn map theo enum cố định. Cấp màu theo VỊ TRÍ (sortOrder) trong danh
-// sách, tuần hoàn nếu nhiều hơn số màu.
+// Thinking levels are admin-CRUD-able (their count isn't fixed — see the
+// ThinkingLevel entity), unlike STATUS_PIE_COLORS/FILE_TYPE_PIE_COLORS
+// above which map by a fixed enum. Colors are assigned by POSITION
+// (sortOrder) in the list, cycling around if there are more levels than
+// colors.
 const THINKING_LEVEL_PIE_COLORS = [
   "#3b82f6",
   "#8b5cf6",
@@ -163,9 +165,10 @@ function formatDayLabel(dateKey: string): string {
 
 const RADIAN = Math.PI / 180;
 
-// Đặt % ngay giữa bề dày vòng donut (thay vì nổi ra ngoài) — vừa tránh bị
-// cắt ở mép container, vừa cho phép nới outerRadius lớn hơn hẳn để vòng
-// tròn không bị nhỏ/lọt thỏm giữa khoảng trắng thừa.
+// Places the % label right in the middle of the donut's ring thickness
+// (instead of floating outside it) — both avoids it getting clipped at
+// the container's edge, and allows outerRadius to be made noticeably
+// larger so the circle isn't small and lost in excess whitespace.
 function renderInsideLabel(props: PieLabelRenderProps): ReactNode {
   const { cx, cy, midAngle, innerRadius, outerRadius, percent } = props;
   if (!percent || percent < 0.05 || midAngle === undefined) return null;
@@ -217,8 +220,9 @@ function PieLegendRow({ items }: { items: { name: string; color: string }[] }) {
   );
 }
 
-// Tooltip mặc định của recharts set màu nền inline (trắng) — sai hẳn ở dark
-// mode, nên tự vẽ lại bằng token bg-popover/border sẵn có của app.
+// recharts' default tooltip sets an inline background color (white) —
+// completely wrong in dark mode, so it's re-rendered by hand using the
+// app's existing bg-popover/border tokens.
 function ChartTooltipContent({
   active,
   payload,
@@ -286,8 +290,9 @@ function GrowthBadge({
   }
 
   const isPositive = percent > 0;
-  // Với các chỉ số kiểu "thời gian phản hồi", giảm mới là tốt — invert=true
-  // đảo màu (xanh/đỏ) nhưng vẫn giữ mũi tên đúng chiều biến động thật.
+  // For metrics like "response time", a decrease is what's good —
+  // invert=true flips the color (green/red) while still keeping the
+  // arrow pointing the real direction of change.
   const isGood = invert ? !isPositive : isPositive;
 
   return (
@@ -1136,9 +1141,10 @@ function DocumentsInProgressBadge({
 }) {
   const { t, locale } = useTranslation();
 
-  // Không có gì đang chờ/xử lý — không hiện gì cả (thay vì 1 dòng text nhạt
-  // nhẽo) để ô action của card này trống giống hệt card "Loại tài liệu" bên
-  // cạnh, 2 header cùng chiều cao thì 2 vòng donut bên dưới mới ngang hàng.
+  // Nothing pending/processing — shows nothing at all (instead of a faint
+  // line of text) so this card's action area stays empty exactly like the
+  // "File Type" card next to it — only when both headers are the same
+  // height do the two donut charts below line up evenly.
   if (pending === 0 && processing === 0) {
     return null;
   }

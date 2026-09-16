@@ -16,9 +16,9 @@ import { UserService } from '../user/user.service';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 
 const RESET_TOKEN_TTL_MINUTES = 15;
-// Giới hạn 1 yêu cầu quên-mật-khẩu / email mỗi 60s để chống spam gửi mail.
-// In-memory là đủ cho quy mô hiện tại (1 instance); nếu scale ra nhiều
-// instance thì cần chuyển sang Redis.
+// Limits to 1 forgot-password request per email every 60s to stop mail
+// spam. In-memory is enough at the current scale (1 instance); scaling
+// out to multiple instances would need moving this to Redis.
 const FORGOT_PASSWORD_COOLDOWN_MS = 60 * 1000;
 
 @Injectable()
@@ -36,9 +36,10 @@ export class AuthService {
 
   login(user: User) {
     const payload = { email: user.email, sub: user.id, role: user.role };
-    // user ở đây tới từ UserService.validateUser() (query riêng có
-    // addSelect password để so khớp) — không đi qua findOne() nên chưa có
-    // avatarUrl, phải tự gắn ở đây.
+    // The user here comes from UserService.validateUser() (a separate
+    // query with addSelect password for comparison) — it doesn't go
+    // through findOne(), so avatarUrl isn't set yet, it must be attached
+    // here.
     const { avatarUrl } = this.userService.withAvatarUrl(user);
 
     return {
@@ -63,11 +64,12 @@ export class AuthService {
 
     const user = await this.userService.findByEmail(email);
     if (!user) {
-      // Không tiết lộ email có tồn tại hay không — endpoint luôn "thành công".
+      // Doesn't reveal whether the email exists — the endpoint always
+      // "succeeds".
       return;
     }
 
-    // Vô hiệu hoá các token cũ chưa dùng của user trước khi tạo token mới.
+    // Invalidates the user's old unused tokens before creating a new one.
     await this.resetTokenRepository.update(
       { userId: user.id, usedAt: IsNull() },
       { usedAt: new Date() },

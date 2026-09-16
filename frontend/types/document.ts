@@ -7,7 +7,8 @@ export type DocumentIngestionStatus =
 
 export interface LegalDocument {
   id: number;
-  // Dùng để route "/documents/:slug/view" thay vì lộ `id` trên URL.
+  // Used to route "/documents/:slug/view" instead of exposing `id` in the
+  // URL.
   slug: string;
   title: string;
   originalFileName: string;
@@ -44,8 +45,9 @@ export interface DocumentViewUrl {
 const DOCX_MIME_PREFIX =
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
-// Trình duyệt không có engine xem docx sẵn (khác PDF/TXT) — dùng để quyết
-// định mở presigned URL (PDF/TXT) hay trang xem riêng tự render (docx).
+// A browser has no ready-made engine to view docx (unlike PDF/TXT) —
+// used to decide whether to open a presigned URL (PDF/TXT) or a
+// dedicated self-rendering viewer page (docx).
 export function isDocxMimeType(mimeType: string): boolean {
   return mimeType.startsWith(DOCX_MIME_PREFIX);
 }

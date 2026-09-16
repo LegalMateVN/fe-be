@@ -1,10 +1,11 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Bảng cấu hình mức độ "suy nghĩ" của AI — admin CRUD toàn quyền (thêm/sửa/
-// xoá mức, đổi thinkingBudget) qua ThinkingLevelModule. Seed sẵn 3 mức
-// low/medium/high khớp giá trị đã hardcode ở AI service trước khi có bảng
-// này (thinking_budget_low/medium/high trong ai/src/core/config.py — đã bỏ
-// hardcode đó, DB này giờ là nguồn duy nhất).
+// A table configuring the AI's "thinking" levels — full admin CRUD
+// (add/edit/delete a level, change thinkingBudget) via
+// ThinkingLevelModule. Seeds 3 levels, low/medium/high, matching the
+// values that were hardcoded on the AI service before this table existed
+// (thinking_budget_low/medium/high in ai/src/core/config.py — that
+// hardcoding is now removed, this DB is the single source of truth).
 export class CreateThinkingLevelsTable1700000000012
   implements MigrationInterface
 {

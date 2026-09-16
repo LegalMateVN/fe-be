@@ -8,5 +8,9 @@ import { GeminiModelService } from './gemini-model.service';
   imports: [TypeOrmModule.forFeature([GeminiModel])],
   controllers: [GeminiModelAdminController],
   providers: [GeminiModelService],
+  // GeminiProviderService needs findOneOrThrow() to validate an
+  // aiStudioModelId/vertexAiModelId before saving (see
+  // GeminiProviderModule).
+  exports: [GeminiModelService],
 })
 export class GeminiModelModule {}

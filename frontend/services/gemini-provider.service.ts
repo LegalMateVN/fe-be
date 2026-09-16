@@ -7,19 +7,22 @@ export type GeminiProvider = "ai_studio" | "vertex_ai";
 
 export interface GeminiProviderSetting {
   provider: GeminiProvider;
-  // The Gemini model used to answer, SEPARATELY per provider (e.g.
-  // "gemini-2.5-flash", "gemini-3.8-flash") — only the model of the
-  // `provider` currently selected above is actually used, the other one
-  // is just kept saved so switching providers later doesn't require
-  // retyping it.
+  // The Gemini model used to answer, SEPARATELY per provider — only the
+  // model of the `provider` currently selected above is actually used,
+  // the other one is just kept saved so switching providers later doesn't
+  // require re-picking it. `*ModelId` is a real FK into GeminiModels (see
+  // gemini-model.service.ts) — used to bind the admin page's Select; the
+  // plain-string `*Model` is the resolved name, kept for display.
+  aiStudioModelId: number;
   aiStudioModel: string;
+  vertexAiModelId: number;
   vertexAiModel: string;
 }
 
 export interface UpdateGeminiProviderSettingInput {
   provider?: GeminiProvider;
-  aiStudioModel?: string;
-  vertexAiModel?: string;
+  aiStudioModelId?: number;
+  vertexAiModelId?: number;
 }
 
 export async function getGeminiProviderSetting(): Promise<GeminiProviderSetting> {

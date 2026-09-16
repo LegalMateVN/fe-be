@@ -199,6 +199,9 @@ export const vi = {
   "adminGeminiProvider.saveButton": "Lưu thay đổi",
   "adminGeminiProvider.modelLabel": "Model trả lời",
   "adminGeminiProvider.modelsFetchError": "Không thể tải danh sách model Gemini.",
+  "adminGeminiProvider.modelDisabledSuffix": "tạm ngưng",
+  "adminGeminiProvider.modelDisabledWarning":
+    "Model đang chọn đã bị tạm ngưng khỏi danh sách gợi ý. Hệ thống vẫn trả lời bình thường bằng model này, nhưng nên đổi sang model khác đang hoạt động.",
   "adminGeminiProvider.optionAiStudioLabel": "AI Studio (ví Prepay)",
   "adminGeminiProvider.optionAiStudioDescription":
     "Gọi Gemini bằng API key AI Studio — trừ tiền trực tiếp vào ví Prepay AI Studio.",
@@ -615,6 +618,9 @@ export const en: Record<keyof typeof vi, string> = {
   "adminGeminiProvider.saveButton": "Save changes",
   "adminGeminiProvider.modelLabel": "Answering model",
   "adminGeminiProvider.modelsFetchError": "Unable to load the list of Gemini models.",
+  "adminGeminiProvider.modelDisabledSuffix": "disabled",
+  "adminGeminiProvider.modelDisabledWarning":
+    "The selected model has been disabled from the suggestion list. The system still answers with it normally, but consider switching to another active model.",
   "adminGeminiProvider.optionAiStudioLabel": "AI Studio (Prepay wallet)",
   "adminGeminiProvider.optionAiStudioDescription":
     "Call Gemini using the AI Studio API key — charged directly to the AI Studio Prepay wallet.",

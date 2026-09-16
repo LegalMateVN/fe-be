@@ -61,14 +61,32 @@ export class GeminiModelService {
     return this.repository.save(model);
   }
 
-  // Hard delete — unlike ThinkingLevel (soft-delete because ChatMessage
-  // holds an FK to thinkingLevelId): GeminiProviderSetting stores the model
-  // as free text, not an FK to this table, so removing a row here never
-  // leaves a dangling reference anywhere.
-  async remove(id: number): Promise<void> {
-    const result = await this.repository.delete(id);
-    if (result.affected === 0) {
+  // Soft-disable, not a hard delete: GeminiProviderSetting.aiStudioModel/
+  // vertexAiModel now hold a real FK to this table (see
+  // AddModelForeignKeysToGeminiProviderSettings migration), so a model
+  // currently assigned there must keep existing even after being "removed"
+  // from the dropdown — same reasoning as ThinkingLevel's softDelete.
+  async softDelete(id: number): Promise<GeminiModel> {
+    const model = await this.repository.findOneBy({ id });
+    if (!model) {
       throw new NotFoundException(t('geminiModel.notFound'));
     }
+
+    model.isActive = false;
+    return this.repository.save(model);
+  }
+
+  // Used by GeminiProviderService to validate an aiStudioModelId/
+  // vertexAiModelId before saving — without this, an id that doesn't
+  // exist would only surface as a raw Postgres FK-violation error instead
+  // of a clean 404. Deliberately does NOT require isActive: true, since an
+  // admin can legitimately keep (or re-select) a model that was soft-
+  // disabled after being assigned.
+  async findOneOrThrow(id: number): Promise<GeminiModel> {
+    const model = await this.repository.findOneBy({ id });
+    if (!model) {
+      throw new NotFoundException(t('geminiModel.notFound'));
+    }
+    return model;
   }
 }

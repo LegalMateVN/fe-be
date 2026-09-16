@@ -73,7 +73,6 @@ const vi = {
 
   // gemini provider
   'geminiProvider.providerInvalid': 'Kênh gọi Gemini không hợp lệ',
-  'geminiProvider.modelInvalid': 'Tên model Gemini không hợp lệ',
 
   // gemini model (dropdown selectable list)
   'geminiModel.nameInvalid': 'Tên model Gemini không hợp lệ',
@@ -173,7 +172,6 @@ const en: Record<keyof typeof vi, string> = {
     'No thinking level is currently active — an admin needs to re-enable at least one',
 
   'geminiProvider.providerInvalid': 'Invalid Gemini provider',
-  'geminiProvider.modelInvalid': 'Invalid Gemini model name',
 
   'geminiModel.nameInvalid': 'Invalid Gemini model name',
   'geminiModel.nameExists': 'Model "{name}" already exists',

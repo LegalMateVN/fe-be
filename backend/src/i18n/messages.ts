@@ -75,6 +75,11 @@ const vi = {
   'geminiProvider.providerInvalid': 'Kênh gọi Gemini không hợp lệ',
   'geminiProvider.modelInvalid': 'Tên model Gemini không hợp lệ',
 
+  // gemini model (dropdown selectable list)
+  'geminiModel.nameInvalid': 'Tên model Gemini không hợp lệ',
+  'geminiModel.nameExists': 'Model "{name}" đã tồn tại',
+  'geminiModel.notFound': 'Không tìm thấy model',
+
   // chat session / chat messages
   'chatSession.notFound': 'Không tìm thấy phiên chat',
   'chatSession.forbidden': 'Bạn không có quyền truy cập phiên chat này',
@@ -167,6 +172,10 @@ const en: Record<keyof typeof vi, string> = {
 
   'geminiProvider.providerInvalid': 'Invalid Gemini provider',
   'geminiProvider.modelInvalid': 'Invalid Gemini model name',
+
+  'geminiModel.nameInvalid': 'Invalid Gemini model name',
+  'geminiModel.nameExists': 'Model "{name}" already exists',
+  'geminiModel.notFound': 'Model not found',
 
   'chatSession.notFound': 'Chat session not found',
   'chatSession.forbidden': 'You do not have permission to access this chat session',

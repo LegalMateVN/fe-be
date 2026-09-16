@@ -47,6 +47,8 @@ import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import * as thinkingLevelService from "@/services/thinking-level.service";
+import * as geminiModelService from "@/services/gemini-model.service";
+import type { GeminiModel } from "@/services/gemini-model.service";
 import * as geminiProviderService from "@/services/gemini-provider.service";
 import type { GeminiProvider } from "@/services/gemini-provider.service";
 import type { ResponseStyle, ThinkingLevelOption } from "@/types/chat";
@@ -179,34 +181,6 @@ const PROVIDER_OPTIONS: {
   },
 ];
 
-// A fixed model list for the dropdown — updated by hand whenever Google
-// releases a new model (no longer free-text, to avoid mistyping a model
-// name).
-const MODEL_OPTIONS = [
-  "gemini-2.5-flash",
-  "gemini-2.5-pro",
-  "gemini-3.5-flash",
-  "gemini-3.6-flash",
-  "gemini-3.7-flash",
-  "gemini-3.8-flash",
-];
-
-// Vertex AI Model Optimizer — a SPECIAL endpoint (not a fixed model name)
-// that automatically picks the most suitable Gemini model (Pro/Flash...)
-// for EACH question, balancing quality/cost (see
-// GenerationService._model_selection_config on the AI service) — supported
-// ONLY by Vertex AI, not AI Studio, so this option is only added to the
-// Vertex AI card's dropdown.
-const VERTEX_AUTO_MODEL = "model-optimizer-exp-04-09";
-
-// Google hasn't granted access to Model Optimizer for this project yet
-// (actually tested: a 404 "not found or your project does not have access
-// to it" error in every region) — waiting on allowlist approval.
-// Temporarily hidden from the dropdown to prevent admins from selecting it
-// and hitting an error; flip back to (true) as soon as Google grants
-// access, no other change needed.
-const VERTEX_AUTO_MODEL_AVAILABLE = false;
-
 export default function AiManagementPage() {
   const { t } = useTranslation();
   useDocumentTitle(`${t("adminAiManagement.title")} · LegalMateVN Admin`);
@@ -267,6 +241,26 @@ export default function AiManagementPage() {
   const [savedAiStudioModel, setSavedAiStudioModel] = useState("");
   const [savedVertexAiModel, setSavedVertexAiModel] = useState("");
 
+  // Selectable models for the dropdown — backed by the GeminiModels table
+  // (admin/gemini-models) instead of a hardcoded array, so devs can add/
+  // remove entries via API without redeploying the FE.
+  const [geminiModels, setGeminiModels] = useState<GeminiModel[]>([]);
+  const [modelsFetchError, setModelsFetchError] = useState<string | null>(
+    null,
+  );
+
+  const loadGeminiModels = async () => {
+    setModelsFetchError(null);
+    try {
+      const models = await geminiModelService.getGeminiModels();
+      setGeminiModels(models.slice().sort((a, b) => a.sortOrder - b.sortOrder));
+    } catch (err: unknown) {
+      setModelsFetchError(
+        getApiErrorMessage(err) || t("adminGeminiProvider.modelsFetchError"),
+      );
+    }
+  };
+
   const loadProviderSetting = async () => {
     setIsLoadingProvider(true);
     setProviderFetchError(null);
@@ -290,6 +284,7 @@ export default function AiManagementPage() {
   useEffect(() => {
     loadLevels();
     loadProviderSetting();
+    loadGeminiModels();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -627,39 +622,25 @@ export default function AiManagementPage() {
                             id={`model-${option.value}`}
                             className="w-full font-mono text-sm"
                           >
-                            <SelectValue>
-                              {modelValue === VERTEX_AUTO_MODEL
-                                ? t("adminGeminiProvider.modelAutoLabel")
-                                : modelValue}
-                            </SelectValue>
+                            <SelectValue>{modelValue}</SelectValue>
                           </SelectTrigger>
                           <SelectContent>
-                            {option.value === "vertex_ai" &&
-                              VERTEX_AUTO_MODEL_AVAILABLE && (
-                                <SelectItem
-                                  value={VERTEX_AUTO_MODEL}
-                                  className="font-sans"
-                                >
-                                  {t("adminGeminiProvider.modelAutoLabel")}
-                                </SelectItem>
-                              )}
-                            {MODEL_OPTIONS.map((name) => (
+                            {geminiModels.map((model) => (
                               <SelectItem
-                                key={name}
-                                value={name}
+                                key={model.id}
+                                value={model.name}
                                 className="font-mono"
                               >
-                                {name}
+                                {model.name}
                               </SelectItem>
                             ))}
                           </SelectContent>
                         </Select>
-                        {option.value === "vertex_ai" &&
-                          modelValue === VERTEX_AUTO_MODEL && (
-                            <p className="text-xs text-muted-foreground">
-                              {t("adminGeminiProvider.modelAutoHint")}
-                            </p>
-                          )}
+                        {modelsFetchError && (
+                          <p className="text-xs text-destructive">
+                            {modelsFetchError}
+                          </p>
+                        )}
                       </div>
                     </div>
                   );

@@ -4,16 +4,18 @@ import type { Response } from 'express';
 import { MinioService } from '../minio/minio.service';
 import { ChatMessageExportService } from './chat-message-export.service';
 
-// Controller RIÊNG, KHÔNG @UseGuards — cùng lý do với
-// ChatAttachmentPublicController/DocumentPublicController: route này được
-// mở trực tiếp bằng window.open()/Google Docs Viewer fetch, không gửi kèm
-// header Authorization được, nên tự bảo mật bằng token do
-// ChatMessageExportService ký (xem getExportUrl/getExportForToken).
+// A SEPARATE controller, NO @UseGuards — same reason as
+// ChatAttachmentPublicController/DocumentPublicController: this route is
+// opened directly via window.open()/a Google Docs Viewer fetch, which
+// can't send an Authorization header, so it secures itself with a token
+// signed by ChatMessageExportService (see getExportUrl/getExportForToken).
 //
-// Tách riêng khỏi ChatAttachmentPublicController dù cùng cơ chế token —
-// route đó CỐ Ý không set Content-Disposition (phục vụ xem ảnh/PDF/DOCX-đã-
-// convert inline trong app), còn ở đây luôn cần ép tải về kèm tên file thật
-// (xem bên dưới), 2 hợp đồng khác nhau không nên gộp chung 1 route.
+// Kept separate from ChatAttachmentPublicController despite sharing the
+// same token mechanism — that route DELIBERATELY doesn't set
+// Content-Disposition (it serves viewing images/PDF/converted-DOCX inline
+// in the app), whereas this one always needs to force a download with the
+// real file name (see below) — 2 different contracts that shouldn't be
+// merged into one route.
 @ApiTags('Chat Message Export')
 @Controller('chats/messages/export')
 export class ChatMessageExportPublicController {
@@ -38,12 +40,13 @@ export class ChatMessageExportPublicController {
     if (contentType) {
       res.setHeader('Content-Type', contentType);
     }
-    // "attachment" (không phải "inline" như DocumentPublicController) — ép
-    // trình duyệt tải file về máy kèm đúng tên thay vì thử mở/render, vì đây
-    // luôn là hành động "xuất file" của người dùng, không phải xem trước.
-    // Google Docs Viewer fetch phía server nên header này không ảnh hưởng gì
-    // tới đường "Xem trên Google Docs" (FE mở URL này lồng trong link viewer
-    // của Google, không điều hướng thẳng trình duyệt tới đây).
+    // "attachment" (not "inline" like DocumentPublicController) — forces
+    // the browser to download the file with the correct name instead of
+    // trying to open/render it, since this is always the user's "export
+    // file" action, not a preview. The Google Docs Viewer fetches this
+    // server-side, so this header doesn't affect the "View on Google
+    // Docs" path (the FE opens this URL nested inside Google's own viewer
+    // link, it doesn't navigate the browser straight to here).
     res.setHeader(
       'Content-Disposition',
       `attachment; filename="${encodeURIComponent(fileName)}"`,

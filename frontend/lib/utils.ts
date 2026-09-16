@@ -5,10 +5,11 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-// U+0300 - U+036F la khoang Unicode "Combining Diacritical Marks".
+// U+0300 - U+036F is the Unicode "Combining Diacritical Marks" range.
 const COMBINING_DIACRITICS = /[̀-ͯ]/g
 
-// Bo dau tieng Viet de so khop tim kiem tuong doi (vd: "luat" khop "luat").
+// Strips Vietnamese diacritics for accent-insensitive search matching
+// (e.g. "luat" matches "luật").
 export function stripDiacritics(text: string): string {
   return text
     .normalize("NFD")

@@ -1,10 +1,12 @@
-// Khớp giá trị chuỗi với GeminiProvider bên AI service (Python) —
-// ai/src/core/gemini_provider.py — gửi nguyên văn qua field `gemini_provider`
-// trong payload /ask, /ask/stream, /titles, /titles/stream (xem ai.service.ts).
+// Matches the string values of GeminiProvider on the AI service side
+// (Python) — ai/src/core/gemini_provider.py — sent verbatim via the
+// `gemini_provider` field in the /ask, /ask/stream, /titles,
+// /titles/stream payloads (see ai.service.ts).
 export enum GeminiProvider {
-  // Xác thực bằng API key AI Studio — trừ tiền vào ví Prepay AI Studio.
+  // Authenticates with an AI Studio API key — billed against the AI
+  // Studio prepay wallet.
   AI_STUDIO = 'ai_studio',
-  // Xác thực bằng project GCP (ADC/service account) — trừ vào Cloud Credit
-  // (vd gói dùng thử $300).
+  // Authenticates with a GCP project (ADC/service account) — billed
+  // against Cloud Credit (e.g. a $300 trial).
   VERTEX_AI = 'vertex_ai',
 }

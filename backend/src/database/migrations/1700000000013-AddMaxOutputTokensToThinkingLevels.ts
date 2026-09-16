@@ -1,8 +1,9 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Thêm trần riêng cho CÂU TRẢ LỜI hiển thị (Gemini max_output_tokens) — tách
-// khỏi thinkingBudget (chỉ chặn phần "nghĩ" nội bộ). Cộng 2 cột này lại =
-// tổng token AI được phép tự sinh ra cho 1 lượt trả lời.
+// Adds a separate cap for the VISIBLE ANSWER (Gemini max_output_tokens) —
+// split from thinkingBudget (which only caps the internal "thinking"
+// part). These 2 columns added together = the total tokens the AI is
+// allowed to generate for one answer turn.
 export class AddMaxOutputTokensToThinkingLevels1700000000013
   implements MigrationInterface
 {

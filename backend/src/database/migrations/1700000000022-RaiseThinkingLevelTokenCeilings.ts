@@ -1,18 +1,20 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-// Nâng trần maxOutputTokens cho 3 mức seed sẵn (low/medium/high) — đã
-// benchmark thật trên traffic thật: thinking_budget=-1 (AUTOMATIC) có thể ăn
-// tới ~96% trần cũ chỉ cho phần suy nghĩ ẩn (vd ghi nhận
-// thinkingTokens=15728/16384 ở mức "Cao"), khiến câu trả lời hiển thị bị cắt
-// cụt giữa chừng (finish_reason=MAX_TOKENS, xem log AI service) — kể cả ở
-// mức "Thấp" khi câu hỏi truy hồi ra nhiều tài liệu (promptTokens lớn khiến
-// model suy nghĩ nhiều hơn, bất kể mức yêu cầu trả lời ngắn hay dài).
+// Raises the maxOutputTokens cap for the 3 seeded levels (low/medium/high)
+// — really benchmarked on real traffic: thinking_budget=-1 (AUTOMATIC) can
+// eat up to ~96% of the old cap on hidden thinking alone (e.g. observed
+// thinkingTokens=15728/16384 on the "High" level), truncating the visible
+// answer mid-way (finish_reason=MAX_TOKENS, see the AI service logs) —
+// even on "Low" when a question retrieves a lot of documents
+// (large promptTokens make the model think more, regardless of whether a
+// short or long answer was requested).
 //
-// Trước đây fix trực tiếp bằng SQL tay trên từng môi trường (không qua
-// migration) — DB tạo mới từ đầu (deploy môi trường mới) sẽ chỉ dừng ở giá
-// trị cũ của migration 019 nếu không có migration này. Điều kiện
-// "maxOutputTokens" < X đảm bảo không hạ giá trị nếu admin đã tự chỉnh tay
-// cao hơn con số mới, giữ đúng tinh thần migration 019.
+// Previously fixed by hand with direct SQL per environment (not through a
+// migration) — a freshly created DB (deploying a new environment) would be
+// stuck at migration 019's old value without this migration. The
+// "maxOutputTokens" < X condition ensures the value isn't lowered if the
+// admin already manually set it higher than the new number, preserving
+// migration 019's same spirit.
 export class RaiseThinkingLevelTokenCeilings1700000000022
   implements MigrationInterface
 {

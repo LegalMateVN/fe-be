@@ -62,8 +62,9 @@ export default function AdminLayout({
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useTranslation();
-  // Hộp thoại xác nhận trước khi đăng xuất — tránh bấm nhầm "Đăng xuất" ngay
-  // trong menu thả xuống (cạnh "Hồ sơ cá nhân") mà mất luôn phiên đang dùng.
+  // A confirmation dialog before logging out — avoids accidentally
+  // clicking "Log out" right in the dropdown menu (next to "Profile")
+  // and instantly losing the current session.
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   useEffect(() => {

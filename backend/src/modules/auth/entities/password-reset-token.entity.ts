@@ -21,8 +21,8 @@ export class PasswordResetToken {
   @JoinColumn({ name: 'userId' })
   user: User;
 
-  // SHA-256 hash của token — không lưu token gốc để tránh lộ token dùng được
-  // nếu dữ liệu bị rò rỉ.
+  // SHA-256 hash of the token — the original token is never stored, so a
+  // usable token can't leak if the data is breached.
   @Index({ unique: true })
   @Column()
   tokenHash: string;

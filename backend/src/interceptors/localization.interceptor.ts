@@ -22,10 +22,11 @@ function hasTranslatableMessage(
   );
 }
 
-// Đối xứng với AllExceptionsFilter ở nhánh lỗi: controller thường trả
-// ResponseData với `message` là 1 key i18n (vd HttpMessage.OK, hoặc key tự
-// đặt như 'user.changePasswordSuccess') — dịch sang đúng locale của request
-// ngay trước khi serialize response thành công.
+// The success-path counterpart to AllExceptionsFilter on the error path: a
+// controller normally returns a ResponseData whose `message` is an i18n
+// key (e.g. HttpMessage.OK, or a custom key like
+// 'user.changePasswordSuccess') — translated into the request's locale
+// right before the successful response is serialized.
 @Injectable()
 export class LocalizationInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {

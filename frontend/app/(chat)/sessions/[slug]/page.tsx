@@ -4,10 +4,11 @@ import { useParams } from "next/navigation";
 
 import ChatInterface from "@/components/chat-interface";
 
-// Route "/sessions/<slug>" = đang xem đúng session đó. slug (không phải id —
-// xem ChatSession.slug bên BE) lấy từ URL được truyền xuống ChatInterface để
-// nó tự resolve ra id thật rồi đồng bộ vào store (kể cả sau khi reload
-// trang) — xem effect đồng bộ URL <-> store trong chat-interface.tsx.
+// Route "/sessions/<slug>" = currently viewing that exact session. The
+// slug (not the id — see ChatSession.slug on the BE) taken from the URL
+// is passed down to ChatInterface for it to resolve into the real id and
+// sync it into the store (even after a page reload) — see the URL <->
+// store sync effect in chat-interface.tsx.
 export default function ChatSessionPage() {
   const params = useParams<{ slug: string }>();
 

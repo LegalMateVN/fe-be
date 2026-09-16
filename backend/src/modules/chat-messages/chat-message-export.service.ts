@@ -108,9 +108,40 @@ export class ChatMessageExportService {
       .replace(/[ \t]{2,}/g, ' ');
     const body = marked.parse(withoutCitationMarkers, { async: false });
 
+    // ĐÃ TEST THỰC TẾ với LibreOffice --headless: khi convert HTML sang DOCX,
+    // bảng LUÔN được render cứng ở đúng 20cm (11339 twips) trong bước
+    // "Writer/Web" nội bộ — HOÀN TOÀN không đổi theo CSS width/table-layout
+    // trên <table> (đã thử width:100%, width theo cm, table-layout:fixed —
+    // ra cùng 1 con số bất kể số cột/độ dài nội dung). Trang A4 DỌC mặc định
+    // chỉ có ~18cm phần in được (21cm - lề), nên bảng 20cm luôn tràn lề phải
+    // → vỡ layout y hệt ảnh báo lỗi, tràn cả khi tải về lẫn xem qua Google
+    // Docs Viewer (lỗi nằm sẵn trong DOCX sinh ra, không phải do trình xem).
+    // Điểm SỬA ĐƯỢC: `@page` CSS lại được LibreOffice tôn trọng cho khổ
+    // trang/lề thật của DOCX xuất ra (đã verify pgSz/pgMar khớp đúng CSS) —
+    // nên chuyển trang sang A4 NGANG (~28cm phần in) khi câu trả lời có bảng
+    // là cách chắc chắn nhất để bảng 20cm cố định đó luôn vừa trong lề, thay
+    // vì cố ép CSS lên <table> (không có tác dụng). Giữ nguyên dọc cho câu
+    // trả lời không có bảng để không đổi trải nghiệm đọc văn bản thường.
+    const hasTable = body.includes('<table');
+    const pageCss = hasTable
+      ? '@page { size: A4 landscape; margin: 1.5cm; }'
+      : '';
+    const style = `
+      ${pageCss}
+      table { border-collapse: collapse; }
+      th, td {
+        border: 1px solid #ccc;
+        padding: 4px 8px;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+        vertical-align: top;
+        text-align: left;
+      }
+    `;
+
     // charset khai rõ trong <head> — bắt buộc để LibreOffice giữ đúng dấu
     // tiếng Việt lúc convert, thiếu dòng này dễ ra chữ lỗi font/dấu.
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"></head><body>${body}</body></html>`;
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${style}</style></head><body>${body}</body></html>`;
   }
 
   // Tên session (do AI tự đặt/người dùng đổi) là mô tả có ý nghĩa nhất cho

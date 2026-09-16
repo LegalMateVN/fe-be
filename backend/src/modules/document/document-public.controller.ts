@@ -23,9 +23,14 @@ import { DocumentService } from './document.service';
 export class DocumentPublicController {
   constructor(private readonly documentService: DocumentService) {}
 
-  @Get(':id/raw-file')
+  // ':fileName' is never read — it only exists so the URL ends in the
+  // document's real extension for Google Docs Viewer's benefit (see
+  // DocumentService.getViewUrl). All security is still the token alone,
+  // verified against :id.
+  @Get(':id/raw-file/:fileName')
   async getRawFile(
     @Param('id', ParseIntPipe) id: number,
+    @Param('fileName') _fileName: string,
     @Query('token') token: string,
     @Res() res: Response,
   ): Promise<void> {

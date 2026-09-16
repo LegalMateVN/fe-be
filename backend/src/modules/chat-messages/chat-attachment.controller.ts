@@ -12,6 +12,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { memoryStorage } from 'multer';
+import { fixMulterFilenameEncoding } from 'src/common/multer-filename.util';
 import { CurrentUser } from 'src/decorators/current-user.decorator';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
@@ -55,6 +56,12 @@ export class ChatAttachmentController {
     // propagate up to AllExceptionsFilter (registered globally in
     // main.ts) instead — that filter sets the real HTTP status itself +
     // wraps it in the correct ResponseData.
+    // Multer/busboy mangles non-ASCII filenames (see
+    // fixMulterFilenameEncoding) — corrected in place before it reaches
+    // the service, which stores/returns it as the attachment's display
+    // name.
+    file.originalname = fixMulterFilenameEncoding(file.originalname);
+
     const data = await this.chatAttachmentService.uploadAttachment(
       user.id,
       file,

@@ -42,11 +42,21 @@ export class ChatMessageExportService {
   // as ChatAttachmentService/DocumentService's getViewUrl (the Google Docs
   // Viewer/a browser needs a URL reachable from the Internet, and
   // self-hosted MinIO has no public domain).
+  // 60 minutes (not 5) — same reasoning as DocumentController.getViewUrl:
+  // this URL gets wrapped by chat-interface.tsx's handleExportMessage
+  // through the Google Docs Viewer (docs.google.com/viewer?url=...), and
+  // it's Google's SERVER, not the user's browser, that actually fetches
+  // it — at some uncontrolled point after the token is signed (network
+  // delay, Google's crawl queue...). 5 minutes was short enough to expire
+  // before Google got around to fetching, making /raw-file return 403 and
+  // Google silently fall back to offering a raw download instead of
+  // displaying the preview — the exact intermittent "sometimes works,
+  // sometimes just downloads" symptom reported in practice.
   async getExportUrl(
     userId: number,
     sessionId: number,
     messageId: string,
-    expiresInSeconds = 60 * 5,
+    expiresInSeconds = 60 * 60,
   ): Promise<string> {
     const session = await this.chatSessionService.getSessionForUser(
       sessionId,
@@ -85,7 +95,13 @@ export class ChatMessageExportService {
     const backendPublicUrl =
       this.configService.getOrThrow<string>('BACKEND_PUBLIC_URL');
 
-    return `${backendPublicUrl}/chats/messages/export/raw-file?token=${token}`;
+    // The trailing /${fileName} segment is PURELY cosmetic — the token is
+    // still the only thing verified server-side (see
+    // ChatMessageExportPublicController.getRawFile) — but it gives the
+    // URL a real ".docx" extension, which Google Docs Viewer's format
+    // sniffing leans on more heavily than the Content-Type header alone;
+    // without it the URL was just ".../raw-file?token=...", extension-less.
+    return `${backendPublicUrl}/chats/messages/export/raw-file/${encodeURIComponent(fileName)}?token=${token}`;
   }
 
   // Used by ChatMessageExportPublicController.getRawFile — same reason as
@@ -111,21 +127,21 @@ export class ChatMessageExportService {
       .replace(/[ \t]{2,}/g, ' ');
     const body = marked.parse(withoutCitationMarkers, { async: false });
 
-// TESTED IN PRACTICE with LibreOffice --headless: when converting HTML to DOCX,
-// tables are ALWAYS hardcoded to render at exactly 20cm (11,339 twips) during the
-// internal "Writer/Web" step — completely ignoring any CSS width/table-layout set
-// on <table> (tested with width: 100%, explicit cm widths, table-layout: fixed —
-// all yield the exact same value regardless of column count or content length).
-// Since the default PORTRAIT A4 page only has ~18cm of printable width (21cm - margins),
-// a 20cm table consistently overflows the right margin → breaking the layout
-// exactly as reported in the issue screenshots, both upon direct download and in
-// Google Docs Viewer (the defect is baked into the generated DOCX itself, not caused by the viewer).
-// WHAT WORKS: LibreOffice does respect `@page` CSS rules for the actual page size
-// and margins of the exported DOCX (verified that pgSz/pgMar match the CSS accurately).
-// Therefore, switching the page orientation to LANDSCAPE A4 (~28cm printable width)
-// whenever an answer contains tables is the most reliable workaround to ensure the
-// fixed 20cm table fits neatly within the margins, rather than fighting futile <table>
-// CSS rules. Keep portrait orientation for text-only answers to preserve the standard reading experience.
+    // TESTED IN PRACTICE with LibreOffice --headless: when converting HTML to DOCX,
+    // tables are ALWAYS hardcoded to render at exactly 20cm (11,339 twips) during the
+    // internal "Writer/Web" step — completely ignoring any CSS width/table-layout set
+    // on <table> (tested with width: 100%, explicit cm widths, table-layout: fixed —
+    // all yield the exact same value regardless of column count or content length).
+    // Since the default PORTRAIT A4 page only has ~18cm of printable width (21cm - margins),
+    // a 20cm table consistently overflows the right margin → breaking the layout
+    // exactly as reported in the issue screenshots, both upon direct download and in
+    // Google Docs Viewer (the defect is baked into the generated DOCX itself, not caused by the viewer).
+    // WHAT WORKS: LibreOffice does respect `@page` CSS rules for the actual page size
+    // and margins of the exported DOCX (verified that pgSz/pgMar match the CSS accurately).
+    // Therefore, switching the page orientation to LANDSCAPE A4 (~28cm printable width)
+    // whenever an answer contains tables is the most reliable workaround to ensure the
+    // fixed 20cm table fits neatly within the margins, rather than fighting futile <table>
+    // CSS rules. Keep portrait orientation for text-only answers to preserve the standard reading experience.
     const hasTable = body.includes('<table');
     const pageCss = hasTable
       ? '@page { size: A4 landscape; margin: 1.5cm; }'
@@ -143,8 +159,8 @@ export class ChatMessageExportService {
       }
     `;
 
-// Explicitly declare the charset in <head> — required for LibreOffice to preserve
-// Vietnamese diacritics correctly during conversion; omitting this often leads to encoding or font-rendering issues.
+    // Explicitly declare the charset in <head> — required for LibreOffice to preserve
+    // Vietnamese diacritics correctly during conversion; omitting this often leads to encoding or font-rendering issues.
     return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${style}</style></head><body>${body}</body></html>`;
   }
 

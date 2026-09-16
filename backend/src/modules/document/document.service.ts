@@ -284,7 +284,15 @@ export class DocumentService {
     const backendPublicUrl =
       this.configService.getOrThrow<string>('BACKEND_PUBLIC_URL');
 
-    return `${backendPublicUrl}/documents/${id}/raw-file?token=${token}`;
+    // The trailing /${originalFileName} segment is PURELY cosmetic — the
+    // token is still the only thing verified server-side (see
+    // getDocumentForRawFileToken) — but it gives the URL a real file
+    // extension (.docx/.pdf/.txt), which Google Docs Viewer's format
+    // sniffing leans on more heavily than the Content-Type header alone
+    // (this route serves DOCX through Google Docs Viewer — see
+    // app/admin/documents/[id]/view/page.tsx — and PDF/TXT opened
+    // directly by the browser, unaffected by this cosmetic change).
+    return `${backendPublicUrl}/documents/${id}/raw-file/${encodeURIComponent(document.originalFileName)}?token=${token}`;
   }
 
   // Used by DocumentPublicController.getRawFile — verifies the token

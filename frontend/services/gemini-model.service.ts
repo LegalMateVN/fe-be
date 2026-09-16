@@ -8,6 +8,11 @@ export interface GeminiModel {
   id: number;
   name: string;
   sortOrder: number;
+  // false = soft-disabled (GeminiModelService.softDelete) — hidden from
+  // NEW selections but still returned here so the admin page can keep
+  // showing it if it's the model a GeminiProviderSetting is currently
+  // pointing at (see gemini-provider-setting.entity.ts's FK).
+  isActive: boolean;
 }
 
 export async function getGeminiModels(): Promise<GeminiModel[]> {

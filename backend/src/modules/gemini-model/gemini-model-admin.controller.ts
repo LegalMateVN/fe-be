@@ -69,11 +69,14 @@ export class GeminiModelAdminController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Remove a Gemini model from the selectable list' })
-  async remove(
+  @ApiOperation({
+    summary:
+      'Soft-disable a model (hidden from new selections, kept for any GeminiProviderSetting FK still pointing at it)',
+  })
+  async softDelete(
     @Param('id', ParseIntPipe) id: number,
-  ): Promise<ResponseData<null>> {
-    await this.geminiModelService.remove(id);
-    return new ResponseData<null>(null, HttpStatus.OK, HttpMessage.OK);
+  ): Promise<ResponseData<GeminiModel>> {
+    const model = await this.geminiModelService.softDelete(id);
+    return new ResponseData<GeminiModel>(model, HttpStatus.OK, HttpMessage.OK);
   }
 }

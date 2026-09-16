@@ -232,14 +232,19 @@ export default function AiManagementPage() {
   );
   const [isSavingProvider, setIsSavingProvider] = useState(false);
   const [providerSavedJustNow, setProviderSavedJustNow] = useState(false);
-  // The Gemini model used to answer, SEPARATE per provider — draft
-  // (currently being typed) and saved (already saved) are kept separate
-  // like the provider above, so "has unsaved changes" is detected
-  // correctly for both the model and the provider.
-  const [aiStudioModel, setAiStudioModel] = useState("");
-  const [vertexAiModel, setVertexAiModel] = useState("");
-  const [savedAiStudioModel, setSavedAiStudioModel] = useState("");
-  const [savedVertexAiModel, setSavedVertexAiModel] = useState("");
+  // The Gemini model used to answer, SEPARATE per provider — a GeminiModels
+  // row id (real FK, see gemini-provider-setting.entity.ts), not the name
+  // string directly. Draft (currently being picked) and saved (already
+  // saved) are kept separate like the provider above, so "has unsaved
+  // changes" is detected correctly for both the model and the provider.
+  const [aiStudioModelId, setAiStudioModelId] = useState<number | null>(null);
+  const [vertexAiModelId, setVertexAiModelId] = useState<number | null>(null);
+  const [savedAiStudioModelId, setSavedAiStudioModelId] = useState<
+    number | null
+  >(null);
+  const [savedVertexAiModelId, setSavedVertexAiModelId] = useState<
+    number | null
+  >(null);
 
   // Selectable models for the dropdown — backed by the GeminiModels table
   // (admin/gemini-models) instead of a hardcoded array, so devs can add/
@@ -268,10 +273,10 @@ export default function AiManagementPage() {
       const setting = await geminiProviderService.getGeminiProviderSetting();
       setCurrentProvider(setting.provider);
       setSelectedProvider(setting.provider);
-      setAiStudioModel(setting.aiStudioModel);
-      setSavedAiStudioModel(setting.aiStudioModel);
-      setVertexAiModel(setting.vertexAiModel);
-      setSavedVertexAiModel(setting.vertexAiModel);
+      setAiStudioModelId(setting.aiStudioModelId);
+      setSavedAiStudioModelId(setting.aiStudioModelId);
+      setVertexAiModelId(setting.vertexAiModelId);
+      setSavedVertexAiModelId(setting.vertexAiModelId);
     } catch (err: unknown) {
       setProviderFetchError(
         getApiErrorMessage(err) || t("adminGeminiProvider.fetchError"),
@@ -351,16 +356,24 @@ export default function AiManagementPage() {
   };
 
   const handleModelChange = (provider: GeminiProvider, value: string) => {
+    const modelId = Number(value);
     if (provider === "ai_studio") {
-      setAiStudioModel(value);
+      setAiStudioModelId(modelId);
     } else {
-      setVertexAiModel(value);
+      setVertexAiModelId(modelId);
     }
     setProviderSavedJustNow(false);
   };
 
   const handleSaveProvider = async () => {
-    if (!selectedProvider || !hasUnsavedProviderChange) return;
+    if (
+      !selectedProvider ||
+      !hasUnsavedProviderChange ||
+      aiStudioModelId === null ||
+      vertexAiModelId === null
+    ) {
+      return;
+    }
 
     setProviderSaveError(null);
     setProviderSavedJustNow(false);
@@ -368,15 +381,15 @@ export default function AiManagementPage() {
     try {
       const setting = await geminiProviderService.updateGeminiProviderSetting({
         provider: selectedProvider,
-        aiStudioModel,
-        vertexAiModel,
+        aiStudioModelId,
+        vertexAiModelId,
       });
       setCurrentProvider(setting.provider);
       setSelectedProvider(setting.provider);
-      setAiStudioModel(setting.aiStudioModel);
-      setSavedAiStudioModel(setting.aiStudioModel);
-      setVertexAiModel(setting.vertexAiModel);
-      setSavedVertexAiModel(setting.vertexAiModel);
+      setAiStudioModelId(setting.aiStudioModelId);
+      setSavedAiStudioModelId(setting.aiStudioModelId);
+      setVertexAiModelId(setting.vertexAiModelId);
+      setSavedVertexAiModelId(setting.vertexAiModelId);
       setProviderSavedJustNow(true);
     } catch (err: unknown) {
       setProviderSaveError(
@@ -390,8 +403,8 @@ export default function AiManagementPage() {
   const hasUnsavedProviderChange =
     selectedProvider !== null &&
     (selectedProvider !== currentProvider ||
-      aiStudioModel !== savedAiStudioModel ||
-      vertexAiModel !== savedVertexAiModel);
+      aiStudioModelId !== savedAiStudioModelId ||
+      vertexAiModelId !== savedVertexAiModelId);
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -555,8 +568,13 @@ export default function AiManagementPage() {
                 {PROVIDER_OPTIONS.map((option) => {
                   const Icon = option.icon;
                   const isSelected = selectedProvider === option.value;
-                  const modelValue =
-                    option.value === "ai_studio" ? aiStudioModel : vertexAiModel;
+                  const modelIdValue =
+                    option.value === "ai_studio"
+                      ? aiStudioModelId
+                      : vertexAiModelId;
+                  const currentModel = geminiModels.find(
+                    (m) => m.id === modelIdValue,
+                  );
                   return (
                     <div
                       key={option.value}
@@ -612,7 +630,7 @@ export default function AiManagementPage() {
                           {t("adminGeminiProvider.modelLabel")}
                         </Label>
                         <Select
-                          value={modelValue}
+                          value={modelIdValue !== null ? String(modelIdValue) : ""}
                           onValueChange={(value) =>
                             value && handleModelChange(option.value, value)
                           }
@@ -622,16 +640,30 @@ export default function AiManagementPage() {
                             id={`model-${option.value}`}
                             className="w-full font-mono text-sm"
                           >
-                            <SelectValue>{modelValue}</SelectValue>
+                            <SelectValue>{currentModel?.name}</SelectValue>
                           </SelectTrigger>
                           <SelectContent>
                             {geminiModels.map((model) => (
                               <SelectItem
                                 key={model.id}
-                                value={model.name}
-                                className="font-mono"
+                                value={String(model.id)}
+                                // The currently assigned model stays
+                                // pickable even when soft-disabled (it's
+                                // already the active value, re-selecting
+                                // it is a no-op) — only OTHER disabled
+                                // models are blocked from being picked as
+                                // a NEW choice.
+                                disabled={
+                                  !model.isActive && model.id !== modelIdValue
+                                }
+                                className={cn(
+                                  "font-mono",
+                                  !model.isActive && "text-muted-foreground",
+                                )}
                               >
                                 {model.name}
+                                {!model.isActive &&
+                                  ` (${t("adminGeminiProvider.modelDisabledSuffix")})`}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -639,6 +671,11 @@ export default function AiManagementPage() {
                         {modelsFetchError && (
                           <p className="text-xs text-destructive">
                             {modelsFetchError}
+                          </p>
+                        )}
+                        {currentModel && !currentModel.isActive && (
+                          <p className="text-xs text-amber-600 dark:text-amber-400">
+                            {t("adminGeminiProvider.modelDisabledWarning")}
                           </p>
                         )}
                       </div>

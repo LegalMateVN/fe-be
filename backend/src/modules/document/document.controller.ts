@@ -19,6 +19,7 @@ import type { Response } from 'express';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiExtraModels, ApiTags } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
+import { fixMulterFilenameEncoding } from 'src/common/multer-filename.util';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage, Role } from 'src/global/globalEnum';
 import { Roles } from 'src/decorators/roles.decorator';
@@ -70,6 +71,11 @@ export class DocumentController {
     @Body() createDocumentDto: CreateDocumentDto,
     @UploadedFile() file: Express.Multer.File,
   ): Promise<ResponseData<Document>> {
+    // Multer/busboy mangles non-ASCII filenames (see
+    // fixMulterFilenameEncoding) — corrected in place before it reaches
+    // the service, which stores it as Document.originalFileName.
+    file.originalname = fixMulterFilenameEncoding(file.originalname);
+
     const document = await this.documentService.uploadDocument(
       createDocumentDto,
       file,

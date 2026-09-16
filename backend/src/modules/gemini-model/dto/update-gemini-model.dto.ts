@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsInt,
   IsOptional,
   IsString,
@@ -30,4 +31,13 @@ export class UpdateGeminiModelDto {
   @IsOptional()
   @IsInt()
   sortOrder?: number;
+
+  @ApiProperty({
+    description:
+      'Ẩn/hiện khỏi các lựa chọn MỚI trong dropdown — dùng để bật lại 1 model đã tạm ngưng',
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
 }

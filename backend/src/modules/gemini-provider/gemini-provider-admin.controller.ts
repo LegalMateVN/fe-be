@@ -13,13 +13,31 @@ import { HttpMessage, Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { UpdateGeminiProviderSettingDto } from './dto/update-gemini-provider-setting.dto';
+import { GeminiProviderSetting } from './entities/gemini-provider-setting.entity';
 import { GeminiProvider } from './enums/gemini-provider.enum';
 import { GeminiProviderService } from './gemini-provider.service';
 
 export interface GeminiProviderSettingResponse {
   provider: GeminiProvider;
+  aiStudioModelId: number;
+  // Resolved model NAME (not just the id) so the FE can display it
+  // without a second lookup — see GeminiProviderSetting.aiStudioModel
+  // (the loaded relation), populated by GeminiProviderService.getSetting().
   aiStudioModel: string;
+  vertexAiModelId: number;
   vertexAiModel: string;
+}
+
+function toResponse(
+  setting: GeminiProviderSetting,
+): GeminiProviderSettingResponse {
+  return {
+    provider: setting.provider,
+    aiStudioModelId: setting.aiStudioModelId,
+    aiStudioModel: setting.aiStudioModel.name,
+    vertexAiModelId: setting.vertexAiModelId,
+    vertexAiModel: setting.vertexAiModel.name,
+  };
 }
 
 // Configures the Gemini calling channel (AI Studio API key vs Vertex
@@ -41,11 +59,7 @@ export class GeminiProviderAdminController {
   async getCurrent(): Promise<ResponseData<GeminiProviderSettingResponse>> {
     const setting = await this.geminiProviderService.getSetting();
     return new ResponseData<GeminiProviderSettingResponse>(
-      {
-        provider: setting.provider,
-        aiStudioModel: setting.aiStudioModel,
-        vertexAiModel: setting.vertexAiModel,
-      },
+      toResponse(setting),
       HttpStatus.OK,
       HttpMessage.OK,
     );
@@ -58,11 +72,7 @@ export class GeminiProviderAdminController {
   ): Promise<ResponseData<GeminiProviderSettingResponse>> {
     const setting = await this.geminiProviderService.update(dto);
     return new ResponseData<GeminiProviderSettingResponse>(
-      {
-        provider: setting.provider,
-        aiStudioModel: setting.aiStudioModel,
-        vertexAiModel: setting.vertexAiModel,
-      },
+      toResponse(setting),
       HttpStatus.OK,
       HttpMessage.OK,
     );

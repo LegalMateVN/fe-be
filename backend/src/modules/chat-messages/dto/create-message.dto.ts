@@ -7,9 +7,20 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  MaxLength,
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
+import { t } from 'src/i18n/messages';
+
+// A coarse character-based ceiling backing the FE's precise 2000-word
+// composer cap (see MAX_INPUT_WORDS in chat-interface.tsx) — this is just
+// a boundary safety net against calling the API directly and bypassing
+// the FE limit, not meant to be an exact word-count check itself (that
+// would need real tokenization on the BE for no real benefit). ~10 chars/
+// word average (Vietnamese diacritics + spacing) gives generous headroom
+// above 2000 words without rejecting anything the FE would have allowed.
+const MAX_CONTENT_LENGTH = 20000;
 
 export enum MessageRole {
   USER = 'user',
@@ -70,6 +81,9 @@ export class CreateMessageDto {
   @ApiProperty({ description: 'Message content' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(MAX_CONTENT_LENGTH, {
+    message: () => t('chat.contentTooLong'),
+  })
   content: string;
 
   // An id in the ThinkingLevels table (admin CRUD-able — no longer a

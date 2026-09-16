@@ -86,6 +86,8 @@ const vi = {
   'chat.aiUnavailable': 'Hệ thống AI đang gặp sự cố, vui lòng thử lại sau.',
   'chat.attachmentExpired':
     'File "{fileName}" đã hết hạn (đính kèm quá lâu mà chưa gửi), vui lòng xoá và đính kèm lại file này.',
+  'chat.contentTooLong':
+    'Nội dung tin nhắn quá dài, vui lòng rút gọn hoặc gửi dưới dạng file đính kèm.',
 
   // password reset email
   'mail.resetPasswordSubject': 'Đặt lại mật khẩu - Legal AI',
@@ -182,6 +184,8 @@ const en: Record<keyof typeof vi, string> = {
   'chat.aiUnavailable': 'The AI system is currently experiencing issues, please try again later.',
   'chat.attachmentExpired':
     'File "{fileName}" has expired (it was attached too long before sending) — please remove it and attach the file again.',
+  'chat.contentTooLong':
+    'The message content is too long — please shorten it or send it as an attachment instead.',
 
   'mail.resetPasswordSubject': 'Reset your password - Legal AI',
   'mail.resetPasswordGreeting': 'Hello,',

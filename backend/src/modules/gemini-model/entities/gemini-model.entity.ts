@@ -28,6 +28,15 @@ export class GeminiModel {
   @Column({ type: 'int', default: 0 })
   sortOrder: number;
 
+  // Soft-disable: hidden from new selections in the dropdown, but the row
+  // is KEPT — GeminiProviderSetting.aiStudioModel/vertexAiModel now hold a
+  // real FK to this table (see AddModelForeignKeysToGeminiProviderSettings
+  // migration), so a model currently in use must never actually be
+  // deleted out from under that reference. GeminiModelService.softDelete
+  // just flips this flag instead of removing the row.
+  @Column({ default: true })
+  isActive: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 

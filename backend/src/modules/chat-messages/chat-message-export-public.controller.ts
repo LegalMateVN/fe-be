@@ -1,4 +1,4 @@
-import { Controller, Get, Query, Res } from '@nestjs/common';
+import { Controller, Get, Param, Query, Res } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { MinioService } from '../minio/minio.service';
@@ -24,8 +24,13 @@ export class ChatMessageExportPublicController {
     private readonly minioService: MinioService,
   ) {}
 
-  @Get('raw-file')
+  // ':fileName' is never read — it only exists so the URL ends in a real
+  // ".docx" extension for Google Docs Viewer's benefit (see
+  // ChatMessageExportService.getExportUrl). All security is still the
+  // token alone.
+  @Get('raw-file/:fileName')
   async getRawFile(
+    @Param('fileName') _fileName: string,
     @Query('token') token: string,
     @Res() res: Response,
   ): Promise<void> {

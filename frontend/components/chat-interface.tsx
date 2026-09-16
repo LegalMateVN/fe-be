@@ -133,7 +133,7 @@ const MAX_INPUT_WORDS = 2000;
 // contract pasted in by mistake, not something meant to be typed inline —
 // converted into a .txt attachment instead of dumped into the textarea,
 // see handleComposerPaste.
-const PASTE_TO_ATTACHMENT_WORD_THRESHOLD = 1000;
+const PASTE_TO_ATTACHMENT_WORD_THRESHOLD = 500;
 
 // Word count = whitespace-separated tokens, not true Vietnamese syllable
 // segmentation — good enough to match a user's rough sense of "how many

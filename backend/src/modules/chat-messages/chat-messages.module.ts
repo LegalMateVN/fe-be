@@ -7,6 +7,7 @@ import { DocumentModule } from '../document/document.module';
 import { GeminiProviderModule } from '../gemini-provider/gemini-provider.module';
 import { MinioModule } from '../minio/minio.module';
 import { ThinkingLevelModule } from '../thinking-level/thinking-level.module';
+import { UserModule } from '../user/user.module';
 import { ChatAttachmentController } from './chat-attachment.controller';
 import { ChatAttachmentPublicController } from './chat-attachment-public.controller';
 import { ChatAttachmentService } from './chat-attachment.service';
@@ -23,6 +24,9 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
     ThinkingLevelModule,
     GeminiProviderModule,
     MinioModule,
+    // Only for UserService.ensureWithinTokenQuota/recordTokenUsage (see
+    // ChatMessagesService) — the per-user anti-abuse token quota check.
+    UserModule,
     // Only to get DocumentConversionService (LibreOffice) — see
     // ChatAttachmentService.getDisplayContent/ChatMessageExportService.
     DocumentModule,

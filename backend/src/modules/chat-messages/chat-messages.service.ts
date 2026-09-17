@@ -14,6 +14,7 @@ import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
 import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity';
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
+import { UserService } from '../user/user.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
 import { t } from '../../i18n/messages';
 import { ChatAttachmentService } from './chat-attachment.service';
@@ -32,7 +33,45 @@ const toMongoTokenUsage = (usage: AiTokenUsage): TokenUsage => ({
 });
 
 const HISTORY_LIMIT = 10;
+// Used instead of HISTORY_LIMIT when the question looks like a request to
+// summarize the WHOLE conversation (see looksLikeFullConversationSummaryRequest)
+// — the AI service's reformat node needs to actually see the whole thing
+// in that case, not just the last few turns. Matches
+// settings.full_history_summary_max_turns on the ai repo side (that's the
+// AI service's own hard ceiling — kept in sync so this fetch isn't bigger
+// than what the AI service will actually use).
+const FULL_HISTORY_SUMMARY_LIMIT = 40;
 const MESSAGES_PAGE_SIZE = 30;
+
+// A heuristic, NOT the authoritative decision (the AI service's own intent
+// guard — see ai/src/prompts/intent_guard/guard.md — decides that for
+// real). Its only job is deciding how much history to FETCH before
+// calling the AI service, since that decision has to happen before the
+// guard classifies the question. Safe when wrong either way: a false
+// positive just fetches more messages than needed (harmless, the guard
+// still won't treat it as a full-conversation summary if it isn't one); a
+// false negative just means the AI service falls back to summarizing
+// whatever smaller window it already got, instead of the whole session.
+// Matched against a DIACRITIC-STRIPPED lowercase copy of the content
+// (see stripDiacritics) — Vietnamese users very often type without tone
+// marks ("tom tat" instead of "tóm tắt"), and matching only the accented
+// form would silently miss most real typing of this request.
+const SUMMARY_VERB_RE = /tom tat|recap|summar(y|ize)/;
+const CONVERSATION_NOUN_RE =
+  /cuoc (tro chuyen|hoi thoai)|doan (chat|hoi thoai)|phien (chat|tro chuyen|lam viec)|conversation|\bchat\b|\bsession\b/;
+
+function stripDiacritics(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/gi, 'd')
+    .toLowerCase();
+}
+
+function looksLikeFullConversationSummaryRequest(content: string): boolean {
+  const normalized = stripDiacritics(content);
+  return SUMMARY_VERB_RE.test(normalized) && CONVERSATION_NOUN_RE.test(normalized);
+}
 
 export interface GetSessionMessagesResult {
   messages: ChatMessage[];
@@ -58,6 +97,7 @@ export class ChatMessagesService {
     private readonly thinkingLevelService: ThinkingLevelService,
     private readonly geminiProviderService: GeminiProviderService,
     private readonly chatAttachmentService: ChatAttachmentService,
+    private readonly userService: UserService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
@@ -104,8 +144,16 @@ export class ChatMessagesService {
     createMessageDto: CreateMessageDto,
   ) {
     await this.chatSessionService.getSessionForUser(sessionId, userId);
+    if (createMessageDto.role === MessageRole.USER) {
+      await this.userService.ensureWithinTokenQuota(userId);
+    }
 
-    const history = await this.getRecentHistory(sessionId);
+    const historyLimit = looksLikeFullConversationSummaryRequest(
+      createMessageDto.content,
+    )
+      ? FULL_HISTORY_SUMMARY_LIMIT
+      : HISTORY_LIMIT;
+    const history = await this.getRecentHistory(sessionId, historyLimit);
 
     // MUST commit (move out of staging) BEFORE saving the message/calling
     // the AI service — see the full explanation in
@@ -173,8 +221,16 @@ export class ChatMessagesService {
     res: Response,
   ): Promise<void> {
     await this.chatSessionService.getSessionForUser(sessionId, userId);
+    if (createMessageDto.role === MessageRole.USER) {
+      await this.userService.ensureWithinTokenQuota(userId);
+    }
 
-    const history = await this.getRecentHistory(sessionId);
+    const historyLimit = looksLikeFullConversationSummaryRequest(
+      createMessageDto.content,
+    )
+      ? FULL_HISTORY_SUMMARY_LIMIT
+      : HISTORY_LIMIT;
+    const history = await this.getRecentHistory(sessionId, historyLimit);
 
     // See the matching comment in addMessage() — same reason, same
     // handling. An error here propagates OUTSIDE this function (caught by
@@ -354,6 +410,7 @@ export class ChatMessagesService {
       });
       const savedMessage = await assistantMessage.save();
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
+      await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
 
       res.write(
         formatSseEvent({
@@ -485,6 +542,7 @@ export class ChatMessagesService {
       }
 
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
+      await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
     } catch (error) {
       this.logger.error(
         `Session title stream failed for session ${sessionId}: ${error}`,
@@ -492,11 +550,14 @@ export class ChatMessagesService {
     }
   }
 
-  private async getRecentHistory(sessionId: number): Promise<AskChatTurn[]> {
+  private async getRecentHistory(
+    sessionId: number,
+    limit: number = HISTORY_LIMIT,
+  ): Promise<AskChatTurn[]> {
     const messages = await this.chatMessageModel
       .find({ sessionId })
       .sort({ createdAt: -1 })
-      .limit(HISTORY_LIMIT)
+      .limit(limit)
       .exec();
 
     return messages
@@ -504,6 +565,24 @@ export class ChatMessagesService {
       .map((message) => ({
         role: message.role as 'user' | 'assistant',
         content: message.content,
+        // Resend this past turn's attachments (if any) — see the
+        // AskChatTurn.attachments comment for why: without this, a
+        // follow-up question in the same session that doesn't re-attach
+        // the file has no way to see it again.
+        attachments: message.attachments?.length
+          ? message.attachments.map((attachment) => ({
+              objectKey: attachment.objectKey,
+              fileName: attachment.fileName,
+              mimeType: attachment.mimeType,
+              extractedText: attachment.extractedText ?? undefined,
+            }))
+          : undefined,
+        // Resend this past turn's citations (if any) — see the
+        // AskChatTurn.citations comment: a later reformat-only turn needs
+        // these to re-attach sources to the markers it copies forward.
+        citations: message.citations?.length
+          ? message.citations
+          : undefined,
       }));
   }
 
@@ -547,6 +626,7 @@ export class ChatMessagesService {
 
       const savedMessage = await assistantMessage.save();
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
+      await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
 
       if (isFirstMessage) {
         await this.renameSessionFromFirstExchange(
@@ -605,10 +685,9 @@ export class ChatMessagesService {
         });
       }
 
-      await this.chatSessionService.addTokenUsage(
-        sessionId,
-        toMongoTokenUsage(result.token_usage),
-      );
+      const tokenUsage = toMongoTokenUsage(result.token_usage);
+      await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
+      await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
     } catch (error) {
       this.logger.error(
         `Session title generation failed for session ${sessionId}: ${error}`,

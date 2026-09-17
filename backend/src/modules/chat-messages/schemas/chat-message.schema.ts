@@ -22,14 +22,21 @@ export class TokenUsage {
 }
 
 // A snapshot of an attachment's metadata — objectKey points to Minio (a
-// shared bucket), the file content is NOT stored in Mongo. Only present
-// on role="user" messages (see
+// shared bucket). Only present on role="user" messages (see
 // ChatMessagesService.addMessage/addMessageStream).
 export class ChatAttachment {
   objectKey: string;
   fileName: string;
   mimeType: string;
   size: number;
+  // Text resolved at attach time (see ChatAttachmentService.uploadAttachment)
+  // — persisted here (the `attachments` @Prop below is [Object]/Mixed, so
+  // this was already being stored, just not declared) and resent as
+  // history on later turns (see ChatMessagesService.getRecentHistory) so a
+  // follow-up question that doesn't re-attach the file still has access to
+  // it — the AI service keeps no memory of its own across requests. null
+  // for images (no text extraction) or when resolving failed.
+  extractedText: string | null;
 }
 
 @Schema({ timestamps: true })

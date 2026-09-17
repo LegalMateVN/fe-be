@@ -11,6 +11,7 @@ import {
   RotateCcw,
   ScrollText,
   Search,
+  ShieldAlert,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -220,13 +221,13 @@ function DocumentFileDropzone({
         <>
           <div
             className={cn(
-              "flex max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium",
+              "flex w-full min-w-0 max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium",
               FILE_TYPE_CLASS[getFileTypeFromName(file.name)] ??
                 "border-border bg-muted text-muted-foreground",
             )}
           >
             <FileText className="size-4 shrink-0" />
-            <span className="truncate">{file.name}</span>
+            <span className="min-w-0 flex-1 truncate">{file.name}</span>
           </div>
           <p className="text-xs text-muted-foreground">
             {formatSize(file.size)}
@@ -238,7 +239,7 @@ function DocumentFileDropzone({
               onFileChange(null);
               if (inputRef.current) inputRef.current.value = "";
             }}
-            className="text-xs font-medium text-primary hover:underline"
+            className="text-xs font-medium text-foreground underline underline-offset-2 hover:opacity-80"
           >
             {t("adminDocuments.dropzoneChangeFile")}
           </button>
@@ -577,8 +578,39 @@ export default function DocumentsManagementPage() {
             <form
               id="document-form"
               onSubmit={handleSubmitForm}
-              className="space-y-4"
+              // min-w-0 is required here specifically because DialogContent
+              // (components/ui/dialog.tsx) is a CSS grid container — grid
+              // items default to min-width: auto, meaning this <form> (a
+              // direct grid child) would refuse to shrink below the
+              // intrinsic width of its content. A long, non-wrapping
+              // filename deep inside DocumentFileDropzone's truncate span
+              // was that content, so the whole form (and the filename with
+              // it) visually overflowed the dialog's bounds no matter how
+              // much min-w-0/flex-1 was added further down — this is the
+              // actual boundary that needed to allow shrinking.
+              className="min-w-0 space-y-4"
             >
+              {!editingDocument && (
+                // Only on the upload path (not the rename-only edit path,
+                // which never touches content/ingestion) — content is
+                // ingested with NO automated moderation, so retrieval will
+                // surface and the AI will confidently answer from whatever
+                // is in this file, right or wrong. The only safeguard is
+                // the admin verifying the source before upload, so this
+                // has to be seen every time, not just once/dismissible.
+                <div className="flex gap-2 p-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300 text-sm">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-medium">
+                      {t("adminDocuments.sourceWarningTitle")}
+                    </p>
+                    <p className="mt-0.5">
+                      {t("adminDocuments.sourceWarningBody")}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {formError && (
                 <div className="p-3 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />

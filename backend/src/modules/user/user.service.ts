@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   Logger,
   UnauthorizedException,
@@ -29,6 +31,18 @@ export type ChangePasswordResult =
 
 const AVATAR_ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_AVATAR_FILE_SIZE = 3 * 1024 * 1024;
+
+// Anti-abuse defaults for the token quota (see ensureWithinTokenQuota) —
+// used when TOKEN_QUOTA_MAX_TOKENS/TOKEN_QUOTA_WINDOW_HOURS aren't set in
+// env, so a missing/forgotten env var doesn't take the chat feature down.
+// Deliberately generous (not a tight production number yet — see the
+// analysis that led to picking this default): real measured usage on this
+// app's own dev traffic hit ~150k tokens/user in a single 5-hour window,
+// so a much tighter default would risk blocking legitimate heavy use.
+// Tune via env once real production traffic is observed through
+// DashboardService's token stats.
+const DEFAULT_TOKEN_QUOTA_MAX_TOKENS = 2_000_000;
+const DEFAULT_TOKEN_QUOTA_WINDOW_HOURS = 5;
 
 @Injectable()
 export class UserService {
@@ -318,6 +332,72 @@ export class UserService {
   async setPassword(userId: number, newPassword: string): Promise<void> {
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     await this.userRepository.update(userId, { password: hashedPassword });
+  }
+
+  // Anti-abuse: checked BEFORE calling the AI service for a new chat turn
+  // (see ChatMessagesService.addMessage/addMessageStream) — a fixed
+  // TOKEN_QUOTA_WINDOW_HOURS-long window per user, reset the moment it's
+  // found expired. Throws 429 (same shape as AppThrottlerGuard) when the
+  // CURRENT window is already at/over TOKEN_QUOTA_MAX_TOKENS, so the AI
+  // call (the expensive part) never happens. Does NOT itself add usage —
+  // see recordTokenUsage(), called separately once the real token cost of
+  // the turn is known.
+  async ensureWithinTokenQuota(userId: number): Promise<void> {
+    const maxTokens =
+      Number(this.configService.get<string>('TOKEN_QUOTA_MAX_TOKENS')) ||
+      DEFAULT_TOKEN_QUOTA_MAX_TOKENS;
+    const windowHours =
+      Number(this.configService.get<string>('TOKEN_QUOTA_WINDOW_HOURS')) ||
+      DEFAULT_TOKEN_QUOTA_WINDOW_HOURS;
+    const windowMs = windowHours * 60 * 60 * 1000;
+
+    const user = await this.userRepository.findOneByOrFail({ id: userId });
+    const now = new Date();
+    const tokenWindowStart = user.tokenWindowStart;
+    const windowExpired =
+      !tokenWindowStart ||
+      now.getTime() - tokenWindowStart.getTime() >= windowMs;
+
+    if (windowExpired) {
+      await this.userRepository.update(userId, {
+        tokenWindowStart: now,
+        tokensUsedInWindow: 0,
+      });
+      return;
+    }
+
+    if (user.tokensUsedInWindow >= maxTokens) {
+      const resetAt = tokenWindowStart.getTime() + windowMs;
+      const minutesLeft = Math.max(
+        1,
+        Math.ceil((resetAt - now.getTime()) / 60_000),
+      );
+      throw new HttpException(
+        t('chat.tokenQuotaExceeded', { minutes: minutesLeft }),
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  // Adds this turn's real token cost to the user's current window — called
+  // AFTER a successful AI call (ask/askStream/generateTitle/
+  // generateTitleStream, see ChatMessagesService), alongside
+  // ChatSessionService.addTokenUsage (that one tracks per-session totals
+  // for the dashboard, this one tracks per-user usage for the quota).
+  // Atomic increment (not read-then-write) so concurrent requests from the
+  // same user don't lose an update racing each other.
+  async recordTokenUsage(userId: number, totalTokens: number): Promise<void> {
+    if (!totalTokens) return;
+
+    await this.userRepository
+      .createQueryBuilder()
+      .update(User)
+      .set({
+        tokensUsedInWindow: () => `"tokensUsedInWindow" + :totalTokens`,
+      })
+      .where('id = :userId', { userId })
+      .setParameters({ totalTokens })
+      .execute();
   }
 
   private withoutPassword(user: User): User {

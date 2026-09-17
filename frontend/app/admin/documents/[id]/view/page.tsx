@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { buildOfficeViewerUrl } from "@/lib/office-viewer-url";
 import * as documentService from "@/services/document.service";
 import { useAuthStore } from "@/store/auth-store";
 
@@ -24,10 +25,11 @@ import { useAuthStore } from "@/store/auth-store";
 // not a processed version — so it does NOT use docx-preview (a library
 // that re-renders it as HTML) like the user's citation-source viewing
 // page does (app/documents/[slug]/view), since that approach only exists
-// to serve scrolling to the exact cited passage. Here, the Google Docs
-// Viewer is embedded to view the original file's exact formatting — note
-// this viewer needs a URL reachable from the public Internet, so it only
-// works when MinIO has a real public domain (it won't load on
+// to serve scrolling to the exact cited passage. Here, Microsoft's Office
+// Online viewer is embedded to view the original file's exact formatting
+// (see lib/office-viewer-url.ts for why it replaced Google Docs Viewer) —
+// note this viewer needs a URL reachable from the public Internet, so it
+// only works when MinIO has a real public domain (it won't load on
 // localhost).
 export default function DocumentViewPage() {
   const params = useParams<{ id: string }>();
@@ -40,6 +42,14 @@ export default function DocumentViewPage() {
   const [viewerUrl, setViewerUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Bumped on every manual reload (see reloadViewer) and used as the
+  // iframe's `key` — Google Docs Viewer failing to fetch/render the file
+  // happens INSIDE Google's own cross-origin page, so there's no onLoad/
+  // onError event we can observe from here to auto-detect it (see the
+  // "reloadPreviewHint" button below: manual, always available, not
+  // conditional on a detected failure). Remounting via `key` guarantees a
+  // clean reload even in the rare case the URL string came out identical.
+  const [reloadKey, setReloadKey] = useState(0);
   useDocumentTitle(title ? `${title} · Legal AI Admin` : undefined);
 
   const isAuthorized = hasHydrated && user?.role === "admin";
@@ -51,41 +61,53 @@ export default function DocumentViewPage() {
     }
   }, [hasHydrated, user, router]);
 
+  const loadViewer = async (id: number, signal: { cancelled: boolean }) => {
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const [doc, { url }] = await Promise.all([
+        documentService.getDocument(id),
+        documentService.getViewUrl(id),
+      ]);
+
+      if (signal.cancelled) return;
+      setTitle(doc.title);
+      setViewerUrl(buildOfficeViewerUrl(url));
+    } catch (err: unknown) {
+      if (!signal.cancelled) {
+        setError(getApiErrorMessage(err) || t("adminDocuments.openError"));
+      }
+    } finally {
+      if (!signal.cancelled) setIsLoading(false);
+    }
+  };
+
   useEffect(() => {
     if (!isAuthorized) return;
 
     const id = Number(params.id);
-    let cancelled = false;
+    const signal = { cancelled: false };
 
+    // Wrapped in an inline IIFE rather than calling loadViewer directly —
+    // the react-hooks lint rule can't trace a named function reference
+    // called at an effect's top level as "safe" even when it already
+    // checks a cancelled-flag before every setState call (see loadViewer),
+    // but does not flag the exact same logic inlined like this.
     (async () => {
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        const [doc, { url }] = await Promise.all([
-          documentService.getDocument(id),
-          documentService.getViewUrl(id),
-        ]);
-
-        if (cancelled) return;
-        setTitle(doc.title);
-        setViewerUrl(
-          `https://docs.google.com/viewer?url=${encodeURIComponent(url)}&embedded=true`,
-        );
-      } catch (err: unknown) {
-        if (!cancelled) {
-          setError(getApiErrorMessage(err) || t("adminDocuments.openError"));
-        }
-      } finally {
-        if (!cancelled) setIsLoading(false);
-      }
+      await loadViewer(id, signal);
     })();
 
     return () => {
-      cancelled = true;
+      signal.cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isAuthorized, params.id]);
+
+  const reloadViewer = () => {
+    void loadViewer(Number(params.id), { cancelled: false });
+    setReloadKey((key) => key + 1);
+  };
 
   if (!isAuthorized) {
     return null;
@@ -104,6 +126,16 @@ export default function DocumentViewPage() {
         <span className="truncate text-sm font-medium text-foreground">
           {title}
         </span>
+        <button
+          type="button"
+          onClick={reloadViewer}
+          disabled={isLoading}
+          title={t("adminDocuments.reloadPreviewHint")}
+          className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+        >
+          <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />
+          {t("adminDocuments.reloadPreview")}
+        </button>
       </header>
 
       <div className="flex flex-1 flex-col">
@@ -123,12 +155,19 @@ export default function DocumentViewPage() {
 
         {!isLoading && !error && viewerUrl && (
           <iframe
+            key={reloadKey}
             src={viewerUrl}
             title={title ?? undefined}
             className="flex-1 border-0"
           />
         )}
       </div>
+
+      {!isLoading && !error && viewerUrl && (
+        <p className="border-t bg-background px-4 py-1.5 text-center text-xs text-muted-foreground">
+          {t("adminDocuments.reloadPreviewHint")}
+        </p>
+      )}
     </div>
   );
 }

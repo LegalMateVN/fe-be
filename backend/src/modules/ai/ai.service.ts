@@ -38,6 +38,14 @@ export interface UpdateDocumentMetadataResult {
 export interface AskChatTurn {
   role: 'user' | 'assistant';
   content: string;
+  // Attachments the user sent WITH THIS past turn (see
+  // ChatMessage.attachments) — resent alongside history so a later
+  // follow-up question that doesn't re-attach the file still has access to
+  // it. The AI service builds a fresh, stateless graph per request (no
+  // checkpointer), so this is its only way to "remember" a file beyond the
+  // turn it was attached to. Undefined for assistant turns and user turns
+  // with no attachment.
+  attachments?: AskAttachment[];
 }
 
 // A reference to a file already uploaded to Minio (not bytes) — the AI

@@ -504,6 +504,18 @@ export class ChatMessagesService {
       .map((message) => ({
         role: message.role as 'user' | 'assistant',
         content: message.content,
+        // Resend this past turn's attachments (if any) — see the
+        // AskChatTurn.attachments comment for why: without this, a
+        // follow-up question in the same session that doesn't re-attach
+        // the file has no way to see it again.
+        attachments: message.attachments?.length
+          ? message.attachments.map((attachment) => ({
+              objectKey: attachment.objectKey,
+              fileName: attachment.fileName,
+              mimeType: attachment.mimeType,
+              extractedText: attachment.extractedText ?? undefined,
+            }))
+          : undefined,
       }));
   }
 

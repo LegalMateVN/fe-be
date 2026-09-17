@@ -82,6 +82,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { CitationHints } from "@/lib/document-viewer/citation-match";
 import { translate } from "@/lib/i18n/translations";
+import { buildOfficeViewerUrl } from "@/lib/office-viewer-url";
 import { stripDiacritics } from "@/lib/utils";
 import * as chatService from "@/services/chat.service";
 import { useAuthStore } from "@/store/auth-store";
@@ -2047,11 +2048,11 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   // "download": opens the URL directly — the BE already forces
   // Content-Disposition "attachment" so the browser downloads it on its
   // own, nothing else needs handling on the FE. "view": embeds that URL
-  // into the Google Docs Viewer, opened in a new tab (there's no embedded
-  // viewer built into the app for chat messages like the admin document
-  // view page has, so opening a new tab is the most sensible option). The
-  // same URL from the BE works for both — see
-  // ChatMessageExportService.getExportUrl.
+  // into Microsoft's Office Online viewer (see lib/office-viewer-url.ts),
+  // opened in a new tab (there's no embedded viewer built into the app for
+  // chat messages like the admin document view page has, so opening a new
+  // tab is the most sensible option). The same URL from the BE works for
+  // both — see ChatMessageExportService.getExportUrl.
   const handleExportMessage = async (
     messageId: string | number,
     mode: "download" | "view",
@@ -2067,15 +2068,15 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
       if (mode === "download") {
         window.open(url, "_blank");
       } else {
-        // Does NOT include "embedded=true" — that parameter only makes
-        // sense when embedded in an <iframe> (like the admin document view
-        // page), but here a whole new tab is opened so the FULL Google
-        // Docs Viewer is needed (with a toolbar + an "Open with Google
-        // Docs" button), not the stripped-down toolbar-less version.
-        window.open(
-          `https://docs.google.com/viewer?url=${encodeURIComponent(url)}`,
-          "_blank",
-        );
+        // "disposition=inline" tells the raw-file route (see
+        // ChatMessageExportPublicController.getRawFile) to serve with
+        // Content-Disposition: inline instead of its default "attachment"
+        // — harmless to keep even after switching to Microsoft's viewer
+        // (see buildOfficeViewerUrl), still correct for the "download"
+        // branch above, which needs "attachment" to force-save with the
+        // right file name.
+        const viewUrl = `${url}${url.includes("?") ? "&" : "?"}disposition=inline`;
+        window.open(buildOfficeViewerUrl(viewUrl), "_blank");
       }
     } catch {
       // Network loss/LibreOffice error during conversion — ignored
@@ -2967,7 +2968,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                                     }
                                   >
                                     <ExternalLink className="w-4 h-4" />
-                                    {t("chat.exportViewGoogleDocs")}
+                                    {t("chat.exportViewOffice")}
                                   </DropdownMenuItem>
                                 </DropdownMenuSubContent>
                               </DropdownMenuSub>

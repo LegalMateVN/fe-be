@@ -81,7 +81,7 @@ export const vi = {
   "chat.moreOptions": "Tuỳ chọn khác",
   "chat.exportToDocument": "Xuất sang tài liệu",
   "chat.exportDownload": "Tải về máy",
-  "chat.exportViewGoogleDocs": "Xem trên Google Docs",
+  "chat.exportViewOffice": "Xem trên Microsoft Office",
 
   // admin layout
   "adminLayout.groupLabel": "Quản trị",
@@ -258,6 +258,8 @@ export const vi = {
   "adminDocuments.actionFailed": "Thao tác thất bại",
   "adminDocuments.openError": "Không thể mở tài liệu",
   "adminDocuments.deleteError": "Xóa thất bại",
+  "adminDocuments.reloadPreview": "Tải lại bản xem trước",
+  "adminDocuments.reloadPreviewHint": "Không xem được file? Bấm để tải lại.",
   "adminDocuments.title": "Quản lý Tài liệu",
   "adminDocuments.subtitle": "Tải lên, xem, sửa tên, xóa tài liệu luật (PDF, DOCX, TXT)",
   "adminDocuments.uploadButton": "Tải lên",
@@ -501,7 +503,7 @@ export const en: Record<keyof typeof vi, string> = {
   "chat.moreOptions": "More options",
   "chat.exportToDocument": "Export to document",
   "chat.exportDownload": "Download",
-  "chat.exportViewGoogleDocs": "View on Google Docs",
+  "chat.exportViewOffice": "View on Microsoft Office",
 
   // admin layout
   "adminLayout.groupLabel": "Administration",
@@ -675,6 +677,8 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDocuments.actionFailed": "Action failed",
   "adminDocuments.openError": "Unable to open the document",
   "adminDocuments.deleteError": "Delete failed",
+  "adminDocuments.reloadPreview": "Reload preview",
+  "adminDocuments.reloadPreviewHint": "Can't see the file? Click to reload.",
   "adminDocuments.title": "Document management",
   "adminDocuments.subtitle": "Upload, view, rename, delete legal documents (PDF, DOCX, TXT)",
   "adminDocuments.uploadButton": "Upload",

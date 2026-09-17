@@ -220,13 +220,13 @@ function DocumentFileDropzone({
         <>
           <div
             className={cn(
-              "flex max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium",
+              "flex w-full min-w-0 max-w-full items-center gap-2 rounded-lg border px-3 py-1.5 text-sm font-medium",
               FILE_TYPE_CLASS[getFileTypeFromName(file.name)] ??
                 "border-border bg-muted text-muted-foreground",
             )}
           >
             <FileText className="size-4 shrink-0" />
-            <span className="truncate">{file.name}</span>
+            <span className="min-w-0 flex-1 truncate">{file.name}</span>
           </div>
           <p className="text-xs text-muted-foreground">
             {formatSize(file.size)}
@@ -238,7 +238,7 @@ function DocumentFileDropzone({
               onFileChange(null);
               if (inputRef.current) inputRef.current.value = "";
             }}
-            className="text-xs font-medium text-primary hover:underline"
+            className="text-xs font-medium text-foreground underline underline-offset-2 hover:opacity-80"
           >
             {t("adminDocuments.dropzoneChangeFile")}
           </button>
@@ -577,7 +577,17 @@ export default function DocumentsManagementPage() {
             <form
               id="document-form"
               onSubmit={handleSubmitForm}
-              className="space-y-4"
+              // min-w-0 is required here specifically because DialogContent
+              // (components/ui/dialog.tsx) is a CSS grid container — grid
+              // items default to min-width: auto, meaning this <form> (a
+              // direct grid child) would refuse to shrink below the
+              // intrinsic width of its content. A long, non-wrapping
+              // filename deep inside DocumentFileDropzone's truncate span
+              // was that content, so the whole form (and the filename with
+              // it) visually overflowed the dialog's bounds no matter how
+              // much min-w-0/flex-1 was added further down — this is the
+              // actual boundary that needed to allow shrinking.
+              className="min-w-0 space-y-4"
             >
               {formError && (
                 <div className="p-3 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2">

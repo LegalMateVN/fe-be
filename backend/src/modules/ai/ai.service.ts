@@ -46,6 +46,14 @@ export interface AskChatTurn {
   // turn it was attached to. Undefined for assistant turns and user turns
   // with no attachment.
   attachments?: AskAttachment[];
+  // Citations THIS past assistant turn's answer actually used (see
+  // ChatMessage.citations) — only meaningful on role="assistant" turns.
+  // Needed so a LATER reformat-only turn ("summarize this", "translate
+  // this") can re-attach the right sources: a reformat does no new
+  // retrieval, so without the original turn's citations, the "[[n]]"
+  // markers it copies into the reformatted text have nothing to point to
+  // and render as plain, unclickable numbers on the FE.
+  citations?: Citation[];
 }
 
 // A reference to a file already uploaded to Minio (not bytes) — the AI

@@ -268,6 +268,9 @@ export const vi = {
   "adminDocuments.editDescription":
     "Chỉ có thể đổi tên hiển thị — muốn thay tệp thì tải lên tài liệu mới.",
   "adminDocuments.uploadDescription": "Chọn tệp PDF, DOCX hoặc TXT, tối đa 10MB.",
+  "adminDocuments.sourceWarningTitle": "Chỉ tải lên tài liệu từ nguồn pháp luật chính thống",
+  "adminDocuments.sourceWarningBody":
+    "Nội dung tài liệu sẽ được AI dùng làm căn cứ trả lời trực tiếp cho người dùng. Vui lòng đảm bảo file lấy từ nguồn chính thống (Cổng Thông tin điện tử Chính phủ, Thư viện Pháp luật...), nội dung chính xác và còn hiệu lực trước khi tải lên.",
   "adminDocuments.displayNameLabel": "Tên hiển thị",
   "adminDocuments.titlePlaceholder": "Ví dụ: Bộ luật Dân sự 2015",
   "adminDocuments.fileLabel": "Tệp tài liệu",
@@ -687,6 +690,9 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDocuments.editDescription":
     "Only the display name can be changed — to replace the file, upload a new document.",
   "adminDocuments.uploadDescription": "Choose a PDF, DOCX or TXT file, up to 10MB.",
+  "adminDocuments.sourceWarningTitle": "Only upload documents from authoritative legal sources",
+  "adminDocuments.sourceWarningBody":
+    "This document's content will be used directly by the AI to answer users. Please make sure the file comes from an authoritative source, is accurate, and is still in force before uploading.",
   "adminDocuments.displayNameLabel": "Display name",
   "adminDocuments.titlePlaceholder": "E.g.: Civil Code 2015",
   "adminDocuments.fileLabel": "Document file",

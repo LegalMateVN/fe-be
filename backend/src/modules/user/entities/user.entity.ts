@@ -60,6 +60,17 @@ export class User {
   })
   role: Role;
 
+  // Anti-abuse token quota (see UserService.ensureWithinTokenQuota) — the
+  // start of the CURRENT fixed window (reset when now() - tokenWindowStart
+  // exceeds TOKEN_QUOTA_WINDOW_HOURS), null until the user's first chat
+  // request after this column was added. Not touched by the regular
+  // update()/save() paths, only by the quota check/record methods.
+  @Column({ type: 'timestamp', nullable: true })
+  tokenWindowStart: Date | null;
+
+  @Column({ type: 'int', default: 0 })
+  tokensUsedInWindow: number;
+
   @OneToMany(() => ChatSession, (session) => session.user)
   sessions: ChatSession[];
 }

@@ -14,6 +14,7 @@ import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
 import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity';
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
+import { UserService } from '../user/user.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
 import { t } from '../../i18n/messages';
 import { ChatAttachmentService } from './chat-attachment.service';
@@ -96,6 +97,7 @@ export class ChatMessagesService {
     private readonly thinkingLevelService: ThinkingLevelService,
     private readonly geminiProviderService: GeminiProviderService,
     private readonly chatAttachmentService: ChatAttachmentService,
+    private readonly userService: UserService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
@@ -142,6 +144,9 @@ export class ChatMessagesService {
     createMessageDto: CreateMessageDto,
   ) {
     await this.chatSessionService.getSessionForUser(sessionId, userId);
+    if (createMessageDto.role === MessageRole.USER) {
+      await this.userService.ensureWithinTokenQuota(userId);
+    }
 
     const historyLimit = looksLikeFullConversationSummaryRequest(
       createMessageDto.content,
@@ -216,6 +221,9 @@ export class ChatMessagesService {
     res: Response,
   ): Promise<void> {
     await this.chatSessionService.getSessionForUser(sessionId, userId);
+    if (createMessageDto.role === MessageRole.USER) {
+      await this.userService.ensureWithinTokenQuota(userId);
+    }
 
     const historyLimit = looksLikeFullConversationSummaryRequest(
       createMessageDto.content,
@@ -402,6 +410,7 @@ export class ChatMessagesService {
       });
       const savedMessage = await assistantMessage.save();
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
+      await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
 
       res.write(
         formatSseEvent({
@@ -533,6 +542,7 @@ export class ChatMessagesService {
       }
 
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
+      await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
     } catch (error) {
       this.logger.error(
         `Session title stream failed for session ${sessionId}: ${error}`,
@@ -616,6 +626,7 @@ export class ChatMessagesService {
 
       const savedMessage = await assistantMessage.save();
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
+      await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
 
       if (isFirstMessage) {
         await this.renameSessionFromFirstExchange(
@@ -674,10 +685,9 @@ export class ChatMessagesService {
         });
       }
 
-      await this.chatSessionService.addTokenUsage(
-        sessionId,
-        toMongoTokenUsage(result.token_usage),
-      );
+      const tokenUsage = toMongoTokenUsage(result.token_usage);
+      await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
+      await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
     } catch (error) {
       this.logger.error(
         `Session title generation failed for session ${sessionId}: ${error}`,

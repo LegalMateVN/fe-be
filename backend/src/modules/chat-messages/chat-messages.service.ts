@@ -516,6 +516,12 @@ export class ChatMessagesService {
               extractedText: attachment.extractedText ?? undefined,
             }))
           : undefined,
+        // Resend this past turn's citations (if any) — see the
+        // AskChatTurn.citations comment: a later reformat-only turn needs
+        // these to re-attach sources to the markers it copies forward.
+        citations: message.citations?.length
+          ? message.citations
+          : undefined,
       }));
   }
 

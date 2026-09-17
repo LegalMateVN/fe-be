@@ -87,12 +87,11 @@ export async function getMessages(
   return response.data.data;
 }
 
-// A short-lived (5-minute) public URL pointing to a .docx file generated
+// A short-lived (60-minute) public URL pointing to a .docx file generated
 // from an AI answer — used both to download it directly
 // (window.open on the URL, the BE forces Content-Disposition
-// "attachment") and to view it through the Google Docs Viewer (nesting
-// this URL into docs.google.com/viewer?url=...), see
-// ChatMessageExportService on the BE.
+// "attachment") and to view it through Microsoft's Office Online viewer
+// (see lib/office-viewer-url.ts), see ChatMessageExportService on the BE.
 export async function getMessageExportUrl(
   sessionId: number,
   messageId: string | number,

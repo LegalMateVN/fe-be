@@ -11,6 +11,7 @@ import {
   RotateCcw,
   ScrollText,
   Search,
+  ShieldAlert,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -589,6 +590,27 @@ export default function DocumentsManagementPage() {
               // actual boundary that needed to allow shrinking.
               className="min-w-0 space-y-4"
             >
+              {!editingDocument && (
+                // Only on the upload path (not the rename-only edit path,
+                // which never touches content/ingestion) — content is
+                // ingested with NO automated moderation, so retrieval will
+                // surface and the AI will confidently answer from whatever
+                // is in this file, right or wrong. The only safeguard is
+                // the admin verifying the source before upload, so this
+                // has to be seen every time, not just once/dismissible.
+                <div className="flex gap-2 p-3 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300 text-sm">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-medium">
+                      {t("adminDocuments.sourceWarningTitle")}
+                    </p>
+                    <p className="mt-0.5">
+                      {t("adminDocuments.sourceWarningBody")}
+                    </p>
+                  </div>
+                </div>
+              )}
+
               {formError && (
                 <div className="p-3 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />

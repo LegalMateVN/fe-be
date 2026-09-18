@@ -45,11 +45,13 @@ function DocumentViewContent() {
 
   const isAuthorized = hasHydrated && Boolean(user);
 
+  const pageParam = searchParams.get("page");
   const hints: CitationHints = {
     article: searchParams.get("article"),
     clause: searchParams.get("clause"),
     point: searchParams.get("point"),
     q: searchParams.get("q"),
+    page: pageParam ? Number(pageParam) : null,
   };
 
   useEffect(() => {

@@ -51,6 +51,12 @@ export interface Citation {
   source_file: string | null;
   document_id: number | null;
   score: number;
+  // The page the chunk starts on (1-indexed), or null for TXT/DOCX
+  // sources and documents ingested before this field existed. Only used
+  // as a fallback for scanned PDFs, which have no text layer for
+  // PdfCitationViewer to search — see citationHints() in
+  // chat-interface.tsx and pdf-citation-viewer.tsx.
+  page: number | null;
 }
 
 // Metadata for a file/image already uploaded to Minio via

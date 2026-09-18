@@ -18,6 +18,14 @@ export interface CitationHints {
   // No...") sitting BEFORE the real article heading in the text, so the
   // first match can't just be taken as-is.
   content?: string | null;
+  // 1-indexed page the citation's chunk starts on (see LegalChunker on
+  // the AI service side), or null/undefined when unknown. NOT used by
+  // findCitationMatch below — that function only locates a position
+  // within already-extracted text. This is a PHYSICAL fallback consumed
+  // directly by PdfCitationViewer: when a scanned PDF page has no text
+  // layer to search (findCitationMatch finds nothing), the viewer still
+  // jumps to this page instead of guessing.
+  page?: number | null;
 }
 
 interface TextSegment {

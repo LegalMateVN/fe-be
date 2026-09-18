@@ -108,6 +108,11 @@ export interface Citation {
   source_file: string | null;
   document_id: number | null;
   score: number;
+  // The page the chunk starts on (1-indexed), or null for TXT/DOCX
+  // sources and documents ingested before this field existed. The FE
+  // only uses it as a fallback for scanned PDFs, which have no text
+  // layer to search for the exact passage — see pdf-citation-viewer.tsx.
+  page: number | null;
 }
 
 export interface AskResult {

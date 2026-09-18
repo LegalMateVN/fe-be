@@ -230,7 +230,7 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
   // stable string to compare "is this the same citation", used as the
   // dependency instead of the `hints` object itself (which would re-run
   // the effect on EVERY unrelated re-render if used directly).
-  const hintsKey = `${hints.article ?? ""}|${hints.clause ?? ""}|${hints.point ?? ""}|${hints.q ?? ""}`;
+  const hintsKey = `${hints.article ?? ""}|${hints.clause ?? ""}|${hints.point ?? ""}|${hints.q ?? ""}|${hints.page ?? ""}`;
   const [isLoadingDoc, setIsLoadingDoc] = useState(true);
   // Progress of the text scan looking for the page containing the citation
   // (Step A below) — null means no scan is in progress. A real legal
@@ -658,7 +658,23 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
           ? findCitationMatch({ text: fullText, segments: [] }, hints)
           : null;
 
-        let targetPageIndex = pages.length - 1;
+        // A scanned page has no text layer for getTextContent() to find
+        // anything in — quickMatch stays null even though the citation is
+        // otherwise perfectly valid. hints.page (set from the chunk's
+        // start page at ingestion time, see LegalChunker on the AI
+        // service side) is the fallback: land on the right PAGE even when
+        // the exact passage can't be located within it. Only trusted when
+        // it's an actual page number (>= 1) — old citations/documents
+        // ingested before this field existed have it as null/undefined,
+        // in which case the pre-existing default (last page) is kept.
+        const hasPageHint =
+          typeof hints.page === "number" &&
+          Number.isFinite(hints.page) &&
+          hints.page >= 1;
+
+        let targetPageIndex = hasPageHint
+          ? Math.min(Math.max(0, hints.page! - 1), pages.length - 1)
+          : pages.length - 1;
         if (quickMatch) {
           targetPageIndex = 0;
           for (let i = pageStartOffsets.length - 1; i >= 0; i -= 1) {
@@ -908,6 +924,35 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
               targetTop,
               () => cancelled,
             );
+          } else if (!quickMatch && hasPageHint) {
+            // No text-layer match (typically a scanned page — see
+            // hasPageHint above) but the citation still names a page:
+            // land there instead of leaving the viewer at whatever
+            // position it happened to already be in. targetPageIndex was
+            // already resolved from hints.page above, and that page was
+            // already painted (it's in priorityPageIndexes), so its
+            // wrapper exists in the DOM by this point.
+            const pageWrapper = container.querySelector<HTMLElement>(
+              `[data-page-number="${targetPageIndex + 1}"]`,
+            );
+            const pageScroller = pageWrapper
+              ? findScrollableAncestor(container)
+              : null;
+            if (pageWrapper && pageScroller) {
+              const topPadding = (toolbarRef.current?.offsetHeight ?? 0) + 16;
+              const targetTop = computeTopAlignedScrollTop(
+                pageScroller,
+                pageWrapper,
+                topPadding,
+              );
+              pendingScrollAnimation = animateScrollTo(
+                pageScroller,
+                targetTop,
+                () => cancelled,
+              );
+            } else if (priorAnchor) {
+              restoreScrollAnchor(container, priorAnchor);
+            }
           } else if (priorAnchor) {
             restoreScrollAnchor(container, priorAnchor);
           }

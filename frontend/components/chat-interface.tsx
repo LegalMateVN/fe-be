@@ -207,6 +207,7 @@ function citationHints(citation: Citation): CitationHints {
       !citation.article && citation.content
         ? citation.content.slice(0, 200)
         : null,
+    page: citation.page,
   };
 }
 

@@ -151,6 +151,62 @@ function formatDate(iso: string, locale: Locale): string {
   });
 }
 
+// Resizable columns: only the two free-text columns (title / original file
+// name) get a drag handle — the rest are badges/dates with content that's
+// already short and fixed-width, so resizing them wouldn't help.
+type ResizableColumn = "title" | "originalFileName";
+const COLUMN_WIDTHS_STORAGE_KEY = "admin-documents-column-widths";
+const DEFAULT_COLUMN_WIDTHS: Record<ResizableColumn, number> = {
+  title: 200,
+  originalFileName: 200,
+};
+
+function readStoredColumnWidths(): Record<ResizableColumn, number> {
+  if (typeof window === "undefined") return DEFAULT_COLUMN_WIDTHS;
+  try {
+    const raw = localStorage.getItem(COLUMN_WIDTHS_STORAGE_KEY);
+    if (!raw) return DEFAULT_COLUMN_WIDTHS;
+    const parsed = JSON.parse(raw);
+    if (typeof parsed.title === "number" && typeof parsed.originalFileName === "number") {
+      return parsed;
+    }
+    return DEFAULT_COLUMN_WIDTHS;
+  } catch {
+    // Ignore malformed/inaccessible storage — fall back to defaults.
+    return DEFAULT_COLUMN_WIDTHS;
+  }
+}
+
+function useResizableColumnWidths() {
+  // Lazy initializer (not an effect) — avoids the flash of default widths
+  // re-rendering into stored ones right after mount.
+  const [widths, setWidths] = useState<Record<ResizableColumn, number>>(
+    readStoredColumnWidths,
+  );
+
+  // Live update while dragging — no persistence here, mirrors every pixel
+  // of mouse movement so it can't be throttled by a localStorage write.
+  const setColumnWidth = useCallback((column: ResizableColumn, width: number) => {
+    setWidths((prev) => ({ ...prev, [column]: width }));
+  }, []);
+
+  // Persist once the drag ends.
+  const commitColumnWidth = useCallback((column: ResizableColumn, width: number) => {
+    setWidths((prev) => {
+      const next = { ...prev, [column]: width };
+      try {
+        localStorage.setItem(COLUMN_WIDTHS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Best-effort persistence only — a private window or blocked
+        // storage just means the width resets next visit.
+      }
+      return next;
+    });
+  }, []);
+
+  return [widths, setColumnWidth, commitColumnWidth] as const;
+}
+
 // Replaces the browser's default file input (ugly, not customizable) with
 // a dedicated drop zone: click or drag-and-drop both work, previews the
 // selected file's name/size colored by file type, matching the badge in
@@ -270,6 +326,8 @@ export default function DocumentsManagementPage() {
   const [fileTypeFilter, setFileTypeFilter] = useState<FileTypeFilter>("all");
   const [deletedFilter, setDeletedFilter] = useState<DeletedFilter>("all");
   const [sort, setSort] = useState<SortState>(null);
+  const [columnWidths, setColumnWidth, commitColumnWidth] =
+    useResizableColumnWidths();
   const [mutationError, setMutationError] = useState<string | null>(null);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -767,6 +825,9 @@ export default function DocumentsManagementPage() {
                 label={t("adminDocuments.colTitle")}
                 sorted={sort?.column === "title" ? sort.direction : false}
                 onClick={() => handleSortClick("title")}
+                style={{ width: columnWidths.title }}
+                onResize={(width) => setColumnWidth("title", width)}
+                onResizeEnd={(width) => commitColumnWidth("title", width)}
               />
               <SortableTableHead
                 label={t("adminDocuments.colFileName")}
@@ -774,6 +835,9 @@ export default function DocumentsManagementPage() {
                   sort?.column === "originalFileName" ? sort.direction : false
                 }
                 onClick={() => handleSortClick("originalFileName")}
+                style={{ width: columnWidths.originalFileName }}
+                onResize={(width) => setColumnWidth("originalFileName", width)}
+                onResizeEnd={(width) => commitColumnWidth("originalFileName", width)}
               />
               <TableHead>{t("adminDocuments.colFileType")}</TableHead>
               <SortableTableHead
@@ -825,13 +889,15 @@ export default function DocumentsManagementPage() {
                     className={doc.isDeleted ? "opacity-60" : undefined}
                   >
                     <TableCell
-                      className="max-w-50 truncate font-medium"
+                      className="truncate font-medium"
+                      style={{ maxWidth: columnWidths.title }}
                       title={doc.title}
                     >
                       {doc.title}
                     </TableCell>
                     <TableCell
-                      className="max-w-50 truncate text-muted-foreground"
+                      className="truncate text-muted-foreground"
+                      style={{ maxWidth: columnWidths.originalFileName }}
                       title={doc.originalFileName}
                     >
                       {doc.originalFileName}

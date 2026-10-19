@@ -15,14 +15,16 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
       router.push("/login");
       return;
     }
-    // Admin is managed separately under /admin, it doesn't share the
-    // chat UI.
+    // Admin is managed separately under /admin and lawyers under /lawyer —
+    // neither shares the chat UI.
     if (user.role === "admin") {
       router.push("/admin/dashboard");
+    } else if (user.role === "lawyer") {
+      router.push("/lawyer");
     }
   }, [hasHydrated, user, router]);
 
-  if (!hasHydrated || !user || user.role === "admin") {
+  if (!hasHydrated || !user || user.role !== "user") {
     return null;
   }
 

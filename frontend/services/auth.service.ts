@@ -24,6 +24,18 @@ export async function register(payload: RegisterPayload): Promise<AuthUser> {
   return response.data.data;
 }
 
+// Creates a lawyer account with an empty draft profile; the lawyer then logs
+// in and completes it under /lawyer.
+export async function registerLawyer(
+  payload: RegisterPayload,
+): Promise<AuthUser> {
+  const response = await apiClient.post<ApiEnvelope<AuthUser>>(
+    "/auth/register-lawyer",
+    payload,
+  );
+  return response.data.data;
+}
+
 export async function forgotPassword(
   payload: ForgotPasswordPayload,
 ): Promise<string> {

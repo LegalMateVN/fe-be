@@ -9,12 +9,14 @@ import type {
 import type { PaginatedResponse } from "@/types/pagination";
 
 export type UserStatusFilter = "active" | "locked";
+export type UserRoleFilter = "user" | "lawyer";
 
 export interface GetUsersParams {
   page: number;
   limit: number;
   search?: string;
   status?: UserStatusFilter;
+  role?: UserRoleFilter;
   nameSortOrder?: "ASC" | "DESC";
 }
 

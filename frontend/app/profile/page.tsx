@@ -112,7 +112,12 @@ export default function ProfilePage() {
   const userId = user?.id;
   const avatarChar = userName.charAt(0).toUpperCase();
   const avatarUrl = user?.avatarUrl;
-  const backHref = user?.role === "admin" ? "/admin/dashboard" : "/";
+  const backHref =
+    user?.role === "admin"
+      ? "/admin/dashboard"
+      : user?.role === "lawyer"
+        ? "/lawyer"
+        : "/";
 
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
@@ -364,7 +369,11 @@ export default function ProfilePage() {
                 </p>
                 <Badge variant="outline" className="mt-3 gap-1.5">
                   <ShieldCheck className="size-3.5" />
-                  {user.role === "admin" ? t("profile.roleAdmin") : t("common.user")}
+                  {user.role === "admin"
+                    ? t("profile.roleAdmin")
+                    : user.role === "lawyer"
+                      ? t("profile.roleLawyer")
+                      : t("common.user")}
                 </Badge>
                 {avatarUrl && (
                   <button

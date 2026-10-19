@@ -57,6 +57,11 @@ export default function LoginPage() {
         router.push("/admin/dashboard");
         return;
       }
+      if (user.role === "lawyer") {
+        // Lawyers manage their profile/consultations under /lawyer.
+        router.push("/lawyer");
+        return;
+      }
       // Goes straight to the "new conversation" screen after login,
       // rather than automatically reopening the most recent session —
       // fetchSessions() on the chat page will keep this draft

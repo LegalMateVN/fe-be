@@ -20,8 +20,11 @@ services:
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
+    # Host-side ports của db/mongo/minio đọc từ .env (biến *_HOST_PORT, xem
+    # .env.example) — mặc định giữ nguyên như cũ, chỉ set khi máy đã có
+    # service khác chiếm các cổng này.
     ports:
-      - "5433:5432"
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -35,7 +38,7 @@ services:
     container_name: legalai_mongo
     restart: always
     ports:
-      - "27018:27017"
+      - "${MONGO_HOST_PORT:-27018}:27017"
     volumes:
       - mongo_data:/data/db
     networks:
@@ -60,8 +63,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "${MINIO_HOST_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_HOST_PORT:-9001}:9001"
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"
@@ -84,6 +87,9 @@ services:
       DB_PORT: "5432"
       MONGODB_URI: mongodb://mongo:27017/legalai
       MINIO_ENDPOINT: minio
+      # Port bên trong legalai_net luôn là 9000 — .env có thể set MINIO_PORT
+      # theo MINIO_HOST_PORT cho lúc chạy backend ngoài Docker.
+      MINIO_PORT: "9000"
       # AI service lives in the sibling ../ai repo, reachable on the shared
       # legalai_net network by the container name it publishes itself under.
       AI_SERVICE_URL: http://legalai_ai_service:8000

@@ -515,4 +515,6 @@ compose up -d --no-deps backend frontend`). Merging a PR does not deploy it.
 - [`architecture.md`](architecture.md), [`backend-architecture.md`](backend-architecture.md),
   [`ai-service-architecture.md`](ai-service-architecture.md) — diagrams of the
   **Phase 1** (chatbot) system; Phase 2 components aren't in them yet.
+- [`phase2-data-model.md`](phase2-data-model.md) — Phase 2 data model and
+  business rules: lawyers, scheduling and instant consultations, wallet, disputes.
 - [`../ai/README.md`](../ai/README.md) — AI service setup, RAG pipeline, API contract.

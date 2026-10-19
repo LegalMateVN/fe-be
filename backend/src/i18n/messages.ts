@@ -99,6 +99,37 @@ const vi = {
   'mail.resetPasswordExpiry': '(liên kết có hiệu lực trong 15 phút).',
   'mail.resetPasswordIgnore':
     'Nếu bạn không yêu cầu điều này, hãy bỏ qua email này — mật khẩu của bạn sẽ không bị thay đổi.',
+
+  // practice areas
+  'practiceArea.notFound': 'Không tìm thấy lĩnh vực',
+  'practiceArea.duplicate': 'Tên hoặc slug lĩnh vực đã tồn tại',
+  'practiceArea.invalidSelection': 'Có lĩnh vực không tồn tại hoặc đã bị ẩn',
+  'practiceArea.slugInvalid': 'Slug chỉ gồm chữ thường, số và dấu gạch ngang',
+
+  // platform settings
+  'platformSettings.servicePriceRange': 'Giá dịch vụ tối thiểu không được lớn hơn giá tối đa',
+  'platformSettings.withdrawalRange': 'Số tiền rút tối thiểu không được lớn hơn hạn mức rút mỗi ngày',
+
+  // lawyer profile & verification
+  'lawyer.profileNotFound': 'Không tìm thấy hồ sơ luật sư',
+  'lawyer.profileLockedPending': 'Hồ sơ đang chờ duyệt nên chưa thể chỉnh sửa',
+  'lawyer.sensitiveFieldLocked':
+    'Số chứng chỉ hành nghề và đoàn luật sư đã được duyệt, không thể tự thay đổi. Vui lòng liên hệ quản trị viên.',
+  'lawyer.licenseNumberInUse': 'Số chứng chỉ hành nghề này đã được dùng cho một hồ sơ khác',
+  'lawyer.experienceNotFound': 'Không tìm thấy mục học vấn hoặc công tác',
+  'lawyer.experienceLimit': 'Chỉ được thêm tối đa {max} mục học vấn và công tác',
+  'lawyer.experienceDateRange': 'Ngày kết thúc phải sau ngày bắt đầu',
+  'lawyer.documentsLocked': 'Chỉ có thể thay đổi giấy tờ khi hồ sơ ở trạng thái nháp hoặc bị từ chối',
+  'lawyer.documentTypeNotAllowed': 'Chỉ chấp nhận file PDF, JPEG, PNG hoặc WEBP',
+  'lawyer.documentTooLarge': 'Kích thước file không được vượt quá 10MB',
+  'lawyer.documentLimit': 'Chỉ được tải lên tối đa {max} giấy tờ',
+  'lawyer.documentNotFound': 'Không tìm thấy giấy tờ',
+  'lawyer.invalidFileToken': 'Liên kết xem file không hợp lệ hoặc đã hết hạn',
+  'lawyer.cannotSubmit': 'Chỉ có thể gửi duyệt khi hồ sơ ở trạng thái nháp hoặc bị từ chối',
+  'lawyer.profileIncomplete': 'Hồ sơ còn thiếu thông tin, chưa thể gửi duyệt',
+  'lawyer.statusChanged': 'Trạng thái hồ sơ vừa thay đổi, vui lòng tải lại trang',
+  'lawyer.notPendingReview': 'Hồ sơ không ở trạng thái chờ duyệt',
+  'lawyer.rejectReasonLength': 'Lý do từ chối phải từ 10 đến 1000 ký tự',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -197,6 +228,34 @@ const en: Record<keyof typeof vi, string> = {
   'mail.resetPasswordExpiry': '(this link is valid for 15 minutes).',
   'mail.resetPasswordIgnore':
     'If you did not request this, please ignore this email — your password will remain unchanged.',
+
+  'practiceArea.notFound': 'Practice area not found',
+  'practiceArea.duplicate': 'A practice area with this name or slug already exists',
+  'practiceArea.invalidSelection': 'Some practice areas do not exist or are hidden',
+  'practiceArea.slugInvalid': 'Slug may only contain lowercase letters, digits and hyphens',
+
+  'platformSettings.servicePriceRange': 'The minimum service price cannot exceed the maximum',
+  'platformSettings.withdrawalRange': 'The minimum withdrawal cannot exceed the daily withdrawal limit',
+
+  'lawyer.profileNotFound': 'Lawyer profile not found',
+  'lawyer.profileLockedPending': 'Your profile is under review and cannot be edited yet',
+  'lawyer.sensitiveFieldLocked':
+    'Your license number and bar association have been approved and cannot be changed. Please contact an administrator.',
+  'lawyer.licenseNumberInUse': 'This license number is already used by another profile',
+  'lawyer.experienceNotFound': 'Education or work entry not found',
+  'lawyer.experienceLimit': 'You can add at most {max} education and work entries',
+  'lawyer.experienceDateRange': 'The end date must be after the start date',
+  'lawyer.documentsLocked': 'Documents can only be changed while the profile is a draft or rejected',
+  'lawyer.documentTypeNotAllowed': 'Only PDF, JPEG, PNG or WEBP files are accepted',
+  'lawyer.documentTooLarge': 'The file must not exceed 10MB',
+  'lawyer.documentLimit': 'You can upload at most {max} documents',
+  'lawyer.documentNotFound': 'Document not found',
+  'lawyer.invalidFileToken': 'The file link is invalid or has expired',
+  'lawyer.cannotSubmit': 'You can only submit while the profile is a draft or rejected',
+  'lawyer.profileIncomplete': 'Your profile is missing information and cannot be submitted yet',
+  'lawyer.statusChanged': 'The profile status just changed, please reload the page',
+  'lawyer.notPendingReview': 'This profile is not waiting for review',
+  'lawyer.rejectReasonLength': 'The rejection reason must be between 10 and 1000 characters',
 };
 
 export type MessageKey = keyof typeof vi;

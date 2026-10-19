@@ -14,7 +14,7 @@ import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import { Role } from 'src/global/globalEnum';
 import { t } from 'src/i18n/messages';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
 import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
 import { ChangePasswordDto } from './dto/changePassword.dto';
@@ -77,9 +77,21 @@ export class UserService {
   }
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    this.logger.log(`Creating user email=${createUserDto.email}`);
+    return this.createWithRole(createUserDto, Role.USER);
+  }
 
-    const existingUser = await this.userRepository.findOneBy({
+  // `manager` lets a caller create the user inside its own transaction —
+  // LawyerProfileService.registerLawyer creates the Users row and its
+  // LawyerProfiles row together.
+  async createWithRole(
+    createUserDto: CreateUserDto,
+    role: Role,
+    manager?: EntityManager,
+  ): Promise<User> {
+    this.logger.log(`Creating ${role} email=${createUserDto.email}`);
+    const repository = manager?.getRepository(User) ?? this.userRepository;
+
+    const existingUser = await repository.findOneBy({
       email: createUserDto.email,
     });
 
@@ -88,16 +100,16 @@ export class UserService {
     }
 
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
-    const newUser = this.userRepository.create({
+    const newUser = repository.create({
       email: createUserDto.email,
       name: createUserDto.name,
       phone: createUserDto.phone,
       dateOfBirth: createUserDto.dateOfBirth,
       password: hashedPassword,
-      role: Role.USER,
+      role,
     });
 
-    const savedUser = await this.userRepository.save(newUser);
+    const savedUser = await repository.save(newUser);
     return this.withAvatarUrl(this.withoutPassword(savedUser));
   }
 
@@ -119,6 +131,10 @@ export class UserService {
         '(unaccent(LOWER(user.name)) LIKE unaccent(LOWER(:search)) OR unaccent(LOWER(user.email)) LIKE unaccent(LOWER(:search)) OR user.phone LIKE :search)',
         { search },
       );
+    }
+
+    if (query.role) {
+      qb.andWhere('user.role = :role', { role: query.role });
     }
 
     if (query.status === UserStatusFilter.ACTIVE) {

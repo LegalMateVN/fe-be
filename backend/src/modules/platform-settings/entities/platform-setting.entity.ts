@@ -1,0 +1,64 @@
+import { numericTransformer } from 'src/common/transformers/numeric.transformer';
+import { Column, Entity, PrimaryColumn, UpdateDateColumn } from 'typeorm';
+
+// Single-row table (id is always 1, see CreatePlatformSettingsTable) — every
+// business parameter admins can tune without a redeploy. Read live on each
+// use (no caching), like GeminiProviderSettings, so a change applies to the
+// very next request. Amounts are VND integers.
+@Entity('PlatformSettings')
+export class PlatformSetting {
+  @PrimaryColumn()
+  id: number;
+
+  // Locked into each consultation when it's booked (step 4), so changing it
+  // never affects consultations already paid for.
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    transformer: numericTransformer,
+  })
+  platformFeePercent: number;
+
+  @Column({ type: 'bigint', transformer: numericTransformer })
+  minServicePrice: number;
+
+  @Column({ type: 'bigint', transformer: numericTransformer })
+  maxServicePrice: number;
+
+  @Column({ type: 'int' })
+  requestResponseHours: number;
+
+  @Column({ type: 'int' })
+  instantResponseSeconds: number;
+
+  @Column({ type: 'int' })
+  cancelCutoffMinutes: number;
+
+  @Column({ type: 'int' })
+  slotStepMinutes: number;
+
+  @Column({ type: 'int' })
+  reminderBeforeMinutes: number;
+
+  @Column({ type: 'int' })
+  scheduleHorizonDays: number;
+
+  @Column({ type: 'int' })
+  joinEarlyMinutes: number;
+
+  @Column({ type: 'int' })
+  earningHoldHours: number;
+
+  @Column({ type: 'bigint', transformer: numericTransformer })
+  minWithdrawalAmount: number;
+
+  @Column({ type: 'bigint', transformer: numericTransformer })
+  dailyWithdrawalLimit: number;
+
+  @Column({ type: 'int', nullable: true })
+  updatedById: number | null;
+
+  @UpdateDateColumn({ type: 'timestamptz' })
+  updatedAt: Date;
+}

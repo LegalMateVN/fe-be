@@ -11,6 +11,7 @@ import { Throttle } from '@nestjs/throttler';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
 import { LocalAuthGuard } from 'src/guards/local-auth.guard';
+import { LawyerProfileService } from '../lawyer/lawyer-profile.service';
 import { CreateUserDto } from '../user/dto/createUserRequest.dto';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
@@ -25,6 +26,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly userService: UserService,
+    private readonly lawyerProfileService: LawyerProfileService,
   ) {}
 
   @Throttle({ default: { ttl: 60000, limit: 5 } })
@@ -42,6 +44,30 @@ export class AuthController {
     @Body() createUserDto: CreateUserDto,
   ): Promise<ResponseData<User>> {
     const newUser = await this.userService.registerAsUser(createUserDto);
+
+    return new ResponseData<User>(
+      newUser,
+      HttpStatus.CREATED,
+      HttpMessage.CREATED,
+    );
+  }
+
+  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  @Post('/register-lawyer')
+  @ApiOperation({
+    summary: 'Register a new lawyer account',
+    description:
+      'Creates a LAWYER account with an empty draft profile. The lawyer can log in right away to complete the profile and submit it for review; they only appear to users once an admin approves it.',
+  })
+  @ApiResponse({
+    status: HttpStatus.CREATED,
+    description: 'Registered successfully.',
+  })
+  async registerLawyer(
+    @Body() createUserDto: CreateUserDto,
+  ): Promise<ResponseData<User>> {
+    const newUser =
+      await this.lawyerProfileService.registerLawyer(createUserDto);
 
     return new ResponseData<User>(
       newUser,

@@ -1,74 +1,207 @@
-# LegalMateVN — fe-be (Frontend + Backend)
+# LegalMate — fe-be (Frontend + Backend)
 
-Web app for the LegalMateVN chatbot: a Next.js frontend and a NestJS backend. A
-sibling repository, [`ai`](../ai), runs the FastAPI/LangGraph RAG service
-that answers legal questions — this repo calls it over HTTP, it does not
-contain any AI/RAG logic itself.
+**LegalMate** is an online platform that connects people who need legal advice
+with verified lawyers, plus an **AI Legal Assistant** that answers questions
+from an admin-managed corpus of Vietnamese legal documents (laws, codes,
+decrees, circulars) with Điều/Khoản/Điểm citations.
 
-For a deeper dive into how the pieces fit together, see
-[`architecture.md`](architecture.md) (system overview),
-[`backend-architecture.md`](backend-architecture.md), and
-[`ai-service-architecture.md`](ai-service-architecture.md). This README only
-covers **getting the system running** — setup, environment variables, and
-day-to-day commands.
+This repo holds the **Next.js frontend** and the **NestJS backend** — every
+user-facing feature, all business logic and all money flows. The sibling repo
+[`ai`](../ai) is a FastAPI/LangGraph RAG service that this backend calls over
+HTTP; this repo contains no RAG logic itself.
+
+> **Project status.** Phase 1 (AI chatbot + admin document/AI management) is
+> done and running. Phase 2 extends it into the full platform described in the
+> project spec (`IUH_LegalMateVN_TaiLieuMoTaDuAn_v1.0.pdf`): lawyer
+> onboarding/verification, hiring, realtime chat & calls, wallet, payments and
+> withdrawals. Sections below mark what exists (✅) vs what is planned (🚧).
+> When implementing a 🚧 item, follow [Development conventions](#development-conventions)
+> and update this README in the same PR.
+
+## Table of contents
+
+- [Roles](#roles)
+- [Feature map](#feature-map)
+- [Architecture & tech stack](#architecture--tech-stack)
+- [Decisions](#decisions)
+- [Repository layout](#repository-layout)
+- [Getting started](#getting-started)
+- [Environment variables](#environment-variables)
+- [Database migrations](#database-migrations)
+- [Default admin account](#default-admin-account)
+- [Development conventions](#development-conventions)
+- [Git workflow & commits](#git-workflow--commits)
+- [Tests](#tests)
+- [Deployment note](#deployment-note)
+- [Further reading](#further-reading)
+
+## Roles
+
+| Role | Who | Main capabilities |
+|---|---|---|
+| **User** (`user`) | Individuals/organisations needing legal help | AI assistant, search & hire lawyers, chat/call in a consultation, wallet (top-up, pay, withdraw), review/report lawyers |
+| **Lawyer** (`lawyer`) 🚧 | Licensed legal professionals | Register + submit credentials for verification, manage profile & service offerings, accept/reject requests, chat/call clients, track earnings, withdraw |
+| **Admin** (`admin`) | Platform operators | Manage users & lawyers, verify lawyer profiles, manage the legal corpus + AI settings, monitor consultations/disputes, oversee all financial transactions |
+
+Today the `Role` enum (`backend/src/global/globalEnum.ts`) only has `user` and
+`admin`; `lawyer` must be added on both sides (BE enum + FE `AuthUser.role`
+union in `frontend/types/auth.ts`).
+
+## Feature map
+
+### User
+
+| Feature | Status | Notes |
+|---|---|---|
+| Register / login / forgot & reset password / profile + avatar | ✅ | `auth`, `user` modules |
+| AI assistant chat (streaming, citations, attachments, history, rename/pin, export to DOCX) | ✅ | `chat-session` (Postgres), `chat-messages` (Mongo), `ai` client |
+| "Not found" fallback → suggest hiring a lawyer | 🚧 | AI returns `status: "no_context"`; FE should show a CTA to the lawyer search. Fallback wording must match the spec — see the `ai` README |
+| Search/filter lawyers, view profile (bio, practice areas, experience, fees, reviews) | 🚧 | Only `APPROVED` + active lawyers are visible |
+| Pick a service offering and send a hire request | 🚧 | |
+| Realtime chat + 1-1 audio/video call within a consultation | 🚧 | Socket.IO + WebRTC |
+| Review / report a lawyer after a completed consultation | 🚧 | |
+| Wallet: balance, top-up (PayOS QR), top-up & payment history, withdrawal request | 🚧 | |
+
+### Lawyer 🚧
+
+| Feature | Notes |
+|---|---|
+| Register with role Lawyer → fill profile → upload credentials → submit (`PENDING`) | Admin approves/rejects with a reason; rejected lawyers can edit and resubmit |
+| Account status vs verification status are **separate** | Account: active/locked (existing `User.isActive`). Verification: `PENDING` / `APPROVED` / `REJECTED` on the lawyer profile |
+| Edit profile; changes to license-related fields re-trigger verification | |
+| Service configuration: practice area, fee, duration | Fees must respect platform min/max limits |
+| Receive / view / accept / reject consultation requests | |
+| Chat + call the user inside a consultation | Communication only allowed while the consultation is active |
+| Consultation list & history with per-session payment info | |
+| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | |
+
+### Admin
+
+| Feature | Status | Notes |
+|---|---|---|
+| Dashboard (users, sessions, token usage stats) | ✅ | `dashboard` module |
+| User management (list, lock/unlock) | ✅ | `user` module |
+| Legal document management (upload/update/delete, ingestion progress, preview) | ✅ | `document` module → `ai` ingestion |
+| AI settings (thinking levels, Gemini provider/model) | ✅ | `thinking-level`, `gemini-provider`, `gemini-model` |
+| Popular-question statistics for the AI assistant | 🚧 | Source data is the AI chat messages in Mongo |
+| Lawyer management + verification queue (view credentials, approve/reject with reason, lock/unlock) | 🚧 | |
+| Consultation monitoring, history, dispute handling | 🚧 | |
+| Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | 🚧 | |
+
+## Architecture & tech stack
+
+```
+Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai (FastAPI RAG)
+        │                             │  │  │
+        └──Socket.IO (🚧)────────────▶│  │  └─▶ MinIO (files, shared with ai)
+        └──WebRTC P2P (🚧, via TURN)   │  └────▶ MongoDB (messages, logs)
+                                       └───────▶ PostgreSQL (accounts, profiles, money)
+```
+
+| Area | Tech (spec) | Status in code |
+|---|---|---|
+| Frontend | Next.js (App Router), Tailwind CSS, shadcn/ui, Axios, Zustand | ✅ Next.js 16 / React 19 / Tailwind 4, shadcn `base-nova` style on `@base-ui/react` |
+| Backend | NestJS, Docker | ✅ NestJS 11 |
+| Structured DB | PostgreSQL | ✅ (pgvector image) via TypeORM — accounts, sessions, documents, settings; 🚧 lawyer profiles, consultations, wallet ledger |
+| Unstructured DB | MongoDB | ✅ via Mongoose — AI chat messages; 🚧 consultation chat messages |
+| File storage | MinIO | ✅ documents, avatars, chat attachments, exports; 🚧 lawyer credentials |
+| Auth | passport-local + JWT (spec also lists Keycloak) | ✅ passport-local + `@nestjs/jwt` (`auth` module). Keycloak is deferred — see [Decisions](#decisions) |
+| Phone OTP for sensitive actions | Firebase Phone OTP | 🚧 (withdrawals, bank-account changes) |
+| Realtime chat | NestJS WebSockets (Socket.IO) + Redis Pub/Sub adapter | 🚧 |
+| 1-1 video/audio call | WebRTC (`RTCPeerConnection`), Socket.IO signaling, Coturn/Metered STUN/TURN | 🚧 |
+| Background jobs | RabbitMQ | 🚧 (e.g. payment webhook processing, notifications, escrow release) |
+| Payments | PayOS (QR bank transfer + webhook) | 🚧 |
+| Logging | NestJS Logger | ✅ `LoggingInterceptor`, `AllExceptionsFilter` |
+| AI assistant | Gemini + Elasticsearch (hybrid BM25 + vector search) | ✅ in the `ai` repo. The spec's Qdrant is dropped — see [Decisions](#decisions) |
+
+## Decisions
+
+Where the spec and the code differ, these are the agreed choices. Don't
+change them as a side effect of another task.
+
+**Decided**
+
+| Topic | Decision | Notes |
+|---|---|---|
+| Vector DB (in `ai`) | **Keep Elasticsearch**, Qdrant from the spec is dropped | Elasticsearch already provides vector (KNN) + BM25 hybrid search with RRF fusion; a second vector store adds nothing |
+| Identity provider | **Keep passport-local + `@nestjs/jwt`** (users in Postgres `Users`). Keycloak is **deferred** — optional, only if time allows after the Phase 2 features ship | New features must use the existing `JwtAuthGuard` / `RolesGuard` / `@Roles`. A Keycloak migration would touch login/register/reset-password, `JwtStrategy` and the FE auth store, so it gets its own PR |
+
+**Still open** — needed before building the related feature:
+
+| Topic | Spec | Notes |
+|---|---|---|
+| Platform commission, refund policy, when held funds are released to the lawyer | not specified | Needed before implementing the wallet/escrow flow |
+| Fee limits for lawyer services | "system-defined limits" | Probably an admin-editable setting table, like `GeminiProviderSettings` |
 
 ## Repository layout
 
 ```
 fe-be/
-├── backend/    NestJS API (auth, chat, documents, admin)
-│   └── docker-compose.yml   # brings up db + mongo + minio + backend + frontend
-└── frontend/   Next.js app (chat UI + admin dashboard)
+├── backend/                       NestJS API
+│   ├── docker-compose.yml         whole fe-be stack: db + mongo + minio + backend + frontend (+ migrate)
+│   └── src/
+│       ├── main.ts                CORS, global ValidationPipe, filters, interceptors, Swagger
+│       ├── app.module.ts          registers every feature module
+│       ├── common/                pagination, validators, multer helpers
+│       ├── database/migrations/   hand-written TypeORM migrations (only source of schema)
+│       ├── decorators/            @CurrentUser, @Roles
+│       ├── filters/ interceptors/ error envelope + i18n of messages, request logging
+│       ├── global/                ResponseData envelope, HttpMessage keys, Role enum
+│       ├── guards/                JwtAuthGuard, RolesGuard, throttler
+│       ├── i18n/                  locale middleware + vi/en message dictionary
+│       ├── passports/             local + jwt strategies
+│       └── modules/<feature>/     one folder per domain (see conventions)
+└── frontend/                      Next.js app
+    ├── app/                       App Router: (chat) = AI chat, admin/ = admin dashboard
+    ├── components/ (ui/)          feature components; shadcn primitives in ui/
+    ├── hooks/                     useTranslation, usePaginatedQuery, ...
+    ├── lib/                       i18n dictionary, api-error helpers, utils
+    ├── services/                  one file per backend resource, all calls go through api-client.ts
+    ├── store/                     Zustand stores
+    └── types/                     shared TS types mirroring backend payloads
 
-../ai/          (sibling repo, not in this one) FastAPI RAG service
+../ai/                             sibling repo — FastAPI RAG service
 ```
 
-`backend/docker-compose.yml` is the single Compose file for the whole
-`fe-be` stack (it builds `../frontend` too) — there's no separate
-`frontend/docker-compose.yml`.
+Existing backend modules: `auth`, `user`, `chat-session`, `chat-messages`,
+`ai` (HTTP client to the `ai` service), `document`, `document_chunk`,
+`dashboard`, `thinking-level`, `gemini-provider`, `gemini-model`, `minio`,
+`mail`, `health`.
 
-## Prerequisites
+## Getting started
+
+### Prerequisites
 
 - Node.js 22+ and npm
-- Docker Desktop (for the "run via Docker" path, and required either way for
-  Postgres/MongoDB/MinIO unless you install those natively)
-- The [`ai`](../ai) repo checked out as a **sibling directory** — Docker mode
-  expects the layout `LegalMateVN/fe-be` + `LegalMateVN/ai` (see that repo's
-  README for how to run it)
-- LibreOffice, if you want DOCX→PDF preview to work outside Docker (already
-  installed in the backend's Docker image) — see
-  `backend/src/modules/document/document-conversion.service.ts`
+- Docker Desktop (for the Docker path, and for Postgres/MongoDB/MinIO either way)
+- The [`ai`](../ai) repo checked out as a **sibling directory** (`<parent>/fe-be` + `<parent>/ai`)
+- LibreOffice, if you want DOCX→PDF preview outside Docker (already in the
+  backend image) — see `backend/src/modules/document/document-conversion.service.ts`
 
-## Quick start — Docker (recommended)
+### Quick start — Docker (recommended)
 
-This brings up Postgres, MongoDB, MinIO, the backend, and the frontend
-together. Run everything from `backend/`:
+Run everything from `backend/`:
 
 ```bash
 cd backend
-cp .env.example .env          # edit values as needed, see "Environment variables" below
+cp .env.example .env              # edit values, see "Environment variables"
 
-# Both this repo's compose file and the ai repo's compose file share one
-# Docker network — create it once, before starting either stack:
+# Shared network for this stack and the ai stack — create once:
 docker network create legalai_net
 
 docker compose up --build -d
-
-# Run database migrations once the db container is healthy:
-docker compose run --rm migrate
+docker compose run --rm migrate   # run DB migrations once db is healthy
 ```
 
 - Frontend: http://localhost:3001
-- Backend: http://localhost:3000 (Swagger UI at http://localhost:3000/api/docs)
+- Backend: http://localhost:3000 (Swagger UI: http://localhost:3000/api/docs)
 - MinIO console: http://localhost:9001 (`minioadmin` / `minioadmin123` by default)
 
 Also start the [`ai`](../ai) service on the same `legalai_net` network — the
-backend reaches it at `http://legalai_ai_service:8000` in Docker mode (see
-`AI_SERVICE_URL` override in `docker-compose.yml`). Without it running, chat
-requests will fail even though the frontend/backend come up fine.
+backend reaches it at `http://legalai_ai_service:8000` in Docker mode. Without
+it the app comes up but AI chat and document ingestion fail.
 
-To rebuild after pulling new code (this project isn't deployed via CI — see
-note at the bottom):
+Rebuild after pulling new code:
 
 ```bash
 cd backend
@@ -76,112 +209,310 @@ docker compose build backend frontend
 docker compose up -d --no-deps backend frontend
 ```
 
-## Local development (without Docker)
+### Local development (hot reload)
 
-Useful for fast iteration (hot reload) on the backend or frontend while
-still running Postgres/MongoDB/MinIO in Docker.
+Infra in Docker, apps natively:
 
 ```bash
 cd backend
-docker network create legalai_net   # first time only
-docker compose up -d db mongo minio  # infra only, no backend/frontend containers
+docker network create legalai_net    # first time only
+docker compose up -d db mongo minio
 ```
 
-**Backend:**
+Backend:
 
 ```bash
 cd backend
-cp .env.example .env   # defaults already point at localhost:5433/27018/9000, matching the ports above
+cp .env.example .env    # defaults point at localhost:5433 / 27018 / 9000
 npm install
 npm run migration:run
-npm run start:dev       # http://localhost:3000, hot reload
+npm run start:dev       # http://localhost:3000
 ```
 
-**Frontend:**
+Frontend:
 
 ```bash
 cd frontend
 npm install
-npm run dev              # http://localhost:3001, hot reload
+npm run dev             # http://localhost:3001
 ```
 
-The frontend reads `NEXT_PUBLIC_API_URL` from `frontend/.env.local`
-(defaults to `http://localhost:3000`, matching the backend above). Unlike
-most env vars, this one is **baked into the build** at compile time (Next.js
-inlines `NEXT_PUBLIC_*` vars) — changing it requires restarting `next dev`,
-and in Docker mode it must be set _before_ `docker compose up --build`
-(passed as a build-arg, not a runtime env var — see the comment in
-`frontend/Dockerfile`).
+The frontend reads `NEXT_PUBLIC_API_URL` from `frontend/.env.local` (default
+`http://localhost:3000`). `NEXT_PUBLIC_*` vars are **inlined at build time** —
+restart `next dev` after changing it; in Docker it is a build-arg and must be
+set before `docker compose up --build` (see `frontend/Dockerfile`).
 
-You'll also need the [`ai`](../ai) service running locally
-(`AI_SERVICE_URL` in `backend/.env` defaults to `http://127.0.0.1:8000`) for
-chat to actually produce answers.
+The `ai` service must also run locally (`AI_SERVICE_URL`, default
+`http://127.0.0.1:8000`) for chat answers.
 
 ## Environment variables
 
-Full reference with explanatory comments: [`backend/.env.example`](backend/.env.example).
-Summary:
+Full reference with comments: [`backend/.env.example`](backend/.env.example).
 
 | Variable | Purpose |
 |---|---|
-| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | PostgreSQL connection (users, chat sessions, documents, pgvector chunks) |
-| `DB_SYNCHRONIZE` | Dev-only escape hatch to auto-sync schema instead of running migrations — leave `false` |
+| `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | PostgreSQL connection (also used by the `ai` service — same DB) |
+| `DB_SYNCHRONIZE` | Dev-only escape hatch to auto-sync schema — leave `false` |
 | `JWT_SECRET`, `JWT_EXPIRES_IN` | Auth token signing |
 | `MONGODB_URI` | MongoDB connection (chat messages) |
-| `MINIO_BUCKET`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_REGION`, `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_USE_SSL` | Object storage for documents/avatars/chat attachments/exported files |
-| `PORT` | Backend listen port (inside the container/process — not the host-mapped port) |
+| `MINIO_BUCKET`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_REGION`, `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_USE_SSL` | Object storage (shared bucket with `ai`) |
+| `PORT` | Backend listen port inside the process/container |
 | `CORS_ORIGINS` | Comma-separated allowed frontend origins |
-| `BACKEND_HOST_PORT`, `FRONTEND_HOST_PORT` | Host-side ports Docker publishes on, only needed if 3000/3001 are already taken |
-| `AI_SERVICE_URL` | Base URL of the sibling `ai` FastAPI service |
-| `FRONTEND_URL` | Used to build password-reset email links |
-| `BACKEND_PUBLIC_URL` | Backend URL reachable from the **browser/Google Docs Viewer** — used to sign short-lived file URLs (documents, avatars, chat attachments, exported `.docx` answers). Must be a real public domain in production, not `localhost` |
-| `NEXT_PUBLIC_API_URL` | Backend URL the **browser** talks to — baked into the frontend bundle at build time, see note above |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` | Outgoing email (password reset). Leave `SMTP_HOST` empty in dev to log the reset link to the console instead of sending real email |
+| `BACKEND_HOST_PORT`, `FRONTEND_HOST_PORT` | Host-side Docker ports, only if 3000/3001 are taken |
+| `AI_SERVICE_URL` | Base URL of the `ai` service |
+| `TOKEN_QUOTA_MAX_TOKENS`, `TOKEN_QUOTA_WINDOW_HOURS` | Per-user AI token quota (anti-abuse) |
+| `FRONTEND_URL` | Builds password-reset email links |
+| `BACKEND_PUBLIC_URL` | Browser-reachable backend URL used for signed file URLs — must be a public domain in production |
+| `NEXT_PUBLIC_API_URL` | Backend URL the browser calls — baked into the FE bundle at build time |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` | Outgoing email; empty `SMTP_HOST` logs the reset link to the console instead |
 
-The frontend itself only needs `NEXT_PUBLIC_API_URL` (`frontend/.env.local`).
+New integrations (PayOS, Redis, RabbitMQ, TURN, Firebase, ...) must add their
+variables to `backend/.env.example` **with placeholder values and a comment**
+and to this table, in the same PR. Never commit real secrets.
 
 ## Database migrations
 
-Schema is migrations-only (no `synchronize`). Common commands (run from `backend/`):
+Schema is **migrations-only** (`synchronize` stays off). From `backend/`:
 
 ```bash
-npm run migration:run       # apply pending migrations
+npm run migration:run       # apply pending
 npm run migration:revert    # roll back the last one
-npm run migration:generate -- src/database/migrations/SomeName   # after entity changes
+npm run migration:generate -- src/database/migrations/SomeName   # draft from entity changes, then review by hand
 ```
 
-In Docker mode, use `docker compose run --rm migrate` instead (a dedicated
-one-off service — the production `backend` image has devDependencies pruned
-and can't run `ts-node`, see comment in `docker-compose.yml`).
+Docker mode: `docker compose run --rm migrate` (the production `backend` image
+has no `ts-node`).
+
+Naming: `src/database/migrations/<timestamp>-<PascalCaseDescription>.ts`, class
+`<PascalCaseDescription><timestamp>`. The project uses a sequential fake
+timestamp — use the next number after the highest existing one (currently
+`1700000000028`, so the next is `1700000000029`). Every migration needs a
+working `down()`, and a header comment explaining **why** the change exists.
 
 ## Default admin account
 
-A first migration seeds a bootstrap admin so a fresh database always has an
-entry point into `/admin`:
+A migration seeds a bootstrap admin: `admin@gmail.com` / `admin`. **Change it
+immediately in any real deployment.**
 
-- Email: `admin@gmail.com`
-- Password: `admin`
+## Development conventions
 
-**Change this password immediately in any real deployment** — it exists
-purely so a new environment isn't locked out before anyone signs up.
+Read this before adding code. When in doubt, copy the closest existing module
+(`thinking-level` is a small, complete example; `document` is a large one).
+
+### General
+
+- Code, identifiers, code comments, commit messages and docs are in **English**.
+  User-facing strings are **never hard-coded** — they go through the i18n
+  dictionaries (Vietnamese `vi` is the default locale, `en` is the second).
+- Comments explain *why* (constraints, past bugs, cross-repo coupling), not
+  *what*. Keep the existing comment density.
+- Keep PRs scoped to one feature/fix. No drive-by refactors or tech migrations
+  (see [Decisions](#decisions)).
+
+### Backend (NestJS)
+
+**Module layout** — `backend/src/modules/<feature>/` (kebab-case folder):
+
+```
+<feature>/
+├── <feature>.module.ts
+├── <feature>.controller.ts          user-facing routes   → @Controller('<feature>s')
+├── <feature>-admin.controller.ts    admin-only routes    → @Controller('admin/<feature>s')
+├── <feature>-public.controller.ts   (only if needed) unauthenticated routes secured another way (signed token)
+├── <feature>.service.ts             all business logic; controllers stay thin
+├── dto/                             class-validator DTOs (create-*, update-*, query-*)
+├── entities/                        TypeORM entities (Postgres)
+├── schemas/                         Mongoose schemas (Mongo), if any
+└── enums/                           enums owned by this feature
+```
+
+Register the module in `app.module.ts`. Lawyer-only routes go in a
+`<feature>-lawyer.controller.ts` under `@Controller('lawyer/<feature>s')`,
+mirroring the admin pattern.
+
+**Auth & roles** — class-level guards, not per-route:
+
+```ts
+@ApiTags('Thinking Level Admin')
+@Controller('admin/thinking-levels')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.ADMIN)
+@ApiBearerAuth()
+export class ThinkingLevelAdminController { ... }
+```
+
+Get the caller with `@CurrentUser()` (`{ id, email, role }`). `JwtStrategy`
+re-checks `isActive` on every request, so locking an account takes effect
+immediately. Ownership checks ("this consultation belongs to this user/lawyer")
+live in the service, not the controller.
+
+**Response envelope** — every JSON endpoint returns `ResponseData`
+(`src/global/globalClass.ts`), and `message` is an **i18n key**, not text:
+
+```ts
+return new ResponseData<ThinkingLevel>(level, HttpStatus.OK, HttpMessage.OK);
+```
+
+`LocalizationInterceptor` (success) and `AllExceptionsFilter` (errors)
+translate the key using the request's `Accept-Language`. Paginated lists also
+set `meta` (`PageMetaDto`).
+
+**Errors & i18n** — throw Nest HTTP exceptions with a translated key:
+
+```ts
+throw new NotFoundException(t('thinkingLevel.notFound'));
+```
+
+Add every new key to **both** `vi` and `en` in `src/i18n/messages.ts`,
+namespaced by feature (`lawyer.*`, `consultation.*`, `wallet.*`, ...). DTO
+validation messages use the lazy form: `@IsNotEmpty({ message: () => t('validation.nameRequired') })`.
+
+**DTOs** — the global `ValidationPipe` uses `whitelist` + `forbidNonWhitelisted`
++ `transform`, so every accepted field must be declared and decorated. Add
+`@ApiProperty` for Swagger. List-query DTOs `extends PageOptionsDto` and the
+service uses `paginate(queryBuilder, dto)` from `src/common/pagination`.
+Beware: on PATCH, class-transformer creates unset fields as `undefined` — merge
+only fields actually present (see `ThinkingLevelService.update`).
+
+**Persistence** — choose the store by data shape:
+
+- **PostgreSQL (TypeORM)**: anything relational or transactional — accounts,
+  lawyer profiles, verification, service offerings, consultations, reviews,
+  reports, wallets, ledger, withdrawals, settings. Table names are PascalCase
+  plural (`'Users'`, `'ThinkingLevels'`); columns camelCase. Prefer soft-disable
+  (`isActive`) over hard delete for anything referenced by history.
+- **MongoDB (Mongoose)**: high-volume append-only logs — AI chat messages,
+  consultation chat messages, AI conversation logs. Reference Postgres rows by
+  numeric id (no real FK).
+- **MinIO**: file bytes only; Postgres stores the `objectKey`. Use a key prefix
+  per kind (existing: `documents/`, `avatars/`, `chat-exports/`; new e.g.
+  `lawyer-documents/`). Browser
+  access goes through a backend route with a short-lived signed token
+  (`MinioService.signFileAccessToken`), never a direct MinIO URL.
+
+**Calling the AI service** — only through `modules/ai/ai.service.ts`. Its TS
+interfaces mirror the Pydantic schemas in `ai/src/schemas/`; a contract change
+must update both repos (separate PRs, linked to each other).
+
+### Planned backend modules (🚧 proposed names)
+
+Keep the two chat domains strictly apart: `chat-session` / `chat-messages`
+are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
+
+| Module | Responsibility |
+|---|---|
+| `practice-area` | Catalog of legal fields, shared by lawyer profiles, services and search filters (admin CRUD) |
+| `lawyer` | `LawyerProfile` (1-1 with `User`, role `lawyer`): bio, experience, practice areas, credentials (MinIO), `verificationStatus` `PENDING`/`APPROVED`/`REJECTED`, `rejectionReason`; lawyer service offerings (area, fee, duration); public search; admin verification queue |
+| `consultation` | Hire request → session lifecycle (e.g. `PENDING` → `ACCEPTED`/`REJECTED`/`CANCELLED` → `IN_PROGRESS` → `COMPLETED`, plus `DISPUTED`/`REFUNDED`); state transitions validated in the service |
+| `consultation-chat` | Socket.IO gateway + Mongo message schema; room per consultation; only participants of an active consultation can join |
+| `call` | WebRTC signaling over Socket.IO (offer/answer/ICE), TURN credential issuing |
+| `review`, `report` | Rating + comment once per completed consultation; reports about lawyers for admin handling |
+| `wallet` | `Wallet` per user/lawyer + immutable `WalletTransaction` ledger; balances: available / pending (held) |
+| `payment` | PayOS top-up: create payment link/QR, verify + process webhook |
+| `withdrawal` | Withdrawal requests (users and lawyers), OTP-confirmed, admin approve/reject |
+| `notification` | In-app notifications (request received, profile approved/rejected, payment done...) |
+
+### Money & wallet rules (🚧 apply when building finance features)
+
+- Amounts are **integer VND**. Never use JS floating point for money. If a
+  column is `bigint`, note that TypeORM returns it as a **string** — use a
+  column transformer, or `integer` if the range is enough.
+- A balance never changes without a matching ledger row; the balance update and
+  the ledger insert happen in **one DB transaction** with a row lock on the
+  wallet (`SELECT ... FOR UPDATE` / pessimistic lock).
+- Ledger rows are append-only; corrections are new compensating rows (refund,
+  reversal), never edits.
+- PayOS webhooks: verify the signature, and make processing **idempotent** on
+  the PayOS order code — a webhook can arrive more than once.
+- Paying for a consultation moves money into a held/pending state; it becomes
+  withdrawable for the lawyer only after completion (rules TBD, see
+  [Decisions](#decisions)).
+- Sensitive actions (withdrawals, bank-account changes) require OTP.
+
+### Realtime (🚧)
+
+- One Socket.IO namespace per concern (e.g. `/consultations`, `/calls`);
+  authenticate the JWT in the handshake and reuse the same active-account check
+  as `JwtStrategy`.
+- Persist the message (Mongo) before broadcasting it; clients load history via
+  REST and receive new messages via socket.
+- Use the Redis adapter so multiple backend instances share rooms.
+
+### Frontend (Next.js)
+
+- **Read `frontend/AGENTS.md` first**: this is Next.js 16 with breaking changes
+  vs older versions — check `node_modules/next/dist/docs/` before using an API
+  you aren't sure about.
+- **Layering**: page/component → Zustand store (`store/`) → service function
+  (`services/<resource>.service.ts`) → `apiClient` (`services/api-client.ts`).
+  Components never call axios directly. Service functions unwrap the
+  `ApiEnvelope<T>` and return `response.data.data`.
+- `apiClient` already attaches `Authorization` and `Accept-Language` and
+  handles 401 → logout + redirect. Show backend errors with
+  `getApiErrorMessage(err)` (already translated by the backend).
+- **Types** in `types/<domain>.ts`, mirroring backend payloads by hand.
+- **i18n**: every UI string goes through `useTranslation()`; add keys to both
+  `vi` and `en` in `lib/i18n/translations.ts`, namespaced (`lawyer.*`,
+  `wallet.*`...).
+- **UI**: shadcn primitives in `components/ui/` (style `base-nova`, built on
+  `@base-ui/react`, icons from `lucide-react`). Add new primitives with the
+  shadcn CLI rather than hand-writing them; feature components live directly
+  in `components/`. Support light/dark theme and mobile widths.
+- Admin list pages use `usePaginatedQuery` + `components/ui/pagination.tsx` +
+  `sortable-table-head.tsx`, like `app/admin/(protected)/users/page.tsx`.
+- **Route guards** are done in `(protected)` layouts using `useAuthStore`
+  (`hasHydrated` + role check), like `app/admin/(protected)/layout.tsx`.
+
+Current routes: `/` and `/sessions/[slug]` (AI chat), `/login`, `/register`,
+`/forgot-password`, `/reset-password`, `/profile`, `/documents/[slug]/view`,
+`/admin/login`, `/admin/(protected)/{dashboard,users,documents,ai-management}`.
+
+Planned routes (🚧 proposed):
+
+| Area | Routes |
+|---|---|
+| User | `/lawyers` (search), `/lawyers/[id]` (profile + hire), `/consultations`, `/consultations/[id]` (chat + call), `/wallet` |
+| Lawyer portal | `/lawyer/(protected)/{onboarding,dashboard,requests,consultations,services,earnings}` with a layout that requires role `lawyer` |
+| Admin | `/admin/(protected)/{lawyers,lawyer-verifications,consultations,finance,practice-areas}` |
+
+## Git workflow & commits
+
+- Remote: `origin` = `LegalMateVN/fe-be`.
+- Branches: `main` = stable/release, `develop` = integration. Work on
+  `feat/<topic>`, `fix/<topic>`, `docs/<topic>`, `perf/<topic>`,
+  `refactor/<topic>` branched from `develop`; open a PR into `develop`; merge
+  `develop` → `main` for a release.
+- Commits follow **Conventional Commits** in English, imperative mood:
+  `feat(lawyer): add verification queue for admins`,
+  `fix(chat): ...`, `docs: ...`. Scope = module/area name.
+- A PR that changes the BE ↔ AI contract links the matching PR in `ai`.
 
 ## Tests
 
 ```bash
 cd backend
-npm run test        # unit
-npm run test:e2e    # e2e
-npm run test:cov    # coverage
+npm run lint
+npm run test        # unit (*.spec.ts next to the code)
+npm run test:e2e
+npm run test:cov
 
 cd frontend
 npm run lint
+npm run build       # type-checks the whole app
 ```
+
+Business rules with money or state transitions (wallet, consultation) must
+ship with unit tests for their service.
 
 ## Deployment note
 
-This project doesn't have CI/CD — the production server has no `git`
-checkout of this repo, code is copied over and rebuilt manually via SSH
-(`docker compose build backend frontend && docker compose up -d --no-deps
-backend frontend`, same commands as "Quick start" above, run against the
-files on the server rather than a git clone). Keep this in mind: merging a
-PR does not deploy it.
+No CI/CD: the production server has no git checkout; code is copied over and
+rebuilt manually via SSH (`docker compose build backend frontend && docker
+compose up -d --no-deps backend frontend`). Merging a PR does not deploy it.
+
+## Further reading
+
+- [`architecture.md`](architecture.md), [`backend-architecture.md`](backend-architecture.md),
+  [`ai-service-architecture.md`](ai-service-architecture.md) — diagrams of the
+  **Phase 1** (chatbot) system; Phase 2 components aren't in them yet.
+- [`../ai/README.md`](../ai/README.md) — AI service setup, RAG pipeline, API contract.

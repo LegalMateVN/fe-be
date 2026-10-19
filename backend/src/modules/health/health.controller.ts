@@ -19,7 +19,7 @@ export class HealthController {
   check(): ResponseData<HealthStatus> {
     const data: HealthStatus = {
       status: 'ok',
-      service: 'AI Legal Chatbot API',
+      service: 'LegalMate API',
       environment: process.env.NODE_ENV ?? 'development',
     };
 

@@ -22,7 +22,7 @@ export default function AdminLoginPage() {
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const { t } = useTranslation();
-  useDocumentTitle(`${t("adminLogin.title")} · LegalMateVN Admin`);
+  useDocumentTitle(`${t("adminLogin.title")} · LegalMate Admin`);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

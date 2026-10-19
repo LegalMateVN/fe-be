@@ -51,7 +51,7 @@ export class MailService {
     await this.transporter.sendMail({
       from:
         this.configService.get<string>('MAIL_FROM') ||
-        '"LegalMateVN" <no-reply@legalmate.local>',
+        '"LegalMate" <no-reply@legalmate.local>',
       to,
       subject,
       html,

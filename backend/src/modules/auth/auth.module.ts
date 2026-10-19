@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PassportModule } from '@nestjs/passport';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { UserModule } from '../user/user.module';
+import { LawyerModule } from '../lawyer/lawyer.module';
 import { MailModule } from '../mail/mail.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -14,6 +15,7 @@ import { PasswordResetToken } from './entities/password-reset-token.entity';
 @Module({
   imports: [
     UserModule,
+    LawyerModule,
     MailModule,
     PassportModule,
     TypeOrmModule.forFeature([PasswordResetToken]),

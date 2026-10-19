@@ -1,0 +1,575 @@
+# Phase 2 — Thiết kế dữ liệu và nghiệp vụ tư vấn luật sư
+
+Tài liệu này chốt mô hình dữ liệu và quy tắc nghiệp vụ cho phần mở rộng từ
+chatbot AI thành nền tảng LegalMate (tài liệu mô tả dự án mục 3.1, 3.3, 3.4):
+luật sư và kiểm duyệt, dịch vụ và lịch làm việc, phiên tư vấn (đặt lịch và tư
+vấn ngay), nhắn tin/gọi, ví và thanh toán, đánh giá và tranh chấp.
+
+Chưa có migration nào ở bước này. Mỗi bước triển khai tạo bảng của chính nó
+(xem [Lộ trình tạo bảng](#8-lộ-trình-tạo-bảng)) để không có bảng nằm sẵn mà
+chưa có code dùng.
+
+Theo đúng convention hiện có của `backend/`: bảng PascalCase số nhiều, `id`
+integer tự tăng, cột `slug` uuid cho những gì lộ ra URL, cột camelCase, enum là
+Postgres enum, migration SQL viết tay đánh số tiếp từ `1700000000029`, tin nhắn
+lưu MongoDB.
+
+## 1. Quyết định đã chốt
+
+| Tham số | Giá trị mặc định | Ghi chú |
+|---|---|---|
+| Phí nền tảng | 10% | Admin chỉnh được; chốt cứng vào từng phiên lúc thuê |
+| Đặt lịch hẹn | Có ngay từ bản đầu | Luật sư mở khung giờ rảnh, user chọn giờ |
+| Tư vấn ngay | Có ngay từ bản đầu | Luật sư bật "Sẵn sàng tư vấn ngay", user chat/gọi liền |
+| Hạn luật sư trả lời (đặt lịch) | 24 giờ | Hoặc tới giờ bắt đầu phiên nếu sớm hơn |
+| Hạn luật sư trả lời (tư vấn ngay) | 2 phút | Hết hạn thì huỷ và hoàn 100% |
+| Huỷ phiên đặt lịch | Chậm nhất 30 phút trước giờ hẹn | Hoàn 100%; sau mốc này không huỷ được |
+| Huỷ phiên tư vấn ngay | Chỉ khi luật sư chưa nhận | Hoàn 100% |
+| Thu nhập luật sư chờ | 72 giờ | Hạn để user khiếu nại; sau đó mới rút được |
+| Bước lịch | 30 phút | Thời lượng dịch vụ là bội số của 30 |
+| Nhắc lịch | 10 phút trước giờ hẹn | Cho cả hai bên |
+| Mở lịch tối đa | 14 ngày tới | |
+| Vào phòng sớm | 5 phút trước giờ hẹn | Chỉ gửi tin khi phiên đang `in_progress` |
+
+Tất cả nằm trong bảng `PlatformSettings` để admin chỉnh.
+
+## 2. Ý tưởng chính
+
+1. **Luật sư là một `User` có `role = lawyer`** kèm `LawyerProfiles` (1-1). Dùng
+   lại toàn bộ đăng nhập, JWT, avatar, quên mật khẩu.
+2. **Hai loại trạng thái tách biệt** (tài liệu mục 3.3): trạng thái tài khoản là
+   `Users.isActive` có sẵn; trạng thái kiểm duyệt là
+   `LawyerProfiles.verificationStatus`.
+3. **Phiên tư vấn có hai trục trạng thái**: `status` (diễn biến nghiệp vụ) và
+   `settlementStatus` (tiền đang ở đâu). Mỗi trục ít trạng thái, dễ kiểm soát.
+4. **Chốt giá lúc thuê**: phiên lưu lại giá, thời lượng, % phí, phí, thu nhập
+   luật sư. Luật sư đổi giá sau đó không ảnh hưởng phiên cũ.
+5. **Tiền đi qua ví hệ thống**: `ESCROW` giữ tiền của phiên chưa xong,
+   `PLATFORM_REVENUE` nhận phí. Mọi biến động là chuyển tiền giữa hai ví, ghi
+   sổ cái có số dư trước/sau.
+6. **Database tự chặn những lỗi nguy hiểm nhất**: trùng lịch (ràng buộc
+   `EXCLUDE`), trả/hoàn tiền hai lần (`idempotencyKey` unique). Không chỉ dựa
+   vào kiểm tra trong code, vì hai request đồng thời có thể cùng lọt qua.
+7. **Phiên chỉ hoàn thành khi luật sư nộp "Kết quả tư vấn"** (tóm tắt, căn cứ
+   pháp lý, khuyến nghị). User có tài liệu để giữ, admin có căn cứ khi tranh
+   chấp.
+8. **Mọi hạn chót được kiểm tra ở cả hai nơi**: handler từ chối thao tác quá
+   hạn (vd: luật sư bấm nhận sau `respondBy`), còn cron mỗi phút dọn các phiên
+   quá hạn. Cron chậm vài chục giây cũng không gây sai.
+
+Nhiều quy tắc vận hành (huỷ trước 30 phút, nhắc trước 10 phút, bước lịch 30
+phút, tư vấn ngay theo trạng thái sẵn sàng, nhật ký sự kiện phiên, ví giữ tiền
+trung gian, bắt buộc kết quả tư vấn mới kết thúc phiên) được tham khảo từ một
+nền tảng khám bệnh từ xa đang vận hành, có điều chỉnh cho LegalMate.
+
+## 3. Mô hình dữ liệu
+
+### 3.1. Luật sư, dịch vụ, lịch làm việc
+
+```mermaid
+erDiagram
+  Users ||--o| LawyerProfiles : "là luật sư"
+  LawyerProfiles ||--o{ LawyerExperiences : "học vấn, công tác"
+  LawyerProfiles ||--o{ LawyerDocuments : "giấy tờ"
+  LawyerProfiles ||--o{ LawyerVerificationRequests : "lần gửi duyệt"
+  LawyerProfiles ||--o{ LawyerPracticeAreas : "hành nghề"
+  PracticeAreas ||--o{ LawyerPracticeAreas : "gồm"
+  LawyerProfiles ||--o{ LawyerServices : "cung cấp"
+  PracticeAreas ||--o{ LawyerServices : "thuộc"
+  LawyerProfiles ||--o{ LawyerAvailabilities : "mở lịch"
+  Users ||--o{ Notifications : "nhận"
+
+  LawyerProfiles {
+    int id PK
+    int userId FK, UK
+    uuid slug UK
+    text bio
+    int yearsOfExperience
+    string licenseNumber
+    string barAssociation
+    string lawFirm
+    string province
+    enum verificationStatus "draft / pending / approved / rejected"
+    text rejectionReason
+    enum availabilityStatus "offline / online / available_now / busy"
+    timestamptz lastSeenAt
+    bool isAcceptingRequests
+    numeric avgRating
+    int reviewCount
+    int completedCount
+    int cancelCount
+    int noShowCount
+  }
+  LawyerExperiences {
+    int id PK
+    int lawyerProfileId FK
+    enum type "education / work"
+    string title
+    string organization
+    date fromDate
+    date toDate
+  }
+  LawyerDocuments {
+    int id PK
+    int lawyerProfileId FK
+    enum type "license / bar_card / id_card / other"
+    string objectKey "MinIO lawyer-docs/"
+    string fileName
+    string mimeType
+    int size
+  }
+  LawyerVerificationRequests {
+    int id PK
+    int lawyerProfileId FK
+    jsonb snapshot
+    enum status "pending / approved / rejected"
+    text reason
+    int reviewedById FK
+    timestamptz submittedAt
+    timestamptz reviewedAt
+  }
+  PracticeAreas {
+    int id PK
+    string name
+    string slug UK
+    text description
+    bool isActive
+  }
+  LawyerPracticeAreas {
+    int lawyerProfileId PK, FK
+    int practiceAreaId PK, FK
+  }
+  LawyerServices {
+    int id PK
+    int lawyerProfileId FK
+    int practiceAreaId FK
+    string name
+    text description
+    enum channel "chat / call"
+    int durationMinutes "bội số của 30"
+    bigint price "VND"
+    bool allowScheduled
+    bool allowInstant
+    bool isActive
+  }
+  LawyerAvailabilities {
+    int id PK
+    int lawyerProfileId FK
+    timestamptz startAt
+    timestamptz endAt
+    bool isHidden
+  }
+  Notifications {
+    int id PK
+    int userId FK
+    string type
+    string title
+    text body
+    jsonb data
+    timestamptz readAt
+  }
+```
+
+- `LawyerVerificationRequests`: mỗi lần gửi duyệt là một dòng, admin xem được
+  lịch sử. Khi luật sư đã được duyệt sửa thông tin nhạy cảm (số chứng chỉ, đoàn
+  luật sư, giấy tờ), một yêu cầu mới được tạo; hồ sơ đã duyệt vẫn hiển thị công
+  khai trong lúc chờ.
+- `LawyerDocuments`: chỉ admin và chính luật sư đó xem được file.
+- `availabilityStatus`: luật sư tự bật/tắt `available_now`. Hệ thống tự chuyển
+  `busy` khi có phiên đang diễn ra, và `offline` khi mất kết nối socket quá 2
+  phút (`lastSeenAt`).
+- `LawyerAvailabilities` là khung giờ rảnh luật sư mở, không cắt slot sẵn.
+  Frontend tính giờ còn trống = khung giờ rảnh trừ các phiên đã đặt, theo bước
+  30 phút. Cách này hợp với dịch vụ dài 30/60/90 phút hơn là cắt slot cố định.
+- `PracticeAreas` cũng là đầu vào cho bước 9: AI gợi ý luật sư cùng lĩnh vực
+  khi không trả lời được.
+- `Users`: chỉ thêm giá trị `lawyer` vào enum `Role`, không đổi cột nào khác.
+
+### 3.2. Phiên tư vấn, nhắn tin, đánh giá
+
+```mermaid
+erDiagram
+  Users ||--o{ Consultations : "thuê"
+  LawyerProfiles ||--o{ Consultations : "nhận"
+  LawyerServices ||--o{ Consultations : "theo dịch vụ"
+  Users ||--o{ Conversations : "tham gia"
+  LawyerProfiles ||--o{ Conversations : "tham gia"
+  Conversations ||--o{ Consultations : "gom theo cặp"
+  Consultations ||--o{ ConsultationEvents : "nhật ký"
+  Consultations ||--o| Reviews : "được đánh giá"
+  Consultations ||--o{ Reports : "báo cáo, tranh chấp"
+  Consultations ||--o{ ConsultationCallSessions : "cuộc gọi"
+
+  Consultations {
+    int id PK
+    uuid slug UK
+    int userId FK
+    int lawyerProfileId FK
+    int serviceId FK
+    int conversationId FK
+    enum mode "scheduled / instant"
+    enum channel "chat / call"
+    timestamptz startAt
+    timestamptz endAt
+    timestamptz respondBy
+    text problemDescription
+    string serviceName "chốt lúc thuê"
+    bigint price "chốt lúc thuê"
+    numeric platformFeePercent "chốt lúc thuê"
+    bigint platformFee
+    bigint lawyerEarning
+    enum status
+    enum settlementStatus
+    timestamptz settleAt "completedAt + 72h"
+    text summary
+    text legalBasis
+    text recommendations
+    timestamptz summarySubmittedAt
+    int cancelledById FK
+    text cancelReason
+    timestamptz completedAt
+  }
+  ConsultationEvents {
+    int id PK
+    int consultationId FK
+    string type
+    int actorId FK
+    jsonb metadata
+    timestamptz createdAt
+  }
+  Conversations {
+    int id PK
+    int userId FK
+    int lawyerProfileId FK
+    timestamptz lastMessageAt
+  }
+  Reviews {
+    int id PK
+    int consultationId FK, UK
+    int userId FK
+    int lawyerProfileId FK
+    smallint rating "1 đến 5"
+    text comment
+    bool isAnonymous
+    bool isHidden
+  }
+  Reports {
+    int id PK
+    int reporterId FK
+    int lawyerProfileId FK
+    int consultationId FK
+    enum category "misconduct / quality / dispute_refund / other"
+    text description
+    enum status "open / reviewing / resolved / dismissed"
+    text adminNote
+    int resolvedById FK
+  }
+  ConsultationCallSessions {
+    int id PK
+    int consultationId FK
+    string roomId
+    timestamptz startedAt
+    timestamptz endedAt
+    int durationSeconds
+  }
+```
+
+**Chống trùng lịch bằng database** (cần `CREATE EXTENSION btree_gist`):
+
+```sql
+ALTER TABLE "Consultations" ADD CONSTRAINT "EX_Consultations_lawyer_time"
+  EXCLUDE USING gist ("lawyerProfileId" WITH =, tstzrange("startAt", "endAt") WITH &&)
+  WHERE ("status" IN ('requested', 'confirmed', 'in_progress'));
+
+ALTER TABLE "Consultations" ADD CONSTRAINT "EX_Consultations_user_time"
+  EXCLUDE USING gist ("userId" WITH =, tstzrange("startAt", "endAt") WITH &&)
+  WHERE ("status" IN ('requested', 'confirmed', 'in_progress'));
+```
+
+Hai user bấm đặt cùng một giờ của cùng luật sư cùng lúc thì chỉ một người
+thành công. Phiên tư vấn ngay cũng chiếm khoảng thời gian của nó nên không thể
+chồng lên phiên đã đặt lịch. Ngoài ra, code kiểm tra giờ đặt nằm trọn trong một
+`LawyerAvailabilities` không bị ẩn (chỉ áp dụng cho phiên đặt lịch).
+
+- `Conversations`: unique theo cặp (`userId`, `lawyerProfileId`), giữ qua nhiều
+  phiên. Ngoài giờ phiên thì chỉ đọc lại lịch sử.
+- `ConsultationEvents`: ghi một lần, không sửa. Loại sự kiện: `status_changed`,
+  `user_joined`, `lawyer_joined`, `user_left`, `lawyer_left`, `call_started`,
+  `call_ended`, `call_declined`, `call_timeout`, `summary_submitted`,
+  `reminder_sent`. Dùng để xét vắng mặt và làm bằng chứng khi tranh chấp.
+- `ConsultationCallSessions` làm ở bước 8.
+- MongoDB, collection `consultation_messages` (tách khỏi tin nhắn chat AI hiện
+  có): `conversationId`, `consultationId`, `senderId`, `type` (text / file /
+  system), `content`, `attachments[]` (`objectKey`, `fileName`, `mimeType`,
+  `size`), `readAt`, `createdAt`. Index (`conversationId`, `createdAt`).
+
+### 3.3. Ví và tiền
+
+```mermaid
+erDiagram
+  Users ||--o| Wallets : "sở hữu"
+  Wallets ||--o{ WalletTransactions : "sổ cái"
+  Users ||--o{ TopupOrders : "nạp tiền"
+  Users ||--o{ BankAccounts : "lưu tài khoản"
+  Users ||--o{ WithdrawalRequests : "rút tiền"
+  BankAccounts ||--o{ WithdrawalRequests : "nhận tiền"
+
+  Wallets {
+    int id PK
+    int userId FK, UK "null với ví hệ thống"
+    string code UK "ESCROW / PLATFORM_REVENUE"
+    bigint balance
+    bigint pendingBalance
+  }
+  WalletTransactions {
+    int id PK
+    uuid groupId
+    int walletId FK
+    enum direction "debit / credit"
+    enum bucket "available / pending"
+    enum type
+    bigint amount
+    bigint balanceBefore
+    bigint balanceAfter
+    string refType
+    int refId
+    string idempotencyKey UK
+    text note
+    int createdById FK
+    timestamptz createdAt
+  }
+  TopupOrders {
+    int id PK
+    bigint orderCode UK "PayOS"
+    int userId FK
+    bigint amount
+    enum status "pending / paid / cancelled / expired"
+    string checkoutUrl
+    timestamptz paidAt
+    jsonb webhookPayload
+  }
+  BankAccounts {
+    int id PK
+    int userId FK
+    string bankCode
+    string bankName
+    string accountNumber
+    string accountHolderName
+    bool isDefault
+  }
+  WithdrawalRequests {
+    int id PK
+    int userId FK
+    int bankAccountId FK
+    bigint amount
+    bigint feeAmount
+    jsonb bankSnapshot
+    enum status "pending / paid / rejected"
+    string payoutReference
+    text adminNote
+    int processedById FK
+    timestamptz processedAt
+  }
+  PlatformSettings {
+    int id PK "luôn = 1"
+    numeric platformFeePercent
+    bigint minServicePrice
+    bigint maxServicePrice
+    int requestResponseHours
+    int instantResponseSeconds
+    int cancelCutoffMinutes
+    int slotStepMinutes
+    int reminderBeforeMinutes
+    int scheduleHorizonDays
+    int joinEarlyMinutes
+    int earningHoldHours
+    bigint minWithdrawalAmount
+    bigint dailyWithdrawalLimit
+  }
+```
+
+- `WalletTransactions.type`: `topup`, `consultation_hold`,
+  `consultation_refund`, `consultation_release`, `platform_fee`,
+  `earning_settle`, `withdrawal_hold`, `withdrawal_refund`, `withdrawal_payout`,
+  `adjustment`.
+- Mỗi lần chuyển tiền tạo hai dòng (ghi nợ ví nguồn, ghi có ví đích) chung một
+  `groupId`. Nạp tiền và chi trả rút tiền chỉ có một dòng vì phía còn lại nằm
+  ngoài hệ thống.
+- `adjustment`: admin cộng/trừ tay, bắt buộc ghi `note` và `createdById`. Dùng
+  để demo và test khi chưa nối PayOS.
+- `WithdrawalRequests.bankSnapshot`: chụp lại thông tin ngân hàng lúc tạo yêu
+  cầu, user sửa `BankAccounts` sau đó không ảnh hưởng.
+
+## 4. Vòng đời phiên tư vấn
+
+```mermaid
+stateDiagram-v2
+  [*] --> requested : user đặt và trả tiền
+  requested --> confirmed : luật sư nhận (đặt lịch)
+  requested --> in_progress : luật sư nhận (tư vấn ngay)
+  requested --> rejected : luật sư từ chối
+  requested --> expired : quá respondBy
+  requested --> cancelled : user huỷ
+  confirmed --> cancelled : huỷ trước giờ hẹn 30 phút
+  confirmed --> in_progress : tới startAt
+  in_progress --> cancelled : tới endAt mà luật sư vắng mặt
+  in_progress --> completed : luật sư nộp kết quả tư vấn
+  completed --> disputed : user khiếu nại trong 72 giờ
+  disputed --> completed : admin xử lý xong
+  rejected --> [*]
+  expired --> [*]
+  cancelled --> [*]
+  completed --> [*]
+```
+
+| Quy tắc | Đặt lịch (`scheduled`) | Tư vấn ngay (`instant`) |
+|---|---|---|
+| Điều kiện đặt | Giờ nằm trong khung rảnh của luật sư, trong 14 ngày tới, không trùng lịch | Luật sư đang `available_now`, không trùng lịch trong `[bây giờ, bây giờ + thời lượng]` |
+| `respondBy` | Mốc sớm hơn giữa (lúc gửi + 24 giờ) và `startAt` | Lúc gửi + 2 phút |
+| Luật sư nhận | `confirmed`, tới `startAt` cron chuyển `in_progress` | `in_progress` ngay; `startAt` = lúc nhận, `endAt` = lúc nhận + thời lượng |
+| Huỷ | User hoặc luật sư, khi `requested`/`confirmed`, chậm nhất 30 phút trước `startAt`; hoàn 100% | User huỷ khi luật sư chưa nhận; hoàn 100% |
+| Bị từ chối / hết hạn | Hoàn 100% | Hoàn 100%, gợi ý luật sư khác đang sẵn sàng |
+| Vắng mặt | Tới `endAt` mà không có sự kiện `lawyer_joined`: `cancelled`, hoàn 100%, `noShowCount + 1`. User vắng mà luật sư có mặt: phiên vẫn tính | Như đặt lịch |
+| Kết thúc | Luật sư nộp kết quả tư vấn (được nộp sớm). Sau `endAt` chưa nộp thì hệ thống nhắc, admin thấy danh sách quá hạn, tiền vẫn giữ | Như đặt lịch |
+| Nhắn tin | Chỉ khi `in_progress`; vào phòng từ 5 phút trước | Chỉ khi `in_progress` |
+| Đổi lịch | Chưa có trong bản đầu: huỷ rồi đặt lại | Không áp dụng |
+
+Luật sư huỷ phiên được tính vào `cancelCount` để admin theo dõi.
+
+### Luồng tư vấn ngay
+
+```mermaid
+sequenceDiagram
+  actor U as User
+  participant BE as Backend
+  actor L as Luật sư
+  L->>BE: Bật Sẵn sàng tư vấn ngay
+  U->>BE: Chọn Tư vấn ngay và dịch vụ
+  BE->>BE: Kiểm tra available_now, không trùng lịch, đủ số dư
+  BE->>BE: Giữ tiền vào ESCROW, tạo phiên requested, respondBy = 2 phút
+  BE-->>L: Socket báo yêu cầu mới (đổ chuông)
+  alt Nhận trong 2 phút
+    L->>BE: Nhận
+    BE->>BE: in_progress, luật sư chuyển busy
+    BE-->>U: Mở phòng chat hoặc gọi
+  else Từ chối hoặc hết 2 phút
+    BE->>BE: rejected hoặc expired, hoàn 100%
+    BE-->>U: Gợi ý luật sư khác đang sẵn sàng
+  end
+```
+
+### Trạng thái sẵn sàng của luật sư
+
+```mermaid
+stateDiagram-v2
+  [*] --> offline
+  offline --> online : mở ứng dụng
+  online --> available_now : bật tư vấn ngay
+  available_now --> online : tắt tư vấn ngay
+  available_now --> busy : phiên bắt đầu
+  online --> busy : phiên đặt lịch bắt đầu
+  busy --> available_now : phiên kết thúc, vẫn bật
+  busy --> online : phiên kết thúc, đã tắt
+  online --> offline : mất kết nối 2 phút
+  available_now --> offline : mất kết nối 2 phút
+```
+
+## 5. Kiểm duyệt luật sư
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft : đăng ký vai trò luật sư
+  draft --> pending : gửi hồ sơ và giấy tờ
+  pending --> approved : admin duyệt
+  pending --> rejected : admin từ chối kèm lý do
+  rejected --> pending : sửa và gửi lại
+  approved --> approved : sửa thông tin nhạy cảm tạo yêu cầu duyệt mới
+```
+
+Chỉ luật sư `approved` và `Users.isActive = true` mới hiện trong tìm kiếm và
+nhận được yêu cầu. Kết quả duyệt gửi qua `Notifications`.
+
+## 6. Dòng tiền
+
+```mermaid
+stateDiagram-v2
+  [*] --> held : tiền vào ESCROW
+  held --> refunded : rejected, expired, cancelled
+  held --> released : completed, tiền vào pendingBalance luật sư
+  released --> settled : hết 72 giờ hoặc admin bác khiếu nại
+  released --> refunded : admin hoàn toàn bộ
+  released --> partially_refunded : admin hoàn một phần
+```
+
+Ví dụ: dịch vụ 500.000đ, phí 10%.
+
+| Sự kiện | Chuyển tiền | `settlementStatus` |
+|---|---|---|
+| User nạp 1.000.000đ qua PayOS | ngoài hệ thống → user `balance` +1.000.000 | |
+| Thuê | user `balance` → `ESCROW`: 500.000 | `held` |
+| Hoàn thành | `ESCROW` → luật sư `pendingBalance`: 450.000; `ESCROW` → `PLATFORM_REVENUE`: 50.000 | `released` |
+| Hết 72 giờ không khiếu nại | luật sư `pendingBalance` → `balance`: 450.000 | `settled` |
+| Từ chối / hết hạn / huỷ / luật sư vắng mặt | `ESCROW` → user `balance`: 500.000 | `refunded` |
+| Tranh chấp, admin hoàn X đồng | lấy từ `pendingBalance` luật sư và `PLATFORM_REVENUE` theo tỷ lệ 90/10, trả user | `partially_refunded` |
+| Rút tiền | user `balance` → `ESCROW` khi tạo yêu cầu; admin chuyển khoản xong thì ghi `withdrawal_payout`; admin từ chối thì `ESCROW` → user | |
+
+Vì thu nhập nằm ở `pendingBalance` trong 72 giờ, hoàn tiền khi tranh chấp
+không bao giờ phải trừ vào số dư luật sư đã rút được, nên ví không bị âm.
+
+**Quy tắc bắt buộc**
+
+- Tiền là số nguyên VND, kiểu `bigint`. TypeORM trả `bigint` dạng string, dùng
+  transformer sang `number` (an toàn tới 2^53).
+- Mỗi lần chuyển tiền chạy trong một DB transaction, khoá các dòng ví liên quan
+  bằng `SELECT … FOR UPDATE` theo thứ tự `id` tăng dần để tránh deadlock.
+- `idempotencyKey` unique, vd `consultation:42:release`,
+  `consultation:42:refund`, `topup:9001`. Gọi lại lần hai thì database từ chối,
+  không thể trả hay hoàn tiền hai lần.
+- Webhook PayOS chỉ cộng tiền khi
+  `UPDATE "TopupOrders" SET status = 'paid' WHERE "orderCode" = $1 AND status = 'pending'`
+  cập nhật được đúng một dòng.
+- Bất biến kiểm tra được bất cứ lúc nào:
+  tổng (`balance` + `pendingBalance`) của mọi ví = tổng nạp − tổng đã chi trả
+  rút tiền; và `balanceAfter` của dòng sổ cái mới nhất = số dư hiện tại của ví.
+- Rút tiền: tối thiểu `minWithdrawalAmount`, tổng mỗi ngày không vượt
+  `dailyWithdrawalLimit`, admin duyệt tay và ghi `payoutReference` (mã giao dịch
+  ngân hàng).
+
+## 7. Tác vụ tự động
+
+Một cron mỗi phút (`@nestjs/schedule`) quét database. Không cần Redis, server
+khởi động lại không mất việc. Mỗi tác vụ chỉ chuyển trạng thái khi trạng thái
+hiện tại còn đúng (`UPDATE … WHERE status = 'confirmed'`), nên chạy lặp lại
+không gây hại.
+
+| Tác vụ | Điều kiện | Kết quả |
+|---|---|---|
+| Hết hạn yêu cầu | `requested` và `respondBy < now` | `expired`, hoàn tiền, báo user |
+| Bắt đầu phiên | `confirmed` và `startAt <= now` | `in_progress`, luật sư `busy` |
+| Nhắc lịch | `confirmed` và `startAt - 10 phút <= now`, chưa nhắc | Thông báo hai bên, ghi `reminder_sent` |
+| Kết thúc giờ phiên | `in_progress` và `endAt <= now` | Xét vắng mặt; hoặc nhắc nộp kết quả tư vấn |
+| Chốt thu nhập | `settlementStatus = released`, `settleAt <= now`, không `disputed` | `pendingBalance` → `balance`, `settled` |
+| Hết hạn đơn nạp | `TopupOrders.pending` quá hạn PayOS | `expired` |
+| Luật sư mất kết nối | `lastSeenAt` quá 2 phút | `offline` |
+
+## 8. Lộ trình tạo bảng
+
+| Bước | Bảng / thay đổi |
+|---|---|
+| 2. Luật sư và kiểm duyệt | `Role.lawyer`, `LawyerProfiles`, `LawyerExperiences`, `LawyerDocuments`, `LawyerVerificationRequests`, `PracticeAreas`, `LawyerPracticeAreas`, `PlatformSettings`, `Notifications` |
+| 3. Dịch vụ và lịch | `LawyerServices`, `LawyerAvailabilities` |
+| 4. Phiên tư vấn | `Consultations` (kèm 2 ràng buộc `EXCLUDE`), `ConsultationEvents`, `Conversations`, cron |
+| 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions`, `TopupOrders`, `BankAccounts`, `WithdrawalRequests` |
+| 6. Chat realtime | Socket.IO gateway, `consultation_messages` (MongoDB), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
+| 7. Đánh giá, báo cáo | `Reviews`, `Reports`, xử lý tranh chấp |
+| 8. Gọi điện | `ConsultationCallSessions` |
+
+Tư vấn ngay có dữ liệu từ bước 3–4, nhưng chỉ chạy trọn vẹn sau bước 6 (cần
+socket để đổ chuông và theo dõi `lastSeenAt`).
+
+**Thông báo** (`Notifications.type`): `verification_approved`,
+`verification_rejected`, `consultation_requested`, `instant_request_incoming`,
+`consultation_confirmed`, `consultation_rejected`, `consultation_expired`,
+`consultation_cancelled`, `consultation_reminder`, `consultation_started`,
+`summary_required`, `consultation_completed`, `new_message`, `dispute_opened`,
+`dispute_resolved`, `topup_succeeded`, `withdrawal_paid`, `withdrawal_rejected`.

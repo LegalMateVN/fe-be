@@ -42,7 +42,12 @@ services:
       - legalai_net
 
   minio:
-    image: minio/minio:latest
+    # minio/minio (Docker Hub) và quay.io/minio/minio không còn public nữa —
+    # pull báo "repository does not exist". pgsty/minio là bản fork cộng đồng
+    # build từ cùng source MinIO (cùng binary, lệnh `server`, biến
+    # MINIO_ROOT_*, định dạng dữ liệu), nên volume minio_data cũ dùng tiếp
+    # được. Ghim version cụ thể thay vì :latest.
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     # MinIO's own S3 request validation rejects Host headers containing "_"
     # (RFC 1123 hostname rules) — hyphen, not underscore, so cross-repo
     # callers (see ../../ai/docker-compose.yml) that reach this container by

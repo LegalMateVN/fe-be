@@ -1,6 +1,6 @@
-# Legal AI — fe-be (Frontend + Backend)
+# LegalMate — fe-be (Frontend + Backend)
 
-Web app for the Legal AI chatbot: a Next.js frontend and a NestJS backend. A
+Web app for LegalMate (currently the LegalMate AI chatbot): a Next.js frontend and a NestJS backend. A
 sibling repository, [`ai`](../ai), runs the FastAPI/LangGraph RAG service
 that answers legal questions — this repo calls it over HTTP, it does not
 contain any AI/RAG logic itself.
@@ -33,7 +33,7 @@ fe-be/
 - Docker Desktop (for the "run via Docker" path, and required either way for
   Postgres/MongoDB/MinIO unless you install those natively)
 - The [`ai`](../ai) repo checked out as a **sibling directory** — Docker mode
-  expects the layout `Legal_AI/fe-be` + `Legal_AI/ai` (see that repo's
+  expects the layout `legalmatevn/fe-be` + `legalmatevn/ai` (see that repo's
   README for how to run it)
 - LibreOffice, if you want DOCX→PDF preview to work outside Docker (already
   installed in the backend's Docker image) — see

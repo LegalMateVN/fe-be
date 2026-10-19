@@ -26,7 +26,7 @@ export default function NormalizedDocumentViewPage() {
   const [normalizedText, setNormalizedText] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  useDocumentTitle(title ? `${title} · Legal AI Admin` : undefined);
+  useDocumentTitle(title ? `${title} · LegalMate Admin` : undefined);
 
   const isAuthorized = hasHydrated && user?.role === "admin";
 

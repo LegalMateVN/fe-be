@@ -4,7 +4,7 @@ import { useEffect } from "react";
 
 // Sets the browser tab title for a specific page (like Gemini/ChatGPT:
 // each page/conversation gets its own tab name) — replacing the fixed
-// static "Legal AI Chatbot" title declared in app/layout.tsx.
+// static "LegalMate" title declared in app/layout.tsx.
 //
 // 2 "cleaner" approaches were TRIED and BOTH FAILED, verified with a
 // MutationObserver + polling (document.title read back IMMEDIATELY after

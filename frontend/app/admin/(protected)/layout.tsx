@@ -106,7 +106,7 @@ export default function AdminLayout({
               <Scale className="text-primary-foreground w-5 h-5" />
             </div>
             <span className="font-bold text-lg text-foreground">
-              Legal AI Admin
+              LegalMate Admin
             </span>
           </button>
         </SidebarHeader>

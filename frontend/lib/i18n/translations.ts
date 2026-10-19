@@ -319,7 +319,7 @@ export const vi = {
   "adminDocuments.dropzoneChangeFile": "Chọn tệp khác",
 
   // login page
-  "login.title": "Đăng nhập Legal AI",
+  "login.title": "Đăng nhập LegalMate",
   "login.subtitle": "Vui lòng nhập thông tin tài khoản của bạn",
   "login.submitting": "Đang xử lý...",
   "login.noAccount": "Chưa có tài khoản?",
@@ -327,7 +327,7 @@ export const vi = {
 
   // register page
   "register.createError": "Không thể tạo tài khoản. Vui lòng thử lại sau.",
-  "register.title": "Đăng ký Legal AI",
+  "register.title": "Đăng ký LegalMate",
   "register.subtitle": "Tạo tài khoản để sử dụng trợ lý pháp luật",
   "register.successMessage": "Đăng ký thành công. Đang chuyển đến trang đăng nhập...",
   "register.nameLabel": "Họ và tên",
@@ -382,7 +382,7 @@ export const vi = {
   // admin login page
   "adminLogin.notAdminError": "Tài khoản này không có quyền quản trị.",
   "adminLogin.title": "Đăng nhập Admin",
-  "adminLogin.subtitle": "Khu vực quản trị Legal AI",
+  "adminLogin.subtitle": "Khu vực quản trị LegalMate",
   "adminLogin.emailLabel": "Email admin",
   "adminLogin.passwordPlaceholder": "Nhập mật khẩu admin",
   "adminLogin.submitting": "Đang xác thực...",
@@ -742,7 +742,7 @@ export const en: Record<keyof typeof vi, string> = {
   "adminDocuments.dropzoneChangeFile": "Choose a different file",
 
   // login page
-  "login.title": "Log in to Legal AI",
+  "login.title": "Log in to LegalMate",
   "login.subtitle": "Please enter your account details",
   "login.submitting": "Signing in...",
   "login.noAccount": "Don't have an account?",
@@ -750,7 +750,7 @@ export const en: Record<keyof typeof vi, string> = {
 
   // register page
   "register.createError": "Unable to create the account. Please try again later.",
-  "register.title": "Register for Legal AI",
+  "register.title": "Register for LegalMate",
   "register.subtitle": "Create an account to use the legal assistant",
   "register.successMessage": "Registration successful. Redirecting to the login page...",
   "register.nameLabel": "Full name",
@@ -804,7 +804,7 @@ export const en: Record<keyof typeof vi, string> = {
   // admin login page
   "adminLogin.notAdminError": "This account does not have administrator privileges.",
   "adminLogin.title": "Admin Login",
-  "adminLogin.subtitle": "Legal AI administration area",
+  "adminLogin.subtitle": "LegalMate administration area",
   "adminLogin.emailLabel": "Admin email",
   "adminLogin.passwordPlaceholder": "Enter admin password",
   "adminLogin.submitting": "Authenticating...",

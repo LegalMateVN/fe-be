@@ -11,7 +11,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  title: "LegalMateVN",
+  title: "LegalMate",
   description: "Trợ lý ảo hỏi đáp pháp luật dựa trên RAG",
 };
 

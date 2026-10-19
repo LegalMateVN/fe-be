@@ -81,7 +81,7 @@ const AVATAR_MAX_SIZE_BYTES = 3 * 1024 * 1024;
 export default function ProfilePage() {
   const router = useRouter();
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("profile.title")} · LegalMateVN`);
+  useDocumentTitle(`${t("profile.title")} · LegalMate`);
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const updateStoredUser = useAuthStore((state) => state.updateUser);

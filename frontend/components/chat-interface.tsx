@@ -1423,7 +1423,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   }, [activeSessionId]);
 
   // The browser tab's name follows the currently open conversation's title
-  // (like Gemini/ChatGPT) — not the fixed "LegalMateVN" name in
+  // (like Gemini/ChatGPT) — not the fixed "LegalMate" name in
   // app/layout.tsx (that's now only a fallback while no session is open,
   // e.g. the "New conversation" screen). Updated both when activeSessionId
   // changes (switching sessions) AND whenever the open session's own title
@@ -1435,7 +1435,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const activeSessionTitle = chatHistory.find(
     (chat) => chat.id === activeSessionId,
   )?.title;
-  useDocumentTitle(activeSessionTitle || "LegalMateVN");
+  useDocumentTitle(activeSessionTitle || "LegalMate AI");
 
   // The current browser/OS's real scrollbar width (varies by machine, and
   // is 0 when the content isn't tall enough to scroll yet) — measured
@@ -2513,7 +2513,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
                 <Scale className="text-primary-foreground w-5 h-5" />
               </div>
               <span className="font-bold text-lg text-foreground">
-                LegalMateVN
+                LegalMate AI
               </span>
             </button>
             <Button
@@ -2737,7 +2737,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             }`}
           >
             <Scale className="text-primary w-5 h-5 hidden md:block" />
-            LegalMateVN
+            LegalMate AI
           </button>
           <div className="ml-auto">
             <HeaderMenu />

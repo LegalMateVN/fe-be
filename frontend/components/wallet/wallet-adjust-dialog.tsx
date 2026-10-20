@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CheckCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
-import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import * as walletService from "@/services/wallet.service";
 import type { User } from "@/types/user";
@@ -34,11 +33,18 @@ interface WalletAdjustDialogProps {
   // null = closed. Mount with key={user.id} so each user starts fresh.
   user: User | null;
   onClose: () => void;
+  // Called after a successful adjustment, just before the dialog closes, so
+  // the page can confirm it (a second click can't repeat it by mistake).
+  onAdjusted: (user: User, summary: WalletSummary) => void;
 }
 
 // Admin: credit or debit a user's available balance by hand (demos before
 // top-ups exist, corrections). The note is shown in the user's history.
-export function WalletAdjustDialog({ user, onClose }: WalletAdjustDialogProps) {
+export function WalletAdjustDialog({
+  user,
+  onClose,
+  onAdjusted,
+}: WalletAdjustDialogProps) {
   const { t, locale } = useTranslation();
   const [summary, setSummary] = useState<WalletSummary | null>(null);
   const [direction, setDirection] = useState<Direction>("credit");
@@ -46,7 +52,6 @@ export function WalletAdjustDialog({ user, onClose }: WalletAdjustDialogProps) {
   const [note, setNote] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -79,7 +84,6 @@ export function WalletAdjustDialog({ user, onClose }: WalletAdjustDialogProps) {
     e.preventDefault();
     if (!user) return;
     setError(null);
-    setSuccess(null);
     if (!isAmountValid) {
       setError(t("adminWallet.amountInvalid"));
       return;
@@ -98,17 +102,10 @@ export function WalletAdjustDialog({ user, onClose }: WalletAdjustDialogProps) {
         amount: signedAmount,
         note: note.trim(),
       });
-      setSummary(updated);
-      setAmount("");
-      setNote("");
-      setSuccess(
-        interpolate(t("adminWallet.success"), {
-          balance: formatVnd(updated.balance, locale),
-        }),
-      );
+      onAdjusted(user, updated);
+      onClose();
     } catch (err: unknown) {
       setError(getApiErrorMessage(err) || t("adminWallet.saveError"));
-    } finally {
       setIsSaving(false);
     }
   };
@@ -208,12 +205,6 @@ export function WalletAdjustDialog({ user, onClose }: WalletAdjustDialogProps) {
             <p className="flex items-center gap-1.5 text-sm text-destructive">
               <AlertCircle className="size-4 shrink-0" />
               {error}
-            </p>
-          )}
-          {success && (
-            <p className="flex items-center gap-1.5 text-sm text-emerald-700 dark:text-emerald-300">
-              <CheckCircle className="size-4 shrink-0" />
-              {success}
             </p>
           )}
         </form>

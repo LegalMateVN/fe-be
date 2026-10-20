@@ -28,6 +28,7 @@ import { PracticeAreaModule } from './modules/practice-area/practice-area.module
 import { ReviewModule } from './modules/review/review.module';
 import { ThinkingLevelModule } from './modules/thinking-level/thinking-level.module';
 import { UserModule } from './modules/user/user.module';
+import { WalletModule } from './modules/wallet/wallet.module';
 
 @Module({
   imports: [
@@ -94,6 +95,7 @@ import { UserModule } from './modules/user/user.module';
     LawyerModule,
     ConsultationModule,
     ReviewModule,
+    WalletModule,
   ],
   controllers: [AppController],
   providers: [

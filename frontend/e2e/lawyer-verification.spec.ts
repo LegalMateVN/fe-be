@@ -2,14 +2,13 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import {
   adminSession,
-  API_URL,
-  apiLogin,
   deleteUserByEmail,
   SAMPLE_PDF,
   SAMPLE_PNG,
   STRONG_PASSWORD,
   uniqueSuffix,
   useSession,
+  userSession,
   type Session,
 } from "./helpers";
 
@@ -252,9 +251,10 @@ test.describe.serial("lawyer verification", () => {
     await expect(adminPage.getByText("Đã khóa")).toBeVisible();
 
     // The next API call is refused (JwtStrategy checks isActive) and the
-    // app sends the lawyer back to the login page.
+    // app sends the lawyer back to the login page. toHaveURL rather than
+    // waitForURL: that redirect can abort the reload's own navigation.
     await lawyerPage.reload();
-    await lawyerPage.waitForURL("**/login");
+    await expect(lawyerPage).toHaveURL(/\/login$/);
 
     await adminPage.getByRole("button", { name: "Mở khóa tài khoản" }).click();
     await adminPage
@@ -265,25 +265,10 @@ test.describe.serial("lawyer verification", () => {
   });
 });
 
-test("regular users are kept out of the lawyer area", async ({ page, request }) => {
-  const email = `e2e-user-${uniqueSuffix()}@example.com`;
-  const admin = adminSession();
-  await request.post(`${API_URL}/auth/register`, {
-    data: {
-      name: "Người dùng Kiểm Thử",
-      email,
-      phone: "0912345678",
-      password: STRONG_PASSWORD,
-      dateOfBirth: "2000-01-01",
-    },
-  });
-  try {
-    await useSession(page, await apiLogin(request, email, STRONG_PASSWORD));
-    await page.goto("/lawyer");
-    await page.waitForURL((url) => url.pathname === "/");
-  } finally {
-    await deleteUserByEmail(request, admin, email);
-  }
+test("regular users are kept out of the lawyer area", async ({ page }) => {
+  await useSession(page, userSession());
+  await page.goto("/lawyer");
+  await page.waitForURL((url) => url.pathname === "/");
 });
 
 async function newPage(browser: Browser): Promise<Page> {

@@ -59,7 +59,8 @@ HTTP; this repo contains no RAG logic itself.
 | Pick a service offering and send a hire request | 🚧 | The profile's sticky booking panel already works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`); only its submit still shows the coming-soon dialog until `POST /consultations` exists |
 | Realtime chat + 1-1 audio/video call within a consultation | 🚧 | Socket.IO + WebRTC |
 | Review / report a lawyer after a completed consultation | 🚧 | |
-| Wallet: balance, top-up (PayOS QR), top-up & payment history, withdrawal request | 🚧 | |
+| Wallet: balance and transaction history | ✅ | `/wallet` (users and lawyers), `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
+| Wallet: top-up (PayOS QR, MoMo sandbox), withdrawal request | 🚧 | |
 
 ### Lawyer
 
@@ -85,6 +86,7 @@ HTTP; this repo contains no RAG logic itself.
 | Popular-question statistics for the AI assistant | 🚧 | Source data is the AI chat messages in Mongo |
 | Lawyer management + verification queue (view credentials, approve/reject with reason, credential update requests, lock/unlock) | ✅ | `/admin/lawyers`, notifications to admins and lawyers |
 | Consultation monitoring, history, dispute handling | 🚧 | |
+| Manual wallet adjustment (credit/debit with a reason shown to the user) | ✅ | Wallet button on the user list; for demos before top-ups exist |
 | Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | 🚧 | |
 
 ## Architecture & tech stack
@@ -101,7 +103,7 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
 |---|---|---|
 | Frontend | Next.js (App Router), Tailwind CSS, shadcn/ui, Axios, Zustand | ✅ Next.js 16 / React 19 / Tailwind 4, shadcn `base-nova` style on `@base-ui/react` |
 | Backend | NestJS, Docker | ✅ NestJS 11 |
-| Structured DB | PostgreSQL | ✅ (pgvector image) via TypeORM — accounts, sessions, documents, settings, lawyer profiles/services/open hours, consultations and reviews (read-only so far); 🚧 wallet ledger |
+| Structured DB | PostgreSQL | ✅ (pgvector image) via TypeORM — accounts, sessions, documents, settings, lawyer profiles/services/open hours, consultations and reviews (read-only so far), wallet ledger |
 | Unstructured DB | MongoDB | ✅ via Mongoose — AI chat messages; 🚧 consultation chat messages |
 | File storage | MinIO | ✅ documents, avatars, chat attachments, exports, lawyer credentials |
 | Auth | passport-local + JWT (spec also lists Keycloak) | ✅ passport-local + `@nestjs/jwt` (`auth` module). Keycloak is deferred — see [Decisions](#decisions) |
@@ -109,7 +111,7 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
 | Realtime chat | NestJS WebSockets (Socket.IO) + Redis Pub/Sub adapter | 🚧 |
 | 1-1 video/audio call | WebRTC (`RTCPeerConnection`), Socket.IO signaling, Coturn/Metered STUN/TURN | 🚧 |
 | Background jobs | RabbitMQ | 🚧 (e.g. payment webhook processing, notifications, escrow release). Scheduled jobs run on `@nestjs/schedule` (daily account purge) |
-| Payments | PayOS (QR bank transfer + webhook) | 🚧 |
+| Payments | PayOS (QR bank transfer + webhook) | 🚧 PayOS + MoMo sandbox, one gateway class each |
 | Logging | NestJS Logger | ✅ `LoggingInterceptor`, `AllExceptionsFilter` |
 | AI assistant | Gemini + Elasticsearch (hybrid BM25 + vector search) | ✅ in the `ai` repo. The spec's Qdrant is dropped — see [Decisions](#decisions) |
 

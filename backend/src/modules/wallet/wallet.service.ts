@@ -1,0 +1,489 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { randomUUID } from 'crypto';
+import { Paginated, PageOptionsDto, paginate } from 'src/common/pagination';
+import { Role } from 'src/global/globalEnum';
+import { t } from 'src/i18n/messages';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { User } from '../user/entities/user.entity';
+import { CreateWalletAdjustmentDto } from './dto/wallet.dto';
+import { WalletTransaction } from './entities/wallet-transaction.entity';
+import { Wallet } from './entities/wallet.entity';
+import {
+  BalanceBucket,
+  SystemWalletCode,
+  TransactionDirection,
+  WalletTransactionType,
+} from './enums/wallet.enums';
+import {
+  applyLegs,
+  InsufficientBalanceError,
+  isValidAmount,
+  LedgerLeg,
+  lockOrder,
+  transferLegs,
+  WalletBalances,
+} from './wallet-ledger';
+import {
+  toWalletSummary,
+  toWalletTransactionResponse,
+  WalletSummary,
+  WalletTransactionResponse,
+} from './wallet.mapper';
+
+const { AVAILABLE, PENDING } = BalanceBucket;
+
+// One idempotent part of an operation: a transfer (two legs) or a movement
+// with an outside party (one leg).
+interface Movement {
+  idempotencyKey: string;
+  type: WalletTransactionType;
+  legs: LedgerLeg[];
+}
+
+interface MovementContext {
+  refType?: string;
+  refId?: number;
+  note?: string;
+  createdById?: number;
+}
+
+// Consultation money flow (phase2-data-model.md §6). Every method takes the
+// caller's EntityManager so the status change and the money move commit
+// together, and is idempotent: calling it again for the same consultation is
+// a no-op that returns false. Amounts are VND, taken from the consultation
+// (price, lawyerEarning, platformFee); a 0 amount moves nothing.
+export interface ConsultationPayment {
+  consultationId: number;
+  userId: number;
+  amount: number;
+}
+
+export interface ConsultationRelease {
+  consultationId: number;
+  lawyerUserId: number;
+  lawyerEarning: number;
+  platformFee: number;
+}
+
+export interface EarningSettlement {
+  consultationId: number;
+  lawyerUserId: number;
+  amount: number;
+}
+
+@Injectable()
+export class WalletService {
+  private readonly logger = new Logger(WalletService.name);
+
+  constructor(
+    @InjectRepository(Wallet)
+    private readonly walletRepository: Repository<Wallet>,
+    @InjectRepository(WalletTransaction)
+    private readonly transactionRepository: Repository<WalletTransaction>,
+    @InjectRepository(User)
+    private readonly userRepository: Repository<User>,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
+  ) {}
+
+  // ── Reads ──────────────────────────────────────────────────────────────
+
+  // A user without a wallet yet simply has nothing in it.
+  async getSummary(userId: number): Promise<WalletSummary> {
+    const wallet = await this.walletRepository.findOneBy({ userId });
+    return toWalletSummary(wallet);
+  }
+
+  async getTransactions(
+    userId: number,
+    pageOptions: PageOptionsDto,
+  ): Promise<Paginated<WalletTransactionResponse>> {
+    const qb = this.transactionRepository
+      .createQueryBuilder('transaction')
+      .innerJoin('transaction.wallet', 'wallet')
+      .where('wallet.userId = :userId', { userId })
+      .orderBy('transaction.createdAt', 'DESC')
+      .addOrderBy('transaction.id', 'DESC');
+    const { items, meta } = await paginate(qb, pageOptions);
+    return { items: items.map(toWalletTransactionResponse), meta };
+  }
+
+  // ── Admin ──────────────────────────────────────────────────────────────
+
+  async getSummaryForAdmin(userId: number): Promise<WalletSummary> {
+    await this.findWalletOwnerOrThrow(userId);
+    return this.getSummary(userId);
+  }
+
+  // Manual credit (amount > 0) or debit (amount < 0) of a user's available
+  // balance, e.g. for demos before top-ups exist or to fix a mistake. The
+  // note is shown to the user in their history.
+  async adjust(
+    userId: number,
+    adminId: number,
+    dto: CreateWalletAdjustmentDto,
+  ): Promise<WalletSummary> {
+    await this.findWalletOwnerOrThrow(userId);
+    await this.dataSource.transaction(async (manager) => {
+      const walletId = await this.userWalletId(manager, userId);
+      await this.post(
+        manager,
+        [
+          {
+            idempotencyKey: `adjustment:${randomUUID()}`,
+            type: WalletTransactionType.ADJUSTMENT,
+            legs: [
+              {
+                walletId,
+                bucket: AVAILABLE,
+                direction:
+                  dto.amount > 0
+                    ? TransactionDirection.CREDIT
+                    : TransactionDirection.DEBIT,
+                amount: Math.abs(dto.amount),
+              },
+            ],
+          },
+        ],
+        { note: dto.note, createdById: adminId },
+      );
+    });
+    this.logger.log(
+      `Admin id=${adminId} adjusted wallet of user id=${userId} by ${dto.amount}`,
+    );
+    return this.getSummary(userId);
+  }
+
+  // ── Consultation money flow ────────────────────────────────────────────
+  //
+  // Each step moves exactly what an earlier step put in, checked against the
+  // ledger after the wallets are locked: ESCROW pools every consultation's
+  // money, so a refund or release that doesn't match its hold would quietly
+  // spend another consultation's money. A mismatch throws
+  // LedgerMismatchError — a bug in the caller, never a user error.
+
+  // Hire: the price leaves the user's balance into ESCROW. Throws
+  // BadRequestException (wallet.insufficientBalance) when it doesn't fit.
+  async holdForConsultation(
+    manager: EntityManager,
+    payment: ConsultationPayment,
+  ): Promise<boolean> {
+    const userWalletId = await this.userWalletId(manager, payment.userId);
+    const escrowId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.ESCROW,
+    );
+    return this.post(
+      manager,
+      [
+        {
+          idempotencyKey: consultationKey(payment.consultationId, 'hold'),
+          type: WalletTransactionType.CONSULTATION_HOLD,
+          legs: transferLegs(
+            { walletId: userWalletId, bucket: AVAILABLE },
+            { walletId: escrowId, bucket: AVAILABLE },
+            payment.amount,
+          ),
+        },
+      ],
+      consultationRef(payment.consultationId),
+    );
+  }
+
+  // Rejected / expired / cancelled / lawyer no-show: ESCROW pays the user
+  // back in full. Only for a held consultation that wasn't released.
+  async refundConsultation(
+    manager: EntityManager,
+    payment: ConsultationPayment,
+  ): Promise<boolean> {
+    const { consultationId, amount } = payment;
+    const userWalletId = await this.userWalletId(manager, payment.userId);
+    const escrowId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.ESCROW,
+    );
+    return this.post(
+      manager,
+      [
+        {
+          idempotencyKey: consultationKey(consultationId, 'refund'),
+          type: WalletTransactionType.CONSULTATION_REFUND,
+          legs: transferLegs(
+            { walletId: escrowId, bucket: AVAILABLE },
+            { walletId: userWalletId, bucket: AVAILABLE },
+            amount,
+          ),
+        },
+      ],
+      consultationRef(consultationId),
+      async (locked) => {
+        await this.expectMoved(locked, consultationId, 'hold', amount);
+        await this.expectNotMoved(locked, consultationId, ['release', 'fee']);
+      },
+    );
+  }
+
+  // Completed: the lawyer's earning goes to their pendingBalance (held for
+  // the dispute window), the fee to PLATFORM_REVENUE. Together they must be
+  // exactly what was held, and the consultation must not have been refunded.
+  async releaseConsultation(
+    manager: EntityManager,
+    release: ConsultationRelease,
+  ): Promise<boolean> {
+    const { consultationId, lawyerEarning, platformFee } = release;
+    const lawyerWalletId = await this.userWalletId(
+      manager,
+      release.lawyerUserId,
+    );
+    const escrowId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.ESCROW,
+    );
+    const revenueId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.PLATFORM_REVENUE,
+    );
+    return this.post(
+      manager,
+      [
+        {
+          idempotencyKey: consultationKey(consultationId, 'release'),
+          type: WalletTransactionType.CONSULTATION_RELEASE,
+          legs: transferLegs(
+            { walletId: escrowId, bucket: AVAILABLE },
+            { walletId: lawyerWalletId, bucket: PENDING },
+            lawyerEarning,
+          ),
+        },
+        {
+          idempotencyKey: consultationKey(consultationId, 'fee'),
+          type: WalletTransactionType.PLATFORM_FEE,
+          legs: transferLegs(
+            { walletId: escrowId, bucket: AVAILABLE },
+            { walletId: revenueId, bucket: AVAILABLE },
+            platformFee,
+          ),
+        },
+      ],
+      consultationRef(consultationId),
+      async (locked) => {
+        await this.expectMoved(
+          locked,
+          consultationId,
+          'hold',
+          lawyerEarning + platformFee,
+        );
+        await this.expectNotMoved(locked, consultationId, ['refund']);
+      },
+    );
+  }
+
+  // The dispute window passed: the released earning becomes withdrawable.
+  async settleEarning(
+    manager: EntityManager,
+    settlement: EarningSettlement,
+  ): Promise<boolean> {
+    const { consultationId, amount } = settlement;
+    const lawyerWalletId = await this.userWalletId(
+      manager,
+      settlement.lawyerUserId,
+    );
+    return this.post(
+      manager,
+      [
+        {
+          idempotencyKey: consultationKey(consultationId, 'settle'),
+          type: WalletTransactionType.EARNING_SETTLE,
+          legs: transferLegs(
+            { walletId: lawyerWalletId, bucket: PENDING },
+            { walletId: lawyerWalletId, bucket: AVAILABLE },
+            amount,
+          ),
+        },
+      ],
+      consultationRef(consultationId),
+      (locked) => this.expectMoved(locked, consultationId, 'release', amount),
+    );
+  }
+
+  // ── Core ───────────────────────────────────────────────────────────────
+
+  // The only place balances change. Locks every wallet involved (ascending
+  // id, see lockOrder), then checks idempotency and the precondition — after
+  // the lock, so concurrent calls on the same wallets see each other's
+  // result — applies the legs and writes the wallets and ledger rows.
+  // Movements of 0 are left out (ledger amounts are always positive).
+  // Returns false when no money moved: already applied, or nothing to move.
+  private async post(
+    manager: EntityManager,
+    movements: Movement[],
+    context: MovementContext,
+    precondition?: (locked: EntityManager) => Promise<void>,
+  ): Promise<boolean> {
+    const toApply = movements.filter((movement) =>
+      movement.legs.some((leg) => leg.amount !== 0),
+    );
+    if (toApply.length === 0) return false;
+    const legs = toApply.flatMap((movement) => movement.legs);
+    if (!legs.every((leg) => isValidAmount(leg.amount))) {
+      throw new BadRequestException(t('wallet.invalidAmount'));
+    }
+
+    const wallets = await manager
+      .createQueryBuilder(Wallet, 'wallet')
+      .setLock('pessimistic_write')
+      .where('wallet.id IN (:...ids)', {
+        ids: lockOrder(legs.map((leg) => leg.walletId)),
+      })
+      .orderBy('wallet.id', 'ASC')
+      .getMany();
+
+    const alreadyApplied = await manager.exists(WalletTransaction, {
+      where: {
+        idempotencyKey: In(toApply.map((movement) => movement.idempotencyKey)),
+      },
+    });
+    if (alreadyApplied) return false;
+    await precondition?.(manager);
+
+    const balances = new Map<number, WalletBalances>(
+      wallets.map((wallet) => [
+        wallet.id,
+        { balance: wallet.balance, pendingBalance: wallet.pendingBalance },
+      ]),
+    );
+    const groupId = randomUUID();
+    const rows: Partial<WalletTransaction>[] = [];
+    try {
+      for (const movement of toApply) {
+        for (const posted of applyLegs(balances, movement.legs)) {
+          rows.push({
+            ...posted,
+            groupId,
+            type: movement.type,
+            idempotencyKey: movement.idempotencyKey,
+            refType: context.refType ?? null,
+            refId: context.refId ?? null,
+            note: context.note ?? null,
+            createdById: context.createdById ?? null,
+          });
+        }
+      }
+    } catch (error) {
+      // A user's wallet short of money is the user's problem; a system
+      // wallet going negative means the ledger is wrong — let it surface.
+      if (
+        error instanceof InsufficientBalanceError &&
+        wallets.find((wallet) => wallet.id === error.walletId)?.userId
+      ) {
+        throw new BadRequestException(t('wallet.insufficientBalance'));
+      }
+      throw error;
+    }
+
+    for (const [walletId, balance] of balances) {
+      await manager.update(Wallet, walletId, balance);
+    }
+    await manager.insert(WalletTransaction, rows);
+    return true;
+  }
+
+  // What a consultation step moved (its credit leg), or 0 if it never ran
+  // — a 0 step writes no rows either.
+  private async movedAmount(
+    manager: EntityManager,
+    consultationId: number,
+    step: ConsultationStep,
+  ): Promise<number> {
+    const row = await manager.findOneBy(WalletTransaction, {
+      idempotencyKey: consultationKey(consultationId, step),
+      direction: TransactionDirection.CREDIT,
+    });
+    return row?.amount ?? 0;
+  }
+
+  private async expectMoved(
+    manager: EntityManager,
+    consultationId: number,
+    step: ConsultationStep,
+    amount: number,
+  ): Promise<void> {
+    const moved = await this.movedAmount(manager, consultationId, step);
+    if (moved !== amount) {
+      throw new LedgerMismatchError(
+        `Consultation ${consultationId}: expected ${step} of ${amount}, the ledger has ${moved}`,
+      );
+    }
+  }
+
+  private async expectNotMoved(
+    manager: EntityManager,
+    consultationId: number,
+    steps: ConsultationStep[],
+  ): Promise<void> {
+    for (const step of steps) {
+      if ((await this.movedAmount(manager, consultationId, step)) > 0) {
+        throw new LedgerMismatchError(
+          `Consultation ${consultationId}: already has a ${step}`,
+        );
+      }
+    }
+  }
+
+  // Created on the first money movement; ON CONFLICT makes a concurrent
+  // first movement safe.
+  private async userWalletId(
+    manager: EntityManager,
+    userId: number,
+  ): Promise<number> {
+    await manager
+      .createQueryBuilder()
+      .insert()
+      .into(Wallet)
+      .values({ userId })
+      .orIgnore()
+      .execute();
+    const wallet = await manager.findOneByOrFail(Wallet, { userId });
+    return wallet.id;
+  }
+
+  private async systemWalletId(
+    manager: EntityManager,
+    code: SystemWalletCode,
+  ): Promise<number> {
+    const wallet = await manager.findOneByOrFail(Wallet, { code });
+    return wallet.id;
+  }
+
+  // Admins hold no wallet; a deleted account is skipped by findOneBy.
+  private async findWalletOwnerOrThrow(userId: number): Promise<User> {
+    const user = await this.userRepository.findOneBy({ id: userId });
+    if (!user || user.role === Role.ADMIN) {
+      throw new NotFoundException(t('wallet.ownerNotFound'));
+    }
+    return user;
+  }
+}
+
+type ConsultationStep = 'hold' | 'refund' | 'release' | 'fee' | 'settle';
+
+// The caller asked for a move that doesn't match what the ledger holds for
+// the consultation (see the consultation money flow above).
+export class LedgerMismatchError extends Error {}
+
+function consultationKey(
+  consultationId: number,
+  step: ConsultationStep,
+): string {
+  return `consultation:${consultationId}:${step}`;
+}
+
+function consultationRef(consultationId: number): MovementContext {
+  return { refType: 'consultation', refId: consultationId };
+}

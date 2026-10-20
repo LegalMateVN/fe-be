@@ -7,7 +7,8 @@ vấn ngay), nhắn tin/gọi, ví và thanh toán, đánh giá và tranh chấp
 
 Mỗi bước triển khai tạo bảng của chính nó (xem
 [Lộ trình tạo bảng](#8-lộ-trình-tạo-bảng)) để không có bảng nằm sẵn mà chưa
-có code dùng.
+có code dùng. Ngoại lệ: bảng của bước sau được tạo sớm khi đã có code đọc nó
+(ví dụ `Consultations`, `Reviews` cho trang hồ sơ luật sư, PR #9).
 
 ## Tiến độ
 
@@ -18,12 +19,13 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 0 | Đổi tên LegalMate, dọn dấu vết dự án cũ, đổi port local để chạy song song amaz | ✅ fe-be PR #2, #5; ai PR #2, #3 |
 | 1 | Tài liệu thiết kế này | ✅ fe-be PR #4 |
 | 2 | Đăng ký luật sư + admin kiểm duyệt (§5), cập nhật chứng chỉ/giấy tờ sau khi duyệt (giữ bản cũ), kiểm tra file tải lên theo nội dung thật | ✅ fe-be PR #6 (migration 029–034) |
-| — | Xoá tài khoản: xoá mềm, bắt buộc lý do khi tự xoá, admin khôi phục trong 14 ngày, sau đó ẩn danh hoá (§7) | 🔄 nhánh `feature/user-soft-delete` (migration 035) |
-| 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ⏳ tiếp theo |
-| 4 | Phiên tư vấn | ⏳ |
+| — | Xoá tài khoản: xoá mềm, bắt buộc lý do khi tự xoá, admin khôi phục trong 14 ngày, sau đó ẩn danh hoá (§7) | ✅ fe-be PR #8 (migration 035) |
+| — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
+| 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | 🔄 Đã có: bảng `LawyerServices`, `LawyerAvailabilities`; trang hồ sơ luật sư công khai `/lawyers/[slug]` (dịch vụ, lịch trống, đánh giá, luật sư cùng lĩnh vực) — fe-be PR #9, migration 036–038. Còn lại: luật sư tự quản lý dịch vụ và lịch rảnh, trang tìm kiếm luật sư |
+| 4 | Phiên tư vấn | ⏳ Bảng `Consultations` đã có (PR #9, chỉ đọc); còn `POST /consultations`, luồng duyệt/huỷ, cron |
 | 5 | Ví và thanh toán (PayOS) | ⏳ |
 | 6 | Chat realtime | ⏳ |
-| 7 | Đánh giá, báo cáo, tranh chấp | ⏳ |
+| 7 | Đánh giá, báo cáo, tranh chấp | ⏳ Bảng `Reviews` đã có (PR #9, chỉ hiển thị); còn viết đánh giá, báo cáo, tranh chấp |
 | 8 | Gọi điện | ⏳ |
 | 9 | AI gợi ý luật sư khi không trả lời được | ⏳ |
 
@@ -614,7 +616,7 @@ dùng, danh sách duyệt luật sư) và chỉ admin khôi phục được. M�
 | Giữ lại | Xoá |
 |---|---|
 | Hàng `Users` (id, role, ngày tạo, `deletedAt`, `anonymizedAt`, `deletionReason` để thống kê) | Ghi chú lý do khác (`deletionNote`), tên, email (đổi thành `deleted-<id>@deleted.invalid` để email thật đăng ký lại được), SĐT, mật khẩu, ngày sinh, ảnh đại diện |
-| Hàng `LawyerProfiles` (id, slug, điểm đánh giá, số phiên, lĩnh vực) | Giới thiệu, số chứng chỉ, đoàn luật sư, công ty, tỉnh; `LawyerExperiences`, `LawyerDocuments` (kèm file), `LawyerVerificationRequests` |
+| Hàng `LawyerProfiles` (id, slug, điểm đánh giá, số phiên, lĩnh vực); `LawyerServices` (tắt `isActive`) | Giới thiệu, số chứng chỉ, đoàn luật sư, công ty, tỉnh; `LawyerExperiences`, `LawyerDocuments` (kèm file), `LawyerVerificationRequests`, `LawyerAvailabilities` |
 | Các bản ghi phải giữ ở bước 4–5: phiên tư vấn, đánh giá, giao dịch ví | `ChatSessions` + tin nhắn Mongo + file đính kèm, `Notifications`, `PasswordResetTokens` |
 
 Giữ hàng `Users`/`LawyerProfiles` để các bảng tiền và phiên tư vấn sau này vẫn
@@ -664,11 +666,11 @@ cuộc trò chuyện của tài khoản bị xoá, nên bên còn lại mất l�
 | Bước | Bảng / thay đổi |
 |---|---|
 | 2. Luật sư và kiểm duyệt | `Role.lawyer`, `LawyerProfiles`, `LawyerExperiences`, `LawyerDocuments`, `LawyerVerificationRequests`, `PracticeAreas`, `LawyerPracticeAreas`, `PlatformSettings`, `Notifications` |
-| 3. Dịch vụ và lịch | `LawyerServices`, `LawyerAvailabilities` |
-| 4. Phiên tư vấn | `Consultations` (kèm 2 ràng buộc `EXCLUDE`), `ConsultationEvents`, `Conversations`, cron |
+| 3. Dịch vụ và lịch | `LawyerServices`, `LawyerAvailabilities` (✅ migration 036) |
+| 4. Phiên tư vấn | `Consultations` kèm 2 ràng buộc `EXCLUDE` (✅ migration 037), `ConsultationEvents`, `Conversations`, cron |
 | 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions`, `TopupOrders`, `BankAccounts`, `WithdrawalRequests` |
 | 6. Chat realtime | Socket.IO gateway, `consultation_messages` (MongoDB), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
-| 7. Đánh giá, báo cáo | `Reviews`, `Reports`, xử lý tranh chấp |
+| 7. Đánh giá, báo cáo | `Reviews` (✅ migration 038), `Reports`, xử lý tranh chấp |
 | 8. Gọi điện | `ConsultationCallSessions` |
 | 9. AI gợi ý luật sư | Không thêm bảng: AI trả `status: "no_context"`, backend gợi ý luật sư theo `PracticeAreas` |
 

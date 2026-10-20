@@ -2,8 +2,10 @@ import { QueryFailedError } from 'typeorm';
 import { PracticeArea } from '../practice-area/entities/practice-area.entity';
 import { User } from '../user/entities/user.entity';
 import { LawyerDocument } from './entities/lawyer-document.entity';
+import type { RatingBreakdown } from '../review/review.service';
 import { LawyerExperience } from './entities/lawyer-experience.entity';
 import { LawyerProfile } from './entities/lawyer-profile.entity';
+import { LawyerService } from './entities/lawyer-service.entity';
 import { LawyerVerificationRequest } from './entities/lawyer-verification-request.entity';
 import {
   LawyerDocumentStatus,
@@ -272,6 +274,43 @@ export function toDirectoryItem(profile: LawyerProfile) {
     reviewCount: profile.reviewCount,
     completedCount: profile.completedCount,
     availabilityStatus: profile.availabilityStatus,
+  };
+}
+
+// Expects practiceArea loaded.
+export function toPublicService(service: LawyerService) {
+  return {
+    id: service.id,
+    name: service.name,
+    description: service.description,
+    channel: service.channel,
+    durationMinutes: service.durationMinutes,
+    price: service.price,
+    allowScheduled: service.allowScheduled,
+    allowInstant: service.allowInstant,
+    practiceArea: toPracticeAreaResponse(service.practiceArea),
+  };
+}
+
+// The public profile page: the card plus what helps choose a lawyer and a
+// service. Still no email, phone or license number. Expects experiences
+// and services (active only, with practiceArea) loaded.
+export function toPublicProfile(
+  profile: LawyerProfile,
+  ratingBreakdown: RatingBreakdown,
+) {
+  return {
+    ...toDirectoryItem(profile),
+    barAssociation: profile.barAssociation,
+    isAcceptingRequests: profile.isAcceptingRequests,
+    memberSince: profile.approvedAt,
+    experiences: sortExperiences(profile.experiences).map(toExperienceResponse),
+    services: [...profile.services]
+      .sort(
+        (a, b) => a.price - b.price || a.durationMinutes - b.durationMinutes,
+      )
+      .map(toPublicService),
+    ratingBreakdown,
   };
 }
 

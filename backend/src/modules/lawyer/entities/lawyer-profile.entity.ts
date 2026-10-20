@@ -16,6 +16,7 @@ import { User } from '../../user/entities/user.entity';
 import { AvailabilityStatus, VerificationStatus } from '../enums/lawyer.enums';
 import { LawyerDocument } from './lawyer-document.entity';
 import { LawyerExperience } from './lawyer-experience.entity';
+import { LawyerService } from './lawyer-service.entity';
 import { LawyerVerificationRequest } from './lawyer-verification-request.entity';
 
 // 1-1 with a Users row whose role is 'lawyer'. Created empty (draft) at
@@ -125,6 +126,9 @@ export class LawyerProfile {
 
   @OneToMany(() => LawyerDocument, (document) => document.lawyerProfile)
   documents: LawyerDocument[];
+
+  @OneToMany(() => LawyerService, (service) => service.lawyerProfile)
+  services: LawyerService[];
 
   @OneToMany(
     () => LawyerVerificationRequest,

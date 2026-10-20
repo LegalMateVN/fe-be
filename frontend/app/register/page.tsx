@@ -25,9 +25,15 @@ import {
   getPhoneError,
   getRequiredError,
 } from "@/lib/validation";
-import { register as registerRequest } from "@/services/auth.service";
+import {
+  register as registerRequest,
+  registerLawyer as registerLawyerRequest,
+} from "@/services/auth.service";
 import { HeaderMenu } from "@/components/header-menu";
 import { useTranslation } from "@/hooks/use-translation";
+import { cn } from "@/lib/utils";
+
+type AccountType = "user" | "lawyer";
 
 type FieldErrors = {
   name?: string;
@@ -42,6 +48,7 @@ export default function RegisterPage() {
   const router = useRouter();
   const { t } = useTranslation();
 
+  const [accountType, setAccountType] = useState<AccountType>("user");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -100,7 +107,9 @@ export default function RegisterPage() {
     setIsLoading(true);
 
     try {
-      await registerRequest({
+      const request =
+        accountType === "lawyer" ? registerLawyerRequest : registerRequest;
+      await request({
         name,
         email,
         phone,
@@ -149,9 +158,46 @@ export default function RegisterPage() {
             {success && (
               <div className="p-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-sm flex items-center gap-2">
                 <CheckCircle2 className="w-5 h-5 shrink-0" />
-                <p>{t("register.successMessage")}</p>
+                <p>
+                  {accountType === "lawyer"
+                    ? t("register.lawyerSuccessMessage")
+                    : t("register.successMessage")}
+                </p>
               </div>
             )}
+
+            <div>
+              <span className="block text-sm font-medium text-foreground mb-1">
+                {t("register.accountTypeLabel")}
+              </span>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup">
+                {(["user", "lawyer"] as const).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    role="radio"
+                    aria-checked={accountType === type}
+                    onClick={() => setAccountType(type)}
+                    disabled={isLoading}
+                    className={cn(
+                      "rounded-lg border px-3 py-2.5 text-center text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                      accountType === type
+                        ? "border-primary bg-primary/5 font-medium text-primary ring-1 ring-primary"
+                        : "border-border hover:border-primary/40 hover:bg-accent/40",
+                    )}
+                  >
+                    {type === "lawyer"
+                      ? t("register.accountTypeLawyer")
+                      : t("register.accountTypeUser")}
+                  </button>
+                ))}
+              </div>
+              {accountType === "lawyer" && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {t("register.lawyerHint")}
+                </p>
+              )}
+            </div>
 
             <div>
               <label className="block text-sm font-medium text-foreground mb-1">

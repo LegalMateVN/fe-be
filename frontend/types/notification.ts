@@ -1,0 +1,18 @@
+// Mirrors NotificationType on the backend
+// (src/modules/notification/enums/notification-type.enum.ts). Each type has
+// a "notification.<type>" translation that renders the text from `data`.
+export type NotificationType =
+  | "lawyer_verification_submitted"
+  | "verification_approved"
+  | "verification_rejected"
+  | "lawyer_credential_update_submitted"
+  | "credential_update_approved"
+  | "credential_update_rejected";
+
+export interface AppNotification {
+  id: number;
+  type: NotificationType;
+  data: Record<string, string | number | null>;
+  readAt: string | null;
+  createdAt: string;
+}

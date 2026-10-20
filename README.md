@@ -499,7 +499,21 @@ npm run test:cov
 cd frontend
 npm run lint
 npm run build       # type-checks the whole app
+npm run test:e2e    # Playwright, browser flows against the running stack
 ```
+
+The frontend E2E tests (`frontend/e2e/`) drive a real browser against a
+running stack (`docker compose up -d` in `backend/`, migrations applied) and
+clean up the accounts they create. First run `npx playwright install
+chromium` once. They default to ports 3001/3000; when the stack runs on other
+host ports, point them there:
+
+```bash
+E2E_BASE_URL=http://localhost:23001 E2E_API_URL=http://localhost:23000 npm run test:e2e
+```
+
+`POST /auth/login` allows 5 requests a minute and one run uses 3, so wait a
+minute between back-to-back runs.
 
 Business rules with money or state transitions (wallet, consultation) must
 ship with unit tests for their service.

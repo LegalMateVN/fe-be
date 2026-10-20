@@ -18,4 +18,8 @@ export enum HttpMessage {
 export enum Role {
   USER = 'user',
   ADMIN = 'admin',
+  // A Users row + a LawyerProfiles row (see LawyerModule). Can log in while
+  // the profile is still draft/pending, but only appears to users once an
+  // admin approves it.
+  LAWYER = 'lawyer',
 }

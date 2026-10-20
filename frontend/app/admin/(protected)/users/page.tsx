@@ -5,7 +5,9 @@ import {
   Loader2,
   LockKeyhole,
   LockKeyholeOpen,
+  RotateCcw,
   Search,
+  Trash2,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -35,20 +37,75 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useDeletionGraceDays } from "@/hooks/use-deletion-grace-days";
+import { DELETION_REASON_LABEL } from "@/lib/account-deletion";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
 import * as userService from "@/services/user.service";
 import type { Locale } from "@/store/locale-store";
 import type { User } from "@/types/user";
 
 const SEARCH_DEBOUNCE_MS = 500;
 
-type AccountAction = "lock" | "unlock";
-type StatusFilter = "all" | "active" | "locked";
+type AccountAction = "lock" | "unlock" | "delete" | "restore";
+type StatusFilter = "all" | "active" | "locked" | "deleted";
 type RoleFilter = "all" | "user" | "lawyer";
 type SortState = { direction: "asc" | "desc" } | null;
+
+const ACTION_TEXT: Record<
+  AccountAction,
+  { title: TranslationKey; confirm: TranslationKey; error: TranslationKey }
+> = {
+  lock: {
+    title: "adminUsers.lockDialogTitle",
+    confirm: "adminUsers.lockConfirm",
+    error: "adminUsers.lockError",
+  },
+  unlock: {
+    title: "adminUsers.unlockDialogTitle",
+    confirm: "adminUsers.unlockConfirm",
+    error: "adminUsers.unlockError",
+  },
+  delete: {
+    title: "adminUsers.deleteDialogTitle",
+    confirm: "adminUsers.deleteConfirm",
+    error: "adminUsers.deleteError",
+  },
+  restore: {
+    title: "adminUsers.restoreDialogTitle",
+    confirm: "adminUsers.restoreConfirm",
+    error: "adminUsers.restoreError",
+  },
+};
+
+const DESTRUCTIVE_ACTIONS: AccountAction[] = ["lock", "delete"];
+
+function runAccountAction(user: User, action: AccountAction): Promise<unknown> {
+  switch (action) {
+    case "lock":
+    case "unlock":
+      return userService.updateUser(user.id, { isActive: action === "unlock" });
+    case "delete":
+      return userService.deleteUser(user.id);
+    case "restore":
+      return userService.restoreUser(user.id);
+  }
+}
+
+// "other" shows the user's own words instead of the generic label.
+function getDeletionReasonText(
+  user: User,
+  t: (key: TranslationKey) => string,
+): string | null {
+  if (!user.deletionReason) return null;
+  if (user.deletionReason === "other" && user.deletionNote) {
+    return user.deletionNote;
+  }
+  return t(DELETION_REASON_LABEL[user.deletionReason]);
+}
 
 function formatDate(date: string | undefined, locale: Locale) {
   if (!date) {
@@ -69,6 +126,7 @@ function formatDate(date: string | undefined, locale: Locale) {
 export default function UsersManagementPage() {
   const { t, locale } = useTranslation();
   useDocumentTitle(`${t("adminUsers.title")} · LegalMateVN Admin`);
+  const graceDays = useDeletionGraceDays();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -133,24 +191,46 @@ export default function UsersManagementPage() {
     setIsUpdatingStatus(true);
 
     try {
-      await userService.updateUser(selectedUser.id, {
-        isActive: accountAction === "unlock",
-      });
+      await runAccountAction(selectedUser, accountAction);
       setSelectedUser(null);
       setMutationError(null);
       await refetch();
     } catch (err: unknown) {
-      const fallbackMessage =
-        accountAction === "lock"
-          ? t("adminUsers.lockError")
-          : t("adminUsers.unlockError");
-      setMutationError(getApiErrorMessage(err) || fallbackMessage);
+      setMutationError(
+        getApiErrorMessage(err) || t(ACTION_TEXT[accountAction].error),
+      );
+      setSelectedUser(null);
     } finally {
       setIsUpdatingStatus(false);
     }
   };
 
-  const isLockAction = accountAction === "lock";
+  const isDestructiveAction = DESTRUCTIVE_ACTIONS.includes(accountAction);
+
+  const renderDialogDescription = () => {
+    const email = <strong>{selectedUser?.email}</strong>;
+    switch (accountAction) {
+      case "lock":
+      case "unlock":
+        return (
+          <>
+            {t("adminUsers.dialogAccountPrefix")} {email}{" "}
+            {accountAction === "lock"
+              ? t("adminUsers.lockDialogDescSuffix")
+              : t("adminUsers.unlockDialogDescSuffix")}
+          </>
+        );
+      case "delete":
+        return interpolate(t("adminUsers.deleteDialogDesc"), {
+          email: selectedUser?.email,
+          days: graceDays ?? "…",
+        });
+      case "restore":
+        return interpolate(t("adminUsers.restoreDialogDesc"), {
+          email: selectedUser?.email,
+        });
+    }
+  };
 
   return (
     <div className="mx-auto max-w-5xl">
@@ -183,6 +263,7 @@ export default function UsersManagementPage() {
             { value: "all", label: t("common.all") },
             { value: "active", label: t("common.statusActive") },
             { value: "locked", label: t("common.statusLocked") },
+            { value: "deleted", label: t("adminUsers.statusDeleted") },
           ]}
         />
 
@@ -244,9 +325,16 @@ export default function UsersManagementPage() {
             ) : (
               users.map((user) => {
                 const isActive = user.isActive !== false;
+                const isDeleted = Boolean(user.deletedAt);
+                const deletionReason = isDeleted
+                  ? getDeletionReasonText(user, t)
+                  : null;
 
                 return (
-                  <TableRow key={user.id}>
+                  <TableRow
+                    key={user.id}
+                    data-testid={`user-row-${user.email}`}
+                  >
                     <TableCell className="font-medium">
                       <div className="flex items-center gap-2.5">
                         <Avatar className="size-7">
@@ -265,57 +353,120 @@ export default function UsersManagementPage() {
                         )}
                       </div>
                     </TableCell>
-                    <TableCell>{user.email}</TableCell>
+                    {/* Capped so a long email can't push the actions column out of view. */}
+                    <TableCell className="max-w-60 truncate" title={user.email}>
+                      {user.email}
+                    </TableCell>
                     <TableCell>{user.phone || "-"}</TableCell>
                     <TableCell>
                       {formatDate(user.dateOfBirth, locale)}
                     </TableCell>
                     <TableCell>
-                      <Badge
-                        variant={isActive ? "outline" : "destructive"}
-                        className={
-                          isActive
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
-                            : undefined
-                        }
-                      >
-                        {isActive
-                          ? t("common.statusActive")
-                          : t("common.statusLocked")}
-                      </Badge>
+                      {isDeleted ? (
+                        <div className="space-y-1 whitespace-nowrap">
+                          <Badge variant="destructive">
+                            {t("adminUsers.statusDeleted")}
+                          </Badge>
+                          <p className="text-xs text-muted-foreground">
+                            {user.deletedById === user.id
+                              ? t("adminUsers.deletedBySelf")
+                              : t("adminUsers.deletedByAdmin")}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {interpolate(t("adminUsers.purgeOn"), {
+                              date: formatDate(
+                                user.purgeAt ?? undefined,
+                                locale,
+                              ),
+                            })}
+                          </p>
+                          {deletionReason && (
+                            <p
+                              className="max-w-44 truncate text-xs text-muted-foreground"
+                              title={deletionReason}
+                            >
+                              {interpolate(t("adminUsers.deletionReason"), {
+                                reason: deletionReason,
+                              })}
+                            </p>
+                          )}
+                        </div>
+                      ) : (
+                        <Badge
+                          variant={isActive ? "outline" : "destructive"}
+                          className={
+                            isActive
+                              ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+                              : undefined
+                          }
+                        >
+                          {isActive
+                            ? t("common.statusActive")
+                            : t("common.statusLocked")}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="outline"
-                        size="icon-sm"
-                        className={
-                          isActive
-                            ? "border-destructive/25 bg-destructive/5 text-destructive shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-                            : "border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm hover:border-emerald-300 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
-                        }
-                        onClick={() =>
-                          handleOpenStatusDialog(
-                            user,
-                            isActive ? "lock" : "unlock",
-                          )
-                        }
-                        title={
-                          isActive
-                            ? t("adminUsers.lockActionTitle")
-                            : t("adminUsers.unlockActionTitle")
-                        }
-                        aria-label={
-                          isActive
-                            ? t("adminUsers.lockActionTitle")
-                            : t("adminUsers.unlockActionTitle")
-                        }
-                      >
-                        {isActive ? (
-                          <LockKeyhole className="size-4" />
-                        ) : (
-                          <LockKeyholeOpen className="size-4" />
-                        )}
-                      </Button>
+                      {isDeleted ? (
+                        <Button
+                          variant="outline"
+                          size="icon-sm"
+                          className="border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm hover:border-emerald-300 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+                          onClick={() =>
+                            handleOpenStatusDialog(user, "restore")
+                          }
+                          title={t("adminUsers.restoreActionTitle")}
+                          aria-label={t("adminUsers.restoreActionTitle")}
+                        >
+                          <RotateCcw className="size-4" />
+                        </Button>
+                      ) : (
+                        <div className="flex justify-end gap-2">
+                          <Button
+                            variant="outline"
+                            size="icon-sm"
+                            className={
+                              isActive
+                                ? "border-destructive/25 bg-destructive/5 text-destructive shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+                                : "border-emerald-200 bg-emerald-50 text-emerald-700 shadow-sm hover:border-emerald-300 hover:bg-emerald-100 hover:text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300 dark:hover:bg-emerald-950/50"
+                            }
+                            onClick={() =>
+                              handleOpenStatusDialog(
+                                user,
+                                isActive ? "lock" : "unlock",
+                              )
+                            }
+                            title={
+                              isActive
+                                ? t("adminUsers.lockActionTitle")
+                                : t("adminUsers.unlockActionTitle")
+                            }
+                            aria-label={
+                              isActive
+                                ? t("adminUsers.lockActionTitle")
+                                : t("adminUsers.unlockActionTitle")
+                            }
+                          >
+                            {isActive ? (
+                              <LockKeyhole className="size-4" />
+                            ) : (
+                              <LockKeyholeOpen className="size-4" />
+                            )}
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon-sm"
+                            className="border-destructive/25 bg-destructive/5 text-destructive shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() =>
+                              handleOpenStatusDialog(user, "delete")
+                            }
+                            title={t("adminUsers.deleteActionTitle")}
+                            aria-label={t("adminUsers.deleteActionTitle")}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 );
@@ -342,16 +493,10 @@ export default function UsersManagementPage() {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {isLockAction
-                ? t("adminUsers.lockDialogTitle")
-                : t("adminUsers.unlockDialogTitle")}
+              {t(ACTION_TEXT[accountAction].title)}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("adminUsers.dialogAccountPrefix")}{" "}
-              <strong>{selectedUser?.email}</strong>{" "}
-              {isLockAction
-                ? t("adminUsers.lockDialogDescSuffix")
-                : t("adminUsers.unlockDialogDescSuffix")}
+              {renderDialogDescription()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -360,7 +505,7 @@ export default function UsersManagementPage() {
               onClick={handleConfirmStatusChange}
               disabled={isUpdatingStatus}
               className={
-                isLockAction
+                isDestructiveAction
                   ? "bg-destructive text-white hover:bg-destructive/90"
                   : "bg-emerald-600 text-white hover:bg-emerald-700"
               }
@@ -368,9 +513,7 @@ export default function UsersManagementPage() {
               {isUpdatingStatus && (
                 <Loader2 className="mr-2 size-4 animate-spin" />
               )}
-              {isLockAction
-                ? t("adminUsers.lockConfirm")
-                : t("adminUsers.unlockConfirm")}
+              {t(ACTION_TEXT[accountAction].confirm)}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

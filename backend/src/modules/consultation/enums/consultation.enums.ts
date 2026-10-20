@@ -1,4 +1,4 @@
-// Values mirror the Postgres enums created in CreateConsultationsTable1700000000036.
+// Values mirror the Postgres enums created in CreateConsultationsTable1700000000037.
 
 export enum ConsultationMode {
   SCHEDULED = 'scheduled',

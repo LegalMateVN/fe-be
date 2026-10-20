@@ -2,6 +2,7 @@ import { Exclude } from 'class-transformer';
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -9,6 +10,7 @@ import {
 } from 'typeorm';
 import { ChatSession } from '../../chat-session/entities/chat-session.entity';
 import { Role } from 'src/global/globalEnum';
+import { DeletionReason } from '../enums/deletion-reason.enum';
 
 @Entity('Users')
 export class User {
@@ -28,8 +30,9 @@ export class User {
   @Column({ select: false })
   password: string;
 
-  @Column({ type: 'date' })
-  dateOfBirth: Date;
+  // null only on an anonymized account (see anonymizedAt).
+  @Column({ type: 'date', nullable: true })
+  dateOfBirth: Date | null;
 
   @Column({ default: true })
   isActive: boolean;
@@ -70,6 +73,44 @@ export class User {
 
   @Column({ type: 'int', default: 0 })
   tokensUsedInWindow: number;
+
+  // Soft delete (see UserService.softDelete). @DeleteDateColumn makes every
+  // TypeORM read — login, the JWT check, password reset, joins from lawyer
+  // profiles — skip a deleted account by default; the few places that need
+  // it (admin's deleted list, restore, the purge job, the email check on
+  // sign-up) opt in with withDeleted.
+  @DeleteDateColumn({ type: 'timestamptz', nullable: true })
+  deletedAt: Date | null;
+
+  // Who deleted it: the user's own id for a self-deletion, otherwise the
+  // admin's.
+  @Column({ type: 'int', nullable: true })
+  deletedById: number | null;
+
+  // Self-deletions only (required there; null for an admin's delete). The
+  // note is the user's own words for DeletionReason.OTHER; the purge clears
+  // it (free text may hold personal data) but keeps the reason for
+  // statistics.
+  @Column({
+    type: 'enum',
+    enum: DeletionReason,
+    enumName: 'users_deletionreason_enum',
+    nullable: true,
+  })
+  deletionReason: DeletionReason | null;
+
+  @Column({ type: 'text', nullable: true })
+  deletionNote: string | null;
+
+  // Set by AccountPurgeService when the grace period ends: the personal data
+  // is wiped but the row stays, so records that must be kept (consultations,
+  // transactions) still point at it. No longer restorable from then on.
+  @Column({ type: 'timestamptz', nullable: true })
+  anonymizedAt: Date | null;
+
+  // NOT a DB column — the date the purge job anonymizes this account,
+  // attached by UserService.withPurgeDate to deleted accounts only.
+  purgeAt?: Date | null;
 
   @OneToMany(() => ChatSession, (session) => session.user)
   sessions: ChatSession[];

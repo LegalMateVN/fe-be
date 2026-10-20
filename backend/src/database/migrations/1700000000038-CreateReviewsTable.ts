@@ -5,8 +5,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // consultation so the public profile can list a lawyer's reviews without a
 // join. LawyerProfiles.avgRating / reviewCount stay the denormalized totals
 // of the visible (isHidden = false) rows.
-export class CreateReviewsTable1700000000037 implements MigrationInterface {
-  name = 'CreateReviewsTable1700000000037';
+export class CreateReviewsTable1700000000038 implements MigrationInterface {
+  name = 'CreateReviewsTable1700000000038';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`

@@ -6,6 +6,9 @@ import { Role } from 'src/global/globalEnum';
 export enum UserStatusFilter {
   ACTIVE = 'active',
   LOCKED = 'locked',
+  // Soft-deleted accounts waiting for the purge — the other filters (and no
+  // filter) never include them.
+  DELETED = 'deleted',
 }
 
 export class QueryUserDto extends PageOptionsDto {

@@ -125,7 +125,7 @@ export default function AdminLayout({
               <Scale className="text-primary-foreground w-5 h-5" />
             </div>
             <span className="font-bold text-lg text-foreground">
-              LegalMate Admin
+              LegalMateVN Admin
             </span>
           </button>
         </SidebarHeader>

@@ -92,10 +92,10 @@ const vi = {
     'Bạn đã dùng hết giới hạn token trong khung giờ hiện tại. Vui lòng thử lại sau khoảng {minutes} phút.',
 
   // password reset email
-  'mail.resetPasswordSubject': 'Đặt lại mật khẩu - LegalMate',
+  'mail.resetPasswordSubject': 'Đặt lại mật khẩu - LegalMateVN',
   'mail.resetPasswordGreeting': 'Xin chào,',
   'mail.resetPasswordIntro':
-    'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản LegalMate gắn với email này.',
+    'Chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản LegalMateVN gắn với email này.',
   'mail.resetPasswordCta': 'Nhấn vào đây để đặt lại mật khẩu',
   'mail.resetPasswordExpiry': '(liên kết có hiệu lực trong 15 phút).',
   'mail.resetPasswordIgnore':
@@ -229,10 +229,10 @@ const en: Record<keyof typeof vi, string> = {
   'chat.tokenQuotaExceeded':
     'You have used up your token quota for the current window. Please try again in about {minutes} minute(s).',
 
-  'mail.resetPasswordSubject': 'Reset your password - LegalMate',
+  'mail.resetPasswordSubject': 'Reset your password - LegalMateVN',
   'mail.resetPasswordGreeting': 'Hello,',
   'mail.resetPasswordIntro':
-    'We received a request to reset the password for the LegalMate account linked to this email.',
+    'We received a request to reset the password for the LegalMateVN account linked to this email.',
   'mail.resetPasswordCta': 'Click here to reset your password',
   'mail.resetPasswordExpiry': '(this link is valid for 15 minutes).',
   'mail.resetPasswordIgnore':

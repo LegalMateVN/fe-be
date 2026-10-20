@@ -47,7 +47,12 @@ function getNotificationLink(notification: AppNotification): string | null {
   }
 }
 
-export function NotificationBell() {
+// triggerClassName restyles the bell for colored headers (site header).
+export function NotificationBell({
+  triggerClassName,
+}: {
+  triggerClassName?: string;
+} = {}) {
   const router = useRouter();
   const { t, locale } = useTranslation();
   const [unreadCount, setUnreadCount] = useState(0);
@@ -126,7 +131,10 @@ export function NotificationBell() {
           <Button
             variant="ghost"
             size="icon"
-            className="relative h-10 w-10 rounded-lg text-muted-foreground hover:bg-muted"
+            className={cn(
+              "relative h-10 w-10 rounded-lg text-muted-foreground hover:bg-muted",
+              triggerClassName,
+            )}
             title={t("notification.title")}
             aria-label={t("notification.title")}
           />

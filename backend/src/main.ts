@@ -43,8 +43,8 @@ async function bootstrap() {
   app.useGlobalInterceptors(new LoggingInterceptor(), new LocalizationInterceptor());
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('LegalMate API')
-    .setDescription('API documentation for the LegalMate system')
+    .setTitle('LegalMateVN API')
+    .setDescription('API documentation for the LegalMateVN system')
     .setVersion('1.0')
     .addBearerAuth()
     .build();

@@ -40,12 +40,8 @@ HTTP; this repo contains no RAG logic itself.
 | Role | Who | Main capabilities |
 |---|---|---|
 | **User** (`user`) | Individuals/organisations needing legal help | AI assistant, search & hire lawyers, chat/call in a consultation, wallet (top-up, pay, withdraw), review/report lawyers |
-| **Lawyer** (`lawyer`) 🚧 | Licensed legal professionals | Register + submit credentials for verification, manage profile & service offerings, accept/reject requests, chat/call clients, track earnings, withdraw |
+| **Lawyer** (`lawyer`) | Licensed legal professionals | Register + submit credentials for verification, manage profile & service offerings, accept/reject requests, chat/call clients, track earnings, withdraw |
 | **Admin** (`admin`) | Platform operators | Manage users & lawyers, verify lawyer profiles, manage the legal corpus + AI settings, monitor consultations/disputes, oversee all financial transactions |
-
-Today the `Role` enum (`backend/src/global/globalEnum.ts`) only has `user` and
-`admin`; `lawyer` must be added on both sides (BE enum + FE `AuthUser.role`
-union in `frontend/types/auth.ts`).
 
 ## Feature map
 
@@ -54,6 +50,7 @@ union in `frontend/types/auth.ts`).
 | Feature | Status | Notes |
 |---|---|---|
 | Register / login / forgot & reset password / profile + avatar | ✅ | `auth`, `user` modules |
+| Delete own account (re-enter password, pick a reason) | ✅ | Soft delete: blocked at once, an admin can restore it for `ACCOUNT_DELETION_GRACE_DAYS` (14), then `AccountPurgeService` anonymizes it — see `phase2-data-model.md` §7 |
 | Public home page (banner + 3 entry points, top-rated lawyers filterable by practice area, AI assistant, how it works, FAQ) | ✅ | `app/(site)`, shared red header/footer in `components/site/`. Lawyers come from the public `GET /lawyers`; the header's "Lĩnh vực" menu links to `/?area=<slug>#lawyers`. "Tư vấn ngay" / "Đặt lịch hẹn" show a coming-soon dialog until those steps exist. Stock photos in `frontend/public/images` (sources in `SOURCES.md`) |
 | AI assistant chat (streaming, citations, attachments, history, rename/pin, export to DOCX) | ✅ | Full page at `/assistant`, plus a floating widget on public pages (`components/chat-widget.tsx`) sharing the same state. Suggested questions come from articles actually in the corpus (public `GET /legal-topics`, built from `document_chunks.metadata`), so they're always answerable; picking one sends it. `chat-session` (Postgres), `chat-messages` (Mongo), `ai` client |
 | "Not found" fallback → suggest hiring a lawyer | 🚧 | AI returns `status: "no_context"`; FE should show a CTA to the lawyer search. Fallback wording must match the spec — see the `ai` README |
@@ -64,29 +61,29 @@ union in `frontend/types/auth.ts`).
 | Review / report a lawyer after a completed consultation | 🚧 | |
 | Wallet: balance, top-up (PayOS QR), top-up & payment history, withdrawal request | 🚧 | |
 
-### Lawyer 🚧
+### Lawyer
 
-| Feature | Notes |
-|---|---|
-| Register with role Lawyer → fill profile → upload credentials → submit (`PENDING`) | Admin approves/rejects with a reason; rejected lawyers can edit and resubmit |
-| Account status vs verification status are **separate** | Account: active/locked (existing `User.isActive`). Verification: `PENDING` / `APPROVED` / `REJECTED` on the lawyer profile |
-| Edit profile; changes to license-related fields re-trigger verification | |
-| Service configuration: practice area, fee, duration | Fees must respect platform min/max limits |
-| Receive / view / accept / reject consultation requests | |
-| Chat + call the user inside a consultation | Communication only allowed while the consultation is active |
-| Consultation list & history with per-session payment info | |
-| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | |
+| Feature | Status | Notes |
+|---|---|---|
+| Register with role Lawyer → fill profile → upload credentials → submit (`PENDING`) | ✅ | `/lawyer` area. Admin approves/rejects with a reason; rejected lawyers can edit and resubmit. Uploads are checked by content (magic bytes), not the client's MIME type |
+| Account status vs verification status are **separate** | ✅ | Account: active/locked (`User.isActive`). Verification: `draft` / `pending` / `approved` / `rejected` on the lawyer profile |
+| Edit profile after approval; license number, bar association and documents change through a credential update request | ✅ | The admin approves the request; replaced documents are kept as `superseded` and shown as old vs new |
+| Service configuration: practice area, fee, duration, open hours | 🚧 | Tables `LawyerServices` / `LawyerAvailabilities` exist (seeded for demo); the lawyer-side editor is still to do. Fees must respect platform min/max limits |
+| Receive / view / accept / reject consultation requests | 🚧 | |
+| Chat + call the user inside a consultation | 🚧 | Communication only allowed while the consultation is active |
+| Consultation list & history with per-session payment info | 🚧 | |
+| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | 🚧 | |
 
 ### Admin
 
 | Feature | Status | Notes |
 |---|---|---|
 | Dashboard (users, sessions, token usage stats) | ✅ | `dashboard` module |
-| User management (list, lock/unlock) | ✅ | `user` module |
+| User management (list, lock/unlock, delete, restore within the grace period with the deletion reason) | ✅ | `user` module, "Đã xoá" filter |
 | Legal document management (upload/update/delete, ingestion progress, preview) | ✅ | `document` module → `ai` ingestion |
 | AI settings (thinking levels, Gemini provider/model) | ✅ | `thinking-level`, `gemini-provider`, `gemini-model` |
 | Popular-question statistics for the AI assistant | 🚧 | Source data is the AI chat messages in Mongo |
-| Lawyer management + verification queue (view credentials, approve/reject with reason, lock/unlock) | 🚧 | |
+| Lawyer management + verification queue (view credentials, approve/reject with reason, credential update requests, lock/unlock) | ✅ | `/admin/lawyers`, notifications to admins and lawyers |
 | Consultation monitoring, history, dispute handling | 🚧 | |
 | Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | 🚧 | |
 
@@ -104,14 +101,14 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
 |---|---|---|
 | Frontend | Next.js (App Router), Tailwind CSS, shadcn/ui, Axios, Zustand | ✅ Next.js 16 / React 19 / Tailwind 4, shadcn `base-nova` style on `@base-ui/react` |
 | Backend | NestJS, Docker | ✅ NestJS 11 |
-| Structured DB | PostgreSQL | ✅ (pgvector image) via TypeORM — accounts, sessions, documents, settings; 🚧 lawyer profiles, consultations, wallet ledger |
+| Structured DB | PostgreSQL | ✅ (pgvector image) via TypeORM — accounts, sessions, documents, settings, lawyer profiles/services/open hours, consultations and reviews (read-only so far); 🚧 wallet ledger |
 | Unstructured DB | MongoDB | ✅ via Mongoose — AI chat messages; 🚧 consultation chat messages |
-| File storage | MinIO | ✅ documents, avatars, chat attachments, exports; 🚧 lawyer credentials |
+| File storage | MinIO | ✅ documents, avatars, chat attachments, exports, lawyer credentials |
 | Auth | passport-local + JWT (spec also lists Keycloak) | ✅ passport-local + `@nestjs/jwt` (`auth` module). Keycloak is deferred — see [Decisions](#decisions) |
 | Phone OTP for sensitive actions | Firebase Phone OTP | 🚧 (withdrawals, bank-account changes) |
 | Realtime chat | NestJS WebSockets (Socket.IO) + Redis Pub/Sub adapter | 🚧 |
 | 1-1 video/audio call | WebRTC (`RTCPeerConnection`), Socket.IO signaling, Coturn/Metered STUN/TURN | 🚧 |
-| Background jobs | RabbitMQ | 🚧 (e.g. payment webhook processing, notifications, escrow release) |
+| Background jobs | RabbitMQ | 🚧 (e.g. payment webhook processing, notifications, escrow release). Scheduled jobs run on `@nestjs/schedule` (daily account purge) |
 | Payments | PayOS (QR bank transfer + webhook) | 🚧 |
 | Logging | NestJS Logger | ✅ `LoggingInterceptor`, `AllExceptionsFilter` |
 | AI assistant | Gemini + Elasticsearch (hybrid BM25 + vector search) | ✅ in the `ai` repo. The spec's Qdrant is dropped — see [Decisions](#decisions) |

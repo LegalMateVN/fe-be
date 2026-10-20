@@ -15,8 +15,10 @@ import { PasswordResetToken } from '../auth/entities/password-reset-token.entity
 import { ChatMessage } from '../chat-messages/schemas/chat-message.schema';
 import { ChatSession } from '../chat-session/entities/chat-session.entity';
 import { LawyerDocument } from '../lawyer/entities/lawyer-document.entity';
+import { LawyerAvailability } from '../lawyer/entities/lawyer-availability.entity';
 import { LawyerExperience } from '../lawyer/entities/lawyer-experience.entity';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
+import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
 import { LawyerVerificationRequest } from '../lawyer/entities/lawyer-verification-request.entity';
 import { AvailabilityStatus } from '../lawyer/enums/lawyer.enums';
 import { MinioService } from '../minio/minio.service';
@@ -30,8 +32,8 @@ import { User } from '../user/entities/user.entity';
 // reviews, wallet transactions (steps 4–5) — keep a valid foreign key and
 // show up as a deleted account. Everything personal goes: the profile fields,
 // chat history (Postgres sessions + Mongo messages), notifications, lawyer
-// experience/documents/verification history, and the account's files in
-// MinIO.
+// experience/documents/verification history/open hours, and the account's
+// files in MinIO. The lawyer's services are kept but deactivated.
 //
 // When a step adds a table that references Users or LawyerProfiles, decide
 // here whether its rows are personal (delete them in anonymize()) or a record
@@ -210,6 +212,7 @@ export class AccountPurgeService implements OnApplicationBootstrap {
         LawyerDocument,
         LawyerVerificationRequest,
         LawyerExperience,
+        LawyerAvailability,
       ]) {
         await manager
           .createQueryBuilder()
@@ -218,8 +221,15 @@ export class AccountPurgeService implements OnApplicationBootstrap {
           .where('"lawyerProfileId" = :profileId', { profileId: profile.id })
           .execute();
       }
-      // Kept: id/slug (future consultations and reviews point at them), the
-      // rating counters and the practice areas — statistics, not personal.
+      // Services stay (consultations point at them, ON DELETE RESTRICT) but
+      // can no longer be booked.
+      await manager.update(
+        LawyerService,
+        { lawyerProfileId: profile.id },
+        { isActive: false },
+      );
+      // Kept: id/slug (consultations and reviews point at them), the rating
+      // counters and the practice areas — statistics, not personal.
       await manager.update(LawyerProfile, profile.id, {
         bio: null,
         yearsOfExperience: null,

@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   HttpStatus,
   NotFoundException,
   Param,
@@ -34,6 +35,7 @@ import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { ChangePasswordDto } from './dto/changePassword.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
+import { DeleteAccountDto } from './dto/deleteAccount.dto';
 import { QueryUserDto } from './dto/queryUser.dto';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
@@ -123,6 +125,24 @@ export class UserController {
     }
 
     return new ResponseData<User>(user, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  // Declared before GET :id, which would otherwise catch it. Lets the FE
+  // state the grace period in its delete dialogs instead of hard-coding it.
+  @Get('deletion-policy')
+  @ApiOperation({
+    summary: 'Get the account deletion grace period',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Days a deleted account stays restorable.',
+  })
+  getDeletionPolicy(): ResponseData<{ graceDays: number }> {
+    return new ResponseData<{ graceDays: number }>(
+      { graceDays: this.userService.getDeletionGraceDays() },
+      HttpStatus.OK,
+      HttpMessage.OK,
+    );
   }
 
   @Get(':id')
@@ -296,6 +316,76 @@ export class UserController {
     return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
   }
 
+  // Declared before DELETE :id, which would otherwise catch "me".
+  @Delete('me')
+  @ApiOperation({
+    summary: 'Delete the current account',
+    description:
+      'Soft delete: the account is blocked at once and permanently deleted after the grace period (ACCOUNT_DELETION_GRACE_DAYS, 14 by default). Only an admin can restore it in the meantime.',
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'Account deleted.',
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'Incorrect password.',
+  })
+  async deleteMe(
+    @CurrentUser() currentUser: User,
+    @Body() deleteAccountDto: DeleteAccountDto,
+  ): Promise<ResponseData<null>> {
+    await this.userService.deleteOwnAccount(currentUser.id, deleteAccountDto);
+
+    return new ResponseData<null>(
+      null,
+      HttpStatus.OK,
+      'user.deleteAccountSuccess',
+    );
+  }
+
+  @Post(':id/restore')
+  @Roles(Role.ADMIN)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Restore a soft-deleted user',
+  })
+  @ApiParam({
+    name: 'id',
+    description: 'User ID',
+    example: 1,
+  })
+  @ApiResponse({
+    status: HttpStatus.OK,
+    description: 'User restored.',
+  })
+  @ApiResponse({
+    status: HttpStatus.NOT_FOUND,
+    description:
+      'No deleted user with this id (never deleted, or already purged).',
+  })
+  async restore(
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<User>> {
+    const restoredUser = await this.userService.restore(id);
+
+    if (!restoredUser) {
+      throw new NotFoundException(
+        new ResponseData<User>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+
+    return new ResponseData<User>(
+      restoredUser,
+      HttpStatus.OK,
+      'user.restoreSuccess',
+    );
+  }
+
   @Patch(':id')
   @Roles(Role.ADMIN)
   @ApiOperation({
@@ -339,6 +429,8 @@ export class UserController {
   @Roles(Role.ADMIN)
   @ApiOperation({
     summary: 'Delete a user',
+    description:
+      'Soft delete — see DELETE /users/me. Admin accounts cannot be deleted.',
   })
   @ApiParam({
     name: 'id',
@@ -354,9 +446,10 @@ export class UserController {
     description: 'User not found.',
   })
   async remove(
+    @CurrentUser() currentUser: User,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<{ deletedId: number }>> {
-    const isDeleted = await this.userService.remove(id);
+    const isDeleted = await this.userService.softDelete(id, currentUser.id);
 
     if (!isDeleted) {
       throw new NotFoundException(

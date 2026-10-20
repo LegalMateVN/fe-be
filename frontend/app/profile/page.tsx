@@ -24,6 +24,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DeleteAccountSection } from "@/components/delete-account-section";
 import { HeaderMenu } from "@/components/header-menu";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -616,6 +617,8 @@ export default function ProfilePage() {
                 </div>
               </form>
             </section>
+
+            {user.role !== "admin" && <DeleteAccountSection />}
           </div>
         </div>
       </div>

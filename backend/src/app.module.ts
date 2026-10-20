@@ -2,12 +2,14 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { MongooseModule } from '@nestjs/mongoose';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AppThrottlerGuard } from './guards/throttler.guard';
 import { LocaleMiddleware } from './i18n/locale.middleware';
+import { AccountPurgeModule } from './modules/account-purge/account-purge.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatMessagesModule } from './modules/chat-messages/chat-messages.module';
@@ -68,8 +70,12 @@ import { UserModule } from './modules/user/user.module';
       }),
     }),
 
+    // Runs AccountPurgeService's daily @Cron.
+    ScheduleModule.forRoot(),
+
     HealthModule,
     UserModule,
+    AccountPurgeModule,
     AuthModule,
     ChatSessionModule,
     ChatMessagesModule,

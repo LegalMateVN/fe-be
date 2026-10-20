@@ -234,6 +234,23 @@ export const vi = {
   "adminUsers.unlockError": "Không thể mở khóa tài khoản.",
   "adminUsers.lockActionTitle": "Khóa tài khoản",
   "adminUsers.unlockActionTitle": "Mở khóa tài khoản",
+  "adminUsers.statusDeleted": "Đã xoá",
+  "adminUsers.deletedBySelf": "Tự xoá",
+  "adminUsers.deletedByAdmin": "Admin xoá",
+  "adminUsers.purgeOn": "Xoá vĩnh viễn: {date}",
+  "adminUsers.deletionReason": "Lý do: {reason}",
+  "adminUsers.deleteActionTitle": "Xoá tài khoản",
+  "adminUsers.deleteDialogTitle": "Xoá tài khoản?",
+  "adminUsers.deleteDialogDesc":
+    "Tài khoản {email} sẽ bị chặn đăng nhập ngay. Bạn có thể khôi phục trong {days} ngày; sau đó tài khoản cùng toàn bộ dữ liệu (lịch sử trò chuyện, hồ sơ và giấy tờ luật sư) bị xoá vĩnh viễn.",
+  "adminUsers.deleteConfirm": "Xoá tài khoản",
+  "adminUsers.deleteError": "Không thể xoá tài khoản.",
+  "adminUsers.restoreActionTitle": "Khôi phục tài khoản",
+  "adminUsers.restoreDialogTitle": "Khôi phục tài khoản?",
+  "adminUsers.restoreDialogDesc":
+    "Tài khoản {email} sẽ đăng nhập lại được, mọi dữ liệu giữ nguyên như trước khi xoá.",
+  "adminUsers.restoreConfirm": "Khôi phục",
+  "adminUsers.restoreError": "Không thể khôi phục tài khoản.",
 
   // admin documents page
   "adminDocuments.statusPending": "Chờ xử lý",
@@ -422,6 +439,24 @@ export const vi = {
   "profile.updatePasswordButton": "Cập nhật mật khẩu",
   "profile.updatingPassword": "Đang cập nhật...",
   "profile.roleLawyer": "Luật sư",
+  "profile.deleteAccountTitle": "Xoá tài khoản",
+  "profile.deleteAccountDesc":
+    "Tài khoản sẽ bị khoá ngay và bị xoá vĩnh viễn sau {days} ngày, kèm toàn bộ lịch sử trò chuyện và hồ sơ luật sư (nếu có). Trong thời gian đó, chỉ quản trị viên mới khôi phục được.",
+  "profile.deleteAccountButton": "Xoá tài khoản",
+  "profile.deleteAccountDialogTitle": "Bạn chắc chắn muốn xoá tài khoản?",
+  "profile.deleteAccountDialogDesc":
+    "Nhập mật khẩu để xác nhận. Bạn sẽ bị đăng xuất ngay sau khi xoá.",
+  "profile.deleteAccountPasswordLabel": "Mật khẩu",
+  "profile.deleteAccountReasonLabel": "Vì sao bạn muốn xoá tài khoản?",
+  "profile.deleteAccountReasonRequired": "Vui lòng chọn lý do xoá tài khoản.",
+  "profile.deleteAccountNotePlaceholder": "Cho chúng tôi biết lý do của bạn...",
+  "profile.deleteAccountNoteRequired": "Vui lòng ghi rõ lý do khác.",
+  "deletionReason.no_longer_needed": "Không còn nhu cầu sử dụng",
+  "deletionReason.found_alternative": "Đã dùng dịch vụ khác",
+  "deletionReason.poor_experience": "Trải nghiệm chưa tốt",
+  "deletionReason.privacy_concern": "Lo ngại về quyền riêng tư",
+  "deletionReason.other": "Lý do khác",
+  "profile.deleteAccountError": "Không thể xoá tài khoản.",
 
   // register — account type
   "register.accountTypeLabel": "Loại tài khoản",
@@ -1051,6 +1086,23 @@ export const en: Record<keyof typeof vi, string> = {
   "adminUsers.unlockError": "Unable to unlock the account.",
   "adminUsers.lockActionTitle": "Lock account",
   "adminUsers.unlockActionTitle": "Unlock account",
+  "adminUsers.statusDeleted": "Deleted",
+  "adminUsers.deletedBySelf": "Self-deleted",
+  "adminUsers.deletedByAdmin": "Deleted by admin",
+  "adminUsers.purgeOn": "Purged on: {date}",
+  "adminUsers.deletionReason": "Reason: {reason}",
+  "adminUsers.deleteActionTitle": "Delete account",
+  "adminUsers.deleteDialogTitle": "Delete account?",
+  "adminUsers.deleteDialogDesc":
+    "{email} will be blocked from signing in right away. You can restore it within {days} days; after that the account and all its data (chat history, lawyer profile and documents) are permanently deleted.",
+  "adminUsers.deleteConfirm": "Delete account",
+  "adminUsers.deleteError": "Unable to delete the account.",
+  "adminUsers.restoreActionTitle": "Restore account",
+  "adminUsers.restoreDialogTitle": "Restore account?",
+  "adminUsers.restoreDialogDesc":
+    "{email} will be able to sign in again, with all its data as it was before the deletion.",
+  "adminUsers.restoreConfirm": "Restore",
+  "adminUsers.restoreError": "Unable to restore the account.",
 
   // admin documents page
   "adminDocuments.statusPending": "Pending",
@@ -1239,6 +1291,24 @@ export const en: Record<keyof typeof vi, string> = {
   "profile.updatePasswordButton": "Update password",
   "profile.updatingPassword": "Updating...",
   "profile.roleLawyer": "Lawyer",
+  "profile.deleteAccountTitle": "Delete account",
+  "profile.deleteAccountDesc":
+    "Your account is locked right away and permanently deleted after {days} days, along with your chat history and lawyer profile (if any). Until then, only an administrator can restore it.",
+  "profile.deleteAccountButton": "Delete account",
+  "profile.deleteAccountDialogTitle": "Delete your account?",
+  "profile.deleteAccountDialogDesc":
+    "Enter your password to confirm. You will be signed out right after.",
+  "profile.deleteAccountPasswordLabel": "Password",
+  "profile.deleteAccountReasonLabel": "Why are you deleting your account?",
+  "profile.deleteAccountReasonRequired": "Please choose why you are deleting your account.",
+  "profile.deleteAccountNotePlaceholder": "Tell us your reason...",
+  "profile.deleteAccountNoteRequired": "Please describe your other reason.",
+  "deletionReason.no_longer_needed": "I no longer need it",
+  "deletionReason.found_alternative": "I use another service",
+  "deletionReason.poor_experience": "Poor experience",
+  "deletionReason.privacy_concern": "Privacy concerns",
+  "deletionReason.other": "Other reason",
+  "profile.deleteAccountError": "Unable to delete the account.",
 
   "register.accountTypeLabel": "Account type",
   "register.accountTypeUser": "User",

@@ -104,16 +104,25 @@ export class LawyerAdminService {
   }
 
   // Everything waiting on an admin: first-time reviews and credential
-  // updates.
+  // updates. Joining the user leaves out deleted accounts, like findAll.
   async countPending(): Promise<number> {
     const [profiles, updates] = await Promise.all([
-      this.profileRepository.countBy({
-        verificationStatus: VerificationStatus.PENDING,
-      }),
-      this.requestRepository.countBy({
-        type: VerificationRequestType.UPDATE,
-        status: VerificationRequestStatus.PENDING,
-      }),
+      this.profileRepository
+        .createQueryBuilder('profile')
+        .innerJoin('profile.user', 'user')
+        .where('profile.verificationStatus = :status', {
+          status: VerificationStatus.PENDING,
+        })
+        .getCount(),
+      this.requestRepository
+        .createQueryBuilder('request')
+        .innerJoin('request.lawyerProfile', 'profile')
+        .innerJoin('profile.user', 'user')
+        .where('request.type = :type AND request.status = :status', {
+          type: VerificationRequestType.UPDATE,
+          status: VerificationRequestStatus.PENDING,
+        })
+        .getCount(),
     ]);
     return profiles + updates;
   }
@@ -134,7 +143,9 @@ export class LawyerAdminService {
       },
       order: { practiceAreas: { sortOrder: 'ASC' }, documents: { id: 'ASC' } },
     });
-    if (!profile) {
+    // A deleted account's user doesn't load (see User.deletedAt) — its
+    // profile is managed from the deleted users list until it is restored.
+    if (!profile?.user) {
       throw new NotFoundException(t('lawyer.profileNotFound'));
     }
     this.userService.withAvatarUrl(profile.user);

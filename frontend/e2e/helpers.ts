@@ -58,6 +58,8 @@ export async function useSession(page: Page, session: Session): Promise<void> {
   );
 }
 
+// A soft delete like any other — the account stays in the admin's Deleted
+// list until the purge job removes it after the grace period.
 export async function deleteUserByEmail(
   request: APIRequestContext,
   admin: Session,

@@ -2,13 +2,14 @@ import { apiClient, type ApiEnvelope } from "./api-client";
 import type {
   ChangePasswordPayload,
   CreateUserPayload,
+  DeleteAccountPayload,
   UpdateProfilePayload,
   UpdateUserPayload,
   User,
 } from "@/types/user";
 import type { PaginatedResponse } from "@/types/pagination";
 
-export type UserStatusFilter = "active" | "locked";
+export type UserStatusFilter = "active" | "locked" | "deleted";
 export type UserRoleFilter = "user" | "lawyer";
 
 export interface GetUsersParams {
@@ -85,6 +86,27 @@ export async function removeAvatar(): Promise<User> {
   return response.data.data;
 }
 
+// Soft delete — restorable by an admin until the grace period ends.
 export async function deleteUser(id: number | string): Promise<void> {
   await apiClient.delete(`/users/${id}`);
+}
+
+export async function restoreUser(id: number | string): Promise<User> {
+  const response = await apiClient.post<ApiEnvelope<User>>(
+    `/users/${id}/restore`,
+  );
+  return response.data.data;
+}
+
+export async function deleteCurrentUser(
+  payload: DeleteAccountPayload,
+): Promise<void> {
+  await apiClient.delete("/users/me", { data: payload });
+}
+
+export async function getDeletionGraceDays(): Promise<number> {
+  const response = await apiClient.get<ApiEnvelope<{ graceDays: number }>>(
+    "/users/deletion-policy",
+  );
+  return response.data.data.graceDays;
 }

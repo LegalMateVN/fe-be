@@ -17,6 +17,15 @@ export function adminSession(): Session {
   return JSON.parse(readFileSync(ADMIN_SESSION_FILE, "utf8")) as Session;
 }
 
+// A regular user registered and logged in once per run by global-setup.ts
+// and deleted by global-teardown.ts — for specs that only need "some
+// signed-in user" without spending a throttled login.
+export const USER_SESSION_FILE = join(__dirname, ".auth", "user.json");
+
+export function userSession(): Session {
+  return JSON.parse(readFileSync(USER_SESSION_FILE, "utf8")) as Session;
+}
+
 export const STRONG_PASSWORD = "StrongPassword123@";
 
 export interface Session {

@@ -12,6 +12,7 @@ import {
   Scale,
   User as UserIcon,
   UserRoundSearch,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -290,13 +291,22 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
                     </DropdownMenuItem>
                   )}
                   {user.role !== "admin" && (
-                    <DropdownMenuItem
-                      onClick={() => router.push("/profile")}
-                      className="h-9"
-                    >
-                      <UserIcon />
-                      {t("profile.title")}
-                    </DropdownMenuItem>
+                    <>
+                      <DropdownMenuItem
+                        onClick={() => router.push("/profile")}
+                        className="h-9"
+                      >
+                        <UserIcon />
+                        {t("profile.title")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => router.push("/wallet")}
+                        className="h-9"
+                      >
+                        <Wallet />
+                        {t("wallet.title")}
+                      </DropdownMenuItem>
+                    </>
                   )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

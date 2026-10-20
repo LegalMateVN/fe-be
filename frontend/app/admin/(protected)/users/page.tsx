@@ -2,6 +2,7 @@
 
 import {
   AlertCircle,
+  CheckCircle,
   Loader2,
   LockKeyhole,
   LockKeyholeOpen,
@@ -45,6 +46,7 @@ import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { formatVnd } from "@/lib/booking-slots";
 import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
 import * as userService from "@/services/user.service";
 import type { Locale } from "@/store/locale-store";
@@ -137,6 +139,7 @@ export default function UsersManagementPage() {
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [walletUser, setWalletUser] = useState<User | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [accountAction, setAccountAction] = useState<AccountAction>("lock");
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
@@ -182,8 +185,14 @@ export default function UsersManagementPage() {
   };
 
   const handleOpenStatusDialog = (user: User, action: AccountAction) => {
+    setNotice(null);
     setSelectedUser(user);
     setAccountAction(action);
+  };
+
+  const handleOpenWalletDialog = (user: User) => {
+    setNotice(null);
+    setWalletUser(user);
   };
 
   const handleConfirmStatusChange = async () => {
@@ -285,6 +294,14 @@ export default function UsersManagementPage() {
       {error && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive">
           <AlertCircle className="size-5" /> {error}
+        </div>
+      )}
+      {notice && (
+        <div
+          className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+          data-testid="users-notice"
+        >
+          <CheckCircle className="size-5 shrink-0" /> {notice}
         </div>
       )}
 
@@ -460,7 +477,7 @@ export default function UsersManagementPage() {
                             variant="outline"
                             size="icon-sm"
                             className="shadow-sm"
-                            onClick={() => setWalletUser(user)}
+                            onClick={() => handleOpenWalletDialog(user)}
                             title={t("adminWallet.actionTitle")}
                             aria-label={t("adminWallet.actionTitle")}
                           >
@@ -536,6 +553,14 @@ export default function UsersManagementPage() {
         key={walletUser?.id ?? "closed"}
         user={walletUser}
         onClose={() => setWalletUser(null)}
+        onAdjusted={(user, summary) =>
+          setNotice(
+            interpolate(t("adminWallet.success"), {
+              email: user.email,
+              balance: formatVnd(summary.balance, locale),
+            }),
+          )
+        }
       />
     </div>
   );

@@ -16,24 +16,33 @@ test("an admin adjusts a user's wallet and the user sees it in their history", a
   await adminPage
     .getByPlaceholder("Tìm theo tên, email hoặc SĐT...")
     .fill(user.user.email);
-  await adminPage
-    .getByTestId(`user-row-${user.user.email}`)
-    .getByRole("button", { name: "Điều chỉnh ví" })
-    .click();
-
+  const openDialog = () =>
+    adminPage
+      .getByTestId(`user-row-${user.user.email}`)
+      .getByRole("button", { name: "Điều chỉnh ví" })
+      .click();
   const dialog = adminPage.getByRole("dialog");
+  const notice = adminPage.getByTestId("users-notice");
+
+  await openDialog();
   await expect(dialog.getByTestId("admin-wallet-balance")).toContainText("0");
 
   // Validation before anything is sent.
   await dialog.getByRole("button", { name: "Xác nhận" }).click();
   await expect(dialog).toContainText("Nhập số tiền nguyên");
 
+  // A successful adjustment closes the dialog and is confirmed on the page.
   await dialog.getByLabel("Số tiền (VND)").fill("500000");
   await dialog.getByLabel("Lý do (người dùng sẽ thấy)").fill("Nạp tiền thử nghiệm");
   await dialog.getByRole("button", { name: "Xác nhận" }).click();
-  await expect(dialog).toContainText("Số dư mới: 500.000");
+  await expect(dialog).toBeHidden();
+  await expect(notice).toContainText(user.user.email);
+  await expect(notice).toContainText("Số dư mới: 500.000");
 
-  // Can't take more than there is.
+  // Can't take more than there is; the dialog stays open on an error.
+  await openDialog();
+  await expect(notice).toBeHidden();
+  await expect(dialog.getByTestId("admin-wallet-balance")).toContainText("500.000");
   await dialog.getByRole("radio", { name: "Trừ tiền" }).click();
   await dialog.getByLabel("Số tiền (VND)").fill("600000");
   await dialog.getByLabel("Lý do (người dùng sẽ thấy)").fill("Thu hồi");
@@ -42,8 +51,8 @@ test("an admin adjusts a user's wallet and the user sees it in their history", a
 
   await dialog.getByLabel("Số tiền (VND)").fill("200000");
   await dialog.getByRole("button", { name: "Xác nhận" }).click();
-  await expect(dialog).toContainText("Số dư mới: 300.000");
-  await dialog.getByRole("button", { name: "Đóng" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(notice).toContainText("Số dư mới: 300.000");
   await adminPage.context().close();
 
   // The user reaches the wallet from the account menu.

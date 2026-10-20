@@ -255,6 +255,26 @@ export function toAdminListItem(
   };
 }
 
+// Public profile card: no email, phone, license number or review state.
+export function toDirectoryItem(profile: LawyerProfile) {
+  return {
+    slug: profile.slug,
+    name: profile.user.name,
+    avatarUrl: profile.user.avatarUrl ?? null,
+    bio: profile.bio,
+    yearsOfExperience: profile.yearsOfExperience,
+    lawFirm: profile.lawFirm,
+    province: profile.province,
+    practiceAreas: [...profile.practiceAreas]
+      .sort((a, b) => a.sortOrder - b.sortOrder)
+      .map(toPracticeAreaResponse),
+    avgRating: profile.avgRating,
+    reviewCount: profile.reviewCount,
+    completedCount: profile.completedCount,
+    availabilityStatus: profile.availabilityStatus,
+  };
+}
+
 function toVerificationRequestResponse(request: LawyerVerificationRequest) {
   return {
     id: request.id,

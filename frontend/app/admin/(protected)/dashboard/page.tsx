@@ -1201,7 +1201,7 @@ function ChartViewToggle({
 
 export default function AdminDashboardPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("adminDashboard.title")} · LegalMate Admin`);
+  useDocumentTitle(`${t("adminDashboard.title")} · LegalMateVN Admin`);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

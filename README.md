@@ -54,9 +54,10 @@ union in `frontend/types/auth.ts`).
 | Feature | Status | Notes |
 |---|---|---|
 | Register / login / forgot & reset password / profile + avatar | ✅ | `auth`, `user` modules |
-| AI assistant chat (streaming, citations, attachments, history, rename/pin, export to DOCX) | ✅ | `chat-session` (Postgres), `chat-messages` (Mongo), `ai` client |
+| Public home page (banner + 3 entry points, top-rated lawyers filterable by practice area, AI assistant, how it works, FAQ) | ✅ | `app/(site)`, shared red header/footer in `components/site/`. Lawyers come from the public `GET /lawyers`; the header's "Lĩnh vực" menu links to `/?area=<slug>#lawyers`. "Tư vấn ngay" / "Đặt lịch hẹn" show a coming-soon dialog until those steps exist. Stock photos in `frontend/public/images` (sources in `SOURCES.md`) |
+| AI assistant chat (streaming, citations, attachments, history, rename/pin, export to DOCX) | ✅ | Full page at `/assistant`, plus a floating widget on public pages (`components/chat-widget.tsx`) sharing the same state. Suggested questions come from articles actually in the corpus (public `GET /legal-topics`, built from `document_chunks.metadata`), so they're always answerable; picking one sends it. `chat-session` (Postgres), `chat-messages` (Mongo), `ai` client |
 | "Not found" fallback → suggest hiring a lawyer | 🚧 | AI returns `status: "no_context"`; FE should show a CTA to the lawyer search. Fallback wording must match the spec — see the `ai` README |
-| Search/filter lawyers, view profile (bio, practice areas, experience, fees, reviews) | 🚧 | Only `APPROVED` + active lawyers are visible |
+| Search/filter lawyers, view profile (bio, practice areas, experience, fees, reviews) | 🚧 | Only `APPROVED` + active lawyers are visible. `GET /lawyers` (paginated, `?practiceArea=<slug>`) already backs the home page; the search page and profile page are still to do |
 | Pick a service offering and send a hire request | 🚧 | |
 | Realtime chat + 1-1 audio/video call within a consultation | 🚧 | Socket.IO + WebRTC |
 | Review / report a lawyer after a completed consultation | 🚧 | |
@@ -289,6 +290,20 @@ timestamp — use the next number after the highest existing one (currently
 `1700000000028`, so the next is `1700000000029`). Every migration needs a
 working `down()`, and a header comment explaining **why** the change exists.
 
+### Demo data
+
+The home page needs approved lawyers to look like anything. From `backend/`:
+
+```bash
+npm run seed:demo             # (re)create 12 approved demo lawyers
+npm run seed:demo -- --clean  # remove them
+```
+
+Every demo account has an email ending in `@demo.legalmate.vn` (password
+`Demo@123`) and a rerun replaces them, so it never touches real accounts. Their
+rating/review/consultation counters are set directly, with no reviews behind
+them yet. Local and demo use only, never production.
+
 ## Default admin account
 
 A migration seeds a bootstrap admin: `admin@gmail.com` / `admin`. **Change it
@@ -463,7 +478,8 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
 - **Route guards** are done in `(protected)` layouts using `useAuthStore`
   (`hasHydrated` + role check), like `app/admin/(protected)/layout.tsx`.
 
-Current routes: `/` and `/sessions/[slug]` (AI chat), `/login`, `/register`,
+Current routes — everything except `/admin` sits under the shared site header (`app/(site)`, `components/site/site-shell.tsx`): `/` (public home page), `/assistant` and `/assistant/sessions/[slug]`
+(AI chat under the site header; old `/sessions/[slug]` links redirect there), `/lawyer`, `/login`, `/register`,
 `/forgot-password`, `/reset-password`, `/profile`, `/documents/[slug]/view`,
 `/admin/login`, `/admin/(protected)/{dashboard,users,documents,ai-management}`.
 

@@ -24,8 +24,12 @@ export class ReviewService {
     lawyerProfileId: number,
     pageOptions: PageOptionsDto,
   ): Promise<{ items: PublicReview[]; meta: PageMetaDto }> {
+    // withDeleted: a reviewer who later deleted their account still wrote
+    // the review (and is still counted in reviewCount); the mapper shows it
+    // as anonymous.
     const qb = this.reviewRepository
       .createQueryBuilder('review')
+      .withDeleted()
       .innerJoinAndSelect('review.user', 'user')
       .innerJoinAndSelect('review.consultation', 'consultation')
       .where('review.lawyerProfileId = :lawyerProfileId', { lawyerProfileId })

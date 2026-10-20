@@ -60,7 +60,7 @@ export enum VerificationRequestType {
 }
 
 // How a service is delivered. Mirrors lawyerservices_channel_enum
-// (CreateLawyerServicesAndAvailabilities1700000000035); a consultation
+// (CreateLawyerServicesAndAvailabilities1700000000036); a consultation
 // copies it at hire time.
 export enum ServiceChannel {
   CHAT = 'chat',

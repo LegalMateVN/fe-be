@@ -11,8 +11,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 //
 // The duration step and price limits aren't CHECKs here because admins can
 // change them in PlatformSettings; the service layer validates them.
-export class CreateLawyerServicesAndAvailabilities1700000000035 implements MigrationInterface {
-  name = 'CreateLawyerServicesAndAvailabilities1700000000035';
+export class CreateLawyerServicesAndAvailabilities1700000000036 implements MigrationInterface {
+  name = 'CreateLawyerServicesAndAvailabilities1700000000036';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(`CREATE EXTENSION IF NOT EXISTS btree_gist`);

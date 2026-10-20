@@ -1,5 +1,12 @@
 export type UserRole = "user" | "admin" | "lawyer";
 
+export type DeletionReason =
+  | "no_longer_needed"
+  | "found_alternative"
+  | "poor_experience"
+  | "privacy_concern"
+  | "other";
+
 export interface User {
   id: number | string;
   email: string;
@@ -11,6 +18,15 @@ export interface User {
   avatarUrl?: string | null;
   created_At?: string;
   updated_At?: string;
+  // Set only on soft-deleted accounts (the admin's "deleted" filter):
+  // deletedById is the user's own id for a self-deletion; purgeAt is when
+  // the account and its data are permanently removed.
+  deletedAt?: string | null;
+  deletedById?: number | null;
+  purgeAt?: string | null;
+  // Self-deletions only; deletionNote is the user's own words for "other".
+  deletionReason?: DeletionReason | null;
+  deletionNote?: string | null;
 }
 
 export interface CreateUserPayload {
@@ -32,6 +48,12 @@ export interface UpdateProfilePayload {
   name?: string;
   phone?: string;
   dateOfBirth?: string;
+}
+
+export interface DeleteAccountPayload {
+  password: string;
+  reason: DeletionReason;
+  note?: string;
 }
 
 export interface ChangePasswordPayload {

@@ -14,17 +14,19 @@ export function maskReviewerName(name: string): string {
   return `${words[0]} ${initials}`;
 }
 
-// Expects consultation and user loaded.
+// Expects consultation and user (withDeleted) loaded.
 export function toPublicReview(review: Review) {
   return {
     id: review.id,
     rating: review.rating,
     comment: review.comment,
     createdAt: review.createdAt,
-    // null = anonymous; the FE shows its own label.
-    reviewerName: review.isAnonymous
-      ? null
-      : maskReviewerName(review.user.name),
+    // null = anonymous (by choice, or the account was deleted since); the
+    // FE shows its own label.
+    reviewerName:
+      review.isAnonymous || review.user.deletedAt
+        ? null
+        : maskReviewerName(review.user.name),
     serviceName: review.consultation.serviceName,
     channel: review.consultation.channel,
   };

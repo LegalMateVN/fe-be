@@ -58,3 +58,11 @@ export enum VerificationRequestType {
   INITIAL = 'initial',
   UPDATE = 'update',
 }
+
+// How a service is delivered. Mirrors lawyerservices_channel_enum
+// (CreateLawyerServicesAndAvailabilities1700000000036); a consultation
+// copies it at hire time.
+export enum ServiceChannel {
+  CHAT = 'chat',
+  CALL = 'call',
+}

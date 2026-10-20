@@ -7,6 +7,7 @@ import {
   MapPin,
   Star,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import {
@@ -16,12 +17,11 @@ import {
 } from "@/components/home/home-shared";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/use-translation";
 import { cn } from "@/lib/utils";
 import { getLawyerDirectory } from "@/services/lawyer-directory.service";
-import { useComingSoonStore } from "@/store/coming-soon-store";
 import type { LawyerDirectoryItem } from "@/types/lawyer";
 import type { PracticeArea } from "@/types/practice-area";
 
@@ -147,13 +147,16 @@ export function LawyersSection({
   );
 }
 
-function LawyerCard({ lawyer }: { lawyer: LawyerDirectoryItem }) {
+// Also used by the profile page's "same practice area" list. The whole
+// card opens the profile (the name's link is stretched over it); the
+// button jumps straight to the booking panel.
+export function LawyerCard({ lawyer }: { lawyer: LawyerDirectoryItem }) {
   const { t, locale } = useTranslation();
-  const showComingSoon = useComingSoonStore((state) => state.show);
   const fullName = `${t("home.lawyerPrefix")} ${lawyer.name}`;
+  const href = `/lawyers/${lawyer.slug}`;
 
   return (
-    <article className="group flex flex-col rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-xl hover:shadow-primary/5">
+    <article className="group relative flex flex-col rounded-2xl border border-border bg-card p-5 transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-xl hover:shadow-primary/5">
       <div className="flex items-start gap-4">
         <Avatar className="size-16 ring-4 ring-primary/5">
           {lawyer.avatarUrl && (
@@ -166,7 +169,12 @@ function LawyerCard({ lawyer }: { lawyer: LawyerDirectoryItem }) {
         <div className="min-w-0 flex-1">
           <div className="flex items-start gap-1">
             <h3 className="line-clamp-2 leading-snug font-semibold">
-              {fullName}
+              <Link
+                href={href}
+                className="after:absolute after:inset-0 after:rounded-2xl group-hover:text-primary"
+              >
+                {fullName}
+              </Link>
             </h3>
             <BadgeCheck
               className="mt-0.5 size-4 shrink-0 text-primary"
@@ -230,16 +238,16 @@ function LawyerCard({ lawyer }: { lawyer: LawyerDirectoryItem }) {
             </li>
           )}
         </ul>
-        {/* Booking arrives with the consultation step (phase2-data-model.md
-            §8, steps 3–4); until then it explains that. */}
-        <Button
-          variant="outline"
-          onClick={() => showComingSoon("booking")}
-          className="mt-4 h-9 w-full group-hover:border-primary/40 group-hover:text-primary"
+        <Link
+          href={`${href}#booking`}
+          className={cn(
+            buttonVariants({ variant: "outline" }),
+            "relative z-10 mt-4 h-9 w-full group-hover:border-primary/40 group-hover:text-primary",
+          )}
         >
           <CalendarCheck />
           {t("home.lawyerBook")}
-        </Button>
+        </Link>
       </div>
     </article>
   );

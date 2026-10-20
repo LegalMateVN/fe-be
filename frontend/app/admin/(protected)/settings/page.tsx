@@ -105,7 +105,7 @@ function isValidValue(config: FieldConfig, value: number): boolean {
 
 export default function PlatformSettingsPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("adminSettings.title")} · LegalMate Admin`);
+  useDocumentTitle(`${t("adminSettings.title")} · LegalMateVN Admin`);
 
   const [settings, setSettings] = useState<PlatformSettings | null>(null);
   const [form, setForm] = useState<FormState | null>(null);

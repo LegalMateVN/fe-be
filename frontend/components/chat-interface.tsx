@@ -13,7 +13,6 @@ import {
   BrainCircuit,
   Check,
   ChevronDown,
-  ChevronsUpDown,
   Copy,
   Download,
   Edit,
@@ -23,7 +22,7 @@ import {
   Gauge,
   Image as ImageIcon,
   Loader2,
-  LogOut,
+  Maximize2,
   Menu,
   MessageSquare,
   Mic,
@@ -48,7 +47,7 @@ import remarkGfm from "remark-gfm";
 
 import { ChatAttachmentViewer } from "@/components/chat-attachment-viewer";
 import { DocumentCitationViewer } from "@/components/document-citation-viewer";
-import { HeaderMenu } from "@/components/header-menu";
+import { SuggestedQuestions } from "@/components/suggested-questions";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -81,12 +80,13 @@ import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { CitationHints } from "@/lib/document-viewer/citation-match";
-import { translate } from "@/lib/i18n/translations";
+import { interpolate, translate } from "@/lib/i18n/translations";
 import { buildOfficeViewerUrl } from "@/lib/office-viewer-url";
 import { stripDiacritics } from "@/lib/utils";
 import * as chatService from "@/services/chat.service";
 import { useAuthStore } from "@/store/auth-store";
 import { NEW_SESSION_KEY, useChatStore } from "@/store/chat-store";
+import { useChatWidgetStore } from "@/store/chat-widget-store";
 import { useThinkingLevelStore } from "@/store/thinking-level-store";
 import type {
   AttachmentPayload,
@@ -99,6 +99,10 @@ import type {
 import { usePathname, useRouter } from "next/navigation";
 
 const SEARCH_DEBOUNCE_MS = 500;
+
+// The full-page assistant; "/" is the public home page.
+const ASSISTANT_PATH = "/assistant";
+
 
 // Source-viewer panel width (px) — default matches the old "sm:w-150"
 // (150 * 4px), resizable within [MIN, MAX], always leaves at least
@@ -894,17 +898,31 @@ function ChatListItem({
 }
 
 interface ChatInterfaceProps {
-  // The chat session SLUG from the route /sessions/[slug] (not the id —
-  // see ChatSession.slug on the BE, to avoid exposing an incrementing id
-  // in the URL) — undefined while on the "/" route (nothing selected yet /
-  // on the new-conversation screen). The variable name is kept as
-  // "routeSessionId" to avoid having to update every comment below that
-  // refers to it — anywhere the REAL ID is needed must resolve it via
-  // resolvedRouteSessionId, not use this value directly.
+  // The chat session SLUG from the route /assistant/sessions/[slug] (not
+  // the id — see ChatSession.slug on the BE, to avoid exposing an
+  // incrementing id in the URL) — undefined while on the "/assistant"
+  // route (nothing selected yet / on the new-conversation screen). In the
+  // widget it comes from chat-widget-store instead of the URL, with the
+  // same meaning. Comments below say "/" and "/sessions/[id]" for these
+  // two states. The variable name is kept as "routeSessionId" to avoid
+  // having to update every comment below that refers to it — anywhere the
+  // REAL ID is needed must resolve it via resolvedRouteSessionId, not use
+  // this value directly.
   routeSessionId?: string;
+  // Both fill their container. "page" = the full /assistant page, under
+  // the site header (components/site/site-shell.tsx), which also has the
+  // account menu. "widget" = the floating panel on public pages
+  // (components/chat-widget.tsx): the session list and source viewer
+  // overlay the chat instead of pushing it, and switching sessions never
+  // changes the URL.
+  variant?: "page" | "widget";
 }
 
-export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
+export default function ChatInterface({
+  routeSessionId,
+  variant = "page",
+}: ChatInterfaceProps) {
+  const isWidget = variant === "widget";
   const messages = useChatStore(
     (state) =>
       state.messagesBySession[state.activeSessionId ?? NEW_SESSION_KEY] ??
@@ -969,10 +987,14 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     (state) => state.fetchOptions,
   );
 
+  const setWidgetSessionSlug = useChatWidgetStore(
+    (state) => state.setSessionSlug,
+  );
+  const closeWidget = useChatWidgetStore((state) => state.close);
+
   const router = useRouter();
   const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
-  const logout = useAuthStore((state) => state.logout);
   const { t, locale } = useTranslation();
 
   useEffect(() => {
@@ -1266,17 +1288,16 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     SEARCH_DEBOUNCE_MS,
   );
   const [showScrollButton, setShowScrollButton] = useState<boolean>(false);
+  // The widget is too narrow to keep the session list open beside the
+  // chat, so it always starts closed there.
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(
-    () => typeof window === "undefined" || window.innerWidth >= 768,
+    () =>
+      !isWidget && (typeof window === "undefined" || window.innerWidth >= 768),
   );
   const [deletingChat, setDeletingChat] = useState<ChatHistoryItem | null>(
     null,
   );
   const [isDeletingChat, setIsDeletingChat] = useState<boolean>(false);
-  // A confirmation dialog before logging out — avoids accidentally
-  // clicking "Log out" right in the dropdown menu (next to "Profile") and
-  // instantly losing the current session.
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState<boolean>(false);
   // The citation currently open in the source panel (slides in from the
   // right, pushing the layout — see the JSX at the end of the component) —
   // null when the panel is closed. The document title is kept separate
@@ -1423,7 +1444,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   }, [activeSessionId]);
 
   // The browser tab's name follows the currently open conversation's title
-  // (like Gemini/ChatGPT) — not the fixed "LegalMate" name in
+  // (like Gemini/ChatGPT) — not the fixed "LegalMateVN" name in
   // app/layout.tsx (that's now only a fallback while no session is open,
   // e.g. the "New conversation" screen). Updated both when activeSessionId
   // changes (switching sessions) AND whenever the open session's own title
@@ -1435,7 +1456,8 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const activeSessionTitle = chatHistory.find(
     (chat) => chat.id === activeSessionId,
   )?.title;
-  useDocumentTitle(activeSessionTitle || "LegalMate AI");
+  // The widget sits on another page, which keeps its own tab title.
+  useDocumentTitle(isWidget ? null : activeSessionTitle || "LegalMate AI");
 
   // The current browser/OS's real scrollbar width (varies by machine, and
   // is 0 when the content isn't tall enough to scroll yet) — measured
@@ -1551,8 +1573,19 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   // above remains the ONLY place writing to the store based on the URL,
   // so there's no longer 2 effects fighting over deciding the URL/store.
   const navigateToSession = (id: number | null) => {
+    if (isWidget) {
+      // Same effect as a route change, minus the URL: the widget passes
+      // sessionSlug back in as routeSessionId.
+      const slug =
+        id && id > 0
+          ? useChatStore.getState().chatHistory.find((chat) => chat.id === id)
+              ?.slug
+          : undefined;
+      setWidgetSessionSlug(slug);
+      return;
+    }
     if (!id || id <= 0) {
-      if (pathname !== "/") router.replace("/");
+      if (pathname !== ASSISTANT_PATH) router.replace(ASSISTANT_PATH);
       return;
     }
     // A session that was just created/selected always already exists
@@ -1565,18 +1598,72 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     const slug = useChatStore
       .getState()
       .chatHistory.find((chat) => chat.id === id)?.slug;
-    const target = `/sessions/${slug ?? id}`;
+    const target = `${ASSISTANT_PATH}/sessions/${slug ?? id}`;
     if (pathname !== target) router.replace(target);
   };
 
-  const handleLogout = () => {
-    logout();
-    router.push("/login");
+  // The full page tells the widget which conversation is open, so going
+  // back to the home page continues it in the widget.
+  useEffect(() => {
+    if (!isWidget) setWidgetSessionSlug(routeSessionId);
+  }, [isWidget, routeSessionId, setWidgetSessionSlug]);
+
+  const handleExpandWidget = () => {
+    closeWidget();
+    router.push(
+      routeSessionId
+        ? `${ASSISTANT_PATH}/sessions/${routeSessionId}`
+        : ASSISTANT_PATH,
+    );
+  };
+  // Sends, then shows the session the message went to. The page changes
+  // the URL once the answer is done (as it always has). The widget instead
+  // follows the session the moment the store creates it: closing the
+  // widget while the AI is still thinking unmounts this component, and
+  // the reopened widget must come back to that conversation, not to a new
+  // one. The store subscription outlives the unmount on purpose.
+  const sendAndFollow = async (
+    text: string,
+    attachmentsToSend?: AttachmentPayload[],
+  ) => {
+    if (!isWidget) {
+      await sendMessage(text, attachmentsToSend);
+      navigateToSession(useChatStore.getState().activeSessionId);
+      return;
+    }
+    const startedFrom = useChatStore.getState().activeSessionId;
+    const unsubscribe = useChatStore.subscribe((state) => {
+      const id = state.activeSessionId;
+      if (id === null || id <= 0 || id === startedFrom) return;
+      const slug = state.chatHistory.find((chat) => chat.id === id)?.slug;
+      if (!slug) return;
+      setWidgetSessionSlug(slug);
+      unsubscribe();
+    });
+    try {
+      await sendMessage(text, attachmentsToSend);
+    } finally {
+      unsubscribe();
+    }
   };
 
-  const handleOpenProfile = () => {
-    router.push("/profile");
+  // A suggested question goes out as is, without touching the composer's
+  // draft or attachments.
+  const handleSuggestedQuestion = async (question: string) => {
+    if (isGenerating) return;
+    await sendAndFollow(question);
   };
+
+  // A question asked from outside the widget (chat-widget-store's ask) —
+  // declared after the URL -> store sync effect so it runs on the
+  // new-conversation screen that effect has just switched to.
+  useEffect(() => {
+    if (!isWidget) return;
+    const prompt = useChatWidgetStore.getState().takePendingPrompt();
+    if (prompt) handleSuggestedQuestion(prompt);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   // The right panel is shared between citation and attachment (2 mutually
   // exclusive states) — opening one must close the other, otherwise the
@@ -1600,11 +1687,14 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   const handleNewConversation = () => {
     createNewSession();
     navigateToSession(null);
+    // The widget's session list covers the chat, so get it out of the way.
+    if (isWidget) setIsSidebarOpen(false);
   };
 
   const handleSelectSession = (id: number) => {
     selectSession(id);
     navigateToSession(id);
+    if (isWidget) setIsSidebarOpen(false);
   };
 
   const togglePin = (id: number, e: React.MouseEvent) => {
@@ -1881,8 +1971,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     setDraft(draftKey, "");
     setAttachments(() => []);
     setAttachmentLimitHit(false);
-    await sendMessage(textToSend, attachmentsToSend);
-    navigateToSession(useChatStore.getState().activeSessionId);
+    await sendAndFollow(textToSend, attachmentsToSend);
   };
 
   const uploadOneAttachment = async (entry: ComposerAttachment) => {
@@ -2124,7 +2213,6 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
     isGenerating &&
     lastMessage?.role === "assistant" &&
     lastMessage.content === "";
-  const avatarChar = userName.charAt(0).toUpperCase();
   const avatarUrl = user?.avatarUrl;
 
   const errorBanner = error ? (
@@ -2486,20 +2574,27 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
   );
 
   return (
-    <div className="flex h-[100dvh] bg-background font-sans text-foreground overflow-hidden w-full relative">
+    <div
+      className={`flex h-full bg-background font-sans text-foreground overflow-hidden w-full relative`}
+    >
       {isSidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/30 z-20 md:hidden transition-opacity"
+          className={`${isWidget ? "absolute" : "fixed md:hidden"} inset-0 bg-black/30 z-20 transition-opacity`}
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
 
+      {/* In the widget the list always overlays the chat (the phone
+          behavior below md), positioned inside the panel, not the
+          viewport. */}
       <aside
-        className={`fixed inset-y-0 left-0 z-30 flex flex-col bg-muted border-r border-border transition-[width,transform] duration-300 ease-in-out overflow-hidden ${
+        className={`${isWidget ? "absolute" : "fixed md:relative"} inset-y-0 left-0 z-30 flex flex-col bg-muted border-r border-border transition-[width,transform] duration-300 ease-in-out overflow-hidden ${
           isSidebarOpen
             ? "w-72 translate-x-0"
-            : "w-72 -translate-x-full md:w-0 md:translate-x-0 md:border-none"
-        } md:relative flex-shrink-0`}
+            : isWidget
+              ? "w-72 -translate-x-full"
+              : "w-72 -translate-x-full md:w-0 md:translate-x-0 md:border-none"
+        } flex-shrink-0`}
       >
         <div className="w-72 flex flex-col h-full">
           <div className="flex items-center justify-between p-4 h-16">
@@ -2519,7 +2614,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             <Button
               variant="ghost"
               size="icon"
-              className="md:hidden h-8 w-8 text-muted-foreground hover:bg-muted-foreground/10"
+              className={`${isWidget ? "" : "md:hidden"} h-8 w-8 text-muted-foreground hover:bg-muted-foreground/10`}
               onClick={() => setIsSidebarOpen(false)}
             >
               <X className="w-5 h-5" />
@@ -2667,48 +2762,6 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             )}
           </div>
 
-          <div className="p-4 border-t border-border mt-auto">
-            <DropdownMenu>
-              <DropdownMenuTrigger
-                render={
-                  <button
-                    type="button"
-                    className="flex w-full items-center gap-3 rounded-lg p-2 -mx-2 text-left transition-colors hover:bg-accent data-open:bg-accent data-open:text-accent-foreground"
-                  />
-                }
-              >
-                <Avatar className="h-9 w-9">
-                  {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
-                  <AvatarFallback className="bg-primary text-primary-foreground font-bold text-xs">
-                    {avatarChar}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="flex min-w-0 flex-1 flex-col overflow-hidden text-left">
-                  <span className="truncate text-sm font-semibold text-foreground">
-                    {userName}
-                  </span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {user?.role === "admin" ? "Admin" : t("common.user")}
-                  </span>
-                </div>
-                <ChevronsUpDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" side="top" className="min-w-56">
-                <DropdownMenuItem onClick={handleOpenProfile} className="h-9">
-                  <User className="w-4 h-4" />
-                  {t("profile.title")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => setShowLogoutConfirm(true)}
-                  className="h-9"
-                >
-                  <LogOut className="w-4 h-4" />
-                  {t("common.logout")}
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
         </div>
       </aside>
 
@@ -2733,19 +2786,72 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             onClick={handleNewConversation}
             title={t("chat.newConversation")}
             className={`font-bold text-foreground text-lg flex items-center gap-2 rounded-lg transition-opacity duration-300 ${
-              isSidebarOpen ? "opacity-0 md:hidden" : "opacity-100 block"
+              isSidebarOpen && !isWidget
+                ? "opacity-0 md:hidden"
+                : "opacity-100 block"
             }`}
           >
-            <Scale className="text-primary w-5 h-5 hidden md:block" />
+            <Scale
+              className={`text-primary w-5 h-5 ${isWidget ? "" : "hidden md:block"}`}
+            />
             LegalMate AI
           </button>
-          <div className="ml-auto">
-            <HeaderMenu />
-          </div>
+          {isWidget && (
+            <div className="ml-auto flex items-center gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:bg-muted rounded-lg h-9 w-9"
+                onClick={handleExpandWidget}
+                title={t("chatWidget.expand")}
+                aria-label={t("chatWidget.expand")}
+              >
+                <Maximize2 className="w-4 h-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:bg-muted rounded-lg h-9 w-9"
+                onClick={closeWidget}
+                title={t("chatWidget.close")}
+                aria-label={t("chatWidget.close")}
+              >
+                <X className="w-5 h-5" />
+              </Button>
+            </div>
+          )}
         </header>
 
-        {isNewConversation ? (
-          <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6">
+        {isNewConversation && isWidget ? (
+          // A chat-widget style start: the assistant greets first with a few
+          // sample questions, and the composer sits at the bottom where it
+          // will stay once the conversation starts (the page's centered
+          // layout looks lost in a small panel).
+          <div className="flex-1 flex flex-col min-h-0">
+            <div className="flex-1 overflow-y-auto px-4 pt-20 pb-4 space-y-4">
+              <div className="flex gap-3">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  <Scale className="size-4" />
+                </span>
+                <div className="rounded-2xl rounded-tl-sm bg-muted px-4 py-3 text-sm leading-relaxed text-foreground">
+                  {interpolate(t("chatWidget.welcome"), { name: userName })}
+                </div>
+              </div>
+              <SuggestedQuestions
+                className="pl-11"
+                title={t("chatWidget.suggestions")}
+                disabled={isGenerating}
+                onPick={handleSuggestedQuestion}
+              />
+            </div>
+            <div className="px-4 pt-2 pb-3">
+              {errorBanner}
+              {composer}
+              {disclaimer}
+            </div>
+          </div>
+        ) : isNewConversation ? (
+          <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 overflow-y-auto">
             <div className="w-full max-w-3xl mx-auto text-center mb-6">
               <h1 className="text-2xl sm:text-3xl font-semibold text-foreground mb-2">
                 {t("chat.greeting")}, {userName}
@@ -2759,6 +2865,13 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
               {errorBanner}
               {composer}
               {disclaimer}
+              <SuggestedQuestions
+                className="mt-6"
+                columns={2}
+                title={t("chatWidget.suggestions")}
+                disabled={isGenerating}
+                onPick={handleSuggestedQuestion}
+              />
             </div>
           </div>
         ) : (
@@ -3059,29 +3172,6 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog
-        open={showLogoutConfirm}
-        onOpenChange={setShowLogoutConfirm}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("common.logoutDialogTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("common.logoutDialogDescription")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleLogout}
-              className="bg-destructive text-white hover:bg-destructive/90"
-            >
-              {t("common.logout")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       <Dialog
         open={!!lightboxImage}
         onOpenChange={(open) => !open && setLightboxImage(null)}
@@ -3132,19 +3222,27 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
         style={
           { "--citation-panel-w": `${citationPanelWidth}px` } as React.CSSProperties
         }
-        className={`fixed inset-y-0 right-0 z-40 h-full w-full shrink-0 transform overflow-hidden border-border bg-background shadow-xl transition-transform duration-300 ease-in-out ${
+        // The widget always uses the phone behavior, covering the panel
+        // (absolute, not fixed — it stays inside the widget).
+        className={`${isWidget ? "absolute" : "fixed"} inset-y-0 right-0 z-40 h-full w-full shrink-0 transform overflow-hidden border-border bg-background shadow-xl transition-transform duration-300 ease-in-out ${
           activeCitation || activeAttachment ? "translate-x-0" : "translate-x-full"
-        } sm:static sm:z-auto sm:translate-x-0 sm:shadow-none ${
-          isResizingCitationPanel
-            ? ""
-            : "sm:transition-[width] sm:duration-300 sm:ease-in-out"
         } ${
-          activeCitation || activeAttachment
-            ? "sm:w-(--citation-panel-w) sm:border-l"
-            : "sm:w-0"
+          isWidget
+            ? ""
+            : `sm:static sm:z-auto sm:translate-x-0 sm:shadow-none ${
+                isResizingCitationPanel
+                  ? ""
+                  : "sm:transition-[width] sm:duration-300 sm:ease-in-out"
+              } ${
+                activeCitation || activeAttachment
+                  ? "sm:w-(--citation-panel-w) sm:border-l"
+                  : "sm:w-0"
+              }`
         }`}
       >
-        <div className="relative flex h-full w-full flex-col sm:w-(--citation-panel-w)">
+        <div
+          className={`relative flex h-full w-full flex-col ${isWidget ? "" : "sm:w-(--citation-panel-w)"}`}
+        >
           {/* The resize handle — only meaningful from sm up (below sm the
               panel takes the whole screen, nothing to "resize wider").
               The clickable area is wider than the visible bar (a w-1 bar
@@ -3155,7 +3253,7 @@ export default function ChatInterface({ routeSessionId }: ChatInterfaceProps) {
             aria-orientation="vertical"
             aria-label={t("chat.resizeCitationPanel")}
             onMouseDown={handleCitationPanelResizeStart}
-            className="absolute inset-y-0 left-0 z-10 hidden w-4 -translate-x-1/2 cursor-col-resize touch-none items-center justify-center sm:flex"
+            className={`absolute inset-y-0 left-0 z-10 hidden w-4 -translate-x-1/2 cursor-col-resize touch-none items-center justify-center ${isWidget ? "" : "sm:flex"}`}
           >
             <div className="h-full w-1 bg-transparent transition-colors hover:bg-primary/30 active:bg-primary/50" />
           </div>

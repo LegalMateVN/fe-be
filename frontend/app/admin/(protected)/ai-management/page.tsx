@@ -183,7 +183,7 @@ const PROVIDER_OPTIONS: {
 
 export default function AiManagementPage() {
   const { t } = useTranslation();
-  useDocumentTitle(`${t("adminAiManagement.title")} · LegalMate Admin`);
+  useDocumentTitle(`${t("adminAiManagement.title")} · LegalMateVN Admin`);
 
   // --- Thinking levels -----------------------------------------------------
   const [levels, setLevels] = useState<ThinkingLevelOption[]>([]);

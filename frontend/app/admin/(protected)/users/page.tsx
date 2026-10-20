@@ -8,6 +8,7 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  Wallet,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -28,6 +29,7 @@ import { FilterSelect } from "@/components/ui/filter-select";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
+import { WalletAdjustDialog } from "@/components/wallet/wallet-adjust-dialog";
 import {
   Table,
   TableBody,
@@ -134,6 +136,7 @@ export default function UsersManagementPage() {
   const [nameSort, setNameSort] = useState<SortState>(null);
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [walletUser, setWalletUser] = useState<User | null>(null);
   const [accountAction, setAccountAction] = useState<AccountAction>("lock");
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
@@ -456,6 +459,16 @@ export default function UsersManagementPage() {
                           <Button
                             variant="outline"
                             size="icon-sm"
+                            className="shadow-sm"
+                            onClick={() => setWalletUser(user)}
+                            title={t("adminWallet.actionTitle")}
+                            aria-label={t("adminWallet.actionTitle")}
+                          >
+                            <Wallet className="size-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon-sm"
                             className="border-destructive/25 bg-destructive/5 text-destructive shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
                             onClick={() =>
                               handleOpenStatusDialog(user, "delete")
@@ -518,6 +531,12 @@ export default function UsersManagementPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <WalletAdjustDialog
+        key={walletUser?.id ?? "closed"}
+        user={walletUser}
+        onClose={() => setWalletUser(null)}
+      />
     </div>
   );
 }

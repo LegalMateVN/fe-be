@@ -13,6 +13,8 @@ import { LawyerAdminService } from './lawyer-admin.service';
 import { LawyerCredentialUpdateService } from './lawyer-credential-update.service';
 import { LawyerDocumentPublicController } from './lawyer-document-public.controller';
 import { LawyerDocumentService } from './lawyer-document.service';
+import { LawyerDirectoryService } from './lawyer-directory.service';
+import { LawyerController } from './lawyer.controller';
 import { LawyerMeController } from './lawyer-me.controller';
 import { LawyerProfileService } from './lawyer-profile.service';
 
@@ -33,12 +35,14 @@ import { LawyerProfileService } from './lawyer-profile.service';
     LawyerMeController,
     LawyerAdminController,
     LawyerDocumentPublicController,
+    LawyerController,
   ],
   providers: [
     LawyerProfileService,
     LawyerDocumentService,
     LawyerAdminService,
     LawyerCredentialUpdateService,
+    LawyerDirectoryService,
   ],
   // AuthModule uses LawyerProfileService.registerLawyer.
   exports: [LawyerProfileService],

@@ -50,7 +50,7 @@ export default function DocumentViewPage() {
   // conditional on a detected failure). Remounting via `key` guarantees a
   // clean reload even in the rare case the URL string came out identical.
   const [reloadKey, setReloadKey] = useState(0);
-  useDocumentTitle(title ? `${title} · LegalMate Admin` : undefined);
+  useDocumentTitle(title ? `${title} · LegalMateVN Admin` : undefined);
 
   const isAuthorized = hasHydrated && user?.role === "admin";
 

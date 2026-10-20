@@ -63,7 +63,7 @@ function slugify(value: string): string {
 
 export default function PracticeAreasPage() {
   const { t } = useTranslation();
-  useDocumentTitle(`${t("adminPracticeAreas.title")} · LegalMate Admin`);
+  useDocumentTitle(`${t("adminPracticeAreas.title")} · LegalMateVN Admin`);
 
   const [areas, setAreas] = useState<PracticeArea[]>([]);
   const [isLoading, setIsLoading] = useState(true);

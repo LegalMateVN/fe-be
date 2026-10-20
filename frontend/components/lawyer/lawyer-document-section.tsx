@@ -72,6 +72,10 @@ export function LawyerDocumentSection({
       setError(t("lawyerDocuments.typeNotAllowed"));
       return;
     }
+    if (file.size === 0) {
+      setError(t("lawyerDocuments.empty"));
+      return;
+    }
     if (file.size > DOCUMENT_MAX_SIZE_BYTES) {
       setError(t("lawyerDocuments.tooLarge"));
       return;
@@ -214,6 +218,41 @@ export function LawyerDocumentSection({
         })}
       </ul>
       <p className="mt-2 text-xs text-muted-foreground">{t("lawyerDocuments.formatHint")}</p>
+
+      {profile.previousDocuments.length > 0 && (
+        <div className="mt-4 border-t pt-4" data-testid="previous-documents">
+          <p className="text-sm font-medium">{t("lawyerDocuments.previousTitle")}</p>
+          <p className="mb-2 text-xs text-muted-foreground">
+            {t("lawyerDocuments.previousHint")}
+          </p>
+          <ul className="space-y-1.5">
+            {profile.previousDocuments.map((doc) => (
+              <li
+                key={doc.id}
+                className="flex items-center gap-2 rounded-md border border-dashed px-2.5 py-1.5 text-sm text-muted-foreground"
+              >
+                <FileText className="size-4 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-foreground">{t(DOCUMENT_TYPE_LABEL[doc.type])}</p>
+                  <p className="truncate text-xs" title={doc.fileName}>
+                    {doc.fileName} · {t("lawyerDocuments.replacedOn")}{" "}
+                    {formatDate(doc.supersededAt, locale)}
+                  </p>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  onClick={() => handleView(doc)}
+                  title={t("lawyerDocuments.viewTitle")}
+                  aria-label={t("lawyerDocuments.viewTitle")}
+                >
+                  <Eye className="size-4" />
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       <AlertDialog
         open={!!deleting}

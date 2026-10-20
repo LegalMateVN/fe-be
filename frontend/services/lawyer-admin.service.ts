@@ -10,6 +10,7 @@ export interface GetLawyersParams {
   page: number;
   limit: number;
   verificationStatus?: VerificationStatus;
+  pendingCredentialUpdate?: boolean;
   search?: string;
 }
 
@@ -61,6 +62,26 @@ export async function rejectLawyer(
 ): Promise<LawyerAdminDetail> {
   const response = await apiClient.post<ApiEnvelope<LawyerAdminDetail>>(
     `/admin/lawyers/${id}/reject`,
+    { reason },
+  );
+  return response.data.data;
+}
+
+export async function approveCredentialUpdate(
+  id: number,
+): Promise<LawyerAdminDetail> {
+  const response = await apiClient.post<ApiEnvelope<LawyerAdminDetail>>(
+    `/admin/lawyers/${id}/credential-update/approve`,
+  );
+  return response.data.data;
+}
+
+export async function rejectCredentialUpdate(
+  id: number,
+  reason: string,
+): Promise<LawyerAdminDetail> {
+  const response = await apiClient.post<ApiEnvelope<LawyerAdminDetail>>(
+    `/admin/lawyers/${id}/credential-update/reject`,
     { reason },
   );
   return response.data.data;

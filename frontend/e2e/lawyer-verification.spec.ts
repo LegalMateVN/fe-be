@@ -89,6 +89,18 @@ test.describe.serial("lawyer verification", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText("Cử nhân Luật")).toBeVisible();
 
+    // Rejected by content, not extension: the server checks the file's
+    // signature, so an HTML page renamed to .png never gets stored.
+    await pickFile(page, "license", {
+      name: "fake.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("<html><script>alert(1)</script></html>"),
+    });
+    await expect(page.getByText("Chỉ chấp nhận file PDF, JPEG, PNG hoặc WEBP")).toBeVisible();
+    await pickFile(page, "license", { ...SAMPLE_PDF, name: "empty.pdf", buffer: Buffer.alloc(0) });
+    await expect(page.getByText("File rỗng, vui lòng chọn file khác.")).toBeVisible();
+    await expect(page.getByTestId("document-row-license")).not.toContainText(".png");
+
     await uploadDocument(page, "license", SAMPLE_PDF);
     await uploadDocument(page, "bar_card", SAMPLE_PNG);
 
@@ -174,12 +186,82 @@ test.describe.serial("lawyer verification", () => {
     await expect(page.getByTestId("lawyer-status-banner")).toContainText("Đã duyệt");
     await expect(page.getByLabel("Số chứng chỉ hành nghề")).toBeDisabled();
     await expect(page.getByLabel("Số chứng chỉ hành nghề")).toHaveValue(licenseNumber);
-    await expect(page.getByText("Liên hệ quản trị viên nếu cần thay đổi")).toBeVisible();
+    await expect(page.getByText("hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ")).toBeVisible();
     await expect(page.getByRole("button", { name: "Tải lên" })).toHaveCount(0);
 
     await page.getByLabel("Giới thiệu").fill("Luật sư 9 năm kinh nghiệm tranh chấp đất đai.");
     await page.getByRole("button", { name: "Lưu thông tin" }).click();
     await expect(page.getByText("Đã lưu thông tin hành nghề.")).toBeVisible();
+  });
+
+  test("credential update: rejected, then approved — the old certificate is kept", async () => {
+    const newLicense = `${licenseNumber}-NEW`;
+    const newPdf = { ...SAMPLE_PDF, name: "chung-chi-moi.pdf" };
+
+    // Lawyer drafts and submits the first request.
+    await lawyerPage.reload();
+    await draftCredentialUpdate(lawyerPage, newLicense, newPdf);
+
+    // Admin sees old → new and rejects it; the live profile is untouched.
+    await adminPage.reload();
+    const request = adminPage.getByTestId("admin-credential-update");
+    await expect(request).toContainText(licenseNumber);
+    await expect(request).toContainText(newLicense);
+    await expect(request.getByTestId("credential-new-documents")).toContainText(newPdf.name);
+    await expect(request.getByTestId("credential-replaced-documents")).toContainText(SAMPLE_PDF.name);
+    await request.getByRole("button", { name: "Từ chối" }).click();
+    const rejectDialog = adminPage.getByRole("dialog");
+    await rejectDialog.getByLabel("Lý do từ chối").fill("Chứng chỉ mới bị mờ, vui lòng tải lại.");
+    await rejectDialog.getByRole("button", { name: "Từ chối" }).click();
+    await expect(request).toBeHidden();
+    await expect(adminPage.getByTestId("verification-history-item").first()).toContainText("Cập nhật chứng chỉ");
+
+    // Lawyer sees why, the profile still shows the old number, and retries.
+    await lawyerPage.reload();
+    const section = lawyerPage.getByTestId("credential-update-section");
+    await expect(section).toContainText("Chứng chỉ mới bị mờ");
+    await expect(lawyerPage.getByLabel("Số chứng chỉ hành nghề", { exact: true })).toHaveValue(licenseNumber);
+    await draftCredentialUpdate(lawyerPage, newLicense, newPdf);
+
+    // Admin approves: the new number applies, the old certificate is kept.
+    await adminPage.reload();
+    await adminPage
+      .getByTestId("admin-credential-update")
+      .getByRole("button", { name: "Duyệt cập nhật" })
+      .click();
+    await adminPage.getByRole("alertdialog").getByRole("button", { name: "Duyệt cập nhật" }).click();
+    await expect(adminPage.getByTestId("admin-credential-update")).toBeHidden();
+    await expect(adminPage.getByText(newLicense)).toBeVisible();
+    await expect(adminPage.getByTestId("previous-documents")).toContainText(SAMPLE_PDF.name);
+
+    await lawyerPage.reload();
+    await expect(lawyerPage.getByLabel("Số chứng chỉ hành nghề", { exact: true })).toHaveValue(newLicense);
+    await expect(section).toContainText("đã được duyệt");
+    await expect(section.getByTestId("credential-replaced-documents")).toContainText(SAMPLE_PDF.name);
+    await expect(lawyerPage.getByTestId("document-row-license")).toContainText(newPdf.name);
+    await expect(lawyerPage.getByTestId("previous-documents")).toContainText(SAMPLE_PDF.name);
+  });
+
+  test("admin locks the account and the lawyer is signed out", async () => {
+    await adminPage.getByRole("button", { name: "Khóa tài khoản" }).click();
+    await adminPage
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Khóa tài khoản" })
+      .click();
+    await expect(adminPage.getByRole("alertdialog")).toBeHidden();
+    await expect(adminPage.getByText("Đã khóa")).toBeVisible();
+
+    // The next API call is refused (JwtStrategy checks isActive) and the
+    // app sends the lawyer back to the login page.
+    await lawyerPage.reload();
+    await lawyerPage.waitForURL("**/login");
+
+    await adminPage.getByRole("button", { name: "Mở khóa tài khoản" }).click();
+    await adminPage
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Mở khóa tài khoản" })
+      .click();
+    await expect(adminPage.getByText("Đã khóa")).toHaveCount(0);
   });
 });
 
@@ -209,16 +291,42 @@ async function newPage(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
-async function uploadDocument(
-  page: Page,
-  type: "license" | "bar_card",
-  file: { name: string; mimeType: string; buffer: Buffer },
-) {
-  const row = page.getByTestId(`document-row-${type}`);
+type UploadFile = { name: string; mimeType: string; buffer: Buffer };
+
+async function pickFile(page: Page, type: "license" | "bar_card", file: UploadFile) {
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
-    row.getByRole("button", { name: "Tải lên" }).click(),
+    page
+      .getByTestId(`document-row-${type}`)
+      .getByRole("button", { name: "Tải lên" })
+      .click(),
   ]);
   await chooser.setFiles(file);
-  await expect(row).toContainText(file.name);
+}
+
+async function uploadDocument(page: Page, type: "license" | "bar_card", file: UploadFile) {
+  await pickFile(page, type, file);
+  await expect(page.getByTestId(`document-row-${type}`)).toContainText(file.name);
+}
+
+// Starts a credential update that changes the license number and replaces
+// the license document, then submits it.
+async function draftCredentialUpdate(page: Page, newLicense: string, newPdf: UploadFile) {
+  const section = page.getByTestId("credential-update-section");
+  await section.getByRole("button", { name: "Tạo yêu cầu cập nhật" }).click();
+  await section.getByLabel("Số chứng chỉ hành nghề mới").fill(newLicense);
+  await section.getByRole("button", { name: "Lưu thay đổi" }).click();
+  await section
+    .getByRole("listitem")
+    .filter({ hasText: SAMPLE_PDF.name })
+    .getByRole("checkbox", { name: "Thay thế" })
+    .check();
+  const [chooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    section.getByRole("button", { name: "Tải giấy tờ mới" }).click(),
+  ]);
+  await chooser.setFiles(newPdf);
+  await expect(section).toContainText(newPdf.name);
+  await section.getByRole("button", { name: "Gửi duyệt cập nhật" }).click();
+  await expect(section).toContainText("Yêu cầu đang chờ quản trị viên duyệt");
 }

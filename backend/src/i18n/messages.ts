@@ -13,6 +13,7 @@ const vi = {
   'common.tooManyRequests': 'Bạn đã thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.',
   'common.internalServerError': 'Đã xảy ra lỗi hệ thống',
   'common.actionForbidden': 'Bạn không có quyền thực hiện hành động này!',
+  'common.payloadTooLarge': 'File tải lên vượt quá dung lượng cho phép',
 
   // auth
   'auth.invalidCredentials': 'Email hoặc mật khẩu không chính xác',
@@ -114,7 +115,7 @@ const vi = {
   'lawyer.profileNotFound': 'Không tìm thấy hồ sơ luật sư',
   'lawyer.profileLockedPending': 'Hồ sơ đang chờ duyệt nên chưa thể chỉnh sửa',
   'lawyer.sensitiveFieldLocked':
-    'Số chứng chỉ hành nghề và đoàn luật sư đã được duyệt, không thể tự thay đổi. Vui lòng liên hệ quản trị viên.',
+    'Số chứng chỉ hành nghề và đoàn luật sư đã được duyệt. Hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ.',
   'lawyer.licenseNumberInUse': 'Số chứng chỉ hành nghề này đã được dùng cho một hồ sơ khác',
   'lawyer.experienceNotFound': 'Không tìm thấy mục học vấn hoặc công tác',
   'lawyer.experienceLimit': 'Chỉ được thêm tối đa {max} mục học vấn và công tác',
@@ -122,6 +123,7 @@ const vi = {
   'lawyer.documentsLocked': 'Chỉ có thể thay đổi giấy tờ khi hồ sơ ở trạng thái nháp hoặc bị từ chối',
   'lawyer.documentTypeNotAllowed': 'Chỉ chấp nhận file PDF, JPEG, PNG hoặc WEBP',
   'lawyer.documentTooLarge': 'Kích thước file không được vượt quá 10MB',
+  'lawyer.documentEmpty': 'File rỗng, vui lòng chọn file khác',
   'lawyer.documentLimit': 'Chỉ được tải lên tối đa {max} giấy tờ',
   'lawyer.documentNotFound': 'Không tìm thấy giấy tờ',
   'lawyer.invalidFileToken': 'Liên kết xem file không hợp lệ hoặc đã hết hạn',
@@ -130,6 +132,12 @@ const vi = {
   'lawyer.statusChanged': 'Trạng thái hồ sơ vừa thay đổi, vui lòng tải lại trang',
   'lawyer.notPendingReview': 'Hồ sơ không ở trạng thái chờ duyệt',
   'lawyer.rejectReasonLength': 'Lý do từ chối phải từ 10 đến 1000 ký tự',
+  'lawyer.credentialUpdateNotAllowed': 'Chỉ luật sư đã được duyệt mới gửi được yêu cầu cập nhật chứng chỉ, giấy tờ',
+  'lawyer.credentialUpdateExists': 'Bạn đang có một yêu cầu cập nhật chưa hoàn tất',
+  'lawyer.credentialUpdateNotFound': 'Không có yêu cầu cập nhật nào đang mở',
+  'lawyer.credentialUpdateEmpty': 'Yêu cầu chưa có thay đổi nào',
+  'lawyer.credentialUpdateIncomplete': 'Sau khi cập nhật, hồ sơ sẽ thiếu thông tin bắt buộc',
+  'lawyer.noPendingCredentialUpdate': 'Hồ sơ không có yêu cầu cập nhật nào đang chờ duyệt',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -143,6 +151,7 @@ const en: Record<keyof typeof vi, string> = {
   'common.tooManyRequests': 'Too many requests, please try again later',
   'common.internalServerError': 'Internal server error',
   'common.actionForbidden': 'You do not have permission to perform this action!',
+  'common.payloadTooLarge': 'The uploaded file is larger than allowed',
 
   'auth.invalidCredentials': 'Invalid email or password',
   'auth.accountLocked': 'Your account has been locked',
@@ -240,7 +249,7 @@ const en: Record<keyof typeof vi, string> = {
   'lawyer.profileNotFound': 'Lawyer profile not found',
   'lawyer.profileLockedPending': 'Your profile is under review and cannot be edited yet',
   'lawyer.sensitiveFieldLocked':
-    'Your license number and bar association have been approved and cannot be changed. Please contact an administrator.',
+    'Your license number and bar association are approved. Send a request from the credential update section instead.',
   'lawyer.licenseNumberInUse': 'This license number is already used by another profile',
   'lawyer.experienceNotFound': 'Education or work entry not found',
   'lawyer.experienceLimit': 'You can add at most {max} education and work entries',
@@ -248,6 +257,7 @@ const en: Record<keyof typeof vi, string> = {
   'lawyer.documentsLocked': 'Documents can only be changed while the profile is a draft or rejected',
   'lawyer.documentTypeNotAllowed': 'Only PDF, JPEG, PNG or WEBP files are accepted',
   'lawyer.documentTooLarge': 'The file must not exceed 10MB',
+  'lawyer.documentEmpty': 'The file is empty, please choose another one',
   'lawyer.documentLimit': 'You can upload at most {max} documents',
   'lawyer.documentNotFound': 'Document not found',
   'lawyer.invalidFileToken': 'The file link is invalid or has expired',
@@ -256,6 +266,12 @@ const en: Record<keyof typeof vi, string> = {
   'lawyer.statusChanged': 'The profile status just changed, please reload the page',
   'lawyer.notPendingReview': 'This profile is not waiting for review',
   'lawyer.rejectReasonLength': 'The rejection reason must be between 10 and 1000 characters',
+  'lawyer.credentialUpdateNotAllowed': 'Only approved lawyers can request a credential update',
+  'lawyer.credentialUpdateExists': 'You already have a credential update in progress',
+  'lawyer.credentialUpdateNotFound': 'There is no open credential update request',
+  'lawyer.credentialUpdateEmpty': 'The request does not change anything yet',
+  'lawyer.credentialUpdateIncomplete': 'After this update the profile would miss required information',
+  'lawyer.noPendingCredentialUpdate': 'This profile has no credential update waiting for review',
 };
 
 export type MessageKey = keyof typeof vi;

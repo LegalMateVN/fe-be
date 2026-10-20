@@ -1,6 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsEnum, IsOptional, IsString, Length } from 'class-validator';
+import {
+  IsBoolean,
+  IsEnum,
+  IsOptional,
+  IsString,
+  Length,
+} from 'class-validator';
 import { PageOptionsDto } from 'src/common/pagination';
 import { t } from 'src/i18n/messages';
 import { VerificationStatus } from '../enums/lawyer.enums';
@@ -10,6 +16,16 @@ export class QueryLawyerAdminDto extends PageOptionsDto {
   @IsOptional()
   @IsEnum(VerificationStatus)
   verificationStatus?: VerificationStatus;
+
+  @ApiPropertyOptional({
+    description: 'Only lawyers with a credential update waiting for review',
+  })
+  @IsOptional()
+  @Transform(
+    ({ value }: { value: unknown }) => value === true || value === 'true',
+  )
+  @IsBoolean()
+  pendingCredentialUpdate?: boolean;
 
   @ApiPropertyOptional({
     description: 'Name, email or license number (accent-insensitive)',

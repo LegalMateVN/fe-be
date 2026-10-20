@@ -25,6 +25,9 @@ export class LawyerDocumentPublicController {
       `inline; filename*=UTF-8''${encodeURIComponent(fileName)}`,
     );
     res.setHeader('Cache-Control', 'private, no-store');
+    // The stored type was verified from the file's content at upload; this
+    // stops the browser from second-guessing it as something executable.
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.send(buffer);
   }
 }

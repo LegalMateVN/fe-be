@@ -4,6 +4,7 @@ import type {
   LawyerDocumentType,
   LawyerExperiencePayload,
   MyLawyerProfile,
+  UpdateCredentialUpdatePayload,
   UpdateLawyerProfilePayload,
 } from "@/types/lawyer";
 
@@ -84,6 +85,63 @@ export async function getDocumentViewUrl(id: number): Promise<string> {
 export async function submitForReview(): Promise<MyLawyerProfile> {
   const response = await apiClient.post<ApiEnvelope<MyLawyerProfile>>(
     "/lawyers/me/submit",
+  );
+  return response.data.data;
+}
+
+// ---- Credential update request (approved lawyers) ----
+
+export async function startCredentialUpdate(): Promise<MyLawyerProfile> {
+  const response = await apiClient.post<ApiEnvelope<MyLawyerProfile>>(
+    "/lawyers/me/credential-update",
+  );
+  return response.data.data;
+}
+
+export async function updateCredentialUpdate(
+  payload: UpdateCredentialUpdatePayload,
+): Promise<MyLawyerProfile> {
+  const response = await apiClient.patch<ApiEnvelope<MyLawyerProfile>>(
+    "/lawyers/me/credential-update",
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function uploadCredentialUpdateDocument(
+  type: LawyerDocumentType,
+  file: File,
+): Promise<MyLawyerProfile> {
+  const formData = new FormData();
+  formData.append("type", type);
+  formData.append("file", file);
+  const response = await apiClient.post<ApiEnvelope<MyLawyerProfile>>(
+    "/lawyers/me/credential-update/documents",
+    formData,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return response.data.data;
+}
+
+export async function deleteCredentialUpdateDocument(
+  id: number,
+): Promise<MyLawyerProfile> {
+  const response = await apiClient.delete<ApiEnvelope<MyLawyerProfile>>(
+    `/lawyers/me/credential-update/documents/${id}`,
+  );
+  return response.data.data;
+}
+
+export async function submitCredentialUpdate(): Promise<MyLawyerProfile> {
+  const response = await apiClient.post<ApiEnvelope<MyLawyerProfile>>(
+    "/lawyers/me/credential-update/submit",
+  );
+  return response.data.data;
+}
+
+export async function cancelCredentialUpdate(): Promise<MyLawyerProfile> {
+  const response = await apiClient.delete<ApiEnvelope<MyLawyerProfile>>(
+    "/lawyers/me/credential-update",
   );
   return response.data.data;
 }

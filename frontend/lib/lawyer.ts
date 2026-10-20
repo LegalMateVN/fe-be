@@ -5,21 +5,24 @@ import type {
   LawyerDocumentType,
   LawyerExperience,
   ProfileRequirement,
-  VerificationStatus,
+  VerificationRequestStatus,
 } from "@/types/lawyer";
 import type { PracticeAreaSummary } from "@/types/practice-area";
 
 // Shared by the lawyer's own pages (/lawyer) and the admin review pages, so
 // both describe statuses, documents and requirements the same way.
 
-export const VERIFICATION_STATUS_LABEL: Record<VerificationStatus, TranslationKey> = {
+// Keyed by the request status, which covers the profile's own statuses too
+// (VerificationStatus is a subset).
+export const VERIFICATION_STATUS_LABEL: Record<VerificationRequestStatus, TranslationKey> = {
   draft: "lawyerStatus.draft",
   pending: "lawyerStatus.pending",
   approved: "lawyerStatus.approved",
   rejected: "lawyerStatus.rejected",
+  cancelled: "lawyerStatus.cancelled",
 };
 
-export const VERIFICATION_STATUS_BADGE_CLASS: Record<VerificationStatus, string> = {
+export const VERIFICATION_STATUS_BADGE_CLASS: Record<VerificationRequestStatus, string> = {
   draft: "border-border bg-muted text-muted-foreground",
   pending:
     "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300",
@@ -27,6 +30,7 @@ export const VERIFICATION_STATUS_BADGE_CLASS: Record<VerificationStatus, string>
     "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300",
   rejected:
     "border-destructive/25 bg-destructive/10 text-destructive",
+  cancelled: "border-border bg-muted text-muted-foreground",
 };
 
 export const DOCUMENT_TYPES: LawyerDocumentType[] = [

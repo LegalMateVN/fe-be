@@ -5,7 +5,16 @@ import type { PracticeAreaSummary } from "@/types/practice-area";
 
 export type VerificationStatus = "draft" | "pending" | "approved" | "rejected";
 
-export type VerificationRequestStatus = "pending" | "approved" | "rejected";
+export type VerificationRequestStatus =
+  | "draft"
+  | "pending"
+  | "approved"
+  | "rejected"
+  | "cancelled";
+
+// initial = first review of the profile; update = an approved lawyer's
+// credential update request.
+export type VerificationRequestType = "initial" | "update";
 
 export type ExperienceType = "education" | "work";
 
@@ -48,11 +57,47 @@ export interface LawyerDocument {
   createdAt: string;
 }
 
+// A document replaced by an approved credential update — kept, not deleted.
+export interface SupersededDocument extends LawyerDocument {
+  supersededAt: string;
+}
+
 export interface LawyerPermissions {
   canEditProfile: boolean;
   canEditSensitiveFields: boolean;
   canManageDocuments: boolean;
   canSubmitForReview: boolean;
+  canRequestCredentialUpdate: boolean;
+}
+
+interface Credentials {
+  licenseNumber: string | null;
+  barAssociation: string | null;
+}
+
+// One credential update request, old → new. Mirrors
+// toCredentialUpdateResponse in the backend's lawyer.mapper.ts.
+export interface CredentialUpdate {
+  id: number;
+  status: Exclude<VerificationRequestStatus, "cancelled">;
+  previous: Credentials;
+  proposed: Credentials;
+  // Pending/draft: active documents it will replace. Approved: the ones it
+  // replaced (now superseded).
+  supersededDocuments: LawyerDocument[];
+  newDocuments: LawyerDocument[];
+  reason: string | null;
+  submittedAt: string;
+  reviewedAt: string | null;
+  // Only meaningful while draft/pending.
+  hasChanges: boolean;
+  missingRequirements: ProfileRequirement[];
+}
+
+export interface UpdateCredentialUpdatePayload {
+  licenseNumber?: string | null;
+  barAssociation?: string | null;
+  supersedeDocumentIds?: number[];
 }
 
 interface LawyerProfileFields {
@@ -75,7 +120,9 @@ export interface MyLawyerProfile extends LawyerProfileFields {
   practiceAreas: PracticeAreaSummary[];
   experiences: LawyerExperience[];
   documents: LawyerDocument[];
+  previousDocuments: SupersededDocument[];
   missingRequirements: ProfileRequirement[];
+  credentialUpdate: CredentialUpdate | null;
   permissions: LawyerPermissions;
 }
 
@@ -104,6 +151,7 @@ export interface LawyerAdminListItem {
   createdAt: string;
   user: LawyerUserSummary;
   practiceAreas: PracticeAreaSummary[];
+  hasPendingCredentialUpdate: boolean;
 }
 
 export interface LawyerProfileSnapshot extends LawyerProfileFields {
@@ -117,6 +165,7 @@ export interface LawyerProfileSnapshot extends LawyerProfileFields {
 
 export interface LawyerVerificationRequest {
   id: number;
+  type: VerificationRequestType;
   status: VerificationRequestStatus;
   reason: string | null;
   submittedAt: string;
@@ -132,6 +181,9 @@ export interface LawyerAdminDetail extends LawyerAdminListItem {
   lawFirm: string | null;
   experiences: LawyerExperience[];
   documents: LawyerDocument[];
+  previousDocuments: SupersededDocument[];
+  // The credential update waiting for review, if any.
+  credentialUpdate: CredentialUpdate | null;
   verificationRequests: LawyerVerificationRequest[];
   stats: {
     avgRating: number;

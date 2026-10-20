@@ -10,6 +10,7 @@ import { LawyerProfile } from './entities/lawyer-profile.entity';
 import { LawyerVerificationRequest } from './entities/lawyer-verification-request.entity';
 import { LawyerAdminController } from './lawyer-admin.controller';
 import { LawyerAdminService } from './lawyer-admin.service';
+import { LawyerCredentialUpdateService } from './lawyer-credential-update.service';
 import { LawyerDocumentPublicController } from './lawyer-document-public.controller';
 import { LawyerDocumentService } from './lawyer-document.service';
 import { LawyerMeController } from './lawyer-me.controller';
@@ -33,7 +34,12 @@ import { LawyerProfileService } from './lawyer-profile.service';
     LawyerAdminController,
     LawyerDocumentPublicController,
   ],
-  providers: [LawyerProfileService, LawyerDocumentService, LawyerAdminService],
+  providers: [
+    LawyerProfileService,
+    LawyerDocumentService,
+    LawyerAdminService,
+    LawyerCredentialUpdateService,
+  ],
   // AuthModule uses LawyerProfileService.registerLawyer.
   exports: [LawyerProfileService],
 })

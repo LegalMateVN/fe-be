@@ -79,10 +79,75 @@ export function findMissingRequirements(
   if (!input.licenseNumber?.trim()) missing.push('licenseNumber');
   if (!input.barAssociation?.trim()) missing.push('barAssociation');
   if (input.practiceAreaCount === 0) missing.push('practiceAreas');
-  for (const type of REQUIRED_DOCUMENT_TYPES) {
-    if (!input.documentTypes.includes(type)) {
-      missing.push(DOCUMENT_REQUIREMENT[type]);
-    }
-  }
+  missing.push(...findMissingDocuments(input.documentTypes));
   return missing;
+}
+
+function findMissingDocuments(
+  documentTypes: LawyerDocumentType[],
+): ProfileRequirement[] {
+  return REQUIRED_DOCUMENT_TYPES.filter(
+    (type) => !documentTypes.includes(type),
+  ).map((type) => DOCUMENT_REQUIREMENT[type]);
+}
+
+// Credential update requests: only an approved lawyer can propose changes
+// to what the admin vouched for (license number, bar association,
+// documents) — before that, they edit the profile directly.
+export function canRequestCredentialUpdate(
+  status: VerificationStatus,
+): boolean {
+  return status === VerificationStatus.APPROVED;
+}
+
+interface Credentials {
+  licenseNumber: string | null;
+  barAssociation: string | null;
+}
+
+export interface CredentialUpdateCheckInput {
+  current: Credentials;
+  proposed: Credentials;
+  activeDocuments: { id: number; type: LawyerDocumentType }[];
+  supersedeDocumentIds: number[];
+  newDocumentTypes: LawyerDocumentType[];
+}
+
+export interface CredentialUpdateCheck {
+  hasChanges: boolean;
+  // What the profile would be missing once the request is applied.
+  missingRequirements: ProfileRequirement[];
+}
+
+// Whether a credential update request can be submitted: it must change
+// something, and the profile it would produce must still meet the same
+// requirements as a first submission (e.g. the bar card can't be replaced
+// without uploading a new one).
+export function checkCredentialUpdate(
+  input: CredentialUpdateCheckInput,
+): CredentialUpdateCheck {
+  const activeIds = new Set(input.activeDocuments.map((doc) => doc.id));
+  const superseded = new Set(
+    input.supersedeDocumentIds.filter((id) => activeIds.has(id)),
+  );
+  const resultingTypes = [
+    ...input.activeDocuments
+      .filter((doc) => !superseded.has(doc.id))
+      .map((doc) => doc.type),
+    ...input.newDocumentTypes,
+  ];
+
+  const missing: ProfileRequirement[] = [];
+  if (!input.proposed.licenseNumber?.trim()) missing.push('licenseNumber');
+  if (!input.proposed.barAssociation?.trim()) missing.push('barAssociation');
+  missing.push(...findMissingDocuments(resultingTypes));
+
+  return {
+    hasChanges:
+      input.proposed.licenseNumber !== input.current.licenseNumber ||
+      input.proposed.barAssociation !== input.current.barAssociation ||
+      superseded.size > 0 ||
+      input.newDocumentTypes.length > 0,
+    missingRequirements: missing,
+  };
 }

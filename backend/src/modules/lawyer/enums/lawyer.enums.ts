@@ -32,8 +32,29 @@ export enum LawyerDocumentType {
   OTHER = 'other',
 }
 
+// ACTIVE = part of the profile. PENDING = proposed by a credential update
+// request that isn't approved yet. SUPERSEDED = replaced by an approved
+// update; kept (file included) so old and new versions can be compared.
+export enum LawyerDocumentStatus {
+  ACTIVE = 'active',
+  PENDING = 'pending',
+  SUPERSEDED = 'superseded',
+}
+
+// DRAFT and CANCELLED only occur on credential update requests: an initial
+// review request is created already pending and can't be withdrawn.
 export enum VerificationRequestStatus {
+  DRAFT = 'draft',
   PENDING = 'pending',
   APPROVED = 'approved',
   REJECTED = 'rejected',
+  CANCELLED = 'cancelled',
+}
+
+// INITIAL = the first review of the whole profile. UPDATE = an approved
+// lawyer's proposed change to their credentials (license number, bar
+// association, documents), applied only when an admin approves it.
+export enum VerificationRequestType {
+  INITIAL = 'initial',
+  UPDATE = 'update',
 }

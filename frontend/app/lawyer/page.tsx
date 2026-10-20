@@ -3,6 +3,7 @@
 import { AlertCircle, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
+import { LawyerCredentialUpdateSection } from "@/components/lawyer/lawyer-credential-update-section";
 import { LawyerDocumentSection } from "@/components/lawyer/lawyer-document-section";
 import { LawyerExperienceSection } from "@/components/lawyer/lawyer-experience-section";
 import { LawyerProfileForm } from "@/components/lawyer/lawyer-profile-form";
@@ -128,10 +129,20 @@ export default function LawyerHomePage() {
         onSaved={handleProfileChange}
       />
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      {/* grid-cols-1 = minmax(0, 1fr): without it the single mobile column
+          grows to the widest document row and overflows the screen. */}
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <LawyerExperienceSection profile={profile} onChange={handleProfileChange} />
         <LawyerDocumentSection profile={profile} onChanged={loadProfile} />
       </div>
+
+      {/* Keyed by the request and its status so the draft's inputs re-sync
+          whenever the request is created, submitted or decided. */}
+      <LawyerCredentialUpdateSection
+        key={`${profile.credentialUpdate?.id}-${profile.credentialUpdate?.status}`}
+        profile={profile}
+        onChange={handleProfileChange}
+      />
     </div>
   );
 }

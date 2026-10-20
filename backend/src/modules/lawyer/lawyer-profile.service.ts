@@ -29,6 +29,7 @@ import {
 } from './entities/lawyer-verification-request.entity';
 import { VerificationStatus } from './enums/lawyer.enums';
 import {
+  activeDocuments,
   isUniqueViolation,
   sortExperiences,
   toMyProfileResponse,
@@ -42,8 +43,8 @@ import {
 } from './lawyer-verification.rules';
 
 const MAX_EXPERIENCES = 20;
-const LICENSE_NUMBER_INDEX = 'UQ_LawyerProfiles_licenseNumber';
-const ONE_PENDING_REQUEST_INDEX = 'UQ_LawyerVerificationRequests_one_pending';
+export const LICENSE_NUMBER_INDEX = 'UQ_LawyerProfiles_licenseNumber';
+export const ONE_OPEN_REQUEST_INDEX = 'UQ_LawyerVerificationRequests_one_open';
 
 export type MyLawyerProfileResponse = ReturnType<typeof toMyProfileResponse>;
 
@@ -79,7 +80,7 @@ export class LawyerProfileService {
   }
 
   async getMine(userId: number): Promise<MyLawyerProfileResponse> {
-    const profile = await this.loadFullProfile(userId);
+    const profile = await this.getFullProfileOrThrow(userId);
     return toMyProfileResponse(profile);
   }
 
@@ -87,7 +88,7 @@ export class LawyerProfileService {
     userId: number,
     dto: UpdateLawyerProfileDto,
   ): Promise<MyLawyerProfileResponse> {
-    const profile = await this.loadFullProfile(userId);
+    const profile = await this.getFullProfileOrThrow(userId);
     const status = profile.verificationStatus;
 
     if (!canEditProfile(status)) {
@@ -198,7 +199,7 @@ export class LawyerProfileService {
   // one-pending-request unique index backs it up, so a double click can't
   // create two pending requests.
   async submitForReview(userId: number): Promise<MyLawyerProfileResponse> {
-    const profile = await this.loadFullProfile(userId);
+    const profile = await this.getFullProfileOrThrow(userId);
 
     if (!canSubmitForReview(profile.verificationStatus)) {
       throw new ConflictException(t('lawyer.cannotSubmit'));
@@ -209,7 +210,7 @@ export class LawyerProfileService {
       licenseNumber: profile.licenseNumber,
       barAssociation: profile.barAssociation,
       practiceAreaCount: profile.practiceAreas.length,
-      documentTypes: profile.documents.map((document) => document.type),
+      documentTypes: activeDocuments(profile).map((document) => document.type),
     });
     if (missing.length > 0) {
       throw new BadRequestException(
@@ -251,7 +252,7 @@ export class LawyerProfileService {
         );
       });
     } catch (error) {
-      if (isUniqueViolation(error, ONE_PENDING_REQUEST_INDEX)) {
+      if (isUniqueViolation(error, ONE_OPEN_REQUEST_INDEX)) {
         throw new ConflictException(t('lawyer.statusChanged'));
       }
       throw error;
@@ -268,7 +269,9 @@ export class LawyerProfileService {
     return profile;
   }
 
-  private async loadFullProfile(userId: number): Promise<LawyerProfile> {
+  // Everything the lawyer's page and the credential update flow need. Shared
+  // with LawyerCredentialUpdateService.
+  async getFullProfileOrThrow(userId: number): Promise<LawyerProfile> {
     const profile = await this.profileRepository.findOne({
       where: { userId },
       relations: {
@@ -276,6 +279,10 @@ export class LawyerProfileService {
         practiceAreas: true,
         experiences: true,
         documents: true,
+        verificationRequests: {
+          proposedDocuments: true,
+          supersededDocuments: true,
+        },
       },
       order: { practiceAreas: { sortOrder: 'ASC' }, documents: { id: 'ASC' } },
     });
@@ -315,7 +322,7 @@ function assertDateRange(fromDate: string | null, toDate: string | null) {
   }
 }
 
-function buildSnapshot(profile: LawyerProfile): LawyerProfileSnapshot {
+export function buildSnapshot(profile: LawyerProfile): LawyerProfileSnapshot {
   return {
     name: profile.user.name,
     email: profile.user.email,
@@ -336,7 +343,7 @@ function buildSnapshot(profile: LawyerProfile): LawyerProfileSnapshot {
         toDate,
       }),
     ),
-    documents: profile.documents.map(({ id, type, fileName }) => ({
+    documents: activeDocuments(profile).map(({ id, type, fileName }) => ({
       id,
       type,
       fileName,

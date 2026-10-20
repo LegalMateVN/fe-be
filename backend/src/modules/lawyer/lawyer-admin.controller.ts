@@ -23,6 +23,7 @@ import {
   LawyerAdminListItem,
   LawyerAdminService,
 } from './lawyer-admin.service';
+import { LawyerCredentialUpdateService } from './lawyer-credential-update.service';
 import { LawyerDocumentService } from './lawyer-document.service';
 
 @ApiTags('Lawyers Admin')
@@ -34,6 +35,7 @@ export class LawyerAdminController {
   constructor(
     private readonly lawyerAdminService: LawyerAdminService,
     private readonly lawyerDocumentService: LawyerDocumentService,
+    private readonly credentialUpdateService: LawyerCredentialUpdateService,
   ) {}
 
   @Get()
@@ -103,6 +105,37 @@ export class LawyerAdminController {
       user.id,
       dto.reason,
     );
+    return new ResponseData(profile, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Post(':id/credential-update/approve')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Approve a pending credential update: apply it; replaced documents are kept as superseded',
+  })
+  async approveCredentialUpdate(
+    @CurrentUser() user: any,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<LawyerAdminDetail>> {
+    await this.credentialUpdateService.approve(id, user.id);
+    const profile = await this.lawyerAdminService.findOne(id);
+    return new ResponseData(profile, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Post(':id/credential-update/reject')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary:
+      'Reject a pending credential update with a reason; the profile stays as it was',
+  })
+  async rejectCredentialUpdate(
+    @CurrentUser() user: any,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RejectLawyerDto,
+  ): Promise<ResponseData<LawyerAdminDetail>> {
+    await this.credentialUpdateService.reject(id, user.id, dto.reason);
+    const profile = await this.lawyerAdminService.findOne(id);
     return new ResponseData(profile, HttpStatus.OK, HttpMessage.OK);
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageCircle, Scale, X } from "lucide-react";
+import { BotMessageSquare, Scale, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
@@ -105,7 +105,7 @@ export function ChatWidget() {
           isOpen && "hidden sm:inline-flex",
         )}
       >
-        {isOpen ? <X /> : <MessageCircle />}
+        {isOpen ? <X /> : <BotMessageSquare />}
         {!isOpen && (
           <span className="absolute -top-0.5 -right-0.5 flex size-3.5">
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60" />
@@ -139,7 +139,7 @@ function GuestPanel({ onClose }: { onClose: () => void }) {
       </div>
       <div className="flex flex-1 flex-col items-center justify-center gap-5 px-8 text-center">
         <div className="flex size-16 items-center justify-center rounded-2xl bg-primary/10">
-          <MessageCircle className="size-8 text-primary" />
+          <BotMessageSquare className="size-8 text-primary" />
         </div>
         <div className="space-y-2">
           <h2 className="text-lg font-semibold">{t("chatWidget.guestTitle")}</h2>

@@ -18,6 +18,10 @@ import { DocumentChunkModule } from './modules/document_chunk/document-chunk.mod
 import { GeminiModelModule } from './modules/gemini-model/gemini-model.module';
 import { GeminiProviderModule } from './modules/gemini-provider/gemini-provider.module';
 import { HealthModule } from './modules/health/health.module';
+import { LawyerModule } from './modules/lawyer/lawyer.module';
+import { NotificationModule } from './modules/notification/notification.module';
+import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
+import { PracticeAreaModule } from './modules/practice-area/practice-area.module';
 import { ThinkingLevelModule } from './modules/thinking-level/thinking-level.module';
 import { UserModule } from './modules/user/user.module';
 
@@ -76,6 +80,10 @@ import { UserModule } from './modules/user/user.module';
     ThinkingLevelModule,
     GeminiProviderModule,
     GeminiModelModule,
+    PracticeAreaModule,
+    PlatformSettingsModule,
+    NotificationModule,
+    LawyerModule,
   ],
   controllers: [AppController],
   providers: [

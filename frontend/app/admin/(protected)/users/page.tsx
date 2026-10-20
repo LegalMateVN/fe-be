@@ -47,6 +47,7 @@ const SEARCH_DEBOUNCE_MS = 500;
 
 type AccountAction = "lock" | "unlock";
 type StatusFilter = "all" | "active" | "locked";
+type RoleFilter = "all" | "user" | "lawyer";
 type SortState = { direction: "asc" | "desc" } | null;
 
 function formatDate(date: string | undefined, locale: Locale) {
@@ -71,6 +72,7 @@ export default function UsersManagementPage() {
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>("all");
   const [nameSort, setNameSort] = useState<SortState>(null);
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
@@ -96,13 +98,14 @@ export default function UsersManagementPage() {
         limit,
         search: normalizedSearch || undefined,
         status: statusFilter === "all" ? undefined : statusFilter,
+        role: roleFilter === "all" ? undefined : roleFilter,
         nameSortOrder: nameSort
           ? nameSort.direction === "asc"
             ? "ASC"
             : "DESC"
           : undefined,
       }),
-    deps: [normalizedSearch, statusFilter, nameSort],
+    deps: [normalizedSearch, statusFilter, roleFilter, nameSort],
   });
 
   const error =
@@ -182,6 +185,17 @@ export default function UsersManagementPage() {
             { value: "locked", label: t("common.statusLocked") },
           ]}
         />
+
+        <FilterSelect
+          label={t("adminUsers.roleFilterLabel")}
+          value={roleFilter}
+          onValueChange={(value) => setRoleFilter(value as RoleFilter)}
+          options={[
+            { value: "all", label: t("common.all") },
+            { value: "user", label: t("common.user") },
+            { value: "lawyer", label: t("profile.roleLawyer") },
+          ]}
+        />
       </div>
 
       {error && (
@@ -222,7 +236,7 @@ export default function UsersManagementPage() {
                   colSpan={6}
                   className="py-12 text-center text-muted-foreground"
                 >
-                  {normalizedSearch || statusFilter !== "all"
+                  {normalizedSearch || statusFilter !== "all" || roleFilter !== "all"
                     ? t("adminUsers.noSearchResults")
                     : t("adminUsers.empty")}
                 </TableCell>
@@ -244,6 +258,11 @@ export default function UsersManagementPage() {
                           </AvatarFallback>
                         </Avatar>
                         <span>{user.name || "-"}</span>
+                        {user.role === "lawyer" && (
+                          <Badge variant="outline" className="text-[11px]">
+                            {t("profile.roleLawyer")}
+                          </Badge>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell>{user.email}</TableCell>

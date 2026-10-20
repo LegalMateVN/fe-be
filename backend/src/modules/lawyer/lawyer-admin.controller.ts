@@ -17,6 +17,7 @@ import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage, Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
+import { User } from '../user/entities/user.entity';
 import { QueryLawyerAdminDto, RejectLawyerDto } from './dto/lawyer-admin.dto';
 import {
   LawyerAdminDetail,
@@ -85,7 +86,7 @@ export class LawyerAdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Approve a pending profile' })
   async approve(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<LawyerAdminDetail>> {
     const profile = await this.lawyerAdminService.approve(id, user.id);
@@ -96,7 +97,7 @@ export class LawyerAdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Reject a pending profile with a reason' })
   async reject(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: RejectLawyerDto,
   ): Promise<ResponseData<LawyerAdminDetail>> {
@@ -115,7 +116,7 @@ export class LawyerAdminController {
       'Approve a pending credential update: apply it; replaced documents are kept as superseded',
   })
   async approveCredentialUpdate(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<LawyerAdminDetail>> {
     await this.credentialUpdateService.approve(id, user.id);
@@ -130,7 +131,7 @@ export class LawyerAdminController {
       'Reject a pending credential update with a reason; the profile stays as it was',
   })
   async rejectCredentialUpdate(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: RejectLawyerDto,
   ): Promise<ResponseData<LawyerAdminDetail>> {

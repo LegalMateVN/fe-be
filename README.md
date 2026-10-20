@@ -291,7 +291,7 @@ has no `ts-node`).
 Naming: `src/database/migrations/<timestamp>-<PascalCaseDescription>.ts`, class
 `<PascalCaseDescription><timestamp>`. The project uses a sequential fake
 timestamp — use the next number after the highest existing one (currently
-`1700000000037`, so the next is `1700000000038`). Every migration needs a
+`1700000000038`, so the next is `1700000000039`). Every migration needs a
 working `down()`, and a header comment explaining **why** the change exists.
 
 ### Demo data

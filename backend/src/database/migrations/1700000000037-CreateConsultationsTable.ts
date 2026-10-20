@@ -16,8 +16,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // settlementStatus / settleAt with the wallet (step 5), conversationId with
 // realtime chat (step 6). ConsultationEvents comes with the lifecycle
 // handlers that write it.
-export class CreateConsultationsTable1700000000036 implements MigrationInterface {
-  name = 'CreateConsultationsTable1700000000036';
+export class CreateConsultationsTable1700000000037 implements MigrationInterface {
+  name = 'CreateConsultationsTable1700000000037';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

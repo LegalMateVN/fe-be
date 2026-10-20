@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -17,12 +18,15 @@ import { t } from 'src/i18n/messages';
 import { EntityManager, Repository } from 'typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
 import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
+import { getDeletionGraceDays, getPurgeDate } from './account-deletion';
 import { ChangePasswordDto } from './dto/changePassword.dto';
+import { DeleteAccountDto } from './dto/deleteAccount.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
 import { QueryUserDto, UserStatusFilter } from './dto/queryUser.dto';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
+import { DeletionReason } from './enums/deletion-reason.enum';
 
 export type ChangePasswordResult =
   | { type: 'SUCCESS' }
@@ -91,12 +95,21 @@ export class UserService {
     this.logger.log(`Creating ${role} email=${createUserDto.email}`);
     const repository = manager?.getRepository(User) ?? this.userRepository;
 
-    const existingUser = await repository.findOneBy({
-      email: createUserDto.email,
+    // withDeleted: a soft-deleted account still holds its email (the column
+    // is unique) until the purge job removes it.
+    const existingUser = await repository.findOne({
+      where: { email: createUserDto.email },
+      withDeleted: true,
     });
 
     if (existingUser) {
-      throw new ConflictException(t('user.emailInUse'));
+      throw new ConflictException(
+        t(
+          existingUser.deletedAt
+            ? 'user.emailPendingDeletion'
+            : 'user.emailInUse',
+        ),
+      );
     }
 
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
@@ -137,7 +150,13 @@ export class UserService {
       qb.andWhere('user.role = :role', { role: query.role });
     }
 
-    if (query.status === UserStatusFilter.ACTIVE) {
+    const showDeleted = query.status === UserStatusFilter.DELETED;
+    if (showDeleted) {
+      // Anonymized accounts are gone as far as the admin is concerned.
+      qb.withDeleted().andWhere(
+        'user.deletedAt IS NOT NULL AND user.anonymizedAt IS NULL',
+      );
+    } else if (query.status === UserStatusFilter.ACTIVE) {
       qb.andWhere('user.isActive = :isActive', { isActive: true });
     } else if (query.status === UserStatusFilter.LOCKED) {
       qb.andWhere('user.isActive = :isActive', { isActive: false });
@@ -145,18 +164,28 @@ export class UserService {
 
     if (query.nameSortOrder) {
       qb.orderBy('user.name', query.nameSortOrder);
+    } else if (showDeleted) {
+      qb.orderBy('user.deletedAt', 'DESC');
     } else {
       qb.orderBy('user.created_At', 'DESC');
     }
 
     const result = await paginate(qb, query);
-    result.items = result.items.map((user) => this.withAvatarUrl(user));
+    result.items = result.items.map((user) =>
+      this.withPurgeDate(this.withAvatarUrl(user)),
+    );
     return result;
   }
 
   async findOne(id: number): Promise<User | null> {
     const user = await this.userRepository.findOneBy({ id });
     return user ? this.withAvatarUrl(user) : null;
+  }
+
+  // Only for the JWT check, which has to tell a deleted account (soft-deleted
+  // or already anonymized) apart from a locked one — findOne skips both.
+  findOneIncludingDeleted(id: number): Promise<User | null> {
+    return this.userRepository.findOne({ where: { id }, withDeleted: true });
   }
 
   async update(id: number, updateUserDto: UpdateUserDto): Promise<User | null> {
@@ -275,18 +304,85 @@ export class UserService {
     return this.withAvatarUrl(user);
   }
 
-  async remove(id: number): Promise<boolean> {
-    const result = await this.userRepository.delete(id);
-    return result.affected ? result.affected > 0 : false;
+  // Shared by an admin's delete and a self-deletion: the account is blocked
+  // right away (login, the JWT check and every other read skip it, see
+  // User.deletedAt) and AccountPurgeService anonymizes it after the grace
+  // period. Only a live account matches, so deleting twice doesn't push the
+  // purge date back. Returns false when there is no such live account.
+  async softDelete(
+    id: number,
+    deletedById: number,
+    // Self-deletions only; an admin's delete carries no reason.
+    reason: Partial<Pick<DeleteAccountDto, 'reason' | 'note'>> = {},
+  ): Promise<boolean> {
+    const user = await this.userRepository.findOneBy({ id });
+    if (!user) {
+      return false;
+    }
+    if (user.role === Role.ADMIN) {
+      throw new ForbiddenException(t('user.adminCannotBeDeleted'));
+    }
+
+    const result = await this.userRepository
+      .createQueryBuilder()
+      .update(User)
+      .set({
+        deletedAt: () => 'CURRENT_TIMESTAMP',
+        deletedById,
+        deletionReason: reason.reason ?? null,
+        deletionNote:
+          reason.reason === DeletionReason.OTHER ? (reason.note ?? null) : null,
+      })
+      .where('id = :id AND "deletedAt" IS NULL', { id })
+      .execute();
+    if (result.affected) {
+      this.logger.log(`Soft-deleted user id=${id} by user id=${deletedById}`);
+    }
+    return !!result.affected;
+  }
+
+  async deleteOwnAccount(id: number, dto: DeleteAccountDto): Promise<void> {
+    const user = await this.findByIdWithPassword(id);
+    if (!user || !(await bcrypt.compare(dto.password, user.password))) {
+      throw new BadRequestException(t('user.passwordInvalid'));
+    }
+    await this.softDelete(id, id, dto);
+  }
+
+  // Only during the grace period — once the purge job has anonymized the
+  // account there is nothing left to restore.
+  async restore(id: number): Promise<User | null> {
+    const result = await this.userRepository
+      .createQueryBuilder()
+      .update(User)
+      .set({
+        deletedAt: null,
+        deletedById: null,
+        deletionReason: null,
+        deletionNote: null,
+      })
+      .where(
+        'id = :id AND "deletedAt" IS NOT NULL AND "anonymizedAt" IS NULL',
+        { id },
+      )
+      .execute();
+    if (!result.affected) {
+      return null;
+    }
+    this.logger.log(`Restored user id=${id}`);
+    return this.findOne(id);
   }
 
   async findByEmail(email: string): Promise<User | null> {
     return this.userRepository.findOneBy({ email });
   }
 
+  // withDeleted so login can tell a deleted account apart (see
+  // validateUser).
   async findByEmailWithPassword(email: string): Promise<User | null> {
     return this.userRepository
       .createQueryBuilder('user')
+      .withDeleted()
       .addSelect('user.password')
       .where('user.email = :email', { email })
       .getOne();
@@ -303,6 +399,12 @@ export class UserService {
 
     if (!isPasswordValid) {
       return null;
+    }
+
+    // Only after the password matched, so the message doesn't reveal to a
+    // stranger that the email has a (deleted) account.
+    if (user.deletedAt) {
+      throw new UnauthorizedException(t('auth.accountDeleted'));
     }
 
     if (!user.isActive) {
@@ -414,6 +516,17 @@ export class UserService {
       .where('id = :userId', { userId })
       .setParameters({ totalTokens })
       .execute();
+  }
+
+  getDeletionGraceDays(): number {
+    return getDeletionGraceDays(this.configService);
+  }
+
+  private withPurgeDate(user: User): User {
+    user.purgeAt = user.deletedAt
+      ? getPurgeDate(user.deletedAt, this.getDeletionGraceDays())
+      : null;
+    return user;
   }
 
   private withoutPassword(user: User): User {

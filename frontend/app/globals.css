@@ -136,8 +136,14 @@
      layout bị lệch/khuất mép khi có tương tác (gõ chữ mở bàn phím, chuyển
      route). Khoá cứng cuộn ngang ở gốc để chặn hẳn, trang không có chỗ nào
      cần cuộn ngang thật sự. */
-  html,
-  body {
+  html {
     overflow-x: hidden;
+  }
+  /* html's value propagates to the viewport, which does the scrolling.
+     body must use clip, not hidden: hidden would make body its own scroll
+     container (that never scrolls), which breaks position: sticky — e.g.
+     the site header (components/site/site-header.tsx). */
+  body {
+    overflow-x: clip;
   }
 }

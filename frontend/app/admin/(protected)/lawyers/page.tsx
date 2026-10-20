@@ -47,7 +47,7 @@ const STATUS_TABS: { value: StatusTab; label: TranslationKey }[] = [
 
 export default function LawyersManagementPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("adminLawyers.title")} · LegalMate Admin`);
+  useDocumentTitle(`${t("adminLawyers.title")} · LegalMateVN Admin`);
   const [statusTab, setStatusTab] = useState<StatusTab>("pending");
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);

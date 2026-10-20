@@ -31,6 +31,7 @@ import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage, Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
+import { User } from '../user/entities/user.entity';
 import { UpdateCredentialUpdateDto } from './dto/credential-update.dto';
 import { UploadLawyerDocumentDto } from './dto/lawyer-document.dto';
 import {
@@ -101,7 +102,7 @@ export class LawyerMeController {
   @Get()
   @ApiOperation({ summary: 'Get my lawyer profile and verification status' })
   async getMine(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
     const profile = await this.lawyerProfileService.getMine(user.id);
     return new ResponseData(profile, HttpStatus.OK, HttpMessage.OK);
@@ -113,7 +114,7 @@ export class LawyerMeController {
       'Update my profile (locked while pending; license number and bar association locked once approved)',
   })
   async updateMine(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Body() dto: UpdateLawyerProfileDto,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
     const profile = await this.lawyerProfileService.updateMine(user.id, dto);
@@ -123,7 +124,7 @@ export class LawyerMeController {
   @Post('experiences')
   @ApiOperation({ summary: 'Add an education or work history entry' })
   async addExperience(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Body() dto: CreateLawyerExperienceDto,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
     const profile = await this.lawyerProfileService.addExperience(user.id, dto);
@@ -133,7 +134,7 @@ export class LawyerMeController {
   @Patch('experiences/:id')
   @ApiOperation({ summary: 'Update an education or work history entry' })
   async updateExperience(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateLawyerExperienceDto,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
@@ -148,7 +149,7 @@ export class LawyerMeController {
   @Delete('experiences/:id')
   @ApiOperation({ summary: 'Delete an education or work history entry' })
   async removeExperience(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
     const profile = await this.lawyerProfileService.removeExperience(
@@ -165,7 +166,7 @@ export class LawyerMeController {
   })
   @DocumentUpload()
   async uploadDocument(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Body() dto: UploadLawyerDocumentDto,
     @UploadedFile() file: Express.Multer.File | undefined,
   ): Promise<ResponseData<LawyerDocumentResponse>> {
@@ -183,7 +184,7 @@ export class LawyerMeController {
   @Delete('documents/:id')
   @ApiOperation({ summary: 'Delete a document — only while draft or rejected' })
   async removeDocument(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<null>> {
     await this.lawyerDocumentService.remove(user.id, id);
@@ -193,7 +194,7 @@ export class LawyerMeController {
   @Get('documents/:id/view-url')
   @ApiOperation({ summary: 'Get a 5-minute URL to view one of my documents' })
   async getDocumentViewUrl(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<{ url: string }>> {
     const url = await this.lawyerDocumentService.getViewUrlForLawyer(
@@ -210,7 +211,7 @@ export class LawyerMeController {
       'Submit my profile for review (draft/rejected → pending). 400 lists missingRequirements when incomplete',
   })
   async submitForReview(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
     const profile = await this.lawyerProfileService.submitForReview(user.id);
     return new ResponseData(profile, HttpStatus.OK, HttpMessage.OK);
@@ -224,7 +225,7 @@ export class LawyerMeController {
       'Start a draft request to change my license number, bar association or documents (approved lawyers)',
   })
   async startCredentialUpdate(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
     const profile = await this.credentialUpdateService.start(user.id);
     return new ResponseData(profile, HttpStatus.CREATED, HttpMessage.CREATED);
@@ -236,7 +237,7 @@ export class LawyerMeController {
       'Edit the draft: proposed license number / bar association, documents it replaces',
   })
   async updateCredentialUpdate(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Body() dto: UpdateCredentialUpdateDto,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
     const profile = await this.credentialUpdateService.updateDraft(
@@ -252,7 +253,7 @@ export class LawyerMeController {
   })
   @DocumentUpload()
   async uploadCredentialUpdateDocument(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Body() dto: UploadLawyerDocumentDto,
     @UploadedFile() file: Express.Multer.File | undefined,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
@@ -270,7 +271,7 @@ export class LawyerMeController {
   @Delete('credential-update/documents/:id')
   @ApiOperation({ summary: 'Remove a new document from the draft' })
   async removeCredentialUpdateDocument(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
     const profile = await this.credentialUpdateService.removeDocument(
@@ -287,7 +288,7 @@ export class LawyerMeController {
       'Submit the draft for admin review (draft → pending). 400 lists missingRequirements when it would leave the profile incomplete',
   })
   async submitCredentialUpdate(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
     const profile = await this.credentialUpdateService.submit(user.id);
     return new ResponseData(profile, HttpStatus.OK, HttpMessage.OK);
@@ -299,7 +300,7 @@ export class LawyerMeController {
       'Cancel my draft or pending request (its new documents are deleted)',
   })
   async cancelCredentialUpdate(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
     const profile = await this.credentialUpdateService.cancel(user.id);
     return new ResponseData(profile, HttpStatus.OK, HttpMessage.OK);

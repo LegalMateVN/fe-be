@@ -14,6 +14,7 @@ import { AiModule } from './modules/ai/ai.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatMessagesModule } from './modules/chat-messages/chat-messages.module';
 import { ChatSessionModule } from './modules/chat-session/chat-session.module';
+import { ConsultationModule } from './modules/consultation/consultation.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DocumentModule } from './modules/document/document.module';
 import { DocumentChunkModule } from './modules/document_chunk/document-chunk.module';
@@ -24,6 +25,7 @@ import { LawyerModule } from './modules/lawyer/lawyer.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
 import { PracticeAreaModule } from './modules/practice-area/practice-area.module';
+import { ReviewModule } from './modules/review/review.module';
 import { ThinkingLevelModule } from './modules/thinking-level/thinking-level.module';
 import { UserModule } from './modules/user/user.module';
 
@@ -90,6 +92,8 @@ import { UserModule } from './modules/user/user.module';
     PlatformSettingsModule,
     NotificationModule,
     LawyerModule,
+    ConsultationModule,
+    ReviewModule,
   ],
   controllers: [AppController],
   providers: [

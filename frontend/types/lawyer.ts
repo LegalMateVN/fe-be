@@ -1,3 +1,4 @@
+import type { PageQueryParams } from "@/types/pagination";
 import type { PracticeAreaSummary } from "@/types/practice-area";
 
 // Mirrors the response shapes built in the backend's
@@ -192,4 +193,29 @@ export interface LawyerAdminDetail extends LawyerAdminListItem {
     cancelCount: number;
     noShowCount: number;
   };
+}
+
+// "Tư vấn ngay" state — stays "offline" until the realtime gateway exists.
+export type AvailabilityStatus = "offline" | "online" | "available_now" | "busy";
+
+// A public lawyer card (GET /lawyers, backend toDirectoryItem): approved
+// profiles of active accounts only, no contact or license details.
+export interface LawyerDirectoryItem {
+  slug: string;
+  name: string;
+  avatarUrl: string | null;
+  bio: string | null;
+  yearsOfExperience: number | null;
+  lawFirm: string | null;
+  province: string | null;
+  practiceAreas: PracticeAreaSummary[];
+  avgRating: number;
+  reviewCount: number;
+  completedCount: number;
+  availabilityStatus: AvailabilityStatus;
+}
+
+export interface LawyerDirectoryQuery extends PageQueryParams {
+  // Practice area slug.
+  practiceArea?: string;
 }

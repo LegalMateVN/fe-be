@@ -21,7 +21,8 @@
     "typeorm": "ts-node -r tsconfig-paths/register ./node_modules/typeorm/cli.js",
     "migration:generate": "npm run typeorm -- -d ./src/data-source.ts migration:generate",
     "migration:run": "npm run typeorm -- -d ./src/data-source.ts migration:run",
-    "migration:revert": "npm run typeorm -- -d ./src/data-source.ts migration:revert"
+    "migration:revert": "npm run typeorm -- -d ./src/data-source.ts migration:revert",
+    "seed:demo": "ts-node -r tsconfig-paths/register ./src/database/seeds/seed-demo-data.ts"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.1",

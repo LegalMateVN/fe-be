@@ -16,9 +16,15 @@ import {
   DropdownMenuRadioItem,
 } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/hooks/use-translation";
+import { cn } from "@/lib/utils";
 import type { Locale } from "@/store/locale-store";
 
-export function HeaderMenu() {
+// triggerClassName restyles the button for colored headers (site header).
+export function HeaderMenu({
+  triggerClassName,
+}: {
+  triggerClassName?: string;
+} = {}) {
   const { resolvedTheme, setTheme } = useTheme();
   const { t, locale, setLocale } = useTranslation();
   const [mounted, setMounted] = useState(false);
@@ -34,7 +40,10 @@ export function HeaderMenu() {
           <Button
             variant="ghost"
             size="icon"
-            className="text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
+            className={cn(
+              "text-muted-foreground hover:bg-muted rounded-lg h-10 w-10",
+              triggerClassName,
+            )}
             title={t("header.options")}
           />
         }

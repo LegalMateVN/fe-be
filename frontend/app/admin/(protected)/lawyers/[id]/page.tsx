@@ -87,7 +87,7 @@ export default function LawyerReviewPage() {
   const [isTogglingLock, setIsTogglingLock] = useState(false);
 
   useDocumentTitle(
-    lawyer ? `${lawyer.user.name} · LegalMate Admin` : undefined,
+    lawyer ? `${lawyer.user.name} · LegalMateVN Admin` : undefined,
   );
 
   useEffect(() => {

@@ -125,7 +125,7 @@ function formatDate(date: string | undefined, locale: Locale) {
 
 export default function UsersManagementPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("adminUsers.title")} · LegalMate Admin`);
+  useDocumentTitle(`${t("adminUsers.title")} · LegalMateVN Admin`);
   const graceDays = useDeletionGraceDays();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);

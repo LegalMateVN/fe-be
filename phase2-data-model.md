@@ -5,9 +5,37 @@ chatbot AI thành nền tảng LegalMate (tài liệu mô tả dự án mục 3.
 luật sư và kiểm duyệt, dịch vụ và lịch làm việc, phiên tư vấn (đặt lịch và tư
 vấn ngay), nhắn tin/gọi, ví và thanh toán, đánh giá và tranh chấp.
 
-Chưa có migration nào ở bước này. Mỗi bước triển khai tạo bảng của chính nó
-(xem [Lộ trình tạo bảng](#8-lộ-trình-tạo-bảng)) để không có bảng nằm sẵn mà
-chưa có code dùng.
+Mỗi bước triển khai tạo bảng của chính nó (xem
+[Lộ trình tạo bảng](#8-lộ-trình-tạo-bảng)) để không có bảng nằm sẵn mà chưa
+có code dùng.
+
+## Tiến độ
+
+Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chốt thêm quy tắc.
+
+| Bước | Nội dung | Trạng thái |
+|---|---|---|
+| 0 | Đặt tên LegalMate, đổi port local | ✅ fe-be PR #2, #5; ai PR #2, #3 |
+| 1 | Tài liệu thiết kế này | ✅ fe-be PR #4 |
+| 2 | Đăng ký luật sư + admin kiểm duyệt (§5), cập nhật chứng chỉ/giấy tờ sau khi duyệt (giữ bản cũ), kiểm tra file tải lên theo nội dung thật | ✅ fe-be PR #6 (migration 029–034) |
+| — | Xoá tài khoản: xoá mềm, bắt buộc lý do khi tự xoá, admin khôi phục trong 14 ngày, sau đó ẩn danh hoá (§7) | 🔄 nhánh `feature/user-soft-delete` (migration 035) |
+| 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ⏳ tiếp theo |
+| 4 | Phiên tư vấn | ⏳ |
+| 5 | Ví và thanh toán (PayOS) | ⏳ |
+| 6 | Chat realtime | ⏳ |
+| 7 | Đánh giá, báo cáo, tranh chấp | ⏳ |
+| 8 | Gọi điện | ⏳ |
+| 9 | AI gợi ý luật sư khi không trả lời được | ⏳ |
+
+Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
+
+- Bước 4–5: điều kiện chặn xoá tài khoản khi ví còn tiền hoặc còn phiên chưa
+  xong, admin xoá cưỡng bức kèm hoàn tiền (§7).
+- Bước 6: giữ tin nhắn người dùng ↔ luật sư khi một bên bị xoá, cách hiển thị
+  tài khoản đã xoá / bị khoá, thời hạn lưu (§7).
+- Mọi bảng mới trỏ tới `Users`/`LawyerProfiles`: quyết định là dữ liệu cá nhân
+  (xoá trong `AccountPurgeService.anonymize`) hay bản ghi cần giữ
+  (`ON DELETE RESTRICT`) (§7).
 
 Theo đúng convention hiện có của `backend/`: bảng PascalCase số nhiều, `id`
 integer tự tăng, cột `slug` uuid cho những gì lộ ra URL, cột camelCase, enum là
@@ -191,7 +219,9 @@ erDiagram
   30 phút. Cách này hợp với dịch vụ dài 30/60/90 phút hơn là cắt slot cố định.
 - `PracticeAreas` cũng là đầu vào cho bước 9: AI gợi ý luật sư cùng lĩnh vực
   khi không trả lời được.
-- `Users`: chỉ thêm giá trị `lawyer` vào enum `Role`, không đổi cột nào khác.
+- `Users`: thêm giá trị `lawyer` vào enum `Role`; thêm `deletedAt`, `deletedById`,
+  `deletionReason`, `deletionNote`, `anonymizedAt` cho xoá tài khoản,
+  `dateOfBirth` cho phép null (xem §7).
 
 ### 3.2. Phiên tư vấn, nhắn tin, đánh giá
 
@@ -506,7 +536,7 @@ nghề, đoàn luật sư, ít nhất 1 lĩnh vực, và đủ 2 giấy tờ b�
 hành nghề** (`license`) và **thẻ luật sư** (`bar_card`). CCCD và giấy tờ khác
 là tuỳ chọn. Thiếu mục nào thì API trả về danh sách `missingRequirements`.
 
-Chỉ luật sư `approved` và `Users.isActive = true` mới hiện trong tìm kiếm và
+Chỉ luật sư `approved`, `Users.isActive = true` và tài khoản chưa bị xoá mới hiện trong tìm kiếm và
 nhận được yêu cầu. Gửi duyệt thì mọi admin nhận thông báo; kết quả duyệt gửi
 cho luật sư qua `Notifications`.
 
@@ -573,6 +603,62 @@ không gây hại.
 | Hết hạn đơn nạp | `TopupOrders.pending` quá hạn PayOS | `expired` |
 | Luật sư mất kết nối | `lastSeenAt` quá 2 phút | `offline` |
 
+**Xoá tài khoản.** Người dùng tự xoá (nhập lại mật khẩu, bắt buộc chọn một lý
+do: không còn nhu cầu, đã dùng dịch vụ khác, trải nghiệm chưa tốt, lo ngại
+quyền riêng tư, hoặc lý do khác kèm ghi chú; lưu ở `Users.deletionReason` và
+`Users.deletionNote`) hoặc admin xoá đều là xoá mềm: ghi `Users.deletedAt`, tài khoản bị chặn ngay (đăng nhập, token đang
+dùng, danh sách duyệt luật sư) và chỉ admin khôi phục được. Một cron riêng chạy
+3 giờ sáng mỗi ngày (và khi server khởi động) **ẩn danh hoá** các tài khoản quá
+`ACCOUNT_DELETION_GRACE_DAYS` ngày (mặc định 14), sau đó không khôi phục được:
+
+| Giữ lại | Xoá |
+|---|---|
+| Hàng `Users` (id, role, ngày tạo, `deletedAt`, `anonymizedAt`, `deletionReason` để thống kê) | Ghi chú lý do khác (`deletionNote`), tên, email (đổi thành `deleted-<id>@deleted.invalid` để email thật đăng ký lại được), SĐT, mật khẩu, ngày sinh, ảnh đại diện |
+| Hàng `LawyerProfiles` (id, slug, điểm đánh giá, số phiên, lĩnh vực) | Giới thiệu, số chứng chỉ, đoàn luật sư, công ty, tỉnh; `LawyerExperiences`, `LawyerDocuments` (kèm file), `LawyerVerificationRequests` |
+| Các bản ghi phải giữ ở bước 4–5: phiên tư vấn, đánh giá, giao dịch ví | `ChatSessions` + tin nhắn Mongo + file đính kèm, `Notifications`, `PasswordResetTokens` |
+
+Giữ hàng `Users`/`LawyerProfiles` để các bảng tiền và phiên tư vấn sau này vẫn
+trỏ khoá ngoại hợp lệ; giao diện hiển thị "Tài khoản đã xoá" dựa vào
+`anonymizedAt`. Khi thêm bảng mới trỏ tới `Users`/`LawyerProfiles`, phải quyết
+định bảng đó là dữ liệu cá nhân (thêm vào phần xoá trong
+`AccountPurgeService.anonymize`) hay bản ghi cần giữ (để nguyên), và dùng
+`ON DELETE RESTRICT` thay vì `CASCADE` cho bản ghi cần giữ.
+
+**Điều kiện xoá khi có ví và phiên tư vấn (làm ở bước 4–5).** Tham khảo hệ thống tương tự
+(chặn xoá khi ví còn số dư, admin có tuỳ chọn xoá cưỡng bức rồi hoàn tiền):
+
+- Không cho xoá (người dùng tự xoá và admin xoá thường) khi:
+  - ví còn `balance` hoặc `pendingBalance` khác 0, hoặc còn `WithdrawalRequests`
+    đang xử lý;
+  - còn phiên tư vấn chưa kết thúc (`requested`, `confirmed`, `in_progress`)
+    hoặc đang khiếu nại (`disputed`).
+  API trả về lỗi kèm danh sách lý do để giao diện hướng dẫn (rút tiền trước,
+  huỷ/hoàn tất phiên trước).
+- Admin có tuỳ chọn **xoá cưỡng bức**: huỷ các phiên chưa diễn ra (hoàn tiền
+  cho người dùng theo luồng huỷ thường), rồi ghi một giao dịch hoàn số dư ví
+  còn lại (loại `account_deletion_refund`, admin chuyển khoản thủ công và đánh
+  dấu đã hoàn). Mục "Đã xoá" của admin hiện số dư ví và trạng thái đã hoàn tiền.
+- Ví, giao dịch, phiên tư vấn, đánh giá là bản ghi cần giữ: không xoá khi ẩn
+  danh hoá, chỉ hiện tên "Tài khoản đã xoá".
+
+**Tin nhắn khi một bên bị xoá hoặc bị khoá (làm ở bước 6).** Khác hệ thống tương tự (xoá luôn
+cuộc trò chuyện của tài khoản bị xoá, nên bên còn lại mất lịch sử):
+
+- Chat với AI (`ChatSessions` + Mongo) chỉ chủ tài khoản xem: xoá khi ẩn danh
+  hoá như hiện nay.
+- `Conversations` / `Messages` giữa người dùng và luật sư là bản ghi cần giữ:
+  không xoá khi ẩn danh hoá, kể cả file đính kèm, vì luật sư cần xem lại nội
+  dung đã tư vấn và đây là bằng chứng khi khiếu nại hoặc hoàn tiền.
+- Bên còn lại vẫn đọc được tin nhắn cũ. Hiển thị theo trạng thái tài khoản kia:
+  - đã xoá (`deletedAt` có giá trị, trong 14 ngày chờ hay đã ẩn danh): ảnh đại
+    diện mặc định, tên "Tài khoản đã xoá", khoá ô nhập kèm dòng "Bạn không thể
+    nhắn cho tài khoản này nữa"; admin khôi phục thì tên và ảnh hiện lại;
+  - bị khoá (`isActive = false`): vẫn hiện tên và ảnh, ghi "Tài khoản tạm thời
+    không hoạt động" (không nói là bị admin khoá), chặn gửi tin và đặt lịch mới.
+- Điều khoản sử dụng phải nói rõ tin nhắn với luật sư được giữ lại sau khi xoá
+  tài khoản. Đặt thời hạn lưu cấu hình được (con số cụ thể chốt sau, hỏi giảng
+  viên hoặc người hiểu luật); quá hạn thì xoá nội dung tin nhắn và file.
+
 ## 8. Lộ trình tạo bảng
 
 | Bước | Bảng / thay đổi |
@@ -584,6 +670,7 @@ không gây hại.
 | 6. Chat realtime | Socket.IO gateway, `consultation_messages` (MongoDB), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
 | 7. Đánh giá, báo cáo | `Reviews`, `Reports`, xử lý tranh chấp |
 | 8. Gọi điện | `ConsultationCallSessions` |
+| 9. AI gợi ý luật sư | Không thêm bảng: AI trả `status: "no_context"`, backend gợi ý luật sư theo `PracticeAreas` |
 
 Tư vấn ngay có dữ liệu từ bước 3–4, nhưng chỉ chạy trọn vẹn sau bước 6 (cần
 socket để đổ chuông và theo dõi `lastSeenAt`).

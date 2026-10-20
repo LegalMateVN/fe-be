@@ -18,6 +18,7 @@ const vi = {
   // auth
   'auth.invalidCredentials': 'Email hoặc mật khẩu không chính xác',
   'auth.accountLocked': 'Tài khoản của bạn đã bị khóa',
+  'auth.accountDeleted': 'Tài khoản này đã bị xoá. Vui lòng liên hệ quản trị viên nếu bạn muốn khôi phục',
   'auth.resetLinkInvalid': 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn',
   'auth.forgotPasswordCooldown': 'Bạn vừa yêu cầu đặt lại mật khẩu, vui lòng thử lại sau ít phút',
   'auth.forgotPasswordSuccess': 'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu',
@@ -27,6 +28,9 @@ const vi = {
   'validation.emailRequired': 'Email là bắt buộc',
   'validation.emailInvalidFormat': 'Email không đúng định dạng',
   'validation.passwordRequired': 'Mật khẩu là bắt buộc',
+  'validation.deletionReasonRequired': 'Vui lòng chọn lý do xoá tài khoản',
+  'validation.deletionNoteRequired': 'Vui lòng ghi rõ lý do khác',
+  'validation.deletionNoteMaxLength': 'Lý do không được vượt quá 500 ký tự',
   'validation.passwordMinLength': 'Mật khẩu phải có ít nhất 8 ký tự',
   'validation.passwordStrength': 'Mật khẩu phải có chữ hoa, chữ thường, số và ký tự đặc biệt',
   'validation.newPasswordRequired': 'Mật khẩu mới là bắt buộc',
@@ -47,6 +51,11 @@ const vi = {
 
   // user
   'user.emailInUse': 'Email đã được sử dụng',
+  'user.emailPendingDeletion': 'Email này thuộc một tài khoản đã bị xoá và đang chờ xoá vĩnh viễn',
+  'user.passwordInvalid': 'Mật khẩu không đúng',
+  'user.adminCannotBeDeleted': 'Không thể xoá tài khoản quản trị viên',
+  'user.deleteAccountSuccess': 'Tài khoản đã được xoá',
+  'user.restoreSuccess': 'Đã khôi phục tài khoản',
   'user.currentPasswordInvalid': 'Mật khẩu hiện tại không đúng',
   'user.changePasswordSuccess': 'Đổi mật khẩu thành công',
   'user.avatarTypeNotAllowed': 'Chỉ chấp nhận ảnh định dạng JPEG, PNG hoặc WEBP',
@@ -155,6 +164,7 @@ const en: Record<keyof typeof vi, string> = {
 
   'auth.invalidCredentials': 'Invalid email or password',
   'auth.accountLocked': 'Your account has been locked',
+  'auth.accountDeleted': 'This account has been deleted. Contact an administrator to restore it',
   'auth.resetLinkInvalid': 'This password reset link is invalid or has expired',
   'auth.forgotPasswordCooldown':
     'You just requested a password reset, please try again in a few minutes',
@@ -165,6 +175,9 @@ const en: Record<keyof typeof vi, string> = {
   'validation.emailRequired': 'Email is required',
   'validation.emailInvalidFormat': 'Invalid email format',
   'validation.passwordRequired': 'Password is required',
+  'validation.deletionReasonRequired': 'Please choose why you are deleting your account',
+  'validation.deletionNoteRequired': 'Please describe your other reason',
+  'validation.deletionNoteMaxLength': 'The reason must not exceed 500 characters',
   'validation.passwordMinLength': 'Password must be at least 8 characters',
   'validation.passwordStrength':
     'Password must contain an uppercase letter, a lowercase letter, a number, and a special character',
@@ -186,6 +199,11 @@ const en: Record<keyof typeof vi, string> = {
   'validation.fileRequired': 'File is required',
 
   'user.emailInUse': 'Email is already in use',
+  'user.emailPendingDeletion': 'This email belongs to a deleted account waiting to be permanently removed',
+  'user.passwordInvalid': 'Incorrect password',
+  'user.adminCannotBeDeleted': 'Admin accounts cannot be deleted',
+  'user.deleteAccountSuccess': 'Account deleted',
+  'user.restoreSuccess': 'Account restored',
   'user.currentPasswordInvalid': 'Current password is incorrect',
   'user.changePasswordSuccess': 'Password changed successfully',
   'user.avatarTypeNotAllowed': 'Only JPEG, PNG, and WEBP images are allowed',

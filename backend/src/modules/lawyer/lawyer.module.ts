@@ -1,12 +1,17 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConsultationModule } from '../consultation/consultation.module';
 import { MinioModule } from '../minio/minio.module';
 import { NotificationModule } from '../notification/notification.module';
+import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { PracticeAreaModule } from '../practice-area/practice-area.module';
+import { ReviewModule } from '../review/review.module';
 import { UserModule } from '../user/user.module';
+import { LawyerAvailability } from './entities/lawyer-availability.entity';
 import { LawyerDocument } from './entities/lawyer-document.entity';
 import { LawyerExperience } from './entities/lawyer-experience.entity';
 import { LawyerProfile } from './entities/lawyer-profile.entity';
+import { LawyerService } from './entities/lawyer-service.entity';
 import { LawyerVerificationRequest } from './entities/lawyer-verification-request.entity';
 import { LawyerAdminController } from './lawyer-admin.controller';
 import { LawyerAdminService } from './lawyer-admin.service';
@@ -25,12 +30,19 @@ import { LawyerProfileService } from './lawyer-profile.service';
       LawyerExperience,
       LawyerDocument,
       LawyerVerificationRequest,
+      LawyerService,
+      LawyerAvailability,
     ]),
     UserModule,
     MinioModule,
     PracticeAreaModule,
     NotificationModule,
+    PlatformSettingsModule,
+    ConsultationModule,
+    ReviewModule,
   ],
+  // Order matters: LawyerController's ':slug' must come after the fixed
+  // 'lawyers/me' and 'lawyers/documents' paths.
   controllers: [
     LawyerMeController,
     LawyerAdminController,

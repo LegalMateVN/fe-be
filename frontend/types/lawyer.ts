@@ -219,3 +219,67 @@ export interface LawyerDirectoryQuery extends PageQueryParams {
   // Practice area slug.
   practiceArea?: string;
 }
+
+// How a service is delivered (backend ServiceChannel).
+export type ServiceChannel = "chat" | "call";
+
+// An active service on the public profile (backend toPublicService).
+export interface LawyerPublicService {
+  id: number;
+  name: string;
+  description: string | null;
+  channel: ServiceChannel;
+  durationMinutes: number;
+  // VND.
+  price: number;
+  allowScheduled: boolean;
+  allowInstant: boolean;
+  practiceArea: PracticeAreaSummary;
+}
+
+// Visible reviews per star.
+export type RatingBreakdown = Record<1 | 2 | 3 | 4 | 5, number>;
+
+// GET /lawyers/:slug (backend toPublicProfile) — still no contact or
+// license details.
+export interface LawyerPublicProfile extends LawyerDirectoryItem {
+  barAssociation: string | null;
+  isAcceptingRequests: boolean;
+  memberSince: string | null;
+  experiences: LawyerExperience[];
+  services: LawyerPublicService[];
+  ratingBreakdown: RatingBreakdown;
+}
+
+// GET /lawyers/:slug/reviews (backend toPublicReview).
+export interface LawyerPublicReview {
+  id: number;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  // Masked ("Nguyễn V. A."), or null when the reviewer chose anonymous.
+  reviewerName: string | null;
+  serviceName: string;
+  channel: ServiceChannel;
+}
+
+export interface TimeRange {
+  startAt: string;
+  endAt: string;
+}
+
+// GET /lawyers/:slug/availability: open windows and booked time for the
+// next scheduleHorizonDays, plus the PlatformSettings the panel explains.
+export interface LawyerAvailability {
+  from: string;
+  to: string;
+  windows: TimeRange[];
+  busy: TimeRange[];
+  rules: {
+    slotStepMinutes: number;
+    scheduleHorizonDays: number;
+    requestResponseHours: number;
+    instantResponseSeconds: number;
+    cancelCutoffMinutes: number;
+  };
+}

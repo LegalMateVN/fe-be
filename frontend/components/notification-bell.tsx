@@ -27,14 +27,20 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   lawyer_verification_submitted: "notification.lawyerVerificationSubmitted",
   verification_approved: "notification.verificationApproved",
   verification_rejected: "notification.verificationRejected",
+  lawyer_credential_update_submitted: "notification.lawyerCredentialUpdateSubmitted",
+  credential_update_approved: "notification.credentialUpdateApproved",
+  credential_update_rejected: "notification.credentialUpdateRejected",
 };
 
 function getNotificationLink(notification: AppNotification): string | null {
   switch (notification.type) {
     case "lawyer_verification_submitted":
+    case "lawyer_credential_update_submitted":
       return `/admin/lawyers/${notification.data.lawyerProfileId}`;
     case "verification_approved":
     case "verification_rejected":
+    case "credential_update_approved":
+    case "credential_update_rejected":
       return "/lawyer";
     default:
       return null;

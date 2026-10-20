@@ -1,6 +1,9 @@
 import { LawyerDocumentType, VerificationStatus } from './enums/lawyer.enums';
 import {
   canEditProfile,
+  canRequestCredentialUpdate,
+  checkCredentialUpdate,
+  CredentialUpdateCheckInput,
   canEditSensitiveFields,
   canManageDocuments,
   canReview,
@@ -104,6 +107,82 @@ describe('lawyer verification rules', () => {
           documentTypes: [LawyerDocumentType.ID_CARD, LawyerDocumentType.OTHER],
         }),
       ).toEqual(['licenseDocument', 'barCardDocument']);
+    });
+  });
+
+  describe('credential updates', () => {
+    it.each([
+      [DRAFT, false],
+      [PENDING, false],
+      [APPROVED, true],
+      [REJECTED, false],
+    ])('canRequestCredentialUpdate(%s) = %s', (status, expected) => {
+      expect(canRequestCredentialUpdate(status)).toBe(expected);
+    });
+
+    const { LICENSE, BAR_CARD, ID_CARD } = LawyerDocumentType;
+    const unchanged: CredentialUpdateCheckInput = {
+      current: { licenseNumber: 'LS-1', barAssociation: 'Đoàn LS Hà Nội' },
+      proposed: { licenseNumber: 'LS-1', barAssociation: 'Đoàn LS Hà Nội' },
+      activeDocuments: [
+        { id: 1, type: LICENSE },
+        { id: 2, type: BAR_CARD },
+      ],
+      supersedeDocumentIds: [],
+      newDocumentTypes: [],
+    };
+
+    it('reports no changes for an untouched draft', () => {
+      expect(checkCredentialUpdate(unchanged)).toEqual({
+        hasChanges: false,
+        missingRequirements: [],
+      });
+    });
+
+    it('accepts a new license number', () => {
+      expect(
+        checkCredentialUpdate({
+          ...unchanged,
+          proposed: { ...unchanged.proposed, licenseNumber: 'LS-2' },
+        }),
+      ).toEqual({ hasChanges: true, missingRequirements: [] });
+    });
+
+    it('accepts replacing the license document', () => {
+      expect(
+        checkCredentialUpdate({
+          ...unchanged,
+          supersedeDocumentIds: [1],
+          newDocumentTypes: [LICENSE],
+        }),
+      ).toEqual({ hasChanges: true, missingRequirements: [] });
+    });
+
+    it('refuses replacing the bar card without a new one', () => {
+      expect(
+        checkCredentialUpdate({ ...unchanged, supersedeDocumentIds: [2] }),
+      ).toEqual({ hasChanges: true, missingRequirements: ['barCardDocument'] });
+    });
+
+    it('refuses clearing the license number', () => {
+      expect(
+        checkCredentialUpdate({
+          ...unchanged,
+          proposed: { ...unchanged.proposed, licenseNumber: '  ' },
+        }).missingRequirements,
+      ).toEqual(['licenseNumber']);
+    });
+
+    it('ignores ids that are not active documents of the profile', () => {
+      expect(
+        checkCredentialUpdate({ ...unchanged, supersedeDocumentIds: [999] }),
+      ).toEqual({ hasChanges: false, missingRequirements: [] });
+    });
+
+    it('counts an optional new document as a change', () => {
+      expect(
+        checkCredentialUpdate({ ...unchanged, newDocumentTypes: [ID_CARD] }),
+      ).toEqual({ hasChanges: true, missingRequirements: [] });
     });
   });
 });

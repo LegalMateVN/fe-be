@@ -6,6 +6,7 @@ import { useState } from "react";
 
 import { VerificationStatusBadge } from "@/components/lawyer/verification-status-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
@@ -31,11 +32,13 @@ import type { LawyerAdminListItem, VerificationStatus } from "@/types/lawyer";
 const SEARCH_DEBOUNCE_MS = 500;
 const COLUMN_COUNT = 6;
 
-type StatusTab = VerificationStatus | "all";
+// "updates" = approved lawyers with a credential update waiting for review.
+type StatusTab = VerificationStatus | "updates" | "all";
 
-// The review queue first — it's what the admin comes here for.
+// The review queues first — they're what the admin comes here for.
 const STATUS_TABS: { value: StatusTab; label: TranslationKey }[] = [
   { value: "pending", label: "lawyerStatus.pending" },
+  { value: "updates", label: "adminLawyers.tabUpdates" },
   { value: "approved", label: "lawyerStatus.approved" },
   { value: "rejected", label: "lawyerStatus.rejected" },
   { value: "draft", label: "lawyerStatus.draft" },
@@ -63,7 +66,9 @@ export default function LawyersManagementPage() {
       lawyerAdminService.getLawyers({
         page,
         limit,
-        verificationStatus: statusTab === "all" ? undefined : statusTab,
+        verificationStatus:
+          statusTab === "all" || statusTab === "updates" ? undefined : statusTab,
+        pendingCredentialUpdate: statusTab === "updates" || undefined,
         search: normalizedSearch || undefined,
       }),
     deps: [statusTab, normalizedSearch],
@@ -158,7 +163,7 @@ export default function LawyersManagementPage() {
                 >
                   {normalizedSearch
                     ? t("adminLawyers.noSearchResults")
-                    : statusTab === "pending"
+                    : statusTab === "pending" || statusTab === "updates"
                       ? t("adminLawyers.emptyPending")
                       : t("adminLawyers.empty")}
                 </TableCell>
@@ -195,7 +200,17 @@ export default function LawyersManagementPage() {
                       : "-"}
                   </TableCell>
                   <TableCell>
-                    <VerificationStatusBadge status={lawyer.verificationStatus} />
+                    <div className="flex flex-col items-start gap-1">
+                      <VerificationStatusBadge status={lawyer.verificationStatus} />
+                      {lawyer.hasPendingCredentialUpdate && (
+                        <Badge
+                          variant="outline"
+                          className="border-amber-200 bg-amber-50 text-[11px] text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300"
+                        >
+                          {t("adminLawyers.pendingUpdateBadge")}
+                        </Badge>
+                      )}
+                    </div>
                   </TableCell>
                   <TableCell>
                     {formatDate(
@@ -208,7 +223,8 @@ export default function LawyersManagementPage() {
                       href={`/admin/lawyers/${lawyer.id}`}
                       className={buttonVariants({ variant: "outline", size: "sm" })}
                     >
-                      {lawyer.verificationStatus === "pending"
+                      {lawyer.verificationStatus === "pending" ||
+                      lawyer.hasPendingCredentialUpdate
                         ? t("adminLawyers.reviewButton")
                         : t("adminLawyers.viewButton")}
                       <ChevronRight className="size-3.5" />

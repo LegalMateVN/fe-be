@@ -9,12 +9,15 @@ import {
   FileText,
   GraduationCap,
   Loader2,
+  LockKeyhole,
+  LockKeyholeOpen,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { CredentialChangeSummary } from "@/components/lawyer/credential-change-summary";
 import { VerificationStatusBadge } from "@/components/lawyer/verification-status-badge";
 import {
   AlertDialog,
@@ -53,7 +56,10 @@ import {
   VERIFICATION_STATUS_LABEL,
 } from "@/lib/lawyer";
 import * as lawyerAdminService from "@/services/lawyer-admin.service";
+import * as userService from "@/services/user.service";
 import type { LawyerAdminDetail, LawyerDocument } from "@/types/lawyer";
+
+type DecisionTarget = "profile" | "credentialUpdate";
 
 // Must match RejectLawyerDto on the backend.
 const REJECT_REASON_MIN = 10;
@@ -68,11 +74,17 @@ export default function LawyerReviewPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const [showApprove, setShowApprove] = useState(false);
-  const [showReject, setShowReject] = useState(false);
+  // What the open approve/reject dialog decides: the first review of the
+  // profile, or a credential update request. null = dialog closed.
+  const [approveTarget, setApproveTarget] = useState<DecisionTarget | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<DecisionTarget | null>(null);
   const [rejectReason, setRejectReason] = useState("");
   const [rejectReasonError, setRejectReasonError] = useState<string | null>(null);
   const [isDeciding, setIsDeciding] = useState(false);
+  // Fixed when the dialog opens, so its text doesn't flip while it closes
+  // after the refetched profile changes isActive.
+  const [lockAction, setLockAction] = useState<"lock" | "unlock" | null>(null);
+  const [isTogglingLock, setIsTogglingLock] = useState(false);
 
   useDocumentTitle(
     lawyer ? `${lawyer.user.name} · LegalMate Admin` : undefined,
@@ -92,23 +104,27 @@ export default function LawyerReviewPage() {
   }, [lawyerId]);
 
   const handleApprove = async () => {
+    if (!approveTarget) return;
     setIsDeciding(true);
     setActionError(null);
     try {
-      setLawyer(await lawyerAdminService.approveLawyer(lawyerId));
-      setShowApprove(false);
+      setLawyer(
+        approveTarget === "profile"
+          ? await lawyerAdminService.approveLawyer(lawyerId)
+          : await lawyerAdminService.approveCredentialUpdate(lawyerId),
+      );
     } catch (err: unknown) {
       setActionError(getApiErrorMessage(err) || t("adminLawyerReview.approveError"));
-      setShowApprove(false);
     } finally {
       setIsDeciding(false);
+      setApproveTarget(null);
     }
   };
 
-  const openReject = () => {
+  const openReject = (target: DecisionTarget) => {
     setRejectReason("");
     setRejectReasonError(null);
-    setShowReject(true);
+    setRejectTarget(target);
   };
 
   const handleReject = async (e: React.FormEvent) => {
@@ -121,14 +137,41 @@ export default function LawyerReviewPage() {
     setIsDeciding(true);
     setActionError(null);
     try {
-      setLawyer(await lawyerAdminService.rejectLawyer(lawyerId, reason));
-      setShowReject(false);
+      setLawyer(
+        rejectTarget === "profile"
+          ? await lawyerAdminService.rejectLawyer(lawyerId, reason)
+          : await lawyerAdminService.rejectCredentialUpdate(lawyerId, reason),
+      );
+      setRejectTarget(null);
     } catch (err: unknown) {
       setRejectReasonError(
         getApiErrorMessage(err) || t("adminLawyerReview.rejectError"),
       );
     } finally {
       setIsDeciding(false);
+    }
+  };
+
+  // Account lock (Users.isActive) is separate from the review status — the
+  // same toggle as the Users page, offered here so the admin doesn't have
+  // to look the lawyer up again (project description §3.4).
+  const handleToggleLock = async () => {
+    if (!lawyer || !lockAction) return;
+    const lock = lockAction === "lock";
+    setIsTogglingLock(true);
+    setActionError(null);
+    try {
+      await userService.updateUser(lawyer.user.id, { isActive: !lock });
+      setLockAction(null);
+      setLawyer(await lawyerAdminService.getLawyer(lawyerId));
+    } catch (err: unknown) {
+      setActionError(
+        getApiErrorMessage(err) ||
+          t(lock ? "adminUsers.lockError" : "adminUsers.unlockError"),
+      );
+    } finally {
+      setIsTogglingLock(false);
+      setLockAction(null);
     }
   };
 
@@ -203,25 +246,41 @@ export default function LawyerReviewPage() {
           </div>
         </div>
 
-        {isPending && (
-          <div className="flex shrink-0 gap-2">
-            <Button
-              variant="outline"
-              onClick={openReject}
-              className="h-10 border-destructive/25 text-destructive hover:bg-destructive/10 hover:text-destructive"
-            >
-              <X className="size-4" />
-              {t("adminLawyerReview.rejectButton")}
-            </Button>
-            <Button
-              onClick={() => setShowApprove(true)}
-              className="h-10 bg-emerald-600 text-white hover:bg-emerald-700"
-            >
-              <Check className="size-4" />
-              {t("adminLawyerReview.approveButton")}
-            </Button>
-          </div>
-        )}
+        <div className="flex shrink-0 flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setLockAction(lawyer.user.isActive ? "lock" : "unlock")}
+            className="h-10"
+          >
+            {lawyer.user.isActive ? (
+              <LockKeyhole className="size-4" />
+            ) : (
+              <LockKeyholeOpen className="size-4" />
+            )}
+            {lawyer.user.isActive
+              ? t("adminUsers.lockActionTitle")
+              : t("adminUsers.unlockActionTitle")}
+          </Button>
+          {isPending && (
+            <>
+              <Button
+                variant="outline"
+                onClick={() => openReject("profile")}
+                className="h-10 border-destructive/25 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                <X className="size-4" />
+                {t("adminLawyerReview.rejectButton")}
+              </Button>
+              <Button
+                onClick={() => setApproveTarget("profile")}
+                className="h-10 bg-emerald-600 text-white hover:bg-emerald-700"
+              >
+                <Check className="size-4" />
+                {t("adminLawyerReview.approveButton")}
+              </Button>
+            </>
+          )}
+        </div>
       </div>
 
       {actionError && (
@@ -230,7 +289,47 @@ export default function LawyerReviewPage() {
         </div>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
+      {lawyer.credentialUpdate && (
+        <section
+          data-testid="admin-credential-update"
+          className="mb-5 rounded-lg border border-amber-200 bg-card p-5 shadow-sm dark:border-amber-900/60"
+        >
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <h2 className="text-lg font-semibold">
+                {t("adminLawyerReview.credentialUpdateTitle")}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t("adminLawyerReview.credentialUpdateSubtitle")}{" "}
+                {formatDateTime(lawyer.credentialUpdate.submittedAt, locale)}
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <Button
+                variant="outline"
+                onClick={() => openReject("credentialUpdate")}
+                className="h-10 border-destructive/25 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                <X className="size-4" />
+                {t("adminLawyerReview.rejectButton")}
+              </Button>
+              <Button
+                onClick={() => setApproveTarget("credentialUpdate")}
+                className="h-10 bg-emerald-600 text-white hover:bg-emerald-700"
+              >
+                <Check className="size-4" />
+                {t("adminLawyerReview.approveUpdateButton")}
+              </Button>
+            </div>
+          </div>
+          <CredentialChangeSummary
+            update={lawyer.credentialUpdate}
+            onViewDocument={handleViewDocument}
+          />
+        </section>
+      )}
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <div className="space-y-5">
           <section className="rounded-lg border bg-card p-5 shadow-sm">
             <h2 className="mb-4 text-lg font-semibold">
@@ -341,6 +440,40 @@ export default function LawyerReviewPage() {
                 ))}
               </ul>
             )}
+            {lawyer.previousDocuments.length > 0 && (
+              <div className="mt-4 border-t pt-4" data-testid="previous-documents">
+                <p className="mb-2 text-sm font-medium">
+                  {t("lawyerDocuments.previousTitle")}
+                </p>
+                <ul className="space-y-2">
+                  {lawyer.previousDocuments.map((doc) => (
+                    <li
+                      key={doc.id}
+                      className="flex items-center gap-2 rounded-md border border-dashed px-3 py-2 text-sm text-muted-foreground"
+                    >
+                      <FileText className="size-4 shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-medium text-foreground">
+                          {t(DOCUMENT_TYPE_LABEL[doc.type])}
+                        </p>
+                        <p className="truncate text-xs" title={doc.fileName}>
+                          {doc.fileName} · {t("lawyerDocuments.replacedOn")}{" "}
+                          {formatDateTime(doc.supersededAt, locale)}
+                        </p>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handleViewDocument(doc)}
+                      >
+                        <Eye className="size-3.5" />
+                        {t("adminLawyerReview.viewDocument")}
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </section>
 
           <section className="rounded-lg border bg-card p-5 shadow-sm">
@@ -360,12 +493,19 @@ export default function LawyerReviewPage() {
                     className="rounded-md border p-3 text-sm"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <Badge
-                        variant="outline"
-                        className={VERIFICATION_STATUS_BADGE_CLASS[request.status]}
-                      >
-                        {t(VERIFICATION_STATUS_LABEL[request.status])}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-medium">
+                          {request.type === "update"
+                            ? t("adminLawyerReview.requestTypeUpdate")
+                            : t("adminLawyerReview.requestTypeInitial")}
+                        </span>
+                        <Badge
+                          variant="outline"
+                          className={VERIFICATION_STATUS_BADGE_CLASS[request.status]}
+                        >
+                          {t(VERIFICATION_STATUS_LABEL[request.status])}
+                        </Badge>
+                      </div>
                       <span className="text-xs text-muted-foreground">
                         {t("adminLawyerReview.submittedAt")}{" "}
                         {formatDateTime(request.submittedAt, locale)}
@@ -391,12 +531,59 @@ export default function LawyerReviewPage() {
         </div>
       </div>
 
-      <AlertDialog open={showApprove} onOpenChange={setShowApprove}>
+      <AlertDialog
+        open={lockAction !== null}
+        onOpenChange={(open) => !open && setLockAction(null)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("adminLawyerReview.approveDialogTitle")}</AlertDialogTitle>
+            <AlertDialogTitle>
+              {lockAction === "lock"
+                ? t("adminUsers.lockDialogTitle")
+                : t("adminUsers.unlockDialogTitle")}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("adminLawyerReview.approveDialogDescription")}
+              {t("adminUsers.dialogAccountPrefix")} <strong>{lawyer.user.email}</strong>{" "}
+              {lockAction === "lock"
+                ? t("adminUsers.lockDialogDescSuffix")
+                : t("adminUsers.unlockDialogDescSuffix")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleToggleLock}
+              disabled={isTogglingLock}
+              className={
+                lockAction === "lock"
+                  ? "bg-destructive text-white hover:bg-destructive/90"
+                  : "bg-emerald-600 text-white hover:bg-emerald-700"
+              }
+            >
+              {isTogglingLock && <Loader2 className="mr-2 size-4 animate-spin" />}
+              {lockAction === "lock"
+                ? t("adminUsers.lockConfirm")
+                : t("adminUsers.unlockConfirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={approveTarget !== null}
+        onOpenChange={(open) => !open && setApproveTarget(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {approveTarget === "credentialUpdate"
+                ? t("adminLawyerReview.approveUpdateDialogTitle")
+                : t("adminLawyerReview.approveDialogTitle")}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {approveTarget === "credentialUpdate"
+                ? t("adminLawyerReview.approveUpdateDialogDescription")
+                : t("adminLawyerReview.approveDialogDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -407,18 +594,29 @@ export default function LawyerReviewPage() {
               className="bg-emerald-600 text-white hover:bg-emerald-700"
             >
               {isDeciding && <Loader2 className="mr-2 size-4 animate-spin" />}
-              {t("adminLawyerReview.approveButton")}
+              {approveTarget === "credentialUpdate"
+                ? t("adminLawyerReview.approveUpdateButton")
+                : t("adminLawyerReview.approveButton")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
-      <Dialog open={showReject} onOpenChange={setShowReject}>
+      <Dialog
+        open={rejectTarget !== null}
+        onOpenChange={(open) => !open && setRejectTarget(null)}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("adminLawyerReview.rejectDialogTitle")}</DialogTitle>
+            <DialogTitle>
+              {rejectTarget === "credentialUpdate"
+                ? t("adminLawyerReview.rejectUpdateDialogTitle")
+                : t("adminLawyerReview.rejectDialogTitle")}
+            </DialogTitle>
             <DialogDescription>
-              {t("adminLawyerReview.rejectDialogDescription")}
+              {rejectTarget === "credentialUpdate"
+                ? t("adminLawyerReview.rejectUpdateDialogDescription")
+                : t("adminLawyerReview.rejectDialogDescription")}
             </DialogDescription>
           </DialogHeader>
           <form id="reject-lawyer-form" onSubmit={handleReject} className="space-y-2" noValidate>
@@ -449,7 +647,7 @@ export default function LawyerReviewPage() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => setShowReject(false)}
+              onClick={() => setRejectTarget(null)}
               disabled={isDeciding}
             >
               {t("common.cancel")}

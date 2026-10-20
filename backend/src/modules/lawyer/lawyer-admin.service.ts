@@ -6,7 +6,7 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { PageMetaDto, paginate } from 'src/common/pagination';
 import { t } from 'src/i18n/messages';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { UserService } from '../user/user.service';
@@ -15,6 +15,7 @@ import { LawyerProfile } from './entities/lawyer-profile.entity';
 import { LawyerVerificationRequest } from './entities/lawyer-verification-request.entity';
 import {
   VerificationRequestStatus,
+  VerificationRequestType,
   VerificationStatus,
 } from './enums/lawyer.enums';
 import { toAdminDetail, toAdminListItem } from './lawyer.mapper';
@@ -33,6 +34,8 @@ export class LawyerAdminService {
   constructor(
     @InjectRepository(LawyerProfile)
     private readonly profileRepository: Repository<LawyerProfile>,
+    @InjectRepository(LawyerVerificationRequest)
+    private readonly requestRepository: Repository<LawyerVerificationRequest>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly userService: UserService,
@@ -52,6 +55,15 @@ export class LawyerAdminService {
         status: query.verificationStatus,
       });
     }
+    if (query.pendingCredentialUpdate) {
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM "LawyerVerificationRequests" r WHERE r."lawyerProfileId" = profile.id AND r.type = :updateType AND r.status = :pendingStatus)`,
+        {
+          updateType: VerificationRequestType.UPDATE,
+          pendingStatus: VerificationRequestStatus.PENDING,
+        },
+      );
+    }
     if (query.search?.trim()) {
       qb.andWhere(
         '(unaccent(LOWER(user.name)) LIKE unaccent(LOWER(:search)) OR LOWER(user.email) LIKE LOWER(:search) OR LOWER(profile.licenseNumber) LIKE LOWER(:search))',
@@ -68,19 +80,42 @@ export class LawyerAdminService {
     qb.addOrderBy('profile.id', 'DESC');
 
     const { items, meta } = await paginate(qb, query);
+    const pendingUpdates =
+      items.length === 0
+        ? []
+        : await this.requestRepository.find({
+            select: { lawyerProfileId: true },
+            where: {
+              lawyerProfileId: In(items.map((profile) => profile.id)),
+              type: VerificationRequestType.UPDATE,
+              status: VerificationRequestStatus.PENDING,
+            },
+          });
+    const withPendingUpdate = new Set(
+      pendingUpdates.map((request) => request.lawyerProfileId),
+    );
     return {
       items: items.map((profile) => {
         this.userService.withAvatarUrl(profile.user);
-        return toAdminListItem(profile);
+        return toAdminListItem(profile, withPendingUpdate.has(profile.id));
       }),
       meta,
     };
   }
 
-  countPending(): Promise<number> {
-    return this.profileRepository.countBy({
-      verificationStatus: VerificationStatus.PENDING,
-    });
+  // Everything waiting on an admin: first-time reviews and credential
+  // updates.
+  async countPending(): Promise<number> {
+    const [profiles, updates] = await Promise.all([
+      this.profileRepository.countBy({
+        verificationStatus: VerificationStatus.PENDING,
+      }),
+      this.requestRepository.countBy({
+        type: VerificationRequestType.UPDATE,
+        status: VerificationRequestStatus.PENDING,
+      }),
+    ]);
+    return profiles + updates;
   }
 
   async findOne(profileId: number): Promise<LawyerAdminDetail> {
@@ -91,7 +126,11 @@ export class LawyerAdminService {
         practiceAreas: true,
         experiences: true,
         documents: true,
-        verificationRequests: { reviewedBy: true },
+        verificationRequests: {
+          reviewedBy: true,
+          proposedDocuments: true,
+          supersededDocuments: true,
+        },
       },
       order: { practiceAreas: { sortOrder: 'ASC' }, documents: { id: 'ASC' } },
     });
@@ -154,6 +193,7 @@ export class LawyerAdminService {
       await manager.getRepository(LawyerVerificationRequest).update(
         {
           lawyerProfileId: profileId,
+          type: VerificationRequestType.INITIAL,
           status: VerificationRequestStatus.PENDING,
         },
         {

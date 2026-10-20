@@ -1,0 +1,206 @@
+"use client";
+
+import { Bell, CheckCheck, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useTranslation } from "@/hooks/use-translation";
+import { logStoreError } from "@/lib/api-error";
+import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
+import { formatDateTime } from "@/lib/lawyer";
+import { cn } from "@/lib/utils";
+import * as notificationService from "@/services/notification.service";
+import type { AppNotification, NotificationType } from "@/types/notification";
+
+// Polled until the realtime gateway exists (step 6).
+const UNREAD_POLL_INTERVAL_MS = 30_000;
+const LIST_LIMIT = 10;
+
+const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
+  lawyer_verification_submitted: "notification.lawyerVerificationSubmitted",
+  verification_approved: "notification.verificationApproved",
+  verification_rejected: "notification.verificationRejected",
+  lawyer_credential_update_submitted: "notification.lawyerCredentialUpdateSubmitted",
+  credential_update_approved: "notification.credentialUpdateApproved",
+  credential_update_rejected: "notification.credentialUpdateRejected",
+};
+
+function getNotificationLink(notification: AppNotification): string | null {
+  switch (notification.type) {
+    case "lawyer_verification_submitted":
+    case "lawyer_credential_update_submitted":
+      return `/admin/lawyers/${notification.data.lawyerProfileId}`;
+    case "verification_approved":
+    case "verification_rejected":
+    case "credential_update_approved":
+    case "credential_update_rejected":
+      return "/lawyer";
+    default:
+      return null;
+  }
+}
+
+export function NotificationBell() {
+  const router = useRouter();
+  const { t, locale } = useTranslation();
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [isLoadingList, setIsLoadingList] = useState(false);
+
+  const refreshUnreadCount = useCallback(async () => {
+    try {
+      setUnreadCount(await notificationService.getUnreadCount());
+    } catch (err) {
+      logStoreError("Failed to load unread notification count", err);
+    }
+  }, []);
+
+  useEffect(() => {
+    // queueMicrotask keeps the first setState out of the effect body (the
+    // project's set-state-in-effect lint rule, see usePaginatedQuery).
+    queueMicrotask(() => void refreshUnreadCount());
+    const timer = setInterval(
+      () => void refreshUnreadCount(),
+      UNREAD_POLL_INTERVAL_MS,
+    );
+    return () => clearInterval(timer);
+  }, [refreshUnreadCount]);
+
+  const loadNotifications = async () => {
+    setIsLoadingList(true);
+    try {
+      setNotifications(await notificationService.getNotifications(LIST_LIMIT));
+    } catch (err) {
+      logStoreError("Failed to load notifications", err);
+    } finally {
+      setIsLoadingList(false);
+    }
+  };
+
+  const handleOpenChange = (open: boolean) => {
+    if (open) void loadNotifications();
+  };
+
+  const handleSelect = async (notification: AppNotification) => {
+    if (!notification.readAt) {
+      setNotifications((current) =>
+        current.map((item) =>
+          item.id === notification.id
+            ? { ...item, readAt: new Date().toISOString() }
+            : item,
+        ),
+      );
+      setUnreadCount((count) => Math.max(0, count - 1));
+      notificationService
+        .markRead(notification.id)
+        .catch((err) => logStoreError("Failed to mark notification read", err));
+    }
+    const link = getNotificationLink(notification);
+    if (link) router.push(link);
+  };
+
+  const handleMarkAllRead = async () => {
+    try {
+      await notificationService.markAllRead();
+      const now = new Date().toISOString();
+      setNotifications((current) =>
+        current.map((item) => ({ ...item, readAt: item.readAt ?? now })),
+      );
+      setUnreadCount(0);
+    } catch (err) {
+      logStoreError("Failed to mark all notifications read", err);
+    }
+  };
+
+  return (
+    <DropdownMenu onOpenChange={handleOpenChange}>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon"
+            className="relative h-10 w-10 rounded-lg text-muted-foreground hover:bg-muted"
+            title={t("notification.title")}
+            aria-label={t("notification.title")}
+          />
+        }
+      >
+        <Bell className="h-5 w-5" />
+        {unreadCount > 0 && (
+          <span
+            data-testid="notification-unread-count"
+            className="absolute right-1 top-1 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-white"
+          >
+            {unreadCount > 9 ? "9+" : unreadCount}
+          </span>
+        )}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-80 p-0">
+        <div className="flex items-center justify-between border-b px-3 py-2">
+          <span className="text-sm font-semibold">{t("notification.title")}</span>
+          {unreadCount > 0 && (
+            <button
+              type="button"
+              onClick={handleMarkAllRead}
+              className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              <CheckCheck className="size-3.5" />
+              {t("notification.markAllRead")}
+            </button>
+          )}
+        </div>
+        <div className="max-h-96 overflow-y-auto p-1">
+          {isLoadingList && notifications.length === 0 ? (
+            <div className="flex justify-center py-6">
+              <Loader2 className="size-5 animate-spin text-primary" />
+            </div>
+          ) : notifications.length === 0 ? (
+            <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+              {t("notification.empty")}
+            </p>
+          ) : (
+            notifications.map((notification) => (
+              <DropdownMenuItem
+                key={notification.id}
+                onClick={() => handleSelect(notification)}
+                className="flex items-start gap-2 px-3 py-2.5"
+              >
+                <span
+                  className={cn(
+                    "mt-1.5 size-2 shrink-0 rounded-full",
+                    notification.readAt ? "bg-transparent" : "bg-primary",
+                  )}
+                />
+                <span className="min-w-0 flex-1">
+                  <span
+                    className={cn(
+                      "block whitespace-normal text-sm",
+                      !notification.readAt && "font-medium",
+                    )}
+                  >
+                    {interpolate(
+                      // A type added on the backend before this list knows it
+                      // falls back to a generic line instead of crashing.
+                      t(NOTIFICATION_TEXT[notification.type] ?? "notification.generic"),
+                      notification.data,
+                    )}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-muted-foreground">
+                    {formatDateTime(notification.createdAt, locale)}
+                  </span>
+                </span>
+              </DropdownMenuItem>
+            ))
+          )}
+        </div>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

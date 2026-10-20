@@ -91,6 +91,8 @@ erDiagram
     string province
     enum verificationStatus "draft / pending / approved / rejected"
     text rejectionReason
+    timestamptz submittedAt
+    timestamptz approvedAt
     enum availabilityStatus "offline / online / available_now / busy"
     timestamptz lastSeenAt
     bool isAcceptingRequests
@@ -130,9 +132,11 @@ erDiagram
   }
   PracticeAreas {
     int id PK
-    string name
+    string name UK
+    string nameEn
     string slug UK
     text description
+    int sortOrder
     bool isActive
   }
   LawyerPracticeAreas {
@@ -163,18 +167,22 @@ erDiagram
     int id PK
     int userId FK
     string type
-    string title
-    text body
     jsonb data
     timestamptz readAt
   }
 ```
 
-- `LawyerVerificationRequests`: mỗi lần gửi duyệt là một dòng, admin xem được
-  lịch sử. Khi luật sư đã được duyệt sửa thông tin nhạy cảm (số chứng chỉ, đoàn
-  luật sư, giấy tờ), một yêu cầu mới được tạo; hồ sơ đã duyệt vẫn hiển thị công
-  khai trong lúc chờ.
+- `LawyerVerificationRequests`: mỗi lần gửi duyệt là một dòng, lưu `snapshot`
+  hồ sơ lúc gửi; admin xem được lịch sử. Mỗi hồ sơ có tối đa một yêu cầu
+  `pending` (unique index một phần).
+- Thông tin hành nghề (`licenseNumber`, `barAssociation`, giấy tờ) bị khoá sau
+  khi được duyệt: bản đầu chặn sửa và yêu cầu liên hệ admin. Luồng "gửi duyệt
+  lại thông tin hành nghề trong khi hồ sơ cũ vẫn hiển thị" để giai đoạn sau.
+- `licenseNumber` unique trên các giá trị khác null (unique index một phần).
 - `LawyerDocuments`: chỉ admin và chính luật sư đó xem được file.
+- `Notifications` chỉ lưu `type` + `data` (tham số như lý do từ chối), không lưu
+  sẵn tiêu đề/nội dung: lúc hệ thống tạo thông báo chưa biết người nhận dùng
+  ngôn ngữ nào, nên frontend tự dựng câu chữ theo `type` từ bản dịch của nó.
 - `availabilityStatus`: luật sư tự bật/tắt `available_now`. Hệ thống tự chuyển
   `busy` khi có phiên đang diễn ra, và `offline` khi mất kết nối socket quá 2
   phút (`lastSeenAt`).
@@ -385,6 +393,7 @@ erDiagram
     int earningHoldHours
     bigint minWithdrawalAmount
     bigint dailyWithdrawalLimit
+    int updatedById FK
   }
 ```
 
@@ -483,11 +492,23 @@ stateDiagram-v2
   pending --> approved : admin duyệt
   pending --> rejected : admin từ chối kèm lý do
   rejected --> pending : sửa và gửi lại
-  approved --> approved : sửa thông tin nhạy cảm tạo yêu cầu duyệt mới
 ```
 
+| Trạng thái | Sửa thông tin chung, lĩnh vực, học vấn/công tác | Sửa số chứng chỉ, đoàn luật sư | Thêm/xoá giấy tờ | Gửi duyệt |
+|---|---|---|---|---|
+| `draft` | ✓ | ✓ | ✓ | ✓ |
+| `pending` | ✗ | ✗ | ✗ | ✗ |
+| `approved` | ✓ | ✗ | ✗ | ✗ |
+| `rejected` | ✓ | ✓ | ✓ | ✓ |
+
+Điều kiện gửi duyệt: có giới thiệu, số năm kinh nghiệm, số chứng chỉ hành
+nghề, đoàn luật sư, ít nhất 1 lĩnh vực, và đủ 2 giấy tờ bắt buộc là **chứng chỉ
+hành nghề** (`license`) và **thẻ luật sư** (`bar_card`). CCCD và giấy tờ khác
+là tuỳ chọn. Thiếu mục nào thì API trả về danh sách `missingRequirements`.
+
 Chỉ luật sư `approved` và `Users.isActive = true` mới hiện trong tìm kiếm và
-nhận được yêu cầu. Kết quả duyệt gửi qua `Notifications`.
+nhận được yêu cầu. Gửi duyệt thì mọi admin nhận thông báo; kết quả duyệt gửi
+cho luật sư qua `Notifications`.
 
 ## 6. Dòng tiền
 
@@ -567,7 +588,7 @@ không gây hại.
 Tư vấn ngay có dữ liệu từ bước 3–4, nhưng chỉ chạy trọn vẹn sau bước 6 (cần
 socket để đổ chuông và theo dõi `lastSeenAt`).
 
-**Thông báo** (`Notifications.type`): `verification_approved`,
+**Thông báo** (`Notifications.type`): `lawyer_verification_submitted` (gửi admin), `verification_approved`,
 `verification_rejected`, `consultation_requested`, `instant_request_incoming`,
 `consultation_confirmed`, `consultation_rejected`, `consultation_expired`,
 `consultation_cancelled`, `consultation_reminder`, `consultation_started`,

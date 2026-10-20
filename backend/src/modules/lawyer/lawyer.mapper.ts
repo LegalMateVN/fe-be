@@ -1,0 +1,326 @@
+import { QueryFailedError } from 'typeorm';
+import { PracticeArea } from '../practice-area/entities/practice-area.entity';
+import { User } from '../user/entities/user.entity';
+import { LawyerDocument } from './entities/lawyer-document.entity';
+import { LawyerExperience } from './entities/lawyer-experience.entity';
+import { LawyerProfile } from './entities/lawyer-profile.entity';
+import { LawyerVerificationRequest } from './entities/lawyer-verification-request.entity';
+import {
+  LawyerDocumentStatus,
+  VerificationRequestStatus,
+  VerificationRequestType,
+} from './enums/lawyer.enums';
+import {
+  canEditProfile,
+  canEditSensitiveFields,
+  canManageDocuments,
+  canRequestCredentialUpdate,
+  canSubmitForReview,
+  checkCredentialUpdate,
+  findMissingRequirements,
+} from './lawyer-verification.rules';
+
+// Response shapes are built explicitly (there's no global
+// ClassSerializerInterceptor), mainly so a document's objectKey never
+// reaches the client — files are only reachable through signed view URLs.
+
+export function toDocumentResponse(document: LawyerDocument) {
+  return {
+    id: document.id,
+    type: document.type,
+    fileName: document.fileName,
+    mimeType: document.mimeType,
+    size: document.size,
+    createdAt: document.createdAt,
+  };
+}
+
+export function toPracticeAreaResponse(area: PracticeArea) {
+  return { id: area.id, name: area.name, nameEn: area.nameEn, slug: area.slug };
+}
+
+// Expects user.avatarUrl to be filled already (UserService.withAvatarUrl).
+function toUserSummary(user: User) {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    phone: user.phone,
+    avatarUrl: user.avatarUrl ?? null,
+    isActive: user.isActive,
+  };
+}
+
+// Newest first; entries without a start date go last.
+export function sortExperiences(
+  experiences: LawyerExperience[],
+): LawyerExperience[] {
+  return [...experiences].sort((a, b) => {
+    if (a.fromDate === b.fromDate) return b.id - a.id;
+    if (a.fromDate === null) return 1;
+    if (b.fromDate === null) return -1;
+    return b.fromDate.localeCompare(a.fromDate);
+  });
+}
+
+export function activeDocuments(profile: LawyerProfile): LawyerDocument[] {
+  return profile.documents.filter(
+    (doc) => doc.status === LawyerDocumentStatus.ACTIVE,
+  );
+}
+
+// Replaced by approved credential updates, newest replacement first.
+function supersededDocuments(profile: LawyerProfile): LawyerDocument[] {
+  return profile.documents
+    .filter((doc) => doc.status === LawyerDocumentStatus.SUPERSEDED)
+    .sort(
+      (a, b) =>
+        (b.supersededAt?.getTime() ?? 0) - (a.supersededAt?.getTime() ?? 0),
+    );
+}
+
+function toSupersededDocumentResponse(document: LawyerDocument) {
+  return {
+    ...toDocumentResponse(document),
+    supersededAt: document.supersededAt,
+  };
+}
+
+const OPEN_REQUEST_STATUSES = [
+  VerificationRequestStatus.DRAFT,
+  VerificationRequestStatus.PENDING,
+];
+
+export function isOpenRequest(request: LawyerVerificationRequest): boolean {
+  return OPEN_REQUEST_STATUSES.includes(request.status);
+}
+
+// The credential update request the lawyer's page shows: the open one, or
+// else the latest decided one (so its outcome — the rejection reason, or
+// what changed — stays visible until the lawyer starts a new request).
+// Cancelled requests are left out. Expects profile.verificationRequests
+// loaded with proposedDocuments and supersededDocuments.
+export function findLatestCredentialUpdate(
+  profile: LawyerProfile,
+): LawyerVerificationRequest | null {
+  return (
+    profile.verificationRequests
+      .filter(
+        (request) =>
+          request.type === VerificationRequestType.UPDATE &&
+          request.status !== VerificationRequestStatus.CANCELLED,
+      )
+      .sort((a, b) => b.id - a.id)[0] ?? null
+  );
+}
+
+// Old → new for one credential update request. "Previous" values are the
+// live ones while the request is open, and the ones recorded in its
+// snapshot once decided (the profile has moved on by then).
+export function toCredentialUpdateResponse(
+  request: LawyerVerificationRequest,
+  profile: LawyerProfile,
+) {
+  const proposed = request.proposedChanges ?? {
+    licenseNumber: profile.licenseNumber,
+    barAssociation: profile.barAssociation,
+    supersedeDocumentIds: [],
+  };
+  const isOpen = isOpenRequest(request);
+  const active = activeDocuments(profile);
+  const supersedeIds = new Set(proposed.supersedeDocumentIds);
+  const replaced = isOpen
+    ? active.filter((doc) => supersedeIds.has(doc.id))
+    : (request.supersededDocuments ?? []);
+  const added = request.proposedDocuments ?? [];
+  const check = isOpen
+    ? checkCredentialUpdate({
+        current: {
+          licenseNumber: profile.licenseNumber,
+          barAssociation: profile.barAssociation,
+        },
+        proposed,
+        activeDocuments: active,
+        supersedeDocumentIds: proposed.supersedeDocumentIds,
+        newDocumentTypes: added.map((doc) => doc.type),
+      })
+    : null;
+  return {
+    id: request.id,
+    status: request.status,
+    previous: isOpen
+      ? {
+          licenseNumber: profile.licenseNumber,
+          barAssociation: profile.barAssociation,
+        }
+      : {
+          licenseNumber: request.snapshot.licenseNumber,
+          barAssociation: request.snapshot.barAssociation,
+        },
+    proposed: {
+      licenseNumber: proposed.licenseNumber,
+      barAssociation: proposed.barAssociation,
+    },
+    supersededDocuments: replaced.map(toDocumentResponse),
+    newDocuments: added.map(toDocumentResponse),
+    reason: request.reason,
+    submittedAt: request.submittedAt,
+    reviewedAt: request.reviewedAt,
+    // Only meaningful while the request is open (what "Gửi duyệt" needs).
+    hasChanges: check?.hasChanges ?? true,
+    missingRequirements: check?.missingRequirements ?? [],
+  };
+}
+
+function toExperienceResponse(experience: LawyerExperience) {
+  return {
+    id: experience.id,
+    type: experience.type,
+    title: experience.title,
+    organization: experience.organization,
+    fromDate: experience.fromDate,
+    toDate: experience.toDate,
+  };
+}
+
+// Profile + everything the lawyer's own page needs: what's still missing
+// before "Gửi duyệt", which actions the current status allows (so the FE
+// doesn't re-implement the rules), and the credential update request.
+// Expects documents and verificationRequests (with proposedDocuments) loaded.
+export function toMyProfileResponse(profile: LawyerProfile) {
+  const status = profile.verificationStatus;
+  const documents = activeDocuments(profile);
+  const credentialUpdate = findLatestCredentialUpdate(profile);
+  const hasOpenUpdate =
+    credentialUpdate !== null && isOpenRequest(credentialUpdate);
+  return {
+    id: profile.id,
+    slug: profile.slug,
+    verificationStatus: status,
+    rejectionReason: profile.rejectionReason,
+    submittedAt: profile.submittedAt,
+    approvedAt: profile.approvedAt,
+    bio: profile.bio,
+    yearsOfExperience: profile.yearsOfExperience,
+    licenseNumber: profile.licenseNumber,
+    barAssociation: profile.barAssociation,
+    lawFirm: profile.lawFirm,
+    province: profile.province,
+    user: toUserSummary(profile.user),
+    practiceAreas: profile.practiceAreas.map(toPracticeAreaResponse),
+    experiences: sortExperiences(profile.experiences).map(toExperienceResponse),
+    documents: documents.map(toDocumentResponse),
+    previousDocuments: supersededDocuments(profile).map(
+      toSupersededDocumentResponse,
+    ),
+    missingRequirements: findMissingRequirements({
+      bio: profile.bio,
+      yearsOfExperience: profile.yearsOfExperience,
+      licenseNumber: profile.licenseNumber,
+      barAssociation: profile.barAssociation,
+      practiceAreaCount: profile.practiceAreas.length,
+      documentTypes: documents.map((document) => document.type),
+    }),
+    credentialUpdate: credentialUpdate
+      ? toCredentialUpdateResponse(credentialUpdate, profile)
+      : null,
+    permissions: {
+      canEditProfile: canEditProfile(status),
+      canEditSensitiveFields: canEditSensitiveFields(status),
+      canManageDocuments: canManageDocuments(status),
+      canSubmitForReview: canSubmitForReview(status),
+      canRequestCredentialUpdate:
+        canRequestCredentialUpdate(status) && !hasOpenUpdate,
+    },
+  };
+}
+
+export function toAdminListItem(
+  profile: LawyerProfile,
+  hasPendingCredentialUpdate: boolean,
+) {
+  return {
+    id: profile.id,
+    slug: profile.slug,
+    verificationStatus: profile.verificationStatus,
+    licenseNumber: profile.licenseNumber,
+    barAssociation: profile.barAssociation,
+    province: profile.province,
+    submittedAt: profile.submittedAt,
+    approvedAt: profile.approvedAt,
+    createdAt: profile.createdAt,
+    user: toUserSummary(profile.user),
+    practiceAreas: profile.practiceAreas.map(toPracticeAreaResponse),
+    hasPendingCredentialUpdate,
+  };
+}
+
+function toVerificationRequestResponse(request: LawyerVerificationRequest) {
+  return {
+    id: request.id,
+    type: request.type,
+    status: request.status,
+    reason: request.reason,
+    submittedAt: request.submittedAt,
+    reviewedAt: request.reviewedAt,
+    reviewedBy: request.reviewedBy
+      ? { id: request.reviewedBy.id, name: request.reviewedBy.name }
+      : null,
+    snapshot: request.snapshot,
+    proposedChanges: request.proposedChanges,
+  };
+}
+
+// Drafts and cancelled requests are the lawyer's business, so the admin's
+// history only lists submitted ones.
+const HIDDEN_FROM_ADMIN = [
+  VerificationRequestStatus.DRAFT,
+  VerificationRequestStatus.CANCELLED,
+];
+
+// Expects documents and verificationRequests (with reviewedBy,
+// proposedDocuments and supersededDocuments) loaded.
+export function toAdminDetail(profile: LawyerProfile) {
+  const pendingUpdate = profile.verificationRequests.find(
+    (request) =>
+      request.type === VerificationRequestType.UPDATE &&
+      request.status === VerificationRequestStatus.PENDING,
+  );
+  return {
+    ...toAdminListItem(profile, pendingUpdate !== undefined),
+    rejectionReason: profile.rejectionReason,
+    bio: profile.bio,
+    yearsOfExperience: profile.yearsOfExperience,
+    lawFirm: profile.lawFirm,
+    experiences: sortExperiences(profile.experiences).map(toExperienceResponse),
+    documents: activeDocuments(profile).map(toDocumentResponse),
+    previousDocuments: supersededDocuments(profile).map(
+      toSupersededDocumentResponse,
+    ),
+    credentialUpdate: pendingUpdate
+      ? toCredentialUpdateResponse(pendingUpdate, profile)
+      : null,
+    verificationRequests: profile.verificationRequests
+      .filter((request) => !HIDDEN_FROM_ADMIN.includes(request.status))
+      .sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime())
+      .map(toVerificationRequestResponse),
+    stats: {
+      avgRating: profile.avgRating,
+      reviewCount: profile.reviewCount,
+      completedCount: profile.completedCount,
+      cancelCount: profile.cancelCount,
+      noShowCount: profile.noShowCount,
+    },
+  };
+}
+
+// True when `error` is Postgres' unique_violation on the given constraint
+// or unique index — used to turn a DB-level guard into a clear 409.
+export function isUniqueViolation(error: unknown, constraint: string): boolean {
+  if (!(error instanceof QueryFailedError)) return false;
+  const driverError = error.driverError as {
+    code?: string;
+    constraint?: string;
+  };
+  return driverError.code === '23505' && driverError.constraint === constraint;
+}

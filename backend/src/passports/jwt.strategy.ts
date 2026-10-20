@@ -2,8 +2,16 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Role } from '../global/globalEnum';
 import { t } from '../i18n/messages';
 import { UserService } from '../modules/user/user.service';
+
+// What AuthService.login signs.
+interface JwtPayload {
+  sub: number;
+  email: string;
+  role: Role;
+}
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -26,10 +34,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   // tested in practice: the old token kept working for every endpoint,
   // including creating new chat sessions, right after being locked. Only
   // a FRESH login was rejected. This adds one query per authenticated
-  // request to catch that immediately instead.
-  async validate(payload: any) {
-    const user = await this.userService.findOne(payload.sub);
-    if (!user || !user.isActive) {
+  // request to catch that immediately instead. A deleted account (see
+  // UserService.softDelete) is cut off the same way, with its own message.
+  async validate(payload: JwtPayload) {
+    const user = await this.userService.findOneIncludingDeleted(payload.sub);
+    if (!user || user.deletedAt) {
+      throw new UnauthorizedException(t('auth.accountDeleted'));
+    }
+    if (!user.isActive) {
       throw new UnauthorizedException(t('auth.accountLocked'));
     }
 

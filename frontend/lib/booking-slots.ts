@@ -78,3 +78,9 @@ export function formatTime(date: Date, locale: "vi" | "en"): string {
     hour12: false,
   }).format(date);
 }
+
+// "T3, 21/10" / "Tue, 10/21" -> ["T3", "21/10"], for two-line day buttons.
+export function splitDayLabel(label: string): [string, string] {
+  const [weekday, ...rest] = label.split(/,\s*/);
+  return [weekday, rest.join(" ")];
+}

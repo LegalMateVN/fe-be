@@ -39,10 +39,9 @@ test.describe.serial("lawyer verification", () => {
     await adminPage.context().close();
   });
 
-  test("registers as a lawyer and lands on /lawyer after login", async () => {
+  test("registers and signs in on the lawyer pages", async () => {
     const page = lawyerPage;
-    await page.goto("/register");
-    await page.getByRole("radio", { name: "Luật sư" }).click();
+    await page.goto("/lawyer/register");
     await page.locator('input[type="text"]').fill("Luật sư Kiểm Thử");
     await page.locator('input[type="email"]').fill(lawyerEmail);
     await page.locator('input[type="tel"]').fill("0912345678");
@@ -52,12 +51,15 @@ test.describe.serial("lawyer verification", () => {
     await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
 
     await expect(page.getByText("Hãy đăng nhập để hoàn thiện hồ sơ luật sư")).toBeVisible();
-    await page.waitForURL("**/login");
+    await page.waitForURL("**/lawyer/login");
 
     await page.locator('input[type="email"]').fill(lawyerEmail);
     await page.locator('input[type="password"]').fill(STRONG_PASSWORD);
     await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-    await page.waitForURL("**/lawyer");
+    await page.waitForURL("**/lawyer/profile");
+    // The portal's own sidebar, not the public site's header.
+    await expect(page.getByRole("link", { name: "Lịch rảnh" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Trợ lý AI" })).toHaveCount(0);
 
     const banner = page.getByTestId("lawyer-status-banner");
     await expect(banner).toContainText("Nháp");
@@ -251,10 +253,10 @@ test.describe.serial("lawyer verification", () => {
     await expect(adminPage.getByText("Đã khóa")).toBeVisible();
 
     // The next API call is refused (JwtStrategy checks isActive) and the
-    // app sends the lawyer back to the login page. toHaveURL rather than
-    // waitForURL: that redirect can abort the reload's own navigation.
+    // app sends the lawyer back to the lawyer sign-in page. toHaveURL rather
+    // than waitForURL: that redirect can abort the reload's own navigation.
     await lawyerPage.reload();
-    await expect(lawyerPage).toHaveURL(/\/login$/);
+    await expect(lawyerPage).toHaveURL(/\/lawyer\/login$/);
 
     await adminPage.getByRole("button", { name: "Mở khóa tài khoản" }).click();
     await adminPage
@@ -265,9 +267,24 @@ test.describe.serial("lawyer verification", () => {
   });
 });
 
-test("regular users are kept out of the lawyer area", async ({ page }) => {
-  await useSession(page, userSession());
-  await page.goto("/lawyer");
+// The shared user from global-setup.ts: the lawyer sign-in page refuses
+// it (no token, so the session below stays valid) and links to the client
+// one, and its session can't open the lawyer area.
+test("users sign in on their own page and are kept out of the lawyer area", async ({
+  page,
+}) => {
+  const user = userSession();
+  await page.goto("/lawyer/login");
+  await page.locator('input[type="email"]').fill(user.user.email);
+  await page.locator('input[type="password"]').fill(STRONG_PASSWORD);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "tài khoản khách hàng" });
+  await expect(alert).toBeVisible();
+  await alert.getByRole("link", { name: "Đi tới trang đăng nhập khách hàng" }).click();
+  await page.waitForURL((url) => url.pathname === "/login");
+
+  await useSession(page, user);
+  await page.goto("/lawyer/services");
   await page.waitForURL((url) => url.pathname === "/");
 });
 

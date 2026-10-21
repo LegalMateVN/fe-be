@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
-import { buildBookingDays, formatTime, formatVnd } from "@/lib/booking-slots";
+import { buildBookingDays, formatTime, formatVnd, splitDayLabel } from "@/lib/booking-slots";
 import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import { getLawyerAvailability } from "@/services/lawyer-directory.service";
@@ -48,19 +48,24 @@ export function servicesForMode(
 // (services, open windows minus booked time, the platform's rules); only
 // the final submit is a "coming soon" notice until the booking step wires
 // it to POST /consultations. Mode and service are owned by the page, so
-// "Chọn" in the services list can preselect them.
+// "Chọn" in the services list can preselect them. In the lawyer's own
+// preview everything but the submit works, on the preview's availability.
 export function LawyerBookingPanel({
   lawyer,
   mode,
   serviceId,
   onModeChange,
   onServiceChange,
+  preview = false,
+  loadAvailability = getLawyerAvailability,
 }: {
   lawyer: LawyerPublicProfile;
   mode: BookingMode;
   serviceId: number | null;
   onModeChange: (mode: BookingMode) => void;
   onServiceChange: (serviceId: number) => void;
+  preview?: boolean;
+  loadAvailability?: (slug: string) => Promise<LawyerAvailability>;
 }) {
   const { t, locale } = useTranslation();
   const user = useAuthStore((state) => state.user);
@@ -74,7 +79,7 @@ export function LawyerBookingPanel({
 
   useEffect(() => {
     let cancelled = false;
-    getLawyerAvailability(lawyer.slug)
+    loadAvailability(lawyer.slug)
       .then((data) => {
         if (!cancelled) setResult({ key: requestKey, state: { status: "ready", data } });
       })
@@ -113,9 +118,11 @@ export function LawyerBookingPanel({
   const rules = availability.status === "ready" ? availability.data.rules : null;
   const instantMinutes = rules ? Math.ceil(rules.instantResponseSeconds / 60) : null;
   const isInstantReady = lawyer.availabilityStatus === "available_now";
-  const isWrongRole = user !== null && user.role !== "user";
+  // Only clients book: a lawyer can't book themselves or a colleague.
+  const isWrongRole = !preview && user !== null && user.role !== "user";
 
   const canSubmit =
+    !preview &&
     lawyer.isAcceptingRequests &&
     !isWrongRole &&
     service !== null &&
@@ -369,6 +376,7 @@ export function LawyerBookingPanel({
         )}
 
         {isWrongRole && <Notice tone="muted">{t("lawyerPage.onlyUsers")}</Notice>}
+        {preview && <Notice tone="muted">{t("lawyerPreview.bookingNotice")}</Notice>}
 
         <Button
           size="lg"
@@ -402,12 +410,6 @@ export function LawyerBookingPanel({
       )}
     </div>
   );
-}
-
-// "T3, 21/10" / "Tue, 10/21" -> ["T3", "21/10"].
-function splitDayLabel(label: string): [string, string] {
-  const [weekday, ...rest] = label.split(/,\s*/);
-  return [weekday, rest.join(" ")];
 }
 
 function Step({

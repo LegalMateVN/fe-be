@@ -91,9 +91,16 @@ export class AuthController {
     status: HttpStatus.UNAUTHORIZED,
     description: 'Invalid email or password.',
   })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description: 'The account belongs on another sign-in page (see portal).',
+  })
   @UseGuards(LocalAuthGuard)
-  async login(@Request() req): Promise<ResponseData<any>> {
-    const tokenData = await this.authService.login(req.user);
+  async login(
+    @Request() req,
+    @Body() dto: LoginRequestDto,
+  ): Promise<ResponseData<any>> {
+    const tokenData = await this.authService.login(req.user, dto.portal);
 
     return new ResponseData<any>(tokenData, HttpStatus.OK, HttpMessage.OK);
   }

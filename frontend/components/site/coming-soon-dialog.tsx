@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { lawyersHref } from "@/components/site/site-header";
 import { useTranslation } from "@/hooks/use-translation";
 import { useAuthStore } from "@/store/auth-store";
 import { useComingSoonStore } from "@/store/coming-soon-store";
@@ -48,7 +49,7 @@ export function ComingSoonDialog() {
             variant="outline"
             onClick={() => {
               hide();
-              router.push("/#lawyers");
+              router.push(lawyersHref());
             }}
           >
             <UserRoundSearch />

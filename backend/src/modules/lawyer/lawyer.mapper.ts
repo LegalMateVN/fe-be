@@ -258,7 +258,11 @@ export function toAdminListItem(
 }
 
 // Public profile card: no email, phone, license number or review state.
-export function toDirectoryItem(profile: LawyerProfile) {
+// priceFrom is the cheapest active service (null when there is none).
+export function toDirectoryItem(
+  profile: LawyerProfile,
+  priceFrom: number | null,
+) {
   return {
     slug: profile.slug,
     name: profile.user.name,
@@ -274,6 +278,7 @@ export function toDirectoryItem(profile: LawyerProfile) {
     reviewCount: profile.reviewCount,
     completedCount: profile.completedCount,
     availabilityStatus: profile.availabilityStatus,
+    priceFrom,
   };
 }
 
@@ -292,6 +297,16 @@ export function toPublicService(service: LawyerService) {
   };
 }
 
+// The lawyer's own list also shows switched-off services. Expects
+// practiceArea loaded.
+export function toMyService(service: LawyerService) {
+  return {
+    ...toPublicService(service),
+    isActive: service.isActive,
+    createdAt: service.createdAt,
+  };
+}
+
 // The public profile page: the card plus what helps choose a lawyer and a
 // service. Still no email, phone or license number. Expects experiences
 // and services (active only, with practiceArea) loaded.
@@ -299,8 +314,9 @@ export function toPublicProfile(
   profile: LawyerProfile,
   ratingBreakdown: RatingBreakdown,
 ) {
+  const prices = profile.services.map((service) => service.price);
   return {
-    ...toDirectoryItem(profile),
+    ...toDirectoryItem(profile, prices.length ? Math.min(...prices) : null),
     barAssociation: profile.barAssociation,
     isAcceptingRequests: profile.isAcceptingRequests,
     memberSince: profile.approvedAt,
@@ -376,10 +392,36 @@ export function toAdminDetail(profile: LawyerProfile) {
 // True when `error` is Postgres' unique_violation on the given constraint
 // or unique index — used to turn a DB-level guard into a clear 409.
 export function isUniqueViolation(error: unknown, constraint: string): boolean {
+  return hasDriverError(error, '23505', constraint);
+}
+
+// Postgres' exclusion_violation (an EXCLUDE constraint, e.g. overlapping
+// time ranges) on the given constraint.
+export function isExclusionViolation(
+  error: unknown,
+  constraint: string,
+): boolean {
+  return hasDriverError(error, '23P01', constraint);
+}
+
+// Postgres' foreign_key_violation: the row is still referenced (ON DELETE
+// RESTRICT), e.g. a service some consultation was booked on.
+export function isForeignKeyViolation(error: unknown): boolean {
+  return hasDriverError(error, '23503');
+}
+
+function hasDriverError(
+  error: unknown,
+  code: string,
+  constraint?: string,
+): boolean {
   if (!(error instanceof QueryFailedError)) return false;
   const driverError = error.driverError as {
     code?: string;
     constraint?: string;
   };
-  return driverError.code === '23505' && driverError.constraint === constraint;
+  return (
+    driverError.code === code &&
+    (constraint === undefined || driverError.constraint === constraint)
+  );
 }

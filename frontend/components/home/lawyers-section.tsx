@@ -1,37 +1,57 @@
 "use client";
 
 import {
+  ArrowRight,
   BadgeCheck,
+  Banknote,
   BriefcaseBusiness,
   CalendarCheck,
+  ChevronLeft,
+  ChevronRight,
   MapPin,
   Star,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import {
   SectionHeading,
   nameInitials,
   practiceAreaName,
 } from "@/components/home/home-shared";
+import { lawyersHref } from "@/components/site/site-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/use-translation";
+import { formatVnd } from "@/lib/booking-slots";
+import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import { getLawyerDirectory } from "@/services/lawyer-directory.service";
 import type { LawyerDirectoryItem } from "@/types/lawyer";
 import type { PracticeArea } from "@/types/practice-area";
 
+// One "page" of the carousel: two rows of four on desktop.
 const PAGE_SIZE = 8;
+// Past this many pages the dots become "2 / 15".
+const MAX_DOTS = 8;
+const SWIPE_MIN_PX = 50;
 
-// Tagged with the request it answers, so a filter change shows the
-// skeleton until its own response arrives (no setState inside the effect).
-type LoadResult =
-  | { key: string; status: "error" }
-  | { key: string; status: "ready"; items: LawyerDirectoryItem[] };
+// The pages of one filter, fetched as the visitor slides to them.
+interface PageCache {
+  area: string;
+  totalPages: number | null;
+  pages: Record<number, LawyerDirectoryItem[]>;
+  failed: number[];
+}
+
+const emptyCache = (area: string): PageCache => ({
+  area,
+  totalPages: null,
+  pages: {},
+  failed: [],
+});
 
 export function LawyersSection({
   areas,
@@ -43,37 +63,93 @@ export function LawyersSection({
   onSelectArea: (slug: string | null) => void;
 }) {
   const { t, locale } = useTranslation();
-  const [reloadKey, setReloadKey] = useState(0);
-  const requestKey = `${selectedArea ?? ""}#${reloadKey}`;
-  const [result, setResult] = useState<LoadResult | null>(null);
-  const state =
-    result && result.key === requestKey ? result : { status: "loading" as const };
+  const area = selectedArea ?? "";
 
+  // Both are tagged with the filter they belong to, so picking another
+  // area starts again from page 1 without a setState inside an effect.
+  const [cache, setCache] = useState<PageCache>(() => emptyCache(area));
+  const [view, setView] = useState({ area, page: 1, direction: 1 });
+  const current = cache.area === area ? cache : emptyCache(area);
+  const page = view.area === area ? view.page : 1;
+  const direction = view.area === area ? view.direction : 1;
+
+  // Responses for a filter the visitor already left are dropped.
+  const latestArea = useRef(area);
+  const inFlight = useRef(new Set<string>());
   useEffect(() => {
-    let cancelled = false;
-    getLawyerDirectory({
-      page: 1,
-      limit: PAGE_SIZE,
-      practiceArea: selectedArea ?? undefined,
-    })
-      .then(({ items }) => {
-        if (!cancelled) setResult({ key: requestKey, status: "ready", items });
-      })
-      .catch(() => {
-        if (!cancelled) setResult({ key: requestKey, status: "error" });
-      });
-    return () => {
-      cancelled = true;
-    };
-    // requestKey already covers selectedArea and reloadKey.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [requestKey]);
+    latestArea.current = area;
+  }, [area]);
+
+  // The page on screen, plus the next one ahead of time so sliding to it
+  // is instant.
+  useEffect(() => {
+    const known = cache.area === area ? cache : emptyCache(area);
+    const wanted = [page];
+    if (known.totalPages !== null && page < known.totalPages) wanted.push(page + 1);
+    for (const target of wanted) {
+      const id = `${area}#${target}`;
+      if (known.pages[target] || known.failed.includes(target) || inFlight.current.has(id)) {
+        continue;
+      }
+      inFlight.current.add(id);
+      getLawyerDirectory({ page: target, limit: PAGE_SIZE, practiceArea: area || undefined })
+        .then(({ items, meta }) => {
+          if (latestArea.current !== area) return;
+          setCache((prev) => {
+            const base = prev.area === area ? prev : emptyCache(area);
+            return {
+              ...base,
+              totalPages: meta.totalPages,
+              pages: { ...base.pages, [target]: items },
+            };
+          });
+        })
+        .catch(() => {
+          if (latestArea.current !== area) return;
+          setCache((prev) => {
+            const base = prev.area === area ? prev : emptyCache(area);
+            return { ...base, failed: [...base.failed, target] };
+          });
+        })
+        .finally(() => inFlight.current.delete(id));
+    }
+  }, [area, page, cache]);
+
+  const totalPages = current.totalPages ?? 1;
+  const items = current.pages[page];
+  const failed = current.failed.includes(page);
+  const hasPages = items !== undefined && totalPages > 1;
+
+  const goTo = (target: number) => {
+    if (target < 1 || target > totalPages || target === page) return;
+    setView({ area, page: target, direction: target > page ? 1 : -1 });
+  };
+
+  const retry = () =>
+    setCache((prev) =>
+      prev.area === area ? { ...prev, failed: prev.failed.filter((item) => item !== page) } : prev,
+    );
+
+  // The grid keeps the height of the tallest page seen, so a short last
+  // page doesn't pull the section (and the arrows) up.
+  const gridRef = useRef<HTMLDivElement>(null);
+  const tallest = useRef({ area, height: 0 });
+  useLayoutEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    if (tallest.current.area !== area) tallest.current = { area, height: 0 };
+    grid.style.minHeight = "";
+    tallest.current.height = Math.max(tallest.current.height, grid.offsetHeight);
+    grid.style.minHeight = `${tallest.current.height}px`;
+  }, [area, items]);
+
+  const touchStartX = useRef<number | null>(null);
 
   const chips: { slug: string | null; label: string }[] = [
     { slug: null, label: t("common.all") },
-    ...(areas ?? []).map((area) => ({
-      slug: area.slug,
-      label: practiceAreaName(area, locale),
+    ...(areas ?? []).map((item) => ({
+      slug: item.slug,
+      label: practiceAreaName(item, locale),
     })),
   ];
 
@@ -110,46 +186,181 @@ export function LawyersSection({
           </div>
         </div>
 
-        <div className="mt-8">
-          {state.status === "loading" && (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {Array.from({ length: 4 }, (_, i) => (
-                <Skeleton key={i} className="h-80 rounded-2xl" />
-              ))}
-            </div>
+        <div className="relative mt-8">
+          {hasPages && (
+            <>
+              <ArrowButton
+                side="left"
+                label={t("home.lawyersPrev")}
+                disabled={page <= 1}
+                onClick={() => goTo(page - 1)}
+              />
+              <ArrowButton
+                side="right"
+                label={t("home.lawyersNext")}
+                disabled={page >= totalPages}
+                onClick={() => goTo(page + 1)}
+              />
+            </>
           )}
 
-          {state.status === "error" && (
-            <div className="flex flex-col items-center gap-3 py-12 text-center">
-              <p className="text-muted-foreground">{t("home.lawyersError")}</p>
-              <Button variant="outline" onClick={() => setReloadKey((k) => k + 1)}>
-                {t("home.retry")}
-              </Button>
-            </div>
-          )}
+          <div
+            ref={gridRef}
+            className="overflow-hidden"
+            onTouchStart={(event) => {
+              touchStartX.current = event.touches[0].clientX;
+            }}
+            onTouchEnd={(event) => {
+              if (touchStartX.current === null) return;
+              const dx = event.changedTouches[0].clientX - touchStartX.current;
+              touchStartX.current = null;
+              if (Math.abs(dx) >= SWIPE_MIN_PX) goTo(dx < 0 ? page + 1 : page - 1);
+            }}
+          >
+            {items === undefined && !failed && (
+              <div className="grid grid-cols-1 gap-5 p-1 sm:grid-cols-2 lg:grid-cols-4">
+                {Array.from({ length: 4 }, (_, i) => (
+                  <Skeleton key={i} className="h-80 rounded-2xl" />
+                ))}
+              </div>
+            )}
 
-          {state.status === "ready" && state.items.length === 0 && (
-            <p className="py-12 text-center text-muted-foreground">
-              {selectedArea ? t("home.lawyersEmpty") : t("home.lawyersEmptyAll")}
-            </p>
-          )}
+            {failed && (
+              <div className="flex flex-col items-center gap-3 py-12 text-center">
+                <p className="text-muted-foreground">{t("home.lawyersError")}</p>
+                <Button variant="outline" onClick={retry}>
+                  {t("home.retry")}
+                </Button>
+              </div>
+            )}
 
-          {state.status === "ready" && state.items.length > 0 && (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-              {state.items.map((lawyer) => (
-                <LawyerCard key={lawyer.slug} lawyer={lawyer} />
-              ))}
-            </div>
-          )}
+            {items !== undefined && items.length === 0 && (
+              <p className="py-12 text-center text-muted-foreground">
+                {selectedArea ? t("home.lawyersEmpty") : t("home.lawyersEmptyAll")}
+              </p>
+            )}
+
+            {items !== undefined && items.length > 0 && (
+              // p-1 leaves room for the cards' hover lift inside overflow-hidden.
+              <div
+                key={`${area}#${page}`}
+                data-testid="home-lawyers-page"
+                data-page={page}
+                className={cn(
+                  "grid grid-cols-1 gap-5 p-1 duration-300 animate-in fade-in sm:grid-cols-2 lg:grid-cols-4",
+                  direction > 0 ? "slide-in-from-right-8" : "slide-in-from-left-8",
+                )}
+              >
+                {items.map((lawyer) => (
+                  <LawyerCard key={lawyer.slug} lawyer={lawyer} />
+                ))}
+              </div>
+            )}
+          </div>
         </div>
+
+        {hasPages && (
+          <div className="mt-6 flex items-center justify-center gap-3">
+            <Button
+              variant="outline"
+              size="icon"
+              className="rounded-full lg:hidden"
+              disabled={page <= 1}
+              onClick={() => goTo(page - 1)}
+              aria-label={t("home.lawyersPrev")}
+            >
+              <ChevronLeft />
+            </Button>
+            {totalPages <= MAX_DOTS ? (
+              <div className="flex items-center gap-1.5">
+                {Array.from({ length: totalPages }, (_, i) => i + 1).map((target) => (
+                  <button
+                    key={target}
+                    type="button"
+                    onClick={() => goTo(target)}
+                    aria-label={interpolate(t("home.lawyersPage"), {
+                      page: target,
+                      total: totalPages,
+                    })}
+                    aria-current={target === page ? "true" : undefined}
+                    className={cn(
+                      "h-2 rounded-full transition-all",
+                      target === page
+                        ? "w-6 bg-primary"
+                        : "w-2 bg-muted-foreground/30 hover:bg-muted-foreground/50",
+                    )}
+                  />
+                ))}
+              </div>
+            ) : (
+              <span className="text-sm text-muted-foreground tabular-nums">
+                {page} / {totalPages}
+              </span>
+            )}
+            <Button
+              variant="outline"
+              size="icon"
+              className="rounded-full lg:hidden"
+              disabled={page >= totalPages}
+              onClick={() => goTo(page + 1)}
+              aria-label={t("home.lawyersNext")}
+            >
+              <ChevronRight />
+            </Button>
+          </div>
+        )}
+
+        {items !== undefined && items.length > 0 && (
+          <div className="mt-6 text-center">
+            <Link
+              href={lawyersHref(selectedArea ?? undefined)}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
+            >
+              {t("site.allLawyers")}
+              <ArrowRight className="size-4" />
+            </Link>
+          </div>
+        )}
       </div>
     </section>
   );
 }
 
-// Also used by the profile page's "same practice area" list. The whole
-// card opens the profile (the name's link is stretched over it); the
-// button jumps straight to the booking panel.
+// The desktop arrows, half over the grid's edges; smaller screens use the
+// row under the grid, and swiping.
+function ArrowButton({
+  side,
+  label,
+  disabled,
+  onClick,
+}: {
+  side: "left" | "right";
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  const Icon = side === "left" ? ChevronLeft : ChevronRight;
+  return (
+    <Button
+      variant="outline"
+      size="icon"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "absolute top-1/2 z-20 hidden size-11 -translate-y-1/2 rounded-full bg-background shadow-lg disabled:opacity-0 lg:inline-flex",
+        side === "left" ? "-left-5 xl:-left-6" : "-right-5 xl:-right-6",
+      )}
+    >
+      <Icon className="size-5" />
+    </Button>
+  );
+}
+
+// Also used by the profile page's "same practice area" list and the search
+// page. The whole card opens the profile (the name's link is stretched
+// over it); the button jumps straight to the booking panel.
 export function LawyerCard({ lawyer }: { lawyer: LawyerDirectoryItem }) {
   const { t, locale } = useTranslation();
   const fullName = `${t("home.lawyerPrefix")} ${lawyer.name}`;
@@ -235,6 +446,14 @@ export function LawyerCard({ lawyer }: { lawyer: LawyerDirectoryItem }) {
             <li className="flex items-center gap-1.5">
               <MapPin className="size-3.5" />
               {lawyer.province}
+            </li>
+          )}
+          {lawyer.priceFrom !== null && (
+            <li className="flex items-center gap-1.5">
+              <Banknote className="size-3.5" />
+              {interpolate(t("home.lawyerPriceFrom"), {
+                amount: formatVnd(lawyer.priceFrom, locale),
+              })}
             </li>
           )}
         </ul>

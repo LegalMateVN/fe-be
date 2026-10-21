@@ -64,3 +64,13 @@ test("admin hides a practice area and it disappears from the public list", async
   }
   expect(await publicSlugs()).toContain("thue");
 });
+
+test("the admin's account page stays inside the admin area", async ({ page }) => {
+  await useSession(page, adminSession());
+  await page.goto("/profile");
+  await page.waitForURL("**/admin/account");
+  await expect(page.getByRole("heading", { name: "Thông tin cá nhân" })).toBeVisible();
+  // The admin sidebar, not the public site's header.
+  await expect(page.getByRole("link", { name: "Cài đặt nền tảng" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Trợ lý AI" })).toHaveCount(0);
+});

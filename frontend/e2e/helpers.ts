@@ -1,4 +1,4 @@
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, APIResponse, Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -100,3 +100,84 @@ export const SAMPLE_PNG = {
     "base64",
   ),
 };
+
+export interface ApprovedLawyer {
+  session: Session;
+  profileId: number;
+  slug: string;
+}
+
+// A lawyer account taken through the whole verification flow over the API
+// (register → profile → documents → submit → admin approves), for specs
+// about what an approved lawyer does next. Uses one of the run's logins.
+export async function createApprovedLawyer(
+  request: APIRequestContext,
+  admin: Session,
+  lawyer: {
+    name: string;
+    email: string;
+    province: string;
+    practiceAreaSlugs: string[];
+  },
+): Promise<ApprovedLawyer> {
+  const register = await request.post(`${API_URL}/auth/register-lawyer`, {
+    data: {
+      name: lawyer.name,
+      email: lawyer.email,
+      phone: "0912345678",
+      password: STRONG_PASSWORD,
+      dateOfBirth: "1988-04-12",
+    },
+  });
+  if (!register.ok()) throw new Error(`register-lawyer: HTTP ${register.status()}`);
+
+  const session = await apiLogin(request, lawyer.email, STRONG_PASSWORD);
+  const headers = { Authorization: `Bearer ${session.token}` };
+  const areas: { id: number; slug: string }[] = (
+    await (await request.get(`${API_URL}/practice-areas`)).json()
+  ).data;
+
+  const ok = async <T = unknown>(label: string, response: APIResponse): Promise<T> => {
+    if (!response.ok()) throw new Error(`${label}: HTTP ${response.status()} ${await response.text()}`);
+    return ((await response.json()) as { data: T }).data;
+  };
+  await ok(
+    "update profile",
+    await request.patch(`${API_URL}/lawyers/me`, {
+      headers,
+      data: {
+        bio: "Luật sư kiểm thử tự động.",
+        yearsOfExperience: 7,
+        licenseNumber: `E2E-${uniqueSuffix()}`,
+        barAssociation: "Đoàn Luật sư TP. Hồ Chí Minh",
+        province: lawyer.province,
+        practiceAreaIds: areas
+          .filter((area) => lawyer.practiceAreaSlugs.includes(area.slug))
+          .map((area) => area.id),
+      },
+    }),
+  );
+  for (const [type, file] of [
+    ["license", SAMPLE_PDF],
+    ["bar_card", SAMPLE_PNG],
+  ] as const) {
+    await ok(
+      `upload ${type}`,
+      await request.post(`${API_URL}/lawyers/me/documents`, {
+        headers,
+        multipart: { type, file },
+      }),
+    );
+  }
+  const profile = await ok<{ id: number; slug: string }>(
+    "submit",
+    await request.post(`${API_URL}/lawyers/me/submit`, { headers }),
+  );
+  await ok(
+    "approve",
+    await request.post(`${API_URL}/admin/lawyers/${profile.id}/approve`, {
+      headers: { Authorization: `Bearer ${admin.token}` },
+    }),
+  );
+  return { session, profileId: profile.id, slug: profile.slug };
+}

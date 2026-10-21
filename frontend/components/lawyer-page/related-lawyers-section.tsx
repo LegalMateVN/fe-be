@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { SectionHeading } from "@/components/home/home-shared";
 import { LawyerCard } from "@/components/home/lawyers-section";
+import { lawyersHref } from "@/components/site/site-header";
 import { useTranslation } from "@/hooks/use-translation";
 import { getLawyerDirectory } from "@/services/lawyer-directory.service";
 import type { LawyerDirectoryItem, LawyerPublicProfile } from "@/types/lawyer";
@@ -53,7 +54,7 @@ export function RelatedLawyersSection({ lawyer }: { lawyer: LawyerPublicProfile 
             title={t("lawyerPage.relatedTitle")}
           />
           <Link
-            href={`/?area=${mainArea}#lawyers`}
+            href={lawyersHref(mainArea)}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
           >
             {t("site.allLawyers")}

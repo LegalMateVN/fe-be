@@ -1,0 +1,214 @@
+"use client";
+
+import {
+  BriefcaseBusiness,
+  CalendarClock,
+  ChevronsUpDown,
+  ListChecks,
+  LogOut,
+  User as UserIcon,
+  UserRound,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+
+import { HeaderMenu } from "@/components/header-menu";
+import { NotificationBell } from "@/components/notification-bell";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+} from "@/components/ui/sidebar";
+import { useLawyerGuard } from "@/hooks/use-lawyer-guard";
+import { useTranslation } from "@/hooks/use-translation";
+import type { TranslationKey } from "@/lib/i18n/translations";
+import { loginPathFor } from "@/lib/portal";
+import { useAuthStore } from "@/store/auth-store";
+
+type NavItem = { href: string; label: TranslationKey; icon: typeof UserRound };
+
+// Grouped so the next steps (requests, consultations, earnings) slot in as
+// new groups/items.
+const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
+  {
+    label: "lawyerNav.groupPractice",
+    items: [
+      { href: "/lawyer/profile", label: "lawyerNav.profile", icon: UserRound },
+      { href: "/lawyer/services", label: "lawyerNav.services", icon: ListChecks },
+      { href: "/lawyer/schedule", label: "lawyerNav.schedule", icon: CalendarClock },
+    ],
+  },
+];
+
+// The lawyer portal: its own sign-in page (/lawyer/login) and a sidebar
+// layout like /admin, with no way into the public site — that's the
+// clients' interface. Lawyers see their public page through the preview
+// (/lawyer/preview, opened from the services page).
+export default function LawyerLayout({ children }: { children: React.ReactNode }) {
+  const user = useLawyerGuard();
+  const logout = useAuthStore((state) => state.logout);
+  const router = useRouter();
+  const pathname = usePathname();
+  const { t } = useTranslation();
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  if (!user) return null;
+
+  const handleLogout = () => {
+    logout();
+    router.push(loginPathFor("lawyer"));
+  };
+
+  const userName = user.name || t("common.user");
+
+  return (
+    <SidebarProvider style={{ "--sidebar-width": "17rem" } as React.CSSProperties}>
+      <Sidebar>
+        <SidebarHeader className="p-0">
+          <Link
+            href="/lawyer/profile"
+            className="flex h-16 items-center gap-3 p-4 transition-colors hover:bg-accent"
+          >
+            <span className="rounded-lg bg-primary p-1.5">
+              <BriefcaseBusiness className="size-5 text-primary-foreground" />
+            </span>
+            <span className="leading-tight">
+              <span className="block text-lg font-bold text-foreground">LegalMateVN</span>
+              <span className="block text-xs text-muted-foreground">{t("lawyerNav.portalTitle")}</span>
+            </span>
+          </Link>
+        </SidebarHeader>
+        <SidebarContent>
+          {NAV_GROUPS.map((group) => (
+            <SidebarGroup key={group.label}>
+              <SidebarGroupLabel>{t(group.label)}</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {group.items.map(({ href, label, icon: Icon }) => (
+                    <SidebarMenuItem key={href}>
+                      <SidebarMenuButton
+                        isActive={pathname === href}
+                        render={<Link href={href} />}
+                        className="h-10 text-[15px] [&_svg]:size-4.5"
+                      >
+                        <Icon />
+                        <span>{t(label)}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
+        </SidebarContent>
+        <SidebarFooter className="border-t border-border p-4">
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <SidebarMenuButton
+                      size="lg"
+                      className="h-auto py-2 data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground"
+                    />
+                  }
+                >
+                  <Avatar className="size-8 rounded-lg">
+                    {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt={userName} />}
+                    <AvatarFallback className="rounded-lg bg-primary text-xs font-bold text-primary-foreground">
+                      {userName.charAt(0).toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="flex flex-col overflow-hidden text-left">
+                    <span className="truncate text-sm font-semibold text-foreground">{userName}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {t("profile.roleLawyer")}
+                    </span>
+                  </div>
+                  <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start" side="top" className="min-w-56">
+                  <DropdownMenuItem onClick={() => router.push("/lawyer/account")} className="h-9">
+                    <UserIcon />
+                    {t("profile.title")}
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    onClick={() => setShowLogoutConfirm(true)}
+                    className="h-9"
+                  >
+                    <LogOut />
+                    {t("common.logout")}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        </SidebarFooter>
+      </Sidebar>
+      <SidebarInset>
+        <header className="sticky top-0 z-10 flex h-14 items-center gap-2 border-b bg-background px-4">
+          <SidebarTrigger />
+          <span className="truncate text-sm font-medium text-muted-foreground">
+            {t("lawyerNav.portalTitle")}
+          </span>
+          <div className="ml-auto flex items-center gap-1">
+            <NotificationBell />
+            <HeaderMenu />
+          </div>
+        </header>
+        <div className="flex-1 p-4 sm:p-6">
+          <div className="mx-auto w-full max-w-5xl">{children}</div>
+        </div>
+      </SidebarInset>
+
+      <AlertDialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("common.logoutDialogTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("common.logoutDialogDescription")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleLogout}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {t("common.logout")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </SidebarProvider>
+  );
+}

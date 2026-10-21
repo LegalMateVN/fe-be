@@ -15,13 +15,16 @@ import { LawyerService } from './entities/lawyer-service.entity';
 import { LawyerVerificationRequest } from './entities/lawyer-verification-request.entity';
 import { LawyerAdminController } from './lawyer-admin.controller';
 import { LawyerAdminService } from './lawyer-admin.service';
+import { LawyerAvailabilityService } from './lawyer-availability.service';
 import { LawyerCredentialUpdateService } from './lawyer-credential-update.service';
 import { LawyerDocumentPublicController } from './lawyer-document-public.controller';
 import { LawyerDocumentService } from './lawyer-document.service';
 import { LawyerDirectoryService } from './lawyer-directory.service';
 import { LawyerController } from './lawyer.controller';
 import { LawyerMeController } from './lawyer-me.controller';
+import { LawyerOfferingService } from './lawyer-offering.service';
 import { LawyerProfileService } from './lawyer-profile.service';
+import { LawyerScheduleController } from './lawyer-schedule.controller';
 
 @Module({
   imports: [
@@ -45,6 +48,7 @@ import { LawyerProfileService } from './lawyer-profile.service';
   // 'lawyers/me' and 'lawyers/documents' paths.
   controllers: [
     LawyerMeController,
+    LawyerScheduleController,
     LawyerAdminController,
     LawyerDocumentPublicController,
     LawyerController,
@@ -55,6 +59,8 @@ import { LawyerProfileService } from './lawyer-profile.service';
     LawyerAdminService,
     LawyerCredentialUpdateService,
     LawyerDirectoryService,
+    LawyerOfferingService,
+    LawyerAvailabilityService,
   ],
   // AuthModule uses LawyerProfileService.registerLawyer.
   exports: [LawyerProfileService],

@@ -22,6 +22,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { DELETION_REASON_LABEL, DELETION_REASONS } from "@/lib/account-deletion";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { interpolate } from "@/lib/i18n/translations";
+import { loginPathFor } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 import * as userService from "@/services/user.service";
 import { useAuthStore } from "@/store/auth-store";
@@ -35,6 +36,7 @@ const NOTE_MAX_LENGTH = 500;
 export function DeleteAccountSection() {
   const router = useRouter();
   const { t } = useTranslation();
+  const role = useAuthStore((state) => state.user?.role ?? "user");
   const logout = useAuthStore((state) => state.logout);
   const graceDays = useDeletionGraceDays();
 
@@ -81,7 +83,7 @@ export function DeleteAccountSection() {
         note: reason === "other" ? note.trim() : undefined,
       });
       logout();
-      router.replace("/login");
+      router.replace(loginPathFor(role));
     } catch (err: unknown) {
       setError(getApiErrorMessage(err) || t("profile.deleteAccountError"));
       setIsDeleting(false);

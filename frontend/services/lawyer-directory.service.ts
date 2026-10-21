@@ -4,6 +4,7 @@ import type {
   LawyerDirectoryItem,
   LawyerDirectoryQuery,
   LawyerPublicProfile,
+  LawyerProvince,
   LawyerPublicReview,
 } from "@/types/lawyer";
 import type { PageQueryParams, PaginatedResponse } from "@/types/pagination";
@@ -17,6 +18,12 @@ export async function getLawyerDirectory(
     { params },
   );
   return { items: response.data.data, meta: response.data.meta! };
+}
+
+export async function getLawyerProvinces(): Promise<LawyerProvince[]> {
+  const response =
+    await apiClient.get<ApiEnvelope<LawyerProvince[]>>("/lawyers/provinces");
+  return response.data.data;
 }
 
 export async function getLawyerProfile(

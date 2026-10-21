@@ -41,7 +41,7 @@ function getNotificationLink(notification: AppNotification): string | null {
     case "verification_rejected":
     case "credential_update_approved":
     case "credential_update_rejected":
-      return "/lawyer";
+      return "/lawyer/profile";
     default:
       return null;
   }

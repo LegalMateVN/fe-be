@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { homePathFor, loginPathFor } from "@/lib/portal";
 import { useAuthStore } from "@/store/auth-store";
 
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
@@ -12,15 +13,13 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   useEffect(() => {
     if (!hasHydrated) return;
     if (!user) {
-      router.push("/login");
+      router.push(loginPathFor("user"));
       return;
     }
     // Admin is managed separately under /admin and lawyers under /lawyer —
     // neither shares the chat UI.
-    if (user.role === "admin") {
-      router.push("/admin/dashboard");
-    } else if (user.role === "lawyer") {
-      router.push("/lawyer");
+    if (user.role !== "user") {
+      router.push(homePathFor(user.role));
     }
   }, [hasHydrated, user, router]);
 

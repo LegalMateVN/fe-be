@@ -46,16 +46,17 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useTranslation } from "@/hooks/use-translation";
+import { homePathFor, loginPathFor } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatWidgetStore } from "@/store/chat-widget-store";
 import { usePracticeAreaStore } from "@/store/practice-area-store";
 
-export const LAWYER_REGISTER_HREF = "/register?type=lawyer";
+export const LAWYER_REGISTER_HREF = "/lawyer/register";
 
-// The lawyer list on the home page, optionally filtered by practice area.
+// The lawyer search page, optionally filtered by practice area.
 export function lawyersHref(areaSlug?: string): string {
-  return areaSlug ? `/?area=${areaSlug}#lawyers` : "/#lawyers";
+  return areaSlug ? `/lawyers?area=${areaSlug}` : "/lawyers";
 }
 
 // White-on-red controls for the header bar.
@@ -85,11 +86,13 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
   const canUseAssistant = !user || user.role === "user";
   const isOnAssistant = pathname.startsWith("/assistant");
   const userName = user?.name || t("common.user");
+  // Lawyers and admins work in their own area; on the public site they
+  // only browse, so the menu leads back there instead of to user pages.
   const workspace =
     user?.role === "lawyer"
-      ? { href: "/lawyer", label: t("site.lawyerArea") }
+      ? { href: homePathFor("lawyer"), label: t("site.lawyerArea") }
       : user?.role === "admin"
-        ? { href: "/admin/dashboard", label: t("site.adminArea") }
+        ? { href: homePathFor("admin"), label: t("site.adminArea") }
         : null;
 
   // Users get the full page; guests get the widget's login prompt.
@@ -120,16 +123,25 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
           <div className="mx-auto flex h-9 max-w-7xl items-center justify-between px-6 text-xs">
             <span className="font-medium">{t("site.topBarTagline")}</span>
             {hasHydrated && !user && (
-              <Link
-                href={LAWYER_REGISTER_HREF}
-                className="inline-flex items-center gap-1 font-medium opacity-90 transition-opacity hover:opacity-100"
-              >
-                {t("site.topBarLawyerPrompt")}
-                <span className="underline underline-offset-2">
-                  {t("site.topBarLawyerCta")}
-                </span>
-                <ArrowRight className="size-3.5" />
-              </Link>
+              <span className="inline-flex items-center gap-3 font-medium">
+                <Link
+                  href={LAWYER_REGISTER_HREF}
+                  className="inline-flex items-center gap-1 opacity-90 transition-opacity hover:opacity-100"
+                >
+                  {t("site.topBarLawyerPrompt")}
+                  <span className="underline underline-offset-2">
+                    {t("site.topBarLawyerCta")}
+                  </span>
+                  <ArrowRight className="size-3.5" />
+                </Link>
+                <span aria-hidden className="h-3 w-px bg-red-50/30" />
+                <Link
+                  href={loginPathFor("lawyer")}
+                  className="opacity-90 transition-opacity hover:opacity-100"
+                >
+                  {t("site.footerLawyerLogin")}
+                </Link>
+              </span>
             )}
           </div>
         </div>
@@ -289,7 +301,7 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
                       {t("site.navAssistant")}
                     </DropdownMenuItem>
                   )}
-                  {user.role !== "admin" && (
+                  {user.role === "user" && (
                     <DropdownMenuItem
                       onClick={() => router.push("/profile")}
                       className="h-9"
@@ -391,6 +403,12 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
                 className="pt-1 text-center text-xs font-medium text-muted-foreground hover:text-foreground"
               >
                 {t("site.topBarLawyerPrompt")} {t("site.topBarLawyerCta")}
+              </Link>
+              <Link
+                href={loginPathFor("lawyer")}
+                className="text-center text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                {t("site.footerLawyerLogin")}
               </Link>
             </div>
           )}

@@ -2,13 +2,13 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 
 import {
   adminSession,
-  API_URL,
   deleteUserByEmail,
   SAMPLE_PDF,
   SAMPLE_PNG,
   STRONG_PASSWORD,
   uniqueSuffix,
   useSession,
+  userSession,
   type Session,
 } from "./helpers";
 
@@ -253,9 +253,10 @@ test.describe.serial("lawyer verification", () => {
     await expect(adminPage.getByText("Đã khóa")).toBeVisible();
 
     // The next API call is refused (JwtStrategy checks isActive) and the
-    // app sends the lawyer back to the lawyer sign-in page.
+    // app sends the lawyer back to the lawyer sign-in page. toHaveURL rather
+    // than waitForURL: that redirect can abort the reload's own navigation.
     await lawyerPage.reload();
-    await lawyerPage.waitForURL("**/lawyer/login");
+    await expect(lawyerPage).toHaveURL(/\/lawyer\/login$/);
 
     await adminPage.getByRole("button", { name: "Mở khóa tài khoản" }).click();
     await adminPage
@@ -266,43 +267,25 @@ test.describe.serial("lawyer verification", () => {
   });
 });
 
-// Two of the run's logins: the refused one and the real one.
+// The shared user from global-setup.ts: the lawyer sign-in page refuses
+// it (no token, so the session below stays valid) and links to the client
+// one, and its session can't open the lawyer area.
 test("users sign in on their own page and are kept out of the lawyer area", async ({
   page,
-  request,
 }) => {
-  const email = `e2e-user-${uniqueSuffix()}@example.com`;
-  const admin = adminSession();
-  await request.post(`${API_URL}/auth/register`, {
-    data: {
-      name: "Người dùng Kiểm Thử",
-      email,
-      phone: "0912345678",
-      password: STRONG_PASSWORD,
-      dateOfBirth: "2000-01-01",
-    },
-  });
-  try {
-    // The lawyer sign-in page refuses a client account and links to theirs.
-    await page.goto("/lawyer/login");
-    await page.locator('input[type="email"]').fill(email);
-    await page.locator('input[type="password"]').fill(STRONG_PASSWORD);
-    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-    const alert = page.getByRole("alert").filter({ hasText: "tài khoản khách hàng" });
-    await expect(alert).toBeVisible();
-    await alert.getByRole("link", { name: "Đi tới trang đăng nhập khách hàng" }).click();
-    await page.waitForURL((url) => url.pathname === "/login");
+  const user = userSession();
+  await page.goto("/lawyer/login");
+  await page.locator('input[type="email"]').fill(user.user.email);
+  await page.locator('input[type="password"]').fill(STRONG_PASSWORD);
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "tài khoản khách hàng" });
+  await expect(alert).toBeVisible();
+  await alert.getByRole("link", { name: "Đi tới trang đăng nhập khách hàng" }).click();
+  await page.waitForURL((url) => url.pathname === "/login");
 
-    await page.locator('input[type="email"]').fill(email);
-    await page.locator('input[type="password"]').fill(STRONG_PASSWORD);
-    await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
-    await page.waitForURL((url) => url.pathname === "/");
-
-    await page.goto("/lawyer/services");
-    await page.waitForURL((url) => url.pathname === "/");
-  } finally {
-    await deleteUserByEmail(request, admin, email);
-  }
+  await useSession(page, user);
+  await page.goto("/lawyer/services");
+  await page.waitForURL((url) => url.pathname === "/");
 });
 
 async function newPage(browser: Browser): Promise<Page> {

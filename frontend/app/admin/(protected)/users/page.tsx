@@ -2,12 +2,14 @@
 
 import {
   AlertCircle,
+  CheckCircle,
   Loader2,
   LockKeyhole,
   LockKeyholeOpen,
   RotateCcw,
   Search,
   Trash2,
+  Wallet,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -28,6 +30,7 @@ import { FilterSelect } from "@/components/ui/filter-select";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
 import { SortableTableHead } from "@/components/ui/sortable-table-head";
+import { WalletAdjustDialog } from "@/components/wallet/wallet-adjust-dialog";
 import {
   Table,
   TableBody,
@@ -43,6 +46,7 @@ import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { formatVnd } from "@/lib/booking-slots";
 import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
 import * as userService from "@/services/user.service";
 import type { Locale } from "@/store/locale-store";
@@ -134,6 +138,8 @@ export default function UsersManagementPage() {
   const [nameSort, setNameSort] = useState<SortState>(null);
 
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [walletUser, setWalletUser] = useState<User | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [accountAction, setAccountAction] = useState<AccountAction>("lock");
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
@@ -179,8 +185,14 @@ export default function UsersManagementPage() {
   };
 
   const handleOpenStatusDialog = (user: User, action: AccountAction) => {
+    setNotice(null);
     setSelectedUser(user);
     setAccountAction(action);
+  };
+
+  const handleOpenWalletDialog = (user: User) => {
+    setNotice(null);
+    setWalletUser(user);
   };
 
   const handleConfirmStatusChange = async () => {
@@ -282,6 +294,14 @@ export default function UsersManagementPage() {
       {error && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive">
           <AlertCircle className="size-5" /> {error}
+        </div>
+      )}
+      {notice && (
+        <div
+          className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+          data-testid="users-notice"
+        >
+          <CheckCircle className="size-5 shrink-0" /> {notice}
         </div>
       )}
 
@@ -456,6 +476,16 @@ export default function UsersManagementPage() {
                           <Button
                             variant="outline"
                             size="icon-sm"
+                            className="shadow-sm"
+                            onClick={() => handleOpenWalletDialog(user)}
+                            title={t("adminWallet.actionTitle")}
+                            aria-label={t("adminWallet.actionTitle")}
+                          >
+                            <Wallet className="size-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="icon-sm"
                             className="border-destructive/25 bg-destructive/5 text-destructive shadow-sm hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
                             onClick={() =>
                               handleOpenStatusDialog(user, "delete")
@@ -518,6 +548,20 @@ export default function UsersManagementPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <WalletAdjustDialog
+        key={walletUser?.id ?? "closed"}
+        user={walletUser}
+        onClose={() => setWalletUser(null)}
+        onAdjusted={(user, summary) =>
+          setNotice(
+            interpolate(t("adminWallet.success"), {
+              email: user.email,
+              balance: formatVnd(summary.balance, locale),
+            }),
+          )
+        }
+      />
     </div>
   );
 }

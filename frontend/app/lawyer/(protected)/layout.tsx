@@ -8,6 +8,7 @@ import {
   LogOut,
   User as UserIcon,
   UserRound,
+  Wallet,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -66,6 +67,10 @@ const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
       { href: "/lawyer/services", label: "lawyerNav.services", icon: ListChecks },
       { href: "/lawyer/schedule", label: "lawyerNav.schedule", icon: CalendarClock },
     ],
+  },
+  {
+    label: "lawyerNav.groupFinance",
+    items: [{ href: "/lawyer/wallet", label: "wallet.title", icon: Wallet }],
   },
 ];
 

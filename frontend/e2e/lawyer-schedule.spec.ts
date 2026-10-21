@@ -97,7 +97,7 @@ test.describe.serial("lawyer services, open hours and search", () => {
     await expect(services).toContainText("Hỏi nhanh hợp đồng dân sự");
   });
 
-  test("previews the public page from the services page, without leaving for the client site", async () => {
+  test("previews the public page and finds account and wallet inside the portal", async () => {
     // The portal has no way into the public site.
     await expect(page.getByRole("link", { name: "Trang chủ LegalMateVN" })).toHaveCount(0);
 
@@ -116,9 +116,16 @@ test.describe.serial("lawyer services, open hours and search", () => {
     await page.getByRole("link", { name: "Thoát chế độ xem" }).click();
     await page.waitForURL("**/lawyer/services");
 
-    // Account settings live in the portal too.
+    // Account settings and the wallet live in the portal too.
     await page.goto("/profile");
     await page.waitForURL("**/lawyer/account");
+    await page.goto("/wallet");
+    await page.waitForURL("**/lawyer/wallet");
+    await expect(page.getByTestId("wallet-pending")).toBeVisible();
+    await page.getByRole("link", { name: "Dịch vụ" }).click();
+    await page.waitForURL("**/lawyer/services");
+    await page.getByRole("link", { name: "Ví của tôi" }).click();
+    await page.waitForURL("**/lawyer/wallet");
     await page.getByRole("link", { name: "Dịch vụ" }).click();
     await page.waitForURL("**/lawyer/services");
   });

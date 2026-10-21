@@ -23,7 +23,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): nhánh `feat/lawyer-services-schedule-search` (không thêm migration) |
 | 4 | Phiên tư vấn | ⏳ Bảng `Consultations` đã có (PR #9, chỉ đọc); còn `POST /consultations`, luồng duyệt/huỷ, cron |
-| 5 | Ví và thanh toán (PayOS) | ⏳ |
+| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | 🔄 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, nhánh `feature/wallet-core`). Còn: 5.2 nạp tiền, 5.3 rút tiền, 5.4 màn tài chính admin |
 | 6 | Chat realtime | ⏳ |
 | 7 | Đánh giá, báo cáo, tranh chấp | ⏳ Bảng `Reviews` đã có (PR #9, chỉ hiển thị); còn viết đánh giá, báo cáo, tranh chấp |
 | 8 | Gọi điện | ⏳ |
@@ -77,8 +77,8 @@ Tất cả nằm trong bảng `PlatformSettings` để admin chỉnh.
    `POST /auth/login` nhận `portal` (= role của trang): tài khoản khác vai trò
    bị từ chối 403 kèm `accountRole` để giao diện dẫn sang đúng trang (không
    gửi `portal` thì không kiểm tra, cho script API). Trang tài khoản
-   (`/profile`) chỉ cho khách hàng; luật sư và admin có `/lawyer/account`,
-   `/admin/account`. Khu luật sư không có lối nào sang trang công khai (đó là
+   (`/profile`) và ví (`/wallet`) chỉ cho khách hàng; luật sư có
+   `/lawyer/account`, `/lawyer/wallet`, admin có `/admin/account`. Khu luật sư không có lối nào sang trang công khai (đó là
    giao diện của khách hàng); nếu luật sư tự gõ địa chỉ vào thì cũng không có
    trợ lý AI, không đặt lịch được. Luật sư xem trang của mình bằng nút "Xem
    trang công khai" ở trang Dịch vụ: `/lawyer/preview`
@@ -419,7 +419,8 @@ erDiagram
   }
   TopupOrders {
     int id PK
-    bigint orderCode UK "PayOS"
+    enum provider "payos / momo"
+    bigint orderCode UK "mã đơn gửi cổng"
     int userId FK
     bigint amount
     enum status "pending / paid / cancelled / expired"
@@ -475,8 +476,22 @@ erDiagram
 - Mỗi lần chuyển tiền tạo hai dòng (ghi nợ ví nguồn, ghi có ví đích) chung một
   `groupId`. Nạp tiền và chi trả rút tiền chỉ có một dòng vì phía còn lại nằm
   ngoài hệ thống.
+- Ví của người dùng được tạo ở lần chuyển tiền đầu tiên; hai ví hệ thống
+  `ESCROW` và `PLATFORM_REVENUE` được tạo sẵn trong migration. Mỗi ví có đúng
+  một trong hai: `userId` hoặc `code`.
+- Một lần chuyển (debit + credit) dùng chung `idempotencyKey`; ràng buộc unique
+  là `(idempotencyKey, direction)`.
 - `adjustment`: admin cộng/trừ tay, bắt buộc ghi `note` và `createdById`. Dùng
-  để demo và test khi chưa nối PayOS.
+  để demo và test khi chưa nối cổng thanh toán.
+- **Cổng nạp tiền:** PayOS (VietQR, tiền thật, đăng ký được bằng tài khoản cá
+  nhân) và MoMo sandbox (thẻ ATM test, không có tiền thật). Mỗi cổng là một lớp
+  riêng cùng giao diện `createPayment`, `verifyWebhook`, `queryStatus`; lõi ví
+  chỉ biết "đơn nạp X đã thanh toán". Thêm cổng mới (VNPay…) = thêm một lớp và
+  một giá trị `provider`.
+- **Đối soát đơn nạp** (tham khảo `*-inquiry` của amaz): webhook có thể bị lỡ,
+  nên khi người dùng quay lại trang kết quả và trong cron, đơn còn `pending`
+  quá vài phút được hỏi lại cổng bằng `queryStatus` rồi chốt `paid` / `expired`
+  theo đúng một đường `UPDATE … WHERE status = 'pending'`.
 - `WithdrawalRequests.bankSnapshot`: chụp lại thông tin ngân hàng lúc tạo yêu
   cầu, user sửa `BankAccounts` sau đó không ảnh hưởng.
 
@@ -614,15 +629,34 @@ không bao giờ phải trừ vào số dư luật sư đã rút được, nên 
   transformer sang `number` (an toàn tới 2^53).
 - Mỗi lần chuyển tiền chạy trong một DB transaction, khoá các dòng ví liên quan
   bằng `SELECT … FOR UPDATE` theo thứ tự `id` tăng dần để tránh deadlock.
-- `idempotencyKey` unique, vd `consultation:42:release`,
-  `consultation:42:refund`, `topup:9001`. Gọi lại lần hai thì database từ chối,
-  không thể trả hay hoàn tiền hai lần.
-- Webhook PayOS chỉ cộng tiền khi
+- `idempotencyKey` unique theo `(idempotencyKey, direction)`, vd
+  `consultation:42:release`, `consultation:42:refund`, `topup:9001`. Gọi lại
+  lần hai thì không có tiền nào di chuyển; database cũng từ chối nếu lọt qua.
+- Webhook PayOS / IPN MoMo kiểm chữ ký và số tiền, rồi chỉ cộng tiền khi
   `UPDATE "TopupOrders" SET status = 'paid' WHERE "orderCode" = $1 AND status = 'pending'`
   cập nhật được đúng một dòng.
 - Bất biến kiểm tra được bất cứ lúc nào:
-  tổng (`balance` + `pendingBalance`) của mọi ví = tổng nạp − tổng đã chi trả
-  rút tiền; và `balanceAfter` của dòng sổ cái mới nhất = số dư hiện tại của ví.
+  tổng (`balance` + `pendingBalance`) của mọi ví = tổng nạp + điều chỉnh ròng
+  − tổng đã chi trả rút tiền; và `balanceAfter` của dòng sổ cái mới nhất của
+  mỗi bucket = số dư hiện tại của bucket đó.
+
+**API ví cho phiên tư vấn** (`WalletService`, `backend/src/modules/wallet`,
+bước 4 gọi). Mọi hàm nhận `EntityManager` của bên gọi để đổi trạng thái phiên
+và chuyển tiền trong cùng một transaction; số tiền lấy từ `Consultations`
+(`price`, `lawyerEarning`, `platformFee`). Gọi lại cùng một phiên thì không làm
+gì và trả `false`; số tiền 0 (phiên miễn phí) cũng không làm gì.
+
+| Hàm | Khi nào | Tiền đi | Kiểm tra |
+|---|---|---|---|
+| `holdForConsultation(m, { consultationId, userId, amount })` | Thuê | user `balance` → `ESCROW` | Thiếu tiền → `BadRequestException` (`wallet.insufficientBalance`) |
+| `refundConsultation(m, { consultationId, userId, amount })` | Từ chối, hết hạn, huỷ, luật sư vắng mặt | `ESCROW` → user `balance` | Phải đã giữ đúng `amount`, chưa release |
+| `releaseConsultation(m, { consultationId, lawyerUserId, lawyerEarning, platformFee })` | Hoàn thành | `ESCROW` → luật sư `pendingBalance` + `PLATFORM_REVENUE` | `lawyerEarning + platformFee` = số đã giữ, chưa hoàn |
+| `settleEarning(m, { consultationId, lawyerUserId, amount })` | Hết `earningHoldHours`, không khiếu nại | luật sư `pendingBalance` → `balance` | Phải đã release đúng `amount` |
+
+Kiểm tra sai thì ném `LedgerMismatchError` (lỗi của bên gọi, không phải lỗi
+người dùng). Hoàn tiền khi tranh chấp sau release làm ở bước 7. Bảng
+`Consultations` hiện chưa có `settlementStatus` / `settleAt`; bước 4 thêm hai
+cột này khi nối luồng tiền.
 - Rút tiền: tối thiểu `minWithdrawalAmount`, tổng mỗi ngày không vượt
   `dailyWithdrawalLimit`, admin duyệt tay và ghi `payoutReference` (mã giao dịch
   ngân hàng).

@@ -215,6 +215,33 @@ test("the home page slides to the next lawyers", async ({ page, request }) => {
   await expect(grid).toHaveAttribute("data-page", "1");
 });
 
+test("the home page's side arrows sit beside the lawyers, between the rows", async ({
+  page,
+  request,
+}) => {
+  const { meta } = await (await request.get(`${API_URL}/lawyers?limit=8`)).json();
+  test.skip(meta.totalPages < 2, "needs more than 8 approved lawyers (npm run seed:demo)");
+
+  for (const width of [1280, 1536]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    const grid = page.getByTestId("home-lawyers-page");
+    const cards = grid.getByRole("article");
+    await expect(cards).toHaveCount(8);
+    // Measure once the page has finished sliding in.
+    await grid.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const next = page.getByRole("button", { name: "Xem thêm luật sư" });
+    await expect(next).toBeVisible();
+
+    const arrow = (await next.boundingBox())!;
+    const topRight = (await cards.nth(3).boundingBox())!;
+    const bottomRight = (await cards.nth(7).boundingBox())!;
+    expect(arrow.x).toBeGreaterThanOrEqual(topRight.x + topRight.width + 8);
+    const gapMiddle = (topRight.y + topRight.height + bottomRight.y) / 2;
+    expect(Math.abs(arrow.y + arrow.height / 2 - gapMiddle)).toBeLessThanOrEqual(2);
+  }
+});
+
 // Waits for the list to close before going on: opening the next select
 // while the previous popup is still animating out matches its options.
 async function pickTime(page: Page, label: string, time: string) {

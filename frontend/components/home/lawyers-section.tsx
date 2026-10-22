@@ -186,7 +186,9 @@ export function LawyersSection({
           </div>
         </div>
 
-        <div className="relative mt-8">
+        {/* On wide screens the arrows get a gutter of their own beside the grid;
+            from 2xl the page margin is wide enough to hold them instead. */}
+        <div className={cn("relative mt-8", hasPages && "xl:px-12 2xl:px-0")}>
           {hasPages && (
             <>
               <ArrowButton
@@ -242,12 +244,14 @@ export function LawyersSection({
 
             {items !== undefined && items.length > 0 && (
               // p-1 leaves room for the cards' hover lift inside overflow-hidden.
+              // Equal rows put the gap between them at the grid's middle, where
+              // the arrows sit.
               <div
                 key={`${area}#${page}`}
                 data-testid="home-lawyers-page"
                 data-page={page}
                 className={cn(
-                  "grid grid-cols-1 gap-5 p-1 duration-300 animate-in fade-in sm:grid-cols-2 lg:grid-cols-4",
+                  "grid auto-rows-fr grid-cols-1 gap-5 p-1 duration-300 animate-in fade-in sm:grid-cols-2 lg:grid-cols-4",
                   direction > 0 ? "slide-in-from-right-8" : "slide-in-from-left-8",
                 )}
               >
@@ -264,7 +268,7 @@ export function LawyersSection({
             <Button
               variant="outline"
               size="icon"
-              className="rounded-full lg:hidden"
+              className="rounded-full xl:hidden"
               disabled={page <= 1}
               onClick={() => goTo(page - 1)}
               aria-label={t("home.lawyersPrev")}
@@ -300,7 +304,7 @@ export function LawyersSection({
             <Button
               variant="outline"
               size="icon"
-              className="rounded-full lg:hidden"
+              className="rounded-full xl:hidden"
               disabled={page >= totalPages}
               onClick={() => goTo(page + 1)}
               aria-label={t("home.lawyersNext")}
@@ -326,8 +330,9 @@ export function LawyersSection({
   );
 }
 
-// The desktop arrows, half over the grid's edges; smaller screens use the
-// row under the grid, and swiping.
+// The wide-screen arrows, in the gutter beside the grid; below xl that gutter
+// would squeeze the four columns, so smaller screens use the row under the
+// grid, and swiping.
 function ArrowButton({
   side,
   label,
@@ -349,8 +354,8 @@ function ArrowButton({
       aria-label={label}
       title={label}
       className={cn(
-        "absolute top-1/2 z-20 hidden size-11 -translate-y-1/2 rounded-full bg-background shadow-lg disabled:opacity-0 lg:inline-flex",
-        side === "left" ? "-left-5 xl:-left-6" : "-right-5 xl:-right-6",
+        "absolute top-1/2 z-20 hidden size-10 -translate-y-1/2 rounded-full bg-background shadow-lg disabled:opacity-0 xl:inline-flex",
+        side === "left" ? "left-0 2xl:-left-14" : "right-0 2xl:-right-14",
       )}
     >
       <Icon className="size-5" />

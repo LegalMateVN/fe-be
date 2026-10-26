@@ -21,4 +21,8 @@ export enum NotificationType {
   CONSULTATION_REQUESTED = 'consultation_requested',
   // To the user or lawyer whose top-up was paid. data: { amount, provider }
   TOPUP_SUCCEEDED = 'topup_succeeded',
+  // To the owner, once an admin transferred the money. data: { amount, reference }
+  WITHDRAWAL_PAID = 'withdrawal_paid',
+  // To the owner; the money is back in their wallet. data: { amount, reason }
+  WITHDRAWAL_REJECTED = 'withdrawal_rejected',
 }

@@ -21,9 +21,9 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 2 | Đăng ký luật sư + admin kiểm duyệt (§5), cập nhật chứng chỉ/giấy tờ sau khi duyệt (giữ bản cũ), kiểm tra file tải lên theo nội dung thật | ✅ fe-be PR #6 (migration 029–034) |
 | — | Xoá tài khoản: xoá mềm, bắt buộc lý do khi tự xoá, admin khôi phục trong 14 ngày, sau đó ẩn danh hoá (§7) | ✅ fe-be PR #8 (migration 035) |
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
-| 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): nhánh `feat/lawyer-services-schedule-search` (không thêm migration) |
-| 4 | Phiên tư vấn | ⏳ Bảng `Consultations` đã có (PR #9, chỉ đọc); còn `POST /consultations`, luồng duyệt/huỷ, cron |
-| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | 🔄 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, nhánh `feature/wallet-core`). Còn: 5.2 nạp tiền, 5.3 rút tiền, 5.4 màn tài chính admin |
+| 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
+| 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, nhánh `feat/consultation-booking`). Còn: 4b luật sư nhận/từ chối, huỷ, cron, trang "Lịch hẹn của tôi" hai phía; 4c tư vấn ngay |
+| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | 🔄 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). Còn: 5.2 nạp tiền, 5.3 rút tiền, 5.4 màn tài chính admin |
 | 6 | Chat realtime | ⏳ |
 | 7 | Đánh giá, báo cáo, tranh chấp | ⏳ Bảng `Reviews` đã có (PR #9, chỉ hiển thị); còn viết đánh giá, báo cáo, tranh chấp |
 | 8 | Gọi điện | ⏳ |
@@ -31,9 +31,16 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
-- Bước 4: `POST /consultations` (đặt lịch) phải đọc khung giờ chứa giờ đặt bằng
-  `SELECT … FOR SHARE` trong cùng transaction với lệnh tạo phiên, vì xoá khung
-  giờ khoá dòng đó `FOR UPDATE` rồi mới kiểm tra phiên bên trong (§3.1).
+- Bước 4b: lịch hẹn demo (`npm run seed:demo`) không giữ tiền qua sổ cái ví,
+  nên hoàn/giải ngân chúng sẽ bị `LedgerMismatchError`. Trước khi bật cron hết
+  hạn, cho seed giữ tiền thật (qua `WalletService`) hoặc để cron bỏ qua phiên
+  không có dòng `hold`.
+- Bước 4b: thông báo `consultation_requested` chưa có trang đích; thêm trang
+  yêu cầu trong `/lawyer` rồi nối link trong `notification-bell.tsx`.
+- Bước 4b: nhắc lịch (`consultation_reminder`, chỉ phiên `confirmed`) gửi cả
+  thông báo trong app lẫn email (module `mail`), vì chuông chỉ hiện khi người
+  dùng đang mở web. Người đặt không nhận thông báo lúc tự đặt (đã có hộp thoại
+  xác nhận, giống hệ thống tương tự); họ xem lại ở trang "Lịch hẹn của tôi".
 - Bước 4–5: điều kiện chặn xoá tài khoản khi ví còn tiền hoặc còn phiên chưa
   xong, admin xoá cưỡng bức kèm hoàn tiền (§7).
 - Bước 6: giữ tin nhắn người dùng ↔ luật sư khi một bên bị xoá, cách hiển thị
@@ -531,6 +538,26 @@ stateDiagram-v2
 
 Luật sư huỷ phiên được tính vào `cancelCount` để admin theo dõi.
 
+**Đặt lịch** (`POST /consultations`, chỉ tài khoản `user`;
+`ConsultationBookingService`). Kiểm tra theo thứ tự, dừng ở lỗi đầu tiên:
+
+1. Dịch vụ đang bật của luật sư đã duyệt, tài khoản hoạt động và chưa xoá
+   (không thì 404, như trang hồ sơ); dịch vụ cho đặt lịch, luật sư đang nhận
+   yêu cầu (`isAcceptingRequests`) (400).
+2. Giờ bắt đầu giống giờ bảng đặt lịch đưa ra: trên lưới `slotStepMinutes`,
+   sau hiện tại, kết thúc trong `scheduleHorizonDays` (400).
+3. Trong một transaction: đọc khung giờ rảnh chứa trọn `[startAt, endAt)` bằng
+   `FOR SHARE` (không có thì 409), tạo phiên `requested` / `held` với giá, %
+   phí, phí và thu nhập chốt tại lúc đặt (phí làm tròn tới đồng, luật sư nhận
+   phần còn lại), trùng giờ thì ràng buộc `EXCLUDE` từ chối (409, phân biệt
+   luật sư bận hay chính người dùng bận), rồi `holdForConsultation` (thiếu
+   tiền thì 400 và không còn gì được ghi), ghi `status_changed`, báo luật sư
+   `consultation_requested`.
+
+`respondBy` = mốc sớm hơn giữa lúc đặt + `requestResponseHours` và
+`startAt`. Giao diện hiện hộp thoại xác nhận với số dư ví trước khi gửi; khách
+chưa đăng nhập được đưa sang `/login?next=…` rồi quay lại.
+
 ### Luồng tư vấn ngay
 
 ```mermaid
@@ -654,9 +681,10 @@ gì và trả `false`; số tiền 0 (phiên miễn phí) cũng không làm gì.
 | `settleEarning(m, { consultationId, lawyerUserId, amount })` | Hết `earningHoldHours`, không khiếu nại | luật sư `pendingBalance` → `balance` | Phải đã release đúng `amount` |
 
 Kiểm tra sai thì ném `LedgerMismatchError` (lỗi của bên gọi, không phải lỗi
-người dùng). Hoàn tiền khi tranh chấp sau release làm ở bước 7. Bảng
-`Consultations` hiện chưa có `settlementStatus` / `settleAt`; bước 4 thêm hai
-cột này khi nối luồng tiền.
+người dùng). Hoàn tiền khi tranh chấp sau release làm ở bước 7.
+`Consultations.settlementStatus` (migration 040) đổi cùng transaction với lệnh
+chuyển tiền; `settleAt` ghi lúc release. Phiên có trước migration (dữ liệu
+demo) được điền theo `status`.
 - Rút tiền: tối thiểu `minWithdrawalAmount`, tổng mỗi ngày không vượt
   `dailyWithdrawalLimit`, admin duyệt tay và ghi `payoutReference` (mã giao dịch
   ngân hàng).
@@ -740,7 +768,7 @@ cuộc trò chuyện của tài khoản bị xoá, nên bên còn lại mất l�
 |---|---|
 | 2. Luật sư và kiểm duyệt | `Role.lawyer`, `LawyerProfiles`, `LawyerExperiences`, `LawyerDocuments`, `LawyerVerificationRequests`, `PracticeAreas`, `LawyerPracticeAreas`, `PlatformSettings`, `Notifications` |
 | 3. Dịch vụ và lịch | `LawyerServices`, `LawyerAvailabilities` (✅ migration 036) |
-| 4. Phiên tư vấn | `Consultations` kèm 2 ràng buộc `EXCLUDE` (✅ migration 037), `ConsultationEvents`, `Conversations`, cron |
+| 4. Phiên tư vấn | `Consultations` kèm 2 ràng buộc `EXCLUDE` (✅ migration 037), `settlementStatus` / `settleAt` và `ConsultationEvents` (✅ migration 040), `Conversations`, cron |
 | 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions`, `TopupOrders`, `BankAccounts`, `WithdrawalRequests` |
 | 6. Chat realtime | Socket.IO gateway, `consultation_messages` (MongoDB), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
 | 7. Đánh giá, báo cáo | `Reviews` (✅ migration 038), `Reports`, xử lý tranh chấp |

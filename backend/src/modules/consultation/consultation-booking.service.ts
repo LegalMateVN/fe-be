@@ -175,7 +175,10 @@ export class ConsultationBookingService {
     this.logger.log(
       `User id=${clientId} booked consultation id=${consultation.id} with lawyer profile id=${lawyer.id}`,
     );
-    return toClientConsultation(consultation, lawyer);
+    return toClientConsultation(consultation, lawyer, {
+      now,
+      cancelCutoffMinutes: settings.cancelCutoffMinutes,
+    });
   }
 
   // Only what users can see: an active service of an approved lawyer whose

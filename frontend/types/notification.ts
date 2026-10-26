@@ -9,6 +9,14 @@ export type NotificationType =
   | "credential_update_approved"
   | "credential_update_rejected"
   | "consultation_requested"
+  | "consultation_confirmed"
+  | "consultation_rejected"
+  | "consultation_expired"
+  | "consultation_cancelled"
+  | "consultation_reminder"
+  | "consultation_started"
+  | "summary_required"
+  | "consultation_completed"
   | "topup_succeeded";
 
 export interface AppNotification {

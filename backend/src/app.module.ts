@@ -27,6 +27,7 @@ import { PlatformSettingsModule } from './modules/platform-settings/platform-set
 import { PracticeAreaModule } from './modules/practice-area/practice-area.module';
 import { ReviewModule } from './modules/review/review.module';
 import { ThinkingLevelModule } from './modules/thinking-level/thinking-level.module';
+import { TopupModule } from './modules/topup/topup.module';
 import { UserModule } from './modules/user/user.module';
 import { WalletModule } from './modules/wallet/wallet.module';
 
@@ -96,6 +97,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
     ConsultationModule,
     ReviewModule,
     WalletModule,
+    TopupModule,
   ],
   controllers: [AppController],
   providers: [

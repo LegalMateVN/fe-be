@@ -14,6 +14,7 @@ import {
 import { useTranslation } from "@/hooks/use-translation";
 import { logStoreError } from "@/lib/api-error";
 import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
+import { formatVnd } from "@/lib/booking-slots";
 import { formatDateTime } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
 import * as notificationService from "@/services/notification.service";
@@ -30,6 +31,7 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   lawyer_credential_update_submitted: "notification.lawyerCredentialUpdateSubmitted",
   credential_update_approved: "notification.credentialUpdateApproved",
   credential_update_rejected: "notification.credentialUpdateRejected",
+  topup_succeeded: "notification.topupSucceeded",
 };
 
 function getNotificationLink(notification: AppNotification): string | null {
@@ -42,12 +44,24 @@ function getNotificationLink(notification: AppNotification): string | null {
     case "credential_update_approved":
     case "credential_update_rejected":
       return "/lawyer";
+    case "topup_succeeded":
+      return "/wallet";
     default:
       return null;
   }
 }
 
 // triggerClassName restyles the bell for colored headers (site header).
+// `amount` is stored as plain VND; shown in the reader's number format.
+function withFormattedAmount(
+  data: AppNotification["data"],
+  locale: "vi" | "en",
+): AppNotification["data"] {
+  return typeof data.amount === "number"
+    ? { ...data, amount: formatVnd(data.amount, locale) }
+    : data;
+}
+
 export function NotificationBell({
   triggerClassName,
 }: {
@@ -197,7 +211,7 @@ export function NotificationBell({
                       // A type added on the backend before this list knows it
                       // falls back to a generic line instead of crashing.
                       t(NOTIFICATION_TEXT[notification.type] ?? "notification.generic"),
-                      notification.data,
+                      withFormattedAmount(notification.data, locale),
                     )}
                   </span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">

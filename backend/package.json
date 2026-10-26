@@ -22,7 +22,9 @@
     "migration:generate": "npm run typeorm -- -d ./src/data-source.ts migration:generate",
     "migration:run": "npm run typeorm -- -d ./src/data-source.ts migration:run",
     "migration:revert": "npm run typeorm -- -d ./src/data-source.ts migration:revert",
-    "seed:demo": "ts-node -r tsconfig-paths/register ./src/database/seeds/seed-demo-data.ts"
+    "seed:demo": "ts-node -r tsconfig-paths/register ./src/database/seeds/seed-demo-data.ts",
+    "payos:check": "ts-node -r tsconfig-paths/register ./src/scripts/payos.ts check",
+    "payos:webhook": "ts-node -r tsconfig-paths/register ./src/scripts/payos.ts webhook"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.1",
@@ -37,6 +39,7 @@
     "@nestjs/swagger": "^11.4.6",
     "@nestjs/throttler": "^6.5.0",
     "@nestjs/typeorm": "^11.0.3",
+    "@payos/node": "^2.0.5",
     "@types/nodemailer": "^8.0.1",
     "axios": "^1.19.0",
     "bcrypt": "^6.0.0",

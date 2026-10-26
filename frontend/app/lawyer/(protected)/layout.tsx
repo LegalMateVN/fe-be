@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Banknote,
   BriefcaseBusiness,
   CalendarClock,
   ChevronsUpDown,
@@ -70,7 +71,10 @@ const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
   },
   {
     label: "lawyerNav.groupFinance",
-    items: [{ href: "/lawyer/wallet", label: "wallet.title", icon: Wallet }],
+    items: [
+      { href: "/lawyer/wallet", label: "wallet.title", icon: Wallet },
+      { href: "/lawyer/withdraw", label: "withdrawal.title", icon: Banknote },
+    ],
   },
 ];
 

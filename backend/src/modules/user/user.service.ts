@@ -20,6 +20,7 @@ import { Paginated, paginate } from 'src/common/pagination';
 import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
 import { getDeletionGraceDays, getPurgeDate } from './account-deletion';
 import { ChangePasswordDto } from './dto/changePassword.dto';
+import { AccountDeletionGuard } from './account-deletion.guard.service';
 import { DeleteAccountDto } from './dto/deleteAccount.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
 import { QueryUserDto, UserStatusFilter } from './dto/queryUser.dto';
@@ -57,6 +58,7 @@ export class UserService {
     private userRepository: Repository<User>,
     private readonly minioService: MinioService,
     private readonly configService: ConfigService,
+    private readonly accountDeletionGuard: AccountDeletionGuard,
   ) {}
 
   // Attaches avatarUrl (built from avatarObjectKey) before returning a
@@ -322,6 +324,10 @@ export class UserService {
     if (user.role === Role.ADMIN) {
       throw new ForbiddenException(t('user.adminCannotBeDeleted'));
     }
+    // Money and unfinished consultations come first (§7): deleting blocks
+    // the account at once, so whatever is left in the wallet could never be
+    // withdrawn. The forced delete that refunds instead is step 5.4.
+    await this.accountDeletionGuard.assertDeletable(id);
 
     const result = await this.userRepository
       .createQueryBuilder()

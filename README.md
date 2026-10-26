@@ -61,7 +61,7 @@ HTTP; this repo contains no RAG logic itself.
 | Review / report a lawyer after a completed consultation | 🚧 | |
 | Wallet: balance and transaction history | ✅ | `/wallet` for users, `/lawyer/wallet` in the lawyer portal, `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
 | Wallet top-up: PayOS (VietQR, real money) and MoMo (sandbox) | ✅ | `/wallet/topup` → gateway page → `/wallet/topups/:orderCode`; `topup` module, one class per gateway. Set the keys in `backend/.env` (see `.env.example`), check PayOS with `npm run payos:check`. Works on localhost without a webhook: the order is confirmed by asking the gateway |
-| Wallet: withdrawal request | 🚧 | |
+| Wallet: withdrawal request | ✅ | `/wallet/withdraw` (`/lawyer/withdraw` in the portal): save a bank account, ask to be paid out. The money moves to `ESCROW` at once and comes back if the request is refused or cancelled; an admin transfers it by hand — see `phase2-data-model.md` §3.3 / §6 |
 
 ### Lawyer
 
@@ -75,7 +75,7 @@ HTTP; this repo contains no RAG logic itself.
 | Receive / view / accept / reject consultation requests | 🚧 | |
 | Chat + call the user inside a consultation | 🚧 | Communication only allowed while the consultation is active |
 | Consultation list & history with per-session payment info | 🚧 | |
-| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | 🚧 | |
+| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | 🚧 | The wallet and withdrawals are in the portal (`/lawyer/wallet`, `/lawyer/withdraw`); the per-consultation earnings breakdown needs step 4 |
 
 ### Admin
 
@@ -89,7 +89,7 @@ HTTP; this repo contains no RAG logic itself.
 | Lawyer management + verification queue (view credentials, approve/reject with reason, credential update requests, lock/unlock) | ✅ | `/admin/lawyers`, notifications to admins and lawyers |
 | Consultation monitoring, history, dispute handling | 🚧 | |
 | Manual wallet adjustment (credit/debit with a reason shown to the user) | ✅ | Wallet button on the user list; for demos before top-ups exist |
-| Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | 🚧 | |
+| Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | 🚧 | The withdrawal queue is done (`/admin/withdrawals`: mark paid with the bank's reference, or refuse with a reason). The rest of the finance overview is step 5.4 |
 
 ## Architecture & tech stack
 
@@ -109,7 +109,7 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
 | Unstructured DB | MongoDB | ✅ via Mongoose — AI chat messages; 🚧 consultation chat messages |
 | File storage | MinIO | ✅ documents, avatars, chat attachments, exports, lawyer credentials |
 | Auth | passport-local + JWT (spec also lists Keycloak) | ✅ passport-local + `@nestjs/jwt` (`auth` module). Keycloak is deferred — see [Decisions](#decisions) |
-| Phone OTP for sensitive actions | Firebase Phone OTP | 🚧 (withdrawals, bank-account changes) |
+| Phone OTP for sensitive actions | Firebase Phone OTP | ❌ deferred — see [Decisions](#decisions) |
 | Realtime chat | NestJS WebSockets (Socket.IO) + Redis Pub/Sub adapter | 🚧 |
 | 1-1 video/audio call | WebRTC (`RTCPeerConnection`), Socket.IO signaling, Coturn/Metered STUN/TURN | 🚧 |
 | Background jobs | RabbitMQ | 🚧 (e.g. payment webhook processing, notifications, escrow release). Scheduled jobs run on `@nestjs/schedule` (daily account purge) |
@@ -128,6 +128,7 @@ change them as a side effect of another task.
 |---|---|---|
 | Vector DB (in `ai`) | **Keep Elasticsearch**, Qdrant from the spec is dropped | Elasticsearch already provides vector (KNN) + BM25 hybrid search with RRF fusion; a second vector store adds nothing |
 | Identity provider | **Keep passport-local + `@nestjs/jwt`** (users in Postgres `Users`). Keycloak is **deferred** — optional, only if time allows after the Phase 2 features ship | New features must use the existing `JwtAuthGuard` / `RolesGuard` / `@Roles`. A Keycloak migration would touch login/register/reset-password, `JwtStrategy` and the FE auth store, so it gets its own PR |
+| SMS OTP on withdrawals | **Deferred.** Withdrawals ship without it | Firebase Phone Auth has needed the Blaze plan (a billing card) since Sept 2024, bills every SMS sent — including codes nobody types — and only the first 10 a day are free. An admin reviews every payout by hand, so the risk is low. If a confirmation step is wanted later, an email OTP over the existing SMTP costs nothing |
 
 **Still open** — needed before building the related feature:
 
@@ -434,7 +435,7 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
 | `review`, `report` | Rating + comment once per completed consultation; reports about lawyers for admin handling |
 | `wallet` | `Wallet` per user/lawyer + immutable `WalletTransaction` ledger; balances: available / pending (held) |
 | `payment` | PayOS top-up: create payment link/QR, verify + process webhook |
-| `withdrawal` | Withdrawal requests (users and lawyers), OTP-confirmed, admin approve/reject |
+| `withdrawal` | ✅ Bank accounts + withdrawal requests (users and lawyers), admin approve/reject |
 | `notification` | In-app notifications (request received, profile approved/rejected, payment done...) |
 
 ### Money & wallet rules (🚧 apply when building finance features)
@@ -452,7 +453,7 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
 - Paying for a consultation moves money into a held/pending state; it becomes
   withdrawable for the lawyer only after completion (rules TBD, see
   [Decisions](#decisions)).
-- Sensitive actions (withdrawals, bank-account changes) require OTP.
+- Sensitive actions (withdrawals, bank-account changes) require OTP — **deferred**, see [Decisions](#decisions).
 
 ### Realtime (🚧)
 
@@ -505,7 +506,7 @@ Planned routes (🚧 proposed):
 
 | Area | Routes |
 |---|---|
-| User | `/consultations`, `/consultations/[id]` (chat + call), `/wallet` |
+| User | `/consultations`, `/consultations/[id]` (chat + call) |
 | Lawyer portal | `/lawyer/{requests,consultations,earnings}` under `app/lawyer/(protected)` (role `lawyer`; add them to `NAV_GROUPS` in its `layout.tsx`) |
 | Admin | `/admin/(protected)/{lawyers,lawyer-verifications,consultations,finance,practice-areas}` |
 
@@ -536,6 +537,11 @@ npm run lint
 npm run build       # type-checks the whole app
 npm run test:e2e    # Playwright, browser flows against the running stack
 ```
+
+The backend E2E suites all talk to the **same database** and to shared rows
+(the `ESCROW` and `PLATFORM_REVENUE` wallets), so `test/jest-e2e.json` pins
+`maxWorkers: 1`. Running them in parallel makes any test that measures a
+balance before and after flaky.
 
 The frontend E2E tests (`frontend/e2e/`) drive a real browser against a
 running stack (`docker compose up -d` in `backend/`, migrations applied) and

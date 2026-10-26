@@ -18,7 +18,9 @@ import { interpolate, type Locale, type TranslationKey } from "@/lib/i18n/transl
 import { formatDateTime } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
 import * as notificationService from "@/services/notification.service";
+import { useAuthStore } from "@/store/auth-store";
 import type { AppNotification, NotificationType } from "@/types/notification";
+import type { UserRole } from "@/types/user";
 
 // Polled until the realtime gateway exists (step 6).
 const UNREAD_POLL_INTERVAL_MS = 30_000;
@@ -32,6 +34,14 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   credential_update_approved: "notification.credentialUpdateApproved",
   credential_update_rejected: "notification.credentialUpdateRejected",
   consultation_requested: "notification.consultationRequested",
+  consultation_confirmed: "notification.consultationConfirmed",
+  consultation_rejected: "notification.consultationRejected",
+  consultation_expired: "notification.consultationExpired",
+  consultation_cancelled: "notification.consultationCancelled",
+  consultation_reminder: "notification.consultationReminder",
+  consultation_started: "notification.consultationStarted",
+  summary_required: "notification.summaryRequired",
+  consultation_completed: "notification.consultationCompleted",
   topup_succeeded: "notification.topupSucceeded",
 };
 
@@ -51,7 +61,15 @@ function notificationParams(
   return data;
 }
 
-function getNotificationLink(notification: AppNotification): string | null {
+// Consultation notices go to each side's own page of that consultation.
+function getNotificationLink(
+  notification: AppNotification,
+  role: UserRole | undefined,
+): string | null {
+  if (notification.type.startsWith("consultation_") || notification.type === "summary_required") {
+    const base = role === "lawyer" ? "/lawyer/consultations" : "/consultations";
+    return `${base}/${notification.data.consultationSlug}`;
+  }
   switch (notification.type) {
     case "lawyer_verification_submitted":
     case "lawyer_credential_update_submitted":
@@ -76,6 +94,7 @@ export function NotificationBell({
 } = {}) {
   const router = useRouter();
   const { t, locale } = useTranslation();
+  const role = useAuthStore((state) => state.user?.role);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(false);
@@ -128,7 +147,7 @@ export function NotificationBell({
         .markRead(notification.id)
         .catch((err) => logStoreError("Failed to mark notification read", err));
     }
-    const link = getNotificationLink(notification);
+    const link = getNotificationLink(notification, role);
     if (link) router.push(link);
   };
 

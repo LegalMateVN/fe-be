@@ -2,10 +2,15 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LawyerAvailability } from '../lawyer/entities/lawyer-availability.entity';
 import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
+import { MailModule } from '../mail/mail.module';
 import { NotificationModule } from '../notification/notification.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
+import { UserModule } from '../user/user.module';
 import { WalletModule } from '../wallet/wallet.module';
 import { ConsultationBookingService } from './consultation-booking.service';
+import { ConsultationLawyerController } from './consultation-lawyer.controller';
+import { ConsultationLifecycleService } from './consultation-lifecycle.service';
+import { ConsultationSchedulerService } from './consultation-scheduler.service';
 import { ConsultationController } from './consultation.controller';
 import { ConsultationService } from './consultation.service';
 import { ConsultationEvent } from './entities/consultation-event.entity';
@@ -24,9 +29,16 @@ import { Consultation } from './entities/consultation.entity';
     WalletModule,
     NotificationModule,
     PlatformSettingsModule,
+    UserModule,
+    MailModule,
   ],
-  controllers: [ConsultationController],
-  providers: [ConsultationService, ConsultationBookingService],
+  controllers: [ConsultationController, ConsultationLawyerController],
+  providers: [
+    ConsultationService,
+    ConsultationBookingService,
+    ConsultationLifecycleService,
+    ConsultationSchedulerService,
+  ],
   // LawyerModule reads booked time for the public schedule.
   exports: [ConsultationService],
 })

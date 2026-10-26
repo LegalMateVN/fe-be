@@ -192,6 +192,27 @@ const vi = {
   'consultation.clientBusy': 'Bạn đã có một lịch tư vấn khác trùng giờ này',
   'consultation.problemRequired': 'Vui lòng mô tả vấn đề cần tư vấn',
   'consultation.problemTooLong': 'Mô tả vấn đề tối đa {max} ký tự',
+  'consultation.notFound': 'Không tìm thấy lịch hẹn',
+  'consultation.statusChanged': 'Lịch hẹn vừa thay đổi trạng thái, vui lòng tải lại trang',
+  'consultation.cannotRespond': 'Yêu cầu này không còn chờ bạn trả lời',
+  'consultation.cannotCancel': 'Lịch hẹn này không huỷ được nữa',
+  'consultation.cancelCutoff': 'Chỉ huỷ được chậm nhất {minutes} phút trước giờ hẹn',
+  'consultation.cannotSubmitSummary': 'Chỉ gửi được kết quả tư vấn khi phiên đang diễn ra',
+  'consultation.reasonRequired': 'Vui lòng cho khách hàng biết lý do',
+  'consultation.reasonTooLong': 'Lý do tối đa {max} ký tự',
+  'consultation.summaryRequired': 'Vui lòng nhập tóm tắt buổi tư vấn',
+  'consultation.legalBasisRequired': 'Vui lòng nhập căn cứ pháp lý',
+  'consultation.recommendationsRequired': 'Vui lòng nhập khuyến nghị cho khách hàng',
+  'consultation.accepted': 'Đã nhận lịch hẹn',
+  'consultation.rejected': 'Đã từ chối yêu cầu',
+  'consultation.cancelled': 'Đã huỷ lịch hẹn',
+  'consultation.completed': 'Đã gửi kết quả tư vấn',
+
+  // consultation reminder email
+  'mail.consultationReminderSubject': 'Nhắc lịch: "{service}" lúc {startAt}',
+  'mail.consultationReminderGreeting': 'Xin chào {name},',
+  'mail.consultationReminderBody': 'Buổi tư vấn "{service}" với {counterpart} sẽ bắt đầu sau khoảng {minutes} phút, lúc {startAt}.',
+  'mail.consultationReminderCta': 'Xem lịch hẹn',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -380,6 +401,27 @@ const en: Record<keyof typeof vi, string> = {
   'consultation.clientBusy': 'You already have another consultation at this time',
   'consultation.problemRequired': 'Please describe what you need advice on',
   'consultation.problemTooLong': 'The description can be at most {max} characters',
+  'consultation.notFound': 'Consultation not found',
+  'consultation.statusChanged': 'This consultation just changed, please reload the page',
+  'consultation.cannotRespond': 'This request is no longer waiting for your answer',
+  'consultation.cannotCancel': 'This consultation can no longer be cancelled',
+  'consultation.cancelCutoff': 'You can cancel up to {minutes} minutes before the start',
+  'consultation.cannotSubmitSummary': 'The outcome can only be sent while the consultation is in progress',
+  'consultation.reasonRequired': 'Please tell the client why',
+  'consultation.reasonTooLong': 'The reason can be at most {max} characters',
+  'consultation.summaryRequired': 'Please write a summary of the consultation',
+  'consultation.legalBasisRequired': 'Please give the legal basis',
+  'consultation.recommendationsRequired': 'Please give your recommendations to the client',
+  'consultation.accepted': 'Booking accepted',
+  'consultation.rejected': 'Request rejected',
+  'consultation.cancelled': 'Booking cancelled',
+  'consultation.completed': 'Outcome sent',
+
+  // consultation reminder email
+  'mail.consultationReminderSubject': 'Reminder: "{service}" at {startAt}',
+  'mail.consultationReminderGreeting': 'Hello {name},',
+  'mail.consultationReminderBody': 'Your consultation "{service}" with {counterpart} starts in about {minutes} minutes, at {startAt}.',
+  'mail.consultationReminderCta': 'View the consultation',
 };
 
 export type MessageKey = keyof typeof vi;

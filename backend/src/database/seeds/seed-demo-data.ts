@@ -2,6 +2,10 @@ import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { EntityManager } from 'typeorm';
 import { AppDataSource } from '../../data-source';
+import { User } from '../../modules/user/entities/user.entity';
+import { WalletTransaction } from '../../modules/wallet/entities/wallet-transaction.entity';
+import { Wallet } from '../../modules/wallet/entities/wallet.entity';
+import { WalletService } from '../../modules/wallet/wallet.service';
 
 // Demo data for local development and presentations — NOT a migration, so
 // it never runs on its own. Fills the home page and the lawyer profile
@@ -831,21 +835,62 @@ function toConsultationValues(
   ];
 }
 
-// Demo money never goes through the wallet ledger: the status only says
-// where it would be, so the rows look like real ones on every page. Nothing
-// was held for the live demo bookings, so refunding or releasing one fails
-// WalletService's ledger check (LedgerMismatchError).
+// Past demo consultations never went through the wallet ledger: the
+// status only says where the money would be, so the rows look like real
+// ones on every page. The live ones (requested / confirmed) do hold real
+// ledger money (holdDemoBookings), so the lifecycle and its cron can
+// refund or release them like any booking.
 function settlementStatusFor(status: string): string {
   if (status === 'completed') return 'settled';
   if (status === 'cancelled') return 'refunded';
   return 'held';
 }
 
-// Removes the demo accounts. Consultations are deleted first because they
-// RESTRICT deleting the people in them; reviews go with them (CASCADE).
+// WalletService outside Nest: only the consultation methods are used, and
+// they work on the caller's EntityManager.
+function demoWalletService(): WalletService {
+  return new WalletService(
+    AppDataSource.getRepository(Wallet),
+    AppDataSource.getRepository(WalletTransaction),
+    AppDataSource.getRepository(User),
+    AppDataSource,
+  );
+}
+
+// Removes the demo accounts. Money still held for a consultation with a
+// demo account is refunded first, through the ledger — a real client who
+// booked a demo lawyer gets theirs back. Then the consultations go, because
+// they RESTRICT deleting the people in them (reviews go with them,
+// CASCADE), then the demo wallets with their history and top-up orders.
 async function removeDemoData(): Promise<number> {
   return AppDataSource.transaction(async (manager) => {
     const pattern = `%@${DEMO_EMAIL_DOMAIN}`;
+    const held: { id: number; userId: number; price: string }[] =
+      await manager.query(
+        `SELECT c."id", c."userId", c."price" FROM "Consultations" c
+         WHERE c."settlementStatus" = 'held'
+           AND EXISTS (
+             SELECT 1 FROM "WalletTransactions" t
+             WHERE t."idempotencyKey" = 'consultation:' || c."id" || ':hold'
+           )
+           AND (
+             c."userId" IN (SELECT "id" FROM "Users" WHERE "email" LIKE $1)
+             OR c."lawyerProfileId" IN (
+               SELECT p."id" FROM "LawyerProfiles" p
+               INNER JOIN "Users" u ON u."id" = p."userId"
+               WHERE u."email" LIKE $1
+             )
+           )`,
+        [pattern],
+      );
+    const wallets = demoWalletService();
+    for (const consultation of held) {
+      await wallets.refundConsultation(manager, {
+        consultationId: consultation.id,
+        userId: consultation.userId,
+        amount: Number(consultation.price),
+      });
+    }
     await manager.query(
       `DELETE FROM "Consultations"
        WHERE "userId" IN (SELECT "id" FROM "Users" WHERE "email" LIKE $1)
@@ -856,6 +901,21 @@ async function removeDemoData(): Promise<number> {
           )`,
       [pattern],
     );
+    const demoUsers = `SELECT "id" FROM "Users" WHERE "email" LIKE $1`;
+    await manager.query(
+      `DELETE FROM "WalletTransactions" WHERE "walletId" IN (
+         SELECT "id" FROM "Wallets" WHERE "userId" IN (${demoUsers})
+       )`,
+      [pattern],
+    );
+    await manager.query(
+      `DELETE FROM "Wallets" WHERE "userId" IN (${demoUsers})`,
+      [pattern],
+    );
+    await manager.query(
+      `DELETE FROM "TopupOrders" WHERE "userId" IN (${demoUsers})`,
+      [pattern],
+    );
     // The postgres driver returns [rows, affectedCount] for a DELETE.
     const [, affected]: [unknown[], number] = await manager.query(
       `DELETE FROM "Users" WHERE "email" LIKE $1`,
@@ -863,6 +923,55 @@ async function removeDemoData(): Promise<number> {
     );
     return affected;
   });
+}
+
+interface DemoHold {
+  consultationId: number;
+  userId: number;
+  price: number;
+}
+
+// The live demo bookings hold their price in ESCROW like real ones: each
+// demo client gets an admin adjustment of exactly what their bookings cost
+// (so the ledger still adds up), then every booking is held through
+// WalletService.
+async function holdDemoBookings(
+  manager: EntityManager,
+  holds: DemoHold[],
+  adminId: number | null,
+): Promise<void> {
+  const totals = new Map<number, number>();
+  for (const hold of holds) {
+    totals.set(hold.userId, (totals.get(hold.userId) ?? 0) + hold.price);
+  }
+  for (const [userId, total] of totals) {
+    const [{ id: walletId }]: { id: number }[] = await manager.query(
+      `INSERT INTO "Wallets" ("userId", "balance") VALUES ($1, $2) RETURNING "id"`,
+      [userId, total],
+    );
+    await manager.query(
+      `INSERT INTO "WalletTransactions"
+         ("groupId", "walletId", "direction", "bucket", "type", "amount",
+          "balanceBefore", "balanceAfter", "idempotencyKey", "note", "createdById")
+       VALUES ($1, $2, 'credit', 'available', 'adjustment', $3, 0, $3, $4, $5, $6)`,
+      [
+        randomUUID(),
+        walletId,
+        total,
+        `adjustment:${randomUUID()}`,
+        'Tiền demo cho các lịch hẹn mẫu',
+        adminId,
+      ],
+    );
+  }
+  const wallets = demoWalletService();
+  for (const hold of holds) {
+    await wallets.holdForConsultation(manager, {
+      consultationId: hold.consultationId,
+      userId: hold.userId,
+      amount: hold.price,
+    });
+  }
 }
 
 async function seedClients(
@@ -1024,6 +1133,7 @@ async function seedDemoData(): Promise<void> {
       clientIds.map((id) => [id, []]),
     );
     const profileIds: number[] = [];
+    const holds: DemoHold[] = [];
     const now = Date.now();
 
     for (const [index, lawyer] of LAWYERS.entries()) {
@@ -1258,6 +1368,15 @@ async function seedDemoData(): Promise<void> {
         [profileId],
       );
       const consultationIds = new Map(idRows.map((row) => [row.slug, row.id]));
+      for (const row of rows) {
+        if (row.status === 'requested' || row.status === 'confirmed') {
+          holds.push({
+            consultationId: consultationIds.get(row.slug)!,
+            userId: row.userId,
+            price: row.service.price,
+          });
+        }
+      }
       await insertRows(
         manager,
         'Reviews',
@@ -1297,6 +1416,8 @@ async function seedDemoData(): Promise<void> {
         }),
       );
     }
+
+    await holdDemoBookings(manager, holds, reviewerId);
 
     // The profile counters are denormalized totals of the rows above.
     await manager.query(

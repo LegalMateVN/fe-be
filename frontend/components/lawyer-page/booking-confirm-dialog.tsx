@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CalendarCheck, CircleCheck, Loader2, Wallet } from "lucide-react";
+import { AlertCircle, CalendarCheck, CalendarDays, CircleCheck, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -111,9 +111,12 @@ export function BookingConfirmDialog({
               </DialogDescription>
             </DialogHeader>
             <DialogFooter>
-              <Link href="/wallet" className={buttonVariants({ variant: "outline" })}>
-                <Wallet />
-                {t("booking.viewWallet")}
+              <Link
+                href={`/consultations/${booked.slug}`}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                <CalendarDays />
+                {t("booking.viewConsultation")}
               </Link>
               <Button onClick={() => onClose(true)}>{t("booking.close")}</Button>
             </DialogFooter>

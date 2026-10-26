@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import {
+  findDeletionBlockers,
   getDeletionGraceDays,
   getPurgeCutoff,
   getPurgeDate,
@@ -36,5 +37,51 @@ describe('purge dates', () => {
     const justAfter = new Date('2026-10-15T08:00:01Z');
     expect(getPurgeCutoff(justBefore, 14) > deletedAt).toBe(false);
     expect(getPurgeCutoff(justAfter, 14) > deletedAt).toBe(true);
+  });
+});
+
+describe('findDeletionBlockers', () => {
+  const settled = {
+    balance: 0,
+    pendingBalance: 0,
+    pendingWithdrawals: 0,
+    activeConsultations: 0,
+  };
+
+  it('lets a settled account go', () => {
+    expect(findDeletionBlockers(settled)).toEqual([]);
+  });
+
+  it('keeps money from being stranded in a blocked account', () => {
+    expect(findDeletionBlockers({ ...settled, balance: 50_000 })).toEqual([
+      'walletBalance',
+    ]);
+    // A lawyer's earning still inside the dispute window counts too.
+    expect(findDeletionBlockers({ ...settled, pendingBalance: 1 })).toEqual([
+      'walletBalance',
+    ]);
+  });
+
+  it('waits for a withdrawal an admin has not handled yet', () => {
+    expect(findDeletionBlockers({ ...settled, pendingWithdrawals: 1 })).toEqual(
+      ['pendingWithdrawal'],
+    );
+  });
+
+  it('waits for consultations that can still move money', () => {
+    expect(
+      findDeletionBlockers({ ...settled, activeConsultations: 2 }),
+    ).toEqual(['activeConsultation']);
+  });
+
+  it('reports every reason at once so the screen can list them', () => {
+    expect(
+      findDeletionBlockers({
+        balance: 10_000,
+        pendingBalance: 0,
+        pendingWithdrawals: 1,
+        activeConsultations: 1,
+      }),
+    ).toEqual(['walletBalance', 'pendingWithdrawal', 'activeConsultation']);
   });
 });

@@ -6,13 +6,16 @@ import {
   ArrowUpRight,
   Clock,
   Loader2,
+  Plus,
   Wallet,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
+import { RequireWalletOwner } from "@/components/wallet/require-wallet-owner";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
@@ -22,29 +25,15 @@ import { formatDateTime } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
 import { WALLET_TRANSACTION_LABEL } from "@/lib/wallet";
 import * as walletService from "@/services/wallet.service";
-import { useAuthStore } from "@/store/auth-store";
 import type { WalletSummary, WalletTransaction } from "@/types/wallet";
 
 // The signed-in user's or lawyer's wallet: balances and the ledger history.
-// Admins have no wallet.
 export default function WalletPage() {
-  const router = useRouter();
-  const user = useAuthStore((state) => state.user);
-  const hasHydrated = useAuthStore((state) => state.hasHydrated);
-
-  useEffect(() => {
-    if (!hasHydrated) return;
-    if (!user) {
-      router.push("/login");
-    } else if (user.role === "admin") {
-      router.push("/admin/dashboard");
-    }
-  }, [hasHydrated, user, router]);
-
-  if (!hasHydrated || !user || user.role === "admin") {
-    return null;
-  }
-  return <WalletContent isLawyer={user.role === "lawyer"} />;
+  return (
+    <RequireWalletOwner>
+      {(role) => <WalletContent isLawyer={role === "lawyer"} />}
+    </RequireWalletOwner>
+  );
 }
 
 function WalletContent({ isLawyer }: { isLawyer: boolean }) {
@@ -92,11 +81,20 @@ function WalletContent({ isLawyer }: { isLawyer: boolean }) {
       {/* Extra bottom room on phones so the floating AI button doesn't sit
           on the pagination. */}
       <div className="mx-auto w-full max-w-5xl space-y-5 px-4 pt-6 pb-24 sm:px-6 sm:pb-6 lg:px-8">
-        <div>
-          <h1 className="text-2xl font-bold">{t("wallet.title")}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {t("wallet.subtitle")}
-          </p>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-2xl font-bold">{t("wallet.title")}</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              {t("wallet.subtitle")}
+            </p>
+          </div>
+          <Link
+            href="/wallet/topup"
+            className={cn(buttonVariants(), "h-10 w-full sm:w-auto")}
+          >
+            <Plus className="size-4" />
+            {t("topup.cta")}
+          </Link>
         </div>
 
         {summaryError && <ErrorBox message={summaryError} />}

@@ -60,7 +60,8 @@ HTTP; this repo contains no RAG logic itself.
 | Realtime chat + 1-1 audio/video call within a consultation | 🚧 | Socket.IO + WebRTC |
 | Review / report a lawyer after a completed consultation | 🚧 | |
 | Wallet: balance and transaction history | ✅ | `/wallet` (users and lawyers), `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
-| Wallet: top-up (PayOS QR, MoMo sandbox), withdrawal request | 🚧 | |
+| Wallet top-up: PayOS (VietQR, real money) and MoMo (sandbox) | ✅ | `/wallet/topup` → gateway page → `/wallet/topups/:orderCode`; `topup` module, one class per gateway. Set the keys in `backend/.env` (see `.env.example`), check PayOS with `npm run payos:check`. Works on localhost without a webhook: the order is confirmed by asking the gateway |
+| Wallet: withdrawal request | 🚧 | |
 
 ### Lawyer
 
@@ -111,7 +112,7 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
 | Realtime chat | NestJS WebSockets (Socket.IO) + Redis Pub/Sub adapter | 🚧 |
 | 1-1 video/audio call | WebRTC (`RTCPeerConnection`), Socket.IO signaling, Coturn/Metered STUN/TURN | 🚧 |
 | Background jobs | RabbitMQ | 🚧 (e.g. payment webhook processing, notifications, escrow release). Scheduled jobs run on `@nestjs/schedule` (daily account purge) |
-| Payments | PayOS (QR bank transfer + webhook) | 🚧 PayOS + MoMo sandbox, one gateway class each |
+| Payments | PayOS (QR bank transfer + webhook) | ✅ PayOS (`@payos/node`) + MoMo sandbox, one gateway class each; webhook/IPN plus reconciliation by querying the gateway |
 | Logging | NestJS Logger | ✅ `LoggingInterceptor`, `AllExceptionsFilter` |
 | AI assistant | Gemini + Elasticsearch (hybrid BM25 + vector search) | ✅ in the `ai` repo. The spec's Qdrant is dropped — see [Decisions](#decisions) |
 

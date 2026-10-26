@@ -51,12 +51,12 @@ HTTP; this repo contains no RAG logic itself.
 |---|---|---|
 | Register / login / forgot & reset password / profile + avatar | ✅ | `auth`, `user` modules |
 | Delete own account (re-enter password, pick a reason) | ✅ | Soft delete: blocked at once, an admin can restore it for `ACCOUNT_DELETION_GRACE_DAYS` (14), then `AccountPurgeService` anonymizes it — see `phase2-data-model.md` §7 |
-| Public home page (banner + 3 entry points, top-rated lawyers filterable by practice area, AI assistant, how it works, FAQ) | ✅ | `app/(site)`, shared red header/footer in `components/site/`. Lawyers come from the public `GET /lawyers` (filterable by area via `/?area=<slug>`; the header's "Lĩnh vực" menu goes to the search page instead). "Tư vấn ngay" / "Đặt lịch hẹn" show a coming-soon dialog until those steps exist. Stock photos in `frontend/public/images` (sources in `SOURCES.md`) |
+| Public home page (banner + 3 entry points, top-rated lawyers filterable by practice area, AI assistant, how it works, FAQ) | ✅ | `app/(site)`, shared red header/footer in `components/site/`. Lawyers come from the public `GET /lawyers` (filterable by area via `/?area=<slug>`; the header's "Lĩnh vực" menu goes to the search page instead). "Đặt lịch hẹn" opens the lawyer search (booking starts from a lawyer's page); "Tư vấn ngay" shows a coming-soon dialog until instant consultations exist. Stock photos in `frontend/public/images` (sources in `SOURCES.md`) |
 | AI assistant chat (streaming, citations, attachments, history, rename/pin, export to DOCX) | ✅ | Full page at `/assistant`, plus a floating widget on public pages (`components/chat-widget.tsx`) sharing the same state. Suggested questions come from articles actually in the corpus (public `GET /legal-topics`, built from `document_chunks.metadata`), so they're always answerable; picking one sends it. `chat-session` (Postgres), `chat-messages` (Mongo), `ai` client |
 | "Not found" fallback → suggest hiring a lawyer | 🚧 | AI returns `status: "no_context"`; FE should show a CTA to the lawyer search. Fallback wording must match the spec — see the `ai` README |
 | View a lawyer's profile (bio, practice details, practice areas, services & fees, work/education, reviews, similar lawyers) | ✅ | `/lawyers/[slug]`, opened from any lawyer card. Public `GET /lawyers/:slug`, `GET /lawyers/:slug/reviews`, `GET /lawyers/:slug/availability`; only `APPROVED` + active lawyers (others are a 404). Reviewer names are masked ("Nguyễn V. A.") or anonymous |
 | Search/filter lawyers | ✅ | `/lawyers`: name, practice area, province, price range, minimum rating, sort; filters live in the URL so the header's "Lĩnh vực" menu links to `/lawyers?area=<slug>`. `GET /lawyers` + `GET /lawyers/provinces`. The home page lists them 8 at a time with left/right arrows (next page fetched on demand) |
-| Pick a service offering and send a hire request | 🚧 | The profile's sticky booking panel already works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`); only its submit still shows the coming-soon dialog until `POST /consultations` exists |
+| Pick a service offering and send a hire request | ✅ scheduled / 🚧 instant | The profile's sticky booking panel works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`). A scheduled booking is confirmed in a dialog against the wallet balance and sent to `POST /consultations` (`ConsultationBookingService`): the price is held in `ESCROW` and the lawyer is notified. Guests sign in first (`/login?next=…`). Instant requests still show the coming-soon dialog |
 | Realtime chat + 1-1 audio/video call within a consultation | 🚧 | Socket.IO + WebRTC |
 | Review / report a lawyer after a completed consultation | 🚧 | |
 | Wallet: balance and transaction history | ✅ | `/wallet` for users, `/lawyer/wallet` in the lawyer portal, `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
@@ -169,9 +169,10 @@ Existing backend modules: `auth`, `user`, `chat-session`, `chat-messages`,
 `ai` (HTTP client to the `ai` service), `document`, `document_chunk`,
 `dashboard`, `thinking-level`, `gemini-provider`, `gemini-model`, `minio`,
 `mail`, `health`, `practice-area`, `platform-settings`, `notification`,
-`lawyer` (also owns `LawyerServices` / `LawyerAvailabilities`), and the
-read-only beginnings of `consultation` and `review` (entities + the queries
-the public profile needs; no write endpoints yet).
+`lawyer` (also owns `LawyerServices` / `LawyerAvailabilities`), `wallet`,
+`consultation` (booking so far: `POST /consultations`, `ConsultationEvents`;
+accepting, cancelling and the cron come next) and the read-only beginnings
+of `review` (entity + the queries the public profile needs).
 
 ## Getting started
 
@@ -291,7 +292,7 @@ has no `ts-node`).
 Naming: `src/database/migrations/<timestamp>-<PascalCaseDescription>.ts`, class
 `<PascalCaseDescription><timestamp>`. The project uses a sequential fake
 timestamp — use the next number after the highest existing one (currently
-`1700000000038`, so the next is `1700000000039`). Every migration needs a
+`1700000000040`, so the next is `1700000000041`). Every migration needs a
 working `down()`, and a header comment explaining **why** the change exists.
 
 ### Demo data

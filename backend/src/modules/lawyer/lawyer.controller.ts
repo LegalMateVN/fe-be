@@ -53,6 +53,18 @@ export class LawyerController {
     return new ResponseData(items, HttpStatus.OK, HttpMessage.OK, meta);
   }
 
+  // Declared before ':slug', which would otherwise take the path.
+  @Get('provinces')
+  @ApiOperation({
+    summary: 'Provinces of approved lawyers with how many practise there',
+  })
+  async findProvinces(): Promise<
+    ResponseData<{ province: string; count: number }>
+  > {
+    const provinces = await this.lawyerDirectoryService.findProvinces();
+    return new ResponseData(provinces, HttpStatus.OK, HttpMessage.OK);
+  }
+
   @Get(':slug')
   @ApiOperation({
     summary:

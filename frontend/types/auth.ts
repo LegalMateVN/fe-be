@@ -14,6 +14,9 @@ export interface AuthUser {
 export interface LoginPayload {
   email: string;
   password: string;
+  // The sign-in page in use; the backend refuses another role's account
+  // with 403 and data.accountRole (see lib/portal.ts).
+  portal?: AuthUser["role"];
 }
 
 export interface RegisterPayload {

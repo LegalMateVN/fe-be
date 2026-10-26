@@ -23,6 +23,10 @@ const vi = {
   'auth.forgotPasswordCooldown': 'Bạn vừa yêu cầu đặt lại mật khẩu, vui lòng thử lại sau ít phút',
   'auth.forgotPasswordSuccess': 'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu',
   'auth.resetPasswordSuccess': 'Đặt lại mật khẩu thành công',
+  'auth.useLawyerPortal': 'Đây là tài khoản luật sư, vui lòng đăng nhập ở trang dành cho luật sư',
+  'auth.useUserPortal': 'Đây là tài khoản khách hàng, vui lòng đăng nhập ở trang đăng nhập dành cho khách hàng',
+  'auth.useAdminPortal': 'Đây là tài khoản quản trị, vui lòng đăng nhập ở trang quản trị',
+  'auth.notAdmin': 'Tài khoản này không có quyền quản trị',
 
   // validation — message dùng chung trong các DTO (class-validator)
   'validation.emailRequired': 'Email là bắt buộc',
@@ -158,6 +162,36 @@ const vi = {
   'lawyer.credentialUpdateEmpty': 'Yêu cầu chưa có thay đổi nào',
   'lawyer.credentialUpdateIncomplete': 'Sau khi cập nhật, hồ sơ sẽ thiếu thông tin bắt buộc',
   'lawyer.noPendingCredentialUpdate': 'Hồ sơ không có yêu cầu cập nhật nào đang chờ duyệt',
+
+  // lawyer services & open hours
+  'lawyer.serviceNotFound': 'Không tìm thấy dịch vụ',
+  'lawyer.serviceLimit': 'Chỉ được tạo tối đa {max} dịch vụ',
+  'lawyer.servicePracticeArea': 'Lĩnh vực của dịch vụ phải là một lĩnh vực hành nghề của bạn',
+  'lawyer.serviceNotBookable': 'Dịch vụ phải cho phép đặt lịch hẹn hoặc tư vấn ngay',
+  'lawyer.serviceDurationStep': 'Thời lượng phải là bội số của {step} phút',
+  'lawyer.servicePriceRange': 'Giá dịch vụ phải từ {min}đ đến {max}đ',
+  'lawyer.serviceInUse': 'Dịch vụ đã có lượt đặt nên không xoá được, bạn có thể tắt dịch vụ',
+  'lawyer.availabilityNotFound': 'Không tìm thấy khung giờ',
+  'lawyer.availabilityRange': 'Giờ kết thúc phải sau giờ bắt đầu',
+  'lawyer.availabilityStep': 'Giờ bắt đầu và kết thúc phải theo bước {step} phút',
+  'lawyer.availabilityPast': 'Khung giờ đã qua',
+  'lawyer.availabilityHorizon': 'Chỉ được mở lịch trong {days} ngày tới',
+  'lawyer.availabilityOverlap': 'Khung giờ bị trùng với một khung giờ đã mở',
+  'lawyer.availabilityBooked': 'Khung giờ đã có {count} lịch hẹn nên chưa xoá được',
+
+  // consultations
+  'consultation.requested': 'Đã gửi yêu cầu tư vấn',
+  'consultation.serviceNotFound': 'Dịch vụ không tồn tại hoặc đã ngừng nhận đặt lịch',
+  'consultation.scheduledNotAllowed': 'Dịch vụ này không nhận đặt lịch hẹn',
+  'consultation.lawyerNotAccepting': 'Luật sư đang tạm ngừng nhận yêu cầu mới',
+  'consultation.startStep': 'Giờ bắt đầu phải theo bước {step} phút',
+  'consultation.startPast': 'Giờ hẹn đã qua, vui lòng chọn giờ khác',
+  'consultation.startHorizon': 'Chỉ đặt được lịch trong {days} ngày tới',
+  'consultation.slotUnavailable': 'Luật sư không còn mở lịch vào giờ này, vui lòng chọn giờ khác',
+  'consultation.slotTaken': 'Giờ này vừa có người đặt, vui lòng chọn giờ khác',
+  'consultation.clientBusy': 'Bạn đã có một lịch tư vấn khác trùng giờ này',
+  'consultation.problemRequired': 'Vui lòng mô tả vấn đề cần tư vấn',
+  'consultation.problemTooLong': 'Mô tả vấn đề tối đa {max} ký tự',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -182,6 +216,10 @@ const en: Record<keyof typeof vi, string> = {
   'auth.forgotPasswordSuccess':
     'If that email exists in our system, we have sent password reset instructions',
   'auth.resetPasswordSuccess': 'Password reset successfully',
+  'auth.useLawyerPortal': 'This is a lawyer account, please sign in on the lawyer sign-in page',
+  'auth.useUserPortal': 'This is a client account, please sign in on the client sign-in page',
+  'auth.useAdminPortal': 'This is an administrator account, please sign in on the admin page',
+  'auth.notAdmin': 'This account does not have administrator access',
 
   'validation.emailRequired': 'Email is required',
   'validation.emailInvalidFormat': 'Invalid email format',
@@ -312,6 +350,36 @@ const en: Record<keyof typeof vi, string> = {
   'lawyer.credentialUpdateEmpty': 'The request does not change anything yet',
   'lawyer.credentialUpdateIncomplete': 'After this update the profile would miss required information',
   'lawyer.noPendingCredentialUpdate': 'This profile has no credential update waiting for review',
+
+  // lawyer services & open hours
+  'lawyer.serviceNotFound': 'Service not found',
+  'lawyer.serviceLimit': 'You can create at most {max} services',
+  'lawyer.servicePracticeArea': "The service's practice area must be one of your practice areas",
+  'lawyer.serviceNotBookable': 'A service must allow scheduled or instant consultations',
+  'lawyer.serviceDurationStep': 'The duration must be a multiple of {step} minutes',
+  'lawyer.servicePriceRange': 'The price must be between {min} and {max} VND',
+  'lawyer.serviceInUse': 'This service has bookings and cannot be deleted; you can switch it off instead',
+  'lawyer.availabilityNotFound': 'Time window not found',
+  'lawyer.availabilityRange': 'The end time must be after the start time',
+  'lawyer.availabilityStep': 'Start and end times must be on {step}-minute steps',
+  'lawyer.availabilityPast': 'This time window is already over',
+  'lawyer.availabilityHorizon': 'You can only open hours within the next {days} days',
+  'lawyer.availabilityOverlap': 'This time window overlaps one you already opened',
+  'lawyer.availabilityBooked': 'This time window has {count} booking(s) and cannot be removed yet',
+
+  // consultations
+  'consultation.requested': 'Consultation request sent',
+  'consultation.serviceNotFound': 'This service does not exist or no longer takes bookings',
+  'consultation.scheduledNotAllowed': 'This service does not take scheduled bookings',
+  'consultation.lawyerNotAccepting': 'This lawyer is not taking new requests for now',
+  'consultation.startStep': 'The start time must be on {step}-minute steps',
+  'consultation.startPast': 'This time has passed, please pick another one',
+  'consultation.startHorizon': 'You can only book within the next {days} days',
+  'consultation.slotUnavailable': 'The lawyer no longer has this time open, please pick another one',
+  'consultation.slotTaken': 'Someone just booked this time, please pick another one',
+  'consultation.clientBusy': 'You already have another consultation at this time',
+  'consultation.problemRequired': 'Please describe what you need advice on',
+  'consultation.problemTooLong': 'The description can be at most {max} characters',
 };
 
 export type MessageKey = keyof typeof vi;

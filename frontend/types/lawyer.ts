@@ -213,11 +213,35 @@ export interface LawyerDirectoryItem {
   reviewCount: number;
   completedCount: number;
   availabilityStatus: AvailabilityStatus;
+  // Cheapest active service (VND), null when there is none.
+  priceFrom: number | null;
 }
+
+// Backend LawyerDirectorySort.
+export type LawyerDirectorySort =
+  | "rating"
+  | "reviews"
+  | "experience"
+  | "price_asc"
+  | "price_desc";
 
 export interface LawyerDirectoryQuery extends PageQueryParams {
   // Practice area slug.
   practiceArea?: string;
+  // Part of the name.
+  search?: string;
+  // Exact value from GET /lawyers/provinces.
+  province?: string;
+  // Has an active service in [minPrice, maxPrice] (VND).
+  minPrice?: number;
+  maxPrice?: number;
+  minRating?: number;
+  sort?: LawyerDirectorySort;
+}
+
+export interface LawyerProvince {
+  province: string;
+  count: number;
 }
 
 // How a service is delivered (backend ServiceChannel).
@@ -251,6 +275,12 @@ export interface LawyerPublicProfile extends LawyerDirectoryItem {
   ratingBreakdown: RatingBreakdown;
 }
 
+// GET /lawyers/me/preview: the lawyer's own page as users see it, in any
+// verification status; isListed = users can see it (approved).
+export interface LawyerPreview extends LawyerPublicProfile {
+  isListed: boolean;
+}
+
 // GET /lawyers/:slug/reviews (backend toPublicReview).
 export interface LawyerPublicReview {
   id: number;
@@ -282,4 +312,54 @@ export interface LawyerAvailability {
     instantResponseSeconds: number;
     cancelCutoffMinutes: number;
   };
+}
+
+// The lawyer's own services (GET /lawyers/me/services, backend
+// toMyService): switched-off ones too.
+export interface MyLawyerService extends LawyerPublicService {
+  isActive: boolean;
+  createdAt: string;
+}
+
+export interface MyServicesResponse {
+  services: MyLawyerService[];
+  // A service must belong to one of the profile's practice areas.
+  practiceAreas: PracticeAreaSummary[];
+  rules: {
+    slotStepMinutes: number;
+    minServicePrice: number;
+    maxServicePrice: number;
+    platformFeePercent: number;
+  };
+  // Users only see services and hours once the profile is approved; until
+  // then /lawyer/preview shows how they will look.
+  isListed: boolean;
+}
+
+export interface LawyerServicePayload {
+  practiceAreaId: number;
+  name: string;
+  description: string | null;
+  channel: ServiceChannel;
+  durationMinutes: number;
+  price: number;
+  allowScheduled: boolean;
+  allowInstant: boolean;
+}
+
+export type UpdateLawyerServicePayload = Partial<LawyerServicePayload> & {
+  isActive?: boolean;
+};
+
+// One open window of the lawyer's (GET /lawyers/me/availabilities).
+export interface MyAvailabilityWindow extends TimeRange {
+  id: number;
+  // Live scheduled consultations inside it; while any, it can't be removed.
+  booked: TimeRange[];
+}
+
+export interface MyAvailabilityResponse {
+  windows: MyAvailabilityWindow[];
+  rules: { slotStepMinutes: number; scheduleHorizonDays: number };
+  isListed: boolean;
 }

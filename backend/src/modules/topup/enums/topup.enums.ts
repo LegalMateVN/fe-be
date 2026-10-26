@@ -1,4 +1,4 @@
-// Values mirror the Postgres enums created in CreateTopupOrders1700000000040.
+// Values mirror the Postgres enums created in CreateTopupOrders1700000000041.
 
 export enum PaymentProvider {
   PAYOS = 'payos',

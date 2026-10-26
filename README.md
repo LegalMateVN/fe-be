@@ -51,15 +51,15 @@ HTTP; this repo contains no RAG logic itself.
 |---|---|---|
 | Register / login / forgot & reset password / profile + avatar | ✅ | `auth`, `user` modules |
 | Delete own account (re-enter password, pick a reason) | ✅ | Soft delete: blocked at once, an admin can restore it for `ACCOUNT_DELETION_GRACE_DAYS` (14), then `AccountPurgeService` anonymizes it — see `phase2-data-model.md` §7 |
-| Public home page (banner + 3 entry points, top-rated lawyers filterable by practice area, AI assistant, how it works, FAQ) | ✅ | `app/(site)`, shared red header/footer in `components/site/`. Lawyers come from the public `GET /lawyers`; the header's "Lĩnh vực" menu links to `/?area=<slug>#lawyers`. "Tư vấn ngay" / "Đặt lịch hẹn" show a coming-soon dialog until those steps exist. Stock photos in `frontend/public/images` (sources in `SOURCES.md`) |
+| Public home page (banner + 3 entry points, top-rated lawyers filterable by practice area, AI assistant, how it works, FAQ) | ✅ | `app/(site)`, shared red header/footer in `components/site/`. Lawyers come from the public `GET /lawyers` (filterable by area via `/?area=<slug>`; the header's "Lĩnh vực" menu goes to the search page instead). "Đặt lịch hẹn" opens the lawyer search (booking starts from a lawyer's page); "Tư vấn ngay" shows a coming-soon dialog until instant consultations exist. Stock photos in `frontend/public/images` (sources in `SOURCES.md`) |
 | AI assistant chat (streaming, citations, attachments, history, rename/pin, export to DOCX) | ✅ | Full page at `/assistant`, plus a floating widget on public pages (`components/chat-widget.tsx`) sharing the same state. Suggested questions come from articles actually in the corpus (public `GET /legal-topics`, built from `document_chunks.metadata`), so they're always answerable; picking one sends it. `chat-session` (Postgres), `chat-messages` (Mongo), `ai` client |
 | "Not found" fallback → suggest hiring a lawyer | 🚧 | AI returns `status: "no_context"`; FE should show a CTA to the lawyer search. Fallback wording must match the spec — see the `ai` README |
 | View a lawyer's profile (bio, practice details, practice areas, services & fees, work/education, reviews, similar lawyers) | ✅ | `/lawyers/[slug]`, opened from any lawyer card. Public `GET /lawyers/:slug`, `GET /lawyers/:slug/reviews`, `GET /lawyers/:slug/availability`; only `APPROVED` + active lawyers (others are a 404). Reviewer names are masked ("Nguyễn V. A.") or anonymous |
-| Search/filter lawyers | 🚧 | `GET /lawyers` (paginated, `?practiceArea=<slug>`) backs the home page; a dedicated search page is still to do |
-| Pick a service offering and send a hire request | 🚧 | The profile's sticky booking panel already works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`); only its submit still shows the coming-soon dialog until `POST /consultations` exists |
+| Search/filter lawyers | ✅ | `/lawyers`: name, practice area, province, price range, minimum rating, sort; filters live in the URL so the header's "Lĩnh vực" menu links to `/lawyers?area=<slug>`. `GET /lawyers` + `GET /lawyers/provinces`. The home page lists them 8 at a time with left/right arrows (next page fetched on demand) |
+| Pick a service offering and send a hire request | ✅ scheduled / 🚧 instant | The profile's sticky booking panel works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`). A scheduled booking is confirmed in a dialog against the wallet balance and sent to `POST /consultations` (`ConsultationBookingService`): the price is held in `ESCROW` and the lawyer is notified. Guests sign in first (`/login?next=…`). Instant requests still show the coming-soon dialog |
 | Realtime chat + 1-1 audio/video call within a consultation | 🚧 | Socket.IO + WebRTC |
 | Review / report a lawyer after a completed consultation | 🚧 | |
-| Wallet: balance and transaction history | ✅ | `/wallet` (users and lawyers), `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
+| Wallet: balance and transaction history | ✅ | `/wallet` for users, `/lawyer/wallet` in the lawyer portal, `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
 | Wallet top-up: PayOS (VietQR, real money) and MoMo (sandbox) | ✅ | `/wallet/topup` → gateway page → `/wallet/topups/:orderCode`; `topup` module, one class per gateway. Set the keys in `backend/.env` (see `.env.example`), check PayOS with `npm run payos:check`. Works on localhost without a webhook: the order is confirmed by asking the gateway |
 | Wallet: withdrawal request | 🚧 | |
 
@@ -67,10 +67,11 @@ HTTP; this repo contains no RAG logic itself.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Register with role Lawyer → fill profile → upload credentials → submit (`PENDING`) | ✅ | `/lawyer` area. Admin approves/rejects with a reason; rejected lawyers can edit and resubmit. Uploads are checked by content (magic bytes), not the client's MIME type |
+| Own portal: sign-in/sign-up pages, sidebar layout, account page, preview of the public page (no links into the client site) | ✅ | `/lawyer/login`, `/lawyer/register`, `/lawyer/{profile,services,schedule,account}`, `/lawyer/preview`. `POST /auth/login` takes `portal` and refuses another role's account (403 + `accountRole`) — `phase2-data-model.md` §2 |
+| Register with role Lawyer → fill profile → upload credentials → submit (`PENDING`) | ✅ | `/lawyer/profile`. Admin approves/rejects with a reason; rejected lawyers can edit and resubmit. Uploads are checked by content (magic bytes), not the client's MIME type |
 | Account status vs verification status are **separate** | ✅ | Account: active/locked (`User.isActive`). Verification: `draft` / `pending` / `approved` / `rejected` on the lawyer profile |
 | Edit profile after approval; license number, bar association and documents change through a credential update request | ✅ | The admin approves the request; replaced documents are kept as `superseded` and shown as old vs new |
-| Service configuration: practice area, fee, duration, open hours | 🚧 | Tables `LawyerServices` / `LawyerAvailabilities` exist (seeded for demo); the lawyer-side editor is still to do. Fees must respect platform min/max limits |
+| Service configuration: practice area, fee, duration, open hours | ✅ | `/lawyer/services` and `/lawyer/schedule` (`LawyerScheduleController`, `lawyers/me/services` + `lawyers/me/availabilities`). Fees within the platform min/max, durations on the slot step; booked services are switched off rather than deleted, booked windows can't be removed — rules in `phase2-data-model.md` §3.1 |
 | Receive / view / accept / reject consultation requests | 🚧 | |
 | Chat + call the user inside a consultation | 🚧 | Communication only allowed while the consultation is active |
 | Consultation list & history with per-session payment info | 🚧 | |
@@ -169,9 +170,10 @@ Existing backend modules: `auth`, `user`, `chat-session`, `chat-messages`,
 `ai` (HTTP client to the `ai` service), `document`, `document_chunk`,
 `dashboard`, `thinking-level`, `gemini-provider`, `gemini-model`, `minio`,
 `mail`, `health`, `practice-area`, `platform-settings`, `notification`,
-`lawyer` (also owns `LawyerServices` / `LawyerAvailabilities`), and the
-read-only beginnings of `consultation` and `review` (entities + the queries
-the public profile needs; no write endpoints yet).
+`lawyer` (also owns `LawyerServices` / `LawyerAvailabilities`), `wallet`,
+`consultation` (booking so far: `POST /consultations`, `ConsultationEvents`;
+accepting, cancelling and the cron come next) and the read-only beginnings
+of `review` (entity + the queries the public profile needs).
 
 ## Getting started
 
@@ -291,7 +293,7 @@ has no `ts-node`).
 Naming: `src/database/migrations/<timestamp>-<PascalCaseDescription>.ts`, class
 `<PascalCaseDescription><timestamp>`. The project uses a sequential fake
 timestamp — use the next number after the highest existing one (currently
-`1700000000038`, so the next is `1700000000039`). Every migration needs a
+`1700000000041`, so the next is `1700000000042`). Every migration needs a
 working `down()`, and a header comment explaining **why** the change exists.
 
 ### Demo data
@@ -486,18 +488,25 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
 - **Route guards** are done in `(protected)` layouts using `useAuthStore`
   (`hasHydrated` + role check), like `app/admin/(protected)/layout.tsx`.
 
-Current routes — everything except `/admin` sits under the shared site header (`app/(site)`, `components/site/site-shell.tsx`): `/` (public home page), `/assistant` and `/assistant/sessions/[slug]`
-(AI chat under the site header; old `/sessions/[slug]` links redirect there), `/lawyer`, `/login`, `/register`,
-`/forgot-password`, `/reset-password`, `/profile`, `/documents/[slug]/view`,
-`/lawyers/[slug]` (public lawyer profile),
-`/admin/login`, `/admin/(protected)/{dashboard,users,documents,ai-management}`.
+Current routes — the client site sits under the shared site header (`app/(site)`, `components/site/site-shell.tsx`): `/` (public home page), `/assistant` and `/assistant/sessions/[slug]`
+(AI chat under the site header; old `/sessions/[slug]` links redirect there),
+`/profile`, `/documents/[slug]/view`,
+`/lawyers` (search), `/lawyers/[slug]` (public lawyer profile),
+the sign-in pages `app/(auth)`: `/login`, `/register` (clients only),
+`/forgot-password`, `/reset-password` — like `/lawyer/login`, `/lawyer/register` and
+`/admin/login` they use `components/auth/auth-shell.tsx` (a pitch panel beside
+the form, no site header or footer); the lawyer portal `app/lawyer`: `/lawyer/login`, `/lawyer/register`, `/lawyer/preview`
+(full-screen preview of the public page, opened from the services page) and `/lawyer/(protected)/{profile,services,schedule,wallet,account}`
+(sidebar layout), `/admin/login`, `/admin/(protected)/{dashboard,users,lawyers,documents,ai-management,practice-areas,settings,account}`.
+Each role signs in on its own page and gets its own interface (`lib/portal.ts`);
+`/profile` is the clients' account page and sends lawyers/admins to theirs.
 
 Planned routes (🚧 proposed):
 
 | Area | Routes |
 |---|---|
-| User | `/lawyers` (search), `/consultations`, `/consultations/[id]` (chat + call), `/wallet` |
-| Lawyer portal | `/lawyer/(protected)/{onboarding,dashboard,requests,consultations,services,earnings}` with a layout that requires role `lawyer` |
+| User | `/consultations`, `/consultations/[id]` (chat + call), `/wallet` |
+| Lawyer portal | `/lawyer/{requests,consultations,earnings}` under `app/lawyer/(protected)` (role `lawyer`; add them to `NAV_GROUPS` in its `layout.tsx`) |
 | Admin | `/admin/(protected)/{lawyers,lawyer-verifications,consultations,finance,practice-areas}` |
 
 ## Git workflow & commits
@@ -538,7 +547,7 @@ host ports, point them there:
 E2E_BASE_URL=http://localhost:23001 E2E_API_URL=http://localhost:23000 npm run test:e2e
 ```
 
-`POST /auth/login` allows 5 requests a minute and one run uses 3, so wait a
+`POST /auth/login` allows 5 requests a minute and one run makes several, so wait a
 minute between back-to-back runs.
 
 Business rules with money or state transitions (wallet, consultation) must

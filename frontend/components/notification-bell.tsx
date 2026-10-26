@@ -13,8 +13,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/hooks/use-translation";
 import { logStoreError } from "@/lib/api-error";
-import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
 import { formatVnd } from "@/lib/booking-slots";
+import { interpolate, type Locale, type TranslationKey } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
 import * as notificationService from "@/services/notification.service";
@@ -31,8 +31,25 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   lawyer_credential_update_submitted: "notification.lawyerCredentialUpdateSubmitted",
   credential_update_approved: "notification.credentialUpdateApproved",
   credential_update_rejected: "notification.credentialUpdateRejected",
+  consultation_requested: "notification.consultationRequested",
   topup_succeeded: "notification.topupSucceeded",
 };
+
+// Times are ISO strings and amounts plain VND (the backend doesn't know the
+// reader's language), so both are formatted here before filling the template.
+function notificationParams(
+  notification: AppNotification,
+  locale: Locale,
+): AppNotification["data"] {
+  const data = { ...notification.data };
+  if (typeof data.startAt === "string") {
+    data.startAt = formatDateTime(data.startAt, locale);
+  }
+  if (typeof data.amount === "number") {
+    data.amount = formatVnd(data.amount, locale);
+  }
+  return data;
+}
 
 function getNotificationLink(notification: AppNotification): string | null {
   switch (notification.type) {
@@ -43,7 +60,7 @@ function getNotificationLink(notification: AppNotification): string | null {
     case "verification_rejected":
     case "credential_update_approved":
     case "credential_update_rejected":
-      return "/lawyer";
+      return "/lawyer/profile";
     case "topup_succeeded":
       return "/wallet";
     default:
@@ -52,16 +69,6 @@ function getNotificationLink(notification: AppNotification): string | null {
 }
 
 // triggerClassName restyles the bell for colored headers (site header).
-// `amount` is stored as plain VND; shown in the reader's number format.
-function withFormattedAmount(
-  data: AppNotification["data"],
-  locale: "vi" | "en",
-): AppNotification["data"] {
-  return typeof data.amount === "number"
-    ? { ...data, amount: formatVnd(data.amount, locale) }
-    : data;
-}
-
 export function NotificationBell({
   triggerClassName,
 }: {
@@ -211,7 +218,7 @@ export function NotificationBell({
                       // A type added on the backend before this list knows it
                       // falls back to a generic line instead of crashing.
                       t(NOTIFICATION_TEXT[notification.type] ?? "notification.generic"),
-                      withFormattedAmount(notification.data, locale),
+                      notificationParams(notification, locale),
                     )}
                   </span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">

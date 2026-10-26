@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -8,12 +9,15 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import { createHash, randomBytes } from 'crypto';
+import { ResponseData } from 'src/global/globalClass';
+import { Role } from 'src/global/globalEnum';
 import { IsNull, Repository } from 'typeorm';
 import { t } from '../../i18n/messages';
 import { MailService } from '../mail/mail.service';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
+import { findPortalMismatch } from './login-portal';
 
 const RESET_TOKEN_TTL_MINUTES = 15;
 // Limits to 1 forgot-password request per email every 60s to stop mail
@@ -34,7 +38,19 @@ export class AuthService {
     private readonly resetTokenRepository: Repository<PasswordResetToken>,
   ) {}
 
-  login(user: User) {
+  login(user: User, portal?: Role) {
+    // No token for the wrong sign-in page; accountRole lets the page link
+    // to the right one.
+    const mismatch = findPortalMismatch(user.role, portal);
+    if (mismatch) {
+      throw new ForbiddenException(
+        new ResponseData(
+          { accountRole: user.role },
+          HttpStatus.FORBIDDEN,
+          mismatch,
+        ),
+      );
+    }
     const payload = { email: user.email, sub: user.id, role: user.role };
     // The user here comes from UserService.validateUser() (a separate
     // query with addSelect password for comparison) — it doesn't go

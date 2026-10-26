@@ -4,8 +4,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // row per attempt; orderCode is what the gateway knows the order by. The
 // wallet is credited once, when the order first becomes paid — the ledger's
 // idempotency key topup:<id> backs that up.
-export class CreateTopupOrders1700000000040 implements MigrationInterface {
-  name = 'CreateTopupOrders1700000000040';
+export class CreateTopupOrders1700000000041 implements MigrationInterface {
+  name = 'CreateTopupOrders1700000000041';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(

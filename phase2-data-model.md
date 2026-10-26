@@ -23,7 +23,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
 | 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, nhánh `feat/consultation-booking`). Còn: 4b luật sư nhận/từ chối, huỷ, cron, trang "Lịch hẹn của tôi" hai phía; 4c tư vấn ngay |
-| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | 🔄 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, nhánh `feat/wallet-withdrawal`). Còn: 5.4 màn tài chính admin |
+| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, nhánh `feat/wallet-withdrawal`). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, nhánh `feat/admin-finance`) |
 | 6 | Chat realtime | ⏳ |
 | 7 | Đánh giá, báo cáo, tranh chấp | ⏳ Bảng `Reviews` đã có (PR #9, chỉ hiển thị); còn viết đánh giá, báo cáo, tranh chấp |
 | 8 | Gọi điện | ⏳ |
@@ -492,6 +492,9 @@ erDiagram
   là `(idempotencyKey, direction)`.
 - `adjustment`: admin cộng/trừ tay, bắt buộc ghi `note` và `createdById`. Dùng
   để demo và test khi chưa nối cổng thanh toán.
+- `account_deletion_refund`: số dư còn lại của tài khoản bị admin xoá cưỡng
+  bức, ghi ra khỏi ví (một dòng mỗi bucket vì đầu nhận nằm ngoài hệ thống).
+  Admin tự chuyển tiền và ghi cách đã chuyển vào `note` (migration 043).
 - **Cổng nạp tiền:** PayOS (VietQR, tiền thật, đăng ký được bằng tài khoản cá
   nhân) và MoMo sandbox (thẻ ATM test, không có tiền thật). Mỗi cổng là một lớp
   riêng cùng giao diện `createPayment`, `verifyWebhook`, `queryStatus`; lõi ví
@@ -804,6 +807,12 @@ trỏ khoá ngoại hợp lệ; giao diện hiển thị "Tài khoản đã xoá
   cho người dùng theo luồng huỷ thường), rồi ghi một giao dịch hoàn số dư ví
   còn lại (loại `account_deletion_refund`, admin chuyển khoản thủ công và đánh
   dấu đã hoàn). Mục "Đã xoá" của admin hiện số dư ví và trạng thái đã hoàn tiền.
+  🔄 Đã làm ở bước 5.4 **phần tiền**: `POST /users/:id/force-delete` chặn tài
+  khoản rồi ghi số dư ra khỏi ví trong cùng một transaction, kèm ghi chú bắt
+  buộc về cách đã hoàn tiền; danh sách "Đã xoá" hiện số dư còn lại hoặc nhãn
+  "Đã hoàn số dư". **Chưa làm phần phiên tư vấn**: tài khoản còn phiên chưa kết
+  thúc vẫn bị chặn, vì huỷ phiên hàng loạt thuộc luồng huỷ của bước 4b (chưa
+  có). Khi 4b xong thì nối thêm vào đây.
 - Ví, giao dịch, phiên tư vấn, đánh giá, **lệnh rút tiền** là bản ghi cần giữ:
   không xoá khi ẩn danh hoá, chỉ hiện tên "Tài khoản đã xoá". Riêng
   `BankAccounts` là dữ liệu cá nhân nên xoá hẳn; `WithdrawalRequests` giữ
@@ -828,6 +837,20 @@ cuộc trò chuyện của tài khoản bị xoá, nên bên còn lại mất l�
   tài khoản. Đặt thời hạn lưu cấu hình được (con số cụ thể chốt sau, hỏi giảng
   viên hoặc người hiểu luật); quá hạn thì xoá nội dung tin nhắn và file.
 
+**Màn tài chính của admin** (bước 5.4, `/admin/finance`). Chỉ đọc — tiền chỉ
+di chuyển từ màn ví, nạp tiền và rút tiền.
+
+- Tiền đang ở đâu: số dư người dùng, `ESCROW`, `PLATFORM_REVENUE`, số lệnh rút
+  đang chờ.
+- Dòng tiền từ trước tới nay: tổng nạp, tổng chi trả rút, tổng phí nền tảng,
+  điều chỉnh tay ròng, hoàn số dư khi xoá tài khoản, thu nhập luật sư đang chờ.
+- **Kiểm tra bất biến §6 ngay trên màn hình**: tổng số dư mọi ví phải bằng
+  tổng nạp + điều chỉnh ròng − tổng chi trả − tổng hoàn khi xoá. Lệch thì hiện
+  cảnh báo đỏ kèm số tiền lệch thay vì giấu đi.
+- Sổ cái toàn hệ thống, lọc theo loại giao dịch, hiện cả ví hệ thống lẫn ví của
+  tài khoản đã xoá (truy vấn phải `withDeleted()` **trước** các join, nếu không
+  TypeORM bỏ qua chủ ví đã xoá).
+
 ## 8. Lộ trình tạo bảng
 
 | Bước | Bảng / thay đổi |
@@ -835,7 +858,7 @@ cuộc trò chuyện của tài khoản bị xoá, nên bên còn lại mất l�
 | 2. Luật sư và kiểm duyệt | `Role.lawyer`, `LawyerProfiles`, `LawyerExperiences`, `LawyerDocuments`, `LawyerVerificationRequests`, `PracticeAreas`, `LawyerPracticeAreas`, `PlatformSettings`, `Notifications` |
 | 3. Dịch vụ và lịch | `LawyerServices`, `LawyerAvailabilities` (✅ migration 036) |
 | 4. Phiên tư vấn | `Consultations` kèm 2 ràng buộc `EXCLUDE` (✅ migration 037), `settlementStatus` / `settleAt` và `ConsultationEvents` (✅ migration 040), `Conversations`, cron |
-| 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions` (✅ migration 039), `TopupOrders` (✅ migration 041), `BankAccounts` và `WithdrawalRequests` (✅ migration 042) |
+| 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions` (✅ migration 039), `TopupOrders` (✅ migration 041), `BankAccounts` và `WithdrawalRequests` (✅ migration 042), loại `account_deletion_refund` (✅ migration 043) |
 | 6. Chat realtime | Socket.IO gateway, `consultation_messages` (MongoDB), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
 | 7. Đánh giá, báo cáo | `Reviews` (✅ migration 038), `Reports`, xử lý tranh chấp |
 | 8. Gọi điện | `ConsultationCallSessions` |

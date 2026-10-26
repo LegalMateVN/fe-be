@@ -42,9 +42,19 @@ export async function apiLogin(
   email: string,
   password: string,
 ): Promise<Session> {
-  const response = await request.post(`${API_URL}/auth/login`, {
+  let response = await request.post(`${API_URL}/auth/login`, {
     data: { email, password },
   });
+  // POST /auth/login allows 5 requests a minute for the whole suite: wait
+  // the window out once rather than fail. A caller that can get here gives
+  // its hook or test the extra time (test.setTimeout).
+  if (response.status() === 429) {
+    const seconds = Number(response.headers()["retry-after"]) || 60;
+    await new Promise((resolve) => setTimeout(resolve, (seconds + 1) * 1000));
+    response = await request.post(`${API_URL}/auth/login`, {
+      data: { email, password },
+    });
+  }
   if (!response.ok()) {
     throw new Error(`Login failed for ${email}: HTTP ${response.status()}`);
   }

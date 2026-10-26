@@ -15,6 +15,7 @@ import { User } from '../../user/entities/user.entity';
 import {
   ConsultationMode,
   ConsultationStatus,
+  SettlementStatus,
 } from '../enums/consultation.enums';
 
 // One hire of a lawyer's service, scheduled or instant. Name, price and the
@@ -107,6 +108,20 @@ export class Consultation {
     default: ConsultationStatus.REQUESTED,
   })
   status: ConsultationStatus;
+
+  // Where the money is; moves with WalletService's consultation methods in
+  // the same transaction as the status change.
+  @Column({
+    type: 'enum',
+    enum: SettlementStatus,
+    enumName: 'consultations_settlementstatus_enum',
+  })
+  settlementStatus: SettlementStatus;
+
+  // When a released earning becomes withdrawable (completedAt +
+  // earningHoldHours); null until released.
+  @Column({ type: 'timestamptz', nullable: true })
+  settleAt: Date | null;
 
   // The lawyer's written outcome, required before a consultation can be
   // completed (phase2-data-model.md §2).

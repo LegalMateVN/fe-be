@@ -727,6 +727,7 @@ interface Settings {
   scheduleHorizonDays: number;
   requestResponseHours: number;
   instantResponseSeconds: number;
+  earningHoldHours: number;
 }
 
 // Shared by every consultation row the script writes.
@@ -747,6 +748,8 @@ const CONSULTATION_COLUMNS = [
   'platformFee',
   'lawyerEarning',
   'status',
+  'settlementStatus',
+  'settleAt',
   'summary',
   'legalBasis',
   'recommendations',
@@ -813,6 +816,10 @@ function toConsultationValues(
     platformFee,
     service.price - platformFee,
     row.status,
+    settlementStatusFor(row.status),
+    completedAt
+      ? new Date(completedAt.getTime() + settings.earningHoldHours * 3_600_000)
+      : null,
     row.completed?.summary ?? null,
     row.completed?.legalBasis ?? null,
     row.completed?.recommendations ?? null,
@@ -822,6 +829,16 @@ function toConsultationValues(
     completedAt,
     row.createdAt,
   ];
+}
+
+// Demo money never goes through the wallet ledger: the status only says
+// where it would be, so the rows look like real ones on every page. Nothing
+// was held for the live demo bookings, so refunding or releasing one fails
+// WalletService's ledger check (LedgerMismatchError).
+function settlementStatusFor(status: string): string {
+  if (status === 'completed') return 'settled';
+  if (status === 'cancelled') return 'refunded';
+  return 'held';
 }
 
 // Removes the demo accounts. Consultations are deleted first because they
@@ -989,7 +1006,7 @@ async function seedDemoData(): Promise<void> {
     );
     const reviewerId = adminRows[0]?.id ?? null;
     const [settingsRow]: Record<keyof Settings, string>[] = await manager.query(
-      `SELECT "platformFeePercent", "scheduleHorizonDays", "requestResponseHours", "instantResponseSeconds"
+      `SELECT "platformFeePercent", "scheduleHorizonDays", "requestResponseHours", "instantResponseSeconds", "earningHoldHours"
        FROM "PlatformSettings" WHERE "id" = 1`,
     );
     const settings: Settings = {
@@ -997,6 +1014,7 @@ async function seedDemoData(): Promise<void> {
       scheduleHorizonDays: Number(settingsRow.scheduleHorizonDays),
       requestResponseHours: Number(settingsRow.requestResponseHours),
       instantResponseSeconds: Number(settingsRow.instantResponseSeconds),
+      earningHoldHours: Number(settingsRow.earningHoldHours),
     };
 
     const clientIds = await seedClients(manager, passwordHash);

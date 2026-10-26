@@ -173,6 +173,20 @@ const vi = {
   'lawyer.availabilityHorizon': 'Chỉ được mở lịch trong {days} ngày tới',
   'lawyer.availabilityOverlap': 'Khung giờ bị trùng với một khung giờ đã mở',
   'lawyer.availabilityBooked': 'Khung giờ đã có {count} lịch hẹn nên chưa xoá được',
+
+  // consultations
+  'consultation.requested': 'Đã gửi yêu cầu tư vấn',
+  'consultation.serviceNotFound': 'Dịch vụ không tồn tại hoặc đã ngừng nhận đặt lịch',
+  'consultation.scheduledNotAllowed': 'Dịch vụ này không nhận đặt lịch hẹn',
+  'consultation.lawyerNotAccepting': 'Luật sư đang tạm ngừng nhận yêu cầu mới',
+  'consultation.startStep': 'Giờ bắt đầu phải theo bước {step} phút',
+  'consultation.startPast': 'Giờ hẹn đã qua, vui lòng chọn giờ khác',
+  'consultation.startHorizon': 'Chỉ đặt được lịch trong {days} ngày tới',
+  'consultation.slotUnavailable': 'Luật sư không còn mở lịch vào giờ này, vui lòng chọn giờ khác',
+  'consultation.slotTaken': 'Giờ này vừa có người đặt, vui lòng chọn giờ khác',
+  'consultation.clientBusy': 'Bạn đã có một lịch tư vấn khác trùng giờ này',
+  'consultation.problemRequired': 'Vui lòng mô tả vấn đề cần tư vấn',
+  'consultation.problemTooLong': 'Mô tả vấn đề tối đa {max} ký tự',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -342,6 +356,20 @@ const en: Record<keyof typeof vi, string> = {
   'lawyer.availabilityHorizon': 'You can only open hours within the next {days} days',
   'lawyer.availabilityOverlap': 'This time window overlaps one you already opened',
   'lawyer.availabilityBooked': 'This time window has {count} booking(s) and cannot be removed yet',
+
+  // consultations
+  'consultation.requested': 'Consultation request sent',
+  'consultation.serviceNotFound': 'This service does not exist or no longer takes bookings',
+  'consultation.scheduledNotAllowed': 'This service does not take scheduled bookings',
+  'consultation.lawyerNotAccepting': 'This lawyer is not taking new requests for now',
+  'consultation.startStep': 'The start time must be on {step}-minute steps',
+  'consultation.startPast': 'This time has passed, please pick another one',
+  'consultation.startHorizon': 'You can only book within the next {days} days',
+  'consultation.slotUnavailable': 'The lawyer no longer has this time open, please pick another one',
+  'consultation.slotTaken': 'Someone just booked this time, please pick another one',
+  'consultation.clientBusy': 'You already have another consultation at this time',
+  'consultation.problemRequired': 'Please describe what you need advice on',
+  'consultation.problemTooLong': 'The description can be at most {max} characters',
 };
 
 export type MessageKey = keyof typeof vi;

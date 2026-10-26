@@ -7,7 +7,8 @@ export type NotificationType =
   | "verification_rejected"
   | "lawyer_credential_update_submitted"
   | "credential_update_approved"
-  | "credential_update_rejected";
+  | "credential_update_rejected"
+  | "consultation_requested";
 
 export interface AppNotification {
   id: number;

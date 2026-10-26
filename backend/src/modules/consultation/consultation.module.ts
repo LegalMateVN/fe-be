@@ -1,11 +1,32 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { LawyerAvailability } from '../lawyer/entities/lawyer-availability.entity';
+import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
+import { NotificationModule } from '../notification/notification.module';
+import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
+import { WalletModule } from '../wallet/wallet.module';
+import { ConsultationBookingService } from './consultation-booking.service';
+import { ConsultationController } from './consultation.controller';
 import { ConsultationService } from './consultation.service';
+import { ConsultationEvent } from './entities/consultation-event.entity';
 import { Consultation } from './entities/consultation.entity';
 
+// Reads the lawyer's services and open hours through their entities rather
+// than LawyerModule, which imports this module for the booked time.
 @Module({
-  imports: [TypeOrmModule.forFeature([Consultation])],
-  providers: [ConsultationService],
+  imports: [
+    TypeOrmModule.forFeature([
+      Consultation,
+      ConsultationEvent,
+      LawyerService,
+      LawyerAvailability,
+    ]),
+    WalletModule,
+    NotificationModule,
+    PlatformSettingsModule,
+  ],
+  controllers: [ConsultationController],
+  providers: [ConsultationService, ConsultationBookingService],
   // LawyerModule reads booked time for the public schedule.
   exports: [ConsultationService],
 })

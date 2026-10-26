@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/hooks/use-translation";
 import { logStoreError } from "@/lib/api-error";
-import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
+import { interpolate, type Locale, type TranslationKey } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
 import * as notificationService from "@/services/notification.service";
@@ -30,7 +30,20 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   lawyer_credential_update_submitted: "notification.lawyerCredentialUpdateSubmitted",
   credential_update_approved: "notification.credentialUpdateApproved",
   credential_update_rejected: "notification.credentialUpdateRejected",
+  consultation_requested: "notification.consultationRequested",
 };
+
+// Times are stored as ISO strings (the backend doesn't know the reader's
+// language), so they're formatted here before filling the template.
+function notificationParams(
+  notification: AppNotification,
+  locale: Locale,
+): AppNotification["data"] {
+  const { startAt } = notification.data;
+  return typeof startAt === "string"
+    ? { ...notification.data, startAt: formatDateTime(startAt, locale) }
+    : notification.data;
+}
 
 function getNotificationLink(notification: AppNotification): string | null {
   switch (notification.type) {
@@ -197,7 +210,7 @@ export function NotificationBell({
                       // A type added on the backend before this list knows it
                       // falls back to a generic line instead of crashing.
                       t(NOTIFICATION_TEXT[notification.type] ?? "notification.generic"),
-                      notification.data,
+                      notificationParams(notification, locale),
                     )}
                   </span>
                   <span className="mt-0.5 block text-xs text-muted-foreground">

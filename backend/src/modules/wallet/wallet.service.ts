@@ -491,6 +491,44 @@ export class WalletService {
     );
   }
 
+  // ── Forced account deletion ────────────────────────────────────────────
+
+  // An admin deletes an account that still holds money (§7): whatever is
+  // left is written out of the wallet and transferred by hand, like a
+  // withdrawal payout. Both buckets are emptied, each as its own movement —
+  // a single movement can't hold two debits, since the ledger's unique key
+  // is (idempotencyKey, direction). Returns what was written out.
+  async refundOnAccountDeletion(
+    manager: EntityManager,
+    userId: number,
+    adminId: number,
+    note: string,
+  ): Promise<number> {
+    const walletId = await this.userWalletId(manager, userId);
+    const wallet = await manager.findOneByOrFail(Wallet, { id: walletId });
+    const buckets: [BalanceBucket, number][] = [
+      [AVAILABLE, wallet.balance],
+      [PENDING, wallet.pendingBalance],
+    ];
+    await this.post(
+      manager,
+      buckets.map(([bucket, amount]) => ({
+        idempotencyKey: `account_deletion:${userId}:${bucket}`,
+        type: WalletTransactionType.ACCOUNT_DELETION_REFUND,
+        legs: [
+          {
+            walletId,
+            bucket,
+            direction: TransactionDirection.DEBIT,
+            amount,
+          },
+        ],
+      })),
+      { refType: 'account_deletion', refId: userId, note, createdById: adminId },
+    );
+    return wallet.balance + wallet.pendingBalance;
+  }
+
   // ── Core ───────────────────────────────────────────────────────────────
 
   // The only place balances change. Locks every wallet involved (ascending

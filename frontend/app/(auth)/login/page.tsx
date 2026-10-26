@@ -17,13 +17,14 @@ export default function LoginPage() {
   const { t } = useTranslation();
   useDocumentTitle(`${t("common.loginWord")} · LegalMateVN`);
 
-  // Back to the home page. The AI assistant (widget or /assistant) then
-  // opens on the "new conversation" screen rather than automatically
-  // reopening the most recent session — fetchSessions() keeps this draft
-  // (activeSessionId < 0) instead of selecting session[0].
+  // Back to the page that sent the guest here (?next=, e.g. a lawyer's
+  // booking panel), else the home page. The AI assistant (widget or
+  // /assistant) then opens on the "new conversation" screen rather than
+  // automatically reopening the most recent session — fetchSessions()
+  // keeps this draft (activeSessionId < 0) instead of selecting session[0].
   const handleLoggedIn = () => {
     useChatStore.getState().createNewSession();
-    router.push("/");
+    router.push(safeNextPath(new URLSearchParams(window.location.search).get("next")));
   };
 
   return (
@@ -49,4 +50,10 @@ export default function LoginPage() {
       </p>
     </AuthShell>
   );
+}
+
+// Only a path on this site: "//host", "/\host" (browsers read "\" as "/")
+// or "https://…" would turn the sign-in page into an open redirect.
+function safeNextPath(next: string | null): string {
+  return next && /^\/(?![/\\])/.test(next) ? next : "/";
 }

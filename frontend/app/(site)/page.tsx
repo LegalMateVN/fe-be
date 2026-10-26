@@ -11,6 +11,7 @@ import {
   WhySection,
 } from "@/components/home/info-sections";
 import { LawyersSection } from "@/components/home/lawyers-section";
+import { lawyersHref } from "@/components/site/site-header";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { getLawyerDirectory } from "@/services/lawyer-directory.service";
 import { useAuthStore } from "@/store/auth-store";
@@ -77,7 +78,8 @@ function Home() {
         practiceAreaCount={areas?.length ?? null}
         canUseAssistant={canUseAssistant}
         onInstantConsult={() => showComingSoon("instant")}
-        onBook={() => showComingSoon("booking")}
+        // Booking starts from a lawyer's page, so it opens the search.
+        onBook={() => router.push(lawyersHref())}
         onAskAssistant={openAssistantPage}
       />
       <WhySection verifiedLawyerCount={verifiedLawyerCount} />

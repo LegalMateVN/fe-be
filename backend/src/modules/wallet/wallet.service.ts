@@ -77,6 +77,15 @@ export interface EarningSettlement {
   amount: number;
 }
 
+// A withdrawal request. amount is what the owner receives, feeAmount what
+// the platform keeps on top of it (0 today, see §3.3).
+export interface WithdrawalPayment {
+  withdrawalId: number;
+  userId: number;
+  amount: number;
+  feeAmount: number;
+}
+
 // A paid gateway order (TopupOrders). note names the gateway for the
 // owner's history, e.g. "PayOS".
 export interface TopupCredit {
@@ -351,6 +360,137 @@ export class WalletService {
     );
   }
 
+  // ── Withdrawals ────────────────────────────────────────────────────────
+  //
+  // Like the consultation flow: the money waits in ESCROW while an admin
+  // looks at the request, so it can be neither spent nor withdrawn twice.
+  // The bank transfer itself happens outside the system — a payout only
+  // records that it did.
+
+  // The request is made: amount + fee leave the owner's balance for ESCROW.
+  // Throws BadRequestException (wallet.insufficientBalance) when short.
+  async holdForWithdrawal(
+    manager: EntityManager,
+    payment: WithdrawalPayment,
+  ): Promise<boolean> {
+    const userWalletId = await this.userWalletId(manager, payment.userId);
+    const escrowId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.ESCROW,
+    );
+    return this.post(
+      manager,
+      [
+        {
+          idempotencyKey: withdrawalKey(payment.withdrawalId, 'hold'),
+          type: WalletTransactionType.WITHDRAWAL_HOLD,
+          legs: transferLegs(
+            { walletId: userWalletId, bucket: AVAILABLE },
+            { walletId: escrowId, bucket: AVAILABLE },
+            payment.amount + payment.feeAmount,
+          ),
+        },
+      ],
+      withdrawalRef(payment.withdrawalId),
+    );
+  }
+
+  // Rejected by an admin or cancelled by the owner: ESCROW gives all of it
+  // back. Only for a held request that wasn't paid out.
+  async refundWithdrawal(
+    manager: EntityManager,
+    payment: WithdrawalPayment,
+  ): Promise<boolean> {
+    const { withdrawalId, amount, feeAmount } = payment;
+    const userWalletId = await this.userWalletId(manager, payment.userId);
+    const escrowId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.ESCROW,
+    );
+    return this.post(
+      manager,
+      [
+        {
+          idempotencyKey: withdrawalKey(withdrawalId, 'refund'),
+          type: WalletTransactionType.WITHDRAWAL_REFUND,
+          legs: transferLegs(
+            { walletId: escrowId, bucket: AVAILABLE },
+            { walletId: userWalletId, bucket: AVAILABLE },
+            amount + feeAmount,
+          ),
+        },
+      ],
+      withdrawalRef(withdrawalId),
+      async (locked) => {
+        await this.expectWithdrawalMoved(
+          locked,
+          withdrawalId,
+          'hold',
+          amount + feeAmount,
+        );
+        await this.expectWithdrawalNotMoved(locked, withdrawalId, [
+          'payout',
+          'fee',
+        ]);
+      },
+    );
+  }
+
+  // Paid: the admin transferred the money at the bank, so it leaves ESCROW
+  // for good (one row, the receiving side is outside the system). Any fee
+  // stays with the platform instead of leaving.
+  async payoutWithdrawal(
+    manager: EntityManager,
+    payment: WithdrawalPayment,
+    adminId: number,
+  ): Promise<boolean> {
+    const { withdrawalId, amount, feeAmount } = payment;
+    const escrowId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.ESCROW,
+    );
+    const revenueId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.PLATFORM_REVENUE,
+    );
+    return this.post(
+      manager,
+      [
+        {
+          idempotencyKey: withdrawalKey(withdrawalId, 'payout'),
+          type: WalletTransactionType.WITHDRAWAL_PAYOUT,
+          legs: [
+            {
+              walletId: escrowId,
+              bucket: AVAILABLE,
+              direction: TransactionDirection.DEBIT,
+              amount,
+            },
+          ],
+        },
+        {
+          idempotencyKey: withdrawalKey(withdrawalId, 'fee'),
+          type: WalletTransactionType.PLATFORM_FEE,
+          legs: transferLegs(
+            { walletId: escrowId, bucket: AVAILABLE },
+            { walletId: revenueId, bucket: AVAILABLE },
+            feeAmount,
+          ),
+        },
+      ],
+      { ...withdrawalRef(withdrawalId), createdById: adminId },
+      async (locked) => {
+        await this.expectWithdrawalMoved(
+          locked,
+          withdrawalId,
+          'hold',
+          amount + feeAmount,
+        );
+        await this.expectWithdrawalNotMoved(locked, withdrawalId, ['refund']);
+      },
+    );
+  }
+
   // ── Core ───────────────────────────────────────────────────────────────
 
   // The only place balances change. Locks every wallet involved (ascending
@@ -475,6 +615,51 @@ export class WalletService {
     }
   }
 
+  // What a withdrawal step moved. A payout has no credit leg (the money
+  // left the system), so its debit row is the one to look at.
+  private async withdrawalMovedAmount(
+    manager: EntityManager,
+    withdrawalId: number,
+    step: WithdrawalStep,
+  ): Promise<number> {
+    const row = await manager.findOneBy(WalletTransaction, {
+      idempotencyKey: withdrawalKey(withdrawalId, step),
+      direction:
+        step === 'payout'
+          ? TransactionDirection.DEBIT
+          : TransactionDirection.CREDIT,
+    });
+    return row?.amount ?? 0;
+  }
+
+  private async expectWithdrawalMoved(
+    manager: EntityManager,
+    withdrawalId: number,
+    step: WithdrawalStep,
+    amount: number,
+  ): Promise<void> {
+    const moved = await this.withdrawalMovedAmount(manager, withdrawalId, step);
+    if (moved !== amount) {
+      throw new LedgerMismatchError(
+        `Withdrawal ${withdrawalId}: expected ${step} of ${amount}, the ledger has ${moved}`,
+      );
+    }
+  }
+
+  private async expectWithdrawalNotMoved(
+    manager: EntityManager,
+    withdrawalId: number,
+    steps: WithdrawalStep[],
+  ): Promise<void> {
+    for (const step of steps) {
+      if ((await this.withdrawalMovedAmount(manager, withdrawalId, step)) > 0) {
+        throw new LedgerMismatchError(
+          `Withdrawal ${withdrawalId}: already has a ${step}`,
+        );
+      }
+    }
+  }
+
   // Created on the first money movement; ON CONFLICT makes a concurrent
   // first movement safe.
   private async userWalletId(
@@ -525,4 +710,14 @@ function consultationKey(
 
 function consultationRef(consultationId: number): MovementContext {
   return { refType: 'consultation', refId: consultationId };
+}
+
+type WithdrawalStep = 'hold' | 'refund' | 'payout' | 'fee';
+
+function withdrawalKey(withdrawalId: number, step: WithdrawalStep): string {
+  return `withdrawal:${withdrawalId}:${step}`;
+}
+
+function withdrawalRef(withdrawalId: number): MovementContext {
+  return { refType: 'withdrawal', refId: withdrawalId };
 }

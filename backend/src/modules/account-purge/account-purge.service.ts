@@ -18,6 +18,7 @@ import { LawyerDocument } from '../lawyer/entities/lawyer-document.entity';
 import { LawyerAvailability } from '../lawyer/entities/lawyer-availability.entity';
 import { LawyerExperience } from '../lawyer/entities/lawyer-experience.entity';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
+import { BankAccount } from '../withdrawal/entities/bank-account.entity';
 import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
 import { LawyerVerificationRequest } from '../lawyer/entities/lawyer-verification-request.entity';
 import { AvailabilityStatus } from '../lawyer/enums/lawyer.enums';
@@ -196,7 +197,15 @@ export class AccountPurgeService implements OnApplicationBootstrap {
       .execute();
     if (!result.affected) return false;
 
-    for (const entity of [ChatSession, Notification, PasswordResetToken]) {
+    // BankAccounts are personal data and go for good; the withdrawal
+    // requests that used them stay (a financial record) and keep their own
+    // bankSnapshot, which is why the pointer is ON DELETE SET NULL.
+    for (const entity of [
+      ChatSession,
+      Notification,
+      PasswordResetToken,
+      BankAccount,
+    ]) {
       await manager
         .createQueryBuilder()
         .delete()

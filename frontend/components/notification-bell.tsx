@@ -33,6 +33,8 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   credential_update_rejected: "notification.credentialUpdateRejected",
   consultation_requested: "notification.consultationRequested",
   topup_succeeded: "notification.topupSucceeded",
+  withdrawal_paid: "notification.withdrawalPaid",
+  withdrawal_rejected: "notification.withdrawalRejected",
 };
 
 // Times are ISO strings and amounts plain VND (the backend doesn't know the
@@ -62,6 +64,9 @@ function getNotificationLink(notification: AppNotification): string | null {
     case "credential_update_rejected":
       return "/lawyer/profile";
     case "topup_succeeded":
+      return "/wallet";
+    case "withdrawal_paid":
+    case "withdrawal_rejected":
       return "/wallet";
     default:
       return null;

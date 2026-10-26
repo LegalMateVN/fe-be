@@ -9,7 +9,9 @@ export type NotificationType =
   | "credential_update_approved"
   | "credential_update_rejected"
   | "consultation_requested"
-  | "topup_succeeded";
+  | "topup_succeeded"
+  | "withdrawal_paid"
+  | "withdrawal_rejected";
 
 export interface AppNotification {
   id: number;

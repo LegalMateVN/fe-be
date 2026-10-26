@@ -12,6 +12,7 @@ import {
   Scale,
   Settings,
   Tags,
+  TrendingUp,
   Users as UsersIcon,
   FileText,
   LogOut,
@@ -172,6 +173,16 @@ export default function AdminLayout({
                       {pendingLawyerCount}
                     </SidebarMenuBadge>
                   )}
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/finance"}
+                    render={<Link href="/admin/finance" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <TrendingUp />
+                    <span>{t("adminLayout.navFinance")}</span>
+                  </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton

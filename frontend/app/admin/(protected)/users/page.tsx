@@ -11,7 +11,7 @@ import {
   Trash2,
   Wallet,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   AlertDialog,
@@ -26,6 +26,16 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
@@ -41,7 +51,13 @@ import {
 } from "@/components/ui/table";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDeletionGraceDays } from "@/hooks/use-deletion-grace-days";
-import { DELETION_REASON_LABEL } from "@/lib/account-deletion";
+import {
+  canForceDelete,
+  DELETION_BLOCKER_LABEL,
+  DELETION_REASON_LABEL,
+  getDeletionBlockers,
+  type DeletionBlocker,
+} from "@/lib/account-deletion";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
@@ -49,8 +65,10 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
 import * as userService from "@/services/user.service";
+import * as walletService from "@/services/wallet.service";
 import type { Locale } from "@/store/locale-store";
 import type { User } from "@/types/user";
+import type { WalletSummary } from "@/types/wallet";
 
 const SEARCH_DEBOUNCE_MS = 500;
 
@@ -140,6 +158,11 @@ export default function UsersManagementPage() {
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [walletUser, setWalletUser] = useState<User | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // A delete the guard refused, with the reasons it gave (§7).
+  const [blocked, setBlocked] = useState<{
+    user: User;
+    blockers: DeletionBlocker[];
+  } | null>(null);
   const [accountAction, setAccountAction] = useState<AccountAction>("lock");
   const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
   const [mutationError, setMutationError] = useState<string | null>(null);
@@ -208,9 +231,16 @@ export default function UsersManagementPage() {
       setMutationError(null);
       await refetch();
     } catch (err: unknown) {
-      setMutationError(
-        getApiErrorMessage(err) || t(ACTION_TEXT[accountAction].error),
-      );
+      // Money or unfinished work in the way (§7): say which, and offer the
+      // forced delete when it is only money.
+      const blockers = getDeletionBlockers(err);
+      if (accountAction === "delete" && blockers) {
+        setBlocked({ user: selectedUser, blockers });
+      } else {
+        setMutationError(
+          getApiErrorMessage(err) || t(ACTION_TEXT[accountAction].error),
+        );
+      }
       setSelectedUser(null);
     } finally {
       setIsUpdatingStatus(false);
@@ -218,6 +248,17 @@ export default function UsersManagementPage() {
   };
 
   const isDestructiveAction = DESTRUCTIVE_ACTIONS.includes(accountAction);
+
+  const handleForceDeleted = async (user: User, refundedAmount: number) => {
+    setBlocked(null);
+    setNotice(
+      interpolate(t("adminUsers.forceDeleteDone"), {
+        email: user.email,
+        amount: formatVnd(refundedAmount, locale),
+      }),
+    );
+    await refetch();
+  };
 
   const renderDialogDescription = () => {
     const email = <strong>{selectedUser?.email}</strong>;
@@ -410,6 +451,20 @@ export default function UsersManagementPage() {
                               })}
                             </p>
                           )}
+                          {user.walletRefunded ? (
+                            <Badge
+                              variant="outline"
+                              className="border-emerald-200 bg-emerald-50 text-[11px] text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+                            >
+                              {t("adminUsers.walletRefunded")}
+                            </Badge>
+                          ) : user.walletBalance ? (
+                            <p className="text-xs text-destructive">
+                              {interpolate(t("adminUsers.walletLeft"), {
+                                amount: formatVnd(user.walletBalance, locale),
+                              })}
+                            </p>
+                          ) : null}
                         </div>
                       ) : (
                         <Badge
@@ -549,6 +604,13 @@ export default function UsersManagementPage() {
         </AlertDialogContent>
       </AlertDialog>
 
+      <ForceDeleteDialog
+        key={blocked ? `force-${blocked.user.id}` : "force-closed"}
+        blocked={blocked}
+        onClose={() => setBlocked(null)}
+        onDeleted={handleForceDeleted}
+      />
+
       <WalletAdjustDialog
         key={walletUser?.id ?? "closed"}
         user={walletUser}
@@ -565,3 +627,129 @@ export default function UsersManagementPage() {
     </div>
   );
 }
+
+// A delete the guard refused (§7). It always says what is in the way; when
+// the only thing left is money, it offers to write it out of the wallet and
+// delete anyway — the admin then hands the money over by other means and
+// records how, which goes on the ledger row.
+function ForceDeleteDialog({
+  blocked,
+  onClose,
+  onDeleted,
+}: {
+  blocked: { user: User; blockers: DeletionBlocker[] } | null;
+  onClose: () => void;
+  onDeleted: (user: User, refundedAmount: number) => void | Promise<void>;
+}) {
+  const { t, locale } = useTranslation();
+  const [summary, setSummary] = useState<WalletSummary | null>(null);
+  const [note, setNote] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Read when the dialog opens rather than taken from the row: an
+  // adjustment made moments ago has to be part of what is written out.
+  useEffect(() => {
+    if (!blocked) return;
+    let ignore = false;
+    walletService
+      .getUserWallet(blocked.user.id)
+      .then((wallet) => !ignore && setSummary(wallet))
+      .catch(() => undefined);
+    return () => {
+      ignore = true;
+    };
+  }, [blocked]);
+
+  const allowed = blocked ? canForceDelete(blocked.blockers) : false;
+  const held = summary ? summary.balance + summary.pendingBalance : null;
+
+  const handleConfirm = async () => {
+    if (!blocked || !note.trim()) return;
+    setError(null);
+    setIsDeleting(true);
+    try {
+      const result = await userService.forceDeleteUser(
+        blocked.user.id,
+        note.trim(),
+      );
+      await onDeleted(blocked.user, result.refundedAmount);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || t("adminUsers.deleteError"));
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  return (
+    <Dialog open={blocked !== null} onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t("adminUsers.blockedDialogTitle")}</DialogTitle>
+          <DialogDescription>
+            {blocked?.user.email}
+            {held === null ? "" : ` · ${formatVnd(held, locale)}`}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-4">
+          <ul className="list-inside list-disc space-y-1 text-sm">
+            {blocked?.blockers.map((blocker) => (
+              <li key={blocker}>{t(DELETION_BLOCKER_LABEL[blocker])}</li>
+            ))}
+          </ul>
+
+          {allowed ? (
+            <div className="space-y-2">
+              <Label htmlFor="force-delete-note">
+                {t("adminUsers.forceDeleteNoteLabel")}
+              </Label>
+              <Textarea
+                id="force-delete-note"
+                rows={3}
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={500}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("adminUsers.forceDeleteHint")}
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {t("adminUsers.forceDeleteUnavailable")}
+            </p>
+          )}
+
+          {error && (
+            <p
+              className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+              role="alert"
+            >
+              <AlertCircle className="mt-0.5 size-4 shrink-0" />
+              {error}
+            </p>
+          )}
+        </div>
+
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onClose}>
+            {t("common.cancel")}
+          </Button>
+          {allowed && (
+            <Button
+              type="button"
+              onClick={() => void handleConfirm()}
+              disabled={!note.trim() || isDeleting}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {isDeleting && <Loader2 className="size-4 animate-spin" />}
+              {t("adminUsers.forceDeleteConfirm")}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+

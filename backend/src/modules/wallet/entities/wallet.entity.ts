@@ -3,9 +3,12 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { User } from '../../user/entities/user.entity';
 import { SystemWalletCode } from '../enums/wallet.enums';
 
 // A user's wallet (userId set) or one of the two system wallets (code set) —
@@ -18,6 +21,12 @@ export class Wallet {
 
   @Column({ type: 'int', nullable: true, unique: true })
   userId: number | null;
+
+  // Null on the system wallets. Only joined where the owner's name is
+  // needed (the admin finance screen).
+  @ManyToOne(() => User, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'userId' })
+  user: User | null;
 
   @Column({ type: 'varchar', nullable: true, unique: true })
   code: SystemWalletCode | null;

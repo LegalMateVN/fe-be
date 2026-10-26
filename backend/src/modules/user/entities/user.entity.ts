@@ -112,6 +112,12 @@ export class User {
   // attached by UserService.withPurgeDate to deleted accounts only.
   purgeAt?: Date | null;
 
+  // NOT DB columns — what the account's wallet still holds and whether a
+  // forced delete already wrote it out, attached to the admin's "deleted"
+  // list only (phase2-data-model.md §7).
+  walletBalance?: number;
+  walletRefunded?: boolean;
+
   @OneToMany(() => ChatSession, (session) => session.user)
   sessions: ChatSession[];
 }

@@ -82,14 +82,14 @@ HTTP; this repo contains no RAG logic itself.
 | Feature | Status | Notes |
 |---|---|---|
 | Dashboard (users, sessions, token usage stats) | ✅ | `dashboard` module |
-| User management (list, lock/unlock, delete, restore within the grace period with the deletion reason) | ✅ | `user` module, "Đã xoá" filter |
+| User management (list, lock/unlock, delete, restore within the grace period with the deletion reason) | ✅ | `user` module, "Đã xoá" filter. An account holding money can't be deleted; the admin may force it, which writes the balance out of the wallet against a note (`phase2-data-model.md` §7) |
 | Legal document management (upload/update/delete, ingestion progress, preview) | ✅ | `document` module → `ai` ingestion |
 | AI settings (thinking levels, Gemini provider/model) | ✅ | `thinking-level`, `gemini-provider`, `gemini-model` |
 | Popular-question statistics for the AI assistant | 🚧 | Source data is the AI chat messages in Mongo |
 | Lawyer management + verification queue (view credentials, approve/reject with reason, credential update requests, lock/unlock) | ✅ | `/admin/lawyers`, notifications to admins and lawyers |
 | Consultation monitoring, history, dispute handling | 🚧 | |
 | Manual wallet adjustment (credit/debit with a reason shown to the user) | ✅ | Wallet button on the user list; for demos before top-ups exist |
-| Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | 🚧 | The withdrawal queue is done (`/admin/withdrawals`: mark paid with the bank's reference, or refuse with a reason). The rest of the finance overview is step 5.4 |
+| Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | ✅ | `/admin/finance`: where the money sits, what has flowed through, the whole ledger with a type filter, and §6's invariant checked on screen. The payout queue is `/admin/withdrawals` |
 
 ## Architecture & tech stack
 
@@ -294,7 +294,7 @@ has no `ts-node`).
 Naming: `src/database/migrations/<timestamp>-<PascalCaseDescription>.ts`, class
 `<PascalCaseDescription><timestamp>`. The project uses a sequential fake
 timestamp — use the next number after the highest existing one (currently
-`1700000000041`, so the next is `1700000000042`). Every migration needs a
+`1700000000043`, so the next is `1700000000044`). Every migration needs a
 working `down()`, and a header comment explaining **why** the change exists.
 
 ### Demo data
@@ -436,6 +436,7 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
 | `wallet` | `Wallet` per user/lawyer + immutable `WalletTransaction` ledger; balances: available / pending (held) |
 | `payment` | PayOS top-up: create payment link/QR, verify + process webhook |
 | `withdrawal` | ✅ Bank accounts + withdrawal requests (users and lawyers), admin approve/reject |
+| `finance` | ✅ Read-only views over the ledger for the admin finance screen |
 | `notification` | In-app notifications (request received, profile approved/rejected, payment done...) |
 
 ### Money & wallet rules (🚧 apply when building finance features)
@@ -508,7 +509,7 @@ Planned routes (🚧 proposed):
 |---|---|
 | User | `/consultations`, `/consultations/[id]` (chat + call) |
 | Lawyer portal | `/lawyer/{requests,consultations,earnings}` under `app/lawyer/(protected)` (role `lawyer`; add them to `NAV_GROUPS` in its `layout.tsx`) |
-| Admin | `/admin/(protected)/{lawyers,lawyer-verifications,consultations,finance,practice-areas}` |
+| Admin | `/admin/(protected)/{lawyer-verifications,consultations}` |
 
 ## Git workflow & commits
 

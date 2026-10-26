@@ -91,6 +91,18 @@ export async function deleteUser(id: number | string): Promise<void> {
   await apiClient.delete(`/users/${id}`);
 }
 
+// Deletes an account that still holds money: the balance is written out of
+// the system and the admin hands it over by other means (see §7).
+export async function forceDeleteUser(
+  id: number | string,
+  note: string,
+): Promise<{ deletedId: number; refundedAmount: number }> {
+  const response = await apiClient.post<
+    ApiEnvelope<{ deletedId: number; refundedAmount: number }>
+  >(`/users/${id}/force-delete`, { note });
+  return response.data.data;
+}
+
 export async function restoreUser(id: number | string): Promise<User> {
   const response = await apiClient.post<ApiEnvelope<User>>(
     `/users/${id}/restore`,

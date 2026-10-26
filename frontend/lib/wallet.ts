@@ -14,5 +14,6 @@ export const WALLET_TRANSACTION_LABEL: Record<
   withdrawal_hold: "wallet.typeWithdrawalHold",
   withdrawal_refund: "wallet.typeWithdrawalRefund",
   withdrawal_payout: "wallet.typeWithdrawalPayout",
+  account_deletion_refund: "wallet.typeAccountDeletionRefund",
   adjustment: "wallet.typeAdjustment",
 };

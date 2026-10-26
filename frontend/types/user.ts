@@ -24,6 +24,10 @@ export interface User {
   deletedAt?: string | null;
   deletedById?: number | null;
   purgeAt?: string | null;
+  // Only on the admin's deleted list: what the wallet still holds, and
+  // whether a forced delete already wrote it out.
+  walletBalance?: number;
+  walletRefunded?: boolean;
   // Self-deletions only; deletionNote is the user's own words for "other".
   deletionReason?: DeletionReason | null;
   deletionNote?: string | null;

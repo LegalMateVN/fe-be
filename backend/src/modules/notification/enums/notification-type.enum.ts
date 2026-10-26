@@ -16,8 +16,9 @@ export enum NotificationType {
   CREDENTIAL_UPDATE_APPROVED = 'credential_update_approved',
   // To the lawyer. data: { reason }
   CREDENTIAL_UPDATE_REJECTED = 'credential_update_rejected',
-
   // To the lawyer, when a client books a scheduled consultation.
   // data: { consultationSlug, clientName, serviceName, startAt (ISO) }
   CONSULTATION_REQUESTED = 'consultation_requested',
+  // To the user or lawyer whose top-up was paid. data: { amount, provider }
+  TOPUP_SUCCEEDED = 'topup_succeeded',
 }

@@ -23,7 +23,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
 | 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, nhánh `feat/consultation-booking`). Còn: 4b luật sư nhận/từ chối, huỷ, cron, trang "Lịch hẹn của tôi" hai phía; 4c tư vấn ngay |
-| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | 🔄 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). Còn: 5.2 nạp tiền, 5.3 rút tiền, 5.4 màn tài chính admin |
+| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | 🔄 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, nhánh `feature/wallet-topup`). Còn: 5.3 rút tiền, 5.4 màn tài chính admin |
 | 6 | Chat realtime | ⏳ |
 | 7 | Đánh giá, báo cáo, tranh chấp | ⏳ Bảng `Reviews` đã có (PR #9, chỉ hiển thị); còn viết đánh giá, báo cáo, tranh chấp |
 | 8 | Gọi điện | ⏳ |
@@ -430,10 +430,12 @@ erDiagram
     bigint orderCode UK "mã đơn gửi cổng"
     int userId FK
     bigint amount
-    enum status "pending / paid / cancelled / expired"
+    enum status "pending / paid / cancelled / expired / failed"
     string checkoutUrl
+    string providerTransactionId
+    jsonb providerPayload "câu trả lời gần nhất của cổng"
+    timestamptz expiresAt
     timestamptz paidAt
-    jsonb webhookPayload
   }
   BankAccounts {
     int id PK
@@ -495,10 +497,29 @@ erDiagram
   riêng cùng giao diện `createPayment`, `verifyWebhook`, `queryStatus`; lõi ví
   chỉ biết "đơn nạp X đã thanh toán". Thêm cổng mới (VNPay…) = thêm một lớp và
   một giá trị `provider`.
-- **Đối soát đơn nạp** (tham khảo `*-inquiry` của amaz): webhook có thể bị lỡ,
-  nên khi người dùng quay lại trang kết quả và trong cron, đơn còn `pending`
-  quá vài phút được hỏi lại cổng bằng `queryStatus` rồi chốt `paid` / `expired`
-  theo đúng một đường `UPDATE … WHERE status = 'pending'`.
+- **Đối soát đơn nạp** (tham khảo `*-inquiry` của amaz): webhook / IPN chỉ là
+  tín hiệu "xem lại đơn X"; trạng thái thật luôn lấy bằng cách hỏi lại cổng
+  (`queryPayment`), ở ba chỗ: khi cổng gọi webhook, khi người dùng quay về trang
+  kết quả (trang tự hỏi lại 3 giây/lần), và cron 5 phút/lần. Vì vậy chạy
+  backend trên localhost (cổng không gọi webhook về được) vẫn nạp tiền được.
+  Chốt đơn trong transaction có khoá dòng; `paid` thắng mọi trạng thái khác
+  (tiền đã về thì luôn cộng ví), số tiền cổng báo khác số trên đơn → `failed`,
+  không cộng.
+- **Người dùng huỷ lệnh đang chờ** (`POST /wallets/me/topups/:orderCode/cancel`):
+  nút "Quay về" của MoMo sandbox chỉ tải lại trang MoMo, nên LegalMate có nút huỷ
+  riêng (trang kết quả, dải nhắc trên trang Nạp tiền khi bấm Back của trình
+  duyệt). Hỏi lại cổng trước: đã trả thì giữ `paid`; chưa thì `cancelled` và huỷ
+  link nếu cổng hỗ trợ (PayOS có, MoMo không). Trả tiền trên link MoMo còn mở
+  sau khi huỷ vẫn được cộng ví (`paid` thắng).
+- Thẻ bị từ chối trên MoMo không đóng đơn: MoMo giữ người dùng ở trang nhập thẻ
+  để thử thẻ khác, đơn bên MoMo vẫn `1000` (chờ thanh toán).
+- **Thời hạn đơn theo từng cổng:** PayOS nhận `expiredAt` (15 phút); MoMo bỏ qua
+  hạn ngắn và giữ link khoảng 100 phút, nên đơn MoMo để 110 phút. Đơn chỉ hết
+  hạn ở phía mình sau khi cổng chắc chắn không nhận tiền nữa.
+- Cấu hình bằng biến môi trường (`PAYOS_*`, `MOMO_*`,
+  `PAYMENT_WEBHOOK_BASE_URL`, xem `backend/.env.example`); cổng thiếu khoá thì
+  trang nạp tiền không cho chọn. `npm run payos:check` kiểm tra khoá PayOS,
+  `npm run payos:webhook -- <url>` đăng ký webhook PayOS.
 - `WithdrawalRequests.bankSnapshot`: chụp lại thông tin ngân hàng lúc tạo yêu
   cầu, user sửa `BankAccounts` sau đó không ảnh hưởng.
 
@@ -703,7 +724,7 @@ không gây hại.
 | Nhắc lịch | `confirmed` và `startAt - 10 phút <= now`, chưa nhắc | Thông báo hai bên, ghi `reminder_sent` |
 | Kết thúc giờ phiên | `in_progress` và `endAt <= now` | Xét vắng mặt; hoặc nhắc nộp kết quả tư vấn |
 | Chốt thu nhập | `settlementStatus = released`, `settleAt <= now`, không `disputed` | `pendingBalance` → `balance`, `settled` |
-| Hết hạn đơn nạp | `TopupOrders.pending` quá hạn PayOS | `expired` |
+| Đối soát đơn nạp (5 phút/lần) | `TopupOrders.pending` tạo quá 2 phút | Hỏi lại cổng: `paid` → cộng ví; huỷ/thất bại → cập nhật; quá `expiresAt` → `expired` |
 | Luật sư mất kết nối | `lastSeenAt` quá 2 phút | `offline` |
 
 **Xoá tài khoản.** Người dùng tự xoá (nhập lại mật khẩu, bắt buộc chọn một lý
@@ -769,7 +790,7 @@ cuộc trò chuyện của tài khoản bị xoá, nên bên còn lại mất l�
 | 2. Luật sư và kiểm duyệt | `Role.lawyer`, `LawyerProfiles`, `LawyerExperiences`, `LawyerDocuments`, `LawyerVerificationRequests`, `PracticeAreas`, `LawyerPracticeAreas`, `PlatformSettings`, `Notifications` |
 | 3. Dịch vụ và lịch | `LawyerServices`, `LawyerAvailabilities` (✅ migration 036) |
 | 4. Phiên tư vấn | `Consultations` kèm 2 ràng buộc `EXCLUDE` (✅ migration 037), `settlementStatus` / `settleAt` và `ConsultationEvents` (✅ migration 040), `Conversations`, cron |
-| 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions`, `TopupOrders`, `BankAccounts`, `WithdrawalRequests` |
+| 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions` (✅ migration 039), `TopupOrders` (✅ migration 041), `BankAccounts`, `WithdrawalRequests` |
 | 6. Chat realtime | Socket.IO gateway, `consultation_messages` (MongoDB), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
 | 7. Đánh giá, báo cáo | `Reviews` (✅ migration 038), `Reports`, xử lý tranh chấp |
 | 8. Gọi điện | `ConsultationCallSessions` |

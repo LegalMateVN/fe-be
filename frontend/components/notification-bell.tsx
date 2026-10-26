@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useTranslation } from "@/hooks/use-translation";
 import { logStoreError } from "@/lib/api-error";
+import { formatVnd } from "@/lib/booking-slots";
 import { interpolate, type Locale, type TranslationKey } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
@@ -31,18 +32,23 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   credential_update_approved: "notification.credentialUpdateApproved",
   credential_update_rejected: "notification.credentialUpdateRejected",
   consultation_requested: "notification.consultationRequested",
+  topup_succeeded: "notification.topupSucceeded",
 };
 
-// Times are stored as ISO strings (the backend doesn't know the reader's
-// language), so they're formatted here before filling the template.
+// Times are ISO strings and amounts plain VND (the backend doesn't know the
+// reader's language), so both are formatted here before filling the template.
 function notificationParams(
   notification: AppNotification,
   locale: Locale,
 ): AppNotification["data"] {
-  const { startAt } = notification.data;
-  return typeof startAt === "string"
-    ? { ...notification.data, startAt: formatDateTime(startAt, locale) }
-    : notification.data;
+  const data = { ...notification.data };
+  if (typeof data.startAt === "string") {
+    data.startAt = formatDateTime(data.startAt, locale);
+  }
+  if (typeof data.amount === "number") {
+    data.amount = formatVnd(data.amount, locale);
+  }
+  return data;
 }
 
 function getNotificationLink(notification: AppNotification): string | null {
@@ -55,6 +61,8 @@ function getNotificationLink(notification: AppNotification): string | null {
     case "credential_update_approved":
     case "credential_update_rejected":
       return "/lawyer/profile";
+    case "topup_succeeded":
+      return "/wallet";
     default:
       return null;
   }

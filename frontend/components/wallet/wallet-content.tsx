@@ -6,11 +6,14 @@ import {
   ArrowUpRight,
   Clock,
   Loader2,
+  Plus,
   Wallet,
 } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
@@ -68,11 +71,20 @@ export function WalletContent({ isLawyer }: { isLawyer: boolean }) {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold">{t("wallet.title")}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {t("wallet.subtitle")}
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">{t("wallet.title")}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t("wallet.subtitle")}
+          </p>
+        </div>
+        <Link
+          href="/wallet/topup"
+          className={cn(buttonVariants(), "h-10 w-full sm:w-auto")}
+        >
+          <Plus className="size-4" />
+          {t("topup.cta")}
+        </Link>
       </div>
 
       {summaryError && <ErrorBox message={summaryError} />}

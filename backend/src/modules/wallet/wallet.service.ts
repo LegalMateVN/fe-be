@@ -77,6 +77,15 @@ export interface EarningSettlement {
   amount: number;
 }
 
+// A paid gateway order (TopupOrders). note names the gateway for the
+// owner's history, e.g. "PayOS".
+export interface TopupCredit {
+  topupOrderId: number;
+  userId: number;
+  amount: number;
+  note: string;
+}
+
 @Injectable()
 export class WalletService {
   private readonly logger = new Logger(WalletService.name);
@@ -309,6 +318,36 @@ export class WalletService {
       ],
       consultationRef(consultationId),
       (locked) => this.expectMoved(locked, consultationId, 'release', amount),
+    );
+  }
+
+  // ── Top-ups ────────────────────────────────────────────────────────────
+
+  // Money that arrived through a payment gateway: a single credit to the
+  // user's available balance (the paying side is outside the system).
+  // Idempotent per order, like the consultation steps.
+  async creditTopup(
+    manager: EntityManager,
+    topup: TopupCredit,
+  ): Promise<boolean> {
+    const walletId = await this.userWalletId(manager, topup.userId);
+    return this.post(
+      manager,
+      [
+        {
+          idempotencyKey: `topup:${topup.topupOrderId}`,
+          type: WalletTransactionType.TOPUP,
+          legs: [
+            {
+              walletId,
+              bucket: AVAILABLE,
+              direction: TransactionDirection.CREDIT,
+              amount: topup.amount,
+            },
+          ],
+        },
+      ],
+      { refType: 'topup_order', refId: topup.topupOrderId, note: topup.note },
     );
   }
 

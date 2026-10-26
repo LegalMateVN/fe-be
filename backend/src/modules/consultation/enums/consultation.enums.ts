@@ -24,3 +24,21 @@ export const LIVE_CONSULTATION_STATUSES = [
   ConsultationStatus.CONFIRMED,
   ConsultationStatus.IN_PROGRESS,
 ];
+
+// Where the consultation's money is (phase2-data-model.md §6), separate from
+// its lifecycle status. Mirrors consultations_settlementstatus_enum
+// (AddSettlementAndEventsToConsultations1700000000040).
+export enum SettlementStatus {
+  HELD = 'held',
+  RELEASED = 'released',
+  SETTLED = 'settled',
+  REFUNDED = 'refunded',
+  PARTIALLY_REFUNDED = 'partially_refunded',
+}
+
+// ConsultationEvents.type — a plain varchar, so later steps add their types
+// here without a migration (full list in phase2-data-model.md §3.2).
+export enum ConsultationEventType {
+  // metadata: { from, to } (from is null on creation)
+  STATUS_CHANGED = 'status_changed',
+}

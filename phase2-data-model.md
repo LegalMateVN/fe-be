@@ -21,9 +21,9 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 2 | Đăng ký luật sư + admin kiểm duyệt (§5), cập nhật chứng chỉ/giấy tờ sau khi duyệt (giữ bản cũ), kiểm tra file tải lên theo nội dung thật | ✅ fe-be PR #6 (migration 029–034) |
 | — | Xoá tài khoản: xoá mềm, bắt buộc lý do khi tự xoá, admin khôi phục trong 14 ngày, sau đó ẩn danh hoá (§7) | ✅ fe-be PR #8 (migration 035) |
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
-| 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | 🔄 Đã có: bảng `LawyerServices`, `LawyerAvailabilities`; trang hồ sơ luật sư công khai `/lawyers/[slug]` (dịch vụ, lịch trống, đánh giá, luật sư cùng lĩnh vực) — fe-be PR #9, migration 036–038. Còn lại: luật sư tự quản lý dịch vụ và lịch rảnh, trang tìm kiếm luật sư |
-| 4 | Phiên tư vấn | ⏳ Bảng `Consultations` đã có (PR #9, chỉ đọc); còn `POST /consultations`, luồng duyệt/huỷ, cron |
-| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | 🔄 5.1 lõi ví ✅ fe-be PR #11 (migration 039). 5.2 nạp tiền PayOS + MoMo sandbox, trang nạp tiền và kết quả, đối soát (migration 040, nhánh `feature/wallet-topup`). Còn: 5.3 rút tiền, 5.4 màn tài chính admin |
+| 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
+| 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, nhánh `feat/consultation-booking`). Còn: 4b luật sư nhận/từ chối, huỷ, cron, trang "Lịch hẹn của tôi" hai phía; 4c tư vấn ngay |
+| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | 🔄 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, nhánh `feature/wallet-topup`). Còn: 5.3 rút tiền, 5.4 màn tài chính admin |
 | 6 | Chat realtime | ⏳ |
 | 7 | Đánh giá, báo cáo, tranh chấp | ⏳ Bảng `Reviews` đã có (PR #9, chỉ hiển thị); còn viết đánh giá, báo cáo, tranh chấp |
 | 8 | Gọi điện | ⏳ |
@@ -31,6 +31,16 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
+- Bước 4b: lịch hẹn demo (`npm run seed:demo`) không giữ tiền qua sổ cái ví,
+  nên hoàn/giải ngân chúng sẽ bị `LedgerMismatchError`. Trước khi bật cron hết
+  hạn, cho seed giữ tiền thật (qua `WalletService`) hoặc để cron bỏ qua phiên
+  không có dòng `hold`.
+- Bước 4b: thông báo `consultation_requested` chưa có trang đích; thêm trang
+  yêu cầu trong `/lawyer` rồi nối link trong `notification-bell.tsx`.
+- Bước 4b: nhắc lịch (`consultation_reminder`, chỉ phiên `confirmed`) gửi cả
+  thông báo trong app lẫn email (module `mail`), vì chuông chỉ hiện khi người
+  dùng đang mở web. Người đặt không nhận thông báo lúc tự đặt (đã có hộp thoại
+  xác nhận, giống hệ thống tương tự); họ xem lại ở trang "Lịch hẹn của tôi".
 - Bước 4–5: điều kiện chặn xoá tài khoản khi ví còn tiền hoặc còn phiên chưa
   xong, admin xoá cưỡng bức kèm hoàn tiền (§7).
 - Bước 6: giữ tin nhắn người dùng ↔ luật sư khi một bên bị xoá, cách hiển thị
@@ -67,6 +77,20 @@ Tất cả nằm trong bảng `PlatformSettings` để admin chỉnh.
 
 1. **Luật sư là một `User` có `role = lawyer`** kèm `LawyerProfiles` (1-1). Dùng
    lại toàn bộ đăng nhập, JWT, avatar, quên mật khẩu.
+   **Mỗi vai trò một cổng riêng, không chồng chéo** (giống hệ thống tương tự: bác sĩ dùng
+   `clinic_portal` và API đăng nhập riêng): khách hàng đăng nhập ở `/login`
+   và dùng trang công khai; luật sư ở `/lawyer/login`, `/lawyer/register` rồi
+   làm việc trong `/lawyer` (menu trái như admin); admin ở `/admin/login`.
+   `POST /auth/login` nhận `portal` (= role của trang): tài khoản khác vai trò
+   bị từ chối 403 kèm `accountRole` để giao diện dẫn sang đúng trang (không
+   gửi `portal` thì không kiểm tra, cho script API). Trang tài khoản
+   (`/profile`) và ví (`/wallet`) chỉ cho khách hàng; luật sư có
+   `/lawyer/account`, `/lawyer/wallet`, admin có `/admin/account`. Khu luật sư không có lối nào sang trang công khai (đó là
+   giao diện của khách hàng); nếu luật sư tự gõ địa chỉ vào thì cũng không có
+   trợ lý AI, không đặt lịch được. Luật sư xem trang của mình bằng nút "Xem
+   trang công khai" ở trang Dịch vụ: `/lawyer/preview`
+   (`GET /lawyers/me/preview`) dựng lại trang đúng như khách hàng thấy, ngoài
+   khung menu, chỉ có nút thoát, được cả khi hồ sơ chưa duyệt.
 2. **Hai loại trạng thái tách biệt** (tài liệu mục 3.3): trạng thái tài khoản là
    `Users.isActive` có sẵn; trạng thái kiểm duyệt là
    `LawyerProfiles.verificationStatus`.
@@ -219,6 +243,28 @@ erDiagram
 - `LawyerAvailabilities` là khung giờ rảnh luật sư mở, không cắt slot sẵn.
   Frontend tính giờ còn trống = khung giờ rảnh trừ các phiên đã đặt, theo bước
   30 phút. Cách này hợp với dịch vụ dài 30/60/90 phút hơn là cắt slot cố định.
+- Luật sư quản lý dịch vụ và lịch rảnh ở mọi trạng thái kiểm duyệt (hồ sơ nháp
+  chuẩn bị trước được), nhưng người dùng chỉ thấy khi hồ sơ đã duyệt.
+- Dịch vụ (`LawyerServices`): lĩnh vực phải là một lĩnh vực hành nghề của luật
+  sư; giá trong `[minServicePrice, maxServicePrice]`, thời lượng là bội số của
+  `slotStepMinutes` (tối đa 240 phút), phải bật ít nhất một trong đặt lịch /
+  tư vấn ngay. Các điều kiện này chỉ áp cho dịch vụ đang bật: admin đổi khoảng
+  giá sau đó thì luật sư vẫn tắt được dịch vụ cũ. Tối đa 20 dịch vụ. Chỉ xoá
+  được dịch vụ chưa có lượt đặt (`Consultations` trỏ tới bằng
+  `ON DELETE RESTRICT`); đã có lượt đặt thì tắt (`isActive = false`).
+- Khung giờ: hai đầu nằm trên lưới `slotStepMinutes` tính từ epoch (giống
+  bảng đặt lịch), kết thúc sau hiện tại và không quá `scheduleHorizonDays` ngày
+  tới; được bắt đầu trong quá khứ (mở nốt phần còn lại của hôm nay). Thêm nhiều
+  khung một lần (cùng giờ cho các ngày đã chọn), lưu tất cả hoặc không; trùng
+  nhau thì `EX_LawyerAvailabilities_no_overlap` từ chối (409). Xoá khung giờ
+  còn phiên đặt lịch đang sống bên trong thì bị chặn (409, giao diện khoá nút
+  xoá). Hệ thống tương tự cho bác sĩ "huỷ cưỡng bức" các lịch hẹn khi xoá lịch làm việc;
+  LegalMate chưa làm, để cân nhắc ở bước 4 khi đã có luồng huỷ và hoàn tiền.
+- Tìm kiếm (`GET /lawyers`): `search` theo tên (không dấu), `province` khớp
+  chính xác giá trị trong `GET /lawyers/provinces` (tỉnh đang là chữ tự nhập
+  trên hồ sơ), `minPrice`/`maxPrice` = có ít nhất một dịch vụ đang bật trong
+  khoảng, `minRating`, `sort` theo đánh giá / số đánh giá / kinh nghiệm / giá
+  thấp nhất. Thẻ luật sư trả kèm `priceFrom` (dịch vụ đang bật rẻ nhất).
 - `PracticeAreas` cũng là đầu vào cho bước 9: AI gợi ý luật sư cùng lĩnh vực
   khi không trả lời được.
 - `Users`: thêm giá trị `lawyer` vào enum `Role`; thêm `deletedAt`, `deletedById`,
@@ -513,6 +559,26 @@ stateDiagram-v2
 
 Luật sư huỷ phiên được tính vào `cancelCount` để admin theo dõi.
 
+**Đặt lịch** (`POST /consultations`, chỉ tài khoản `user`;
+`ConsultationBookingService`). Kiểm tra theo thứ tự, dừng ở lỗi đầu tiên:
+
+1. Dịch vụ đang bật của luật sư đã duyệt, tài khoản hoạt động và chưa xoá
+   (không thì 404, như trang hồ sơ); dịch vụ cho đặt lịch, luật sư đang nhận
+   yêu cầu (`isAcceptingRequests`) (400).
+2. Giờ bắt đầu giống giờ bảng đặt lịch đưa ra: trên lưới `slotStepMinutes`,
+   sau hiện tại, kết thúc trong `scheduleHorizonDays` (400).
+3. Trong một transaction: đọc khung giờ rảnh chứa trọn `[startAt, endAt)` bằng
+   `FOR SHARE` (không có thì 409), tạo phiên `requested` / `held` với giá, %
+   phí, phí và thu nhập chốt tại lúc đặt (phí làm tròn tới đồng, luật sư nhận
+   phần còn lại), trùng giờ thì ràng buộc `EXCLUDE` từ chối (409, phân biệt
+   luật sư bận hay chính người dùng bận), rồi `holdForConsultation` (thiếu
+   tiền thì 400 và không còn gì được ghi), ghi `status_changed`, báo luật sư
+   `consultation_requested`.
+
+`respondBy` = mốc sớm hơn giữa lúc đặt + `requestResponseHours` và
+`startAt`. Giao diện hiện hộp thoại xác nhận với số dư ví trước khi gửi; khách
+chưa đăng nhập được đưa sang `/login?next=…` rồi quay lại.
+
 ### Luồng tư vấn ngay
 
 ```mermaid
@@ -636,9 +702,10 @@ gì và trả `false`; số tiền 0 (phiên miễn phí) cũng không làm gì.
 | `settleEarning(m, { consultationId, lawyerUserId, amount })` | Hết `earningHoldHours`, không khiếu nại | luật sư `pendingBalance` → `balance` | Phải đã release đúng `amount` |
 
 Kiểm tra sai thì ném `LedgerMismatchError` (lỗi của bên gọi, không phải lỗi
-người dùng). Hoàn tiền khi tranh chấp sau release làm ở bước 7. Bảng
-`Consultations` hiện chưa có `settlementStatus` / `settleAt`; bước 4 thêm hai
-cột này khi nối luồng tiền.
+người dùng). Hoàn tiền khi tranh chấp sau release làm ở bước 7.
+`Consultations.settlementStatus` (migration 040) đổi cùng transaction với lệnh
+chuyển tiền; `settleAt` ghi lúc release. Phiên có trước migration (dữ liệu
+demo) được điền theo `status`.
 - Rút tiền: tối thiểu `minWithdrawalAmount`, tổng mỗi ngày không vượt
   `dailyWithdrawalLimit`, admin duyệt tay và ghi `payoutReference` (mã giao dịch
   ngân hàng).
@@ -722,8 +789,8 @@ cuộc trò chuyện của tài khoản bị xoá, nên bên còn lại mất l�
 |---|---|
 | 2. Luật sư và kiểm duyệt | `Role.lawyer`, `LawyerProfiles`, `LawyerExperiences`, `LawyerDocuments`, `LawyerVerificationRequests`, `PracticeAreas`, `LawyerPracticeAreas`, `PlatformSettings`, `Notifications` |
 | 3. Dịch vụ và lịch | `LawyerServices`, `LawyerAvailabilities` (✅ migration 036) |
-| 4. Phiên tư vấn | `Consultations` kèm 2 ràng buộc `EXCLUDE` (✅ migration 037), `ConsultationEvents`, `Conversations`, cron |
-| 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions`, `TopupOrders`, `BankAccounts`, `WithdrawalRequests` |
+| 4. Phiên tư vấn | `Consultations` kèm 2 ràng buộc `EXCLUDE` (✅ migration 037), `settlementStatus` / `settleAt` và `ConsultationEvents` (✅ migration 040), `Conversations`, cron |
+| 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions` (✅ migration 039), `TopupOrders` (✅ migration 041), `BankAccounts`, `WithdrawalRequests` |
 | 6. Chat realtime | Socket.IO gateway, `consultation_messages` (MongoDB), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
 | 7. Đánh giá, báo cáo | `Reviews` (✅ migration 038), `Reports`, xử lý tranh chấp |
 | 8. Gọi điện | `ConsultationCallSessions` |

@@ -1,11 +1,18 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
 import type {
+  LawyerAvailability,
   LawyerDocument,
   LawyerDocumentType,
   LawyerExperiencePayload,
+  LawyerPreview,
+  LawyerServicePayload,
+  MyAvailabilityResponse,
   MyLawyerProfile,
+  MyServicesResponse,
+  TimeRange,
   UpdateCredentialUpdatePayload,
   UpdateLawyerProfilePayload,
+  UpdateLawyerServicePayload,
 } from "@/types/lawyer";
 
 // The logged-in lawyer's own profile (backend: LawyerMeController). Every
@@ -142,6 +149,84 @@ export async function submitCredentialUpdate(): Promise<MyLawyerProfile> {
 export async function cancelCredentialUpdate(): Promise<MyLawyerProfile> {
   const response = await apiClient.delete<ApiEnvelope<MyLawyerProfile>>(
     "/lawyers/me/credential-update",
+  );
+  return response.data.data;
+}
+
+// ---- Services and open hours (backend: LawyerScheduleController). Every
+// mutation returns the whole updated list.
+
+export async function getMyServices(): Promise<MyServicesResponse> {
+  const response =
+    await apiClient.get<ApiEnvelope<MyServicesResponse>>("/lawyers/me/services");
+  return response.data.data;
+}
+
+export async function createService(
+  payload: LawyerServicePayload,
+): Promise<MyServicesResponse> {
+  const response = await apiClient.post<ApiEnvelope<MyServicesResponse>>(
+    "/lawyers/me/services",
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function updateService(
+  id: number,
+  payload: UpdateLawyerServicePayload,
+): Promise<MyServicesResponse> {
+  const response = await apiClient.patch<ApiEnvelope<MyServicesResponse>>(
+    `/lawyers/me/services/${id}`,
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function deleteService(id: number): Promise<MyServicesResponse> {
+  const response = await apiClient.delete<ApiEnvelope<MyServicesResponse>>(
+    `/lawyers/me/services/${id}`,
+  );
+  return response.data.data;
+}
+
+export async function getMyAvailability(): Promise<MyAvailabilityResponse> {
+  const response = await apiClient.get<ApiEnvelope<MyAvailabilityResponse>>(
+    "/lawyers/me/availabilities",
+  );
+  return response.data.data;
+}
+
+export async function addAvailabilities(
+  windows: TimeRange[],
+): Promise<MyAvailabilityResponse> {
+  const response = await apiClient.post<ApiEnvelope<MyAvailabilityResponse>>(
+    "/lawyers/me/availabilities",
+    { windows },
+  );
+  return response.data.data;
+}
+
+export async function deleteAvailability(
+  id: number,
+): Promise<MyAvailabilityResponse> {
+  const response = await apiClient.delete<ApiEnvelope<MyAvailabilityResponse>>(
+    `/lawyers/me/availabilities/${id}`,
+  );
+  return response.data.data;
+}
+
+// "View as a client" (backend: LawyerScheduleController): the same data as
+// GET /lawyers/:slug and its availability, but also before approval.
+export async function getMyPreview(): Promise<LawyerPreview> {
+  const response =
+    await apiClient.get<ApiEnvelope<LawyerPreview>>("/lawyers/me/preview");
+  return response.data.data;
+}
+
+export async function getMyPreviewAvailability(): Promise<LawyerAvailability> {
+  const response = await apiClient.get<ApiEnvelope<LawyerAvailability>>(
+    "/lawyers/me/preview/availability",
   );
   return response.data.data;
 }

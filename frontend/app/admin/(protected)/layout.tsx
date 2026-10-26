@@ -246,7 +246,7 @@ export default function AdminLayout({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" side="top" className="min-w-56">
                   <DropdownMenuItem
-                    onClick={() => router.push("/profile")}
+                    onClick={() => router.push("/admin/account")}
                     className="h-9"
                   >
                     <UserIcon />

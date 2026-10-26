@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
+import { loginPathFor } from "@/lib/portal";
 import { useAuthStore } from "@/store/auth-store";
 import type { UserRole } from "@/types/user";
 
@@ -20,7 +21,7 @@ export function RequireWalletOwner({
   useEffect(() => {
     if (!hasHydrated) return;
     if (!user) {
-      router.push("/login");
+      router.push(loginPathFor("user"));
     } else if (user.role === "admin") {
       router.push("/admin/dashboard");
     }

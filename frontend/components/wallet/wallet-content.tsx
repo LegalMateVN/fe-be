@@ -4,6 +4,7 @@ import {
   AlertCircle,
   ArrowDownLeft,
   ArrowUpRight,
+  Banknote,
   Clock,
   Loader2,
   Plus,
@@ -78,13 +79,25 @@ export function WalletContent({ isLawyer }: { isLawyer: boolean }) {
             {t("wallet.subtitle")}
           </p>
         </div>
-        <Link
-          href="/wallet/topup"
-          className={cn(buttonVariants(), "h-10 w-full sm:w-auto")}
-        >
-          <Plus className="size-4" />
-          {t("topup.cta")}
-        </Link>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Link
+            href="/wallet/topup"
+            className={cn(buttonVariants(), "h-10 w-full sm:w-auto")}
+          >
+            <Plus className="size-4" />
+            {t("topup.cta")}
+          </Link>
+          <Link
+            href={isLawyer ? "/lawyer/withdraw" : "/wallet/withdraw"}
+            className={cn(
+              buttonVariants({ variant: "outline" }),
+              "h-10 w-full sm:w-auto",
+            )}
+          >
+            <Banknote className="size-4" />
+            {t("withdrawal.cta")}
+          </Link>
+        </div>
       </div>
 
       {summaryError && <ErrorBox message={summaryError} />}
@@ -113,7 +126,6 @@ export function WalletContent({ isLawyer }: { isLawyer: boolean }) {
           />
         )}
       </div>
-      <p className="text-xs text-muted-foreground">{t("wallet.comingSoon")}</p>
 
       <section className="rounded-lg border bg-card shadow-sm">
         <h2 className="border-b px-5 py-4 text-lg font-semibold">

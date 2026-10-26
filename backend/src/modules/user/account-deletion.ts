@@ -20,3 +20,29 @@ export function getPurgeDate(deletedAt: Date, graceDays: number): Date {
 export function getPurgeCutoff(now: Date, graceDays: number): Date {
   return new Date(now.getTime() - graceDays * DAY_MS);
 }
+
+// Why an account can't be deleted yet (phase2-data-model.md §7). Money and
+// unfinished consultations have to be settled first: a deleted account is
+// blocked at once, so its owner could no longer withdraw what is left or
+// take part in a session they paid for.
+export type DeletionBlocker =
+  'walletBalance' | 'pendingWithdrawal' | 'activeConsultation';
+
+export interface DeletionState {
+  balance: number;
+  pendingBalance: number;
+  pendingWithdrawals: number;
+  activeConsultations: number;
+}
+
+// All of them at once, so the screen can list everything to settle instead
+// of revealing one reason per attempt.
+export function findDeletionBlockers(state: DeletionState): DeletionBlocker[] {
+  const blockers: DeletionBlocker[] = [];
+  if (state.balance > 0 || state.pendingBalance > 0) {
+    blockers.push('walletBalance');
+  }
+  if (state.pendingWithdrawals > 0) blockers.push('pendingWithdrawal');
+  if (state.activeConsultations > 0) blockers.push('activeConsultation');
+  return blockers;
+}

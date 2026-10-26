@@ -6,28 +6,19 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import {
-  LawyerBookingPanel,
-  servicesForMode,
-  type BookingMode,
-} from "@/components/lawyer-page/lawyer-booking-panel";
-import { LawyerPageDetails } from "@/components/lawyer-page/lawyer-page-details";
-import { LawyerPageHero, scrollToSection } from "@/components/lawyer-page/lawyer-page-hero";
-import { LawyerReviewsSection } from "@/components/lawyer-page/lawyer-reviews-section";
-import { RelatedLawyersSection } from "@/components/lawyer-page/related-lawyers-section";
+import { LawyerPageBody } from "@/components/lawyer-page/lawyer-page-body";
+import { lawyersHref } from "@/components/site/site-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/use-translation";
 import { getLawyerProfile } from "@/services/lawyer-directory.service";
-import type { LawyerPublicProfile, LawyerPublicService } from "@/types/lawyer";
+import type { LawyerPublicProfile } from "@/types/lawyer";
 
 type LoadResult =
   | { key: string; status: "notFound" | "error" }
   | { key: string; status: "ready"; lawyer: LawyerPublicProfile };
 
-// Public lawyer profile, laid out like a hospital's doctor page: profile
-// on the left, a sticky booking panel on the right that scrolls on its
-// own when taller than the screen, reviews and similar lawyers below.
+// Public lawyer profile (see LawyerPageBody).
 export default function LawyerProfilePage() {
   const { slug } = useParams<{ slug: string }>();
   const { t } = useTranslation();
@@ -35,9 +26,6 @@ export default function LawyerProfilePage() {
   const requestKey = `${slug}#${reloadKey}`;
   const [result, setResult] = useState<LoadResult | null>(null);
   const state = result && result.key === requestKey ? result : { status: "loading" as const };
-
-  const [mode, setMode] = useState<BookingMode>("scheduled");
-  const [serviceId, setServiceId] = useState<number | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -57,13 +45,6 @@ export default function LawyerProfilePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestKey]);
 
-  // The cards' "Đặt lịch tư vấn" link to #booking, which only exists once
-  // the profile has loaded, so the browser's own jump can't find it.
-  const isReady = state.status === "ready";
-  useEffect(() => {
-    if (isReady && window.location.hash === "#booking") scrollToSection("booking");
-  }, [isReady]);
-
   if (state.status === "loading") return <ProfileSkeleton />;
 
   if (state.status !== "ready") {
@@ -82,7 +63,7 @@ export default function LawyerProfilePage() {
               {t("home.retry")}
             </Button>
           )}
-          <Link href="/#lawyers" className={buttonVariants()}>
+          <Link href={lawyersHref()} className={buttonVariants()}>
             {t("site.allLawyers")}
           </Link>
         </div>
@@ -90,51 +71,7 @@ export default function LawyerProfilePage() {
     );
   }
 
-  const { lawyer } = state;
-
-  const chooseService = (service: LawyerPublicService) => {
-    setMode(service.allowScheduled ? "scheduled" : "instant");
-    setServiceId(service.id);
-    scrollToSection("booking");
-  };
-
-  // Keep the chosen service when it also fits the new mode; otherwise the
-  // panel falls back to that mode's first service.
-  const changeMode = (next: BookingMode) => {
-    setMode(next);
-    if (!servicesForMode(lawyer.services, next).some((item) => item.id === serviceId)) {
-      setServiceId(null);
-    }
-  };
-
-  return (
-    <>
-      <LawyerPageHero lawyer={lawyer} />
-
-      <div className="mx-auto grid max-w-7xl grid-cols-[minmax(0,1fr)] gap-8 px-4 py-8 sm:px-6 sm:py-10 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <LawyerPageDetails lawyer={lawyer} onChooseService={chooseService} />
-
-        {/* Sticky under the 4rem site header. When the panel is taller than
-            the screen it scrolls by itself (overscroll-contain keeps the
-            wheel from moving the page), like the sample page's form. */}
-        <aside
-          id="booking"
-          className="scroll-mt-20 lg:sticky lg:top-20 lg:max-h-[calc(100dvh-6rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:rounded-2xl lg:[scrollbar-width:thin]"
-        >
-          <LawyerBookingPanel
-            lawyer={lawyer}
-            mode={mode}
-            serviceId={serviceId}
-            onModeChange={changeMode}
-            onServiceChange={setServiceId}
-          />
-        </aside>
-      </div>
-
-      <LawyerReviewsSection lawyer={lawyer} />
-      <RelatedLawyersSection lawyer={lawyer} />
-    </>
-  );
+  return <LawyerPageBody lawyer={state.lawyer} />;
 }
 
 function ProfileSkeleton() {

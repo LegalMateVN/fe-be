@@ -15,36 +15,52 @@ import Link from "next/link";
 import { nameInitials, practiceAreaName } from "@/components/home/home-shared";
 import { AvailabilityPill } from "@/components/lawyer-page/availability-pill";
 import { StarRating } from "@/components/lawyer-page/star-rating";
+import { lawyersHref } from "@/components/site/site-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
+import { cn } from "@/lib/utils";
 import type { LawyerPublicProfile } from "@/types/lawyer";
 
 export function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-export function LawyerPageHero({ lawyer }: { lawyer: LawyerPublicProfile }) {
+// The preview (/lawyer/preview) has no site around it, so no breadcrumb.
+export function LawyerPageHero({
+  lawyer,
+  showBreadcrumb = true,
+}: {
+  lawyer: LawyerPublicProfile;
+  showBreadcrumb?: boolean;
+}) {
   const { t, locale } = useTranslation();
   const fullName = `${t("home.lawyerPrefix")} ${lawyer.name}`;
 
   return (
     <section className="border-b border-border bg-muted/40">
       <div className="mx-auto max-w-7xl px-4 pt-5 pb-8 sm:px-6 sm:pb-10">
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-muted-foreground">
-          <Link href="/" className="hover:text-foreground">
-            {t("lawyerPage.breadcrumbHome")}
-          </Link>
-          <ChevronRight className="size-3.5" />
-          <Link href="/#lawyers" className="hover:text-foreground">
-            {t("lawyerPage.breadcrumbLawyers")}
-          </Link>
-          <ChevronRight className="size-3.5" />
-          <span className="truncate text-foreground">{fullName}</span>
-        </nav>
+        {showBreadcrumb && (
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-muted-foreground">
+            <Link href="/" className="hover:text-foreground">
+              {t("lawyerPage.breadcrumbHome")}
+            </Link>
+            <ChevronRight className="size-3.5" />
+            <Link href={lawyersHref()} className="hover:text-foreground">
+              {t("lawyerPage.breadcrumbLawyers")}
+            </Link>
+            <ChevronRight className="size-3.5" />
+            <span className="truncate text-foreground">{fullName}</span>
+          </nav>
+        )}
 
-        <div className="mt-6 flex flex-col gap-6 sm:flex-row sm:items-start">
+        <div
+          className={cn(
+            "flex flex-col gap-6 sm:flex-row sm:items-start",
+            showBreadcrumb ? "mt-6" : "mt-3",
+          )}
+        >
           <Avatar className="size-28 shrink-0 rounded-2xl ring-4 ring-background sm:size-36 [&_*]:rounded-2xl">
             {lawyer.avatarUrl && <AvatarImage src={lawyer.avatarUrl} alt={lawyer.name} />}
             <AvatarFallback className="bg-primary/10 text-3xl font-semibold text-primary sm:text-4xl">

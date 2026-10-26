@@ -9,14 +9,16 @@ import {
   ShieldCheck,
   Zap,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { BookingConfirmDialog, type BookingDraft } from "@/components/lawyer-page/booking-confirm-dialog";
 import { CHANNEL_ICONS } from "@/components/lawyer-page/lawyer-page-details";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
-import { buildBookingDays, formatTime, formatVnd } from "@/lib/booking-slots";
+import { buildBookingDays, formatTime, formatVnd, splitDayLabel } from "@/lib/booking-slots";
 import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import { getLawyerAvailability } from "@/services/lawyer-directory.service";
@@ -45,23 +47,30 @@ export function servicesForMode(
 }
 
 // The right column of the profile page. It works through the real data
-// (services, open windows minus booked time, the platform's rules); only
-// the final submit is a "coming soon" notice until the booking step wires
-// it to POST /consultations. Mode and service are owned by the page, so
-// "Chọn" in the services list can preselect them.
+// (services, open windows minus booked time, the platform's rules); a
+// scheduled booking is confirmed in BookingConfirmDialog, which sends
+// POST /consultations. Instant requests are still a "coming soon" notice
+// (step 4c). Mode and service are owned by the page, so "Chọn" in the
+// services list can preselect them. In the lawyer's own preview everything
+// but the submit works, on the preview's availability.
 export function LawyerBookingPanel({
   lawyer,
   mode,
   serviceId,
   onModeChange,
   onServiceChange,
+  preview = false,
+  loadAvailability = getLawyerAvailability,
 }: {
   lawyer: LawyerPublicProfile;
   mode: BookingMode;
   serviceId: number | null;
   onModeChange: (mode: BookingMode) => void;
   onServiceChange: (serviceId: number) => void;
+  preview?: boolean;
+  loadAvailability?: (slug: string) => Promise<LawyerAvailability>;
 }) {
+  const router = useRouter();
   const { t, locale } = useTranslation();
   const user = useAuthStore((state) => state.user);
   const showComingSoon = useComingSoonStore((state) => state.show);
@@ -74,7 +83,7 @@ export function LawyerBookingPanel({
 
   useEffect(() => {
     let cancelled = false;
-    getLawyerAvailability(lawyer.slug)
+    loadAvailability(lawyer.slug)
       .then((data) => {
         if (!cancelled) setResult({ key: requestKey, state: { status: "ready", data } });
       })
@@ -101,6 +110,8 @@ export function LawyerBookingPanel({
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [pickedSlot, setPickedSlot] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
+  const [draft, setDraft] = useState<BookingDraft | null>(null);
+  const [draftKey, setDraftKey] = useState(0);
   const day =
     days.find((item) => item.key === pickedDay && item.slots.length > 0) ??
     days.find((item) => item.slots.length > 0) ??
@@ -113,14 +124,47 @@ export function LawyerBookingPanel({
   const rules = availability.status === "ready" ? availability.data.rules : null;
   const instantMinutes = rules ? Math.ceil(rules.instantResponseSeconds / 60) : null;
   const isInstantReady = lawyer.availabilityStatus === "available_now";
-  const isWrongRole = user !== null && user.role !== "user";
+  // Only clients book: a lawyer can't book themselves or a colleague.
+  const isWrongRole = !preview && user !== null && user.role !== "user";
 
   const canSubmit =
+    !preview &&
     lawyer.isAcceptingRequests &&
     !isWrongRole &&
     service !== null &&
     problem.trim().length > 0 &&
     (mode === "instant" ? isInstantReady : slot !== null);
+
+  const handleSubmit = () => {
+    if (mode === "instant") {
+      showComingSoon("instant");
+      return;
+    }
+    if (!service || !slot) return;
+    // Guests sign in first and come back to this panel.
+    if (!user) {
+      const back = `${window.location.pathname}#booking`;
+      router.push(`/login?next=${encodeURIComponent(back)}`);
+      return;
+    }
+    setDraftKey((key) => key + 1);
+    setDraft({
+      lawyerName: lawyer.name,
+      service,
+      startAt: slot,
+      problemDescription: problem.trim(),
+    });
+  };
+
+  const handleDialogClose = (booked: boolean) => {
+    setDraft(null);
+    if (booked) {
+      setPickedSlot(null);
+      setProblem("");
+    }
+    // The booked (or just refused) time drops out of the open ones.
+    setReloadKey((key) => key + 1);
+  };
 
   const dateFormat = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", {
     weekday: "short",
@@ -369,12 +413,13 @@ export function LawyerBookingPanel({
         )}
 
         {isWrongRole && <Notice tone="muted">{t("lawyerPage.onlyUsers")}</Notice>}
+        {preview && <Notice tone="muted">{t("lawyerPreview.bookingNotice")}</Notice>}
 
         <Button
           size="lg"
           className="w-full"
           disabled={!canSubmit}
-          onClick={() => showComingSoon(mode === "instant" ? "instant" : "booking")}
+          onClick={handleSubmit}
         >
           {mode === "instant" ? <Zap /> : <CalendarCheck />}
           {t(mode === "instant" ? "lawyerPage.submitInstant" : "lawyerPage.submitScheduled")}
@@ -400,14 +445,10 @@ export function LawyerBookingPanel({
           </ul>
         </div>
       )}
+
+      <BookingConfirmDialog key={draftKey} draft={draft} onClose={handleDialogClose} />
     </div>
   );
-}
-
-// "T3, 21/10" / "Tue, 10/21" -> ["T3", "21/10"].
-function splitDayLabel(label: string): [string, string] {
-  const [weekday, ...rest] = label.split(/,\s*/);
-  return [weekday, rest.join(" ")];
 }
 
 function Step({

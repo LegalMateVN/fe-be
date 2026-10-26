@@ -6,6 +6,7 @@ import Link from "next/link";
 import { LAWYER_REGISTER_HREF, lawyersHref } from "@/components/site/site-header";
 import { useTranslation } from "@/hooks/use-translation";
 import type { TranslationKey } from "@/lib/i18n/translations";
+import { loginPathFor } from "@/lib/portal";
 
 const COLUMNS: {
   title: TranslationKey;
@@ -22,7 +23,7 @@ const COLUMNS: {
     title: "site.footerForLawyers",
     links: [
       { href: LAWYER_REGISTER_HREF, label: "site.footerLawyerRegister" },
-      { href: "/login", label: "site.footerLawyerLogin" },
+      { href: loginPathFor("lawyer"), label: "site.footerLawyerLogin" },
     ],
   },
   {

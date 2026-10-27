@@ -25,6 +25,7 @@ import { LawyerModule } from './modules/lawyer/lawyer.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
 import { PracticeAreaModule } from './modules/practice-area/practice-area.module';
+import { ReportModule } from './modules/report/report.module';
 import { ReviewModule } from './modules/review/review.module';
 import { ThinkingLevelModule } from './modules/thinking-level/thinking-level.module';
 import { FinanceModule } from './modules/finance/finance.module';
@@ -98,6 +99,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
     LawyerModule,
     ConsultationModule,
     ReviewModule,
+    ReportModule,
     WalletModule,
     TopupModule,
     WithdrawalModule,

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CalendarCheck, CalendarX, FileCheck2, Loader2, Star, X } from "lucide-react";
+import { AlertCircle, CalendarCheck, CalendarX, FileCheck2, Loader2, Scale, Star, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -16,6 +16,7 @@ import { ConsultationOutcomeView } from "@/components/consultation/consultation-
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
 import { OutcomeDialog } from "@/components/consultation/outcome-dialog";
 import { ReasonDialog } from "@/components/consultation/reason-dialog";
+import { ReportCard } from "@/components/consultation/report-card";
 import { ReviewCard } from "@/components/consultation/review-card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -146,6 +147,15 @@ export default function LawyerConsultationPage() {
           </section>
 
           {consultation.outcome && <ConsultationOutcomeView outcome={consultation.outcome} />}
+          {consultation.dispute && (
+            <section className="rounded-lg border bg-card p-5 shadow-sm">
+              <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+                <Scale className="size-5 text-primary" />
+                {t("report.lawyerDisputeTitle")}
+              </h2>
+              <ReportCard report={consultation.dispute} />
+            </section>
+          )}
           {consultation.review && (
             <section className="rounded-lg border bg-card p-5 shadow-sm">
               <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
@@ -288,7 +298,7 @@ function noticeTone(consultation: LawyerConsultation, loadedAt: number): NoticeT
 }
 
 function lawyerNotice(
-  consultation: LawyerConsultation,
+  consultation: LawyerConsultationDetail,
   loadedAt: number,
   t: (key: TranslationKey) => string,
   locale: Locale,
@@ -310,13 +320,24 @@ function lawyerNotice(
           ? "lawyerConsultations.noticeOverdue"
           : "lawyerConsultations.noticeInProgress",
       );
-    case "completed":
-      return consultation.settlementStatus === "settled"
-        ? interpolate(t("lawyerConsultations.noticeSettled"), { amount: earning })
-        : interpolate(t("lawyerConsultations.noticeReleased"), {
+    case "completed": {
+      const refund = consultation.dispute?.refundAmount ?? 0;
+      switch (consultation.settlementStatus) {
+        case "settled":
+          return interpolate(t("lawyerConsultations.noticeSettled"), { amount: earning });
+        case "refunded":
+          return t("lawyerConsultations.noticeFullyRefunded");
+        case "partially_refunded":
+          return interpolate(t("lawyerConsultations.noticePartlyRefunded"), {
+            refund: formatVnd(refund, locale),
+          });
+        default:
+          return interpolate(t("lawyerConsultations.noticeReleased"), {
             amount: earning,
             time: formatDateTime(consultation.settleAt, locale),
           });
+      }
+    }
     case "rejected":
       return (
         <>

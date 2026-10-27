@@ -309,10 +309,15 @@ npm run seed:demo -- --clean  # remove it
 
 It creates 12 approved demo lawyers (each with services and open hours for
 the next `scheduleHorizonDays`), 24 demo clients, past consultations with
-reviews, and a few upcoming bookings — those hold their price in `ESCROW`
-through the wallet ledger like real ones (each demo client gets a matching
-admin adjustment), so the consultation cron can refund or release them; a
-rerun or `--clean` refunds them first. The lawyers' `avgRating` /
+reviews, and a few upcoming bookings. Every consultation that ever held
+money goes through the real wallet ledger: each demo client gets an admin
+adjustment covering their consultations, each one holds its price in
+`ESCROW`, and a completed one is released to the lawyer and settled. So a
+demo lawyer's wallet balance equals their earnings, `/lawyer/earnings` and
+`/admin/finance` agree, and §6's invariant on a freshly migrated database is
+exactly 0. A rerun or `--clean` undoes all of it, including the demo
+transfers' side of `ESCROW` and `PLATFORM_REVENUE`, which outlive the
+accounts. The lawyers' `avgRating` /
 `reviewCount` / `completedCount` are recomputed from those rows. Every demo
 account has an email ending in `@demo.legalmate.vn` (password `Demo@123`) and a
 rerun replaces them (consultations and reviews included), so it never touches

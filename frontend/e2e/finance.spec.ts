@@ -34,6 +34,11 @@ test.describe("admin finance", () => {
     // The §6 invariant is reported either way, never hidden.
     await expect(page.getByTestId("finance-balance-check")).toBeVisible();
 
+    // The consultations ESCROW is holding, with the overdue ones on top.
+    const held = page.getByTestId("finance-held");
+    await expect(held).toBeVisible();
+    await expect(held.getByRole("row")).not.toHaveCount(0);
+
     // The ledger lists real rows and the type filter narrows them.
     const ledger = page.getByTestId("finance-ledger");
     await expect(ledger.getByRole("row")).not.toHaveCount(0);

@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Paginated, paginate } from 'src/common/pagination';
+import { PageOptionsDto, Paginated, paginate } from 'src/common/pagination';
 import { Repository } from 'typeorm';
+import { Consultation } from '../consultation/entities/consultation.entity';
+import {
+  ConsultationStatus,
+  SettlementStatus,
+} from '../consultation/enums/consultation.enums';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
 import { Wallet } from '../wallet/entities/wallet.entity';
 import {
@@ -15,7 +20,9 @@ import { FinanceTransactionQueryDto } from './dto/finance.dto';
 import {
   FinanceSummary,
   FinanceTransaction,
+  HeldConsultation,
   toFinanceTransaction,
+  toHeldConsultation,
 } from './finance.mapper';
 
 // Reads the platform's money for the admin screens (phase2-data-model.md
@@ -30,16 +37,22 @@ export class FinanceService {
     private readonly transactionRepository: Repository<WalletTransaction>,
     @InjectRepository(WithdrawalRequest)
     private readonly withdrawalRepository: Repository<WithdrawalRequest>,
+    @InjectRepository(Consultation)
+    private readonly consultationRepository: Repository<Consultation>,
   ) {}
 
   async getSummary(): Promise<FinanceSummary> {
-    const [wallets, moved, pending] = await Promise.all([
+    const [wallets, moved, pending, overdue] = await Promise.all([
       this.walletBalances(),
       this.movedByType(),
       this.pendingWithdrawals(),
+      this.overdueConsultations(),
     ]);
 
-    const totalTopup = moved(WalletTransactionType.TOPUP, TransactionDirection.CREDIT);
+    const totalTopup = moved(
+      WalletTransactionType.TOPUP,
+      TransactionDirection.CREDIT,
+    );
     const totalWithdrawalPayout = moved(
       WalletTransactionType.WITHDRAWAL_PAYOUT,
       TransactionDirection.DEBIT,
@@ -72,9 +85,14 @@ export class FinanceService {
       netAdjustment,
       // Fees reach PLATFORM_REVENUE; the wallet's balance is what is left
       // after any dispute refunds, so the gross is counted from the ledger.
-      totalPlatformFee: moved(WalletTransactionType.PLATFORM_FEE, TransactionDirection.CREDIT),
+      totalPlatformFee: moved(
+        WalletTransactionType.PLATFORM_FEE,
+        TransactionDirection.CREDIT,
+      ),
       pendingWithdrawalCount: pending.count,
       pendingWithdrawalAmount: pending.amount,
+      overdueConsultationCount: overdue.count,
+      overdueConsultationAmount: overdue.amount,
       walletsTotal,
       expectedTotal,
       balanced: walletsTotal === expectedTotal,
@@ -110,6 +128,56 @@ export class FinanceService {
 
     const { items, meta } = await paginate(qb, query);
     return { items: items.map(toFinanceTransaction), meta };
+  }
+
+  // Every consultation still holding its price, earliest ending first. That
+  // ordering puts the admin's queue on top without a sort expression: a
+  // consultation whose time is up has an endAt in the past, so the longest
+  // overdue leads and the ones still to come follow in date order.
+  async getHeldConsultations(
+    query: PageOptionsDto,
+  ): Promise<Paginated<HeldConsultation>> {
+    const now = new Date();
+    const qb = this.consultationRepository
+      .createQueryBuilder('consultation')
+      // withDeleted first: a held consultation whose client was deleted is
+      // exactly the money an admin is looking for.
+      .withDeleted()
+      .innerJoinAndSelect('consultation.user', 'client')
+      .innerJoinAndSelect('consultation.lawyerProfile', 'lawyerProfile')
+      .innerJoinAndSelect('lawyerProfile.user', 'lawyer')
+      .where('consultation.settlementStatus = :held', {
+        held: SettlementStatus.HELD,
+      })
+      .orderBy('consultation.endAt', 'ASC')
+      .addOrderBy('consultation.id', 'ASC');
+
+    const { items, meta } = await paginate(qb, query);
+    return { items: items.map((item) => toHeldConsultation(item, now)), meta };
+  }
+
+  // The time is up and the outcome never came: the money is stuck until
+  // someone intervenes.
+  private async overdueConsultations(): Promise<{
+    count: number;
+    amount: number;
+  }> {
+    const row = await this.consultationRepository
+      .createQueryBuilder('consultation')
+      .where('consultation.status = :status', {
+        status: ConsultationStatus.IN_PROGRESS,
+      })
+      .andWhere('consultation.settlementStatus = :held', {
+        held: SettlementStatus.HELD,
+      })
+      .andWhere('consultation.endAt < :now', { now: new Date() })
+      .select('COUNT(*)', 'count')
+      .addSelect('COALESCE(SUM(consultation.price), 0)', 'amount')
+      .getRawOne<{ count: string; amount: string }>();
+    return {
+      count: Number(row?.count ?? 0),
+      amount: Number(row?.amount ?? 0),
+    };
   }
 
   // One pass over the wallets: the two system ones by code, everyone

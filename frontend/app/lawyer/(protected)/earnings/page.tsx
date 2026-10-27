@@ -25,6 +25,7 @@ const TABS: { value: SettlementStatus | "all"; label: TranslationKey }[] = [
   { value: "settled", label: "lawyerEarnings.tabSettled" },
   { value: "released", label: "lawyerEarnings.tabReleased" },
   { value: "held", label: "lawyerEarnings.tabHeld" },
+  { value: "partially_refunded", label: "lawyerEarnings.tabDisputed" },
 ];
 
 const SETTLEMENT_LABEL: Record<SettlementStatus, TranslationKey> = {

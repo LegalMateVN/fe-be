@@ -4,20 +4,31 @@ import { Paginated, paginate } from 'src/common/pagination';
 import { Repository } from 'typeorm';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { SettlementStatus } from '../consultation/enums/consultation.enums';
+import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
+import {
+  SystemWalletCode,
+  TransactionDirection,
+  WalletTransactionType,
+} from '../wallet/enums/wallet.enums';
 import { WalletService } from '../wallet/wallet.service';
 import { QueryEarningsDto } from './dto/earnings.dto';
 import { EarningsRow, EarningsSummary, toEarningsRow } from './earnings.mapper';
-
-// Earned over all time: the money has left ESCROW for the lawyer, whether
-// or not the dispute window has run out.
-const EARNED = [SettlementStatus.RELEASED, SettlementStatus.SETTLED];
 
 // Money still held for a consultation that hasn't finished — the client's
 // until it does, so it is reported apart from what was earned.
 const UPCOMING = [SettlementStatus.HELD];
 
-// Everything the earnings page lists, in the order the page shows them.
-const LISTED = [...EARNED, ...UPCOMING];
+// Every state in which a consultation has money worth showing the lawyer.
+// A refunded one is listed too: it either never ran, or a dispute took the
+// earning back, and both are things the lawyer needs to see on the page
+// that explains their balance.
+const LISTED = [
+  SettlementStatus.RELEASED,
+  SettlementStatus.SETTLED,
+  SettlementStatus.PARTIALLY_REFUNDED,
+  SettlementStatus.REFUNDED,
+  ...UPCOMING,
+];
 
 // Read-only views of a lawyer's own earnings (phase2-data-model.md §6).
 // Nothing here moves money: the balances come from WalletService and the
@@ -27,23 +38,27 @@ export class EarningsService {
   constructor(
     @InjectRepository(Consultation)
     private readonly consultationRepository: Repository<Consultation>,
+    @InjectRepository(WalletTransaction)
+    private readonly transactionRepository: Repository<WalletTransaction>,
     private readonly walletService: WalletService,
   ) {}
 
   async getSummary(lawyerUserId: number): Promise<EarningsSummary> {
-    const [wallet, earned, upcoming, nextSettleAt] = await Promise.all([
-      this.walletService.getSummary(lawyerUserId),
-      this.totals(lawyerUserId, EARNED),
-      this.totals(lawyerUserId, UPCOMING),
-      this.nextSettleAt(lawyerUserId),
-    ]);
+    const [wallet, earned, totalFee, upcoming, nextSettleAt] =
+      await Promise.all([
+        this.walletService.getSummary(lawyerUserId),
+        this.earnedFromLedger(lawyerUserId),
+        this.feeFromLedger(lawyerUserId),
+        this.upcomingTotals(lawyerUserId),
+        this.nextSettleAt(lawyerUserId),
+      ]);
 
     return {
       available: wallet.balance,
       pending: wallet.pendingBalance,
       nextSettleAt,
-      totalEarned: earned.earning,
-      totalFee: earned.fee,
+      totalEarned: earned.amount,
+      totalFee,
       completedCount: earned.count,
       upcomingEarning: upcoming.earning,
       upcomingCount: upcoming.count,
@@ -71,23 +86,97 @@ export class EarningsService {
     return { items: items.map(toEarningsRow), meta };
   }
 
-  // One row of totals for the given settlement states.
-  private async totals(
+  // What the lawyer has actually been paid, read off their own ledger
+  // rather than added up from the consultations: a dispute can take part
+  // of an earning back after it was released (§6), and only the ledger
+  // knows how much of it the lawyer kept. Those take-backs are the one
+  // kind of consultation_refund that debits a lawyer's wallet — an
+  // ordinary refund comes out of ESCROW.
+  private async earnedFromLedger(
     lawyerUserId: number,
-    statuses: SettlementStatus[],
-  ): Promise<{ earning: number; fee: number; count: number }> {
+  ): Promise<{ amount: number; count: number }> {
+    const row = await this.ledgerQuery()
+      .innerJoin('wallet.user', 'owner')
+      .where('owner.id = :lawyerUserId', { lawyerUserId })
+      .select(
+        `COALESCE(SUM(CASE
+           WHEN row.type = :release AND row.direction = :credit THEN row.amount
+           WHEN row.type = :refund AND row.direction = :debit THEN -row.amount
+           ELSE 0 END), 0)`,
+        'amount',
+      )
+      .addSelect(
+        'COUNT(*) FILTER (WHERE row.type = :release AND row.direction = :credit)',
+        'count',
+      )
+      .setParameters({
+        release: WalletTransactionType.CONSULTATION_RELEASE,
+        refund: WalletTransactionType.CONSULTATION_REFUND,
+        credit: TransactionDirection.CREDIT,
+        debit: TransactionDirection.DEBIT,
+      })
+      .getRawOne<{ amount: string; count: string }>();
+
+    return {
+      amount: Number(row?.amount ?? 0),
+      count: Number(row?.count ?? 0),
+    };
+  }
+
+  // The fee the platform kept out of this lawyer's consultations, net of
+  // what a dispute gave back. It lives on PLATFORM_REVENUE, so the rows
+  // are found by the consultations they belong to.
+  private async feeFromLedger(lawyerUserId: number): Promise<number> {
+    const mine = this.baseQuery(lawyerUserId).select('consultation.id');
+    const row = await this.ledgerQuery()
+      .where('wallet.code = :revenue', {
+        revenue: SystemWalletCode.PLATFORM_REVENUE,
+      })
+      .andWhere(`row.refId IN (${mine.getQuery()})`)
+      .select(
+        `COALESCE(SUM(CASE
+           WHEN row.type = :fee AND row.direction = :credit THEN row.amount
+           WHEN row.type = :refund AND row.direction = :debit THEN -row.amount
+           ELSE 0 END), 0)`,
+        'total',
+      )
+      .setParameters({
+        ...mine.getParameters(),
+        fee: WalletTransactionType.PLATFORM_FEE,
+        refund: WalletTransactionType.CONSULTATION_REFUND,
+        credit: TransactionDirection.CREDIT,
+        debit: TransactionDirection.DEBIT,
+      })
+      .getRawOne<{ total: string }>();
+
+    return Number(row?.total ?? 0);
+  }
+
+  // Price held for consultations that haven't finished: still the
+  // client's, so it is counted from the consultations and kept apart from
+  // anything the ledger says was earned.
+  private async upcomingTotals(
+    lawyerUserId: number,
+  ): Promise<{ earning: number; count: number }> {
     const row = await this.baseQuery(lawyerUserId)
-      .andWhere('consultation.settlementStatus IN (:...statuses)', { statuses })
+      .andWhere('consultation.settlementStatus IN (:...statuses)', {
+        statuses: UPCOMING,
+      })
       .select('COALESCE(SUM(consultation.lawyerEarning), 0)', 'earning')
-      .addSelect('COALESCE(SUM(consultation.platformFee), 0)', 'fee')
       .addSelect('COUNT(*)', 'count')
-      .getRawOne<{ earning: string; fee: string; count: string }>();
+      .getRawOne<{ earning: string; count: string }>();
 
     return {
       earning: Number(row?.earning ?? 0),
-      fee: Number(row?.fee ?? 0),
       count: Number(row?.count ?? 0),
     };
+  }
+
+  private ledgerQuery() {
+    return this.transactionRepository
+      .createQueryBuilder('row')
+      .innerJoin('row.wallet', 'wallet')
+      .andWhere('row.refType = :refType', { refType: 'consultation' });
   }
 
   // The soonest earning still waiting out its dispute window, so the page

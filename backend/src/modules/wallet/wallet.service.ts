@@ -29,6 +29,7 @@ import {
   transferLegs,
   WalletBalances,
 } from './wallet-ledger';
+import { DisputeRefundSplit, splitDisputeRefund } from './wallet-dispute';
 import {
   toWalletSummary,
   toWalletTransactionResponse,
@@ -67,6 +68,17 @@ export interface ConsultationPayment {
 export interface ConsultationRelease {
   consultationId: number;
   lawyerUserId: number;
+  lawyerEarning: number;
+  platformFee: number;
+}
+
+// A dispute's refund (refundDisputedConsultation); lawyerEarning and
+// platformFee are the consultation's, copied at hire time.
+export interface DisputeRefund {
+  consultationId: number;
+  userId: number;
+  lawyerUserId: number;
+  amount: number;
   lawyerEarning: number;
   platformFee: number;
 }
@@ -328,6 +340,81 @@ export class WalletService {
       consultationRef(consultationId),
       (locked) => this.expectMoved(locked, consultationId, 'release', amount),
     );
+  }
+
+  // A dispute decided for the client (phase2-data-model.md §6, step 7b):
+  // `amount` (up to the price) goes back to the client from where the
+  // release put it — the lawyer's pending earning and PLATFORM_REVENUE, in
+  // the hire-time proportion (splitDisputeRefund) — and what the lawyer
+  // keeps is settled at once, the dispute being over. Only for a released
+  // consultation that wasn't settled or refunded yet; the caller checks the
+  // consultation's status, the ledger check below catches the rest.
+  async refundDisputedConsultation(
+    manager: EntityManager,
+    refund: DisputeRefund,
+  ): Promise<DisputeRefundSplit> {
+    const { consultationId, amount, lawyerEarning, platformFee } = refund;
+    if (!isValidAmount(amount) || amount > lawyerEarning + platformFee) {
+      throw new BadRequestException(t('wallet.invalidAmount'));
+    }
+    const split = splitDisputeRefund(amount, lawyerEarning, platformFee);
+    const userWalletId = await this.userWalletId(manager, refund.userId);
+    const lawyerWalletId = await this.userWalletId(
+      manager,
+      refund.lawyerUserId,
+    );
+    const revenueId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.PLATFORM_REVENUE,
+    );
+    await this.post(
+      manager,
+      [
+        {
+          idempotencyKey: consultationKey(consultationId, 'dispute_lawyer'),
+          type: WalletTransactionType.CONSULTATION_REFUND,
+          legs: transferLegs(
+            { walletId: lawyerWalletId, bucket: PENDING },
+            { walletId: userWalletId, bucket: AVAILABLE },
+            split.fromLawyer,
+          ),
+        },
+        {
+          idempotencyKey: consultationKey(consultationId, 'dispute_platform'),
+          type: WalletTransactionType.CONSULTATION_REFUND,
+          legs: transferLegs(
+            { walletId: revenueId, bucket: AVAILABLE },
+            { walletId: userWalletId, bucket: AVAILABLE },
+            split.fromPlatform,
+          ),
+        },
+        {
+          idempotencyKey: consultationKey(consultationId, 'settle'),
+          type: WalletTransactionType.EARNING_SETTLE,
+          legs: transferLegs(
+            { walletId: lawyerWalletId, bucket: PENDING },
+            { walletId: lawyerWalletId, bucket: AVAILABLE },
+            split.settled,
+          ),
+        },
+      ],
+      consultationRef(consultationId),
+      async (locked) => {
+        await this.expectMoved(
+          locked,
+          consultationId,
+          'release',
+          lawyerEarning,
+        );
+        await this.expectMoved(locked, consultationId, 'fee', platformFee);
+        await this.expectNotMoved(locked, consultationId, [
+          'settle',
+          'dispute_lawyer',
+          'dispute_platform',
+        ]);
+      },
+    );
+    return split;
   }
 
   // ── Top-ups ────────────────────────────────────────────────────────────
@@ -733,7 +820,14 @@ export class WalletService {
   }
 }
 
-type ConsultationStep = 'hold' | 'refund' | 'release' | 'fee' | 'settle';
+type ConsultationStep =
+  | 'hold'
+  | 'refund'
+  | 'release'
+  | 'fee'
+  | 'settle'
+  | 'dispute_lawyer'
+  | 'dispute_platform';
 
 // The caller asked for a move that doesn't match what the ledger holds for
 // the consultation (see the consultation money flow above).

@@ -4,6 +4,7 @@ import { ConsultationLifecycleService } from 'src/modules/consultation/consultat
 import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
 import { SettlementStatus } from 'src/modules/consultation/enums/consultation.enums';
 import { QueryEarningsDto } from 'src/modules/earnings/dto/earnings.dto';
+import { WalletService } from 'src/modules/wallet/wallet.service';
 import { EarningsModule } from 'src/modules/earnings/earnings.module';
 import { EarningsService } from 'src/modules/earnings/earnings.service';
 import { User } from 'src/modules/user/entities/user.entity';
@@ -40,6 +41,7 @@ describe('EarningsService (database)', () => {
   let booking: ConsultationBookingService;
   let lifecycle: ConsultationLifecycleService;
   let earnings: EarningsService;
+  let wallets: WalletService;
 
   beforeAll(async () => {
     await fixtures.init();
@@ -47,6 +49,7 @@ describe('EarningsService (database)', () => {
     booking = fixtures.moduleRef.get(ConsultationBookingService);
     lifecycle = fixtures.moduleRef.get(ConsultationLifecycleService);
     earnings = fixtures.moduleRef.get(EarningsService);
+    wallets = fixtures.moduleRef.get(WalletService);
   });
 
   afterAll(() => fixtures.cleanUp());
@@ -191,6 +194,45 @@ describe('EarningsService (database)', () => {
     const { items } = await earnings.getRows(lawyer.user.id, query());
     expect(items.map((row) => row.consultationSlug)).toEqual([slug]);
     expect(items[0].clientName).toBe(client.name);
+  });
+
+  it('counts only what the lawyer kept after a dispute took part of it back', async () => {
+    const lawyer = await fixtures.createLawyer();
+    const { client, slug, id } = await book(lawyer);
+    await complete(lawyer, slug, id);
+
+    // An admin decides a dispute: a third of the price goes back, taken
+    // from the lawyer's pending earning and the platform's fee in the
+    // proportion they were split at hire time (§6).
+    const refund = PRICE / 4;
+    const split = await dataSource.transaction((manager) =>
+      wallets.refundDisputedConsultation(manager, {
+        consultationId: id,
+        userId: client.id,
+        lawyerUserId: lawyer.user.id,
+        amount: refund,
+        lawyerEarning: EARNING,
+        platformFee: FEE,
+      }),
+    );
+    await dataSource.manager.update(Consultation, id, {
+      settlementStatus: SettlementStatus.PARTIALLY_REFUNDED,
+    });
+
+    // Added up from the consultation the earning would still read as the
+    // full amount; the ledger knows how much of it survived.
+    const summary = await earnings.getSummary(lawyer.user.id);
+    expect(summary.totalEarned).toBe(EARNING - split.fromLawyer);
+    expect(summary.totalFee).toBe(FEE - split.fromPlatform);
+    expect(summary.available).toBe(split.settled);
+    expect(summary.pending).toBe(0);
+    expect(summary.completedCount).toBe(1);
+
+    // And the lawyer can still see the consultation it happened to.
+    const { items } = await earnings.getRows(lawyer.user.id, query());
+    expect(items.map((row) => row.settlementStatus)).toEqual([
+      SettlementStatus.PARTIALLY_REFUNDED,
+    ]);
   });
 
   it('shows one lawyer nothing of another lawyer', async () => {

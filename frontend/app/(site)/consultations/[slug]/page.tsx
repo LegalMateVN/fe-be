@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CalendarX, Loader2 } from "lucide-react";
+import { AlertCircle, CalendarX, Loader2, Pencil, Star } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -16,6 +16,8 @@ import {
 import { ConsultationOutcomeView } from "@/components/consultation/consultation-outcome";
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
 import { ReasonDialog } from "@/components/consultation/reason-dialog";
+import { ReviewCard } from "@/components/consultation/review-card";
+import { ReviewForm } from "@/components/consultation/review-form";
 import { RequireClient } from "@/components/consultation/require-client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -26,8 +28,17 @@ import { formatVnd } from "@/lib/booking-slots";
 import { personName } from "@/lib/consultation";
 import { interpolate, type Locale, type TranslationKey } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
-import { cancelMyConsultation, getMyConsultation } from "@/services/consultation.service";
-import type { ClientConsultation } from "@/types/consultation";
+import {
+  cancelMyConsultation,
+  createReview,
+  getMyConsultation,
+  updateReview,
+} from "@/services/consultation.service";
+import type {
+  ClientConsultation,
+  ClientConsultationDetail,
+  ConsultationReview,
+} from "@/types/consultation";
 
 export default function MyConsultationPage() {
   return (
@@ -45,7 +56,7 @@ function MyConsultation() {
   const { t, locale } = useTranslation();
   useDocumentTitle(`${t("consultations.detailTitle")} · LegalMate`);
   const { slug } = useParams<{ slug: string }>();
-  const [consultation, setConsultation] = useState<ClientConsultation | null>(null);
+  const [consultation, setConsultation] = useState<ClientConsultationDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isCancelling, setIsCancelling] = useState(false);
 
@@ -113,6 +124,12 @@ function MyConsultation() {
           </section>
 
           {consultation.outcome && <ConsultationOutcomeView outcome={consultation.outcome} />}
+          {(consultation.canReview || consultation.review) && (
+            <ReviewSection
+              consultation={consultation}
+              onSaved={(review) => setConsultation({ ...consultation, review, canReview: false })}
+            />
+          )}
           <ProblemSection text={consultation.problemDescription} />
         </>
       )}
@@ -132,6 +149,56 @@ function MyConsultation() {
         />
       )}
     </div>
+  );
+}
+
+// The client's say on how it went: a form until they've reviewed, then
+// their review with an edit button.
+function ReviewSection({
+  consultation,
+  onSaved,
+}: {
+  consultation: ClientConsultationDetail;
+  onSaved: (review: ConsultationReview) => void;
+}) {
+  const { t } = useTranslation();
+  const [isEditing, setIsEditing] = useState(false);
+  const { review } = consultation;
+  return (
+    <section className="rounded-lg border bg-card p-5 shadow-sm" data-testid="review-section">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="flex items-center gap-2 text-lg font-semibold">
+            <Star className="size-5 text-amber-400" />
+            {t(review ? "review.yourReview" : "review.title")}
+          </h2>
+          {!review && <p className="mt-1 text-sm text-muted-foreground">{t("review.prompt")}</p>}
+        </div>
+        {review && !isEditing && (
+          <Button variant="outline" size="sm" onClick={() => setIsEditing(true)}>
+            <Pencil />
+            {t("review.edit")}
+          </Button>
+        )}
+      </div>
+      <div className="mt-4">
+        {review && !isEditing ? (
+          <ReviewCard review={review} />
+        ) : (
+          <ReviewForm
+            initial={review ?? undefined}
+            onCancel={review ? () => setIsEditing(false) : undefined}
+            onSubmit={async (payload) => {
+              const saved = review
+                ? await updateReview(consultation.slug, payload)
+                : await createReview(consultation.slug, payload);
+              setIsEditing(false);
+              onSaved(saved);
+            }}
+          />
+        )}
+      </div>
+    </section>
   );
 }
 

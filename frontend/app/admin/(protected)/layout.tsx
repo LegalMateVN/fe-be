@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   Scale,
   Settings,
+  Star,
   Tags,
   TrendingUp,
   Users as UsersIcon,
@@ -173,6 +174,16 @@ export default function AdminLayout({
                       {pendingLawyerCount}
                     </SidebarMenuBadge>
                   )}
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/reviews"}
+                    render={<Link href="/admin/reviews" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <Star />
+                    <span>{t("adminLayout.navReviews")}</span>
+                  </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton

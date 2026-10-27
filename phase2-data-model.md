@@ -22,10 +22,10 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Xoá tài khoản: xoá mềm, bắt buộc lý do khi tự xoá, admin khôi phục trong 14 ngày, sau đó ẩn danh hoá (§7) | ✅ fe-be PR #8 (migration 035) |
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
-| 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (nhánh `feat/consultation-lifecycle`, không thêm migration). Còn: 4c tư vấn ngay |
+| 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Còn: 4c tư vấn ngay |
 | 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18) |
 | 6 | Chat realtime | ⏳ |
-| 7 | Đánh giá, báo cáo, tranh chấp | ⏳ Bảng `Reviews` đã có (PR #9, chỉ hiển thị); còn viết đánh giá, báo cáo, tranh chấp |
+| 7 | Đánh giá, báo cáo, tranh chấp | 🔄 Bảng `Reviews` đã có (PR #9). 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (nhánh `feat/consultation-reviews`, không thêm migration). Còn: 7b báo cáo luật sư, khiếu nại và admin xử lý tranh chấp |
 | 8 | Gọi điện | ⏳ |
 | 9 | AI gợi ý luật sư khi không trả lời được | ⏳ |
 
@@ -379,6 +379,21 @@ chồng lên phiên đã đặt lịch. Ngoài ra, code kiểm tra giờ đặt 
   `call_ended`, `call_declined`, `call_timeout`, `summary_submitted`,
   `reminder_sent`. Dùng để xét vắng mặt và làm bằng chứng khi tranh chấp.
 - `ConsultationCallSessions` làm ở bước 8.
+- `Reviews` (bước 7a, `ReviewService`): chỉ khách của phiên, khi phiên đã
+  `completed` (hoặc `disputed`); mỗi phiên một đánh giá
+  (`POST /consultations/:slug/review`), khách sửa được (`PATCH`, giống amaz),
+  1–5 sao, nhận xét tuỳ chọn tối đa 1000 ký tự, `isAnonymous` chỉ giấu tên trên
+  trang công khai (luật sư vẫn thấy ở trang phiên). `avgRating` / `reviewCount`
+  tính lại từ các đánh giá đang hiện trong cùng transaction, có khoá dòng
+  `LawyerProfiles` để hai đánh giá cùng lúc không đếm sai. Admin ẩn/hiện
+  (`PATCH /admin/reviews/:id`): đánh giá ẩn rời trang công khai và điểm, khách
+  vẫn thấy kèm ghi chú; sửa không làm nó hiện lại.
+  Luật sư được báo khi có đánh giá mới (`review_received`) và khi khách đổi số
+  sao hoặc nhận xét (`review_updated`, kèm số sao cũ); chỉ đổi ẩn danh thì
+  không báo. Danh sách công khai lọc theo số sao, chỉ đánh giá có nhận xét, sắp
+  xếp mới nhất / điểm cao nhất / thấp nhất (`QueryReviewsDto`); danh sách admin
+  thêm lọc ẩn danh, đang hiện/đã ẩn, và tìm theo tên hoặc email của khách và
+  luật sư.
 - MongoDB, collection `consultation_messages` (tách khỏi tin nhắn chat AI hiện
   có): `conversationId`, `consultationId`, `senderId`, `type` (text / file /
   system), `content`, `attachments[]` (`objectKey`, `fileName`, `mimeType`,
@@ -890,4 +905,4 @@ socket để đổ chuông và theo dõi `lastSeenAt`).
 `consultation_confirmed`, `consultation_rejected`, `consultation_expired`,
 `consultation_cancelled`, `consultation_reminder`, `consultation_started`,
 `summary_required`, `consultation_completed`, `new_message`, `dispute_opened`,
-`dispute_resolved`, `topup_succeeded`, `withdrawal_paid`, `withdrawal_rejected`.
+`dispute_resolved`, `review_received`, `review_updated` (gửi luật sư), `topup_succeeded`, `withdrawal_paid`, `withdrawal_rejected`.

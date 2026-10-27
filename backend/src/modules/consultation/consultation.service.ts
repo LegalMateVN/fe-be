@@ -1,10 +1,36 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, LessThan, MoreThan, Repository } from 'typeorm';
+import { Paginated, paginate } from 'src/common/pagination';
+import { t } from 'src/i18n/messages';
+import {
+  EntityManager,
+  In,
+  LessThan,
+  MoreThan,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { UserService } from '../user/user.service';
+import {
+  ClientConsultation,
+  LawyerConsultation,
+  MappingRules,
+  toClientConsultation,
+  toLawyerConsultation,
+} from './consultation.mapper';
+import {
+  ClientConsultationTab,
+  LawyerConsultationTab,
+  QueryClientConsultationsDto,
+  QueryLawyerConsultationsDto,
+} from './dto/query-consultation.dto';
 import { Consultation } from './entities/consultation.entity';
 import {
   ConsultationMode,
+  ConsultationStatus,
   LIVE_CONSULTATION_STATUSES,
+  PAST_CONSULTATION_STATUSES,
 } from './enums/consultation.enums';
 
 export interface TimeRange {
@@ -12,15 +38,126 @@ export interface TimeRange {
   endAt: Date;
 }
 
-// Read side only for now: the public profile needs the lawyer's booked
-// time to show which hours are still open. Hiring, accepting and the
-// lifecycle transitions come with the booking step.
+// Which statuses each list tab shows, and in which order.
+const CLIENT_TABS: Record<
+  ClientConsultationTab,
+  { statuses: ConsultationStatus[]; orderBy: string; order: 'ASC' | 'DESC' }
+> = {
+  [ClientConsultationTab.UPCOMING]: {
+    statuses: LIVE_CONSULTATION_STATUSES,
+    orderBy: 'consultation.startAt',
+    order: 'ASC',
+  },
+  [ClientConsultationTab.PAST]: {
+    statuses: PAST_CONSULTATION_STATUSES,
+    orderBy: 'consultation.startAt',
+    order: 'DESC',
+  },
+};
+
+const LAWYER_TABS: Record<
+  LawyerConsultationTab,
+  (typeof CLIENT_TABS)[ClientConsultationTab]
+> = {
+  // The one to answer first is the one expiring first.
+  [LawyerConsultationTab.REQUESTS]: {
+    statuses: [ConsultationStatus.REQUESTED],
+    orderBy: 'consultation.respondBy',
+    order: 'ASC',
+  },
+  [LawyerConsultationTab.UPCOMING]: {
+    statuses: [ConsultationStatus.CONFIRMED, ConsultationStatus.IN_PROGRESS],
+    orderBy: 'consultation.startAt',
+    order: 'ASC',
+  },
+  [LawyerConsultationTab.PAST]: CLIENT_TABS[ClientConsultationTab.PAST],
+};
+
+// The read side: each party's consultations, and the booked time the
+// public profile needs to show which hours are still open. Changes go
+// through ConsultationBookingService and ConsultationLifecycleService.
 @Injectable()
 export class ConsultationService {
   constructor(
     @InjectRepository(Consultation)
     private readonly consultationRepository: Repository<Consultation>,
+    private readonly userService: UserService,
+    private readonly platformSettingsService: PlatformSettingsService,
   ) {}
+
+  // ── The client ─────────────────────────────────────────────────────────
+
+  async findForClient(
+    clientId: number,
+    query: QueryClientConsultationsDto,
+  ): Promise<Paginated<ClientConsultation>> {
+    const tab = CLIENT_TABS[query.tab ?? ClientConsultationTab.UPCOMING];
+    const qb = this.clientQuery(clientId)
+      .andWhere('consultation.status IN (:...statuses)', {
+        statuses: tab.statuses,
+      })
+      .orderBy(tab.orderBy, tab.order)
+      .addOrderBy('consultation.id', 'DESC');
+    const [{ items, meta }, rules] = await Promise.all([
+      paginate(qb, query),
+      this.mappingRules(),
+    ]);
+    return {
+      items: items.map((item) => this.toClient(item, rules)),
+      meta,
+    };
+  }
+
+  async findOneForClient(
+    clientId: number,
+    slug: string,
+  ): Promise<ClientConsultation> {
+    const consultation = await this.clientQuery(clientId)
+      .andWhere('consultation.slug = :slug', { slug })
+      .getOne();
+    if (!consultation) {
+      throw new NotFoundException(t('consultation.notFound'));
+    }
+    return this.toClient(consultation, await this.mappingRules());
+  }
+
+  // ── The lawyer ─────────────────────────────────────────────────────────
+
+  async findForLawyer(
+    lawyerUserId: number,
+    query: QueryLawyerConsultationsDto,
+  ): Promise<Paginated<LawyerConsultation>> {
+    const tab = LAWYER_TABS[query.tab ?? LawyerConsultationTab.REQUESTS];
+    const qb = this.lawyerQuery(lawyerUserId)
+      .andWhere('consultation.status IN (:...statuses)', {
+        statuses: tab.statuses,
+      })
+      .orderBy(tab.orderBy, tab.order)
+      .addOrderBy('consultation.id', 'DESC');
+    const [{ items, meta }, rules] = await Promise.all([
+      paginate(qb, query),
+      this.mappingRules(),
+    ]);
+    return {
+      items: items.map((item) => this.toLawyer(item, rules)),
+      meta,
+    };
+  }
+
+  async findOneForLawyer(
+    lawyerUserId: number,
+    slug: string,
+  ): Promise<LawyerConsultation> {
+    const consultation = await this.lawyerQuery(lawyerUserId)
+      .andWhere('consultation.slug = :slug', { slug })
+      .getOne();
+    if (!consultation) {
+      throw new NotFoundException(t('consultation.notFound'));
+    }
+    return this.toLawyer(consultation, await this.mappingRules());
+  }
+
+  // ── The public profile ─────────────────────────────────────────────────
 
   // Time held by the lawyer's live consultations overlapping [from, to).
   // Only the ranges — who booked and why stays private.
@@ -65,5 +202,49 @@ export class ConsultationService {
       order: { startAt: 'ASC' },
     });
     return rows.map(({ startAt, endAt }) => ({ startAt, endAt }));
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────
+
+  // withDeleted: a deleted account's consultations stay visible to the
+  // other side (phase2-data-model.md §7).
+  private clientQuery(clientId: number): SelectQueryBuilder<Consultation> {
+    return this.consultationRepository
+      .createQueryBuilder('consultation')
+      .innerJoinAndSelect('consultation.lawyerProfile', 'lawyerProfile')
+      .innerJoinAndSelect('lawyerProfile.user', 'lawyerUser')
+      .withDeleted()
+      .where('consultation.userId = :clientId', { clientId });
+  }
+
+  private lawyerQuery(lawyerUserId: number): SelectQueryBuilder<Consultation> {
+    return this.consultationRepository
+      .createQueryBuilder('consultation')
+      .innerJoin('consultation.lawyerProfile', 'lawyerProfile')
+      .innerJoinAndSelect('consultation.user', 'client')
+      .withDeleted()
+      .where('lawyerProfile.userId = :lawyerUserId', { lawyerUserId });
+  }
+
+  private async mappingRules(): Promise<MappingRules> {
+    const { cancelCutoffMinutes } = await this.platformSettingsService.get();
+    return { now: new Date(), cancelCutoffMinutes };
+  }
+
+  private toClient(
+    consultation: Consultation,
+    rules: MappingRules,
+  ): ClientConsultation {
+    const lawyer = consultation.lawyerProfile;
+    this.userService.withAvatarUrl(lawyer.user);
+    return toClientConsultation(consultation, lawyer, rules);
+  }
+
+  private toLawyer(
+    consultation: Consultation,
+    rules: MappingRules,
+  ): LawyerConsultation {
+    this.userService.withAvatarUrl(consultation.user);
+    return toLawyerConsultation(consultation, consultation.user, rules);
   }
 }

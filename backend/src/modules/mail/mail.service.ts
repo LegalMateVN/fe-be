@@ -48,7 +48,51 @@ export class MailService {
       return;
     }
 
-    await this.transporter.sendMail({
+    await this.send(this.transporter, to, subject, html);
+  }
+
+  // Sent by the consultation cron, outside any request, so it's in the
+  // default language (vi). The time is shown in Vietnam time whatever the
+  // server's time zone.
+  async sendConsultationReminder(
+    to: string,
+    reminder: ConsultationReminderMail,
+  ): Promise<void> {
+    const startAt = new Intl.DateTimeFormat('vi-VN', {
+      dateStyle: 'full',
+      timeStyle: 'short',
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }).format(reminder.startAt);
+    const params = {
+      name: escapeHtml(reminder.recipientName),
+      counterpart: escapeHtml(reminder.counterpartName),
+      service: escapeHtml(reminder.serviceName),
+      startAt,
+      minutes: reminder.minutes,
+    };
+    const subject = t('mail.consultationReminderSubject', params);
+    const html = `
+      <p>${t('mail.consultationReminderGreeting', params)}</p>
+      <p>${t('mail.consultationReminderBody', params)}</p>
+      <p><a href="${reminder.link}">${t('mail.consultationReminderCta')}</a></p>
+    `;
+
+    if (!this.transporter) {
+      this.logger.warn(
+        `SMTP chưa được cấu hình — nhắc lịch cho ${to}: ${reminder.serviceName} lúc ${startAt}`,
+      );
+      return;
+    }
+    await this.send(this.transporter, to, subject, html);
+  }
+
+  private async send(
+    transporter: nodemailer.Transporter,
+    to: string,
+    subject: string,
+    html: string,
+  ) {
+    await transporter.sendMail({
       from:
         this.configService.get<string>('MAIL_FROM') ||
         '"LegalMateVN" <no-reply@legalmate.local>',
@@ -57,4 +101,24 @@ export class MailService {
       html,
     });
   }
+}
+
+export interface ConsultationReminderMail {
+  recipientName: string;
+  // The other side: the lawyer for the client and vice versa.
+  counterpartName: string;
+  serviceName: string;
+  startAt: Date;
+  minutes: number;
+  link: string;
+}
+
+// Names and service titles are typed by users and go into HTML.
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 }

@@ -41,4 +41,24 @@ export enum SettlementStatus {
 export enum ConsultationEventType {
   // metadata: { from, to } (from is null on creation)
   STATUS_CHANGED = 'status_changed',
+  // metadata: { kind } — 'start' before the start time (both sides), or
+  // 'summary' when the time is up and the outcome is still missing (lawyer).
+  // Also what keeps the cron from sending the same reminder twice.
+  REMINDER_SENT = 'reminder_sent',
+  SUMMARY_SUBMITTED = 'summary_submitted',
 }
+
+export enum ReminderKind {
+  START = 'start',
+  SUMMARY = 'summary',
+}
+
+// The statuses after which nothing more happens to a consultation, except a
+// dispute of a completed one (step 7).
+export const PAST_CONSULTATION_STATUSES = [
+  ConsultationStatus.REJECTED,
+  ConsultationStatus.EXPIRED,
+  ConsultationStatus.CANCELLED,
+  ConsultationStatus.COMPLETED,
+  ConsultationStatus.DISPUTED,
+];

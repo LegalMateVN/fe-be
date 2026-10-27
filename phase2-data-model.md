@@ -22,8 +22,8 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Xoá tài khoản: xoá mềm, bắt buộc lý do khi tự xoá, admin khôi phục trong 14 ngày, sau đó ẩn danh hoá (§7) | ✅ fe-be PR #8 (migration 035) |
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
-| 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, nhánh `feat/consultation-booking`). Còn: 4b luật sư nhận/từ chối, huỷ, cron, trang "Lịch hẹn của tôi" hai phía; 4c tư vấn ngay |
-| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, nhánh `feat/wallet-withdrawal`). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, nhánh `feat/admin-finance`) |
+| 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (nhánh `feat/consultation-lifecycle`, không thêm migration). Còn: 4c tư vấn ngay |
+| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18) |
 | 6 | Chat realtime | ⏳ |
 | 7 | Đánh giá, báo cáo, tranh chấp | ⏳ Bảng `Reviews` đã có (PR #9, chỉ hiển thị); còn viết đánh giá, báo cáo, tranh chấp |
 | 8 | Gọi điện | ⏳ |
@@ -31,18 +31,13 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
-- Bước 4b: lịch hẹn demo (`npm run seed:demo`) không giữ tiền qua sổ cái ví,
-  nên hoàn/giải ngân chúng sẽ bị `LedgerMismatchError`. Trước khi bật cron hết
-  hạn, cho seed giữ tiền thật (qua `WalletService`) hoặc để cron bỏ qua phiên
-  không có dòng `hold`.
-- Bước 4b: thông báo `consultation_requested` chưa có trang đích; thêm trang
-  yêu cầu trong `/lawyer` rồi nối link trong `notification-bell.tsx`.
-- Bước 4b: nhắc lịch (`consultation_reminder`, chỉ phiên `confirmed`) gửi cả
-  thông báo trong app lẫn email (module `mail`), vì chuông chỉ hiện khi người
-  dùng đang mở web. Người đặt không nhận thông báo lúc tự đặt (đã có hộp thoại
-  xác nhận, giống amaz); họ xem lại ở trang "Lịch hẹn của tôi".
-- Bước 4–5: điều kiện chặn xoá tài khoản khi ví còn tiền hoặc còn phiên chưa
-  xong, admin xoá cưỡng bức kèm hoàn tiền (§7).
+- Bước 4c/6: luật sư tự chuyển `busy` khi phiên bắt đầu và về lại khi kết
+  thúc (§4, trạng thái sẵn sàng) — chỉ cần khi có tư vấn ngay, nên 4b chưa đổi
+  `availabilityStatus`.
+- Bước 6: xét vắng mặt lúc hết giờ phiên (§7) cần sự kiện `lawyer_joined` do
+  phòng chat ghi; tới lúc đó cron chỉ nhắc luật sư nộp kết quả, tiền vẫn giữ.
+- Admin: danh sách phiên quá giờ chưa nộp kết quả (§4, "Kết thúc"), làm cùng
+  màn theo dõi phiên tư vấn của admin.
 - Bước 6: giữ tin nhắn người dùng ↔ luật sư khi một bên bị xoá, cách hiển thị
   tài khoản đã xoá / bị khoá, thời hạn lưu (§7).
 - Mọi bảng mới trỏ tới `Users`/`LawyerProfiles`: quyết định là dữ liệu cá nhân
@@ -605,6 +600,27 @@ Luật sư huỷ phiên được tính vào `cancelCount` để admin theo dõi.
 `startAt`. Giao diện hiện hộp thoại xác nhận với số dư ví trước khi gửi; khách
 chưa đăng nhập được đưa sang `/login?next=…` rồi quay lại.
 
+**Sau khi đặt** (`ConsultationLifecycleService`, quy tắc thuần ở
+`consultation-lifecycle.rules.ts`). Mỗi bước đổi trạng thái bằng
+`UPDATE … WHERE status = <trạng thái lúc đọc>` (kèm điều kiện thời gian của
+bước, vd `"respondBy" > now`), rồi chuyển tiền, ghi `status_changed` và thông
+báo trong cùng transaction: bấm hai lần, hay bấm cùng lúc cron chạy, chỉ một
+bên thành công, bên kia nhận 409.
+
+| Ai | API | Khi nào | Kết quả |
+|---|---|---|---|
+| Luật sư | `POST /lawyer/consultations/:slug/accept` | `requested`, trước `respondBy` | `confirmed`, báo khách |
+| Luật sư | `…/reject` (lý do tuỳ chọn, lưu ở `cancelReason`) | như trên | `rejected`, hoàn tiền, báo khách kèm số tiền |
+| Khách | `POST /consultations/:slug/cancel` (lý do tuỳ chọn) | `requested`/`confirmed`, trước giờ hẹn `cancelCutoffMinutes` | `cancelled`, hoàn tiền, báo luật sư |
+| Luật sư | `…/cancel` (bắt buộc lý do) | chỉ `confirmed`, trước mốc trên | `cancelled`, hoàn tiền, `cancelCount + 1`, báo khách |
+| Luật sư | `…/summary` (tóm tắt, căn cứ pháp lý, khuyến nghị: bắt buộc cả ba) | `in_progress` (nộp sớm được) | `completed`, giải ngân (`released`, `settleAt`), `completedCount + 1`, báo khách |
+
+Danh sách: khách `GET /consultations?tab=upcoming|past`; luật sư
+`GET /lawyer/consultations?tab=requests|upcoming|past` (yêu cầu sắp hết hạn
+lên đầu). Mỗi phiên trả kèm `actions` (được huỷ không, đến mấy giờ; được
+nhận/từ chối, nộp kết quả không) để giao diện khỏi tự suy luận quy tắc. Tài
+khoản đã xoá vẫn thấy trong danh sách của bên kia, tên hiện "Tài khoản đã xoá".
+
 ### Luồng tư vấn ngay
 
 ```mermaid
@@ -754,17 +770,19 @@ riêng, và chính comment trong code của họ ghi nhận có thể hoàn ti�
 
 ## 7. Tác vụ tự động
 
-Một cron mỗi phút (`@nestjs/schedule`) quét database. Không cần Redis, server
+Một cron mỗi phút (`@nestjs/schedule`, `ConsultationSchedulerService`) quét
+database, mỗi tác vụ tối đa 100 phiên một lượt, mỗi phiên một transaction
+riêng (một phiên lỗi không chặn phiên khác). Không cần Redis, server
 khởi động lại không mất việc. Mỗi tác vụ chỉ chuyển trạng thái khi trạng thái
 hiện tại còn đúng (`UPDATE … WHERE status = 'confirmed'`), nên chạy lặp lại
 không gây hại.
 
 | Tác vụ | Điều kiện | Kết quả |
 |---|---|---|
-| Hết hạn yêu cầu | `requested` và `respondBy < now` | `expired`, hoàn tiền, báo user |
-| Bắt đầu phiên | `confirmed` và `startAt <= now` | `in_progress`, luật sư `busy` |
-| Nhắc lịch | `confirmed` và `startAt - 10 phút <= now`, chưa nhắc | Thông báo hai bên, ghi `reminder_sent` |
-| Kết thúc giờ phiên | `in_progress` và `endAt <= now` | Xét vắng mặt; hoặc nhắc nộp kết quả tư vấn |
+| Hết hạn yêu cầu | `requested` và `respondBy <= now` | `expired`, hoàn tiền, báo user |
+| Bắt đầu phiên | `confirmed` và `startAt <= now` | `in_progress`, báo hai bên (luật sư `busy`: bước 4c/6) |
+| Nhắc lịch | `confirmed` và `startAt - reminderBeforeMinutes <= now < startAt`, chưa có `reminder_sent` `{kind: start}` | Thông báo + email hai bên (email gửi sau commit, lỗi mail không làm lại), ghi `reminder_sent` |
+| Kết thúc giờ phiên | `in_progress` và `endAt <= now`, chưa có `reminder_sent` `{kind: summary}` | Nhắc luật sư nộp kết quả (`summary_required`); xét vắng mặt từ bước 6 |
 | Chốt thu nhập | `settlementStatus = released`, `settleAt <= now`, không `disputed` | `pendingBalance` → `balance`, `settled` |
 | Đối soát đơn nạp (5 phút/lần) | `TopupOrders.pending` tạo quá 2 phút | Hỏi lại cổng: `paid` → cộng ví; huỷ/thất bại → cập nhật; quá `expiresAt` → `expired` |
 | Luật sư mất kết nối | `lastSeenAt` quá 2 phút | `offline` |

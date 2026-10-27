@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   Bot,
+  CalendarCheck,
   ChevronDown,
   CircleHelp,
   LayoutDashboard,
@@ -312,6 +313,13 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
                       >
                         <UserIcon />
                         {t("profile.title")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => router.push("/consultations")}
+                        className="h-9"
+                      >
+                        <CalendarCheck />
+                        {t("consultations.title")}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => router.push("/wallet")}

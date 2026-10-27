@@ -8,6 +8,7 @@ import type {
   LawyerPublicReview,
 } from "@/types/lawyer";
 import type { PageQueryParams, PaginatedResponse } from "@/types/pagination";
+import type { ReviewListQuery } from "@/types/review";
 
 // Public — works without a login (backend: LawyerController).
 export async function getLawyerDirectory(
@@ -37,7 +38,7 @@ export async function getLawyerProfile(
 
 export async function getLawyerReviews(
   slug: string,
-  params: PageQueryParams,
+  params: PageQueryParams & ReviewListQuery,
 ): Promise<PaginatedResponse<LawyerPublicReview>> {
   const response = await apiClient.get<ApiEnvelope<LawyerPublicReview[]>>(
     `/lawyers/${encodeURIComponent(slug)}/reviews`,

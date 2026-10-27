@@ -11,6 +11,9 @@ import {
   SelectQueryBuilder,
 } from 'typeorm';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { ConsultationReview } from '../review/review.mapper';
+import { canReview } from '../review/review.rules';
+import { ReviewService } from '../review/review.service';
 import { UserService } from '../user/user.service';
 import {
   ClientConsultation,
@@ -37,6 +40,14 @@ export interface TimeRange {
   startAt: Date;
   endAt: Date;
 }
+
+export type ClientConsultationDetail = ClientConsultation & {
+  review: ConsultationReview | null;
+  canReview: boolean;
+};
+export type LawyerConsultationDetail = LawyerConsultation & {
+  review: ConsultationReview | null;
+};
 
 // Which statuses each list tab shows, and in which order.
 const CLIENT_TABS: Record<
@@ -83,6 +94,7 @@ export class ConsultationService {
     private readonly consultationRepository: Repository<Consultation>,
     private readonly userService: UserService,
     private readonly platformSettingsService: PlatformSettingsService,
+    private readonly reviewService: ReviewService,
   ) {}
 
   // ── The client ─────────────────────────────────────────────────────────
@@ -108,17 +120,25 @@ export class ConsultationService {
     };
   }
 
+  // With the client's review, and whether they can write one.
   async findOneForClient(
     clientId: number,
     slug: string,
-  ): Promise<ClientConsultation> {
+  ): Promise<ClientConsultationDetail> {
     const consultation = await this.clientQuery(clientId)
       .andWhere('consultation.slug = :slug', { slug })
       .getOne();
     if (!consultation) {
       throw new NotFoundException(t('consultation.notFound'));
     }
-    return this.toClient(consultation, await this.mappingRules());
+    const review = await this.reviewService.findForConsultation(
+      consultation.id,
+    );
+    return {
+      ...this.toClient(consultation, await this.mappingRules()),
+      review,
+      canReview: review === null && canReview(consultation.status),
+    };
   }
 
   // ── The lawyer ─────────────────────────────────────────────────────────
@@ -144,17 +164,21 @@ export class ConsultationService {
     };
   }
 
+  // With the client's review, if any.
   async findOneForLawyer(
     lawyerUserId: number,
     slug: string,
-  ): Promise<LawyerConsultation> {
+  ): Promise<LawyerConsultationDetail> {
     const consultation = await this.lawyerQuery(lawyerUserId)
       .andWhere('consultation.slug = :slug', { slug })
       .getOne();
     if (!consultation) {
       throw new NotFoundException(t('consultation.notFound'));
     }
-    return this.toLawyer(consultation, await this.mappingRules());
+    return {
+      ...this.toLawyer(consultation, await this.mappingRules()),
+      review: await this.reviewService.findForConsultation(consultation.id),
+    };
   }
 
   // ── The public profile ─────────────────────────────────────────────────

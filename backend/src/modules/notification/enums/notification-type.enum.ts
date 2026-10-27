@@ -38,6 +38,26 @@ export enum NotificationType {
   SUMMARY_REQUIRED = 'summary_required',
   // To the client, with the lawyer's outcome.
   CONSULTATION_COMPLETED = 'consultation_completed',
+  // To the lawyer, when the client reviews a consultation.
+  // data: { consultationSlug, serviceName, rating, name (the client) }
+  REVIEW_RECEIVED = 'review_received',
+  // To the lawyer, when the client changes the rating or the comment.
+  // data: { consultationSlug, serviceName, rating, previousRating, name }
+  // (the same rating twice = only the comment changed; the FE words it so).
+  REVIEW_UPDATED = 'review_updated',
+  // Reports and disputes (step 7b). Every one carries { consultationSlug,
+  // serviceName, lawyerName }, plus { reportId, name (the client) } when
+  // filed.
+  // To every admin, a report about a lawyer.
+  REPORT_SUBMITTED = 'report_submitted',
+  // To every admin and to the lawyer: the client disputes the consultation.
+  DISPUTE_OPENED = 'dispute_opened',
+  // To the client and the lawyer: decided with a refund. + { amount }
+  DISPUTE_RESOLVED = 'dispute_resolved',
+  // To the client and the lawyer: dismissed, the lawyer keeps the earning.
+  DISPUTE_DISMISSED = 'dispute_dismissed',
+  // To the reporter: an admin closed their report (see its adminNote).
+  REPORT_RESOLVED = 'report_resolved',
   // To the user or lawyer whose top-up was paid. data: { amount, provider }
   TOPUP_SUCCEEDED = 'topup_succeeded',
   // To the owner, once an admin transferred the money. data: { amount, reference }

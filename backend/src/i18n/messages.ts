@@ -232,6 +232,31 @@ const vi = {
   'mail.consultationReminderGreeting': 'Xin chào {name},',
   'mail.consultationReminderBody': 'Buổi tư vấn "{service}" với {counterpart} sẽ bắt đầu sau khoảng {minutes} phút, lúc {startAt}.',
   'mail.consultationReminderCta': 'Xem lịch hẹn',
+
+  // reviews
+  'review.notFound': 'Không tìm thấy đánh giá',
+  'review.notCompleted': 'Chỉ đánh giá được buổi tư vấn đã hoàn thành',
+  'review.alreadyExists': 'Bạn đã đánh giá buổi tư vấn này, hãy sửa đánh giá cũ',
+  'review.ratingRange': 'Vui lòng chọn từ 1 đến 5 sao',
+  'review.commentTooLong': 'Nhận xét tối đa {max} ký tự',
+  'review.created': 'Cảm ơn bạn đã đánh giá',
+  'review.hidden': 'Đã ẩn đánh giá',
+  'review.shown': 'Đã hiện lại đánh giá',
+
+  // reports & disputes
+  'report.notFound': 'Không tìm thấy báo cáo',
+  'report.created': 'Đã gửi, quản trị viên sẽ xem xét sớm',
+  'report.cannotReport': 'Chưa thể báo cáo luật sư cho lịch hẹn này',
+  'report.cannotDispute': 'Chỉ khiếu nại được buổi tư vấn đã hoàn thành, trong thời gian thu nhập của luật sư còn chờ',
+  'report.alreadyOpen': 'Bạn đã có một báo cáo cùng loại đang chờ xử lý cho lịch hẹn này',
+  'report.disputeExists': 'Buổi tư vấn này đã được khiếu nại',
+  'report.descriptionLength': 'Nội dung phải từ {min} đến {max} ký tự',
+  'report.notOpen': 'Báo cáo này đã được xử lý',
+  'report.adminNoteRequired': 'Vui lòng ghi kết quả xử lý',
+  'report.refundAmountInvalid': 'Số tiền hoàn không hợp lệ',
+  'report.refundAmountRange': 'Số tiền hoàn phải từ 1đ đến {max}đ',
+  'report.refundOnlyForDispute': 'Chỉ hoàn tiền khi chấp nhận một khiếu nại',
+  'report.resolved': 'Đã xử lý báo cáo',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -460,6 +485,31 @@ const en: Record<keyof typeof vi, string> = {
   'mail.consultationReminderGreeting': 'Hello {name},',
   'mail.consultationReminderBody': 'Your consultation "{service}" with {counterpart} starts in about {minutes} minutes, at {startAt}.',
   'mail.consultationReminderCta': 'View the consultation',
+
+  // reviews
+  'review.notFound': 'Review not found',
+  'review.notCompleted': 'Only a completed consultation can be reviewed',
+  'review.alreadyExists': 'You already reviewed this consultation; edit that review instead',
+  'review.ratingRange': 'Please pick 1 to 5 stars',
+  'review.commentTooLong': 'The comment can be at most {max} characters',
+  'review.created': 'Thanks for your review',
+  'review.hidden': 'Review hidden',
+  'review.shown': 'Review shown again',
+
+  // reports & disputes
+  'report.notFound': 'Report not found',
+  'report.created': 'Sent; an admin will look into it soon',
+  'report.cannotReport': 'You cannot report the lawyer for this booking yet',
+  'report.cannotDispute': "Only a completed consultation can be disputed, while the lawyer's earning is still on hold",
+  'report.alreadyOpen': 'You already have an open report of this kind for this booking',
+  'report.disputeExists': 'This consultation has already been disputed',
+  'report.descriptionLength': 'The description must be between {min} and {max} characters',
+  'report.notOpen': 'This report has already been handled',
+  'report.adminNoteRequired': 'Please write down the decision',
+  'report.refundAmountInvalid': 'Invalid refund amount',
+  'report.refundAmountRange': 'The refund must be between 1 and {max} VND',
+  'report.refundOnlyForDispute': 'A refund only goes with an upheld dispute',
+  'report.resolved': 'Report handled',
 };
 
 export type MessageKey = keyof typeof vi;

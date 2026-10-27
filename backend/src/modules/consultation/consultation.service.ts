@@ -11,6 +11,12 @@ import {
   SelectQueryBuilder,
 } from 'typeorm';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { ConsultationReport } from '../report/report.mapper';
+import { canDispute, canReport } from '../report/report.rules';
+import { ReportService } from '../report/report.service';
+import { ConsultationReview } from '../review/review.mapper';
+import { canReview } from '../review/review.rules';
+import { ReviewService } from '../review/review.service';
 import { UserService } from '../user/user.service';
 import {
   ClientConsultation,
@@ -37,6 +43,21 @@ export interface TimeRange {
   startAt: Date;
   endAt: Date;
 }
+
+export type ClientConsultationDetail = ClientConsultation & {
+  review: ConsultationReview | null;
+  canReview: boolean;
+  // The client's own reports on it, and what they can still file.
+  reports: ConsultationReport[];
+  canReport: boolean;
+  canDispute: boolean;
+  // Until when it can be disputed (the earning's settleAt).
+  disputeDeadline: Date | null;
+};
+export type LawyerConsultationDetail = LawyerConsultation & {
+  review: ConsultationReview | null;
+  dispute: ConsultationReport | null;
+};
 
 // Which statuses each list tab shows, and in which order.
 const CLIENT_TABS: Record<
@@ -83,6 +104,8 @@ export class ConsultationService {
     private readonly consultationRepository: Repository<Consultation>,
     private readonly userService: UserService,
     private readonly platformSettingsService: PlatformSettingsService,
+    private readonly reviewService: ReviewService,
+    private readonly reportService: ReportService,
   ) {}
 
   // ── The client ─────────────────────────────────────────────────────────
@@ -108,17 +131,32 @@ export class ConsultationService {
     };
   }
 
+  // With the client's review, and whether they can write one.
   async findOneForClient(
     clientId: number,
     slug: string,
-  ): Promise<ClientConsultation> {
+  ): Promise<ClientConsultationDetail> {
     const consultation = await this.clientQuery(clientId)
       .andWhere('consultation.slug = :slug', { slug })
       .getOne();
     if (!consultation) {
       throw new NotFoundException(t('consultation.notFound'));
     }
-    return this.toClient(consultation, await this.mappingRules());
+    const [review, reports, rules] = await Promise.all([
+      this.reviewService.findForConsultation(consultation.id),
+      this.reportService.findForReporter(consultation.id, clientId),
+      this.mappingRules(),
+    ]);
+    const disputable = canDispute(consultation, rules.now);
+    return {
+      ...this.toClient(consultation, rules),
+      review,
+      canReview: review === null && canReview(consultation.status),
+      reports,
+      canReport: canReport(consultation.status),
+      canDispute: disputable,
+      disputeDeadline: disputable ? consultation.settleAt : null,
+    };
   }
 
   // ── The lawyer ─────────────────────────────────────────────────────────
@@ -144,17 +182,23 @@ export class ConsultationService {
     };
   }
 
+  // With the client's review, if any.
   async findOneForLawyer(
     lawyerUserId: number,
     slug: string,
-  ): Promise<LawyerConsultation> {
+  ): Promise<LawyerConsultationDetail> {
     const consultation = await this.lawyerQuery(lawyerUserId)
       .andWhere('consultation.slug = :slug', { slug })
       .getOne();
     if (!consultation) {
       throw new NotFoundException(t('consultation.notFound'));
     }
-    return this.toLawyer(consultation, await this.mappingRules());
+    const [review, dispute, rules] = await Promise.all([
+      this.reviewService.findForConsultation(consultation.id),
+      this.reportService.findDispute(consultation.id),
+      this.mappingRules(),
+    ]);
+    return { ...this.toLawyer(consultation, rules), review, dispute };
   }
 
   // ── The public profile ─────────────────────────────────────────────────

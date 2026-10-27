@@ -13,6 +13,7 @@ import { WalletTransactionType } from 'src/modules/wallet/enums/wallet.enums';
 import { WalletModule } from 'src/modules/wallet/wallet.module';
 import { WalletService } from 'src/modules/wallet/wallet.service';
 import { DataSource, In } from 'typeorm';
+import { snapshotSystemWallets, SystemWalletSnapshot } from './system-wallets';
 
 // The admin finance screen reads the whole ledger, so this checks the
 // totals it reports and the invariant from phase2-data-model.md §6 — the
@@ -27,6 +28,7 @@ import { DataSource, In } from 'typeorm';
 describe('FinanceService (database)', () => {
   let moduleRef: TestingModule;
   let dataSource: DataSource;
+  let systemWallets: SystemWalletSnapshot;
   let finance: FinanceService;
   let wallets: WalletService;
   const userIds: number[] = [];
@@ -53,6 +55,7 @@ describe('FinanceService (database)', () => {
       ],
     }).compile();
     dataSource = moduleRef.get(DataSource);
+    systemWallets = await snapshotSystemWallets(dataSource);
     finance = moduleRef.get(FinanceService);
     wallets = moduleRef.get(WalletService);
     adminId = await newUser(Role.ADMIN);
@@ -69,6 +72,7 @@ describe('FinanceService (database)', () => {
       await manager.delete(Wallet, { userId: In(userIds) });
       await manager.delete(User, { id: In(userIds) });
     });
+    await systemWallets.restore();
     await moduleRef.close();
   });
 

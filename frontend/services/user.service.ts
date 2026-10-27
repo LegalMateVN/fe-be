@@ -80,9 +80,8 @@ export async function uploadAvatar(file: File): Promise<User> {
 }
 
 export async function removeAvatar(): Promise<User> {
-  const response = await apiClient.delete<ApiEnvelope<User>>(
-    "/users/me/avatar",
-  );
+  const response =
+    await apiClient.delete<ApiEnvelope<User>>("/users/me/avatar");
   return response.data.data;
 }
 
@@ -93,13 +92,20 @@ export async function deleteUser(id: number | string): Promise<void> {
 
 // Deletes an account that still holds money: the balance is written out of
 // the system and the admin hands it over by other means (see §7).
+export interface ForcedDeletion {
+  deletedId: number;
+  refundedAmount: number;
+  cancelledConsultations: number;
+}
+
 export async function forceDeleteUser(
   id: number | string,
   note: string,
-): Promise<{ deletedId: number; refundedAmount: number }> {
-  const response = await apiClient.post<
-    ApiEnvelope<{ deletedId: number; refundedAmount: number }>
-  >(`/users/${id}/force-delete`, { note });
+): Promise<ForcedDeletion> {
+  const response = await apiClient.post<ApiEnvelope<ForcedDeletion>>(
+    `/users/${id}/force-delete`,
+    { note },
+  );
   return response.data.data;
 }
 

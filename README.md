@@ -558,8 +558,22 @@ host ports, point them there:
 E2E_BASE_URL=http://localhost:23001 E2E_API_URL=http://localhost:23000 npm run test:e2e
 ```
 
-`POST /auth/login` allows 5 requests a minute and one run makes several, so wait a
-minute between back-to-back runs.
+Three rate limits a minute stand in the suite's way: 100 requests per IP for
+any endpoint, 5 for the account ones (`register`, `register-lawyer`, `login`,
+forgot/reset password) and 10 for file uploads. One run makes far more of each,
+so set `THROTTLE_LIMIT=2000`, `AUTH_THROTTLE_LIMIT=100` and
+`UPLOAD_THROTTLE_LIMIT=200` in `backend/.env` and recreate the backend
+(`docker compose up -d --force-recreate backend`) before running the suite.
+Leave all three unset in production. Without them the suite fails with HTTP 429
+in whichever spec happens to cross a limit, which is rarely the one at fault. A new test should still avoid logging in where
+it can: the admin signs in once in `e2e/global-setup.ts`, and `userSession()`
+is a client account the whole suite shares.
+
+The backend E2E suites move money through the shared `ESCROW` and
+`PLATFORM_REVENUE` wallets. Each suite that does takes a snapshot of those
+wallets and puts them back when it finishes (`test/system-wallets.ts`), so a
+run leaves §6's invariant exactly as it found it instead of drifting a little
+further every time.
 
 Business rules with money or state transitions (wallet, consultation) must
 ship with unit tests for their service.

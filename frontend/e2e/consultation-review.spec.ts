@@ -204,6 +204,10 @@ test.describe.serial("reviewing a consultation", () => {
     expect(edited.ok()).toBe(true);
     await lawyerPage.getByRole("button", { name: "Thông báo" }).click();
     await expect(badge).toHaveText(String(before + 1));
+    // Same stars, new comment: said as such, not "5 → 5 sao".
+    await expect(
+      lawyerPage.getByRole("menuitem").filter({ hasText: `${clientName} đã sửa nhận xét` }),
+    ).toHaveCount(1);
     await lawyerPage.close();
   });
 

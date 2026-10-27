@@ -23,7 +23,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
 | 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Còn: 4c tư vấn ngay |
-| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed` (không thêm migration) |
+| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration) |
 | 6 | Chat realtime | ⏳ |
 | 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, nhánh `feat/consultation-disputes`) |
 | 8 | Gọi điện | ⏳ |
@@ -36,8 +36,9 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
   `availabilityStatus`.
 - Bước 6: xét vắng mặt lúc hết giờ phiên (§7) cần sự kiện `lawyer_joined` do
   phòng chat ghi; tới lúc đó cron chỉ nhắc luật sư nộp kết quả, tiền vẫn giữ.
-- Admin: danh sách phiên quá giờ chưa nộp kết quả (§4, "Kết thúc"), làm cùng
-  màn theo dõi phiên tư vấn của admin.
+- Admin: lịch sử phiên tư vấn đầy đủ và xử lý tranh chấp (bước 7). Danh sách
+  phiên quá giờ chưa nộp kết quả đã có ở `/admin/finance` (§7, mục màn tài
+  chính).
 - Bước 6: giữ tin nhắn người dùng ↔ luật sư khi một bên bị xoá, cách hiển thị
   tài khoản đã xoá / bị khoá, thời hạn lưu (§7).
 - Mọi bảng mới trỏ tới `Users`/`LawyerProfiles`: quyết định là dữ liệu cá nhân
@@ -561,11 +562,28 @@ erDiagram
   `WithdrawalRequests.bankAccountId` là `ON DELETE SET NULL` (khác các bảng
   tiền khác dùng `RESTRICT`) vì khi ẩn danh hoá tài khoản thì thông tin ngân
   hàng bị xoá hẳn, còn lệnh rút phải giữ lại và đã có `bankSnapshot`.
-- **Dữ liệu demo** (`npm run seed:demo`) dọn cả `BankAccounts` và
-  `WithdrawalRequests` của tài khoản demo trước khi xoá tài khoản (cả hai là
-  `ON DELETE RESTRICT`), và hoàn qua sổ cái lệnh rút còn `pending` để không bỏ
-  sót tiền trong `ESCROW`. Mỗi bảng tiền mới trỏ tới `Users` phải được thêm vào
-  `removeDemoData` cùng lúc với migration của nó.
+- **Dữ liệu demo** (`npm run seed:demo`) cho **mọi** phiên từng giữ tiền chạy
+  qua sổ cái thật: khách được một bút toán `adjustment` đúng bằng tổng tiền
+  các phiên của mình, rồi từng phiên `hold`; phiên đã hoàn thành thì
+  `release` + `settle` luôn. Nhờ vậy ví luật sư demo có số dư đúng bằng thu
+  nhập đã chốt, trang `/lawyer/earnings` và màn tài chính admin khớp nhau, và
+  bất biến §6 trên database mới dựng bằng **0**.
+- Dọn dữ liệu demo phải gỡ cả **phía ví hệ thống**: `ESCROW` và
+  `PLATFORM_REVENUE` sống lâu hơn tài khoản demo, nên nếu chỉ xoá ví khách và
+  lịch sử của họ thì nền tảng giữ lại toàn bộ phí của các phiên demo trong khi
+  bút toán `adjustment` nuôi số phí đó đã bị xoá — bất biến §6 lệch vĩnh viễn
+  đúng bằng số phí. `removeDemoData` xoá các dòng sổ cái phía ví hệ thống của
+  những phiên sắp xoá rồi trừ lại đúng phần ròng (đây là thao tác dọn dẹp, chỉ
+  được phép ở đây). Test e2e gặp đúng vấn đề này và xử lý theo cách tương tự
+  (`backend/test/system-wallets.ts`).
+- Dọn dữ liệu demo cũng xoá `BankAccounts` và `WithdrawalRequests` của tài
+  khoản demo trước khi xoá tài khoản (cả hai là `ON DELETE RESTRICT`), và hoàn
+  qua sổ cái lệnh rút còn `pending`. Mỗi bảng tiền mới trỏ tới `Users` phải
+  được thêm vào `removeDemoData` cùng lúc với migration của nó.
+- **Luật sư không nạp tiền.** Ví của họ chỉ đầy lên từ thu nhập, và trang nạp
+  tiền nằm ở khu khách hàng mà cổng luật sư không có lối sang (§2), nên
+  `/lawyer/wallet` không có nút nạp và `RequireWalletOwner` đưa luật sư về
+  `/lawyer/wallet` nếu họ tự gõ địa chỉ trang nạp.
 - **Hạn mức ngày** tính theo ngày dương lịch giờ Việt Nam, cộng các lệnh
   `pending` + `paid` trong ngày; lệnh bị từ chối hoặc huỷ đã trả tiền về ví nên
   không tính. Tham khảo hệ thống tương tự: họ không có hạn mức ngày và tự ghi `TODO` về
@@ -756,6 +774,20 @@ không bao giờ phải trừ vào số dư luật sư đã rút được, nên 
   tổng (`balance` + `pendingBalance`) của mọi ví = tổng nạp + điều chỉnh ròng
   − tổng đã chi trả rút tiền; và `balanceAfter` của dòng sổ cái mới nhất của
   mỗi bucket = số dư hiện tại của bucket đó.
+- **Luật sư xem thu nhập của mình** ở `/lawyer/earnings` (module `earnings`,
+  chỉ đọc). Trang tách rõ hai thứ hay bị lẫn: số dư ví (rút được /
+  `pendingBalance` đang chờ hết hạn khiếu nại) lấy từ `WalletService`, còn
+  tiền của phiên chưa kết thúc (`held`) báo riêng là "chưa phải của bạn", vì
+  khách huỷ thì nó quay về.
+  **Tổng thu nhập và phí đọc từ sổ cái, không cộng từ `Consultations`**: hoàn
+  tiền tranh chấp lấy lại một phần thu nhập đã giải ngân (§6), và chỉ sổ cái
+  biết luật sư giữ lại bao nhiêu — `Consultations.lawyerEarning` vẫn là số
+  chốt lúc thuê. Thu nhập = tổng `consultation_release` ghi có trừ
+  `consultation_refund` ghi nợ trên ví luật sư (hoàn tranh chấp là loại hoàn
+  duy nhất trừ vào ví luật sư; hoàn thường trừ `ESCROW`); phí = tổng
+  `platform_fee` trừ phần hoàn, lấy trên `PLATFORM_REVENUE` theo các phiên
+  của luật sư đó. Danh sách liệt kê cả phiên `refunded` và
+  `partially_refunded` để luật sư thấy phiên nào bị lấy lại tiền.
 - **Chỗ nối giữa ba module tiền** (nạp → phiên tư vấn → rút) có test riêng
   `backend/test/money-loop.e2e-spec.ts`: một lượt đi hết từ đơn nạp đã thanh
   toán, qua đặt lịch và kết quả tư vấn, hết hạn khiếu nại, tới lệnh rút được
@@ -923,6 +955,13 @@ di chuyển từ màn ví, nạp tiền và rút tiền.
 - Sổ cái toàn hệ thống, lọc theo loại giao dịch, hiện cả ví hệ thống lẫn ví của
   tài khoản đã xoá (truy vấn phải `withDeleted()` **trước** các join, nếu không
   TypeORM bỏ qua chủ ví đã xoá).
+- **Phiên tư vấn đang giữ tiền**, sắp theo giờ kết thúc tăng dần nên phiên đã
+  hết giờ nằm trên cùng — đúng thứ tự admin cần xử lý, không cần cột phụ hay
+  biểu thức sắp xếp. Phiên `in_progress` đã quá `endAt` mà chưa có kết quả tư
+  vấn được đánh dấu riêng và đếm thành một cảnh báo: cron chỉ nhắc luật sư
+  (§7), không tự chuyển trạng thái, nên tiền nằm đó tới khi có người xử lý.
+  Khi làm bước 6 (xét vắng mặt) và bước 7 (tranh chấp) thì nối thao tác xử lý
+  vào chính danh sách này.
 
 ## 8. Lộ trình tạo bảng
 

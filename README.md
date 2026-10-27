@@ -76,7 +76,7 @@ HTTP; this repo contains no RAG logic itself.
 | Receive / view / accept / reject consultation requests | ✅ | `/lawyer/consultations` (tabs: new requests, upcoming, past) and `/lawyer/consultations/[slug]`; `ConsultationLawyerController`. Unanswered requests expire at `respondBy` (refund); accepted bookings start by themselves (cron) |
 | Chat + call the user inside a consultation | 🚧 | Communication only allowed while the consultation is active |
 | Consultation list & history with per-session payment info | ✅ | Price, platform fee and earning on every consultation; sending the outcome (summary, legal basis, recommendations) completes it and moves the earning to the pending balance until `earningHoldHours` have passed |
-| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | 🚧 | The wallet and withdrawals are in the portal (`/lawyer/wallet`, `/lawyer/withdraw`); each consultation shows its price, fee and earning; an earnings summary page (`/lawyer/earnings`) is still to do |
+| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | ✅ | `/lawyer/earnings`: withdrawable vs waiting out the dispute window (with the date the next one lands), earned and fee paid over all time, and a row per consultation filtered by where its money sits. The wallet and withdrawals are next to it (`/lawyer/wallet`, `/lawyer/withdraw`) |
 
 ### Admin
 
@@ -90,7 +90,7 @@ HTTP; this repo contains no RAG logic itself.
 | Lawyer management + verification queue (view credentials, approve/reject with reason, credential update requests, lock/unlock) | ✅ | `/admin/lawyers`, notifications to admins and lawyers |
 | Review moderation (every review with its real reviewer, hide/show) | ✅ | `/admin/reviews`: filter by visibility, stars, anonymity, with a comment; search by client or lawyer name or email; a hidden review leaves the public profile and the rating |
 | Reports and disputes queue: decide a dispute with a partial or full refund (90/10 from the lawyer's pending earning and the fee) or dismiss it | ✅ | `/admin/reports`, `/admin/reports/[id]`; `ReportService`, `WalletService.refundDisputedConsultation` |
-| Consultation monitoring, history | 🚧 | |
+| Consultation monitoring, history | 🔄 | `/admin/finance` lists the consultations ESCROW is still holding money for, longest ended first, and flags the ones past their time with no outcome — those the cron only reminds about, so nothing resolves them without an admin. The full history is still to do |
 | Manual wallet adjustment (credit/debit with a reason shown to the user) | ✅ | Wallet button on the user list; for demos before top-ups exist |
 | Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | ✅ | `/admin/finance`: where the money sits, what has flowed through, the whole ledger with a type filter, and §6's invariant checked on screen. The payout queue is `/admin/withdrawals` |
 
@@ -311,10 +311,15 @@ npm run seed:demo -- --clean  # remove it
 
 It creates 12 approved demo lawyers (each with services and open hours for
 the next `scheduleHorizonDays`), 24 demo clients, past consultations with
-reviews, and a few upcoming bookings — those hold their price in `ESCROW`
-through the wallet ledger like real ones (each demo client gets a matching
-admin adjustment), so the consultation cron can refund or release them; a
-rerun or `--clean` refunds them first. The lawyers' `avgRating` /
+reviews, and a few upcoming bookings. Every consultation that ever held
+money goes through the real wallet ledger: each demo client gets an admin
+adjustment covering their consultations, each one holds its price in
+`ESCROW`, and a completed one is released to the lawyer and settled. So a
+demo lawyer's wallet balance equals their earnings, `/lawyer/earnings` and
+`/admin/finance` agree, and §6's invariant on a freshly migrated database is
+exactly 0. A rerun or `--clean` undoes all of it, including the demo
+transfers' side of `ESCROW` and `PLATFORM_REVENUE`, which outlive the
+accounts. The lawyers' `avgRating` /
 `reviewCount` / `completedCount` are recomputed from those rows. Every demo
 account has an email ending in `@demo.legalmate.vn` (password `Demo@123`) and a
 rerun replaces them (consultations and reviews included), so it never touches

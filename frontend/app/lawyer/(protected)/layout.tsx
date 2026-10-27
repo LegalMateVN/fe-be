@@ -8,6 +8,7 @@ import {
   ChevronsUpDown,
   ListChecks,
   LogOut,
+  PiggyBank,
   User as UserIcon,
   UserRound,
   Wallet,
@@ -79,6 +80,7 @@ const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
   {
     label: "lawyerNav.groupFinance",
     items: [
+      { href: "/lawyer/earnings", label: "lawyerNav.earnings", icon: PiggyBank },
       { href: "/lawyer/wallet", label: "wallet.title", icon: Wallet },
       { href: "/lawyer/withdraw", label: "withdrawal.title", icon: Banknote },
     ],

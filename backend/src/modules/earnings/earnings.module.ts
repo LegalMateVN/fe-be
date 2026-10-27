@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Consultation } from '../consultation/entities/consultation.entity';
+import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
 import { WalletModule } from '../wallet/wallet.module';
 import { EarningsController } from './earnings.controller';
 import { EarningsService } from './earnings.service';
@@ -9,7 +10,10 @@ import { EarningsService } from './earnings.service';
 // Consultations through the entity rather than ConsultationModule, which
 // owns the write side and has no need to know about this.
 @Module({
-  imports: [TypeOrmModule.forFeature([Consultation]), WalletModule],
+  imports: [
+    TypeOrmModule.forFeature([Consultation, WalletTransaction]),
+    WalletModule,
+  ],
   controllers: [EarningsController],
   providers: [EarningsService],
 })

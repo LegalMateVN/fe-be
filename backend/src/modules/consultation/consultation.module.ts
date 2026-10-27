@@ -5,6 +5,8 @@ import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
 import { MailModule } from '../mail/mail.module';
 import { NotificationModule } from '../notification/notification.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
+import { ReportModule } from '../report/report.module';
+import { ReviewModule } from '../review/review.module';
 import { UserModule } from '../user/user.module';
 import { WalletModule } from '../wallet/wallet.module';
 import { ConsultationBookingService } from './consultation-booking.service';
@@ -31,6 +33,8 @@ import { Consultation } from './entities/consultation.entity';
     PlatformSettingsModule,
     UserModule,
     MailModule,
+    ReviewModule,
+    ReportModule,
   ],
   controllers: [ConsultationController, ConsultationLawyerController],
   providers: [

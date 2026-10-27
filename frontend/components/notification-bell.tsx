@@ -42,10 +42,27 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   consultation_started: "notification.consultationStarted",
   summary_required: "notification.summaryRequired",
   consultation_completed: "notification.consultationCompleted",
+  review_received: "notification.reviewReceived",
+  review_updated: "notification.reviewUpdated",
+  report_submitted: "notification.reportSubmitted",
+  dispute_opened: "notification.disputeOpened",
+  dispute_resolved: "notification.disputeResolved",
+  dispute_dismissed: "notification.disputeDismissed",
+  report_resolved: "notification.reportResolved",
   topup_succeeded: "notification.topupSucceeded",
   withdrawal_paid: "notification.withdrawalPaid",
   withdrawal_rejected: "notification.withdrawalRejected",
 };
+
+// A review edited without changing the stars reads as a comment edit, not
+// "5 → 5 stars".
+function notificationText(notification: AppNotification): TranslationKey {
+  const { rating, previousRating } = notification.data;
+  if (notification.type === "review_updated" && rating === previousRating) {
+    return "notification.reviewCommentUpdated";
+  }
+  return NOTIFICATION_TEXT[notification.type] ?? "notification.generic";
+}
 
 // Times are ISO strings and amounts plain VND (the backend doesn't know the
 // reader's language), so both are formatted here before filling the template.
@@ -68,7 +85,19 @@ function getNotificationLink(
   notification: AppNotification,
   role: UserRole | undefined,
 ): string | null {
-  if (notification.type.startsWith("consultation_") || notification.type === "summary_required") {
+  // Reports and disputes: admins open the report, the two sides their
+  // consultation.
+  if (role === "admin" && notification.data.reportId) {
+    return `/admin/reports/${notification.data.reportId}`;
+  }
+  if (
+    notification.type.startsWith("consultation_") ||
+    notification.type.startsWith("dispute_") ||
+    notification.type === "report_resolved" ||
+    notification.type === "summary_required" ||
+    notification.type === "review_received" ||
+    notification.type === "review_updated"
+  ) {
     const base = role === "lawyer" ? "/lawyer/consultations" : "/consultations";
     return `${base}/${notification.data.consultationSlug}`;
   }
@@ -120,7 +149,18 @@ export function NotificationBell({
       () => void refreshUnreadCount(),
       UNREAD_POLL_INTERVAL_MS,
     );
-    return () => clearInterval(timer);
+    // Coming back to the tab or window (e.g. from the other side's window)
+    // shouldn't wait for the next poll.
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible") void refreshUnreadCount();
+    };
+    window.addEventListener("focus", refreshWhenVisible);
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", refreshWhenVisible);
+      document.removeEventListener("visibilitychange", refreshWhenVisible);
+    };
   }, [refreshUnreadCount]);
 
   const loadNotifications = async () => {
@@ -134,8 +174,11 @@ export function NotificationBell({
     }
   };
 
+  // The badge refreshes with the list, so the two never disagree.
   const handleOpenChange = (open: boolean) => {
-    if (open) void loadNotifications();
+    if (!open) return;
+    void loadNotifications();
+    void refreshUnreadCount();
   };
 
   const handleSelect = async (notification: AppNotification) => {
@@ -241,7 +284,7 @@ export function NotificationBell({
                     {interpolate(
                       // A type added on the backend before this list knows it
                       // falls back to a generic line instead of crashing.
-                      t(NOTIFICATION_TEXT[notification.type] ?? "notification.generic"),
+                      t(notificationText(notification)),
                       notificationParams(notification, locale),
                     )}
                   </span>

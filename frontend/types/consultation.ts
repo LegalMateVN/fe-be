@@ -1,4 +1,5 @@
 import type { ServiceChannel } from "@/types/lawyer";
+import type { ConsultationReport } from "@/types/report";
 
 // Mirrors backend/src/modules/consultation (consultation.enums.ts,
 // consultation.mapper.ts).
@@ -77,6 +78,38 @@ export interface LawyerConsultation extends ConsultationBase {
     cancelDeadline: string | null;
     canSubmitSummary: boolean;
   };
+}
+
+// The client's review of a consultation, as the client and the lawyer see it.
+export interface ConsultationReview {
+  rating: number;
+  comment: string | null;
+  isAnonymous: boolean;
+  // Hidden by an admin: off the public profile and the rating.
+  isHidden: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClientConsultationDetail extends ClientConsultation {
+  review: ConsultationReview | null;
+  canReview: boolean;
+  // The client's own reports on it, newest first.
+  reports: ConsultationReport[];
+  canReport: boolean;
+  canDispute: boolean;
+  disputeDeadline: string | null;
+}
+
+export interface LawyerConsultationDetail extends LawyerConsultation {
+  review: ConsultationReview | null;
+  dispute: ConsultationReport | null;
+}
+
+export interface ReviewPayload {
+  rating: number;
+  comment: string;
+  isAnonymous: boolean;
 }
 
 export type ClientConsultationTab = "upcoming" | "past";

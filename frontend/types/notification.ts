@@ -17,6 +17,13 @@ export type NotificationType =
   | "consultation_started"
   | "summary_required"
   | "consultation_completed"
+  | "review_received"
+  | "review_updated"
+  | "report_submitted"
+  | "dispute_opened"
+  | "dispute_resolved"
+  | "dispute_dismissed"
+  | "report_resolved"
   | "topup_succeeded"
   | "withdrawal_paid"
   | "withdrawal_rejected";

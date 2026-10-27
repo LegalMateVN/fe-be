@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { PageMetaDto, PageOptionsDto, paginate } from 'src/common/pagination';
+import { PageMetaDto, paginate } from 'src/common/pagination';
 import { t } from 'src/i18n/messages';
 import { LessThan, MoreThan, Repository, SelectQueryBuilder } from 'typeorm';
 import {
@@ -8,6 +8,7 @@ import {
   TimeRange,
 } from '../consultation/consultation.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { QueryReviewsDto } from '../review/dto/review.dto';
 import { PublicReview, ReviewService } from '../review/review.service';
 import { UserService } from '../user/user.service';
 import {
@@ -170,10 +171,10 @@ export class LawyerDirectoryService {
 
   async findReviews(
     slug: string,
-    pageOptions: PageOptionsDto,
+    query: QueryReviewsDto,
   ): Promise<{ items: PublicReview[]; meta: PageMetaDto }> {
     const profile = await this.findVisibleProfile(slug, false);
-    return this.reviewService.findVisibleByLawyer(profile.id, pageOptions);
+    return this.reviewService.findVisibleByLawyer(profile.id, query);
   }
 
   async findAvailability(slug: string): Promise<LawyerAvailabilityResponse> {

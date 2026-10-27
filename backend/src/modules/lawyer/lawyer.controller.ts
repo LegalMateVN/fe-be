@@ -8,10 +8,10 @@ import {
   Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import { PageOptionsDto } from 'src/common/pagination';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
 import { t } from 'src/i18n/messages';
+import { QueryReviewsDto } from '../review/dto/review.dto';
 import { PublicReview } from '../review/review.service';
 import { QueryLawyerDirectoryDto } from './dto/lawyer-directory.dto';
 import {
@@ -78,10 +78,13 @@ export class LawyerController {
   }
 
   @Get(':slug/reviews')
-  @ApiOperation({ summary: "A lawyer's visible reviews, newest first" })
+  @ApiOperation({
+    summary:
+      "A lawyer's visible reviews; filter by stars or with a comment, newest first by default",
+  })
   async findReviews(
     @Param('slug', slugPipe) slug: string,
-    @Query() query: PageOptionsDto,
+    @Query() query: QueryReviewsDto,
   ): Promise<ResponseData<PublicReview>> {
     const { items, meta } = await this.lawyerDirectoryService.findReviews(
       slug,

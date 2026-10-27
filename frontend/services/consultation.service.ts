@@ -2,11 +2,15 @@ import { apiClient, type ApiEnvelope } from "./api-client";
 import type { PageQueryParams, PaginatedResponse } from "@/types/pagination";
 import type {
   ClientConsultation,
+  ClientConsultationDetail,
   ClientConsultationTab,
   ConsultationOutcomePayload,
   CreateConsultationPayload,
+  ConsultationReview,
   LawyerConsultation,
+  LawyerConsultationDetail,
   LawyerConsultationTab,
+  ReviewPayload,
 } from "@/types/consultation";
 
 // ── The client ──
@@ -32,8 +36,8 @@ export async function getMyConsultations(
   return { items: response.data.data, meta: response.data.meta! };
 }
 
-export async function getMyConsultation(slug: string): Promise<ClientConsultation> {
-  const response = await apiClient.get<ApiEnvelope<ClientConsultation>>(
+export async function getMyConsultation(slug: string): Promise<ClientConsultationDetail> {
+  const response = await apiClient.get<ApiEnvelope<ClientConsultationDetail>>(
     `/consultations/${slug}`,
   );
   return response.data.data;
@@ -42,8 +46,8 @@ export async function getMyConsultation(slug: string): Promise<ClientConsultatio
 export async function cancelMyConsultation(
   slug: string,
   reason: string,
-): Promise<ClientConsultation> {
-  const response = await apiClient.post<ApiEnvelope<ClientConsultation>>(
+): Promise<ClientConsultationDetail> {
+  const response = await apiClient.post<ApiEnvelope<ClientConsultationDetail>>(
     `/consultations/${slug}/cancel`,
     { reason },
   );
@@ -62,15 +66,15 @@ export async function getLawyerConsultations(
   return { items: response.data.data, meta: response.data.meta! };
 }
 
-export async function getLawyerConsultation(slug: string): Promise<LawyerConsultation> {
-  const response = await apiClient.get<ApiEnvelope<LawyerConsultation>>(
+export async function getLawyerConsultation(slug: string): Promise<LawyerConsultationDetail> {
+  const response = await apiClient.get<ApiEnvelope<LawyerConsultationDetail>>(
     `/lawyer/consultations/${slug}`,
   );
   return response.data.data;
 }
 
-export async function acceptConsultation(slug: string): Promise<LawyerConsultation> {
-  const response = await apiClient.post<ApiEnvelope<LawyerConsultation>>(
+export async function acceptConsultation(slug: string): Promise<LawyerConsultationDetail> {
+  const response = await apiClient.post<ApiEnvelope<LawyerConsultationDetail>>(
     `/lawyer/consultations/${slug}/accept`,
   );
   return response.data.data;
@@ -79,8 +83,8 @@ export async function acceptConsultation(slug: string): Promise<LawyerConsultati
 export async function rejectConsultation(
   slug: string,
   reason: string,
-): Promise<LawyerConsultation> {
-  const response = await apiClient.post<ApiEnvelope<LawyerConsultation>>(
+): Promise<LawyerConsultationDetail> {
+  const response = await apiClient.post<ApiEnvelope<LawyerConsultationDetail>>(
     `/lawyer/consultations/${slug}/reject`,
     { reason },
   );
@@ -90,8 +94,8 @@ export async function rejectConsultation(
 export async function cancelLawyerConsultation(
   slug: string,
   reason: string,
-): Promise<LawyerConsultation> {
-  const response = await apiClient.post<ApiEnvelope<LawyerConsultation>>(
+): Promise<LawyerConsultationDetail> {
+  const response = await apiClient.post<ApiEnvelope<LawyerConsultationDetail>>(
     `/lawyer/consultations/${slug}/cancel`,
     { reason },
   );
@@ -101,9 +105,33 @@ export async function cancelLawyerConsultation(
 export async function submitConsultationOutcome(
   slug: string,
   payload: ConsultationOutcomePayload,
-): Promise<LawyerConsultation> {
-  const response = await apiClient.post<ApiEnvelope<LawyerConsultation>>(
+): Promise<LawyerConsultationDetail> {
+  const response = await apiClient.post<ApiEnvelope<LawyerConsultationDetail>>(
     `/lawyer/consultations/${slug}/summary`,
+    payload,
+  );
+  return response.data.data;
+}
+
+// ── Reviews (the client) ──
+
+export async function createReview(
+  slug: string,
+  payload: ReviewPayload,
+): Promise<ConsultationReview> {
+  const response = await apiClient.post<ApiEnvelope<ConsultationReview>>(
+    `/consultations/${slug}/review`,
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function updateReview(
+  slug: string,
+  payload: ReviewPayload,
+): Promise<ConsultationReview> {
+  const response = await apiClient.patch<ApiEnvelope<ConsultationReview>>(
+    `/consultations/${slug}/review`,
     payload,
   );
   return response.data.data;

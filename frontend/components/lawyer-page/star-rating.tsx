@@ -3,7 +3,9 @@ import { Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Five stars filled up to `value` (fractions too: 4.7 fills 70% of the
-// fifth), drawn as a grey row with a clipped amber row on top.
+// fifth), drawn as a grey row with a clipped amber row on top. w-fit: the
+// amber row's width is a share of this box, so the box must not stretch
+// (as a flex-col child it would, and every rating would look full).
 export function StarRating({
   value,
   className,
@@ -18,7 +20,7 @@ export function StarRating({
     <span
       role="img"
       aria-label={label ?? `${value.toFixed(1)}/5`}
-      className={cn("relative inline-flex shrink-0", className)}
+      className={cn("relative inline-flex w-fit shrink-0", className)}
     >
       <span className="flex gap-0.5 text-muted-foreground/25">
         {Array.from({ length: 5 }, (_, i) => (

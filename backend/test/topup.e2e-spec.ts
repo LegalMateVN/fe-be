@@ -12,12 +12,8 @@ import {
   TopupStatus,
 } from 'src/modules/topup/enums/topup.enums';
 import {
-  CreatedPayment,
   GatewayError,
-  GatewayOrder,
-  GatewayPaymentState,
   PAYMENT_GATEWAYS,
-  PaymentGateway,
 } from 'src/modules/topup/gateways/payment-gateway';
 import { TopupModule } from 'src/modules/topup/topup.module';
 import { TopupService } from 'src/modules/topup/topup.service';
@@ -25,61 +21,15 @@ import { User } from 'src/modules/user/entities/user.entity';
 import { WalletTransaction } from 'src/modules/wallet/entities/wallet-transaction.entity';
 import { Wallet } from 'src/modules/wallet/entities/wallet.entity';
 import { DataSource, In } from 'typeorm';
+import { ScriptedGateway } from './scripted-gateway';
 
-// TopupService against the real database with a scripted gateway, so every
-// branch — paid, races, a wrong amount, a late payment, expiry, a gateway
-// that can't answer, forged notifications — is exercised without depending
-// on PayOS / MoMo. (The real MoMo sandbox flow is covered by the API script.)
+// TopupService against the real database with a scripted gateway
+// (ScriptedGateway), so every branch — paid, races, a wrong amount, a late
+// payment, expiry, a gateway that can't answer, forged notifications — is
+// exercised without depending on PayOS / MoMo. (The real MoMo sandbox flow
+// is covered by the API script.)
 //
 //   npm run test:e2e -- topup
-class ScriptedGateway implements PaymentGateway {
-  readonly provider = PaymentProvider.PAYOS;
-  readonly linkLifetimeMinutes = 15;
-  configured = true;
-  failCreate = false;
-  // What queryPayment answers per orderCode; an Error is thrown instead.
-  states = new Map<number, Partial<GatewayPaymentState> | Error>();
-  cancelled: number[] = [];
-
-  isConfigured() {
-    return this.configured;
-  }
-
-  isSandbox() {
-    return false;
-  }
-
-  createPayment(order: GatewayOrder): Promise<CreatedPayment> {
-    if (this.failCreate) return Promise.reject(new GatewayError('down'));
-    return Promise.resolve({
-      checkoutUrl: `https://gateway.test/pay/${order.orderCode}`,
-      payload: {},
-    });
-  }
-
-  queryPayment(order: GatewayOrder): Promise<GatewayPaymentState> {
-    const state = this.states.get(order.orderCode) ?? {};
-    if (state instanceof Error) return Promise.reject(state);
-    return Promise.resolve({
-      status: TopupStatus.PENDING,
-      paidAmount: order.amount,
-      transactionId: null,
-      payload: { scripted: true },
-      ...state,
-    });
-  }
-
-  verifyNotification(body: unknown): Promise<number | null> {
-    const { orderCode, sig } = body as { orderCode: number; sig: string };
-    return Promise.resolve(sig === 'genuine' ? orderCode : null);
-  }
-
-  cancelPayment(order: GatewayOrder): Promise<void> {
-    this.cancelled.push(order.orderCode);
-    return Promise.resolve();
-  }
-}
-
 describe('TopupService (database, scripted gateway)', () => {
   let moduleRef: TestingModule;
   let dataSource: DataSource;

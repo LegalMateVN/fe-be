@@ -846,8 +846,9 @@ function settlementStatusFor(status: string): string {
   return 'held';
 }
 
-// WalletService outside Nest: only the consultation methods are used, and
-// they work on the caller's EntityManager.
+// WalletService outside Nest: only the methods that take the caller's
+// EntityManager are used (the consultation ones, and the withdrawal refund
+// in removeDemoData).
 function demoWalletService(): WalletService {
   return new WalletService(
     AppDataSource.getRepository(Wallet),
@@ -857,11 +858,13 @@ function demoWalletService(): WalletService {
   );
 }
 
-// Removes the demo accounts. Money still held for a consultation with a
-// demo account is refunded first, through the ledger — a real client who
-// booked a demo lawyer gets theirs back. Then the consultations go, because
-// they RESTRICT deleting the people in them (reviews go with them,
-// CASCADE), then the demo wallets with their history and top-up orders.
+// Removes the demo accounts. Money still held for a demo account is
+// refunded first, through the ledger — a real client who booked a demo
+// lawyer gets theirs back, and a demo account's own pending withdrawal
+// leaves nothing stranded in ESCROW. Then the consultations and the
+// withdrawal requests go, because both RESTRICT deleting the people in
+// them (reviews go with the consultations, CASCADE), then the demo
+// wallets with their history, their bank accounts and top-up orders.
 async function removeDemoData(): Promise<number> {
   return AppDataSource.transaction(async (manager) => {
     const pattern = `%@${DEMO_EMAIL_DOMAIN}`;
@@ -902,6 +905,34 @@ async function removeDemoData(): Promise<number> {
       [pattern],
     );
     const demoUsers = `SELECT "id" FROM "Users" WHERE "email" LIKE $1`;
+    // A demo account's own withdrawal: still waiting means its money is in
+    // ESCROW, so it goes back before the request is deleted.
+    const waiting: {
+      id: number;
+      userId: number;
+      amount: string;
+      feeAmount: string;
+    }[] = await manager.query(
+      `SELECT "id", "userId", "amount", "feeAmount" FROM "WithdrawalRequests"
+         WHERE "status" = 'pending' AND "userId" IN (${demoUsers})`,
+      [pattern],
+    );
+    for (const request of waiting) {
+      await wallets.refundWithdrawal(manager, {
+        withdrawalId: request.id,
+        userId: request.userId,
+        amount: Number(request.amount),
+        feeAmount: Number(request.feeAmount),
+      });
+    }
+    await manager.query(
+      `DELETE FROM "WithdrawalRequests" WHERE "userId" IN (${demoUsers})`,
+      [pattern],
+    );
+    await manager.query(
+      `DELETE FROM "BankAccounts" WHERE "userId" IN (${demoUsers})`,
+      [pattern],
+    );
     await manager.query(
       `DELETE FROM "WalletTransactions" WHERE "walletId" IN (
          SELECT "id" FROM "Wallets" WHERE "userId" IN (${demoUsers})

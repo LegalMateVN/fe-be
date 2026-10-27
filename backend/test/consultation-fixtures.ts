@@ -1,5 +1,6 @@
+import { ModuleMetadata } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test, TestingModule, TestingModuleBuilder } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
 import { Role } from 'src/global/globalEnum';
@@ -22,6 +23,7 @@ import { Wallet } from 'src/modules/wallet/entities/wallet.entity';
 import { SystemWalletCode } from 'src/modules/wallet/enums/wallet.enums';
 import { WalletService } from 'src/modules/wallet/wallet.service';
 import { DataSource, In } from 'typeorm';
+import { snapshotSystemWallets, SystemWalletSnapshot } from './system-wallets';
 
 export const MINUTE_MS = 60_000;
 export const PRICE = 300_000;
@@ -40,19 +42,31 @@ export interface TestLawyer {
 // Postgres, from backend/.env, migrations applied), with the accounts the
 // consultation specs need. Booking and the lifecycle run their own
 // transactions, so everything is committed and removed by cleanUp: money
-// still held is refunded first so ESCROW ends where it started; fees that
-// went to PLATFORM_REVENUE stay, with their ledger rows.
+// still held is refunded first, and the system wallets are then put back
+// as they were (snapshotSystemWallets), so a run leaves the books exactly
+// as it found them.
+//
+// `extraImports` adds modules alongside ConsultationModule, for a spec that
+// follows the money past the consultation itself (money-loop.e2e-spec.ts).
 export class ConsultationFixtures {
   moduleRef: TestingModule;
   dataSource: DataSource;
   settings: PlatformSetting;
   private practiceAreaId: number;
+  private systemWallets: SystemWalletSnapshot;
   private readonly userIds: number[] = [];
 
-  constructor(private readonly label: string) {}
+  constructor(
+    private readonly label: string,
+    private readonly extraImports: NonNullable<ModuleMetadata['imports']> = [],
+  ) {}
 
-  async init(): Promise<void> {
-    this.moduleRef = await Test.createTestingModule({
+  // `configure` gets the builder before it is compiled, for a spec that
+  // needs a provider replaced (money-loop.e2e-spec.ts scripts the gateway).
+  async init(
+    configure?: (builder: TestingModuleBuilder) => TestingModuleBuilder,
+  ): Promise<void> {
+    const builder = Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
         TypeOrmModule.forRootAsync({
@@ -68,9 +82,12 @@ export class ConsultationFixtures {
           }),
         }),
         ConsultationModule,
+        ...this.extraImports,
       ],
-    }).compile();
+    });
+    this.moduleRef = await (configure ? configure(builder) : builder).compile();
     this.dataSource = this.moduleRef.get(DataSource);
+    this.systemWallets = await snapshotSystemWallets(this.dataSource);
     this.settings = await this.dataSource.manager.findOneByOrFail(
       PlatformSetting,
       { id: 1 },
@@ -115,6 +132,7 @@ export class ConsultationFixtures {
       // Profiles, services and windows go with the lawyer (CASCADE).
       await manager.delete(User, { id: In(this.userIds) });
     });
+    await this.systemWallets.restore();
     await this.moduleRef.close();
   }
 

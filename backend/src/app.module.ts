@@ -7,7 +7,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { AppThrottlerGuard } from './guards/throttler.guard';
+import { AppThrottlerGuard, throttleLimit } from './guards/throttler.guard';
 import { LocaleMiddleware } from './i18n/locale.middleware';
 import { AccountPurgeModule } from './modules/account-purge/account-purge.module';
 import { AiModule } from './modules/ai/ai.module';
@@ -40,7 +40,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
         {
           name: 'default',
           ttl: 60000,
-          limit: 100,
+          limit: throttleLimit('THROTTLE_LIMIT', 100),
         },
       ],
     }),

@@ -1,0 +1,64 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+
+// Test setup that the API can't do: moving a consultation in time. Its
+// start belongs to the backend's every-minute cron, and waiting for it
+// would make a spec slow and flaky. Uses the backend's own pg driver and
+// backend/.env, so it needs the local stack's database reachable from this
+// machine (as when running natively or with the Docker ports published).
+
+interface PgClient {
+  connect(): Promise<void>;
+  query(sql: string, params?: unknown[]): Promise<{ rowCount: number | null }>;
+  end(): Promise<void>;
+}
+
+const backendDir = join(__dirname, "..", "..", "backend");
+
+function databaseConfig() {
+  const env = Object.fromEntries(
+    readFileSync(join(backendDir, ".env"), "utf8")
+      .split("\n")
+      .map((line) => line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/))
+      .filter((match): match is RegExpMatchArray => match !== null)
+      .map(([, key, value]) => [key, value.replace(/^["']|["']$/g, "")]),
+  );
+  return {
+    host: env.DB_HOST,
+    port: Number(env.DB_PORT),
+    user: env.DB_USERNAME,
+    password: env.DB_PASSWORD,
+    database: env.DB_NAME,
+  };
+}
+
+async function withDatabase<T>(run: (client: PgClient) => Promise<T>): Promise<T> {
+  const { Client } = createRequire(join(backendDir, "package.json"))("pg") as {
+    Client: new (config: ReturnType<typeof databaseConfig>) => PgClient;
+  };
+  const client = new Client(databaseConfig());
+  await client.connect();
+  try {
+    return await run(client);
+  } finally {
+    await client.end();
+  }
+}
+
+// An accepted (confirmed) consultation, as the cron leaves it once its
+// hour has passed: in progress, and already over, so the lawyer can send
+// the outcome that completes it.
+export async function startConsultationInThePast(slug: string): Promise<void> {
+  await withDatabase(async (client) => {
+    const { rowCount } = await client.query(
+      `UPDATE "Consultations"
+       SET "status" = 'in_progress',
+           "startAt" = now() - interval '2 hours',
+           "endAt" = now() - interval '1 hour'
+       WHERE "slug" = $1 AND "status" = 'confirmed'`,
+      [slug],
+    );
+    if (rowCount !== 1) throw new Error(`Consultation ${slug} is not confirmed`);
+  });
+}

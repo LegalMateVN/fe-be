@@ -232,6 +232,16 @@ const vi = {
   'mail.consultationReminderGreeting': 'Xin chào {name},',
   'mail.consultationReminderBody': 'Buổi tư vấn "{service}" với {counterpart} sẽ bắt đầu sau khoảng {minutes} phút, lúc {startAt}.',
   'mail.consultationReminderCta': 'Xem lịch hẹn',
+
+  // reviews
+  'review.notFound': 'Không tìm thấy đánh giá',
+  'review.notCompleted': 'Chỉ đánh giá được buổi tư vấn đã hoàn thành',
+  'review.alreadyExists': 'Bạn đã đánh giá buổi tư vấn này, hãy sửa đánh giá cũ',
+  'review.ratingRange': 'Vui lòng chọn từ 1 đến 5 sao',
+  'review.commentTooLong': 'Nhận xét tối đa {max} ký tự',
+  'review.created': 'Cảm ơn bạn đã đánh giá',
+  'review.hidden': 'Đã ẩn đánh giá',
+  'review.shown': 'Đã hiện lại đánh giá',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -460,6 +470,16 @@ const en: Record<keyof typeof vi, string> = {
   'mail.consultationReminderGreeting': 'Hello {name},',
   'mail.consultationReminderBody': 'Your consultation "{service}" with {counterpart} starts in about {minutes} minutes, at {startAt}.',
   'mail.consultationReminderCta': 'View the consultation',
+
+  // reviews
+  'review.notFound': 'Review not found',
+  'review.notCompleted': 'Only a completed consultation can be reviewed',
+  'review.alreadyExists': 'You already reviewed this consultation; edit that review instead',
+  'review.ratingRange': 'Please pick 1 to 5 stars',
+  'review.commentTooLong': 'The comment can be at most {max} characters',
+  'review.created': 'Thanks for your review',
+  'review.hidden': 'Review hidden',
+  'review.shown': 'Review shown again',
 };
 
 export type MessageKey = keyof typeof vi;

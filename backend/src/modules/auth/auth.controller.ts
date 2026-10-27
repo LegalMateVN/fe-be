@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { throttleLimit } from 'src/guards/throttler.guard';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
 import { LocalAuthGuard } from 'src/guards/local-auth.guard';
@@ -20,6 +21,12 @@ import { ForgotPasswordDto } from './dto/forgotPassword.dto';
 import { LoginRequestDto } from './dto/loginRequest.dto';
 import { ResetPasswordDto } from './dto/resetPassword.dto';
 
+// Brute-force protection on the account endpoints: tighter than the global
+// limit, and raised the same way for the e2e suite (see throttleLimit).
+const AUTH_THROTTLE = {
+  default: { ttl: 60_000, limit: throttleLimit('AUTH_THROTTLE_LIMIT', 5) },
+};
+
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
@@ -29,7 +36,7 @@ export class AuthController {
     private readonly lawyerProfileService: LawyerProfileService,
   ) {}
 
-  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  @Throttle(AUTH_THROTTLE)
   @Post('/register')
   @ApiOperation({
     summary: 'Register a new user account',
@@ -52,7 +59,7 @@ export class AuthController {
     );
   }
 
-  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  @Throttle(AUTH_THROTTLE)
   @Post('/register-lawyer')
   @ApiOperation({
     summary: 'Register a new lawyer account',
@@ -76,7 +83,7 @@ export class AuthController {
     );
   }
 
-  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  @Throttle(AUTH_THROTTLE)
   @Post('/login')
   @ApiOperation({
     summary: 'Login',
@@ -105,7 +112,7 @@ export class AuthController {
     return new ResponseData<any>(tokenData, HttpStatus.OK, HttpMessage.OK);
   }
 
-  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  @Throttle(AUTH_THROTTLE)
   @Post('/forgot-password')
   @ApiOperation({
     summary: 'Request a password reset email',
@@ -128,7 +135,7 @@ export class AuthController {
     );
   }
 
-  @Throttle({ default: { ttl: 60000, limit: 5 } })
+  @Throttle(AUTH_THROTTLE)
   @Post('/reset-password')
   @ApiOperation({
     summary: 'Reset password using a token from the forgot-password email',

@@ -52,7 +52,6 @@ import {
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDeletionGraceDays } from "@/hooks/use-deletion-grace-days";
 import {
-  canForceDelete,
   DELETION_BLOCKER_LABEL,
   DELETION_REASON_LABEL,
   getDeletionBlockers,
@@ -65,6 +64,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
 import * as userService from "@/services/user.service";
+import type { ForcedDeletion } from "@/services/user.service";
 import * as walletService from "@/services/wallet.service";
 import type { Locale } from "@/store/locale-store";
 import type { User } from "@/types/user";
@@ -197,7 +197,9 @@ export default function UsersManagementPage() {
 
   const error =
     mutationError ??
-    (fetchError ? getApiErrorMessage(fetchError) || t("adminUsers.fetchError") : null);
+    (fetchError
+      ? getApiErrorMessage(fetchError) || t("adminUsers.fetchError")
+      : null);
 
   const handleNameSortClick = () => {
     setNameSort((current) => {
@@ -249,13 +251,21 @@ export default function UsersManagementPage() {
 
   const isDestructiveAction = DESTRUCTIVE_ACTIONS.includes(accountAction);
 
-  const handleForceDeleted = async (user: User, refundedAmount: number) => {
+  const handleForceDeleted = async (user: User, result: ForcedDeletion) => {
     setBlocked(null);
     setNotice(
-      interpolate(t("adminUsers.forceDeleteDone"), {
-        email: user.email,
-        amount: formatVnd(refundedAmount, locale),
-      }),
+      interpolate(
+        t(
+          result.cancelledConsultations > 0
+            ? "adminUsers.forceDeleteDoneWithConsultations"
+            : "adminUsers.forceDeleteDone",
+        ),
+        {
+          email: user.email,
+          amount: formatVnd(result.refundedAmount, locale),
+          count: String(result.cancelledConsultations),
+        },
+      ),
     );
     await refetch();
   };
@@ -378,7 +388,9 @@ export default function UsersManagementPage() {
                   colSpan={6}
                   className="py-12 text-center text-muted-foreground"
                 >
-                  {normalizedSearch || statusFilter !== "all" || roleFilter !== "all"
+                  {normalizedSearch ||
+                  statusFilter !== "all" ||
+                  roleFilter !== "all"
                     ? t("adminUsers.noSearchResults")
                     : t("adminUsers.empty")}
                 </TableCell>
@@ -400,7 +412,10 @@ export default function UsersManagementPage() {
                       <div className="flex items-center gap-2.5">
                         <Avatar className="size-7">
                           {user.avatarUrl && (
-                            <AvatarImage src={user.avatarUrl} alt={user.name || user.email} />
+                            <AvatarImage
+                              src={user.avatarUrl}
+                              alt={user.name || user.email}
+                            />
                           )}
                           <AvatarFallback className="bg-primary text-xs font-bold text-primary-foreground">
                             {(user.name || user.email).charAt(0).toUpperCase()}
@@ -628,10 +643,12 @@ export default function UsersManagementPage() {
   );
 }
 
-// A delete the guard refused (§7). It always says what is in the way; when
-// the only thing left is money, it offers to write it out of the wallet and
-// delete anyway — the admin then hands the money over by other means and
-// records how, which goes on the ledger row.
+// A delete the guard refused (§7). It says what is in the way, then offers
+// to delete anyway: unfinished consultations are cancelled and refunded,
+// and whatever is left in the wallet is written out — the admin hands that
+// money over by other means and records how, which goes on the ledger row.
+// Only a consultation under dispute is refused, by the backend, when the
+// admin confirms.
 function ForceDeleteDialog({
   blocked,
   onClose,
@@ -639,7 +656,7 @@ function ForceDeleteDialog({
 }: {
   blocked: { user: User; blockers: DeletionBlocker[] } | null;
   onClose: () => void;
-  onDeleted: (user: User, refundedAmount: number) => void | Promise<void>;
+  onDeleted: (user: User, result: ForcedDeletion) => void | Promise<void>;
 }) {
   const { t, locale } = useTranslation();
   const [summary, setSummary] = useState<WalletSummary | null>(null);
@@ -661,7 +678,8 @@ function ForceDeleteDialog({
     };
   }, [blocked]);
 
-  const allowed = blocked ? canForceDelete(blocked.blockers) : false;
+  const cancelsConsultations =
+    blocked?.blockers.includes("activeConsultation") ?? false;
   const held = summary ? summary.balance + summary.pendingBalance : null;
 
   const handleConfirm = async () => {
@@ -673,7 +691,7 @@ function ForceDeleteDialog({
         blocked.user.id,
         note.trim(),
       );
-      await onDeleted(blocked.user, result.refundedAmount);
+      await onDeleted(blocked.user, result);
     } catch (err: unknown) {
       setError(getApiErrorMessage(err) || t("adminUsers.deleteError"));
     } finally {
@@ -699,27 +717,27 @@ function ForceDeleteDialog({
             ))}
           </ul>
 
-          {allowed ? (
-            <div className="space-y-2">
-              <Label htmlFor="force-delete-note">
-                {t("adminUsers.forceDeleteNoteLabel")}
-              </Label>
-              <Textarea
-                id="force-delete-note"
-                rows={3}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                maxLength={500}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("adminUsers.forceDeleteHint")}
-              </p>
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {t("adminUsers.forceDeleteUnavailable")}
+          {cancelsConsultations && (
+            <p className="rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+              {t("adminUsers.forceDeleteCancelsConsultations")}
             </p>
           )}
+
+          <div className="space-y-2">
+            <Label htmlFor="force-delete-note">
+              {t("adminUsers.forceDeleteNoteLabel")}
+            </Label>
+            <Textarea
+              id="force-delete-note"
+              rows={3}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              maxLength={500}
+            />
+            <p className="text-xs text-muted-foreground">
+              {t("adminUsers.forceDeleteHint")}
+            </p>
+          </div>
 
           {error && (
             <p
@@ -736,20 +754,17 @@ function ForceDeleteDialog({
           <Button type="button" variant="outline" onClick={onClose}>
             {t("common.cancel")}
           </Button>
-          {allowed && (
-            <Button
-              type="button"
-              onClick={() => void handleConfirm()}
-              disabled={!note.trim() || isDeleting}
-              className="bg-destructive text-white hover:bg-destructive/90"
-            >
-              {isDeleting && <Loader2 className="size-4 animate-spin" />}
-              {t("adminUsers.forceDeleteConfirm")}
-            </Button>
-          )}
+          <Button
+            type="button"
+            onClick={() => void handleConfirm()}
+            disabled={!note.trim() || isDeleting}
+            className="bg-destructive text-white hover:bg-destructive/90"
+          >
+            {isDeleting && <Loader2 className="size-4 animate-spin" />}
+            {t("adminUsers.forceDeleteConfirm")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
-

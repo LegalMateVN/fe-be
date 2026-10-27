@@ -36,11 +36,12 @@ import { RolesGuard } from 'src/guards/roles.guard';
 import { ChangePasswordDto } from './dto/changePassword.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
 import { DeleteAccountDto } from './dto/deleteAccount.dto';
+import { ForceDeleteAccountDto } from './dto/forceDeleteAccount.dto';
 import { QueryUserDto } from './dto/queryUser.dto';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
-import { UserService } from './user.service';
+import { ForcedDeletion, UserService } from './user.service';
 
 @ApiTags('Users')
 @Controller('users')
@@ -423,6 +424,40 @@ export class UserController {
     }
 
     return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Post(':id/force-delete')
+  @HttpCode(HttpStatus.OK)
+  @Roles(Role.ADMIN)
+  @ApiOperation({
+    summary: 'Delete a user that still holds money',
+    description:
+      "Writes what is left in the wallet out of the system (the admin transfers it by hand) and soft-deletes the account. Refused while the user still has an unfinished consultation. See phase2-data-model.md §7.",
+  })
+  async forceRemove(
+    @CurrentUser() currentUser: User,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: ForceDeleteAccountDto,
+  ): Promise<ResponseData<ForcedDeletion>> {
+    const result = await this.userService.forceDelete(
+      id,
+      currentUser.id,
+      dto.note,
+    );
+    if (!result) {
+      throw new NotFoundException(
+        new ResponseData<ForcedDeletion>(
+          null,
+          HttpStatus.NOT_FOUND,
+          HttpMessage.NOT_FOUND,
+        ),
+      );
+    }
+    return new ResponseData<ForcedDeletion>(
+      result,
+      HttpStatus.OK,
+      HttpMessage.OK,
+    );
   }
 
   @Delete(':id')

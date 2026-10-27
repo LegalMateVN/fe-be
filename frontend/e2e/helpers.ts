@@ -91,8 +91,31 @@ export async function deleteUserByEmail(
   });
   const users: { id: number; email: string }[] = (await response.json()).data ?? [];
   for (const user of users.filter((u) => u.email === email)) {
+    await drainWallet(request, admin, user.id);
     await request.delete(`${API_URL}/users/${user.id}`, { headers });
   }
+}
+
+// An account holding money can't be deleted (phase2-data-model.md §7), and
+// the money specs leave some behind, so take it back the way an admin
+// would before deleting the account.
+async function drainWallet(
+  request: APIRequestContext,
+  admin: Session,
+  userId: number,
+): Promise<void> {
+  const headers = { Authorization: `Bearer ${admin.token}` };
+  const response = await request.get(
+    `${API_URL}/admin/wallets/users/${userId}`,
+    { headers },
+  );
+  if (!response.ok()) return;
+  const { balance } = (await response.json()).data as { balance: number };
+  if (balance <= 0) return;
+  await request.post(`${API_URL}/admin/wallets/users/${userId}/adjustments`, {
+    headers,
+    data: { amount: -balance, note: "Thu hồi số dư sau khi chạy test" },
+  });
 }
 
 // Minimal valid files for the document upload inputs.

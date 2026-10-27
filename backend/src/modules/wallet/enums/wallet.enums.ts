@@ -1,4 +1,5 @@
-// Values mirror the Postgres enums created in CreateWalletTables1700000000039.
+// Values mirror the Postgres enums created in CreateWalletTables1700000000039
+// (account_deletion_refund added by AddAccountDeletionRefund1700000000043).
 
 // The two wallets with no owner: money in transit and the platform's fees.
 export enum SystemWalletCode {
@@ -29,5 +30,7 @@ export enum WalletTransactionType {
   WITHDRAWAL_HOLD = 'withdrawal_hold',
   WITHDRAWAL_REFUND = 'withdrawal_refund',
   WITHDRAWAL_PAYOUT = 'withdrawal_payout',
+  // What was left in the wallet of an account an admin deleted by force.
+  ACCOUNT_DELETION_REFUND = 'account_deletion_refund',
   ADJUSTMENT = 'adjustment',
 }

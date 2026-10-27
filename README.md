@@ -76,7 +76,7 @@ HTTP; this repo contains no RAG logic itself.
 | Receive / view / accept / reject consultation requests | ✅ | `/lawyer/consultations` (tabs: new requests, upcoming, past) and `/lawyer/consultations/[slug]`; `ConsultationLawyerController`. Unanswered requests expire at `respondBy` (refund); accepted bookings start by themselves (cron) |
 | Chat + call the user inside a consultation | 🚧 | Communication only allowed while the consultation is active |
 | Consultation list & history with per-session payment info | ✅ | Price, platform fee and earning on every consultation; sending the outcome (summary, legal basis, recommendations) completes it and moves the earning to the pending balance until `earningHoldHours` have passed |
-| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | 🚧 | The wallet and withdrawals are in the portal (`/lawyer/wallet`, `/lawyer/withdraw`); each consultation shows its price, fee and earning; an earnings summary page (`/lawyer/earnings`) is still to do |
+| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | ✅ | `/lawyer/earnings`: withdrawable vs waiting out the dispute window (with the date the next one lands), earned and fee paid over all time, and a row per consultation filtered by where its money sits. The wallet and withdrawals are next to it (`/lawyer/wallet`, `/lawyer/withdraw`) |
 
 ### Admin
 

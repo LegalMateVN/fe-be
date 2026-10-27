@@ -1,0 +1,16 @@
+import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Consultation } from '../consultation/entities/consultation.entity';
+import { WalletModule } from '../wallet/wallet.module';
+import { EarningsController } from './earnings.controller';
+import { EarningsService } from './earnings.service';
+
+// Read-only views of a lawyer's own earnings for the portal. Reads
+// Consultations through the entity rather than ConsultationModule, which
+// owns the write side and has no need to know about this.
+@Module({
+  imports: [TypeOrmModule.forFeature([Consultation]), WalletModule],
+  controllers: [EarningsController],
+  providers: [EarningsService],
+})
+export class EarningsModule {}

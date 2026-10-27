@@ -10,6 +10,7 @@ export type WalletTransactionType =
   | "withdrawal_hold"
   | "withdrawal_refund"
   | "withdrawal_payout"
+  | "account_deletion_refund"
   | "adjustment";
 
 export type TransactionDirection = "debit" | "credit";

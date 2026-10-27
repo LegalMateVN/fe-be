@@ -5,12 +5,14 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
   BadgeCheck,
+  Banknote,
   BrainCircuit,
   ChevronsUpDown,
   LayoutDashboard,
   Scale,
   Settings,
   Tags,
+  TrendingUp,
   Users as UsersIcon,
   FileText,
   LogOut,
@@ -171,6 +173,26 @@ export default function AdminLayout({
                       {pendingLawyerCount}
                     </SidebarMenuBadge>
                   )}
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/finance"}
+                    render={<Link href="/admin/finance" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <TrendingUp />
+                    <span>{t("adminLayout.navFinance")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/withdrawals"}
+                    render={<Link href="/admin/withdrawals" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <Banknote />
+                    <span>{t("adminLayout.navWithdrawals")}</span>
+                  </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton

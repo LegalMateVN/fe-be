@@ -1,3 +1,5 @@
+import { Consultation } from '../consultation/entities/consultation.entity';
+import { ConsultationStatus } from '../consultation/enums/consultation.enums';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
 import {
   BalanceBucket,
@@ -22,6 +24,12 @@ export interface FinanceSummary {
   // What is waiting for someone.
   pendingWithdrawalCount: number;
   pendingWithdrawalAmount: number;
+  // Money held in ESCROW for a consultation whose time is up and whose
+  // outcome the lawyer hasn't sent (§4 "Kết thúc"). Nothing moves it on its
+  // own — the cron only reminds them — so it sits there until an admin
+  // looks, which is what these two are for.
+  overdueConsultationCount: number;
+  overdueConsultationAmount: number;
   // §6's invariant: every wallet's money came in through a top-up or an
   // adjustment and leaves only as a payout or a deletion refund. False
   // means the ledger and the balances have drifted apart — a bug worth
@@ -29,6 +37,41 @@ export interface FinanceSummary {
   walletsTotal: number;
   expectedTotal: number;
   balanced: boolean;
+}
+
+// A consultation whose price is still held, with both sides named.
+// `overdueSince` is set once the time is up and the outcome is still
+// missing: that is the row an admin has to do something about.
+export interface HeldConsultation {
+  slug: string;
+  serviceName: string;
+  clientName: string;
+  lawyerName: string;
+  startAt: Date;
+  endAt: Date;
+  status: ConsultationStatus;
+  price: number;
+  overdueSince: Date | null;
+}
+
+export function toHeldConsultation(
+  consultation: Consultation,
+  now: Date,
+): HeldConsultation {
+  const overdue =
+    consultation.status === ConsultationStatus.IN_PROGRESS &&
+    consultation.endAt < now;
+  return {
+    slug: consultation.slug,
+    serviceName: consultation.serviceName,
+    clientName: consultation.user.name,
+    lawyerName: consultation.lawyerProfile.user.name,
+    startAt: consultation.startAt,
+    endAt: consultation.endAt,
+    status: consultation.status,
+    price: consultation.price,
+    overdueSince: overdue ? consultation.endAt : null,
+  };
 }
 
 // One ledger row with the wallet it belongs to named, so the admin sees

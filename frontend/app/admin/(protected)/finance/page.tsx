@@ -2,6 +2,7 @@
 
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
   Banknote,
@@ -33,9 +34,14 @@ import { formatVnd } from "@/lib/booking-slots";
 import { interpolate } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
+import { CONSULTATION_STATUS_LABEL } from "@/lib/consultation";
 import { WALLET_TRANSACTION_LABEL } from "@/lib/wallet";
 import * as financeService from "@/services/finance.service";
-import type { FinanceSummary, FinanceTransaction } from "@/types/finance";
+import type {
+  FinanceSummary,
+  FinanceTransaction,
+  HeldConsultation,
+} from "@/types/finance";
 import type { WalletTransactionType } from "@/types/wallet";
 
 type TypeFilter = "all" | WalletTransactionType;
@@ -79,6 +85,21 @@ export default function AdminFinancePage() {
         }),
       deps: [type],
     });
+
+  // The money ESCROW is holding, its own list: an admin reads it to find
+  // consultations nothing is going to move on its own.
+  const {
+    items: held,
+    meta: heldMeta,
+    page: heldPage,
+    limit: heldLimit,
+    setPage: setHeldPage,
+    isLoading: heldLoading,
+    error: heldError,
+  } = usePaginatedQuery<HeldConsultation>({
+    queryFn: financeService.getHeldConsultations,
+    limit: 5,
+  });
 
   return (
     <div className="space-y-5">
@@ -192,6 +213,107 @@ export default function AdminFinancePage() {
             </span>
           </p>
         ) : null}
+      </section>
+
+      {/* What ESCROW is holding, and which of it nobody is moving. */}
+      <section className="rounded-lg border bg-card shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b px-5 py-4">
+          <div>
+            <h2 className="text-lg font-semibold">
+              {t("adminFinance.heldTitle")}
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t("adminFinance.heldSubtitle")}
+            </p>
+          </div>
+          {summary && summary.overdueConsultationCount > 0 && (
+            <p
+              className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-300"
+              data-testid="finance-overdue"
+            >
+              <AlertTriangle className="size-4 shrink-0" />
+              {interpolate(t("adminFinance.overdue"), {
+                count: summary.overdueConsultationCount,
+                amount: formatVnd(summary.overdueConsultationAmount, locale),
+              })}
+            </p>
+          )}
+        </div>
+        {heldError ? (
+          <div className="p-5">
+            <ErrorBox
+              message={
+                getApiErrorMessage(heldError) ?? t("adminFinance.loadError")
+              }
+            />
+          </div>
+        ) : heldLoading && held.length === 0 ? (
+          <div className="flex justify-center py-12">
+            <Loader2 className="size-5 animate-spin text-primary" />
+          </div>
+        ) : held.length === 0 ? (
+          <p className="py-12 text-center text-sm text-muted-foreground">
+            {t("adminFinance.heldEmpty")}
+          </p>
+        ) : (
+          <Table data-testid="finance-held">
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t("adminFinance.heldConsultation")}</TableHead>
+                <TableHead>{t("adminFinance.heldParties")}</TableHead>
+                <TableHead>{t("adminFinance.heldEnded")}</TableHead>
+                <TableHead className="text-right">
+                  {t("adminFinance.amount")}
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {held.map((row) => (
+                <TableRow key={row.slug}>
+                  <TableCell>
+                    <span className="block max-w-64 truncate text-sm font-medium">
+                      {row.serviceName}
+                    </span>
+                    <Badge variant="outline" className="mt-1">
+                      {t(CONSULTATION_STATUS_LABEL[row.status])}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm">
+                    <span className="block max-w-48 truncate">
+                      {row.clientName}
+                    </span>
+                    <span className="block max-w-48 truncate text-xs text-muted-foreground">
+                      {row.lawyerName}
+                    </span>
+                  </TableCell>
+                  <TableCell className="text-sm whitespace-nowrap">
+                    {formatDateTime(row.endAt, locale)}
+                    {row.overdueSince && (
+                      <span className="mt-1 flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+                        <AlertTriangle className="size-3" />
+                        {t("adminFinance.heldOverdueRow")}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right font-medium whitespace-nowrap">
+                    {formatVnd(row.price, locale)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+        {heldMeta && heldMeta.total > 0 && (
+          <div className="border-t p-4">
+            <Pagination
+              page={heldPage}
+              totalPages={heldMeta.totalPages}
+              total={heldMeta.total}
+              limit={heldLimit}
+              onPageChange={setHeldPage}
+            />
+          </div>
+        )}
       </section>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

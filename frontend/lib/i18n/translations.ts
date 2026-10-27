@@ -109,6 +109,16 @@ export const vi = {
   "adminFinance.ownerPending": "Thu nhập luật sư đang chờ",
   "adminFinance.balanced": "Sổ sách khớp: tổng số dư mọi ví đúng bằng tiền đã nạp và điều chỉnh trừ đi tiền đã chi ra.",
   "adminFinance.unbalanced": "Sổ sách lệch {difference}. Số dư ví và sổ cái không khớp, cần kiểm tra lại.",
+  // admin finance — money ESCROW is holding for a consultation (step 4 of
+  // the money side)
+  "adminFinance.heldTitle": "Tiền đang giữ cho phiên tư vấn",
+  "adminFinance.heldSubtitle": "Tiền nằm trong ESCROW cho tới khi phiên kết thúc. Phiên hết giờ mà luật sư chưa gửi kết quả thì không có gì tự xử lý, cron chỉ nhắc.",
+  "adminFinance.heldEmpty": "Không có phiên nào đang giữ tiền.",
+  "adminFinance.heldConsultation": "Dịch vụ",
+  "adminFinance.heldParties": "Khách / Luật sư",
+  "adminFinance.heldEnded": "Giờ kết thúc",
+  "adminFinance.heldOverdueRow": "Quá giờ, chưa có kết quả",
+  "adminFinance.overdue": "{count} phiên quá giờ chưa gửi kết quả, đang giữ {amount}",
   "adminFinance.ledgerTitle": "Sổ cái giao dịch",
   "adminFinance.typeFilter": "Loại giao dịch",
   "adminFinance.wallet": "Ví",
@@ -1506,6 +1516,16 @@ export const en: Record<keyof typeof vi, string> = {
   "adminFinance.ownerPending": "Lawyer earnings still held",
   "adminFinance.balanced": "The books agree: every wallet's money is exactly what came in, less what went out.",
   "adminFinance.unbalanced": "The books are {difference} apart. The balances and the ledger disagree — worth looking into.",
+  // admin finance — money ESCROW is holding for a consultation (step 4 of
+  // the money side)
+  "adminFinance.heldTitle": "Held for a consultation",
+  "adminFinance.heldSubtitle": "Money sits in ESCROW until the consultation finishes. When the time is up and the lawyer hasn't sent the outcome, nothing resolves it on its own — the cron only reminds them.",
+  "adminFinance.heldEmpty": "No consultation is holding money.",
+  "adminFinance.heldConsultation": "Service",
+  "adminFinance.heldParties": "Client / Lawyer",
+  "adminFinance.heldEnded": "Ended",
+  "adminFinance.heldOverdueRow": "Time up, no outcome",
+  "adminFinance.overdue": "{count} consultation(s) past their time with no outcome, holding {amount}",
   "adminFinance.ledgerTitle": "Ledger",
   "adminFinance.typeFilter": "Transaction type",
   "adminFinance.wallet": "Wallet",

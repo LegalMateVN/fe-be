@@ -1,0 +1,156 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { ConsultationLifecycleService } from './consultation-lifecycle.service';
+import { Consultation } from './entities/consultation.entity';
+import {
+  ConsultationEventType,
+  ConsultationStatus,
+  ReminderKind,
+  SettlementStatus,
+} from './enums/consultation.enums';
+
+// Per task and run; whatever is left goes in the next minute.
+const BATCH = 100;
+const MINUTE_MS = 60_000;
+
+export type SchedulerTask =
+  'expire' | 'start' | 'remindStart' | 'remindSummary' | 'settle';
+
+// The deadlines of phase2-data-model.md §7, checked every minute: no Redis,
+// and a restart loses nothing since everything due is read from the
+// database. The handlers refuse late actions too (§2.8), so a run that's a
+// few seconds late changes nothing. Each consultation is its own
+// transaction, and one failing doesn't stop the others.
+@Injectable()
+export class ConsultationSchedulerService {
+  private readonly logger = new Logger(ConsultationSchedulerService.name);
+  private isRunning = false;
+
+  constructor(
+    @InjectRepository(Consultation)
+    private readonly consultationRepository: Repository<Consultation>,
+    private readonly lifecycleService: ConsultationLifecycleService,
+    private readonly platformSettingsService: PlatformSettingsService,
+  ) {}
+
+  @Cron(CronExpression.EVERY_MINUTE)
+  async run(): Promise<void> {
+    // A slow run (many due rows) must not overlap the next one.
+    if (this.isRunning) return;
+    this.isRunning = true;
+    try {
+      const now = new Date();
+      // In this order: a request still unanswered at its start expires
+      // rather than starts, and a booking that starts gets no reminder.
+      await this.runTask('expire', now, (id) =>
+        this.lifecycleService.expire(id, now),
+      );
+      await this.runTask('start', now, (id) =>
+        this.lifecycleService.start(id, now),
+      );
+      await this.runTask('remindStart', now, (id) =>
+        this.lifecycleService.remindStart(id),
+      );
+      await this.runTask('remindSummary', now, (id) =>
+        this.lifecycleService.remindSummary(id),
+      );
+      await this.runTask('settle', now, (id) =>
+        this.lifecycleService.settle(id, now),
+      );
+    } catch (error) {
+      this.logger.error(`Consultation run failed: ${String(error)}`);
+    } finally {
+      this.isRunning = false;
+    }
+  }
+
+  // The consultations a task is due for at `now`, oldest deadline first.
+  async findDue(task: SchedulerTask, now: Date): Promise<number[]> {
+    const qb = this.consultationRepository
+      .createQueryBuilder('consultation')
+      .select('consultation.id', 'id');
+    switch (task) {
+      case 'expire':
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.REQUESTED,
+        })
+          .andWhere('consultation.respondBy <= :now', { now })
+          .orderBy('consultation.respondBy', 'ASC');
+        break;
+      case 'start':
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.CONFIRMED,
+        })
+          .andWhere('consultation.startAt <= :now', { now })
+          .orderBy('consultation.startAt', 'ASC');
+        break;
+      case 'remindStart': {
+        const { reminderBeforeMinutes } =
+          await this.platformSettingsService.get();
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.CONFIRMED,
+        })
+          .andWhere('consultation.startAt > :now', { now })
+          .andWhere('consultation.startAt <= :remindUntil', {
+            remindUntil: new Date(
+              now.getTime() + reminderBeforeMinutes * MINUTE_MS,
+            ),
+          })
+          .orderBy('consultation.startAt', 'ASC');
+        notReminded(qb, ReminderKind.START);
+        break;
+      }
+      case 'remindSummary':
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.IN_PROGRESS,
+        })
+          .andWhere('consultation.endAt <= :now', { now })
+          .orderBy('consultation.endAt', 'ASC');
+        notReminded(qb, ReminderKind.SUMMARY);
+        break;
+      case 'settle':
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.COMPLETED,
+        })
+          .andWhere('consultation.settlementStatus = :released', {
+            released: SettlementStatus.RELEASED,
+          })
+          .andWhere('consultation.settleAt <= :now', { now })
+          .orderBy('consultation.settleAt', 'ASC');
+        break;
+    }
+    const rows: { id: number }[] = await qb.limit(BATCH).getRawMany();
+    return rows.map((row) => row.id);
+  }
+
+  private async runTask(
+    task: SchedulerTask,
+    now: Date,
+    step: (consultationId: number) => Promise<boolean>,
+  ): Promise<void> {
+    let done = 0;
+    for (const id of await this.findDue(task, now)) {
+      try {
+        if (await step(id)) done += 1;
+      } catch (error) {
+        this.logger.error(
+          `Consultation ${task} failed for id=${id}: ${String(error)}`,
+        );
+      }
+    }
+    if (done > 0) this.logger.log(`Consultation ${task}: ${done}`);
+  }
+}
+
+function notReminded(
+  qb: SelectQueryBuilder<Consultation>,
+  kind: ReminderKind,
+): void {
+  qb.andWhere(
+    `NOT EXISTS (SELECT 1 FROM "ConsultationEvents" e WHERE e."consultationId" = consultation.id AND e."type" = :reminderType AND e."metadata"->>'kind' = :kind)`,
+    { reminderType: ConsultationEventType.REMINDER_SENT, kind },
+  );
+}

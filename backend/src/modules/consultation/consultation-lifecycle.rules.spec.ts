@@ -1,0 +1,125 @@
+import {
+  canRespond,
+  canSubmitSummary,
+  cancelDeadline,
+  findCancelViolation,
+  settleAtFor,
+} from './consultation-lifecycle.rules';
+import {
+  ConsultationMode,
+  ConsultationStatus,
+} from './enums/consultation.enums';
+
+const { SCHEDULED, INSTANT } = ConsultationMode;
+const { REQUESTED, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED } =
+  ConsultationStatus;
+
+describe('findCancelViolation', () => {
+  const startAt = new Date('2026-10-28T03:00:00Z');
+  const scheduled = (status: ConsultationStatus) => ({
+    mode: SCHEDULED,
+    status,
+    startAt,
+  });
+  // 30 minutes before the start is the last moment.
+  const before = (minutes: number) =>
+    new Date(startAt.getTime() - minutes * 60_000);
+
+  it('lets the client cancel a request or an accepted booking', () => {
+    expect(
+      findCancelViolation(scheduled(REQUESTED), 'client', before(60), 30),
+    ).toBeNull();
+    expect(
+      findCancelViolation(scheduled(CONFIRMED), 'client', before(30), 30),
+    ).toBeNull();
+  });
+
+  it('lets the lawyer cancel only an accepted booking', () => {
+    expect(
+      findCancelViolation(scheduled(CONFIRMED), 'lawyer', before(60), 30),
+    ).toBeNull();
+    expect(
+      findCancelViolation(scheduled(REQUESTED), 'lawyer', before(60), 30),
+    ).toBe('status');
+  });
+
+  it('refuses once the cut-off has passed', () => {
+    expect(
+      findCancelViolation(scheduled(CONFIRMED), 'client', before(29), 30),
+    ).toBe('cutoff');
+    expect(
+      findCancelViolation(scheduled(CONFIRMED), 'lawyer', before(0), 30),
+    ).toBe('cutoff');
+  });
+
+  it('refuses consultations that started or ended', () => {
+    for (const status of [IN_PROGRESS, COMPLETED, CANCELLED]) {
+      expect(
+        findCancelViolation(scheduled(status), 'client', before(600), 30),
+      ).toBe('status');
+    }
+  });
+
+  it('lets an instant request be withdrawn only before it is accepted', () => {
+    const instant = (status: ConsultationStatus) => ({
+      mode: INSTANT,
+      status,
+      startAt,
+    });
+    expect(
+      findCancelViolation(instant(REQUESTED), 'client', startAt, 30),
+    ).toBeNull();
+    expect(
+      findCancelViolation(instant(IN_PROGRESS), 'client', before(60), 30),
+    ).toBe('status');
+    expect(
+      findCancelViolation(instant(REQUESTED), 'lawyer', before(60), 30),
+    ).toBe('status');
+  });
+});
+
+describe('cancelDeadline', () => {
+  it('is the cut-off before a scheduled start, none for instant', () => {
+    const startAt = new Date('2026-10-28T03:00:00Z');
+    expect(cancelDeadline({ mode: SCHEDULED, startAt }, 30)).toEqual(
+      new Date('2026-10-28T02:30:00Z'),
+    );
+    expect(cancelDeadline({ mode: INSTANT, startAt }, 30)).toBeNull();
+  });
+});
+
+describe('canRespond', () => {
+  const respondBy = new Date('2026-10-28T03:00:00Z');
+
+  it('is open for a request until respondBy', () => {
+    expect(
+      canRespond(
+        { status: REQUESTED, respondBy },
+        new Date('2026-10-28T02:59:59Z'),
+      ),
+    ).toBe(true);
+    expect(canRespond({ status: REQUESTED, respondBy }, respondBy)).toBe(false);
+    expect(
+      canRespond(
+        { status: CONFIRMED, respondBy },
+        new Date('2026-10-28T01:00:00Z'),
+      ),
+    ).toBe(false);
+  });
+});
+
+describe('canSubmitSummary', () => {
+  it('needs the consultation to be in progress', () => {
+    expect(canSubmitSummary({ status: IN_PROGRESS })).toBe(true);
+    expect(canSubmitSummary({ status: CONFIRMED })).toBe(false);
+    expect(canSubmitSummary({ status: COMPLETED })).toBe(false);
+  });
+});
+
+describe('settleAtFor', () => {
+  it('adds the hold to the completion time', () => {
+    expect(settleAtFor(new Date('2026-10-28T03:00:00Z'), 72)).toEqual(
+      new Date('2026-10-31T03:00:00Z'),
+    );
+  });
+});

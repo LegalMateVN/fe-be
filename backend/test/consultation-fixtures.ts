@@ -1,0 +1,197 @@
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { Test, TestingModule } from '@nestjs/testing';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { join } from 'path';
+import { Role } from 'src/global/globalEnum';
+import { ConsultationModule } from 'src/modules/consultation/consultation.module';
+import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
+import { SettlementStatus } from 'src/modules/consultation/enums/consultation.enums';
+import { LawyerAvailability } from 'src/modules/lawyer/entities/lawyer-availability.entity';
+import { LawyerProfile } from 'src/modules/lawyer/entities/lawyer-profile.entity';
+import { LawyerService } from 'src/modules/lawyer/entities/lawyer-service.entity';
+import {
+  ServiceChannel,
+  VerificationStatus,
+} from 'src/modules/lawyer/enums/lawyer.enums';
+import { Notification } from 'src/modules/notification/entities/notification.entity';
+import { PlatformSetting } from 'src/modules/platform-settings/entities/platform-setting.entity';
+import { PracticeArea } from 'src/modules/practice-area/entities/practice-area.entity';
+import { User } from 'src/modules/user/entities/user.entity';
+import { WalletTransaction } from 'src/modules/wallet/entities/wallet-transaction.entity';
+import { Wallet } from 'src/modules/wallet/entities/wallet.entity';
+import { SystemWalletCode } from 'src/modules/wallet/enums/wallet.enums';
+import { WalletService } from 'src/modules/wallet/wallet.service';
+import { DataSource, In } from 'typeorm';
+
+export const MINUTE_MS = 60_000;
+export const PRICE = 300_000;
+export const DURATION_MINUTES = 60;
+
+export interface TestLawyer {
+  user: User;
+  profile: LawyerProfile;
+  service: LawyerService;
+  // On the slot grid two days from now, inside the lawyer's open window
+  // (an hour before to three hours after).
+  startAt: Date;
+}
+
+// ConsultationModule against the real database (the local stack's
+// Postgres, from backend/.env, migrations applied), with the accounts the
+// consultation specs need. Booking and the lifecycle run their own
+// transactions, so everything is committed and removed by cleanUp: money
+// still held is refunded first so ESCROW ends where it started; fees that
+// went to PLATFORM_REVENUE stay, with their ledger rows.
+export class ConsultationFixtures {
+  moduleRef: TestingModule;
+  dataSource: DataSource;
+  settings: PlatformSetting;
+  private practiceAreaId: number;
+  private readonly userIds: number[] = [];
+
+  constructor(private readonly label: string) {}
+
+  async init(): Promise<void> {
+    this.moduleRef = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
+        TypeOrmModule.forRootAsync({
+          inject: [ConfigService],
+          useFactory: (config: ConfigService) => ({
+            type: 'postgres',
+            host: config.getOrThrow<string>('DB_HOST'),
+            port: Number(config.getOrThrow<string>('DB_PORT')),
+            username: config.getOrThrow<string>('DB_USERNAME'),
+            password: config.getOrThrow<string>('DB_PASSWORD'),
+            database: config.getOrThrow<string>('DB_NAME'),
+            entities: [join(__dirname, '../src/**/*.entity.ts')],
+          }),
+        }),
+        ConsultationModule,
+      ],
+    }).compile();
+    this.dataSource = this.moduleRef.get(DataSource);
+    this.settings = await this.dataSource.manager.findOneByOrFail(
+      PlatformSetting,
+      { id: 1 },
+    );
+    const area = await this.dataSource.manager.findOneOrFail(PracticeArea, {
+      where: { isActive: true },
+      order: { id: 'ASC' },
+    });
+    this.practiceAreaId = area.id;
+  }
+
+  async cleanUp(): Promise<void> {
+    const wallets = this.moduleRef.get(WalletService);
+    await this.dataSource.transaction(async (manager) => {
+      const consultations = await manager.find(Consultation, {
+        where: { userId: In(this.userIds) },
+      });
+      for (const consultation of consultations) {
+        if (consultation.settlementStatus !== SettlementStatus.HELD) continue;
+        await wallets.refundConsultation(manager, {
+          consultationId: consultation.id,
+          userId: consultation.userId,
+          amount: consultation.price,
+        });
+      }
+      if (consultations.length > 0) {
+        await manager.delete(Consultation, {
+          id: In(consultations.map((row) => row.id)),
+        });
+      }
+      // The test users' side of the ledger; the system wallets keep theirs.
+      const userWallets = await manager.findBy(Wallet, {
+        userId: In(this.userIds),
+      });
+      if (userWallets.length > 0) {
+        await manager.delete(WalletTransaction, {
+          walletId: In(userWallets.map((wallet) => wallet.id)),
+        });
+      }
+      await manager.delete(Wallet, { userId: In(this.userIds) });
+      await manager.delete(Notification, { userId: In(this.userIds) });
+      // Profiles, services and windows go with the lawyer (CASCADE).
+      await manager.delete(User, { id: In(this.userIds) });
+    });
+    await this.moduleRef.close();
+  }
+
+  async createUser(role: Role, balance = 0): Promise<User> {
+    const user = await this.dataSource.manager.save(User, {
+      name: role === Role.LAWYER ? 'Luật sư Kiểm Thử' : 'Khách Kiểm Thử',
+      email: `${this.label}-${Date.now()}-${Math.random()}@example.com`,
+      phone: '0912345678',
+      password: 'not-a-hash',
+      dateOfBirth: new Date('1995-01-01'),
+      role,
+    });
+    this.userIds.push(user.id);
+    // Setup only: real money only ever enters through the ledger.
+    if (balance > 0) {
+      await this.dataSource.manager.insert(Wallet, {
+        userId: user.id,
+        balance,
+      });
+    }
+    return user;
+  }
+
+  nextStart(daysAhead = 2): Date {
+    const stepMs = this.settings.slotStepMinutes * MINUTE_MS;
+    return new Date(
+      Math.ceil((Date.now() + daysAhead * 86_400_000) / stepMs) * stepMs,
+    );
+  }
+
+  async createLawyer(
+    overrides: Partial<LawyerProfile> = {},
+    service: Partial<LawyerService> = {},
+  ): Promise<TestLawyer> {
+    const user = await this.createUser(Role.LAWYER);
+    const profile = await this.dataSource.manager.save(LawyerProfile, {
+      userId: user.id,
+      verificationStatus: VerificationStatus.APPROVED,
+      approvedAt: new Date(),
+      ...overrides,
+    });
+    const offering = await this.dataSource.manager.save(LawyerService, {
+      lawyerProfileId: profile.id,
+      practiceAreaId: this.practiceAreaId,
+      name: 'Tư vấn hợp đồng',
+      channel: ServiceChannel.CHAT,
+      durationMinutes: DURATION_MINUTES,
+      price: PRICE,
+      ...service,
+    });
+    const startAt = this.nextStart();
+    await this.dataSource.manager.insert(LawyerAvailability, {
+      lawyerProfileId: profile.id,
+      startAt: new Date(startAt.getTime() - 60 * MINUTE_MS),
+      endAt: new Date(startAt.getTime() + 180 * MINUTE_MS),
+    });
+    return { user, profile, service: offering, startAt };
+  }
+
+  async balancesOf(
+    userId: number,
+  ): Promise<{ balance: number; pendingBalance: number }> {
+    const wallet = await this.dataSource.manager.findOneBy(Wallet, { userId });
+    return {
+      balance: wallet?.balance ?? 0,
+      pendingBalance: wallet?.pendingBalance ?? 0,
+    };
+  }
+
+  async balanceOf(userId: number): Promise<number> {
+    return (await this.balancesOf(userId)).balance;
+  }
+
+  async systemBalance(code: SystemWalletCode): Promise<number> {
+    const wallet = await this.dataSource.manager.findOneByOrFail(Wallet, {
+      code,
+    });
+    return wallet.balance;
+  }
+}

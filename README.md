@@ -57,6 +57,7 @@ HTTP; this repo contains no RAG logic itself.
 | View a lawyer's profile (bio, practice details, practice areas, services & fees, work/education, reviews, similar lawyers) | ✅ | `/lawyers/[slug]`, opened from any lawyer card. Public `GET /lawyers/:slug`, `GET /lawyers/:slug/reviews`, `GET /lawyers/:slug/availability`; only `APPROVED` + active lawyers (others are a 404). Reviewer names are masked ("Nguyễn V. A.") or anonymous |
 | Search/filter lawyers | ✅ | `/lawyers`: name, practice area, province, price range, minimum rating, sort; filters live in the URL so the header's "Lĩnh vực" menu links to `/lawyers?area=<slug>`. `GET /lawyers` + `GET /lawyers/provinces`. The home page lists them 8 at a time with left/right arrows (next page fetched on demand) |
 | Pick a service offering and send a hire request | ✅ scheduled / 🚧 instant | The profile's sticky booking panel works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`). A scheduled booking is confirmed in a dialog against the wallet balance and sent to `POST /consultations` (`ConsultationBookingService`): the price is held in `ESCROW` and the lawyer is notified. Guests sign in first (`/login?next=…`). Instant requests still show the coming-soon dialog |
+| My bookings: upcoming and past, details, cancel, the lawyer's outcome | ✅ | `/consultations`, `/consultations/[slug]` (also in the account menu). Cancelling up to `cancelCutoffMinutes` before the start refunds in full; declined, expired and cancelled bookings show the refund. Reminders in the app and by email before the start — `phase2-data-model.md` §4, §7 |
 | Realtime chat + 1-1 audio/video call within a consultation | 🚧 | Socket.IO + WebRTC |
 | Review / report a lawyer after a completed consultation | 🚧 | |
 | Wallet: balance and transaction history | ✅ | `/wallet` for users, `/lawyer/wallet` in the lawyer portal, `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
@@ -72,10 +73,10 @@ HTTP; this repo contains no RAG logic itself.
 | Account status vs verification status are **separate** | ✅ | Account: active/locked (`User.isActive`). Verification: `draft` / `pending` / `approved` / `rejected` on the lawyer profile |
 | Edit profile after approval; license number, bar association and documents change through a credential update request | ✅ | The admin approves the request; replaced documents are kept as `superseded` and shown as old vs new |
 | Service configuration: practice area, fee, duration, open hours | ✅ | `/lawyer/services` and `/lawyer/schedule` (`LawyerScheduleController`, `lawyers/me/services` + `lawyers/me/availabilities`). Fees within the platform min/max, durations on the slot step; booked services are switched off rather than deleted, booked windows can't be removed — rules in `phase2-data-model.md` §3.1 |
-| Receive / view / accept / reject consultation requests | 🚧 | |
+| Receive / view / accept / reject consultation requests | ✅ | `/lawyer/consultations` (tabs: new requests, upcoming, past) and `/lawyer/consultations/[slug]`; `ConsultationLawyerController`. Unanswered requests expire at `respondBy` (refund); accepted bookings start by themselves (cron) |
 | Chat + call the user inside a consultation | 🚧 | Communication only allowed while the consultation is active |
-| Consultation list & history with per-session payment info | 🚧 | |
-| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | 🚧 | The wallet and withdrawals are in the portal (`/lawyer/wallet`, `/lawyer/withdraw`); the per-consultation earnings breakdown needs step 4 |
+| Consultation list & history with per-session payment info | ✅ | Price, platform fee and earning on every consultation; sending the outcome (summary, legal basis, recommendations) completes it and moves the earning to the pending balance until `earningHoldHours` have passed |
+| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | 🚧 | The wallet and withdrawals are in the portal (`/lawyer/wallet`, `/lawyer/withdraw`); each consultation shows its price, fee and earning; an earnings summary page (`/lawyer/earnings`) is still to do |
 
 ### Admin
 
@@ -172,8 +173,8 @@ Existing backend modules: `auth`, `user`, `chat-session`, `chat-messages`,
 `dashboard`, `thinking-level`, `gemini-provider`, `gemini-model`, `minio`,
 `mail`, `health`, `practice-area`, `platform-settings`, `notification`,
 `lawyer` (also owns `LawyerServices` / `LawyerAvailabilities`), `wallet`,
-`consultation` (booking so far: `POST /consultations`, `ConsultationEvents`;
-accepting, cancelling and the cron come next) and the read-only beginnings
+`consultation` (booking, the lifecycle after it and its every-minute cron;
+instant consultations come next) and the read-only beginnings
 of `review` (entity + the queries the public profile needs).
 
 ## Getting started
@@ -308,7 +309,10 @@ npm run seed:demo -- --clean  # remove it
 
 It creates 12 approved demo lawyers (each with services and open hours for
 the next `scheduleHorizonDays`), 24 demo clients, past consultations with
-reviews, and a few upcoming bookings. The lawyers' `avgRating` /
+reviews, and a few upcoming bookings — those hold their price in `ESCROW`
+through the wallet ledger like real ones (each demo client gets a matching
+admin adjustment), so the consultation cron can refund or release them; a
+rerun or `--clean` refunds them first. The lawyers' `avgRating` /
 `reviewCount` / `completedCount` are recomputed from those rows. Every demo
 account has an email ending in `@demo.legalmate.vn` (password `Demo@123`) and a
 rerun replaces them (consultations and reviews included), so it never touches
@@ -492,13 +496,13 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
 
 Current routes — the client site sits under the shared site header (`app/(site)`, `components/site/site-shell.tsx`): `/` (public home page), `/assistant` and `/assistant/sessions/[slug]`
 (AI chat under the site header; old `/sessions/[slug]` links redirect there),
-`/profile`, `/documents/[slug]/view`,
+`/profile`, `/consultations` and `/consultations/[slug]` (the client's bookings), `/documents/[slug]/view`,
 `/lawyers` (search), `/lawyers/[slug]` (public lawyer profile),
 the sign-in pages `app/(auth)`: `/login`, `/register` (clients only),
 `/forgot-password`, `/reset-password` — like `/lawyer/login`, `/lawyer/register` and
 `/admin/login` they use `components/auth/auth-shell.tsx` (a pitch panel beside
 the form, no site header or footer); the lawyer portal `app/lawyer`: `/lawyer/login`, `/lawyer/register`, `/lawyer/preview`
-(full-screen preview of the public page, opened from the services page) and `/lawyer/(protected)/{profile,services,schedule,wallet,account}`
+(full-screen preview of the public page, opened from the services page) and `/lawyer/(protected)/{consultations,profile,services,schedule,wallet,account}`
 (sidebar layout), `/admin/login`, `/admin/(protected)/{dashboard,users,lawyers,documents,ai-management,practice-areas,settings,account}`.
 Each role signs in on its own page and gets its own interface (`lib/portal.ts`);
 `/profile` is the clients' account page and sends lawyers/admins to theirs.
@@ -507,9 +511,9 @@ Planned routes (🚧 proposed):
 
 | Area | Routes |
 |---|---|
-| User | `/consultations`, `/consultations/[id]` (chat + call) |
-| Lawyer portal | `/lawyer/{requests,consultations,earnings}` under `app/lawyer/(protected)` (role `lawyer`; add them to `NAV_GROUPS` in its `layout.tsx`) |
-| Admin | `/admin/(protected)/{lawyer-verifications,consultations}` |
+| User | chat + call inside `/consultations/[slug]` |
+| Lawyer portal | `/lawyer/earnings` under `app/lawyer/(protected)` (role `lawyer`; add them to `NAV_GROUPS` in its `layout.tsx`) |
+| Admin | `/admin/(protected)/{lawyers,lawyer-verifications,consultations,practice-areas}` |
 
 ## Git workflow & commits
 

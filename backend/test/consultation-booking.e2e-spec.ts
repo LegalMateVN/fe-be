@@ -3,181 +3,54 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { ConfigModule, ConfigService } from '@nestjs/config';
-import { Test, TestingModule } from '@nestjs/testing';
-import { TypeOrmModule } from '@nestjs/typeorm';
-import { join } from 'path';
 import { Role } from 'src/global/globalEnum';
 import { t } from 'src/i18n/messages';
 import { ConsultationBookingService } from 'src/modules/consultation/consultation-booking.service';
-import { ConsultationModule } from 'src/modules/consultation/consultation.module';
 import { ConsultationEvent } from 'src/modules/consultation/entities/consultation-event.entity';
 import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
-import { LawyerAvailability } from 'src/modules/lawyer/entities/lawyer-availability.entity';
-import { LawyerProfile } from 'src/modules/lawyer/entities/lawyer-profile.entity';
-import { LawyerService } from 'src/modules/lawyer/entities/lawyer-service.entity';
-import {
-  ServiceChannel,
-  VerificationStatus,
-} from 'src/modules/lawyer/enums/lawyer.enums';
+import { VerificationStatus } from 'src/modules/lawyer/enums/lawyer.enums';
 import { Notification } from 'src/modules/notification/entities/notification.entity';
 import { PlatformSetting } from 'src/modules/platform-settings/entities/platform-setting.entity';
-import { PracticeArea } from 'src/modules/practice-area/entities/practice-area.entity';
 import { User } from 'src/modules/user/entities/user.entity';
 import { WalletTransaction } from 'src/modules/wallet/entities/wallet-transaction.entity';
-import { Wallet } from 'src/modules/wallet/entities/wallet.entity';
 import {
   SystemWalletCode,
   TransactionDirection,
 } from 'src/modules/wallet/enums/wallet.enums';
-import { WalletService } from 'src/modules/wallet/wallet.service';
-import { DataSource, In } from 'typeorm';
+import { DataSource } from 'typeorm';
+import {
+  ConsultationFixtures,
+  DURATION_MINUTES,
+  MINUTE_MS,
+  PRICE,
+} from './consultation-fixtures';
 
-const MINUTE_MS = 60_000;
-const PRICE = 300_000;
-const DURATION_MINUTES = 60;
-
-// ConsultationBookingService against the real database (the local stack's
-// Postgres, from backend/.env, migrations applied). Booking runs its own
-// transaction, so everything is committed and cleaned up afterwards: held
-// money is refunded first so ESCROW ends where it started.
+// ConsultationBookingService against the real database (see
+// ConsultationFixtures for the setup and the clean-up).
 //
 //   npm run test:e2e -- consultation-booking
 describe('ConsultationBookingService (database)', () => {
-  let moduleRef: TestingModule;
+  const fixtures = new ConsultationFixtures('booking-test');
   let dataSource: DataSource;
   let booking: ConsultationBookingService;
-  let wallets: WalletService;
   let settings: PlatformSetting;
-  let practiceAreaId: number;
-  const userIds: number[] = [];
 
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({
-      imports: [
-        ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
-        TypeOrmModule.forRootAsync({
-          inject: [ConfigService],
-          useFactory: (config: ConfigService) => ({
-            type: 'postgres',
-            host: config.getOrThrow<string>('DB_HOST'),
-            port: Number(config.getOrThrow<string>('DB_PORT')),
-            username: config.getOrThrow<string>('DB_USERNAME'),
-            password: config.getOrThrow<string>('DB_PASSWORD'),
-            database: config.getOrThrow<string>('DB_NAME'),
-            entities: [join(__dirname, '../src/**/*.entity.ts')],
-          }),
-        }),
-        ConsultationModule,
-      ],
-    }).compile();
-    dataSource = moduleRef.get(DataSource);
-    booking = moduleRef.get(ConsultationBookingService);
-    wallets = moduleRef.get(WalletService);
-    settings = await dataSource.manager.findOneByOrFail(PlatformSetting, {
-      id: 1,
-    });
-    const area = await dataSource.manager.findOneOrFail(PracticeArea, {
-      where: { isActive: true },
-      order: { id: 'ASC' },
-    });
-    practiceAreaId = area.id;
+    await fixtures.init();
+    ({ dataSource, settings } = fixtures);
+    booking = fixtures.moduleRef.get(ConsultationBookingService);
   });
 
-  afterAll(async () => {
-    await dataSource.transaction(async (manager) => {
-      const consultations = await manager.find(Consultation, {
-        where: { userId: In(userIds) },
-      });
-      for (const consultation of consultations) {
-        await wallets.refundConsultation(manager, {
-          consultationId: consultation.id,
-          userId: consultation.userId,
-          amount: consultation.price,
-        });
-      }
-      const consultationIds = consultations.map((row) => row.id);
-      if (consultationIds.length > 0) {
-        await manager.delete(WalletTransaction, {
-          refType: 'consultation',
-          refId: In(consultationIds),
-        });
-        await manager.delete(Consultation, { id: In(consultationIds) });
-      }
-      await manager.delete(Wallet, { userId: In(userIds) });
-      await manager.delete(Notification, { userId: In(userIds) });
-      // Profiles, services and windows go with the lawyer (CASCADE).
-      await manager.delete(User, { id: In(userIds) });
-    });
-    await moduleRef.close();
-  });
+  afterAll(() => fixtures.cleanUp());
 
-  async function createUser(role: Role, balance = 0): Promise<User> {
-    const user = await dataSource.manager.save(User, {
-      name: role === Role.LAWYER ? 'Luật sư Đặt Lịch' : 'Khách Đặt Lịch',
-      email: `booking-test-${Date.now()}-${Math.random()}@example.com`,
-      phone: '0912345678',
-      password: 'not-a-hash',
-      dateOfBirth: new Date('1995-01-01'),
-      role,
-    });
-    userIds.push(user.id);
-    // Setup only: real money only ever enters through the ledger.
-    if (balance > 0) {
-      await dataSource.manager.insert(Wallet, { userId: user.id, balance });
-    }
-    return user;
-  }
-
-  // A start on the slot grid two days from now, inside a window that opens
-  // an hour before and closes three hours after.
-  function nextStart(daysAhead = 2): Date {
-    const stepMs = settings.slotStepMinutes * MINUTE_MS;
-    return new Date(
-      Math.ceil((Date.now() + daysAhead * 86_400_000) / stepMs) * stepMs,
-    );
-  }
-
-  async function createLawyer(
-    overrides: Partial<LawyerProfile> = {},
-    service: Partial<LawyerService> = {},
-  ) {
-    const user = await createUser(Role.LAWYER);
-    const profile = await dataSource.manager.save(LawyerProfile, {
-      userId: user.id,
-      verificationStatus: VerificationStatus.APPROVED,
-      approvedAt: new Date(),
-      ...overrides,
-    });
-    const offering = await dataSource.manager.save(LawyerService, {
-      lawyerProfileId: profile.id,
-      practiceAreaId,
-      name: 'Tư vấn hợp đồng',
-      channel: ServiceChannel.CHAT,
-      durationMinutes: DURATION_MINUTES,
-      price: PRICE,
-      ...service,
-    });
-    const startAt = nextStart();
-    await dataSource.manager.insert(LawyerAvailability, {
-      lawyerProfileId: profile.id,
-      startAt: new Date(startAt.getTime() - 60 * MINUTE_MS),
-      endAt: new Date(startAt.getTime() + 180 * MINUTE_MS),
-    });
-    return { user, profile, service: offering, startAt };
-  }
-
-  async function balanceOf(userId: number): Promise<number> {
-    const wallet = await dataSource.manager.findOneBy(Wallet, { userId });
-    return wallet?.balance ?? 0;
-  }
-
-  async function escrowBalance(): Promise<number> {
-    const wallet = await dataSource.manager.findOneByOrFail(Wallet, {
-      code: SystemWalletCode.ESCROW,
-    });
-    return wallet.balance;
-  }
+  const createUser = (role: Role, balance?: number) =>
+    fixtures.createUser(role, balance);
+  const createLawyer = (
+    ...args: Parameters<ConsultationFixtures['createLawyer']>
+  ) => fixtures.createLawyer(...args);
+  const nextStart = (daysAhead?: number) => fixtures.nextStart(daysAhead);
+  const balanceOf = (userId: number) => fixtures.balanceOf(userId);
+  const escrowBalance = () => fixtures.systemBalance(SystemWalletCode.ESCROW);
 
   const problemDescription = 'Tôi cần tư vấn về hợp đồng thuê nhà.';
 
@@ -198,7 +71,7 @@ describe('ConsultationBookingService (database)', () => {
       settlementStatus: 'held',
       serviceName: 'Tư vấn hợp đồng',
       price: PRICE,
-      lawyer: { slug: lawyer.profile.slug, name: 'Luật sư Đặt Lịch' },
+      lawyer: { slug: lawyer.profile.slug, name: 'Luật sư Kiểm Thử' },
     });
     expect(result.endAt.getTime() - result.startAt.getTime()).toBe(
       DURATION_MINUTES * MINUTE_MS,
@@ -243,7 +116,7 @@ describe('ConsultationBookingService (database)', () => {
         type: 'consultation_requested',
         data: expect.objectContaining({
           consultationSlug: result.slug,
-          clientName: 'Khách Đặt Lịch',
+          clientName: 'Khách Kiểm Thử',
         }) as unknown,
       }),
     ]);

@@ -1,4 +1,5 @@
 import type { ServiceChannel } from "@/types/lawyer";
+import type { ConsultationReport } from "@/types/report";
 
 // Mirrors backend/src/modules/consultation (consultation.enums.ts,
 // consultation.mapper.ts).
@@ -93,10 +94,16 @@ export interface ConsultationReview {
 export interface ClientConsultationDetail extends ClientConsultation {
   review: ConsultationReview | null;
   canReview: boolean;
+  // The client's own reports on it, newest first.
+  reports: ConsultationReport[];
+  canReport: boolean;
+  canDispute: boolean;
+  disputeDeadline: string | null;
 }
 
 export interface LawyerConsultationDetail extends LawyerConsultation {
   review: ConsultationReview | null;
+  dispute: ConsultationReport | null;
 }
 
 export interface ReviewPayload {

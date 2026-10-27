@@ -6,6 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import {
   BadgeCheck,
   Banknote,
+  Flag,
   BrainCircuit,
   ChevronsUpDown,
   LayoutDashboard,
@@ -174,6 +175,16 @@ export default function AdminLayout({
                       {pendingLawyerCount}
                     </SidebarMenuBadge>
                   )}
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname.startsWith("/admin/reports")}
+                    render={<Link href="/admin/reports" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <Flag />
+                    <span>{t("adminLayout.navReports")}</span>
+                  </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton

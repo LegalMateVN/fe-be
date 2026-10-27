@@ -9,17 +9,22 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import { Role } from 'src/global/globalEnum';
 import { t } from 'src/i18n/messages';
-import { EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
 import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
 import { getDeletionGraceDays, getPurgeDate } from './account-deletion';
 import { ChangePasswordDto } from './dto/changePassword.dto';
+import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
+import { Wallet } from '../wallet/entities/wallet.entity';
+import { WalletTransactionType } from '../wallet/enums/wallet.enums';
+import { WalletService } from '../wallet/wallet.service';
+import { AccountDeletionGuard } from './account-deletion.guard.service';
 import { DeleteAccountDto } from './dto/deleteAccount.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
 import { QueryUserDto, UserStatusFilter } from './dto/queryUser.dto';
@@ -57,6 +62,10 @@ export class UserService {
     private userRepository: Repository<User>,
     private readonly minioService: MinioService,
     private readonly configService: ConfigService,
+    private readonly accountDeletionGuard: AccountDeletionGuard,
+    private readonly walletService: WalletService,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
   // Attaches avatarUrl (built from avatarObjectKey) before returning a
@@ -174,6 +183,11 @@ export class UserService {
     result.items = result.items.map((user) =>
       this.withPurgeDate(this.withAvatarUrl(user)),
     );
+    // The deleted list is where an admin sorts out money left behind, so it
+    // carries each wallet's balance and whether it was already written out.
+    if (showDeleted && result.items.length > 0) {
+      await this.attachWalletState(result.items);
+    }
     return result;
   }
 
@@ -322,6 +336,10 @@ export class UserService {
     if (user.role === Role.ADMIN) {
       throw new ForbiddenException(t('user.adminCannotBeDeleted'));
     }
+    // Money and unfinished consultations come first (§7): deleting blocks
+    // the account at once, so whatever is left in the wallet could never be
+    // withdrawn. The forced delete that refunds instead is step 5.4.
+    await this.accountDeletionGuard.assertDeletable(id);
 
     const result = await this.userRepository
       .createQueryBuilder()
@@ -339,6 +357,52 @@ export class UserService {
       this.logger.log(`Soft-deleted user id=${id} by user id=${deletedById}`);
     }
     return !!result.affected;
+  }
+
+  // Forced delete (§7): the account goes even though its wallet still has
+  // money in it. Blocking it and writing the money out happen in one
+  // transaction, in that order, so nothing can be spent in between; the
+  // admin then transfers the amount by hand, the way a payout works.
+  // Unfinished consultations still block it — cancelling those belongs to
+  // the consultation flow (step 4b), which doesn't exist yet.
+  async forceDelete(
+    id: number,
+    adminId: number,
+    note: string,
+  ): Promise<ForcedDeletion | null> {
+    const user = await this.userRepository.findOneBy({ id });
+    if (!user) return null;
+    if (user.role === Role.ADMIN) {
+      throw new ForbiddenException(t('user.adminCannotBeDeleted'));
+    }
+    const blockers = await this.accountDeletionGuard.findBlockers(id);
+    if (blockers.includes('activeConsultation')) {
+      throw new BadRequestException(t('user.deletionBlockedByConsultation'));
+    }
+
+    const refunded = await this.dataSource.transaction(async (manager) => {
+      const result = await manager
+        .createQueryBuilder()
+        .update(User)
+        .set({
+          deletedAt: () => 'CURRENT_TIMESTAMP',
+          deletedById: adminId,
+        })
+        .where('id = :id AND "deletedAt" IS NULL', { id })
+        .execute();
+      if (!result.affected) return null;
+      return this.walletService.refundOnAccountDeletion(
+        manager,
+        id,
+        adminId,
+        note,
+      );
+    });
+    if (refunded === null) return null;
+    this.logger.log(
+      `Force-deleted user id=${id} by admin id=${adminId}, wrote out ${refunded}`,
+    );
+    return { deletedId: id, refundedAmount: refunded };
   }
 
   async deleteOwnAccount(id: number, dto: DeleteAccountDto): Promise<void> {
@@ -522,6 +586,33 @@ export class UserService {
     return getDeletionGraceDays(this.configService);
   }
 
+  // One query for the page, not one per row.
+  private async attachWalletState(users: User[]): Promise<void> {
+    const userIds = users.map((user) => user.id);
+    const wallets = await this.dataSource.manager.find(Wallet, {
+      where: { userId: In(userIds) },
+    });
+    const refunds = await this.dataSource.manager.find(WalletTransaction, {
+      where: {
+        type: WalletTransactionType.ACCOUNT_DELETION_REFUND,
+        refType: 'account_deletion',
+        refId: In(userIds),
+      },
+      select: { refId: true },
+    });
+    const balances = new Map(
+      wallets.map((wallet) => [
+        wallet.userId,
+        wallet.balance + wallet.pendingBalance,
+      ]),
+    );
+    const refunded = new Set(refunds.map((row) => row.refId));
+    for (const user of users) {
+      user.walletBalance = balances.get(user.id) ?? 0;
+      user.walletRefunded = refunded.has(user.id);
+    }
+  }
+
   private withPurgeDate(user: User): User {
     user.purgeAt = user.deletedAt
       ? getPurgeDate(user.deletedAt, this.getDeletionGraceDays())
@@ -537,4 +628,10 @@ export class UserService {
 
     return safeUser as User;
   }
+}
+
+// What a forced delete did, for the admin's confirmation message.
+export interface ForcedDeletion {
+  deletedId: number;
+  refundedAmount: number;
 }

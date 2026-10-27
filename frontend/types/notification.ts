@@ -17,7 +17,9 @@ export type NotificationType =
   | "consultation_started"
   | "summary_required"
   | "consultation_completed"
-  | "topup_succeeded";
+  | "topup_succeeded"
+  | "withdrawal_paid"
+  | "withdrawal_rejected";
 
 export interface AppNotification {
   id: number;

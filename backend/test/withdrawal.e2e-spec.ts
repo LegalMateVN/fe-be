@@ -19,6 +19,7 @@ import { WithdrawalStatus } from 'src/modules/withdrawal/enums/withdrawal.enums'
 import { WithdrawalModule } from 'src/modules/withdrawal/withdrawal.module';
 import { WithdrawalService } from 'src/modules/withdrawal/withdrawal.service';
 import { DataSource, In } from 'typeorm';
+import { snapshotSystemWallets, SystemWalletSnapshot } from './system-wallets';
 
 // WithdrawalService against the real database (phase2-data-model.md §3.3,
 // §6): the money has to leave the balance the moment a request is made,
@@ -32,6 +33,7 @@ import { DataSource, In } from 'typeorm';
 describe('WithdrawalService (database)', () => {
   let moduleRef: TestingModule;
   let dataSource: DataSource;
+  let systemWallets: SystemWalletSnapshot;
   let withdrawals: WithdrawalService;
   let bankAccounts: BankAccountService;
   let wallets: WalletService;
@@ -60,6 +62,7 @@ describe('WithdrawalService (database)', () => {
       ],
     }).compile();
     dataSource = moduleRef.get(DataSource);
+    systemWallets = await snapshotSystemWallets(dataSource);
     withdrawals = moduleRef.get(WithdrawalService);
     bankAccounts = moduleRef.get(BankAccountService);
     wallets = moduleRef.get(WalletService);
@@ -88,6 +91,7 @@ describe('WithdrawalService (database)', () => {
       await manager.delete(Wallet, { userId: In(userIds) });
       await manager.delete(User, { id: In(userIds) });
     });
+    await systemWallets.restore();
     await moduleRef.close();
   });
 

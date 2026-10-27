@@ -23,7 +23,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
 | 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (nhánh `feat/consultation-lifecycle`, không thêm migration). Còn: 4c tư vấn ngay |
-| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18) |
+| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền (không thêm migration) |
 | 6 | Chat realtime | ⏳ |
 | 7 | Đánh giá, báo cáo, tranh chấp | ⏳ Bảng `Reviews` đã có (PR #9, chỉ hiển thị); còn viết đánh giá, báo cáo, tranh chấp |
 | 8 | Gọi điện | ⏳ |
@@ -539,6 +539,11 @@ erDiagram
   `WithdrawalRequests.bankAccountId` là `ON DELETE SET NULL` (khác các bảng
   tiền khác dùng `RESTRICT`) vì khi ẩn danh hoá tài khoản thì thông tin ngân
   hàng bị xoá hẳn, còn lệnh rút phải giữ lại và đã có `bankSnapshot`.
+- **Dữ liệu demo** (`npm run seed:demo`) dọn cả `BankAccounts` và
+  `WithdrawalRequests` của tài khoản demo trước khi xoá tài khoản (cả hai là
+  `ON DELETE RESTRICT`), và hoàn qua sổ cái lệnh rút còn `pending` để không bỏ
+  sót tiền trong `ESCROW`. Mỗi bảng tiền mới trỏ tới `Users` phải được thêm vào
+  `removeDemoData` cùng lúc với migration của nó.
 - **Hạn mức ngày** tính theo ngày dương lịch giờ Việt Nam, cộng các lệnh
   `pending` + `paid` trong ngày; lệnh bị từ chối hoặc huỷ đã trả tiền về ví nên
   không tính. Tham khảo hệ thống tương tự: họ không có hạn mức ngày và tự ghi `TODO` về
@@ -729,6 +734,13 @@ không bao giờ phải trừ vào số dư luật sư đã rút được, nên 
   tổng (`balance` + `pendingBalance`) của mọi ví = tổng nạp + điều chỉnh ròng
   − tổng đã chi trả rút tiền; và `balanceAfter` của dòng sổ cái mới nhất của
   mỗi bucket = số dư hiện tại của bucket đó.
+- **Chỗ nối giữa ba module tiền** (nạp → phiên tư vấn → rút) có test riêng
+  `backend/test/money-loop.e2e-spec.ts`: một lượt đi hết từ đơn nạp đã thanh
+  toán, qua đặt lịch và kết quả tư vấn, hết hạn khiếu nại, tới lệnh rút được
+  admin chi trả; đồng thời kiểm thu nhập còn trong `pendingBalance` thì không
+  rút được, và bất biến §6 không xê dịch sau cả chuỗi. Từng khúc đã có spec
+  riêng (`topup`, `consultation-lifecycle`, `withdrawal`); chỉ ở đây mới thấy
+  tiền giao từ module này sang module kia có nguyên vẹn hay không.
 
 **API ví cho phiên tư vấn** (`WalletService`, `backend/src/modules/wallet`,
 bước 4 gọi). Mọi hàm nhận `EntityManager` của bên gọi để đổi trạng thái phiên

@@ -1,5 +1,6 @@
+import { ModuleMetadata } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { Test, TestingModule } from '@nestjs/testing';
+import { Test, TestingModule, TestingModuleBuilder } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
 import { Role } from 'src/global/globalEnum';
@@ -42,6 +43,9 @@ export interface TestLawyer {
 // transactions, so everything is committed and removed by cleanUp: money
 // still held is refunded first so ESCROW ends where it started; fees that
 // went to PLATFORM_REVENUE stay, with their ledger rows.
+//
+// `extraImports` adds modules alongside ConsultationModule, for a spec that
+// follows the money past the consultation itself (money-loop.e2e-spec.ts).
 export class ConsultationFixtures {
   moduleRef: TestingModule;
   dataSource: DataSource;
@@ -49,10 +53,17 @@ export class ConsultationFixtures {
   private practiceAreaId: number;
   private readonly userIds: number[] = [];
 
-  constructor(private readonly label: string) {}
+  constructor(
+    private readonly label: string,
+    private readonly extraImports: NonNullable<ModuleMetadata['imports']> = [],
+  ) {}
 
-  async init(): Promise<void> {
-    this.moduleRef = await Test.createTestingModule({
+  // `configure` gets the builder before it is compiled, for a spec that
+  // needs a provider replaced (money-loop.e2e-spec.ts scripts the gateway).
+  async init(
+    configure?: (builder: TestingModuleBuilder) => TestingModuleBuilder,
+  ): Promise<void> {
+    const builder = Test.createTestingModule({
       imports: [
         ConfigModule.forRoot({ isGlobal: true, envFilePath: '.env' }),
         TypeOrmModule.forRootAsync({
@@ -68,8 +79,10 @@ export class ConsultationFixtures {
           }),
         }),
         ConsultationModule,
+        ...this.extraImports,
       ],
-    }).compile();
+    });
+    this.moduleRef = await (configure ? configure(builder) : builder).compile();
     this.dataSource = this.moduleRef.get(DataSource);
     this.settings = await this.dataSource.manager.findOneByOrFail(
       PlatformSetting,

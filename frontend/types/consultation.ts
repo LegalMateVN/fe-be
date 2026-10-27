@@ -79,6 +79,32 @@ export interface LawyerConsultation extends ConsultationBase {
   };
 }
 
+// The client's review of a consultation, as the client and the lawyer see it.
+export interface ConsultationReview {
+  rating: number;
+  comment: string | null;
+  isAnonymous: boolean;
+  // Hidden by an admin: off the public profile and the rating.
+  isHidden: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClientConsultationDetail extends ClientConsultation {
+  review: ConsultationReview | null;
+  canReview: boolean;
+}
+
+export interface LawyerConsultationDetail extends LawyerConsultation {
+  review: ConsultationReview | null;
+}
+
+export interface ReviewPayload {
+  rating: number;
+  comment: string;
+  isAnonymous: boolean;
+}
+
 export type ClientConsultationTab = "upcoming" | "past";
 export type LawyerConsultationTab = "requests" | "upcoming" | "past";
 

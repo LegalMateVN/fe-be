@@ -38,6 +38,12 @@ export enum NotificationType {
   SUMMARY_REQUIRED = 'summary_required',
   // To the client, with the lawyer's outcome.
   CONSULTATION_COMPLETED = 'consultation_completed',
+  // To the lawyer, when the client reviews a consultation.
+  // data: { consultationSlug, serviceName, rating, name (the client) }
+  REVIEW_RECEIVED = 'review_received',
+  // To the lawyer, when the client changes the rating or the comment.
+  // data: { consultationSlug, serviceName, rating, previousRating, name }
+  REVIEW_UPDATED = 'review_updated',
   // To the user or lawyer whose top-up was paid. data: { amount, provider }
   TOPUP_SUCCEEDED = 'topup_succeeded',
   // To the owner, once an admin transferred the money. data: { amount, reference }

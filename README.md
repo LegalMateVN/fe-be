@@ -59,7 +59,7 @@ HTTP; this repo contains no RAG logic itself.
 | Pick a service offering and send a hire request | ✅ scheduled / 🚧 instant | The profile's sticky booking panel works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`). A scheduled booking is confirmed in a dialog against the wallet balance and sent to `POST /consultations` (`ConsultationBookingService`): the price is held in `ESCROW` and the lawyer is notified. Guests sign in first (`/login?next=…`). Instant requests still show the coming-soon dialog |
 | My bookings: upcoming and past, details, cancel, the lawyer's outcome | ✅ | `/consultations`, `/consultations/[slug]` (also in the account menu). Cancelling up to `cancelCutoffMinutes` before the start refunds in full; declined, expired and cancelled bookings show the refund. Reminders in the app and by email before the start — `phase2-data-model.md` §4, §7 |
 | Realtime chat + 1-1 audio/video call within a consultation | 🚧 | Socket.IO + WebRTC |
-| Review / report a lawyer after a completed consultation | 🚧 | |
+| Review / report a lawyer after a completed consultation | ✅ review / 🚧 report | On `/consultations/[slug]` once completed: 1–5 stars, optional comment, anonymous on the public page; editable. Updates the lawyer's rating and notifies them — `phase2-data-model.md` §3.2 |
 | Wallet: balance and transaction history | ✅ | `/wallet` for users, `/lawyer/wallet` in the lawyer portal, `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
 | Wallet top-up: PayOS (VietQR, real money) and MoMo (sandbox) | ✅ | `/wallet/topup` → gateway page → `/wallet/topups/:orderCode`; `topup` module, one class per gateway. Set the keys in `backend/.env` (see `.env.example`), check PayOS with `npm run payos:check`. Works on localhost without a webhook: the order is confirmed by asking the gateway |
 | Wallet: withdrawal request | ✅ | `/wallet/withdraw` (`/lawyer/withdraw` in the portal): save a bank account, ask to be paid out. The money moves to `ESCROW` at once and comes back if the request is refused or cancelled; an admin transfers it by hand — see `phase2-data-model.md` §3.3 / §6 |
@@ -88,6 +88,7 @@ HTTP; this repo contains no RAG logic itself.
 | AI settings (thinking levels, Gemini provider/model) | ✅ | `thinking-level`, `gemini-provider`, `gemini-model` |
 | Popular-question statistics for the AI assistant | 🚧 | Source data is the AI chat messages in Mongo |
 | Lawyer management + verification queue (view credentials, approve/reject with reason, credential update requests, lock/unlock) | ✅ | `/admin/lawyers`, notifications to admins and lawyers |
+| Review moderation (every review with its real reviewer, hide/show) | ✅ | `/admin/reviews`: filter by visibility, stars, anonymity, with a comment; search by client or lawyer name or email; a hidden review leaves the public profile and the rating |
 | Consultation monitoring, history, dispute handling | 🚧 | |
 | Manual wallet adjustment (credit/debit with a reason shown to the user) | ✅ | Wallet button on the user list; for demos before top-ups exist |
 | Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | ✅ | `/admin/finance`: where the money sits, what has flowed through, the whole ledger with a type filter, and §6's invariant checked on screen. The payout queue is `/admin/withdrawals` |
@@ -503,7 +504,7 @@ the sign-in pages `app/(auth)`: `/login`, `/register` (clients only),
 `/admin/login` they use `components/auth/auth-shell.tsx` (a pitch panel beside
 the form, no site header or footer); the lawyer portal `app/lawyer`: `/lawyer/login`, `/lawyer/register`, `/lawyer/preview`
 (full-screen preview of the public page, opened from the services page) and `/lawyer/(protected)/{consultations,profile,services,schedule,wallet,account}`
-(sidebar layout), `/admin/login`, `/admin/(protected)/{dashboard,users,lawyers,documents,ai-management,practice-areas,settings,account}`.
+(sidebar layout), `/admin/login`, `/admin/(protected)/{dashboard,users,lawyers,reviews,finance,withdrawals,documents,ai-management,practice-areas,settings,account}`.
 Each role signs in on its own page and gets its own interface (`lib/portal.ts`);
 `/profile` is the clients' account page and sends lawyers/admins to theirs.
 
@@ -550,7 +551,10 @@ balance before and after flaky.
 The frontend E2E tests (`frontend/e2e/`) drive a real browser against a
 running stack (`docker compose up -d` in `backend/`, migrations applied) and
 clean up the accounts they create. First run `npx playwright install
-chromium` once. They default to ports 3001/3000; when the stack runs on other
+chromium` once. Specs that need a consultation further in its life than the
+clock allows (e.g. a completed one to review) move it in time through
+`e2e/db.ts`, which connects with `backend/.env`'s database settings — so the
+database must be reachable from the machine running the tests. They default to ports 3001/3000; when the stack runs on other
 host ports, point them there:
 
 ```bash

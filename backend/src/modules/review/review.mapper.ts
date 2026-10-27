@@ -31,3 +31,46 @@ export function toPublicReview(review: Review) {
     channel: review.consultation.channel,
   };
 }
+
+// The reviewer's own view of their review, also shown to the lawyer of the
+// consultation (who knows the client anyway; anonymity is about the
+// public profile).
+export function toConsultationReview(review: Review) {
+  return {
+    rating: review.rating,
+    comment: review.comment,
+    isAnonymous: review.isAnonymous,
+    isHidden: review.isHidden,
+    createdAt: review.createdAt,
+    updatedAt: review.updatedAt,
+  };
+}
+
+export type ConsultationReview = ReturnType<typeof toConsultationReview>;
+
+// For moderation: the real reviewer, whatever they chose to show publicly.
+// Expects user (withDeleted), consultation and lawyerProfile.user loaded.
+export function toAdminReview(review: Review) {
+  return {
+    id: review.id,
+    rating: review.rating,
+    comment: review.comment,
+    isAnonymous: review.isAnonymous,
+    isHidden: review.isHidden,
+    createdAt: review.createdAt,
+    reviewer: {
+      id: review.user.id,
+      name: review.user.name,
+      email: review.user.email,
+      isDeleted: review.user.deletedAt !== null,
+    },
+    lawyer: {
+      slug: review.lawyerProfile.slug,
+      name: review.lawyerProfile.user.name,
+    },
+    serviceName: review.consultation.serviceName,
+    consultationSlug: review.consultation.slug,
+  };
+}
+
+export type AdminReview = ReturnType<typeof toAdminReview>;

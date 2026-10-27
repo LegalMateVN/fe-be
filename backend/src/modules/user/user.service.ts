@@ -24,6 +24,7 @@ import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity'
 import { Wallet } from '../wallet/entities/wallet.entity';
 import { WalletTransactionType } from '../wallet/enums/wallet.enums';
 import { WalletService } from '../wallet/wallet.service';
+import { AccountDeletionCancellations } from './account-deletion.cancellations.service';
 import { AccountDeletionGuard } from './account-deletion.guard.service';
 import { DeleteAccountDto } from './dto/deleteAccount.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
@@ -63,6 +64,7 @@ export class UserService {
     private readonly minioService: MinioService,
     private readonly configService: ConfigService,
     private readonly accountDeletionGuard: AccountDeletionGuard,
+    private readonly cancellations: AccountDeletionCancellations,
     private readonly walletService: WalletService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
@@ -360,11 +362,19 @@ export class UserService {
   }
 
   // Forced delete (§7): the account goes even though its wallet still has
-  // money in it. Blocking it and writing the money out happen in one
-  // transaction, in that order, so nothing can be spent in between; the
+  // money in it and consultations are still open. All of it happens in one
+  // transaction, in this order, so nothing can be spent in between:
+  //
+  //   block the account → cancel and refund its consultations → write out
+  //   whatever is left in the wallet
+  //
+  // The refunds have to land before the wallet is written out, or money
+  // that just came back from ESCROW would stay in a deleted account. The
   // admin then transfers the amount by hand, the way a payout works.
-  // Unfinished consultations still block it — cancelling those belongs to
-  // the consultation flow (step 4b), which doesn't exist yet.
+  //
+  // A consultation under dispute still blocks the deletion: that money has
+  // been released and is being argued over (step 7), so it isn't the
+  // deletion's to undo.
   async forceDelete(
     id: number,
     adminId: number,
@@ -375,12 +385,11 @@ export class UserService {
     if (user.role === Role.ADMIN) {
       throw new ForbiddenException(t('user.adminCannotBeDeleted'));
     }
-    const blockers = await this.accountDeletionGuard.findBlockers(id);
-    if (blockers.includes('activeConsultation')) {
-      throw new BadRequestException(t('user.deletionBlockedByConsultation'));
+    if ((await this.cancellations.countDisputes(id)) > 0) {
+      throw new BadRequestException(t('user.deletionBlockedByDispute'));
     }
 
-    const refunded = await this.dataSource.transaction(async (manager) => {
+    const outcome = await this.dataSource.transaction(async (manager) => {
       const result = await manager
         .createQueryBuilder()
         .update(User)
@@ -391,18 +400,28 @@ export class UserService {
         .where('id = :id AND "deletedAt" IS NULL', { id })
         .execute();
       if (!result.affected) return null;
-      return this.walletService.refundOnAccountDeletion(
+      const cancelled = await this.cancellations.cancelAll(
+        manager,
+        id,
+        adminId,
+      );
+      const refunded = await this.walletService.refundOnAccountDeletion(
         manager,
         id,
         adminId,
         note,
       );
+      return { cancelled, refunded };
     });
-    if (refunded === null) return null;
+    if (outcome === null) return null;
     this.logger.log(
-      `Force-deleted user id=${id} by admin id=${adminId}, wrote out ${refunded}`,
+      `Force-deleted user id=${id} by admin id=${adminId}, cancelled ${outcome.cancelled} consultation(s), wrote out ${outcome.refunded}`,
     );
-    return { deletedId: id, refundedAmount: refunded };
+    return {
+      deletedId: id,
+      refundedAmount: outcome.refunded,
+      cancelledConsultations: outcome.cancelled,
+    };
   }
 
   async deleteOwnAccount(id: number, dto: DeleteAccountDto): Promise<void> {
@@ -634,4 +653,5 @@ export class UserService {
 export interface ForcedDeletion {
   deletedId: number;
   refundedAmount: number;
+  cancelledConsultations: number;
 }

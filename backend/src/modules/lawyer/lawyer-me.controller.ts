@@ -23,6 +23,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
+import { throttleLimit } from 'src/guards/throttler.guard';
 import { memoryStorage } from 'multer';
 import { fixMulterFilenameEncoding } from 'src/common/multer-filename.util';
 import { CurrentUser } from 'src/decorators/current-user.decorator';
@@ -52,8 +53,11 @@ import {
 
 // Applied by the global AppThrottlerGuard (app.module.ts). Adding
 // ThrottlerGuard to this controller too would count each request twice
-// against the same limit.
-const UPLOAD_RATE_LIMIT = { default: { limit: 10, ttl: 60_000 } };
+// against the same limit. The limit is raised for the e2e suite the same
+// way as the others (see throttleLimit).
+const UPLOAD_RATE_LIMIT = {
+  default: { limit: throttleLimit('UPLOAD_THROTTLE_LIMIT', 10), ttl: 60_000 },
+};
 
 // Rate limit, Swagger multipart schema and in-memory file parsing shared
 // by both document upload routes.

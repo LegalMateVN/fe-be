@@ -33,11 +33,7 @@ import {
 } from "@/lib/topup";
 import { cn } from "@/lib/utils";
 import * as topupService from "@/services/topup.service";
-import type {
-  PaymentProvider,
-  TopupOptions,
-  TopupOrder,
-} from "@/types/topup";
+import type { PaymentProvider, TopupOptions, TopupOrder } from "@/types/topup";
 
 const RECENT_LIMIT = 5;
 
@@ -49,7 +45,11 @@ const PROVIDER_ICON: Record<PaymentProvider, React.ReactNode> = {
 // Top up the wallet: pick a gateway and an amount, then pay on the
 // gateway's own page, which sends the user back to /wallet/topups/:orderCode.
 export default function TopupPage() {
-  return <RequireWalletOwner>{() => <TopupContent />}</RequireWalletOwner>;
+  return (
+    <RequireWalletOwner>
+      <TopupContent />
+    </RequireWalletOwner>
+  );
 }
 
 function TopupContent() {
@@ -141,7 +141,9 @@ function TopupContent() {
             {t("topup.backToWallet")}
           </Link>
           <h1 className="text-2xl font-bold">{t("topup.title")}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{t("topup.subtitle")}</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t("topup.subtitle")}
+          </p>
         </div>
 
         {pendingOrder && (
@@ -184,7 +186,9 @@ function TopupContent() {
             className="space-y-5 rounded-lg border bg-card p-5 shadow-sm"
           >
             <div>
-              <h2 className="mb-2 text-sm font-semibold">{t("topup.methodLabel")}</h2>
+              <h2 className="mb-2 text-sm font-semibold">
+                {t("topup.methodLabel")}
+              </h2>
               <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
                 {options?.providers.map((option) => (
                   <button
@@ -235,7 +239,10 @@ function TopupContent() {
             </div>
 
             <div>
-              <label htmlFor="topup-amount" className="mb-2 block text-sm font-semibold">
+              <label
+                htmlFor="topup-amount"
+                className="mb-2 block text-sm font-semibold"
+              >
                 {t("topup.amountLabel")}
               </label>
               <Input

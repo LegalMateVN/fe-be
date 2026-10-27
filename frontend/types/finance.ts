@@ -1,5 +1,6 @@
 // Mirrors backend/src/modules/finance (finance.mapper.ts).
 
+import type { ConsultationStatus } from "@/types/consultation";
 import type { WalletTransactionType } from "@/types/wallet";
 
 export interface FinanceSummary {
@@ -17,6 +18,10 @@ export interface FinanceSummary {
   // What is waiting for someone.
   pendingWithdrawalCount: number;
   pendingWithdrawalAmount: number;
+  // Held for a consultation whose time is up with no outcome sent: money
+  // nothing moves on its own.
+  overdueConsultationCount: number;
+  overdueConsultationAmount: number;
   // §6's invariant; false means the ledger and the balances have drifted.
   walletsTotal: number;
   expectedTotal: number;
@@ -39,4 +44,18 @@ export interface FinanceTransaction {
   ownerId: number | null;
   ownerName: string | null;
   ownerEmail: string | null;
+}
+
+// A consultation whose price is still in ESCROW. overdueSince is set once
+// its time is up and the lawyer hasn't sent the outcome.
+export interface HeldConsultation {
+  slug: string;
+  serviceName: string;
+  clientName: string;
+  lawyerName: string;
+  startAt: string;
+  endAt: string;
+  status: ConsultationStatus;
+  price: number;
+  overdueSince: string | null;
 }

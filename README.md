@@ -88,7 +88,7 @@ HTTP; this repo contains no RAG logic itself.
 | AI settings (thinking levels, Gemini provider/model) | ✅ | `thinking-level`, `gemini-provider`, `gemini-model` |
 | Popular-question statistics for the AI assistant | 🚧 | Source data is the AI chat messages in Mongo |
 | Lawyer management + verification queue (view credentials, approve/reject with reason, credential update requests, lock/unlock) | ✅ | `/admin/lawyers`, notifications to admins and lawyers |
-| Consultation monitoring, history, dispute handling | 🚧 | |
+| Consultation monitoring, history, dispute handling | 🔄 | `/admin/finance` lists the consultations ESCROW is still holding money for, longest ended first, and flags the ones past their time with no outcome — those the cron only reminds about, so nothing resolves them without an admin. The full history and dispute handling come with step 7 |
 | Manual wallet adjustment (credit/debit with a reason shown to the user) | ✅ | Wallet button on the user list; for demos before top-ups exist |
 | Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | ✅ | `/admin/finance`: where the money sits, what has flowed through, the whole ledger with a type filter, and §6's invariant checked on screen. The payout queue is `/admin/withdrawals` |
 

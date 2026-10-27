@@ -80,13 +80,18 @@ export function WalletContent({ isLawyer }: { isLawyer: boolean }) {
           </p>
         </div>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Link
-            href="/wallet/topup"
-            className={cn(buttonVariants(), "h-10 w-full sm:w-auto")}
-          >
-            <Plus className="size-4" />
-            {t("topup.cta")}
-          </Link>
+          {/* Topping up is the client's; a lawyer's wallet only ever fills
+              from their earnings, and the top-up pages live on the public
+              site a lawyer has no way into (§2). */}
+          {!isLawyer && (
+            <Link
+              href="/wallet/topup"
+              className={cn(buttonVariants(), "h-10 w-full sm:w-auto")}
+            >
+              <Plus className="size-4" />
+              {t("topup.cta")}
+            </Link>
+          )}
           <Link
             href={isLawyer ? "/lawyer/withdraw" : "/wallet/withdraw"}
             className={cn(

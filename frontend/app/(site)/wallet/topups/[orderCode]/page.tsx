@@ -39,7 +39,8 @@ const MAX_POLLS_AFTER_FAILED_ATTEMPT = 3;
 function gatewaySaysNotPaid(params: URLSearchParams): boolean {
   const momoResult = params.get("resultCode");
   return (
-    (momoResult !== null && momoResult !== "0") || params.get("cancel") === "true"
+    (momoResult !== null && momoResult !== "0") ||
+    params.get("cancel") === "true"
   );
 }
 
@@ -47,7 +48,11 @@ function gatewaySaysNotPaid(params: URLSearchParams): boolean {
 // backend check the order with the gateway, so it doesn't depend on the
 // gateway's webhook reaching the server.
 export default function TopupResultPage() {
-  return <RequireWalletOwner>{() => <TopupResult />}</RequireWalletOwner>;
+  return (
+    <RequireWalletOwner>
+      <TopupResult />
+    </RequireWalletOwner>
+  );
 }
 
 function TopupResult() {
@@ -138,16 +143,26 @@ function TopupResult() {
 
           {order && (
             <dl className="mt-6 grid grid-cols-2 gap-y-2 rounded-lg border bg-muted/40 p-4 text-left text-sm">
-              <dt className="text-muted-foreground">{t("topup.amountLabel")}</dt>
+              <dt className="text-muted-foreground">
+                {t("topup.amountLabel")}
+              </dt>
               <dd className="text-right font-semibold tabular-nums">
                 {formatVnd(order.amount, locale)}
               </dd>
-              <dt className="text-muted-foreground">{t("topup.methodLabel")}</dt>
-              <dd className="text-right">{t(PROVIDER_LABEL[order.provider])}</dd>
+              <dt className="text-muted-foreground">
+                {t("topup.methodLabel")}
+              </dt>
+              <dd className="text-right">
+                {t(PROVIDER_LABEL[order.provider])}
+              </dd>
               <dt className="text-muted-foreground">{t("topup.orderCode")}</dt>
-              <dd className="text-right font-mono text-xs leading-5">{order.orderCode}</dd>
+              <dd className="text-right font-mono text-xs leading-5">
+                {order.orderCode}
+              </dd>
               <dt className="text-muted-foreground">{t("topup.createdAt")}</dt>
-              <dd className="text-right">{formatDateTime(order.createdAt, locale)}</dd>
+              <dd className="text-right">
+                {formatDateTime(order.createdAt, locale)}
+              </dd>
             </dl>
           )}
 
@@ -155,14 +170,15 @@ function TopupResult() {
             <Link href="/wallet" className={cn(buttonVariants(), "h-10")}>
               {t("topup.backToWallet")}
             </Link>
-            {order && ["cancelled", "expired", "failed"].includes(order.status) && (
-              <Link
-                href="/wallet/topup"
-                className={cn(buttonVariants({ variant: "outline" }), "h-10")}
-              >
-                {t("topup.tryAgain")}
-              </Link>
-            )}
+            {order &&
+              ["cancelled", "expired", "failed"].includes(order.status) && (
+                <Link
+                  href="/wallet/topup"
+                  className={cn(buttonVariants({ variant: "outline" }), "h-10")}
+                >
+                  {t("topup.tryAgain")}
+                </Link>
+              )}
           </div>
         </div>
       </div>
@@ -188,7 +204,9 @@ function ResultBody({
       <>
         <CheckCircle2 className="mx-auto size-12 text-emerald-600" />
         <h1 className="mt-4 text-xl font-bold">{t("topup.paidTitle")}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t("topup.paidHint")}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {t("topup.paidHint")}
+        </p>
       </>
     );
   }
@@ -199,7 +217,9 @@ function ResultBody({
     return (
       <>
         <XCircle className="mx-auto size-12 text-muted-foreground" />
-        <h1 className="mt-4 text-xl font-bold">{t("topup.attemptFailedTitle")}</h1>
+        <h1 className="mt-4 text-xl font-bold">
+          {t("topup.attemptFailedTitle")}
+        </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {t("topup.attemptFailedHint")}
         </p>
@@ -262,7 +282,9 @@ function ResultBody({
     <>
       <XCircle className="mx-auto size-12 text-muted-foreground" />
       <h1 className="mt-4 text-xl font-bold">{message}</h1>
-      <p className="mt-2 text-sm text-muted-foreground">{t("topup.notChargedHint")}</p>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {t("topup.notChargedHint")}
+      </p>
     </>
   );
 }

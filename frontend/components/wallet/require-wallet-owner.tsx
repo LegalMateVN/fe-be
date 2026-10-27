@@ -5,14 +5,15 @@ import { useEffect } from "react";
 
 import { loginPathFor } from "@/lib/portal";
 import { useAuthStore } from "@/store/auth-store";
-import type { UserRole } from "@/types/user";
 
-// The wallet pages are for users and lawyers; a guest goes to the login page,
-// an admin (who has no wallet) to the admin area.
+// Guards the top-up pages, which are the client's: a lawyer's wallet fills
+// from their earnings and their portal has no way into the public site
+// (§2), so they go back to their own wallet. A guest goes to the login
+// page and an admin, who has no wallet at all, to the admin area.
 export function RequireWalletOwner({
   children,
 }: {
-  children: (role: UserRole) => React.ReactNode;
+  children: React.ReactNode;
 }) {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
@@ -24,11 +25,13 @@ export function RequireWalletOwner({
       router.push(loginPathFor("user"));
     } else if (user.role === "admin") {
       router.push("/admin/dashboard");
+    } else if (user.role === "lawyer") {
+      router.push("/lawyer/wallet");
     }
   }, [hasHydrated, user, router]);
 
-  if (!hasHydrated || !user || user.role === "admin") {
+  if (!hasHydrated || !user || user.role !== "user") {
     return null;
   }
-  return <>{children(user.role)}</>;
+  return <>{children}</>;
 }

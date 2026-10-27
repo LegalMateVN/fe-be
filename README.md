@@ -59,7 +59,7 @@ HTTP; this repo contains no RAG logic itself.
 | Pick a service offering and send a hire request | ✅ scheduled / 🚧 instant | The profile's sticky booking panel works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`). A scheduled booking is confirmed in a dialog against the wallet balance and sent to `POST /consultations` (`ConsultationBookingService`): the price is held in `ESCROW` and the lawyer is notified. Guests sign in first (`/login?next=…`). Instant requests still show the coming-soon dialog |
 | My bookings: upcoming and past, details, cancel, the lawyer's outcome | ✅ | `/consultations`, `/consultations/[slug]` (also in the account menu). Cancelling up to `cancelCutoffMinutes` before the start refunds in full; declined, expired and cancelled bookings show the refund. Reminders in the app and by email before the start — `phase2-data-model.md` §4, §7 |
 | Realtime chat + 1-1 audio/video call within a consultation | 🚧 | Socket.IO + WebRTC |
-| Review / report a lawyer after a completed consultation | ✅ review / 🚧 report | On `/consultations/[slug]` once completed: 1–5 stars, optional comment, anonymous on the public page; editable. Updates the lawyer's rating and notifies them — `phase2-data-model.md` §3.2 |
+| Review / report a lawyer after a completed consultation | ✅ | On `/consultations/[slug]` once completed: 1–5 stars, optional comment, anonymous on the public page; editable. Updates the lawyer's rating and notifies them. Report the lawyer, or dispute a completed consultation while the earning is on hold (it stays frozen until an admin decides) — `phase2-data-model.md` §3.2, §6 |
 | Wallet: balance and transaction history | ✅ | `/wallet` for users, `/lawyer/wallet` in the lawyer portal, `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
 | Wallet top-up: PayOS (VietQR, real money) and MoMo (sandbox) | ✅ | `/wallet/topup` → gateway page → `/wallet/topups/:orderCode`; `topup` module, one class per gateway. Set the keys in `backend/.env` (see `.env.example`), check PayOS with `npm run payos:check`. Works on localhost without a webhook: the order is confirmed by asking the gateway |
 | Wallet: withdrawal request | ✅ | `/wallet/withdraw` (`/lawyer/withdraw` in the portal): save a bank account, ask to be paid out. The money moves to `ESCROW` at once and comes back if the request is refused or cancelled; an admin transfers it by hand — see `phase2-data-model.md` §3.3 / §6 |
@@ -89,7 +89,8 @@ HTTP; this repo contains no RAG logic itself.
 | Popular-question statistics for the AI assistant | 🚧 | Source data is the AI chat messages in Mongo |
 | Lawyer management + verification queue (view credentials, approve/reject with reason, credential update requests, lock/unlock) | ✅ | `/admin/lawyers`, notifications to admins and lawyers |
 | Review moderation (every review with its real reviewer, hide/show) | ✅ | `/admin/reviews`: filter by visibility, stars, anonymity, with a comment; search by client or lawyer name or email; a hidden review leaves the public profile and the rating |
-| Consultation monitoring, history, dispute handling | 🚧 | |
+| Reports and disputes queue: decide a dispute with a partial or full refund (90/10 from the lawyer's pending earning and the fee) or dismiss it | ✅ | `/admin/reports`, `/admin/reports/[id]`; `ReportService`, `WalletService.refundDisputedConsultation` |
+| Consultation monitoring, history | 🚧 | |
 | Manual wallet adjustment (credit/debit with a reason shown to the user) | ✅ | Wallet button on the user list; for demos before top-ups exist |
 | Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | ✅ | `/admin/finance`: where the money sits, what has flowed through, the whole ledger with a type filter, and §6's invariant checked on screen. The payout queue is `/admin/withdrawals` |
 
@@ -296,7 +297,7 @@ has no `ts-node`).
 Naming: `src/database/migrations/<timestamp>-<PascalCaseDescription>.ts`, class
 `<PascalCaseDescription><timestamp>`. The project uses a sequential fake
 timestamp — use the next number after the highest existing one (currently
-`1700000000043`, so the next is `1700000000044`). Every migration needs a
+`1700000000044`, so the next is `1700000000045`). Every migration needs a
 working `down()`, and a header comment explaining **why** the change exists.
 
 ### Demo data
@@ -504,7 +505,7 @@ the sign-in pages `app/(auth)`: `/login`, `/register` (clients only),
 `/admin/login` they use `components/auth/auth-shell.tsx` (a pitch panel beside
 the form, no site header or footer); the lawyer portal `app/lawyer`: `/lawyer/login`, `/lawyer/register`, `/lawyer/preview`
 (full-screen preview of the public page, opened from the services page) and `/lawyer/(protected)/{consultations,profile,services,schedule,wallet,account}`
-(sidebar layout), `/admin/login`, `/admin/(protected)/{dashboard,users,lawyers,reviews,finance,withdrawals,documents,ai-management,practice-areas,settings,account}`.
+(sidebar layout), `/admin/login`, `/admin/(protected)/{dashboard,users,lawyers,reports,reviews,finance,withdrawals,documents,ai-management,practice-areas,settings,account}`.
 Each role signs in on its own page and gets its own interface (`lib/portal.ts`);
 `/profile` is the clients' account page and sends lawyers/admins to theirs.
 

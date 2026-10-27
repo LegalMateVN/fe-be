@@ -25,7 +25,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Còn: 4c tư vấn ngay |
 | 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed` (không thêm migration) |
 | 6 | Chat realtime | ⏳ |
-| 7 | Đánh giá, báo cáo, tranh chấp | 🔄 Bảng `Reviews` đã có (PR #9). 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (nhánh `feat/consultation-reviews`, không thêm migration). Còn: 7b báo cáo luật sư, khiếu nại và admin xử lý tranh chấp |
+| 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, nhánh `feat/consultation-disputes`) |
 | 8 | Gọi điện | ⏳ |
 | 9 | AI gợi ý luật sư khi không trả lời được | ⏳ |
 
@@ -379,6 +379,13 @@ chồng lên phiên đã đặt lịch. Ngoài ra, code kiểm tra giờ đặt 
   `call_ended`, `call_declined`, `call_timeout`, `summary_submitted`,
   `reminder_sent`. Dùng để xét vắng mặt và làm bằng chứng khi tranh chấp.
 - `ConsultationCallSessions` làm ở bước 8.
+- `Reports` (bước 7b, `ReportService`, migration 044): luôn gắn với một phiên
+  của chính người gửi (chỉ ai đã làm việc với luật sư mới báo cáo được), không
+  báo cáo được phiên còn `requested` hoặc `expired`. Mỗi phiên tối đa một báo
+  cáo đang mở cho mỗi loại, và một khiếu nại (`dispute_refund`) duy nhất (unique
+  index một phần). Báo cáo thường chỉ admin và người gửi thấy; khiếu nại thì
+  luật sư thấy nội dung và kết quả. Admin: `open` → `reviewing` ("Nhận xử lý")
+  → `resolved` / `dismissed`, bắt buộc ghi phản hồi.
 - `Reviews` (bước 7a, `ReviewService`): chỉ khách của phiên, khi phiên đã
   `completed` (hoặc `disputed`); mỗi phiên một đánh giá
   (`POST /consultations/:slug/review`), khách sửa được (`PATCH`, giống amaz),
@@ -771,7 +778,19 @@ gì và trả `false`; số tiền 0 (phiên miễn phí) cũng không làm gì.
 | `settleEarning(m, { consultationId, lawyerUserId, amount })` | Hết `earningHoldHours`, không khiếu nại | luật sư `pendingBalance` → `balance` | Phải đã release đúng `amount` |
 
 Kiểm tra sai thì ném `LedgerMismatchError` (lỗi của bên gọi, không phải lỗi
-người dùng). Hoàn tiền khi tranh chấp sau release làm ở bước 7.
+người dùng).
+
+| Hàm | Khi nào | Tiền đi | Kiểm tra |
+|---|---|---|---|
+| `refundDisputedConsultation(m, { consultationId, userId, lawyerUserId, amount, lawyerEarning, platformFee })` | Admin chấp nhận khiếu nại (bước 7b) | luật sư `pendingBalance` + `PLATFORM_REVENUE` → user `balance` theo tỷ lệ lúc thuê (`splitDisputeRefund`, làm tròn phần luật sư); phần thu nhập còn lại `pendingBalance` → `balance` ngay | Đã release đúng `lawyerEarning` và `fee`, chưa settle, chưa hoàn khiếu nại; `amount` từ 1 tới giá |
+
+Hàm này chỉ thêm vào ví, không đổi hàm cũ: hoàn và chốt phần còn lại trong cùng
+một lần chuyển, nên `settleEarning` (đòi đúng số đã release) không phải sửa.
+Khiếu nại chỉ mở được khi phiên `completed`, tiền `released` và `now < settleAt`;
+lệnh đổi sang `disputed` lặp lại điều kiện đó trong `UPDATE … WHERE`, còn cron
+chỉ chốt phiên `completed`, nên khiếu nại và chốt thu nhập không thể cùng xảy
+ra. Admin bác khiếu nại thì phiên về `completed`, cron chốt như thường (ngay
+nếu `settleAt` đã qua).
 `Consultations.settlementStatus` (migration 040) đổi cùng transaction với lệnh
 chuyển tiền; `settleAt` ghi lúc release. Phiên có trước migration (dữ liệu
 demo) được điền theo `status`.
@@ -914,7 +933,7 @@ di chuyển từ màn ví, nạp tiền và rút tiền.
 | 4. Phiên tư vấn | `Consultations` kèm 2 ràng buộc `EXCLUDE` (✅ migration 037), `settlementStatus` / `settleAt` và `ConsultationEvents` (✅ migration 040), `Conversations`, cron |
 | 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions` (✅ migration 039), `TopupOrders` (✅ migration 041), `BankAccounts` và `WithdrawalRequests` (✅ migration 042), loại `account_deletion_refund` (✅ migration 043) |
 | 6. Chat realtime | Socket.IO gateway, `consultation_messages` (MongoDB), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
-| 7. Đánh giá, báo cáo | `Reviews` (✅ migration 038), `Reports`, xử lý tranh chấp |
+| 7. Đánh giá, báo cáo | `Reviews` (✅ migration 038), `Reports` (✅ migration 044), xử lý tranh chấp |
 | 8. Gọi điện | `ConsultationCallSessions` |
 | 9. AI gợi ý luật sư | Không thêm bảng: AI trả `status: "no_context"`, backend gợi ý luật sư theo `PracticeAreas` |
 
@@ -926,4 +945,4 @@ socket để đổ chuông và theo dõi `lastSeenAt`).
 `consultation_confirmed`, `consultation_rejected`, `consultation_expired`,
 `consultation_cancelled`, `consultation_reminder`, `consultation_started`,
 `summary_required`, `consultation_completed`, `new_message`, `dispute_opened`,
-`dispute_resolved`, `review_received`, `review_updated` (gửi luật sư), `topup_succeeded`, `withdrawal_paid`, `withdrawal_rejected`.
+`dispute_resolved`, `dispute_dismissed`, `report_submitted` (gửi admin), `report_resolved`, `review_received`, `review_updated` (gửi luật sư), `topup_succeeded`, `withdrawal_paid`, `withdrawal_rejected`.

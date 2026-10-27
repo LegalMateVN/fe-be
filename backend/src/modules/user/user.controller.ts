@@ -430,9 +430,9 @@ export class UserController {
   @HttpCode(HttpStatus.OK)
   @Roles(Role.ADMIN)
   @ApiOperation({
-    summary: 'Delete a user that still holds money',
+    summary: 'Delete a user that still holds money or has open consultations',
     description:
-      "Writes what is left in the wallet out of the system (the admin transfers it by hand) and soft-deletes the account. Refused while the user still has an unfinished consultation. See phase2-data-model.md §7.",
+      'Cancels and refunds every unfinished consultation of the account, then writes what is left in the wallet out of the system (the admin transfers it by hand) and soft-deletes the account, all in one transaction. Refused while a consultation is under dispute. See phase2-data-model.md §7.',
   })
   async forceRemove(
     @CurrentUser() currentUser: User,

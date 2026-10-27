@@ -230,23 +230,28 @@ export class ConsultationService {
 
   // ── Helpers ────────────────────────────────────────────────────────────
 
-  // withDeleted: a deleted account's consultations stay visible to the
-  // other side (phase2-data-model.md §7).
+  // A consultation is a record both sides keep, so a deleted account's
+  // consultations stay visible to the other one (phase2-data-model.md §7).
+  // That is what withDeleted() is for here, and it has to come before the
+  // joins: Users.deletedAt is a @DeleteDateColumn, so after them TypeORM
+  // has already added "deletedAt IS NULL" to the join condition and the
+  // row disappears the moment the other account goes. Same ordering rule
+  // as the admin ledger query (§6).
   private clientQuery(clientId: number): SelectQueryBuilder<Consultation> {
     return this.consultationRepository
       .createQueryBuilder('consultation')
+      .withDeleted()
       .innerJoinAndSelect('consultation.lawyerProfile', 'lawyerProfile')
       .innerJoinAndSelect('lawyerProfile.user', 'lawyerUser')
-      .withDeleted()
       .where('consultation.userId = :clientId', { clientId });
   }
 
   private lawyerQuery(lawyerUserId: number): SelectQueryBuilder<Consultation> {
     return this.consultationRepository
       .createQueryBuilder('consultation')
+      .withDeleted()
       .innerJoin('consultation.lawyerProfile', 'lawyerProfile')
       .innerJoinAndSelect('consultation.user', 'client')
-      .withDeleted()
       .where('lawyerProfile.userId = :lawyerUserId', { lawyerUserId });
   }
 

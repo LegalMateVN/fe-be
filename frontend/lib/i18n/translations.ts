@@ -127,9 +127,10 @@ export const vi = {
   "adminUsers.blockerActiveConsultation": "Còn phiên tư vấn chưa kết thúc.",
   "adminUsers.forceDeleteNoteLabel": "Đã hoàn tiền cho người dùng bằng cách nào?",
   "adminUsers.forceDeleteHint": "Số dư còn lại sẽ được ghi ra khỏi ví và lưu kèm ghi chú này trong sổ cái. Bạn tự chuyển tiền cho người dùng.",
-  "adminUsers.forceDeleteUnavailable": "Phải xử lý xong phiên tư vấn trước, hệ thống chưa cho xoá cưỡng bức trong trường hợp này.",
+  "adminUsers.forceDeleteCancelsConsultations": "Các phiên tư vấn chưa kết thúc sẽ bị huỷ và hoàn tiền đầy đủ cho người đặt. Phiên đang khiếu nại thì không xoá được, phải xử lý khiếu nại trước.",
   "adminUsers.forceDeleteConfirm": "Xoá và ghi hoàn số dư",
   "adminUsers.forceDeleteDone": "Đã xoá {email} và ghi hoàn {amount}.",
+  "adminUsers.forceDeleteDoneWithConsultations": "Đã xoá {email}, huỷ và hoàn tiền {count} phiên tư vấn, ghi hoàn {amount}.",
 
   "adminLayout.navDocuments": "Tài liệu",
   "adminLayout.navAiManagement": "Quản lý AI",
@@ -1498,9 +1499,10 @@ export const en: Record<keyof typeof vi, string> = {
   "adminUsers.blockerActiveConsultation": "A consultation has not finished yet.",
   "adminUsers.forceDeleteNoteLabel": "How was the money given back?",
   "adminUsers.forceDeleteHint": "What is left is written out of the wallet with this note on the ledger. You hand the money over yourself.",
-  "adminUsers.forceDeleteUnavailable": "Settle the consultation first; a forced delete is not offered in that case.",
+  "adminUsers.forceDeleteCancelsConsultations": "Unfinished consultations are cancelled and refunded in full to whoever booked them. An account with a consultation under dispute can't be deleted until the dispute is settled.",
   "adminUsers.forceDeleteConfirm": "Delete and write the balance out",
   "adminUsers.forceDeleteDone": "Deleted {email} and wrote out {amount}.",
+  "adminUsers.forceDeleteDoneWithConsultations": "Deleted {email}, cancelled and refunded {count} consultation(s), wrote out {amount}.",
 
   "adminLayout.navDocuments": "Documents",
   "adminLayout.navAiManagement": "AI Management",

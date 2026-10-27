@@ -3,6 +3,7 @@
 import {
   Banknote,
   BriefcaseBusiness,
+  CalendarCheck,
   CalendarClock,
   ChevronsUpDown,
   ListChecks,
@@ -58,9 +59,15 @@ import { useAuthStore } from "@/store/auth-store";
 
 type NavItem = { href: string; label: TranslationKey; icon: typeof UserRound };
 
-// Grouped so the next steps (requests, consultations, earnings) slot in as
-// new groups/items.
+// Grouped so the next steps (earnings, withdrawals) slot in as new
+// groups/items.
 const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
+  {
+    label: "lawyerNav.groupConsultations",
+    items: [
+      { href: "/lawyer/consultations", label: "lawyerNav.consultations", icon: CalendarCheck },
+    ],
+  },
   {
     label: "lawyerNav.groupPractice",
     items: [
@@ -125,7 +132,7 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
                   {group.items.map(({ href, label, icon: Icon }) => (
                     <SidebarMenuItem key={href}>
                       <SidebarMenuButton
-                        isActive={pathname === href}
+                        isActive={pathname === href || pathname.startsWith(`${href}/`)}
                         render={<Link href={href} />}
                         className="h-10 text-[15px] [&_svg]:size-4.5"
                       >

@@ -23,7 +23,24 @@ export type SettlementStatus =
   | "refunded"
   | "partially_refunded";
 
-export interface ClientConsultation {
+export type CancelledBy = "client" | "lawyer";
+
+// The lawyer's "Kết quả tư vấn", required to complete a consultation.
+export interface ConsultationOutcome {
+  summary: string;
+  legalBasis: string;
+  recommendations: string;
+  submittedAt: string;
+}
+
+// The other side. name is null for a deleted account (shown as "Tài khoản
+// đã xoá").
+export interface ConsultationPerson {
+  name: string | null;
+  avatarUrl: string | null;
+}
+
+interface ConsultationBase {
   slug: string;
   mode: ConsultationMode;
   channel: ServiceChannel;
@@ -35,8 +52,40 @@ export interface ClientConsultation {
   serviceName: string;
   price: number;
   problemDescription: string;
-  lawyer: { slug: string; name: string };
+  cancelledBy: CancelledBy | null;
+  // A cancellation's or a rejection's reason.
+  cancelReason: string | null;
+  outcome: ConsultationOutcome | null;
+  completedAt: string | null;
   createdAt: string;
+}
+
+export interface ClientConsultation extends ConsultationBase {
+  lawyer: ConsultationPerson & { slug: string };
+  actions: { canCancel: boolean; cancelDeadline: string | null };
+}
+
+export interface LawyerConsultation extends ConsultationBase {
+  client: ConsultationPerson;
+  platformFee: number;
+  lawyerEarning: number;
+  // When a released earning becomes withdrawable.
+  settleAt: string | null;
+  actions: {
+    canRespond: boolean;
+    canCancel: boolean;
+    cancelDeadline: string | null;
+    canSubmitSummary: boolean;
+  };
+}
+
+export type ClientConsultationTab = "upcoming" | "past";
+export type LawyerConsultationTab = "requests" | "upcoming" | "past";
+
+export interface ConsultationOutcomePayload {
+  summary: string;
+  legalBasis: string;
+  recommendations: string;
 }
 
 export interface CreateConsultationPayload {

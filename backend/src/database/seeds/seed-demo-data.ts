@@ -797,8 +797,9 @@ function toConsultationValues(
             row.startAt.getTime(),
           ),
         );
-  const platformFee = Math.round(
-    (service.price * settings.platformFeePercent) / 100,
+  const { platformFee } = splitPrice(
+    service.price,
+    settings.platformFeePercent,
   );
   const completedAt = row.completed
     ? new Date(endAt.getTime() + 15 * MINUTE_MS)
@@ -835,11 +836,24 @@ function toConsultationValues(
   ];
 }
 
-// Past demo consultations never went through the wallet ledger: the
-// status only says where the money would be, so the rows look like real
-// ones on every page. The live ones (requested / confirmed) do hold real
-// ledger money (holdDemoBookings), so the lifecycle and its cron can
-// refund or release them like any booking.
+// The fee the platform takes and what is left for the lawyer, the way
+// ConsultationBookingService works it out at hire time. Shared so the
+// Consultations rows and the ledger entries behind them can't disagree.
+function splitPrice(
+  price: number,
+  feePercent: number,
+): { platformFee: number; lawyerEarning: number } {
+  const platformFee = Math.round((price * feePercent) / 100);
+  return { platformFee, lawyerEarning: price - platformFee };
+}
+
+// Every demo consultation that ever held money goes through the real
+// ledger (runDemoMoney), so a demo lawyer's wallet, their earnings page
+// and the admin's finance screen all agree with each other and with §6's
+// invariant. A completed one ends settled, with its earning withdrawable;
+// a live one stays held, so the lifecycle and its cron can refund or
+// release it like any booking. Only cancelled ones move no money: they
+// were refunded before this demo history begins.
 function settlementStatusFor(status: string): string {
   if (status === 'completed') return 'settled';
   if (status === 'cancelled') return 'refunded';
@@ -894,6 +908,44 @@ async function removeDemoData(): Promise<number> {
         amount: Number(consultation.price),
       });
     }
+
+    // The demo wallets and their history go further down, but ESCROW and
+    // PLATFORM_REVENUE outlive this: their side of the demo transfers has
+    // to come off too, or the platform keeps every fee a demo consultation
+    // ever paid while the adjustment that funded it is deleted, and §6's
+    // invariant is wrong by that much for good. Removing the rows and
+    // undoing their net is a teardown fixup, which is why it bypasses the
+    // ledger and belongs nowhere else.
+    await manager.query(
+      `WITH demo AS (
+         SELECT c."id" FROM "Consultations" c
+         WHERE c."userId" IN (SELECT "id" FROM "Users" WHERE "email" LIKE $1)
+            OR c."lawyerProfileId" IN (
+              SELECT p."id" FROM "LawyerProfiles" p
+              INNER JOIN "Users" u ON u."id" = p."userId"
+              WHERE u."email" LIKE $1
+            )
+       ),
+       removed AS (
+         DELETE FROM "WalletTransactions" t
+         USING "Wallets" w
+         WHERE t."walletId" = w."id" AND w."code" IS NOT NULL
+           AND t."refType" = 'consultation'
+           AND t."refId" IN (SELECT "id" FROM demo)
+         RETURNING t."walletId", t."bucket", t."direction", t."amount"
+       ),
+       net AS (
+         SELECT "walletId", "bucket",
+                SUM(CASE WHEN "direction" = 'credit' THEN "amount" ELSE -"amount" END) AS total
+         FROM removed GROUP BY "walletId", "bucket"
+       )
+       UPDATE "Wallets" w SET
+         "balance" = w."balance" - CASE WHEN net."bucket" = 'available' THEN net.total ELSE 0 END,
+         "pendingBalance" = w."pendingBalance" - CASE WHEN net."bucket" = 'pending' THEN net.total ELSE 0 END
+       FROM net WHERE net."walletId" = w."id"`,
+      [pattern],
+    );
+
     await manager.query(
       `DELETE FROM "Consultations"
        WHERE "userId" IN (SELECT "id" FROM "Users" WHERE "email" LIKE $1)
@@ -956,24 +1008,34 @@ async function removeDemoData(): Promise<number> {
   });
 }
 
-interface DemoHold {
+interface DemoMoney {
   consultationId: number;
   userId: number;
   price: number;
+  // Set when the consultation finished: the money leaves ESCROW for the
+  // lawyer instead of staying held.
+  completed?: {
+    lawyerUserId: number;
+    lawyerEarning: number;
+    platformFee: number;
+  };
 }
 
-// The live demo bookings hold their price in ESCROW like real ones: each
-// demo client gets an admin adjustment of exactly what their bookings cost
-// (so the ledger still adds up), then every booking is held through
-// WalletService.
-async function holdDemoBookings(
+// Puts the demo consultations' money through the real ledger, so the
+// numbers on every money screen come from the same place a real one's
+// would. Each demo client first gets an admin adjustment of exactly what
+// their consultations cost (the only money that enters out of nowhere, and
+// §6's invariant accounts for adjustments), then each consultation is
+// held; a completed one is also released to the lawyer and settled, which
+// is what gives a demo lawyer a wallet balance and an earnings history.
+async function runDemoMoney(
   manager: EntityManager,
-  holds: DemoHold[],
+  entries: DemoMoney[],
   adminId: number | null,
 ): Promise<void> {
   const totals = new Map<number, number>();
-  for (const hold of holds) {
-    totals.set(hold.userId, (totals.get(hold.userId) ?? 0) + hold.price);
+  for (const entry of entries) {
+    totals.set(entry.userId, (totals.get(entry.userId) ?? 0) + entry.price);
   }
   for (const [userId, total] of totals) {
     const [{ id: walletId }]: { id: number }[] = await manager.query(
@@ -996,11 +1058,26 @@ async function holdDemoBookings(
     );
   }
   const wallets = demoWalletService();
-  for (const hold of holds) {
+  for (const entry of entries) {
     await wallets.holdForConsultation(manager, {
-      consultationId: hold.consultationId,
-      userId: hold.userId,
-      amount: hold.price,
+      consultationId: entry.consultationId,
+      userId: entry.userId,
+      amount: entry.price,
+    });
+    if (!entry.completed) continue;
+    await wallets.releaseConsultation(manager, {
+      consultationId: entry.consultationId,
+      lawyerUserId: entry.completed.lawyerUserId,
+      lawyerEarning: entry.completed.lawyerEarning,
+      platformFee: entry.completed.platformFee,
+    });
+    // The dispute window of a consultation this old is long over, which is
+    // why the row says settled: the earning is in the lawyer's balance,
+    // not waiting in the pending bucket.
+    await wallets.settleEarning(manager, {
+      consultationId: entry.consultationId,
+      lawyerUserId: entry.completed.lawyerUserId,
+      amount: entry.completed.lawyerEarning,
     });
   }
 }
@@ -1164,7 +1241,7 @@ async function seedDemoData(): Promise<void> {
       clientIds.map((id) => [id, []]),
     );
     const profileIds: number[] = [];
-    const holds: DemoHold[] = [];
+    const money: DemoMoney[] = [];
     const now = Date.now();
 
     for (const [index, lawyer] of LAWYERS.entries()) {
@@ -1400,13 +1477,23 @@ async function seedDemoData(): Promise<void> {
       );
       const consultationIds = new Map(idRows.map((row) => [row.slug, row.id]));
       for (const row of rows) {
-        if (row.status === 'requested' || row.status === 'confirmed') {
-          holds.push({
-            consultationId: consultationIds.get(row.slug)!,
-            userId: row.userId,
-            price: row.service.price,
-          });
-        }
+        // A cancelled one was refunded before this history starts, so no
+        // money of it is left to move.
+        if (row.status === 'cancelled') continue;
+        const { platformFee, lawyerEarning } = splitPrice(
+          row.service.price,
+          settings.platformFeePercent,
+        );
+        money.push({
+          consultationId: consultationIds.get(row.slug)!,
+          userId: row.userId,
+          price: row.service.price,
+          ...(row.status === 'completed'
+            ? {
+                completed: { lawyerUserId: userId, lawyerEarning, platformFee },
+              }
+            : {}),
+        });
       }
       await insertRows(
         manager,
@@ -1448,7 +1535,7 @@ async function seedDemoData(): Promise<void> {
       );
     }
 
-    await holdDemoBookings(manager, holds, reviewerId);
+    await runDemoMoney(manager, money, reviewerId);
 
     // The profile counters are denormalized totals of the rows above.
     await manager.query(

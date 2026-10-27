@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CalendarCheck, CalendarX, FileCheck2, Loader2, X } from "lucide-react";
+import { AlertCircle, CalendarCheck, CalendarX, FileCheck2, Loader2, Star, X } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -16,6 +16,7 @@ import { ConsultationOutcomeView } from "@/components/consultation/consultation-
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
 import { OutcomeDialog } from "@/components/consultation/outcome-dialog";
 import { ReasonDialog } from "@/components/consultation/reason-dialog";
+import { ReviewCard } from "@/components/consultation/review-card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useDocumentTitle } from "@/hooks/use-document-title";
@@ -26,7 +27,7 @@ import { personName } from "@/lib/consultation";
 import { interpolate, type Locale, type TranslationKey } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
 import * as consultationService from "@/services/consultation.service";
-import type { LawyerConsultation } from "@/types/consultation";
+import type { LawyerConsultation, LawyerConsultationDetail } from "@/types/consultation";
 
 type OpenDialog = "reject" | "cancel" | "outcome" | null;
 
@@ -37,7 +38,7 @@ export default function LawyerConsultationPage() {
   const { t, locale } = useTranslation();
   useDocumentTitle(`${t("consultations.detailTitle")} · LegalMate`);
   const { slug } = useParams<{ slug: string }>();
-  const [consultation, setConsultation] = useState<LawyerConsultation | null>(null);
+  const [consultation, setConsultation] = useState<LawyerConsultationDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isAccepting, setIsAccepting] = useState(false);
@@ -63,7 +64,7 @@ export default function LawyerConsultationPage() {
     queueMicrotask(load);
   }, [load]);
 
-  const update = (updated: LawyerConsultation) => {
+  const update = (updated: LawyerConsultationDetail) => {
     setConsultation(updated);
     setLoadedAt(Date.now());
     setDialog(null);
@@ -145,6 +146,15 @@ export default function LawyerConsultationPage() {
           </section>
 
           {consultation.outcome && <ConsultationOutcomeView outcome={consultation.outcome} />}
+          {consultation.review && (
+            <section className="rounded-lg border bg-card p-5 shadow-sm">
+              <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold">
+                <Star className="size-5 text-amber-400" />
+                {t("review.clientReview")}
+              </h2>
+              <ReviewCard review={consultation.review} />
+            </section>
+          )}
           <ProblemSection text={consultation.problemDescription} />
 
           {dialog === "reject" && (

@@ -43,6 +43,8 @@ export interface ConsultationPerson {
 
 interface ConsultationBase {
   slug: string;
+  // The chat room for this pair; null on a booking made before step 6.
+  conversationSlug: string | null;
   mode: ConsultationMode;
   channel: ServiceChannel;
   status: ConsultationStatus;

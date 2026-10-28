@@ -117,6 +117,9 @@ export interface MyLawyerProfile extends LawyerProfileFields {
   rejectionReason: string | null;
   submittedAt: string | null;
   approvedAt: string | null;
+  // What is stored; `busy` is derived from a consultation in progress and
+  // only appears on the public profile.
+  availabilityStatus: AvailabilityStatus;
   user: LawyerUserSummary;
   practiceAreas: PracticeAreaSummary[];
   experiences: LawyerExperience[];

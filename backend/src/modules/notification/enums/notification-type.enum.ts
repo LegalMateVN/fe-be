@@ -38,6 +38,11 @@ export enum NotificationType {
   SUMMARY_REQUIRED = 'summary_required',
   // To the client, with the lawyer's outcome.
   CONSULTATION_COMPLETED = 'consultation_completed',
+  // To the other side, when a message arrives in a consultation's chat
+  // (step 6) — only while they have nothing unread in that thread yet, so
+  // a burst of messages is one bell. data: { consultationSlug,
+  // serviceName, name (the sender) }
+  NEW_MESSAGE = 'new_message',
   // To the lawyer, when the client reviews a consultation.
   // data: { consultationSlug, serviceName, rating, name (the client) }
   REVIEW_RECEIVED = 'review_received',

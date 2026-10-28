@@ -6,6 +6,7 @@ import { join } from 'path';
 import { Role } from 'src/global/globalEnum';
 import { ConsultationModule } from 'src/modules/consultation/consultation.module';
 import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
+import { Conversation } from 'src/modules/conversation/entities/conversation.entity';
 import { SettlementStatus } from 'src/modules/consultation/enums/consultation.enums';
 import { LawyerAvailability } from 'src/modules/lawyer/entities/lawyer-availability.entity';
 import { LawyerProfile } from 'src/modules/lawyer/entities/lawyer-profile.entity';
@@ -116,6 +117,20 @@ export class ConsultationFixtures {
       if (consultations.length > 0) {
         await manager.delete(Consultation, {
           id: In(consultations.map((row) => row.id)),
+        });
+      }
+      // Conversations point at Users and LawyerProfiles with RESTRICT
+      // (they are evidence in a dispute, §7), so the test threads have to
+      // go before the accounts do — and after the consultations, which
+      // point at them. Both sides are covered: a test client's threads,
+      // and a test lawyer's.
+      const profiles = await manager.findBy(LawyerProfile, {
+        userId: In(this.userIds),
+      });
+      await manager.delete(Conversation, { userId: In(this.userIds) });
+      if (profiles.length > 0) {
+        await manager.delete(Conversation, {
+          lawyerProfileId: In(profiles.map((profile) => profile.id)),
         });
       }
       // The test users' side of the ledger; the system wallets keep theirs.

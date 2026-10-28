@@ -24,7 +24,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
 | 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Còn: 4c tư vấn ngay |
 | 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration) |
-| 6 | Chat realtime | ⏳ |
+| 6 | Chat realtime | 🔄 6a xong: nền tảng realtime qua **Agora Signaling** thay Socket.IO (§4 phần realtime) — `Conversations`, `RealtimeDevices`, `consultation_messages` (Mongo, mang luôn trạng thái gửi hint), `POST /realtime/devices` (đăng ký + nhịp tim), `POST /realtime/signaling-token`, `GET /realtime/hint-verification-key`, `GET /realtime/chat-sync`, worker gửi hint 2 giây/lượt; phòng chat trong phiên tư vấn cho cả hai bên (`/conversations/:slug`), hộp thư `/messages` và `/lawyer/messages`, badge tin chưa đọc; trạng thái online theo nhịp tim + cron hạ `offline`, luật sư bật/tắt `available_now`; xét vắng mặt của luật sư lúc hết giờ phiên (§7) nhờ sự kiện `lawyer_joined`; chạy được khi `AGORA_ENABLED=false` (client hỏi lại `chat-sync` định kỳ) (migration 045, nhánh `feat/realtime-chat-agora`). Còn 6b: gửi file đính kèm trong phòng chat, và đổ chuông tư vấn ngay (chờ bước 4c tạo phiên `instant`) |
 | 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, nhánh `feat/consultation-disputes`) |
 | 8 | Gọi điện | ⏳ |
 | 9 | AI gợi ý luật sư khi không trả lời được | ⏳ |
@@ -34,13 +34,19 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 - Bước 4c/6: luật sư tự chuyển `busy` khi phiên bắt đầu và về lại khi kết
   thúc (§4, trạng thái sẵn sàng) — chỉ cần khi có tư vấn ngay, nên 4b chưa đổi
   `availabilityStatus`.
-- Bước 6: xét vắng mặt lúc hết giờ phiên (§7) cần sự kiện `lawyer_joined` do
-  phòng chat ghi; tới lúc đó cron chỉ nhắc luật sư nộp kết quả, tiền vẫn giữ.
+- ✅ Bước 6a: xét vắng mặt lúc hết giờ phiên (§7) đã làm — phòng chat ghi
+  `lawyer_joined` lần đầu luật sư mở phòng, cron `noShow` chạy trước bước nhắc
+  nộp kết quả, huỷ phiên và hoàn 100%, `noShowCount + 1`.
 - Admin: lịch sử phiên tư vấn đầy đủ và xử lý tranh chấp (bước 7). Danh sách
   phiên quá giờ chưa nộp kết quả đã có ở `/admin/finance` (§7, mục màn tài
   chính).
-- Bước 6: giữ tin nhắn người dùng ↔ luật sư khi một bên bị xoá, cách hiển thị
-  tài khoản đã xoá / bị khoá, thời hạn lưu (§7).
+- ✅ Bước 6a: tin nhắn người dùng ↔ luật sư được giữ khi một bên bị xoá
+  (`Conversations` trỏ `Users`/`LawyerProfiles` bằng `ON DELETE RESTRICT`, không
+  nằm trong `AccountPurgeService.anonymize`); phòng chat hiện "Tài khoản đã xoá"
+  và khoá ô nhập, tài khoản bị khoá thì ghi "tạm thời không hoạt động" (§7).
+  Còn lại: thời hạn lưu tin nhắn (con số chốt sau) và xoá nội dung khi quá hạn.
+- Bước 6b: gửi file đính kèm trong phòng chat (§3.2 `attachments[]`) — cần quyền
+  xem cho **cả hai** bên, khác chat AI (chỉ người tải lên xem được).
 - Mọi bảng mới trỏ tới `Users`/`LawyerProfiles`: quyết định là dữ liệu cá nhân
   (xoá trong `AccountPurgeService.anonymize`) hay bản ghi cần giữ
   (`ON DELETE RESTRICT`) (§7).
@@ -277,6 +283,7 @@ erDiagram
   Users ||--o{ Conversations : "tham gia"
   LawyerProfiles ||--o{ Conversations : "tham gia"
   Conversations ||--o{ Consultations : "gom theo cặp"
+  Users ||--o{ RealtimeDevices : "tab đang mở"
   Consultations ||--o{ ConsultationEvents : "nhật ký"
   Consultations ||--o| Reviews : "được đánh giá"
   Consultations ||--o{ Reports : "báo cáo, tranh chấp"
@@ -321,9 +328,17 @@ erDiagram
   }
   Conversations {
     int id PK
+    uuid slug UK
     int userId FK
     int lawyerProfileId FK
     timestamptz lastMessageAt
+  }
+  RealtimeDevices {
+    int id PK
+    int userId FK
+    uuid deviceId UK
+    timestamptz lastSeenAt
+    timestamptz createdAt
   }
   Reviews {
     int id PK
@@ -402,10 +417,21 @@ chồng lên phiên đã đặt lịch. Ngoài ra, code kiểm tra giờ đặt 
   xếp mới nhất / điểm cao nhất / thấp nhất (`QueryReviewsDto`); danh sách admin
   thêm lọc ẩn danh, đang hiện/đã ẩn, và tìm theo tên hoặc email của khách và
   luật sư.
-- MongoDB, collection `consultation_messages` (tách khỏi tin nhắn chat AI hiện
-  có): `conversationId`, `consultationId`, `senderId`, `type` (text / file /
-  system), `content`, `attachments[]` (`objectKey`, `fileName`, `mimeType`,
-  `size`), `readAt`, `createdAt`. Index (`conversationId`, `createdAt`).
+- MongoDB, collection `consultation_messages` (cùng Mongo với tin nhắn chat AI
+  cho đồng bộ, nhưng tách collection): `conversationId`, `consultationId`,
+  `senderId`, `recipientId`, `type` (text / file / system), `content`,
+  `attachments[]` (`objectKey`, `fileName`, `mimeType`, `size`), `clientMessageId`,
+  `readAt`, `createdAt`. Index (`conversationId`, `_id`), (`recipientId`, `readAt`).
+  Mỗi document còn mang luôn **trạng thái gửi hint** của chính nó (`notify`, xem
+  §4 phần realtime) thay vì một bảng outbox riêng như amaz: Mongo local chạy một
+  node, không có transaction nhiều document, nên gộp vào một `insertOne` là cách
+  duy nhất để tin nhắn và ý định thông báo không bao giờ lệch nhau.
+- `clientMessageId` do frontend sinh (uuid) + unique index một phần theo
+  (`senderId`, `clientMessageId`): bấm Gửi hai lần hay gửi lại sau khi mất mạng
+  chỉ tạo một tin nhắn.
+- `RealtimeDevices` (Postgres): mỗi tab đang mở của một người là một "thiết bị"
+  realtime. Dùng để phát token Agora đúng danh tính và để biết gửi hint tới đâu
+  (§4 phần realtime).
 
 ### 3.3. Ví và tiền
 
@@ -704,6 +730,110 @@ stateDiagram-v2
   available_now --> offline : mất kết nối 2 phút
 ```
 
+Trạng thái này do nhịp tim (`heartbeat`) của thiết bị realtime nuôi, không do
+một kết nối socket mở sẵn: còn tab nào của luật sư gửi nhịp tim thì luật sư còn
+`online`. Cron mỗi phút hạ `offline` khi `lastSeenAt` quá 2 phút.
+
+**Chỉ lưu `offline` / `online` / `available_now`; `busy` suy ra lúc đọc** từ việc
+luật sư có phiên nào đang `in_progress`. Nếu lưu `busy` thì phải nhớ lúc xong
+phiên quay về đâu, và mất trạng thái đó khi server restart; suy ra thì không bao
+giờ kẹt. Luật sư tự bật/tắt `available_now` ở `PATCH /lawyers/me/availability`
+(đang `offline` thì bỏ qua, vì không có đường nào tới họ).
+
+### Realtime: Agora Signaling chở "hint", nội dung luôn lấy từ backend
+
+Bước 6 không dựng Socket.IO gateway như dự tính ban đầu, mà dùng **Agora
+Signaling (RTM 2.x)** theo đúng cách amaz làm (`api/pkg/agora`,
+`api/pkg/module/realtime`, nhánh `feat/116-agora-rtc-call`): Agora **không bao
+giờ chở nội dung tin nhắn**, chỉ chở một thông báo rỗng nội dung "có thay đổi,
+đi đồng bộ đi".
+
+```mermaid
+sequenceDiagram
+  actor A as Người gửi
+  participant BE as Backend
+  participant AG as Agora Signaling
+  actor B as Người nhận
+  A->>BE: POST /conversations/:slug/messages
+  BE->>BE: insertOne tin nhắn + notify.state = pending (một document)
+  BE-->>A: 201 tin nhắn
+  BE->>BE: Worker nhận lượt (lease) document pending
+  BE->>AG: peer message = hint có chữ ký (không có nội dung)
+  AG-->>B: hint
+  B->>B: Kiểm chữ ký, hạn dùng, trùng eventId
+  B->>BE: GET /realtime/chat-sync?cursor=…
+  BE-->>B: Tin nhắn thật
+```
+
+**Vì sao không chở nội dung qua Agora.** Tin nhắn với luật sư là bằng chứng khi
+khiếu nại (§7) và là dữ liệu cá nhân: để nó đi qua nhà cung cấp thứ ba thì vừa
+mất quyền kiểm soát, vừa có hai nguồn sự thật. Cách này giữ backend là nguồn duy
+nhất, Agora chỉ thay cho việc "gõ cửa", và khi Agora chết thì chat vẫn chạy
+bằng cách hỏi lại định kỳ.
+
+**Danh tính Agora theo từng tab** (`RealtimeDevices`). Agora chỉ cho một kết nối
+trên mỗi `userId`: hai tab cùng danh tính thì tab sau đạp tab trước ra. Nên mỗi
+tab tự sinh `deviceId` (uuid, giữ trong `sessionStorage`), đăng ký với backend
+rồi gửi nhịp tim mỗi 60 giây; `pagehide` thì gỡ đăng ký. Danh tính gửi cho Agora
+là `sha256("legalmate.signaling.identity.v1\0" + userId + "\0" + deviceId)`
+dạng hex (64 ký tự, vừa đúng hạn mức 64 byte của Agora) — cùng một hàm dùng cho
+cả lúc phát token và lúc tìm người nhận, nên không bao giờ lệch. `deviceId` là
+uuid chỉ tab đó và backend biết, nên người ngoài không đoán được danh tính của
+người khác để spam; `userId` cũng không lộ ra ngoài. Cron mỗi phút xoá thiết bị
+`lastSeenAt` quá 5 phút.
+
+**Token** (`POST /realtime/signaling-token`). Backend phát token RTM sống 1 giờ
+bằng `agora-token` (gói chính thức của Agora, `RtmTokenBuilder`), chỉ cho chính
+chủ của `deviceId` đó, và **kiểm lại quyền ở mỗi lần phát, kể cả lần gia hạn**:
+tài khoản còn hoạt động, chưa xoá, đúng vai trò, thiết bị đã đăng ký. Giới hạn
+20 lần/phút mỗi người. Client gia hạn khi SDK báo `onTokenPrivilegeWillExpire`.
+
+**Hint có chữ ký.** Payload chỉ gồm
+`{schema_version: 1, type: "realtime.sync_required", eventId, issuedAt, expiresAt}`
+(hạn 60 giây), bọc trong `{keyId, payload, signature}`; chữ ký RS256 trên
+`"legalmate.signaling.hint.v1\0" + keyId + "\0" + danh_tính_người_nhận + "\0" +
+payload`. Buộc chữ ký vào danh tính người nhận để một hint bắt được không dùng
+lại cho người khác. Client lấy khoá công khai ở
+`GET /realtime/hint-verification-key` (qua HTTPS đã đăng nhập, **không** tin
+khoá đi kèm hint), nhớ theo `keyId`, kiểm bằng Web Crypto rồi bỏ `eventId` đã
+thấy. Ai cũng gửi được tin tới user channel của người khác trong cùng app Agora,
+nên không có chữ ký thì người ngoài bắt được client đi đồng bộ liên tục.
+
+**Không ai mở tab thì coi như xong** (khác amaz, chỗ đó tính là gửi thất bại và
+thử lại): hint chỉ là tiếng gõ cửa, người không ngồi đó sẽ tự đồng bộ khi mở lại
+ứng dụng. Thử lại 8 lần cho một người đang offline chỉ làm mọi tin nhắn gửi cho
+họ nằm ở `failed`.
+
+**Hàng đợi gửi hint nằm trong chính tin nhắn** (`notify`):
+`{eventId, state: pending/published/failed, attempts, availableAt, leaseId,
+leasedUntil, lastErrorClass}`. Worker 2 giây một lượt:
+`findOneAndUpdate` lấy một document `pending` đã tới hạn và chưa ai giữ lượt
+(atomic, nên chạy nhiều instance cũng không gửi trùng), gửi hint cho **mọi**
+thiết bị của người nhận, rồi đánh `published`; lỗi tạm thời thì lùi giờ theo
+luỹ thừa (5 giây → tối đa 5 phút), lỗi vĩnh viễn hoặc quá 8 lần thì `failed` để
+người vận hành xem, không tự gửi lại. Gửi lại dùng đúng `eventId` cũ nên client
+bỏ trùng được. `notify.state` chỉ nói "Agora đã nhận", không nói người kia đã
+đọc.
+
+**Đồng bộ** (`GET /realtime/chat-sync?cursor=&limit=`). Quét tin nhắn của chính
+mình, mới nhất trước, phân trang bằng cursor đặc (base64 của `ownerId` +
+`_id`): cursor chỉ để đi tiếp, quyền luôn lấy từ token, và cursor của người khác
+bị từ chối. Client gọi lại **không kèm cursor** sau khi đăng nhập, sau khi kết
+nối lại, sau mỗi hint hợp lệ và định kỳ; ghi tin nhắn theo `_id` (upsert) nên
+nhận trùng không sao. Đây là một lượt quét chứ không phải mốc nước, vì một
+transaction có thể commit sau khi trang đã đọc.
+
+**Không có Agora thì vẫn chạy.** `AGORA_ENABLED=false` (mặc định): không phát
+token, không gửi hint, worker không chạy; client tự chuyển sang hỏi lại
+`chat-sync` mỗi 3 giây khi đang mở phòng chat và mỗi 30 giây khi không. Bật cờ
+lên là có realtime ngay, không phải sửa code. Client cũng tự rơi về hỏi định kỳ
+khi RTM mất kết nối, nên Agora chết không làm chat chết.
+
+**Khoá cần lấy ở Agora Console**: `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` (bật
+App Certificate cho project), `AGORA_CUSTOMER_ID` + `AGORA_CUSTOMER_SECRET`
+(RESTful API key, để server gửi hint), `AGORA_HINT_SIGNING_KEY` (khoá RSA 2048
+PKCS8 base64 do mình tự sinh, không phải của Agora).
+
 ## 5. Kiểm duyệt luật sư
 
 ```mermaid
@@ -971,13 +1101,13 @@ di chuyển từ màn ví, nạp tiền và rút tiền.
 | 3. Dịch vụ và lịch | `LawyerServices`, `LawyerAvailabilities` (✅ migration 036) |
 | 4. Phiên tư vấn | `Consultations` kèm 2 ràng buộc `EXCLUDE` (✅ migration 037), `settlementStatus` / `settleAt` và `ConsultationEvents` (✅ migration 040), `Conversations`, cron |
 | 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions` (✅ migration 039), `TopupOrders` (✅ migration 041), `BankAccounts` và `WithdrawalRequests` (✅ migration 042), loại `account_deletion_refund` (✅ migration 043) |
-| 6. Chat realtime | Socket.IO gateway, `consultation_messages` (MongoDB), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
+| 6. Chat realtime | `Conversations`, `RealtimeDevices`, `consultation_messages` (MongoDB, mang luôn trạng thái gửi hint), Agora Signaling thay cho Socket.IO (§4 phần realtime), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
 | 7. Đánh giá, báo cáo | `Reviews` (✅ migration 038), `Reports` (✅ migration 044), xử lý tranh chấp |
-| 8. Gọi điện | `ConsultationCallSessions` |
+| 8. Gọi điện | `ConsultationCallSessions` (Agora RTC trên nền signaling của bước 6) |
 | 9. AI gợi ý luật sư | Không thêm bảng: AI trả `status: "no_context"`, backend gợi ý luật sư theo `PracticeAreas` |
 
 Tư vấn ngay có dữ liệu từ bước 3–4, nhưng chỉ chạy trọn vẹn sau bước 6 (cần
-socket để đổ chuông và theo dõi `lastSeenAt`).
+realtime để đổ chuông và theo dõi `lastSeenAt`).
 
 **Thông báo** (`Notifications.type`): `lawyer_verification_submitted` (gửi admin), `verification_approved`,
 `verification_rejected`, `consultation_requested`, `instant_request_incoming`,

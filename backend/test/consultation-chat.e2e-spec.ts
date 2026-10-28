@@ -1,0 +1,436 @@
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { MongooseModule, getModelToken } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { randomUUID } from 'crypto';
+import { Role } from 'src/global/globalEnum';
+import { ConsultationBookingService } from 'src/modules/consultation/consultation-booking.service';
+import { ConsultationService } from 'src/modules/consultation/consultation.service';
+import { ConsultationLifecycleService } from 'src/modules/consultation/consultation-lifecycle.service';
+import { ConsultationSchedulerService } from 'src/modules/consultation/consultation-scheduler.service';
+import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
+import { ConsultationEvent } from 'src/modules/consultation/entities/consultation-event.entity';
+import {
+  ConsultationEventType,
+  ConsultationStatus,
+} from 'src/modules/consultation/enums/consultation.enums';
+import { ConsultationMessagesModule } from 'src/modules/consultation-messages/consultation-messages.module';
+import { ConsultationMessagesService } from 'src/modules/consultation-messages/consultation-messages.service';
+import { ConsultationMessage } from 'src/modules/consultation-messages/schemas/consultation-message.schema';
+import { Conversation } from 'src/modules/conversation/entities/conversation.entity';
+import { LawyerProfile } from 'src/modules/lawyer/entities/lawyer-profile.entity';
+import { Notification } from 'src/modules/notification/entities/notification.entity';
+import { NotificationType } from 'src/modules/notification/enums/notification-type.enum';
+import { User } from 'src/modules/user/entities/user.entity';
+import { DataSource } from 'typeorm';
+import {
+  ConsultationFixtures,
+  DURATION_MINUTES,
+  MINUTE_MS,
+  TestLawyer,
+} from './consultation-fixtures';
+
+const BALANCE = 1_000_000;
+
+// The consultation chat against the real stack: Postgres for the threads
+// and consultations, MongoDB for the messages (backend/.env, migrations
+// applied). Agora is not involved — a hint is queued on the message and
+// stays pending, which is exactly what AGORA_ENABLED=false looks like.
+//
+//   npm run test:e2e -- consultation-chat
+describe('ConsultationMessagesService (database)', () => {
+  const fixtures = new ConsultationFixtures('chat-test', [
+    MongooseModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        uri: config.getOrThrow<string>('MONGODB_URI'),
+      }),
+    }),
+    ConsultationMessagesModule,
+  ]);
+  let dataSource: DataSource;
+  let booking: ConsultationBookingService;
+  let lifecycle: ConsultationLifecycleService;
+  let scheduler: ConsultationSchedulerService;
+  let messages: ConsultationMessagesService;
+  let consultations: ConsultationService;
+  let messageModel: Model<ConsultationMessage>;
+  const conversationIds: number[] = [];
+
+  beforeAll(async () => {
+    await fixtures.init();
+    dataSource = fixtures.dataSource;
+    booking = fixtures.moduleRef.get(ConsultationBookingService);
+    lifecycle = fixtures.moduleRef.get(ConsultationLifecycleService);
+    scheduler = fixtures.moduleRef.get(ConsultationSchedulerService);
+    messages = fixtures.moduleRef.get(ConsultationMessagesService);
+    consultations = fixtures.moduleRef.get(ConsultationService);
+    messageModel = fixtures.moduleRef.get<Model<ConsultationMessage>>(
+      getModelToken(ConsultationMessage.name),
+    );
+  });
+
+  afterAll(async () => {
+    // Mongo has no cascade from Postgres, so the spec clears its own
+    // messages before the threads go.
+    if (conversationIds.length > 0) {
+      await messageModel.deleteMany({
+        conversationId: { $in: conversationIds },
+      });
+    }
+    await fixtures.cleanUp();
+  });
+
+  interface Room {
+    client: User;
+    lawyer: TestLawyer;
+    consultation: Consultation;
+    conversation: Conversation;
+  }
+
+  // A booking taken all the way to in_progress, which is the only state
+  // the two sides may talk in (§4).
+  async function openRoom(): Promise<Room> {
+    const client = await fixtures.createUser(Role.USER, BALANCE);
+    const lawyer = await fixtures.createLawyer();
+    const booked = await booking.bookScheduled(client.id, {
+      serviceId: lawyer.service.id,
+      startAt: lawyer.startAt.toISOString(),
+      problemDescription: 'Tôi cần tư vấn về hợp đồng thuê nhà.',
+    });
+    const consultation = await dataSource.manager.findOneByOrFail(
+      Consultation,
+      { slug: booked.slug },
+    );
+    await lifecycle.accept(lawyer.user.id, consultation.slug);
+    // Move the booked hour to right now, the way the other cron specs do,
+    // so the cron's start step applies without waiting two days.
+    const startAt = new Date(Date.now() - MINUTE_MS);
+    await dataSource.manager.update(Consultation, consultation.id, {
+      startAt,
+      endAt: new Date(startAt.getTime() + DURATION_MINUTES * MINUTE_MS),
+    });
+    await lifecycle.start(consultation.id);
+    const conversation = await dataSource.manager.findOneByOrFail(
+      Conversation,
+      { id: consultation.conversationId! },
+    );
+    conversationIds.push(conversation.id);
+    return {
+      client,
+      lawyer,
+      consultation: await dataSource.manager.findOneByOrFail(Consultation, {
+        id: consultation.id,
+      }),
+      conversation,
+    };
+  }
+
+  // Puts the whole booked hour in the past (CHK_Consultations_range
+  // wants startAt < endAt), so the time-is-up steps apply.
+  async function expireRoom(room: Room): Promise<void> {
+    const endAt = new Date(Date.now() - MINUTE_MS);
+    await dataSource.manager.update(Consultation, room.consultation.id, {
+      startAt: new Date(endAt.getTime() - DURATION_MINUTES * MINUTE_MS),
+      endAt,
+    });
+  }
+
+  const asClient = (room: Room) => ({
+    userId: room.client.id,
+    isLawyer: false,
+  });
+  const asLawyer = (room: Room) => ({
+    userId: room.lawyer.user.id,
+    isLawyer: true,
+  });
+
+  it('gives a booking a thread for the pair, and reuses it next time', async () => {
+    const room = await openRoom();
+    expect(room.consultation.conversationId).toBe(room.conversation.id);
+
+    // A second booking with the same lawyer talks in the same thread.
+    const second = await booking.bookScheduled(room.client.id, {
+      serviceId: room.lawyer.service.id,
+      startAt: new Date(
+        room.lawyer.startAt.getTime() + DURATION_MINUTES * MINUTE_MS,
+      ).toISOString(),
+      problemDescription: 'Một việc khác.',
+    });
+    const other = await dataSource.manager.findOneByOrFail(Consultation, {
+      slug: second.slug,
+    });
+    expect(other.conversationId).toBe(room.conversation.id);
+  });
+
+  it('tells each side where their chat room is', async () => {
+    const room = await openRoom();
+    const forClient = await consultations.findOneForClient(
+      room.client.id,
+      room.consultation.slug,
+    );
+    expect(forClient.conversationSlug).toBe(room.conversation.slug);
+    const forLawyer = await consultations.findOneForLawyer(
+      room.lawyer.user.id,
+      room.consultation.slug,
+    );
+    expect(forLawyer.conversationSlug).toBe(room.conversation.slug);
+  });
+
+  it('carries a message both ways, with the hint queued on it', async () => {
+    const room = await openRoom();
+    const sent = await messages.send(
+      asClient(room),
+      room.conversation.slug,
+      '  Chào luật sư, tôi cần tư vấn.  ',
+      randomUUID(),
+    );
+    expect(sent.content).toBe('Chào luật sư, tôi cần tư vấn.');
+    expect(sent.mine).toBe(true);
+
+    const stored = await messageModel.findById(sent.id).orFail();
+    expect(stored.recipientId).toBe(room.lawyer.user.id);
+    expect(stored.consultationId).toBe(room.consultation.id);
+    // Written in the same insert as the message, so the announcement can
+    // never go missing (§4, realtime).
+    expect(stored.notify.state).toBe('pending');
+    expect(stored.notify.attempts).toBe(0);
+
+    // The lawyer sees it as the other side's message.
+    const lawyerView = await messages.history(
+      asLawyer(room),
+      room.conversation.slug,
+      undefined,
+      50,
+    );
+    expect(lawyerView.messages[0].content).toBe(
+      'Chào luật sư, tôi cần tư vấn.',
+    );
+    expect(lawyerView.messages[0].mine).toBe(false);
+  });
+
+  it('stores one message when Send is pressed twice', async () => {
+    const room = await openRoom();
+    const clientMessageId = randomUUID();
+    const first = await messages.send(
+      asClient(room),
+      room.conversation.slug,
+      'Gửi hai lần',
+      clientMessageId,
+    );
+    const again = await messages.send(
+      asClient(room),
+      room.conversation.slug,
+      'Gửi hai lần',
+      clientMessageId,
+    );
+    expect(again.id).toBe(first.id);
+    await expect(
+      messageModel.countDocuments({ conversationId: room.conversation.id }),
+    ).resolves.toBe(1);
+  });
+
+  it('moves the thread up the inbox and counts the unread for the other side', async () => {
+    const room = await openRoom();
+    await messages.send(
+      asClient(room),
+      room.conversation.slug,
+      'Tin thứ nhất',
+      randomUUID(),
+    );
+    const thread = await dataSource.manager.findOneByOrFail(Conversation, {
+      id: room.conversation.id,
+    });
+    expect(thread.lastMessageAt).not.toBeNull();
+
+    await expect(messages.unreadCount(room.lawyer.user.id)).resolves.toBe(1);
+    // The sender has nothing unread of their own.
+    await expect(messages.unreadCount(room.client.id)).resolves.toBe(0);
+
+    const inbox = await messages.inbox(asLawyer(room));
+    expect(inbox[0].conversationSlug).toBe(room.conversation.slug);
+    expect(inbox[0].lastMessage?.content).toBe('Tin thứ nhất');
+    expect(inbox[0].lastMessage?.mine).toBe(false);
+    expect(inbox[0].unreadCount).toBe(1);
+    expect(inbox[0].otherParty.name).toBe(room.client.name);
+  });
+
+  it('rings the bell once per thread, not once per message', async () => {
+    const room = await openRoom();
+    for (const text of ['một', 'hai', 'ba']) {
+      await messages.send(
+        asClient(room),
+        room.conversation.slug,
+        text,
+        randomUUID(),
+      );
+    }
+    await expect(
+      dataSource.manager.countBy(Notification, {
+        userId: room.lawyer.user.id,
+        type: NotificationType.NEW_MESSAGE,
+      }),
+    ).resolves.toBe(1);
+  });
+
+  it('marks the other side read and records who turned up', async () => {
+    const room = await openRoom();
+    await messages.send(
+      asClient(room),
+      room.conversation.slug,
+      'Luật sư đọc chưa?',
+      randomUUID(),
+    );
+    await messages.open(asLawyer(room), room.conversation.slug);
+
+    await expect(messages.unreadCount(room.lawyer.user.id)).resolves.toBe(0);
+    const joins = await dataSource.manager.findBy(ConsultationEvent, {
+      consultationId: room.consultation.id,
+      type: ConsultationEventType.LAWYER_JOINED,
+    });
+    expect(joins).toHaveLength(1);
+
+    // Opening it again does not log a second arrival.
+    await messages.open(asLawyer(room), room.conversation.slug);
+    await expect(
+      dataSource.manager.countBy(ConsultationEvent, {
+        consultationId: room.consultation.id,
+        type: ConsultationEventType.LAWYER_JOINED,
+      }),
+    ).resolves.toBe(1);
+  });
+
+  it('refuses anyone who is not one of the two sides', async () => {
+    const room = await openRoom();
+    const stranger = await fixtures.createUser(Role.USER);
+    await expect(
+      messages.history(
+        { userId: stranger.id, isLawyer: false },
+        room.conversation.slug,
+        undefined,
+        50,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+    // A lawyer cannot read a thread that is not theirs either.
+    const otherLawyer = await fixtures.createLawyer();
+    await expect(
+      messages.history(
+        { userId: otherLawyer.user.id, isLawyer: true },
+        room.conversation.slug,
+        undefined,
+        50,
+      ),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('only lets them talk while the consultation is in progress', async () => {
+    const room = await openRoom();
+    await lifecycle.submitSummary(room.lawyer.user.id, room.consultation.slug, {
+      summary: 'Đã tư vấn xong.',
+      legalBasis: 'Điều 1',
+      recommendations: 'Ký hợp đồng.',
+    });
+
+    const closed = await messages.room(asClient(room), room.conversation.slug);
+    expect(closed.canSend).toBe(false);
+    expect(closed.blockedReason).toBe('no_active_consultation');
+    await expect(
+      messages.send(
+        asClient(room),
+        room.conversation.slug,
+        'Còn một câu nữa',
+        randomUUID(),
+      ),
+    ).rejects.toThrow(BadRequestException);
+
+    // The history stays readable: it is the evidence in a dispute (§7).
+    const history = await messages.history(
+      asClient(room),
+      room.conversation.slug,
+      undefined,
+      50,
+    );
+    expect(history.messages).toEqual([]);
+  });
+
+  it('closes the composer when the other account is blocked', async () => {
+    const room = await openRoom();
+    await dataSource.manager.update(User, room.lawyer.user.id, {
+      isActive: false,
+    });
+    const blocked = await messages.room(asClient(room), room.conversation.slug);
+    expect(blocked.canSend).toBe(false);
+    expect(blocked.blockedReason).toBe('recipient_inactive');
+    await dataSource.manager.update(User, room.lawyer.user.id, {
+      isActive: true,
+    });
+  });
+
+  it('reconciles with a cursor nobody else can use', async () => {
+    const room = await openRoom();
+    for (const text of ['một', 'hai', 'ba']) {
+      await messages.send(
+        asClient(room),
+        room.conversation.slug,
+        text,
+        randomUUID(),
+      );
+    }
+    const first = await messages.sync(room.client.id, undefined, 2);
+    expect(first.messages.map((message) => message.content)).toEqual([
+      'ba',
+      'hai',
+    ]);
+    expect(first.nextCursor).not.toBeNull();
+    expect(first.messages[0].conversationSlug).toBe(room.conversation.slug);
+
+    const second = await messages.sync(room.client.id, first.nextCursor!, 2);
+    expect(second.messages.map((message) => message.content)).toEqual(['một']);
+    expect(second.nextCursor).toBeNull();
+
+    // A cursor minted for one account is refused for another.
+    await expect(
+      messages.sync(room.lawyer.user.id, first.nextCursor!, 2),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      messages.sync(room.client.id, 'not-a-cursor', 2),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it('cancels and refunds a consultation the lawyer never joined', async () => {
+    const room = await openRoom();
+    const before = await fixtures.balanceOf(room.client.id);
+    // Move the booked time into the past, the way the other cron specs do.
+    await expireRoom(room);
+
+    const due = await scheduler.findDue('noShow', new Date());
+    expect(due).toContain(room.consultation.id);
+    await expect(lifecycle.cancelNoShow(room.consultation.id)).resolves.toBe(
+      true,
+    );
+
+    const after = await dataSource.manager.findOneByOrFail(Consultation, {
+      id: room.consultation.id,
+    });
+    expect(after.status).toBe(ConsultationStatus.CANCELLED);
+    await expect(fixtures.balanceOf(room.client.id)).resolves.toBe(
+      before + room.consultation.price,
+    );
+    const profile = await dataSource.manager.findOneByOrFail(LawyerProfile, {
+      id: room.lawyer.profile.id,
+    });
+    expect(profile.noShowCount).toBe(1);
+  });
+
+  it('leaves a consultation alone once the lawyer has joined', async () => {
+    const room = await openRoom();
+    await messages.open(asLawyer(room), room.conversation.slug);
+    await expireRoom(room);
+
+    const due = await scheduler.findDue('noShow', new Date());
+    expect(due).not.toContain(room.consultation.id);
+    await expect(lifecycle.cancelNoShow(room.consultation.id)).resolves.toBe(
+      false,
+    );
+  });
+});

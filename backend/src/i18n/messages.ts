@@ -257,6 +257,19 @@ const vi = {
   'report.refundAmountRange': 'Số tiền hoàn phải từ 1đ đến {max}đ',
   'report.refundOnlyForDispute': 'Chỉ hoàn tiền khi chấp nhận một khiếu nại',
   'report.resolved': 'Đã xử lý báo cáo',
+
+  // Nhắn tin trong phiên tư vấn (bước 6)
+  'conversation.notFound': 'Không tìm thấy cuộc trò chuyện',
+  'conversation.notYours': 'Bạn không tham gia cuộc trò chuyện này',
+  'message.empty': 'Vui lòng nhập nội dung tin nhắn',
+  'message.tooLong': 'Tin nhắn tối đa {max} ký tự',
+  'message.badCursor': 'Trang tin nhắn không hợp lệ',
+  'message.no_active_consultation': 'Chỉ nhắn tin được khi buổi tư vấn đang diễn ra',
+  'message.recipient_deleted': 'Bạn không thể nhắn cho tài khoản này nữa',
+  'message.recipient_inactive': 'Tài khoản tạm thời không hoạt động',
+  'realtime.deviceRequired': 'Thiếu mã thiết bị',
+  'realtime.deviceNotRegistered': 'Thiết bị chưa được đăng ký',
+  'realtime.unavailable': 'Chưa bật kết nối realtime',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -510,6 +523,19 @@ const en: Record<keyof typeof vi, string> = {
   'report.refundAmountRange': 'The refund must be between 1 and {max} VND',
   'report.refundOnlyForDispute': 'A refund only goes with an upheld dispute',
   'report.resolved': 'Report handled',
+
+  // Consultation chat (step 6)
+  'conversation.notFound': 'Conversation not found',
+  'conversation.notYours': 'You are not part of this conversation',
+  'message.empty': 'Please type a message',
+  'message.tooLong': 'A message can be at most {max} characters',
+  'message.badCursor': 'Invalid message page',
+  'message.no_active_consultation': 'You can only send messages while the consultation is in progress',
+  'message.recipient_deleted': 'You can no longer message this account',
+  'message.recipient_inactive': 'This account is temporarily inactive',
+  'realtime.deviceRequired': 'Device id is required',
+  'realtime.deviceNotRegistered': 'This device is not registered',
+  'realtime.unavailable': 'Realtime is not enabled',
 };
 
 export type MessageKey = keyof typeof vi;

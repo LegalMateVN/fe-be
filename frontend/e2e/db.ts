@@ -62,3 +62,20 @@ export async function startConsultationInThePast(slug: string): Promise<void> {
     if (rowCount !== 1) throw new Error(`Consultation ${slug} is not confirmed`);
   });
 }
+
+// An accepted consultation moved to right now: in progress and still
+// running, so the two sides may chat and the no-show check (which only
+// looks at consultations whose time is up) leaves it alone.
+export async function startConsultationNow(slug: string): Promise<void> {
+  await withDatabase(async (client) => {
+    const { rowCount } = await client.query(
+      `UPDATE "Consultations"
+       SET "status" = 'in_progress',
+           "startAt" = now() - interval '5 minutes',
+           "endAt" = now() + interval '55 minutes'
+       WHERE "slug" = $1 AND "status" = 'confirmed'`,
+      [slug],
+    );
+    if (rowCount !== 1) throw new Error(`Consultation ${slug} is not confirmed`);
+  });
+}

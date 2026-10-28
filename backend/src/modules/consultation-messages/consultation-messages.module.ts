@@ -1,0 +1,38 @@
+import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { Consultation } from '../consultation/entities/consultation.entity';
+import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
+import { ConversationModule } from '../conversation/conversation.module';
+import { NotificationModule } from '../notification/notification.module';
+import { RealtimeModule } from '../realtime/realtime.module';
+import { User } from '../user/entities/user.entity';
+import { ConsultationMessagesController } from './consultation-messages.controller';
+import { ConsultationMessagesService } from './consultation-messages.service';
+import { MessageNotifyService } from './message-notify.service';
+import { RealtimeSyncController } from './realtime-sync.controller';
+import {
+  ConsultationMessage,
+  ConsultationMessageSchema,
+} from './schemas/consultation-message.schema';
+
+// Chat between a client and a lawyer: the messages (MongoDB), the routes
+// both sides use, and the worker that sends their hints.
+//
+// The consultation entities are read-only here — the chat only asks
+// whether a consultation is in progress and writes its join events.
+@Module({
+  imports: [
+    MongooseModule.forFeature([
+      { name: ConsultationMessage.name, schema: ConsultationMessageSchema },
+    ]),
+    TypeOrmModule.forFeature([Consultation, ConsultationEvent, User]),
+    ConversationModule,
+    NotificationModule,
+    RealtimeModule,
+  ],
+  controllers: [ConsultationMessagesController, RealtimeSyncController],
+  providers: [ConsultationMessagesService, MessageNotifyService],
+  exports: [ConsultationMessagesService],
+})
+export class ConsultationMessagesModule {}

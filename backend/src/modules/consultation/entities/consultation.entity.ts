@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { Conversation } from '../../conversation/entities/conversation.entity';
 import { LawyerProfile } from '../../lawyer/entities/lawyer-profile.entity';
 import { LawyerService } from '../../lawyer/entities/lawyer-service.entity';
 import { ServiceChannel } from '../../lawyer/enums/lawyer.enums';
@@ -47,6 +48,15 @@ export class Consultation {
 
   @Column()
   serviceId: number;
+
+  // The pair's chat thread (phase2-data-model.md §3.2). Nullable only for
+  // rows booked before step 6; every new booking gets one.
+  @Column({ type: 'int', nullable: true })
+  conversationId: number | null;
+
+  @ManyToOne(() => Conversation, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'conversationId' })
+  conversation: Conversation | null;
 
   @ManyToOne(() => LawyerService, { onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'serviceId' })

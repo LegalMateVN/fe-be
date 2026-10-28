@@ -258,11 +258,14 @@ export class ConsultationService {
   // row disappears the moment the other account goes. Same ordering rule
   // as the admin ledger query (§6).
   private clientQuery(clientId: number): SelectQueryBuilder<Consultation> {
+    // The conversation join is for the chat room's link; it is null on a
+    // booking made before step 6.
     return this.consultationRepository
       .createQueryBuilder('consultation')
       .withDeleted()
       .innerJoinAndSelect('consultation.lawyerProfile', 'lawyerProfile')
       .innerJoinAndSelect('lawyerProfile.user', 'lawyerUser')
+      .leftJoinAndSelect('consultation.conversation', 'conversation')
       .where('consultation.userId = :clientId', { clientId });
   }
 
@@ -272,6 +275,7 @@ export class ConsultationService {
       .withDeleted()
       .innerJoin('consultation.lawyerProfile', 'lawyerProfile')
       .innerJoinAndSelect('consultation.user', 'client')
+      .leftJoinAndSelect('consultation.conversation', 'conversation')
       .where('lawyerProfile.userId = :lawyerUserId', { lawyerUserId });
   }
 

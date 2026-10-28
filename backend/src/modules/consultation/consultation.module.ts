@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { LawyerAvailability } from '../lawyer/entities/lawyer-availability.entity';
 import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
+import { ConversationModule } from '../conversation/conversation.module';
 import { MailModule } from '../mail/mail.module';
 import { NotificationModule } from '../notification/notification.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
@@ -30,6 +31,8 @@ import { Consultation } from './entities/consultation.entity';
     ]),
     WalletModule,
     NotificationModule,
+    // A booking creates (or finds) the pair's chat thread.
+    ConversationModule,
     PlatformSettingsModule,
     UserModule,
     MailModule,

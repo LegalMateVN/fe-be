@@ -46,6 +46,9 @@ import {
   MAX_LAWYER_DOCUMENT_SIZE,
 } from './lawyer-document.service';
 import { LawyerCredentialUpdateService } from './lawyer-credential-update.service';
+import { LawyerPresenceService } from './lawyer-presence.service';
+import { SetAvailableNowDto } from './dto/lawyer-presence.dto';
+import { AvailabilityStatus } from './enums/lawyer.enums';
 import {
   LawyerProfileService,
   MyLawyerProfileResponse,
@@ -101,7 +104,31 @@ export class LawyerMeController {
     private readonly lawyerProfileService: LawyerProfileService,
     private readonly lawyerDocumentService: LawyerDocumentService,
     private readonly credentialUpdateService: LawyerCredentialUpdateService,
+    private readonly presenceService: LawyerPresenceService,
   ) {}
+
+  // "Ready for an instant consultation" (phase2-data-model.md §4). Only
+  // takes effect while the lawyer is online: their tabs' heartbeat is
+  // what keeps them there, and the cron drops them to offline when it
+  // stops.
+  @Patch('availability')
+  @ApiOperation({
+    summary: 'Turn being ready for instant consultations on or off',
+  })
+  async setAvailability(
+    @CurrentUser() user: User,
+    @Body() dto: SetAvailableNowDto,
+  ): Promise<ResponseData<{ availabilityStatus: AvailabilityStatus }>> {
+    const availabilityStatus = await this.presenceService.setAvailableNow(
+      user.id,
+      dto.availableNow,
+    );
+    return new ResponseData(
+      { availabilityStatus },
+      HttpStatus.OK,
+      HttpMessage.OK,
+    );
+  }
 
   @Get()
   @ApiOperation({ summary: 'Get my lawyer profile and verification status' })

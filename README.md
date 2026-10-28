@@ -58,7 +58,8 @@ HTTP; this repo contains no RAG logic itself.
 | Search/filter lawyers | ✅ | `/lawyers`: name, practice area, province, price range, minimum rating, sort; filters live in the URL so the header's "Lĩnh vực" menu links to `/lawyers?area=<slug>`. `GET /lawyers` + `GET /lawyers/provinces`. The home page lists them 8 at a time with left/right arrows (next page fetched on demand) |
 | Pick a service offering and send a hire request | ✅ scheduled / 🚧 instant | The profile's sticky booking panel works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`). A scheduled booking is confirmed in a dialog against the wallet balance and sent to `POST /consultations` (`ConsultationBookingService`): the price is held in `ESCROW` and the lawyer is notified. Guests sign in first (`/login?next=…`). Instant requests still show the coming-soon dialog |
 | My bookings: upcoming and past, details, cancel, the lawyer's outcome | ✅ | `/consultations`, `/consultations/[slug]` (also in the account menu). Cancelling up to `cancelCutoffMinutes` before the start refunds in full; declined, expired and cancelled bookings show the refund. Reminders in the app and by email before the start — `phase2-data-model.md` §4, §7 |
-| Realtime chat + 1-1 audio/video call within a consultation | 🚧 | Socket.IO + WebRTC |
+| Realtime chat within a consultation | ✅ | The chat room sits on the consultation page for both sides, plus an inbox (`/messages`, `/lawyer/messages`). Sending is only possible while the consultation is in progress; the history stays readable afterwards as dispute evidence |
+| 1-1 audio/video call within a consultation | 🚧 | Agora RTC (step 8) |
 | Review / report a lawyer after a completed consultation | ✅ | On `/consultations/[slug]` once completed: 1–5 stars, optional comment, anonymous on the public page; editable. Updates the lawyer's rating and notifies them. Report the lawyer, or dispute a completed consultation while the earning is on hold (it stays frozen until an admin decides) — `phase2-data-model.md` §3.2, §6 |
 | Wallet: balance and transaction history | ✅ | `/wallet` for users, `/lawyer/wallet` in the lawyer portal, `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
 | Wallet top-up: PayOS (VietQR, real money) and MoMo (sandbox) | ✅ | `/wallet/topup` → gateway page → `/wallet/topups/:orderCode`; `topup` module, one class per gateway. Set the keys in `backend/.env` (see `.env.example`), check PayOS with `npm run payos:check`. Works on localhost without a webhook: the order is confirmed by asking the gateway |
@@ -74,7 +75,8 @@ HTTP; this repo contains no RAG logic itself.
 | Edit profile after approval; license number, bar association and documents change through a credential update request | ✅ | The admin approves the request; replaced documents are kept as `superseded` and shown as old vs new |
 | Service configuration: practice area, fee, duration, open hours | ✅ | `/lawyer/services` and `/lawyer/schedule` (`LawyerScheduleController`, `lawyers/me/services` + `lawyers/me/availabilities`). Fees within the platform min/max, durations on the slot step; booked services are switched off rather than deleted, booked windows can't be removed — rules in `phase2-data-model.md` §3.1 |
 | Receive / view / accept / reject consultation requests | ✅ | `/lawyer/consultations` (tabs: new requests, upcoming, past) and `/lawyer/consultations/[slug]`; `ConsultationLawyerController`. Unanswered requests expire at `respondBy` (refund); accepted bookings start by themselves (cron) |
-| Chat + call the user inside a consultation | 🚧 | Communication only allowed while the consultation is active |
+| Chat the user inside a consultation | ✅ | Only while the consultation is in progress; opening the room records `lawyer_joined`, which is what the no-show check looks for |
+| Call the user inside a consultation | 🚧 | Agora RTC (step 8) |
 | Consultation list & history with per-session payment info | ✅ | Price, platform fee and earning on every consultation; sending the outcome (summary, legal basis, recommendations) completes it and moves the earning to the pending balance until `earningHoldHours` have passed |
 | Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | ✅ | `/lawyer/earnings`: withdrawable vs waiting out the dispute window (with the date the next one lands), earned and fee paid over all time, and a row per consultation filtered by where its money sits. The wallet and withdrawals are next to it (`/lawyer/wallet`, `/lawyer/withdraw`) |
 
@@ -99,8 +101,10 @@ HTTP; this repo contains no RAG logic itself.
 ```
 Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai (FastAPI RAG)
         │                             │  │  │
-        └──Socket.IO (🚧)────────────▶│  │  └─▶ MinIO (files, shared with ai)
-        └──WebRTC P2P (🚧, via TURN)   │  └────▶ MongoDB (messages, logs)
+        │                             │  │  └─▶ MinIO (files, shared with ai)
+        │                             │  └────▶ MongoDB (messages, logs)
+        └──Agora Signaling (hints) ───┤
+        └──WebRTC P2P (🚧, via TURN)  │
                                        └───────▶ PostgreSQL (accounts, profiles, money)
 ```
 
@@ -109,12 +113,12 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
 | Frontend | Next.js (App Router), Tailwind CSS, shadcn/ui, Axios, Zustand | ✅ Next.js 16 / React 19 / Tailwind 4, shadcn `base-nova` style on `@base-ui/react` |
 | Backend | NestJS, Docker | ✅ NestJS 11 |
 | Structured DB | PostgreSQL | ✅ (pgvector image) via TypeORM — accounts, sessions, documents, settings, lawyer profiles/services/open hours, consultations and reviews (read-only so far), wallet ledger |
-| Unstructured DB | MongoDB | ✅ via Mongoose — AI chat messages; 🚧 consultation chat messages |
+| Unstructured DB | MongoDB | ✅ via Mongoose — AI chat messages and consultation chat messages (`consultation_messages`, which carry their own hint-delivery state) |
 | File storage | MinIO | ✅ documents, avatars, chat attachments, exports, lawyer credentials |
 | Auth | passport-local + JWT (spec also lists Keycloak) | ✅ passport-local + `@nestjs/jwt` (`auth` module). Keycloak is deferred — see [Decisions](#decisions) |
 | Phone OTP for sensitive actions | Firebase Phone OTP | ❌ deferred — see [Decisions](#decisions) |
-| Realtime chat | NestJS WebSockets (Socket.IO) + Redis Pub/Sub adapter | 🚧 |
-| 1-1 video/audio call | WebRTC (`RTCPeerConnection`), Socket.IO signaling, Coturn/Metered STUN/TURN | 🚧 |
+| Realtime chat | Agora Signaling (RTM 2.x) carrying signed, content-free hints; messages always fetched over REST | ✅ `realtime` + `consultation-messages` modules. Replaces the Socket.IO plan: no WebSocket to hold open, and chat still works with `AGORA_ENABLED=false` (the browser reconciles on a timer). See `phase2-data-model.md` §4, realtime |
+| 1-1 video/audio call | Agora RTC (step 8), on the same signaling as the chat | 🚧 |
 | Background jobs | RabbitMQ | 🚧 (e.g. payment webhook processing, notifications, escrow release). Scheduled jobs run on `@nestjs/schedule` (daily account purge) |
 | Payments | PayOS (QR bank transfer + webhook) | ✅ PayOS (`@payos/node`) + MoMo sandbox, one gateway class each; webhook/IPN plus reconciliation by querying the gateway |
 | Logging | NestJS Logger | ✅ `LoggingInterceptor`, `AllExceptionsFilter` |
@@ -276,6 +280,11 @@ Full reference with comments: [`backend/.env.example`](backend/.env.example).
 | `BACKEND_PUBLIC_URL` | Browser-reachable backend URL used for signed file URLs — must be a public domain in production |
 | `NEXT_PUBLIC_API_URL` | Backend URL the browser calls — baked into the FE bundle at build time |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` | Outgoing email; empty `SMTP_HOST` logs the reset link to the console instead |
+| `AGORA_ENABLED` | `false` by default — chat then runs entirely over REST (the browser polls `/realtime/chat-sync`) and no Agora account is needed |
+| `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` | From the Agora Console project (App Certificate must be enabled); both are 32 hex characters. Needed to issue Signaling tokens |
+| `AGORA_CUSTOMER_ID`, `AGORA_CUSTOMER_SECRET` | Agora Console → RESTful API key. Only the backend uses them, to push hints |
+| `AGORA_HINT_SIGNING_KEY` | **Ours, not Agora's**: base64 PKCS8 RSA (≥2048-bit) key that signs the hints. Generate with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -outform DER \| base64 -w0` |
+| `REALTIME_THROTTLE_LIMIT` | Signaling-token requests per minute per account (default 20); raised for the e2e suite |
 
 New integrations (PayOS, Redis, RabbitMQ, TURN, Firebase, ...) must add their
 variables to `backend/.env.example` **with placeholder values and a comment**
@@ -441,8 +450,9 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
 | `practice-area` | Catalog of legal fields, shared by lawyer profiles, services and search filters (admin CRUD) |
 | `lawyer` | `LawyerProfile` (1-1 with `User`, role `lawyer`): bio, experience, practice areas, credentials (MinIO), `verificationStatus` `PENDING`/`APPROVED`/`REJECTED`, `rejectionReason`; lawyer service offerings (area, fee, duration); public search; admin verification queue |
 | `consultation` | Hire request → session lifecycle (e.g. `PENDING` → `ACCEPTED`/`REJECTED`/`CANCELLED` → `IN_PROGRESS` → `COMPLETED`, plus `DISPUTED`/`REFUNDED`); state transitions validated in the service |
-| `consultation-chat` | Socket.IO gateway + Mongo message schema; room per consultation; only participants of an active consultation can join |
-| `call` | WebRTC signaling over Socket.IO (offer/answer/ICE), TURN credential issuing |
+| `conversation` + `consultation-messages` | ✅ A thread per (client, lawyer) pair in Postgres, its messages in Mongo, and the worker that announces them over Agora Signaling. Sending needs a consultation in progress; the history stays readable afterwards |
+| `realtime` | ✅ Agora Signaling: per-tab identities (`RealtimeDevices`), token issuing, hint signing and publishing |
+| `call` | 🚧 Step 8: Agora RTC — call sessions with an expected-revision guard, ringing TTL, and RTC tokens scoped to one session and device |
 | `review`, `report` | Rating + comment once per completed consultation; reports about lawyers for admin handling |
 | `wallet` | `Wallet` per user/lawyer + immutable `WalletTransaction` ledger; balances: available / pending (held) |
 | `payment` | PayOS top-up: create payment link/QR, verify + process webhook |
@@ -467,14 +477,35 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
   [Decisions](#decisions)).
 - Sensitive actions (withdrawals, bank-account changes) require OTP — **deferred**, see [Decisions](#decisions).
 
-### Realtime (🚧)
+### Realtime (chat: ✅, calls: 🚧)
 
-- One Socket.IO namespace per concern (e.g. `/consultations`, `/calls`);
-  authenticate the JWT in the handshake and reuse the same active-account check
-  as `JwtStrategy`.
-- Persist the message (Mongo) before broadcasting it; clients load history via
-  REST and receive new messages via socket.
-- Use the Redis adapter so multiple backend instances share rooms.
+Agora Signaling replaced the Socket.IO plan. The full design is in
+`phase2-data-model.md` §4 ("Realtime: Agora Signaling chở hint"); the rules that
+matter when touching this code:
+
+- **Agora never carries content.** The backend publishes a signed, content-free
+  hint (`realtime.sync_required`) to the recipient's Agora user channel; the
+  client verifies it and then fetches the real data from our REST API
+  (`GET /realtime/chat-sync`). Messages are only ever read from the backend.
+- **The message and the intent to announce it commit together.** Mongo runs as a
+  single node here (no multi-document transactions), so the hint's state lives
+  on the message document itself (`notify`) and goes in with one `insertOne` —
+  do not add a separate outbox collection.
+- **Verify every hint.** Anyone in the same Agora app can publish to a user
+  channel. The signature covers the recipient's identity, so a client must check
+  it (and the expiry, and the event id for duplicates) before syncing, with the
+  public key fetched from `GET /realtime/hint-verification-key` over HTTPS —
+  never a key that arrived with a hint.
+- **Identity is per browser tab** (`RealtimeDevices`), because Agora allows one
+  connection per identity; a tab registers itself and heartbeats, which is also
+  what keeps a lawyer `online`.
+- **It has to work with Agora off.** `AGORA_ENABLED=false` is the default: no
+  token is issued, no hint is sent, and the frontend reconciles on a timer
+  instead. Never make chat depend on the hint arriving — treat it as a nudge
+  that may be lost, which is why the client also reconciles on login, on
+  reconnect and periodically.
+- Calls (step 8) reuse all of the above and add Agora RTC tokens per call
+  session.
 
 ### Frontend (Next.js)
 

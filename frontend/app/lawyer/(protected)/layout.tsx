@@ -1,18 +1,6 @@
 "use client";
 
-import {
-  Banknote,
-  BriefcaseBusiness,
-  CalendarCheck,
-  CalendarClock,
-  ChevronsUpDown,
-  ListChecks,
-  LogOut,
-  PiggyBank,
-  User as UserIcon,
-  UserRound,
-  Wallet,
-} from "lucide-react";
+import { Banknote, BriefcaseBusiness, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, User as UserIcon, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -67,6 +55,7 @@ const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
     label: "lawyerNav.groupConsultations",
     items: [
       { href: "/lawyer/consultations", label: "lawyerNav.consultations", icon: CalendarCheck },
+      { href: "/lawyer/messages", label: "chat.inboxTitle", icon: MessageSquare },
     ],
   },
   {

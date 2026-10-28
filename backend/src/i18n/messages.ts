@@ -286,6 +286,11 @@ const vi = {
     'Luật sư đang bận với một buổi tư vấn khác, vui lòng thử lại sau hoặc chọn luật sư khác',
   'consultation.instantScheduleConflict':
     'Bạn có lịch hẹn khác trong khoảng thời gian của buổi tư vấn này, không nhận được',
+  'consultation.adminCancelNotAllowed':
+    'Chỉ huỷ được phiên đã hết giờ mà luật sư chưa gửi kết quả tư vấn',
+  'consultation.adminCancelled': 'Đã huỷ phiên và hoàn tiền cho khách hàng',
+  'consultation.transcriptNotAvailable':
+    'Chỉ xem được tin nhắn của phiên quá giờ chưa có kết quả, đang khiếu nại hoặc bị báo cáo',
 
   // consultation reminder email
   'mail.consultationReminderSubject': 'Nhắc lịch: "{service}" lúc {startAt}',
@@ -629,6 +634,12 @@ const en: Record<keyof typeof vi, string> = {
     'This lawyer is busy with another consultation, please try again later or pick another lawyer',
   'consultation.instantScheduleConflict':
     'You have another booking during this consultation, so it cannot be accepted',
+  'consultation.adminCancelNotAllowed':
+    'Only a consultation past its time with no outcome can be cancelled here',
+  'consultation.adminCancelled':
+    'Consultation cancelled and the client refunded',
+  'consultation.transcriptNotAvailable':
+    'Messages are only shown for a consultation past its time with no outcome, under dispute or reported',
 
   // consultation reminder email
   'mail.consultationReminderSubject': 'Reminder: "{service}" at {startAt}',

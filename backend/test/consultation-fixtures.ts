@@ -1,5 +1,6 @@
 import { ModuleMetadata } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule, TestingModuleBuilder } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
@@ -39,8 +40,8 @@ export interface TestLawyer {
   startAt: Date;
 }
 
-// ConsultationModule against the real database (the local stack's
-// Postgres, from backend/.env, migrations applied), with the accounts the
+// ConsultationModule against the real databases (the local stack's
+// Postgres and MongoDB, from backend/.env, migrations applied), with the accounts the
 // consultation specs need. Booking and the lifecycle run their own
 // transactions, so everything is committed and removed by cleanUp: money
 // still held is refunded first, and the system wallets are then put back
@@ -80,6 +81,14 @@ export class ConsultationFixtures {
             password: config.getOrThrow<string>('DB_PASSWORD'),
             database: config.getOrThrow<string>('DB_NAME'),
             entities: [join(__dirname, '../src/**/*.entity.ts')],
+          }),
+        }),
+        // ConsultationModule reads a consultation's messages for the admin
+        // (and the chat module stores them there).
+        MongooseModule.forRootAsync({
+          inject: [ConfigService],
+          useFactory: (config: ConfigService) => ({
+            uri: config.getOrThrow<string>('MONGODB_URI'),
           }),
         }),
         ConsultationModule,

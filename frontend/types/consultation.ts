@@ -172,6 +172,12 @@ export interface ConsultationOutcomePayload {
   recommendations: string;
 }
 
+// No time to pick: it starts when the lawyer accepts.
+export interface CreateInstantConsultationPayload {
+  serviceId: number;
+  problemDescription: string;
+}
+
 export interface CreateConsultationPayload {
   serviceId: number;
   startAt: string;

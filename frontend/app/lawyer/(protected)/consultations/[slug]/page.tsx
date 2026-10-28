@@ -15,6 +15,7 @@ import {
 import { ChatPanel } from "@/components/consultation/chat-panel";
 import { ConsultationOutcomeView } from "@/components/consultation/consultation-outcome";
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
+import { InstantCountdown } from "@/components/consultation/instant-countdown";
 import { OutcomeDialog } from "@/components/consultation/outcome-dialog";
 import { ReasonDialog } from "@/components/consultation/reason-dialog";
 import { ReportCard } from "@/components/consultation/report-card";
@@ -319,6 +320,17 @@ function lawyerNotice(
   );
   switch (consultation.status) {
     case "requested":
+      if (consultation.mode === "instant") {
+        return (
+          <p>
+            {t("lawyerConsultations.noticeInstantRequested")}{" "}
+            <InstantCountdown
+              respondBy={consultation.respondBy}
+              whenOver={t("instantRequest.timeUp")}
+            />
+          </p>
+        );
+      }
       return interpolate(t("lawyerConsultations.noticeRequested"), {
         time: formatDateTime(consultation.respondBy, locale),
       });

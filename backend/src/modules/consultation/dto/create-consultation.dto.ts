@@ -39,3 +39,25 @@ export class CreateConsultationDto {
   })
   problemDescription: string;
 }
+
+// An instant consultation: no time to pick, it runs from the moment the
+// lawyer accepts (phase2-data-model.md §4, "Luồng tư vấn ngay").
+export class CreateInstantConsultationDto {
+  @ApiProperty({ example: 12, description: 'An active service of the lawyer' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  serviceId: number;
+
+  @ApiProperty({ maxLength: MAX_PROBLEM_LENGTH })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @IsNotEmpty({ message: () => t('consultation.problemRequired') })
+  @MaxLength(MAX_PROBLEM_LENGTH, {
+    message: () =>
+      t('consultation.problemTooLong', { max: MAX_PROBLEM_LENGTH }),
+  })
+  problemDescription: string;
+}

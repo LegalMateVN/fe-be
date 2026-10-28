@@ -1,6 +1,7 @@
 import {
   bookingEnd,
   findBookingTimeViolation,
+  instantRespondBy,
   scheduledRespondBy,
   splitPrice,
 } from './consultation-booking.rules';
@@ -111,5 +112,13 @@ describe('scheduledRespondBy', () => {
   it('ends at the start when that comes first', () => {
     const startAt = new Date('2026-10-20T05:00:00Z');
     expect(scheduledRespondBy(now, startAt, 24)).toEqual(startAt);
+  });
+});
+
+describe('instantRespondBy', () => {
+  it('rings for instantResponseSeconds from the request', () => {
+    expect(instantRespondBy(new Date('2026-10-28T03:00:00Z'), 120)).toEqual(
+      new Date('2026-10-28T03:02:00Z'),
+    );
   });
 });

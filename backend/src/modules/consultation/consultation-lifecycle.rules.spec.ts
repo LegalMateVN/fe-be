@@ -3,6 +3,7 @@ import {
   canSubmitSummary,
   cancelDeadline,
   findCancelViolation,
+  instantEnd,
   isAwaitingOutcome,
   settleAtFor,
 } from './consultation-lifecycle.rules';
@@ -133,6 +134,18 @@ describe('isAwaitingOutcome', () => {
     for (const status of [COMPLETED, CANCELLED, CONFIRMED]) {
       expect(isAwaitingOutcome({ status, endAt }, after)).toBe(false);
     }
+  });
+});
+
+describe('instantEnd', () => {
+  it("keeps the service's duration, counted from the acceptance", () => {
+    const requested = {
+      startAt: new Date('2026-10-28T03:00:00Z'),
+      endAt: new Date('2026-10-28T04:00:00Z'),
+    };
+    expect(instantEnd(requested, new Date('2026-10-28T03:01:30Z'))).toEqual(
+      new Date('2026-10-28T04:01:30Z'),
+    );
   });
 });
 

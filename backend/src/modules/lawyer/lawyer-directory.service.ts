@@ -7,6 +7,7 @@ import {
   ConsultationService,
   TimeRange,
 } from '../consultation/consultation.service';
+import { ConsultationStatus } from '../consultation/enums/consultation.enums';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { QueryReviewsDto } from '../review/dto/review.dto';
 import { PublicReview, ReviewService } from '../review/review.service';
@@ -18,7 +19,7 @@ import {
 import { LawyerAvailability } from './entities/lawyer-availability.entity';
 import { LawyerProfile } from './entities/lawyer-profile.entity';
 import { LawyerService } from './entities/lawyer-service.entity';
-import { VerificationStatus } from './enums/lawyer.enums';
+import { AvailabilityStatus, VerificationStatus } from './enums/lawyer.enums';
 import { toDirectoryItem, toPublicProfile } from './lawyer.mapper';
 
 export type LawyerDirectoryItem = ReturnType<typeof toDirectoryItem>;
@@ -104,6 +105,21 @@ export class LawyerDirectoryService {
         },
       );
     }
+    // The same conditions POST /consultations/instant checks, so a lawyer
+    // listed here can be asked.
+    if (query.availableNow) {
+      qb.andWhere('profile.availabilityStatus = :availableNow', {
+        availableNow: AvailabilityStatus.AVAILABLE_NOW,
+      })
+        .andWhere('profile.isAcceptingRequests = true')
+        .andWhere(
+          `EXISTS (SELECT 1 FROM "LawyerServices" s WHERE s."lawyerProfileId" = profile.id AND s."isActive" = true AND s."allowInstant" = true)`,
+        )
+        .andWhere(
+          `NOT EXISTS (SELECT 1 FROM "Consultations" c WHERE c."lawyerProfileId" = profile.id AND c.status = :inProgress)`,
+          { inProgress: ConsultationStatus.IN_PROGRESS },
+        );
+    }
     if (query.minRating) {
       qb.andWhere('profile.avgRating >= :minRating', {
         minRating: query.minRating,
@@ -113,13 +129,18 @@ export class LawyerDirectoryService {
     applySort(qb, query.sort ?? LawyerDirectorySort.RATING);
 
     const { items, meta } = await paginate(qb, query);
-    const prices = await this.findPricesFrom(
-      items.map((profile) => profile.id),
-    );
+    const ids = items.map((profile) => profile.id);
+    const [prices, inSession] = await Promise.all([
+      this.findPricesFrom(ids),
+      this.consultationService.findLawyersInSession(ids),
+    ]);
     return {
       items: items.map((profile) => {
         this.userService.withAvatarUrl(profile.user);
-        return toDirectoryItem(profile, prices.get(profile.id) ?? null);
+        return withBusy(
+          toDirectoryItem(profile, prices.get(profile.id) ?? null),
+          inSession.has(profile.id),
+        );
       }),
       meta,
     };
@@ -239,11 +260,15 @@ export class LawyerDirectoryService {
   }
 
   private async toPublic(profile: LawyerProfile): Promise<LawyerPublicProfile> {
-    const ratingBreakdown = await this.reviewService.getRatingBreakdown(
-      profile.id,
-    );
+    const [ratingBreakdown, inSession] = await Promise.all([
+      this.reviewService.getRatingBreakdown(profile.id),
+      this.consultationService.findLawyersInSession([profile.id]),
+    ]);
     this.userService.withAvatarUrl(profile.user);
-    return toPublicProfile(profile, ratingBreakdown);
+    return withBusy(
+      toPublicProfile(profile, ratingBreakdown),
+      inSession.has(profile.id),
+    );
   }
 
   // Cheapest active service per profile, for the cards.
@@ -332,4 +357,16 @@ function applySort(
     .addOrderBy('profile.reviewCount', 'DESC')
     .addOrderBy('profile.yearsOfExperience', 'DESC', 'NULLS LAST')
     .addOrderBy('profile.id', 'ASC');
+}
+
+// Busy wins over what is stored while a consultation is in progress, but
+// not over offline: a lawyer whose tabs are all closed can't be reached
+// either way (LawyerPresenceService.statusOf, for one profile).
+function withBusy<T extends { availabilityStatus: AvailabilityStatus }>(
+  item: T,
+  inSession: boolean,
+): T {
+  return inSession && item.availabilityStatus !== AvailabilityStatus.OFFLINE
+    ? { ...item, availabilityStatus: AvailabilityStatus.BUSY }
+    : item;
 }

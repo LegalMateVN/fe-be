@@ -76,6 +76,17 @@ export function canRespond(
   );
 }
 
+// Where an accepted instant consultation ends: its duration, counted from
+// the moment it was accepted rather than from when it was asked for.
+export function instantEnd(
+  consultation: { startAt: Date; endAt: Date },
+  acceptedAt: Date,
+): Date {
+  const duration =
+    consultation.endAt.getTime() - consultation.startAt.getTime();
+  return new Date(acceptedAt.getTime() + duration);
+}
+
 // The outcome can be sent once the consultation has started (early is
 // fine), and closes it.
 export function canSubmitSummary(consultation: {

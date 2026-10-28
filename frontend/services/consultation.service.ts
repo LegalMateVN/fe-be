@@ -7,8 +7,10 @@ import type {
   ClientConsultation,
   ClientConsultationDetail,
   ClientConsultationTab,
+  ConsultationMode,
   ConsultationOutcomePayload,
   CreateConsultationPayload,
+  CreateInstantConsultationPayload,
   ConsultationReview,
   LawyerConsultation,
   LawyerConsultationDetail,
@@ -24,6 +26,18 @@ export async function createConsultation(
 ): Promise<ClientConsultation> {
   const response = await apiClient.post<ApiEnvelope<ClientConsultation>>(
     "/consultations",
+    payload,
+  );
+  return response.data.data;
+}
+
+// Asks a lawyer who is available now; the price is held and the lawyer
+// has instantResponseSeconds to accept.
+export async function createInstantConsultation(
+  payload: CreateInstantConsultationPayload,
+): Promise<ClientConsultation> {
+  const response = await apiClient.post<ApiEnvelope<ClientConsultation>>(
+    "/consultations/instant",
     payload,
   );
   return response.data.data;
@@ -60,7 +74,7 @@ export async function cancelMyConsultation(
 // ── The lawyer ──
 
 export async function getLawyerConsultations(
-  params: PageQueryParams & { tab: LawyerConsultationTab },
+  params: PageQueryParams & { tab: LawyerConsultationTab; mode?: ConsultationMode },
 ): Promise<PaginatedResponse<LawyerConsultation>> {
   const response = await apiClient.get<ApiEnvelope<LawyerConsultation[]>>(
     "/lawyer/consultations",

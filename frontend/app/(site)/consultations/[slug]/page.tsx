@@ -382,9 +382,11 @@ function clientNotice(
         <>
           <p>
             {t(
-              consultation.cancelledBy === "lawyer"
-                ? "consultations.noticeCancelledByLawyer"
-                : "consultations.noticeCancelledByYou",
+              consultation.cancelledBy === "admin"
+                ? "consultations.noticeCancelledByAdmin"
+                : consultation.cancelledBy === "lawyer"
+                  ? "consultations.noticeCancelledByLawyer"
+                  : "consultations.noticeCancelledByYou",
             )}
           </p>
           {reason}

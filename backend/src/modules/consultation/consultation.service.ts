@@ -7,6 +7,7 @@ import {
   In,
   LessThan,
   MoreThan,
+  ObjectLiteral,
   Repository,
   SelectQueryBuilder,
 } from 'typeorm';
@@ -19,25 +20,36 @@ import { canReview } from '../review/review.rules';
 import { ReviewService } from '../review/review.service';
 import { UserService } from '../user/user.service';
 import {
+  AdminConsultation,
+  AdminConsultationEvent,
   ClientConsultation,
   LawyerConsultation,
   MappingRules,
+  toAdminConsultation,
+  toAdminConsultationEvent,
   toClientConsultation,
   toLawyerConsultation,
 } from './consultation.mapper';
 import {
+  AdminConsultationTab,
   ClientConsultationTab,
   LawyerConsultationTab,
+  QueryAdminConsultationsDto,
   QueryClientConsultationsDto,
   QueryLawyerConsultationsDto,
 } from './dto/query-consultation.dto';
+import { ConsultationEvent } from './entities/consultation-event.entity';
 import { Consultation } from './entities/consultation.entity';
 import {
   ConsultationMode,
   ConsultationStatus,
   LIVE_CONSULTATION_STATUSES,
   PAST_CONSULTATION_STATUSES,
+  SettlementStatus,
 } from './enums/consultation.enums';
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface TimeRange {
   startAt: Date;
@@ -58,6 +70,31 @@ export type LawyerConsultationDetail = LawyerConsultation & {
   review: ConsultationReview | null;
   dispute: ConsultationReport | null;
 };
+// Everything on record about it: the log oldest first, the review even
+// when hidden, and every report with the id that opens it.
+export type AdminConsultationDetail = AdminConsultation & {
+  events: AdminConsultationEvent[];
+  review: ConsultationReview | null;
+  reports: ConsultationReport[];
+};
+
+// The SQL side of isAwaitingOutcome (consultation-lifecycle.rules.ts), for
+// the admin's list here and the count on the finance screen. In progress
+// always means held, which the condition says as well so the finance
+// numbers stay about money.
+export function whereAwaitingOutcome<T extends ObjectLiteral>(
+  qb: SelectQueryBuilder<T>,
+  now: Date,
+): SelectQueryBuilder<T> {
+  return qb
+    .andWhere('consultation.status = :awaitingStatus', {
+      awaitingStatus: ConsultationStatus.IN_PROGRESS,
+    })
+    .andWhere('consultation.settlementStatus = :awaitingHeld', {
+      awaitingHeld: SettlementStatus.HELD,
+    })
+    .andWhere('consultation.endAt < :awaitingNow', { awaitingNow: now });
+}
 
 // Which statuses each list tab shows, and in which order.
 const CLIENT_TABS: Record<
@@ -102,6 +139,8 @@ export class ConsultationService {
   constructor(
     @InjectRepository(Consultation)
     private readonly consultationRepository: Repository<Consultation>,
+    @InjectRepository(ConsultationEvent)
+    private readonly eventRepository: Repository<ConsultationEvent>,
     private readonly userService: UserService,
     private readonly platformSettingsService: PlatformSettingsService,
     private readonly reviewService: ReviewService,
@@ -177,7 +216,7 @@ export class ConsultationService {
       this.mappingRules(),
     ]);
     return {
-      items: items.map((item) => this.toLawyer(item, rules)),
+      items: items.map((item) => this.toLawyer(item, lawyerUserId, rules)),
       meta,
     };
   }
@@ -198,7 +237,91 @@ export class ConsultationService {
       this.reportService.findDispute(consultation.id),
       this.mappingRules(),
     ]);
-    return { ...this.toLawyer(consultation, rules), review, dispute };
+    return {
+      ...this.toLawyer(consultation, lawyerUserId, rules),
+      review,
+      dispute,
+    };
+  }
+
+  // ── Admins ─────────────────────────────────────────────────────────────
+
+  // Every consultation, read-only (phase2-data-model.md §7, màn tài chính).
+  // The overdue tab is the queue of consultations whose time is up with no
+  // outcome, longest overdue first.
+  async findAllForAdmin(
+    query: QueryAdminConsultationsDto,
+  ): Promise<Paginated<AdminConsultation>> {
+    const now = new Date();
+    const qb = this.adminQuery();
+    if (query.tab === AdminConsultationTab.OVERDUE) {
+      whereAwaitingOutcome(qb, now).orderBy('consultation.endAt', 'ASC');
+    } else {
+      qb.orderBy('consultation.createdAt', 'DESC');
+    }
+    qb.addOrderBy('consultation.id', 'DESC');
+
+    if (query.status) {
+      qb.andWhere('consultation.status = :status', { status: query.status });
+    }
+    if (query.settlementStatus) {
+      qb.andWhere('consultation.settlementStatus = :settlementStatus', {
+        settlementStatus: query.settlementStatus,
+      });
+    }
+    if (query.mode) {
+      qb.andWhere('consultation.mode = :mode', { mode: query.mode });
+    }
+    if (query.from) {
+      qb.andWhere('consultation.startAt >= :from', { from: query.from });
+    }
+    if (query.to) {
+      qb.andWhere('consultation.startAt < :to', { to: query.to });
+    }
+    const search = query.search?.trim();
+    if (search && UUID_PATTERN.test(search)) {
+      // A slug pasted from a URL or a notification.
+      qb.andWhere('consultation.slug = :slug', { slug: search });
+    } else if (search) {
+      qb.andWhere(
+        `(unaccent(LOWER(client.name)) LIKE unaccent(LOWER(:search))
+          OR LOWER(client.email) LIKE LOWER(:search)
+          OR unaccent(LOWER(lawyerUser.name)) LIKE unaccent(LOWER(:search))
+          OR LOWER(lawyerUser.email) LIKE LOWER(:search))`,
+        { search: `%${search}%` },
+      );
+    }
+
+    const { items, meta } = await paginate(qb, query);
+    return {
+      items: items.map((item) => toAdminConsultation(item, now)),
+      meta,
+    };
+  }
+
+  async findOneForAdmin(slug: string): Promise<AdminConsultationDetail> {
+    const consultation = await this.adminQuery()
+      .where('consultation.slug = :slug', { slug })
+      .getOne();
+    if (!consultation) {
+      throw new NotFoundException(t('consultation.notFound'));
+    }
+    const [events, review, reports] = await Promise.all([
+      this.eventRepository.find({
+        where: { consultationId: consultation.id },
+        order: { createdAt: 'ASC', id: 'ASC' },
+      }),
+      this.reviewService.findForConsultation(consultation.id),
+      this.reportService.findAllForConsultation(consultation.id),
+    ]);
+    return {
+      ...toAdminConsultation(consultation, new Date()),
+      events: events.map((event) =>
+        toAdminConsultationEvent(event, consultation),
+      ),
+      review,
+      reports,
+    };
   }
 
   // ── The public profile ─────────────────────────────────────────────────
@@ -279,6 +402,17 @@ export class ConsultationService {
       .where('lawyerProfile.userId = :lawyerUserId', { lawyerUserId });
   }
 
+  // Both sides, deleted or not: the admin needs the consultations of a
+  // deleted account most of all (a forced deletion, a dispute).
+  private adminQuery(): SelectQueryBuilder<Consultation> {
+    return this.consultationRepository
+      .createQueryBuilder('consultation')
+      .withDeleted()
+      .innerJoinAndSelect('consultation.user', 'client')
+      .innerJoinAndSelect('consultation.lawyerProfile', 'lawyerProfile')
+      .innerJoinAndSelect('lawyerProfile.user', 'lawyerUser');
+  }
+
   private async mappingRules(): Promise<MappingRules> {
     const { cancelCutoffMinutes } = await this.platformSettingsService.get();
     return { now: new Date(), cancelCutoffMinutes };
@@ -295,9 +429,15 @@ export class ConsultationService {
 
   private toLawyer(
     consultation: Consultation,
+    lawyerUserId: number,
     rules: MappingRules,
   ): LawyerConsultation {
     this.userService.withAvatarUrl(consultation.user);
-    return toLawyerConsultation(consultation, consultation.user, rules);
+    return toLawyerConsultation(
+      consultation,
+      consultation.user,
+      lawyerUserId,
+      rules,
+    );
   }
 }

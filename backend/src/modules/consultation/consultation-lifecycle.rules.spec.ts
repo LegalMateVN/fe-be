@@ -3,6 +3,7 @@ import {
   canSubmitSummary,
   cancelDeadline,
   findCancelViolation,
+  isAwaitingOutcome,
   settleAtFor,
 } from './consultation-lifecycle.rules';
 import {
@@ -113,6 +114,25 @@ describe('canSubmitSummary', () => {
     expect(canSubmitSummary({ status: IN_PROGRESS })).toBe(true);
     expect(canSubmitSummary({ status: CONFIRMED })).toBe(false);
     expect(canSubmitSummary({ status: COMPLETED })).toBe(false);
+  });
+});
+
+describe('isAwaitingOutcome', () => {
+  const endAt = new Date('2026-10-28T04:00:00Z');
+  const after = new Date('2026-10-28T04:00:01Z');
+
+  it('is a consultation still in progress after its time is up', () => {
+    expect(isAwaitingOutcome({ status: IN_PROGRESS, endAt }, after)).toBe(true);
+    // Not yet: the lawyer still has until the end.
+    expect(isAwaitingOutcome({ status: IN_PROGRESS, endAt }, endAt)).toBe(
+      false,
+    );
+  });
+
+  it('is never one that has an outcome or did not happen', () => {
+    for (const status of [COMPLETED, CANCELLED, CONFIRMED]) {
+      expect(isAwaitingOutcome({ status, endAt }, after)).toBe(false);
+    }
   });
 });
 

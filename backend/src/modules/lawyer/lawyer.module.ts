@@ -7,6 +7,7 @@ import { PlatformSettingsModule } from '../platform-settings/platform-settings.m
 import { PracticeAreaModule } from '../practice-area/practice-area.module';
 import { ReviewModule } from '../review/review.module';
 import { UserModule } from '../user/user.module';
+import { Consultation } from '../consultation/entities/consultation.entity';
 import { LawyerAvailability } from './entities/lawyer-availability.entity';
 import { LawyerDocument } from './entities/lawyer-document.entity';
 import { LawyerExperience } from './entities/lawyer-experience.entity';
@@ -23,6 +24,7 @@ import { LawyerDirectoryService } from './lawyer-directory.service';
 import { LawyerController } from './lawyer.controller';
 import { LawyerMeController } from './lawyer-me.controller';
 import { LawyerOfferingService } from './lawyer-offering.service';
+import { LawyerPresenceService } from './lawyer-presence.service';
 import { LawyerProfileService } from './lawyer-profile.service';
 import { LawyerScheduleController } from './lawyer-schedule.controller';
 
@@ -35,6 +37,9 @@ import { LawyerScheduleController } from './lawyer-schedule.controller';
       LawyerVerificationRequest,
       LawyerService,
       LawyerAvailability,
+      // Read-only: presence derives `busy` from a consultation in
+      // progress (see LawyerPresenceService).
+      Consultation,
     ]),
     UserModule,
     MinioModule,
@@ -54,6 +59,7 @@ import { LawyerScheduleController } from './lawyer-schedule.controller';
     LawyerController,
   ],
   providers: [
+    LawyerPresenceService,
     LawyerProfileService,
     LawyerDocumentService,
     LawyerAdminService,
@@ -62,7 +68,8 @@ import { LawyerScheduleController } from './lawyer-schedule.controller';
     LawyerOfferingService,
     LawyerAvailabilityService,
   ],
-  // AuthModule uses LawyerProfileService.registerLawyer.
-  exports: [LawyerProfileService],
+  // AuthModule uses LawyerProfileService.registerLawyer; RealtimeModule
+  // keeps a lawyer online from their tabs' heartbeat.
+  exports: [LawyerProfileService, LawyerPresenceService],
 })
 export class LawyerModule {}

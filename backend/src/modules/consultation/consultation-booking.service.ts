@@ -13,6 +13,7 @@ import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
 import { VerificationStatus } from '../lawyer/enums/lawyer.enums';
 import { isExclusionViolation } from '../lawyer/lawyer.mapper';
 import { NotificationType } from '../notification/enums/notification-type.enum';
+import { ConversationService } from '../conversation/conversation.service';
 import { NotificationService } from '../notification/notification.service';
 import { PlatformSetting } from '../platform-settings/entities/platform-setting.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
@@ -57,6 +58,7 @@ export class ConsultationBookingService {
     private readonly walletService: WalletService,
     private readonly notificationService: NotificationService,
     private readonly platformSettingsService: PlatformSettingsService,
+    private readonly conversationService: ConversationService,
   ) {}
 
   // A scheduled booking: the start must be one the booking panel offers —
@@ -112,12 +114,21 @@ export class ConsultationBookingService {
         throw new ConflictException(t('consultation.slotUnavailable'));
       }
 
+      // The pair's chat thread, created on their first booking and kept
+      // from then on (phase2-data-model.md §3.2).
+      const conversation = await this.conversationService.ensureForPair(
+        manager,
+        clientId,
+        lawyer.id,
+      );
+
       let created: Consultation;
       try {
         created = await manager.getRepository(Consultation).save({
           userId: clientId,
           lawyerProfileId: lawyer.id,
           serviceId: service.id,
+          conversationId: conversation.id,
           mode: ConsultationMode.SCHEDULED,
           channel: service.channel,
           startAt,

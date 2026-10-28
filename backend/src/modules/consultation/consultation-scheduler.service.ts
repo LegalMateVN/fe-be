@@ -17,7 +17,7 @@ const BATCH = 100;
 const MINUTE_MS = 60_000;
 
 export type SchedulerTask =
-  'expire' | 'start' | 'remindStart' | 'remindSummary' | 'settle';
+  'expire' | 'start' | 'remindStart' | 'noShow' | 'remindSummary' | 'settle';
 
 // The deadlines of phase2-data-model.md §7, checked every minute: no Redis,
 // and a restart loses nothing since everything due is read from the
@@ -53,6 +53,12 @@ export class ConsultationSchedulerService {
       );
       await this.runTask('remindStart', now, (id) =>
         this.lifecycleService.remindStart(id),
+      );
+      // Before the summary reminder: a consultation the lawyer never
+      // joined is cancelled and refunded rather than chased for an
+      // outcome (§4, §7).
+      await this.runTask('noShow', now, (id) =>
+        this.lifecycleService.cancelNoShow(id, now),
       );
       await this.runTask('remindSummary', now, (id) =>
         this.lifecycleService.remindSummary(id),
@@ -103,6 +109,14 @@ export class ConsultationSchedulerService {
         notReminded(qb, ReminderKind.START);
         break;
       }
+      case 'noShow':
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.IN_PROGRESS,
+        })
+          .andWhere('consultation.endAt <= :now', { now })
+          .orderBy('consultation.endAt', 'ASC');
+        neverJoined(qb);
+        break;
       case 'remindSummary':
         qb.where('consultation.status = :status', {
           status: ConsultationStatus.IN_PROGRESS,
@@ -152,5 +166,13 @@ function notReminded(
   qb.andWhere(
     `NOT EXISTS (SELECT 1 FROM "ConsultationEvents" e WHERE e."consultationId" = consultation.id AND e."type" = :reminderType AND e."metadata"->>'kind' = :kind)`,
     { reminderType: ConsultationEventType.REMINDER_SENT, kind },
+  );
+}
+
+// The lawyer never opened the chat room for this consultation (step 6).
+function neverJoined(qb: SelectQueryBuilder<Consultation>): void {
+  qb.andWhere(
+    `NOT EXISTS (SELECT 1 FROM "ConsultationEvents" e WHERE e."consultationId" = consultation.id AND e."type" = :joinedType)`,
+    { joinedType: ConsultationEventType.LAWYER_JOINED },
   );
 }

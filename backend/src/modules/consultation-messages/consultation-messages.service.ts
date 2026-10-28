@@ -1,0 +1,561 @@
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { InjectModel } from '@nestjs/mongoose';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Model, Types } from 'mongoose';
+import { Repository } from 'typeorm';
+import { t } from '../../i18n/messages';
+import { Consultation } from '../consultation/entities/consultation.entity';
+import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
+import {
+  ConsultationEventType,
+  ConsultationStatus,
+} from '../consultation/enums/consultation.enums';
+import { ConversationService } from '../conversation/conversation.service';
+import { NotificationType } from '../notification/enums/notification-type.enum';
+import { NotificationService } from '../notification/notification.service';
+import { User } from '../user/entities/user.entity';
+import { MessageNotifyService } from './message-notify.service';
+import {
+  ConsultationMessage,
+  MessageType,
+} from './schemas/consultation-message.schema';
+
+const MAX_CONTENT_LENGTH = 4000;
+const DEFAULT_PAGE = 50;
+const MAX_PAGE = 100;
+
+// Duplicate key on (senderId, clientMessageId): the same Send arrived
+// twice.
+const MONGO_DUPLICATE_KEY = 11000;
+
+// Who is asking, as the controllers know it.
+export interface MessageViewer {
+  userId: number;
+  isLawyer: boolean;
+}
+
+export interface MessageView {
+  id: string;
+  conversationSlug: string;
+  consultationSlug: string | null;
+  type: string;
+  content: string;
+  // True when the viewer wrote it, so the frontend does not have to know
+  // any account ids.
+  mine: boolean;
+  readAt: Date | null;
+  createdAt: Date;
+}
+
+// Why the composer is closed, for the frontend to word
+// (phase2-data-model.md §4 and §7).
+export type SendBlockedReason =
+  'no_active_consultation' | 'recipient_deleted' | 'recipient_inactive';
+
+// The messages of one (client, lawyer) thread, stored in MongoDB
+// (phase2-data-model.md §3.2).
+//
+// Sending is only possible while a consultation between the two is in
+// progress (§4); reading the history is always possible, because the
+// lawyer has to be able to look up what was advised and it is the
+// evidence in a dispute (§7).
+@Injectable()
+export class ConsultationMessagesService {
+  private readonly logger = new Logger(ConsultationMessagesService.name);
+
+  constructor(
+    @InjectModel(ConsultationMessage.name)
+    private readonly messages: Model<ConsultationMessage>,
+    @InjectRepository(Consultation)
+    private readonly consultations: Repository<Consultation>,
+    @InjectRepository(ConsultationEvent)
+    private readonly events: Repository<ConsultationEvent>,
+    @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly conversations: ConversationService,
+    private readonly notifications: NotificationService,
+    private readonly configService: ConfigService,
+  ) {}
+
+  // Same shape as UserService.withAvatarUrl: a URL on the backend's own
+  // domain, so MinIO needs no public domain of its own.
+  private get backendPublicUrl(): string {
+    return this.configService.getOrThrow<string>('BACKEND_PUBLIC_URL');
+  }
+
+  async send(
+    viewer: MessageViewer,
+    conversationSlug: string,
+    content: string,
+    clientMessageId: string,
+  ): Promise<MessageView> {
+    const text = content.trim();
+    if (!text) throw new BadRequestException(t('message.empty'));
+    if (text.length > MAX_CONTENT_LENGTH) {
+      throw new BadRequestException(
+        t('message.tooLong', { max: MAX_CONTENT_LENGTH }),
+      );
+    }
+    const party = await this.conversations.findForParticipant(
+      conversationSlug,
+      viewer.userId,
+      viewer.isLawyer,
+    );
+    const consultation = await this.activeConsultation(party.conversation.id);
+    const blocked = await this.sendBlockedReason(
+      party.otherUserId,
+      consultation,
+    );
+    if (blocked) throw new BadRequestException(t(`message.${blocked}`));
+
+    const now = new Date();
+    let saved: ConsultationMessage;
+    try {
+      // One insertOne carries the message and the intent to announce it,
+      // so the two can never disagree (see MessageNotify).
+      saved = await this.messages.create({
+        conversationId: party.conversation.id,
+        consultationId: consultation!.id,
+        senderId: viewer.userId,
+        recipientId: party.otherUserId,
+        type: MessageType.TEXT,
+        content: text,
+        clientMessageId,
+        readAt: null,
+        notify: MessageNotifyService.freshNotify(),
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code !== MONGO_DUPLICATE_KEY)
+        throw error;
+      // Pressed Send twice, or retried after a dropped answer: hand back
+      // the message that is already stored instead of a second one.
+      const existing = await this.messages.findOne({
+        senderId: viewer.userId,
+        clientMessageId,
+      });
+      if (!existing) throw error;
+      return this.toView(
+        existing,
+        viewer.userId,
+        conversationSlug,
+        consultation,
+      );
+    }
+
+    await this.conversations.touch(party.conversation.id, now);
+    // One in-app notification per thread while it is unread, so a burst
+    // of messages does not bury the bell.
+    await this.notifyOnce(party.otherUserId, consultation!, viewer.userId);
+    return this.toView(saved, viewer.userId, conversationSlug, consultation);
+  }
+
+  // The thread's messages, newest first. `before` is a message id to
+  // continue from (scrolling up).
+  async history(
+    viewer: MessageViewer,
+    conversationSlug: string,
+    before: string | undefined,
+    limit: number,
+  ): Promise<{ messages: MessageView[]; nextBefore: string | null }> {
+    const party = await this.conversations.findForParticipant(
+      conversationSlug,
+      viewer.userId,
+      viewer.isLawyer,
+    );
+    const size = pageSize(limit);
+    const filter: Record<string, unknown> = {
+      conversationId: party.conversation.id,
+    };
+    if (before) {
+      if (!Types.ObjectId.isValid(before)) {
+        throw new BadRequestException(t('message.badCursor'));
+      }
+      filter._id = { $lt: new Types.ObjectId(before) };
+    }
+    const rows = await this.messages
+      .find(filter)
+      .sort({ _id: -1 })
+      .limit(size)
+      .exec();
+    const consultation = await this.activeConsultation(party.conversation.id);
+    return {
+      messages: rows.map((row) =>
+        this.toView(row, viewer.userId, conversationSlug, consultation),
+      ),
+      nextBefore:
+        rows.length === size ? String(rows[rows.length - 1]._id) : null,
+    };
+  }
+
+  // Reading the room marks what the other side sent as read, and records
+  // that this person turned up — the event the no-show check needs (§7).
+  async open(viewer: MessageViewer, conversationSlug: string): Promise<void> {
+    const party = await this.conversations.findForParticipant(
+      conversationSlug,
+      viewer.userId,
+      viewer.isLawyer,
+    );
+    await this.messages.updateMany(
+      {
+        conversationId: party.conversation.id,
+        recipientId: viewer.userId,
+        readAt: null,
+      },
+      { $set: { readAt: new Date() } },
+    );
+    const consultation = await this.activeConsultation(party.conversation.id);
+    if (consultation) {
+      await this.recordJoin(consultation.id, viewer);
+    }
+  }
+
+  // Everything this person can see, newest first — what the frontend
+  // reconciles with after a hint, after reconnecting, and on a timer
+  // (phase2-data-model.md §4, realtime).
+  //
+  // This is a read-only scan, not a watermark: a transaction can commit
+  // after a page was read, which is why clients restart without a cursor
+  // instead of remembering where they got to. Messages are upserted by
+  // id, so seeing one twice is harmless.
+  async sync(
+    viewerUserId: number,
+    cursor: string | undefined,
+    limit: number,
+  ): Promise<{ messages: SyncedMessage[]; nextCursor: string | null }> {
+    const size = pageSize(limit);
+    const filter: Record<string, unknown> = {
+      $or: [{ senderId: viewerUserId }, { recipientId: viewerUserId }],
+    };
+    if (cursor) {
+      // The cursor only navigates; who may read what always comes from
+      // the token. A cursor minted for someone else is refused rather
+      // than used.
+      const decoded = decodeCursor(cursor, viewerUserId);
+      if (!decoded) throw new BadRequestException(t('message.badCursor'));
+      filter._id = { $lt: decoded };
+    }
+    const rows = await this.messages
+      .find(filter)
+      .sort({ _id: -1 })
+      .limit(size)
+      .exec();
+    const slugs = await this.conversationSlugs(
+      rows.map((row) => row.conversationId),
+    );
+    return {
+      messages: rows.map((row) => ({
+        id: String(row._id),
+        conversationSlug: slugs.get(row.conversationId) ?? null,
+        type: row.type,
+        content: row.content,
+        mine: row.senderId === viewerUserId,
+        readAt: row.readAt,
+        createdAt: row.createdAt,
+      })),
+      nextCursor:
+        rows.length === size
+          ? encodeCursor(viewerUserId, String(rows[rows.length - 1]._id))
+          : null,
+    };
+  }
+
+  private async conversationSlugs(
+    conversationIds: number[],
+  ): Promise<Map<number, string>> {
+    const unique = [...new Set(conversationIds)];
+    if (unique.length === 0) return new Map();
+    const rows = await this.conversations.findByIds(unique);
+    return new Map(rows.map((row) => [row.id, row.slug]));
+  }
+
+  // One thread's header: who the other side is, whether the composer is
+  // open, and why not when it is closed.
+  async room(
+    viewer: MessageViewer,
+    conversationSlug: string,
+  ): Promise<ChatRoom> {
+    const party = await this.conversations.findForParticipant(
+      conversationSlug,
+      viewer.userId,
+      viewer.isLawyer,
+    );
+    const consultation = await this.activeConsultation(party.conversation.id);
+    const blocked = await this.sendBlockedReason(
+      party.otherUserId,
+      consultation,
+    );
+    const unread = await this.unreadByConversation(viewer.userId, [
+      party.conversation.id,
+    ]);
+    return {
+      conversationSlug,
+      otherParty: await this.otherParty(party.otherUserId),
+      activeConsultation: consultation
+        ? {
+            slug: consultation.slug,
+            serviceName: consultation.serviceName,
+            startAt: consultation.startAt,
+            endAt: consultation.endAt,
+          }
+        : null,
+      canSend: blocked === null,
+      blockedReason: blocked,
+      unreadCount: unread.get(party.conversation.id) ?? 0,
+    };
+  }
+
+  // Every thread of this person, newest spoken first, with a preview.
+  async inbox(viewer: MessageViewer): Promise<ChatThread[]> {
+    const threads = await this.conversations.listWithOtherParty(
+      viewer.userId,
+      viewer.isLawyer,
+    );
+    const ids = threads.map((thread) => thread.conversation.id);
+    const [unread, last] = await Promise.all([
+      this.unreadByConversation(viewer.userId, ids),
+      this.lastMessages(ids),
+    ]);
+    return Promise.all(
+      threads.map(async (thread) => {
+        const preview = last.get(thread.conversation.id) ?? null;
+        return {
+          conversationSlug: thread.conversation.slug,
+          otherParty: await this.otherParty(thread.otherUserId),
+          lastMessage: preview
+            ? {
+                content: preview.content,
+                mine: preview.senderId === viewer.userId,
+                createdAt: preview.createdAt,
+              }
+            : null,
+          unreadCount: unread.get(thread.conversation.id) ?? 0,
+        };
+      }),
+    );
+  }
+
+  // A deleted account keeps its threads but not its name — the frontend
+  // shows "Tài khoản đã xoá" (§7). A blocked one keeps both, and only
+  // says it is inactive.
+  private async otherParty(userId: number): Promise<ChatParty> {
+    const user = await this.users.findOne({
+      where: { id: userId },
+      select: ['id', 'name', 'avatarObjectKey', 'isActive', 'deletedAt'],
+      withDeleted: true,
+    });
+    if (!user || user.deletedAt) {
+      return { name: null, avatarUrl: null, isDeleted: true, isActive: false };
+    }
+    return {
+      name: user.name,
+      avatarUrl: user.avatarObjectKey
+        ? `${this.backendPublicUrl}/${user.avatarObjectKey}`
+        : null,
+      isDeleted: false,
+      isActive: user.isActive,
+    };
+  }
+
+  async unreadCount(viewerUserId: number): Promise<number> {
+    return this.messages.countDocuments({
+      recipientId: viewerUserId,
+      readAt: null,
+    });
+  }
+
+  // Unread per thread, for the inbox badges.
+  async unreadByConversation(
+    viewerUserId: number,
+    conversationIds: number[],
+  ): Promise<Map<number, number>> {
+    if (conversationIds.length === 0) return new Map();
+    const rows = await this.messages.aggregate<{
+      _id: number;
+      count: number;
+    }>([
+      {
+        $match: {
+          recipientId: viewerUserId,
+          readAt: null,
+          conversationId: { $in: conversationIds },
+        },
+      },
+      { $group: { _id: '$conversationId', count: { $sum: 1 } } },
+    ]);
+    return new Map(rows.map((row) => [row._id, row.count]));
+  }
+
+  // The newest message of each thread, for the inbox preview.
+  async lastMessages(
+    conversationIds: number[],
+  ): Promise<Map<number, ConsultationMessage>> {
+    if (conversationIds.length === 0) return new Map();
+    const rows = await this.messages.aggregate<{
+      _id: number;
+      message: ConsultationMessage;
+    }>([
+      { $match: { conversationId: { $in: conversationIds } } },
+      { $sort: { _id: -1 } },
+      { $group: { _id: '$conversationId', message: { $first: '$$ROOT' } } },
+    ]);
+    return new Map(rows.map((row) => [row._id, row.message]));
+  }
+
+  // Why this thread's composer is closed, or null when it is open. The
+  // caller passes the live consultation it already looked up.
+  async sendBlockedReason(
+    otherUserId: number,
+    consultation: Consultation | null,
+  ): Promise<SendBlockedReason | null> {
+    // withDeleted, because a deleted account still shows in the thread as
+    // "Tài khoản đã xoá" (§7) — it must be found to be refused.
+    const other = await this.users.findOne({
+      where: { id: otherUserId },
+      select: ['id', 'isActive', 'deletedAt'],
+      withDeleted: true,
+    });
+    if (!other || other.deletedAt) return 'recipient_deleted';
+    if (!other.isActive) return 'recipient_inactive';
+    if (!consultation) return 'no_active_consultation';
+    return null;
+  }
+
+  // The consultation this thread may talk in right now. The EXCLUDE
+  // constraints of §3.2 mean at most one can be in progress for a pair.
+  async activeConsultation(
+    conversationId: number,
+  ): Promise<Consultation | null> {
+    return this.consultations.findOne({
+      where: { conversationId, status: ConsultationStatus.IN_PROGRESS },
+    });
+  }
+
+  private toView(
+    message: ConsultationMessage,
+    viewerUserId: number,
+    conversationSlug: string,
+    consultation: Consultation | null,
+  ): MessageView {
+    return {
+      id: String(message._id),
+      conversationSlug,
+      consultationSlug:
+        consultation && consultation.id === message.consultationId
+          ? consultation.slug
+          : null,
+      type: message.type,
+      content: message.content,
+      mine: message.senderId === viewerUserId,
+      readAt: message.readAt,
+      createdAt: message.createdAt,
+    };
+  }
+
+  // Records user_joined / lawyer_joined once per consultation and side.
+  private async recordJoin(
+    consultationId: number,
+    viewer: MessageViewer,
+  ): Promise<void> {
+    const type = viewer.isLawyer
+      ? ConsultationEventType.LAWYER_JOINED
+      : ConsultationEventType.USER_JOINED;
+    const already = await this.events.findOne({
+      where: { consultationId, type },
+      select: ['id'],
+    });
+    if (already) return;
+    await this.events.insert({
+      consultationId,
+      type,
+      actorId: viewer.userId,
+      metadata: {},
+    });
+  }
+
+  // Only notify when the recipient has nothing unread from this thread
+  // yet: the hint already wakes an open tab, and the bell is for someone
+  // who is away.
+  private async notifyOnce(
+    recipientId: number,
+    consultation: Consultation,
+    senderId: number,
+  ): Promise<void> {
+    const unread = await this.messages.countDocuments({
+      conversationId: consultation.conversationId,
+      recipientId,
+      readAt: null,
+    });
+    if (unread > 1) return;
+    const sender = await this.users.findOne({
+      where: { id: senderId },
+      select: ['id', 'name'],
+    });
+    await this.notifications.create(recipientId, NotificationType.NEW_MESSAGE, {
+      consultationSlug: consultation.slug,
+      serviceName: consultation.serviceName,
+      name: sender?.name ?? null,
+    });
+  }
+}
+
+export function pageSize(limit: number | undefined): number {
+  if (!limit || !Number.isInteger(limit) || limit < 1) return DEFAULT_PAGE;
+  return Math.min(limit, MAX_PAGE);
+}
+
+// One message as /realtime/chat-sync returns it. Deliberately thin: the
+// room screen asks for the thread itself.
+export interface SyncedMessage {
+  id: string;
+  conversationSlug: string | null;
+  type: string;
+  content: string;
+  mine: boolean;
+  readAt: Date | null;
+  createdAt: Date;
+}
+
+// Opaque on purpose, and bound to its owner so it cannot be handed to
+// someone else.
+function encodeCursor(ownerId: number, messageId: string): string {
+  return Buffer.from(`${ownerId}:${messageId}`, 'utf8').toString('base64url');
+}
+
+function decodeCursor(cursor: string, ownerId: number): Types.ObjectId | null {
+  if (cursor.length > 64) return null;
+  const [owner, messageId, ...rest] = Buffer.from(cursor, 'base64url')
+    .toString('utf8')
+    .split(':');
+  if (rest.length > 0 || owner !== String(ownerId)) return null;
+  if (!messageId || !Types.ObjectId.isValid(messageId)) return null;
+  return new Types.ObjectId(messageId);
+}
+
+export interface ChatParty {
+  // null on a deleted account.
+  name: string | null;
+  avatarUrl: string | null;
+  isDeleted: boolean;
+  isActive: boolean;
+}
+
+export interface ChatRoom {
+  conversationSlug: string;
+  otherParty: ChatParty;
+  activeConsultation: {
+    slug: string;
+    serviceName: string;
+    startAt: Date;
+    endAt: Date;
+  } | null;
+  canSend: boolean;
+  blockedReason: SendBlockedReason | null;
+  unreadCount: number;
+}
+
+export interface ChatThread {
+  conversationSlug: string;
+  otherParty: ChatParty;
+  lastMessage: { content: string; mine: boolean; createdAt: Date } | null;
+  unreadCount: number;
+}

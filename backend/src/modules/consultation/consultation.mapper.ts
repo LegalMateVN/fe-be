@@ -25,6 +25,8 @@ function person(user: User) {
 function toConsultationBase(consultation: Consultation) {
   return {
     slug: consultation.slug,
+    // Where the chat room lives; null for a booking from before step 6.
+    conversationSlug: consultation.conversation?.slug ?? null,
     mode: consultation.mode,
     channel: consultation.channel,
     status: consultation.status,

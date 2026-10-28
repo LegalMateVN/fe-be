@@ -208,6 +208,10 @@ export function toMyProfileResponse(profile: LawyerProfile) {
     barAssociation: profile.barAssociation,
     lawFirm: profile.lawFirm,
     province: profile.province,
+    // Only what is stored (offline / online / available_now) — `busy` is
+    // worked out from a consultation in progress, see
+    // LawyerPresenceService.
+    availabilityStatus: profile.availabilityStatus,
     user: toUserSummary(profile.user),
     practiceAreas: profile.practiceAreas.map(toPracticeAreaResponse),
     experiences: sortExperiences(profile.experiences).map(toExperienceResponse),

@@ -4,6 +4,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { ConsultationRow } from "@/components/consultation/consultation-row";
+import { AvailabilityToggle } from "@/components/lawyer/availability-toggle";
 import { Pagination } from "@/components/ui/pagination";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
@@ -46,6 +47,8 @@ export default function LawyerConsultationsPage() {
         <h1 className="text-2xl font-bold">{t("lawyerConsultations.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("lawyerConsultations.subtitle")}</p>
       </div>
+
+      <AvailabilityToggle />
 
       <div role="tablist" className="inline-flex flex-wrap gap-1 rounded-lg border bg-card p-1">
         {TABS.map((item) => (

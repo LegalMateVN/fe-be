@@ -310,6 +310,68 @@ export class ConsultationLifecycleService {
     });
   }
 
+  // §4: the booked time ran out and the lawyer never opened the chat
+  // room, so the client gets everything back and it counts against the
+  // lawyer. The client failing to turn up does not void the consultation
+  // — the lawyer was there.
+  //
+  // lawyer_joined is written the first time the lawyer opens the room
+  // (ConsultationMessagesService.open), which is why this check only
+  // became possible in step 6.
+  async cancelNoShow(
+    consultationId: number,
+    now = new Date(),
+  ): Promise<boolean> {
+    const consultation = await this.load({ id: consultationId });
+    if (consultation?.status !== IN_PROGRESS) return false;
+    return this.dataSource.transaction(async (manager) => {
+      const joined = await manager.getRepository(ConsultationEvent).findOne({
+        where: {
+          consultationId,
+          type: ConsultationEventType.LAWYER_JOINED,
+        },
+        select: ['id'],
+      });
+      if (joined) return false;
+      const moved = await this.move(
+        manager,
+        consultation,
+        CANCELLED,
+        null,
+        { settlementStatus: SettlementStatus.REFUNDED },
+        { sql: '"endAt" <= :now', params: { now } },
+      );
+      if (!moved) return false;
+      await this.refund(manager, consultation);
+      await manager.increment(
+        LawyerProfile,
+        { id: consultation.lawyerProfileId },
+        'noShowCount',
+        1,
+      );
+      // noShow lets the frontend word it as "the lawyer did not join"
+      // rather than a plain cancellation. The client is told what came
+      // back, like every other refund.
+      await this.notify(
+        manager,
+        consultation.userId,
+        NotificationType.CONSULTATION_CANCELLED,
+        consultation,
+        consultation.lawyerProfile.user,
+        { amount: consultation.price, reason: null, noShow: 1 },
+      );
+      await this.notify(
+        manager,
+        consultation.lawyerProfile.userId,
+        NotificationType.CONSULTATION_CANCELLED,
+        consultation,
+        consultation.user,
+        { reason: null, noShow: 1 },
+      );
+      return true;
+    });
+  }
+
   async start(consultationId: number, now = new Date()): Promise<boolean> {
     const consultation = await this.load({ id: consultationId });
     if (consultation?.status !== CONFIRMED) return false;

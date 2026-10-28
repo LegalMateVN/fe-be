@@ -1,0 +1,217 @@
+import { expect, test, type Page } from "@playwright/test";
+
+import { startConsultationNow } from "./db";
+import {
+  adminSession,
+  API_URL,
+  apiLogin,
+  createApprovedLawyer,
+  deleteUserByEmail,
+  STRONG_PASSWORD,
+  uniqueSuffix,
+  useSession,
+  type ApprovedLawyer,
+  type Session,
+} from "./helpers";
+
+// How long a message may take to show up on the other side without a
+// reload. With Agora off the realtime store polls /realtime/chat-sync
+// every 15 seconds, which is the path this gives time for — it is what
+// makes chat work with no Agora account at all.
+const SYNC_TIMEOUT_MS = 30_000;
+
+// Step 6 of phase2-data-model.md through the UI: the two sides of a
+// consultation in progress talk to each other, the thread shows up in
+// both inboxes, and the composer closes once the consultation is over.
+// The hint pipeline itself is covered by the backend
+// (message-notify.service.spec.ts, consultation-chat.e2e-spec.ts).
+test.describe.serial("chatting inside a consultation", () => {
+  const suffix = uniqueSuffix();
+  const lawyerEmail = `e2e-chat-lawyer-${suffix}@example.com`;
+  const lawyerName = `Luật sư Nhắn Tin ${suffix}`;
+  const clientEmail = `e2e-chat-client-${suffix}@example.com`;
+  const clientName = `Khách Nhắn Tin ${suffix}`;
+
+  const day = new Date();
+  day.setDate(day.getDate() + 2);
+  const at = (hours: number) =>
+    new Date(day.getFullYear(), day.getMonth(), day.getDate(), hours, 0);
+
+  let admin: Session;
+  let lawyer: ApprovedLawyer;
+  let client: Session;
+  let lawyerPage: Page;
+  let clientPage: Page;
+  let slug = "";
+
+  test.beforeAll(async ({ browser, request }) => {
+    // Two logins on top of the run's others may wait out the login limit.
+    test.setTimeout(180_000);
+    admin = adminSession();
+    lawyer = await createApprovedLawyer(request, admin, {
+      name: lawyerName,
+      email: lawyerEmail,
+      province: `Tỉnh E2E ${suffix}`,
+      practiceAreaSlugs: ["dan-su"],
+    });
+    const lawyerHeaders = { Authorization: `Bearer ${lawyer.session.token}` };
+    const areas: { id: number; slug: string }[] = (
+      await (await request.get(`${API_URL}/practice-areas`)).json()
+    ).data;
+    const service = await request.post(`${API_URL}/lawyers/me/services`, {
+      headers: lawyerHeaders,
+      data: {
+        practiceAreaId: areas.find((area) => area.slug === "dan-su")!.id,
+        name: "Tư vấn hợp đồng dân sự",
+        channel: "chat",
+        durationMinutes: 60,
+        price: 400_000,
+      },
+    });
+    expect(service.ok()).toBe(true);
+    const serviceId: number = (await service.json()).data.services[0].id;
+    const window = await request.post(`${API_URL}/lawyers/me/availabilities`, {
+      headers: lawyerHeaders,
+      data: {
+        windows: [{ startAt: at(8).toISOString(), endAt: at(12).toISOString() }],
+      },
+    });
+    expect(window.ok()).toBe(true);
+
+    const registered = await request.post(`${API_URL}/auth/register`, {
+      data: {
+        name: clientName,
+        email: clientEmail,
+        phone: "0912345678",
+        password: STRONG_PASSWORD,
+        dateOfBirth: "1995-05-05",
+      },
+    });
+    expect(registered.ok()).toBe(true);
+    client = await apiLogin(request, clientEmail, STRONG_PASSWORD);
+    const credited = await request.post(
+      `${API_URL}/admin/wallets/users/${client.user.id}/adjustments`,
+      {
+        headers: { Authorization: `Bearer ${admin.token}` },
+        data: { amount: 1_000_000, note: "Nạp tiền thử nghiệm" },
+      },
+    );
+    expect(credited.ok()).toBe(true);
+
+    const booked = await request.post(`${API_URL}/consultations`, {
+      headers: { Authorization: `Bearer ${client.token}` },
+      data: {
+        serviceId,
+        startAt: at(8).toISOString(),
+        problemDescription: "Tôi cần tư vấn về hợp đồng thuê nhà.",
+      },
+    });
+    expect(booked.ok()).toBe(true);
+    slug = (await booked.json()).data.slug;
+    const accepted = await request.post(
+      `${API_URL}/lawyer/consultations/${slug}/accept`,
+      { headers: lawyerHeaders },
+    );
+    expect(accepted.ok()).toBe(true);
+    // Only an in_progress consultation may be talked in (§4); its hour is
+    // moved rather than waited for.
+    await startConsultationNow(slug);
+
+    lawyerPage = await (await browser.newContext()).newPage();
+    await useSession(lawyerPage, lawyer.session);
+    clientPage = await (await browser.newContext()).newPage();
+    await useSession(clientPage, client);
+  });
+
+  test.afterAll(async ({ request }) => {
+    await deleteUserByEmail(request, admin, lawyerEmail);
+    await deleteUserByEmail(request, admin, clientEmail);
+    await lawyerPage?.context().close();
+    await clientPage?.context().close();
+  });
+
+  test("the client finds the room on their consultation and writes", async () => {
+    await clientPage.goto(`/consultations/${slug}`);
+    const panel = clientPage.getByTestId("chat-panel");
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText(lawyerName);
+    await expect(panel).toContainText("Tư vấn hợp đồng dân sự");
+
+    await clientPage.getByTestId("chat-input").fill("Chào luật sư, tôi cần tư vấn.");
+    await clientPage.getByTestId("chat-send").click();
+    await expect(panel).toContainText("Chào luật sư, tôi cần tư vấn.");
+    await expect(clientPage.getByTestId("chat-input")).toHaveValue("");
+  });
+
+  test("the lawyer sees it and answers", async () => {
+    await lawyerPage.goto(`/lawyer/consultations/${slug}`);
+    const panel = lawyerPage.getByTestId("chat-panel");
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText(clientName);
+    await expect(panel).toContainText("Chào luật sư, tôi cần tư vấn.");
+
+    await lawyerPage.getByTestId("chat-input").fill("Chào bạn, bạn gửi hợp đồng nhé.");
+    await lawyerPage.getByTestId("chat-send").click();
+    await expect(panel).toContainText("Chào bạn, bạn gửi hợp đồng nhé.");
+  });
+
+  test("the answer reaches the client without reloading the page", async () => {
+    // No Agora account in the local stack, so this is the polling
+    // fallback doing the delivery.
+    await expect(clientPage.getByTestId("chat-panel")).toContainText(
+      "Chào bạn, bạn gửi hợp đồng nhé.",
+      { timeout: SYNC_TIMEOUT_MS },
+    );
+  });
+
+  test("the thread is in both inboxes", async () => {
+    await clientPage.goto("/messages");
+    const clientRow = clientPage.getByTestId("conversation-row").first();
+    await expect(clientRow).toContainText(lawyerName);
+    await expect(clientRow).toContainText("Chào bạn, bạn gửi hợp đồng nhé.");
+    await clientRow.click();
+    await expect(clientPage.getByTestId("chat-panel")).toContainText(
+      "Chào luật sư, tôi cần tư vấn.",
+    );
+
+    await lawyerPage.goto("/lawyer/messages");
+    const lawyerRow = lawyerPage.getByTestId("conversation-row").first();
+    await expect(lawyerRow).toContainText(clientName);
+    // The lawyer read the client's message by opening the room, so there
+    // is nothing unread left to badge.
+    await expect(lawyerRow).toContainText("Bạn: Chào bạn, bạn gửi hợp đồng nhé.");
+  });
+
+  test("the lawyer can switch being ready for an instant consultation", async () => {
+    await lawyerPage.goto("/lawyer/consultations");
+    const toggle = lawyerPage.getByTestId("availability-toggle");
+    await expect(toggle).toBeVisible();
+    const sw = toggle.getByRole("switch");
+    // The heartbeat from this tab is what makes them online, so the
+    // switch is usable rather than greyed out.
+    await expect(sw).toBeEnabled({ timeout: SYNC_TIMEOUT_MS });
+    await sw.click();
+    await expect(sw).toBeChecked();
+    await sw.click();
+    await expect(sw).not.toBeChecked();
+  });
+
+  test("the composer closes once the consultation is over", async () => {
+    await lawyerPage.goto(`/lawyer/consultations/${slug}`);
+    await lawyerPage.getByRole("button", { name: "Gửi kết quả tư vấn" }).click();
+    const dialog = lawyerPage.getByRole("dialog");
+    await dialog.getByLabel("Tóm tắt buổi tư vấn").fill("Đã tư vấn về hợp đồng thuê nhà.");
+    await dialog.getByLabel("Căn cứ pháp lý").fill("Bộ luật Dân sự 2015, Điều 472.");
+    await dialog.getByLabel("Khuyến nghị").fill("Ký phụ lục xác nhận thời hạn thuê.");
+    await dialog.getByRole("button", { name: "Gửi và hoàn thành" }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect(lawyerPage.getByTestId("chat-blocked")).toContainText(
+      "Chỉ nhắn tin được khi buổi tư vấn đang diễn ra",
+    );
+    // The history stays readable: it is the evidence in a dispute (§7).
+    await expect(lawyerPage.getByTestId("chat-panel")).toContainText(
+      "Chào luật sư, tôi cần tư vấn.",
+    );
+  });
+});

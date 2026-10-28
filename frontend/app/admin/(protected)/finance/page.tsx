@@ -236,6 +236,12 @@ export default function AdminFinancePage() {
                 count: summary.overdueConsultationCount,
                 amount: formatVnd(summary.overdueConsultationAmount, locale),
               })}
+              <Link
+                href="/admin/consultations?tab=overdue"
+                className="font-medium whitespace-nowrap underline underline-offset-2"
+              >
+                {t("adminConsultations.seeOverdue")}
+              </Link>
             </p>
           )}
         </div>
@@ -271,9 +277,12 @@ export default function AdminFinancePage() {
               {held.map((row) => (
                 <TableRow key={row.slug}>
                   <TableCell>
-                    <span className="block max-w-64 truncate text-sm font-medium">
+                    <Link
+                      href={`/admin/consultations/${row.slug}`}
+                      className="block max-w-64 truncate text-sm font-medium hover:underline"
+                    >
                       {row.serviceName}
-                    </span>
+                    </Link>
                     <Badge variant="outline" className="mt-1">
                       {t(CONSULTATION_STATUS_LABEL[row.status])}
                     </Badge>

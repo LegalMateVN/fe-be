@@ -743,10 +743,8 @@ giờ kẹt. Luật sư tự bật/tắt `available_now` ở `PATCH /lawyers/me/
 ### Realtime: Agora Signaling chở "hint", nội dung luôn lấy từ backend
 
 Bước 6 không dựng Socket.IO gateway như dự tính ban đầu, mà dùng **Agora
-Signaling (RTM 2.x)** theo đúng cách amaz làm (`api/pkg/agora`,
-`api/pkg/module/realtime`, nhánh `feat/116-agora-rtc-call`): Agora **không bao
-giờ chở nội dung tin nhắn**, chỉ chở một thông báo rỗng nội dung "có thay đổi,
-đi đồng bộ đi".
+Signaling (RTM 2.x)** theo cách amaz làm: Agora **không bao giờ chở nội dung tin
+nhắn**, chỉ chở một thông báo rỗng nội dung "có thay đổi, đi đồng bộ đi".
 
 ```mermaid
 sequenceDiagram

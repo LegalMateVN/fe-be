@@ -184,6 +184,18 @@ export class ReportService {
 
   // ── Admins ─────────────────────────────────────────────────────────────
 
+  // Every report on a consultation, newest first, for its admin page. The
+  // ids open each one in the reports queue.
+  async findAllForConsultation(
+    consultationId: number,
+  ): Promise<ConsultationReport[]> {
+    const reports = await this.reportRepository.find({
+      where: { consultationId },
+      order: { createdAt: 'DESC', id: 'DESC' },
+    });
+    return reports.map(toConsultationReport);
+  }
+
   // Open ones oldest first (the queue), closed ones latest decision first.
   async findAllForAdmin(
     query: QueryAdminReportsDto,

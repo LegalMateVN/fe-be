@@ -24,7 +24,8 @@ export type SettlementStatus =
   | "refunded"
   | "partially_refunded";
 
-export type CancelledBy = "client" | "lawyer";
+// "admin" when a forced deletion of one side's account cancelled it.
+export type CancelledBy = "client" | "lawyer" | "admin";
 
 // The lawyer's "Kết quả tư vấn", required to complete a consultation.
 export interface ConsultationOutcome {
@@ -114,6 +115,54 @@ export interface ReviewPayload {
 
 export type ClientConsultationTab = "upcoming" | "past";
 export type LawyerConsultationTab = "requests" | "upcoming" | "past";
+export type AdminConsultationTab = "all" | "overdue";
+
+// Who acted on a consultation: one of its two sides, an admin (a forced
+// deletion), or the cron.
+export type ConsultationActor = "client" | "lawyer" | "admin" | "system";
+
+// An account as an admin sees it: the real name, a deleted one's too.
+export interface AdminConsultationPerson {
+  id: number;
+  name: string;
+  email: string;
+  isDeleted: boolean;
+}
+
+export interface AdminConsultation extends Omit<ConsultationBase, "cancelledBy"> {
+  cancelledBy: ConsultationActor | null;
+  client: AdminConsultationPerson;
+  lawyer: AdminConsultationPerson & { slug: string };
+  platformFeePercent: number;
+  platformFee: number;
+  lawyerEarning: number;
+  settleAt: string | null;
+  // Set once the time is up and the outcome is still missing.
+  overdueSince: string | null;
+}
+
+// One line of ConsultationEvents (status_changed carries { from, to }).
+export interface AdminConsultationEvent {
+  type: string;
+  actor: ConsultationActor;
+  metadata: Record<string, string | number | null>;
+  createdAt: string;
+}
+
+export interface AdminConsultationDetail extends AdminConsultation {
+  // Oldest first.
+  events: AdminConsultationEvent[];
+  review: ConsultationReview | null;
+  reports: ConsultationReport[];
+}
+
+export interface AdminConsultationFilters {
+  tab: AdminConsultationTab;
+  status?: ConsultationStatus;
+  settlementStatus?: SettlementStatus;
+  mode?: ConsultationMode;
+  search?: string;
+}
 
 export interface ConsultationOutcomePayload {
   summary: string;

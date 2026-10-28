@@ -97,7 +97,15 @@ export default function AdminReportPage() {
       <section className="space-y-4 rounded-lg border bg-card p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">{t("adminReports.consultation")}</h2>
-          <ConsultationStatusBadge status={consultation.status} />
+          <div className="flex items-center gap-3">
+            <ConsultationStatusBadge status={consultation.status} />
+            <Link
+              href={`/admin/consultations/${consultation.slug}`}
+              className="text-sm font-medium text-primary hover:underline"
+            >
+              {t("adminConsultations.viewConsultation")}
+            </Link>
+          </div>
         </div>
         <dl className="space-y-2.5 text-sm">
           <InfoRow label={t("lawyerPage.summaryService")}>{consultation.serviceName}</InfoRow>

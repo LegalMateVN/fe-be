@@ -9,6 +9,7 @@ import { ReportModule } from '../report/report.module';
 import { ReviewModule } from '../review/review.module';
 import { UserModule } from '../user/user.module';
 import { WalletModule } from '../wallet/wallet.module';
+import { ConsultationAdminController } from './consultation-admin.controller';
 import { ConsultationBookingService } from './consultation-booking.service';
 import { ConsultationLawyerController } from './consultation-lawyer.controller';
 import { ConsultationLifecycleService } from './consultation-lifecycle.service';
@@ -36,7 +37,11 @@ import { Consultation } from './entities/consultation.entity';
     ReviewModule,
     ReportModule,
   ],
-  controllers: [ConsultationController, ConsultationLawyerController],
+  controllers: [
+    ConsultationController,
+    ConsultationLawyerController,
+    ConsultationAdminController,
+  ],
   providers: [
     ConsultationService,
     ConsultationBookingService,

@@ -1,6 +1,9 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
 import type { PageQueryParams, PaginatedResponse } from "@/types/pagination";
 import type {
+  AdminConsultation,
+  AdminConsultationDetail,
+  AdminConsultationFilters,
   ClientConsultation,
   ClientConsultationDetail,
   ClientConsultationTab,
@@ -133,6 +136,25 @@ export async function updateReview(
   const response = await apiClient.patch<ApiEnvelope<ConsultationReview>>(
     `/consultations/${slug}/review`,
     payload,
+  );
+  return response.data.data;
+}
+
+// ── Admins (read-only) ──
+
+export async function getAdminConsultations(
+  params: PageQueryParams & AdminConsultationFilters,
+): Promise<PaginatedResponse<AdminConsultation>> {
+  const response = await apiClient.get<ApiEnvelope<AdminConsultation[]>>(
+    "/admin/consultations",
+    { params },
+  );
+  return { items: response.data.data, meta: response.data.meta! };
+}
+
+export async function getAdminConsultation(slug: string): Promise<AdminConsultationDetail> {
+  const response = await apiClient.get<ApiEnvelope<AdminConsultationDetail>>(
+    `/admin/consultations/${slug}`,
   );
   return response.data.data;
 }

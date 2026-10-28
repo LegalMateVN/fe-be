@@ -78,7 +78,11 @@ export async function useSession(page: Page, session: Session): Promise<void> {
 }
 
 // A soft delete like any other — the account stays in the admin's Deleted
-// list until the purge job removes it after the grace period.
+// list until the purge job removes it after the grace period. An account a
+// plain delete refuses (an earning still pending, a consultation left
+// open) is deleted the way an admin would: forced, which cancels and
+// refunds its consultations and writes the rest of its money out
+// (phase2-data-model.md §7). Without that the account silently stays.
 export async function deleteUserByEmail(
   request: APIRequestContext,
   admin: Session,
@@ -92,7 +96,13 @@ export async function deleteUserByEmail(
   const users: { id: number; email: string }[] = (await response.json()).data ?? [];
   for (const user of users.filter((u) => u.email === email)) {
     await drainWallet(request, admin, user.id);
-    await request.delete(`${API_URL}/users/${user.id}`, { headers });
+    const deleted = await request.delete(`${API_URL}/users/${user.id}`, { headers });
+    if (!deleted.ok()) {
+      await request.post(`${API_URL}/users/${user.id}/force-delete`, {
+        headers,
+        data: { note: "Dọn dữ liệu sau khi chạy test" },
+      });
+    }
   }
 }
 

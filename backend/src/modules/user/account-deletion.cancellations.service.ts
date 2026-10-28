@@ -159,6 +159,8 @@ export class AccountDeletionCancellations {
         startAt: consultation.startAt.toISOString(),
         name: clientWasDeleted ? consultation.user.name : lawyer.name,
         reason,
+        // So it reads as LegalMate's doing, not the other side's.
+        byAdmin: 1,
         ...(clientWasDeleted ? {} : { amount: consultation.price }),
       },
       manager,

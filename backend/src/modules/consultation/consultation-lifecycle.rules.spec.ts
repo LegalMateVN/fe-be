@@ -1,4 +1,5 @@
 import {
+  canAdminReadTranscript,
   canRespond,
   canSubmitSummary,
   cancelDeadline,
@@ -134,6 +135,32 @@ describe('isAwaitingOutcome', () => {
     for (const status of [COMPLETED, CANCELLED, CONFIRMED]) {
       expect(isAwaitingOutcome({ status, endAt }, after)).toBe(false);
     }
+  });
+});
+
+describe('canAdminReadTranscript', () => {
+  const endAt = new Date('2026-10-28T04:00:00Z');
+  const after = new Date('2026-10-28T05:00:00Z');
+  const read = (status: ConsultationStatus, hasReports = false) =>
+    canAdminReadTranscript({ status, endAt }, hasReports, after);
+
+  it('opens the messages that a decision rests on', () => {
+    expect(read(IN_PROGRESS)).toBe(true);
+    expect(read(ConsultationStatus.DISPUTED)).toBe(true);
+    expect(read(COMPLETED, true)).toBe(true);
+  });
+
+  it('keeps every other conversation private', () => {
+    expect(read(COMPLETED)).toBe(false);
+    expect(read(CANCELLED)).toBe(false);
+    // Still running: nothing to decide yet.
+    expect(
+      canAdminReadTranscript(
+        { status: IN_PROGRESS, endAt },
+        false,
+        new Date('2026-10-28T03:30:00Z'),
+      ),
+    ).toBe(false);
   });
 });
 

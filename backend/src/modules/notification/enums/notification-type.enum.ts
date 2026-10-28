@@ -33,6 +33,8 @@ export enum NotificationType {
   // To the client, nobody answered in time. + { amount (refunded) }
   CONSULTATION_EXPIRED = 'consultation_expired',
   // To the other side. + { reason (or null) }; + { amount } to the client.
+  // + { byAdmin: 1 } when an admin cancelled it (an overdue consultation,
+  // a forced deletion), { noShow: 1 } when the lawyer never joined.
   CONSULTATION_CANCELLED = 'consultation_cancelled',
   // To both, reminderBeforeMinutes ahead. + { minutes }
   CONSULTATION_REMINDER = 'consultation_reminder',

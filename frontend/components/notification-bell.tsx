@@ -57,10 +57,22 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
 
 // A review edited without changing the stars reads as a comment edit, not
 // "5 → 5 stars".
-function notificationText(notification: AppNotification): TranslationKey {
-  const { rating, previousRating } = notification.data;
+function notificationText(
+  notification: AppNotification,
+  role: UserRole | undefined,
+): TranslationKey {
+  const { rating, previousRating, byAdmin, noShow } = notification.data;
   if (notification.type === "review_updated" && rating === previousRating) {
     return "notification.reviewCommentUpdated";
+  }
+  // {name} is the other side, who did not cancel these.
+  if (notification.type === "consultation_cancelled" && byAdmin) {
+    return "notification.consultationCancelledByAdmin";
+  }
+  if (notification.type === "consultation_cancelled" && noShow) {
+    return role === "lawyer"
+      ? "notification.consultationNoShowLawyer"
+      : "notification.consultationNoShowClient";
   }
   return NOTIFICATION_TEXT[notification.type] ?? "notification.generic";
 }
@@ -93,6 +105,7 @@ function getNotificationLink(
   }
   if (
     notification.type.startsWith("consultation_") ||
+    notification.type === "instant_request_incoming" ||
     notification.type.startsWith("dispute_") ||
     notification.type === "report_resolved" ||
     notification.type === "summary_required" ||
@@ -285,7 +298,7 @@ export function NotificationBell({
                     {interpolate(
                       // A type added on the backend before this list knows it
                       // falls back to a generic line instead of crashing.
-                      t(notificationText(notification)),
+                      t(notificationText(notification, role)),
                       notificationParams(notification, locale),
                     )}
                   </span>

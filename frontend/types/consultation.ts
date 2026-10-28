@@ -156,6 +156,19 @@ export interface AdminConsultationDetail extends AdminConsultation {
   events: AdminConsultationEvent[];
   review: ConsultationReview | null;
   reports: ConsultationReport[];
+  // Its messages can be read: past its time with no outcome, disputed or
+  // reported (the evidence for a decision).
+  transcriptAvailable: boolean;
+}
+
+// One message of the consultation, as an admin reads it.
+export interface AdminConsultationMessage {
+  id: string;
+  type: string;
+  sender: ConsultationActor;
+  content: string;
+  readAt: string | null;
+  createdAt: string;
 }
 
 export interface AdminConsultationFilters {

@@ -22,7 +22,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Xoá tài khoản: xoá mềm, bắt buộc lý do khi tự xoá, admin khôi phục trong 14 ngày, sau đó ẩn danh hoá (§7) | ✅ fe-be PR #8 (migration 035) |
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
-| 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Màn admin theo dõi phiên `/admin/consultations` (chỉ xem): mọi phiên lọc theo trạng thái, nơi tiền nằm, loại phiên, ngày bắt đầu, tên/email hoặc mã phiên; tab "Quá giờ chưa có kết quả" (cùng điều kiện với cảnh báo ở `/admin/finance`, nối từ đó sang); trang chi tiết có tiền chốt lúc thuê, nhật ký `ConsultationEvents` kèm người thao tác, kết quả tư vấn, đánh giá và báo cáo dẫn sang `/admin/reports` (fe-be PR #24, không thêm migration). 4c tư vấn ngay: `POST /consultations/instant` (chỉ khi luật sư đang `available_now`, không bận, dịch vụ cho tư vấn ngay), giữ tiền và giữ chỗ `[bây giờ, bây giờ + thời lượng]`, báo `instant_request_incoming`; luật sư nhận thì phiên `in_progress` ngay, thời gian tính lại từ lúc nhận; từ chối / hết `instantResponseSeconds` thì hoàn 100% (cron riêng 10 giây/lần); khách rút lại được trước khi luật sư nhận; trang chờ có đếm ngược, luật sư có hộp thoại "Có yêu cầu tư vấn ngay" ở mọi trang trong khu luật sư; `busy` hiện trên trang công khai, bộ lọc "Sẵn sàng tư vấn ngay" ở `/lawyers` (`?now=1`, nút "Tư vấn ngay" trang chủ dẫn tới đây) (nhánh `feat/instant-consultation`, không thêm migration) |
+| 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Màn admin theo dõi phiên `/admin/consultations` (chỉ xem): mọi phiên lọc theo trạng thái, nơi tiền nằm, loại phiên, ngày bắt đầu, tên/email hoặc mã phiên; tab "Quá giờ chưa có kết quả" (cùng điều kiện với cảnh báo ở `/admin/finance`, nối từ đó sang); trang chi tiết có tiền chốt lúc thuê, nhật ký `ConsultationEvents` kèm người thao tác, kết quả tư vấn, đánh giá và báo cáo dẫn sang `/admin/reports` (fe-be PR #24, không thêm migration). 4c tư vấn ngay: `POST /consultations/instant` (chỉ khi luật sư đang `available_now`, không bận, dịch vụ cho tư vấn ngay), giữ tiền và giữ chỗ `[bây giờ, bây giờ + thời lượng]`, báo `instant_request_incoming`; luật sư nhận thì phiên `in_progress` ngay, thời gian tính lại từ lúc nhận; từ chối / hết `instantResponseSeconds` thì hoàn 100% (cron riêng 10 giây/lần); khách rút lại được trước khi luật sư nhận; trang chờ có đếm ngược, luật sư có hộp thoại "Có yêu cầu tư vấn ngay" ở mọi trang trong khu luật sư; `busy` hiện trên trang công khai, bộ lọc "Sẵn sàng tư vấn ngay" ở `/lawyers` (`?now=1`, nút "Tư vấn ngay" trang chủ dẫn tới đây) ; admin xử lý phiên quá giờ mà luật sư có vào phòng: đọc tin nhắn của phiên (chỉ khi phiên quá giờ, đang khiếu nại hoặc bị báo cáo) và "Huỷ và hoàn tiền cho khách" bắt buộc ghi lý do (nhánh `feat/instant-consultation`, không thêm migration) |
 | 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration) |
 | 6 | Chat realtime | 🔄 6a xong: nền tảng realtime qua **Agora Signaling** thay Socket.IO (§4 phần realtime) — `Conversations`, `RealtimeDevices`, `consultation_messages` (Mongo, mang luôn trạng thái gửi hint), `POST /realtime/devices` (đăng ký + nhịp tim), `POST /realtime/signaling-token`, `GET /realtime/hint-verification-key`, `GET /realtime/chat-sync`, worker gửi hint 2 giây/lượt; phòng chat trong phiên tư vấn cho cả hai bên (`/conversations/:slug`), hộp thư `/messages` và `/lawyer/messages`, badge tin chưa đọc; trạng thái online theo nhịp tim + cron hạ `offline`, luật sư bật/tắt `available_now`; xét vắng mặt của luật sư lúc hết giờ phiên (§7) nhờ sự kiện `lawyer_joined`; chạy được khi `AGORA_ENABLED=false` (client hỏi lại `chat-sync` định kỳ) (migration 045, nhánh `feat/realtime-chat-agora`). Còn 6b: gửi file đính kèm trong phòng chat, và đổ chuông tư vấn ngay (4c đã có phiên `instant` và hộp thoại nhận/từ chối, 6b chỉ cần gửi hint + âm thanh, xem §4 "Luồng tư vấn ngay") |
 | 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, fe-be PR #22) |
@@ -37,8 +37,8 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 - ✅ Bước 6a: xét vắng mặt lúc hết giờ phiên (§7) đã làm — phòng chat ghi
   `lawyer_joined` lần đầu luật sư mở phòng, cron `noShow` chạy trước bước nhắc
   nộp kết quả, huỷ phiên và hoàn 100%, `noShowCount + 1`.
-- Thao tác của admin trên phiên quá giờ chưa có kết quả ở
-  `/admin/consultations` (hiện chỉ xem, §7 mục màn tài chính).
+- ✅ Thao tác của admin trên phiên quá giờ chưa có kết quả: đọc tin nhắn của
+  phiên và "Huỷ và hoàn tiền cho khách" (§7, mục màn theo dõi phiên tư vấn).
 - ✅ Bước 6a: tin nhắn người dùng ↔ luật sư được giữ khi một bên bị xoá
   (`Conversations` trỏ `Users`/`LawyerProfiles` bằng `ON DELETE RESTRICT`, không
   nằm trong `AccountPurgeService.anonymize`); phòng chat hiện "Tài khoản đã xoá"
@@ -1122,14 +1122,13 @@ di chuyển từ màn ví, nạp tiền và rút tiền.
 - **Phiên tư vấn đang giữ tiền**, sắp theo giờ kết thúc tăng dần nên phiên đã
   hết giờ nằm trên cùng — đúng thứ tự admin cần xử lý, không cần cột phụ hay
   biểu thức sắp xếp. Phiên `in_progress` đã quá `endAt` mà chưa có kết quả tư
-  vấn được đánh dấu riêng và đếm thành một cảnh báo: cron chỉ nhắc luật sư
-  (§7), không tự chuyển trạng thái, nên tiền nằm đó tới khi có người xử lý.
-  Khi làm bước 6 (xét vắng mặt) thì nối thao tác xử lý vào danh sách quá giờ
-  của `/admin/consultations`.
+  vấn được đánh dấu riêng và đếm thành một cảnh báo. Phiên luật sư không hề vào
+  phòng được cron `noShow` tự huỷ và hoàn tiền; phiên luật sư có vào phòng thì
+  admin xử lý ở `/admin/consultations` (dưới đây).
 - **Màn theo dõi phiên tư vấn** (`/admin/consultations`,
-  `ConsultationAdminController`). Chỉ đọc, giống màn tài chính: tranh chấp
-  quyết định ở trang báo cáo, còn phiên quá giờ chờ bước 6 (ở trên). Danh sách
-  mọi phiên, đặt mới nhất trước; tab quá giờ sắp theo `endAt` tăng dần.
+  `ConsultationAdminController`). Chỉ đọc, trừ một thao tác cho phiên quá giờ
+  (dưới đây); tranh chấp quyết định ở trang báo cáo. Danh sách mọi phiên, đặt
+  mới nhất trước; tab quá giờ sắp theo `endAt` tăng dần.
   "Quá giờ" là một quy tắc dùng chung (`isAwaitingOutcome` cho từng phiên,
   `whereAwaitingOutcome` cho truy vấn): `in_progress`, tiền `held`, `endAt` đã
   qua — màn tài chính đếm bằng chính điều kiện đó nên hai màn luôn khớp số.
@@ -1137,6 +1136,28 @@ di chuyển từ màn ví, nạp tiền và rút tiền.
   vì truy vấn `withDeleted()` trước các join. Nhật ký ghi người thao tác theo
   vai: khách, luật sư, hệ thống (`actorId` null, cron) hoặc admin (người
   khác hai bên, vd xoá cưỡng bức huỷ phiên bằng id của admin).
+- **Admin xử lý phiên quá giờ mà luật sư có vào phòng** (bước 6a có
+  `lawyer_joined` làm căn cứ). Trang phiên cho biết luật sư vào phòng lúc nào
+  (hoặc chưa hề vào, khi đó cron `noShow` sẽ tự xử lý trong vài phút) và cho
+  đọc lại tin nhắn, rồi admin chọn: để luật sư nộp kết quả, hoặc
+  `POST /admin/consultations/:slug/cancel` — huỷ, hoàn 100% cho khách, luật sư
+  không có thu nhập, **bắt buộc ghi lý do** (gửi cho cả hai bên, lưu ở
+  `cancelReason`, `cancelledById` là admin). Chỉ làm được khi phiên còn
+  `in_progress` và đã quá `endAt` (điều kiện lặp lại trong `UPDATE … WHERE`),
+  nên luật sư nộp kết quả trước thì lệnh huỷ trả 409. Không cộng
+  `noShowCount` / `cancelCount`: luật sư có mặt, lý do của admin là bản ghi.
+- **Admin chỉ đọc tin nhắn khi chúng là căn cứ cho một quyết định**
+  (`canAdminReadTranscript`): phiên quá giờ chưa có kết quả, đang khiếu nại,
+  hoặc có báo cáo. Ngoài các trường hợp đó, `GET
+  /admin/consultations/:slug/messages` trả 403 và trang không hiện phần tin
+  nhắn. Chỉ trả tin nhắn của chính phiên đó, không phải cả cuộc trò chuyện
+  nhiều phiên của cặp khách–luật sư. Module phiên tư vấn đọc collection
+  `consultation_messages` trực tiếp (chỉ đọc), vì không import được module chat
+  (module chat → realtime → luật sư → phiên tư vấn), giống cách module chat đọc
+  `Consultations` qua entity.
+- Thông báo `consultation_cancelled` do admin huỷ (phiên quá giờ, xoá cưỡng
+  bức) mang `byAdmin: 1`, do luật sư vắng mặt mang `noShow: 1`, để chuông thông
+  báo không ghi "{bên kia} đã huỷ" cho những lần bên kia không hề huỷ.
 
 ## 8. Lộ trình tạo bảng
 

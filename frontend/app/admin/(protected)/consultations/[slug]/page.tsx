@@ -5,14 +5,15 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { AdminOverduePanel } from "@/components/consultation/admin-overdue-panel";
 import { AdminPersonText } from "@/components/consultation/admin-person-text";
+import { AdminTranscript } from "@/components/consultation/admin-transcript";
 import { ConsultationOutcomeView } from "@/components/consultation/consultation-outcome";
 import {
   BackLink,
   InfoRow,
   ProblemSection,
   ScheduleRows,
-  StatusNotice,
 } from "@/components/consultation/consultation-detail-parts";
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
 import { ReportCard } from "@/components/consultation/report-card";
@@ -30,8 +31,10 @@ import * as consultationService from "@/services/consultation.service";
 import type { AdminConsultationDetail } from "@/types/consultation";
 
 // One consultation as the record shows it: both sides, the money, the
-// outcome, the log and any reports. Read-only — a dispute opens on its
-// report page, where the decision is made.
+// outcome, the log and any reports, and its messages when they are the
+// evidence for a decision. The one action is on a consultation past its
+// time with no outcome (AdminOverduePanel); a dispute is decided on its
+// report page.
 export default function AdminConsultationPage() {
   const { t, locale } = useTranslation();
   useDocumentTitle(`${t("adminConsultations.detailTitle")} · LegalMate Admin`);
@@ -80,11 +83,7 @@ export default function AdminConsultationPage() {
       </div>
 
       {consultation.overdueSince && (
-        <StatusNotice tone="waiting">
-          {interpolate(t("adminConsultations.overdueDetail"), {
-            time: formatDateTime(consultation.overdueSince, locale),
-          })}
-        </StatusNotice>
+        <AdminOverduePanel consultation={consultation} onCancelled={setConsultation} />
       )}
 
       <section className="rounded-lg border bg-card p-5 shadow-sm">
@@ -157,6 +156,8 @@ export default function AdminConsultationPage() {
 
       <ProblemSection text={consultation.problemDescription} />
       {consultation.outcome && <ConsultationOutcomeView outcome={consultation.outcome} />}
+
+      {consultation.transcriptAvailable && <AdminTranscript slug={consultation.slug} />}
 
       {consultation.reports.length > 0 && (
         <section className="space-y-3 rounded-lg border bg-card p-5 shadow-sm">

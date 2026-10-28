@@ -1,3 +1,4 @@
+import { ConsultationMessage } from '../consultation-messages/schemas/consultation-message.schema';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
 import { User } from '../user/entities/user.entity';
 import {
@@ -187,4 +188,28 @@ export type LawyerConsultation = ReturnType<typeof toLawyerConsultation>;
 export type AdminConsultation = ReturnType<typeof toAdminConsultation>;
 export type AdminConsultationEvent = ReturnType<
   typeof toAdminConsultationEvent
+>;
+
+// One message of the consultation as an admin reads it: who wrote it as
+// one of the two sides (system messages have no sender).
+export function toAdminConsultationMessage(
+  message: ConsultationMessage,
+  consultation: Consultation & { lawyerProfile: LawyerProfile },
+) {
+  return {
+    id: String(message._id),
+    type: message.type,
+    sender: actorOf(
+      consultation,
+      consultation.lawyerProfile.userId,
+      message.senderId,
+    ),
+    content: message.content,
+    readAt: message.readAt,
+    createdAt: message.createdAt,
+  };
+}
+
+export type AdminConsultationMessage = ReturnType<
+  typeof toAdminConsultationMessage
 >;

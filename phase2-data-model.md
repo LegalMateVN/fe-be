@@ -24,7 +24,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
 | 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Còn: 4c tư vấn ngay |
 | 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration) |
-| 6 | Chat realtime | 🔄 6a xong: nền tảng realtime qua **Agora Signaling** thay Socket.IO (§4 phần realtime) — `Conversations`, `RealtimeDevices`, `consultation_messages` (Mongo, mang luôn trạng thái gửi hint), `POST /realtime/devices` (đăng ký + nhịp tim), `POST /realtime/signaling-token`, `GET /realtime/hint-verification-key`, `GET /realtime/chat-sync`, worker gửi hint 2 giây/lượt; phòng chat trong phiên tư vấn cho cả hai bên (`/conversations/:slug`), hộp thư `/messages` và `/lawyer/messages`, badge tin chưa đọc; trạng thái online theo nhịp tim + cron hạ `offline`, luật sư bật/tắt `available_now`; xét vắng mặt của luật sư lúc hết giờ phiên (§7) nhờ sự kiện `lawyer_joined`; chạy được khi `AGORA_ENABLED=false` (client hỏi lại `chat-sync` định kỳ) (migration 045, nhánh `feat/realtime-chat-agora`). Còn 6b: gửi file đính kèm trong phòng chat, và đổ chuông tư vấn ngay (chờ bước 4c tạo phiên `instant`) |
+| 6 | Chat realtime | 🔄 6a xong: nền tảng realtime qua **Agora Signaling** thay Socket.IO (§4 phần realtime) — `Conversations`, `RealtimeDevices`, `consultation_messages` (Mongo, mang luôn trạng thái gửi hint), `POST /realtime/devices` (đăng ký + nhịp tim), `POST /realtime/signaling-token`, `GET /realtime/hint-verification-key`, `GET /realtime/chat-sync`, worker gửi hint 2 giây/lượt; phòng chat trong phiên tư vấn cho cả hai bên (`/conversations/:slug`), hộp thư `/messages` và `/lawyer/messages`, badge tin chưa đọc; trạng thái online theo nhịp tim + cron hạ `offline`, luật sư bật/tắt `available_now`; xét vắng mặt của luật sư lúc hết giờ phiên (§7) nhờ sự kiện `lawyer_joined`; chạy được khi `AGORA_ENABLED=false` (client hỏi lại `chat-sync` định kỳ); phòng mở trước giờ hẹn `joinEarlyMinutes` (§1) nhưng mở sớm không tính là có mặt; tin nhắn hết hạn lưu 3 năm thì cron xoá (§7) (migration 045, nhánh `feat/realtime-chat-agora`). Còn 6b: gửi file đính kèm trong phòng chat, và đổ chuông tư vấn ngay (chờ bước 4c tạo phiên `instant`) |
 | 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, nhánh `feat/consultation-disputes`) |
 | 8 | Gọi điện | ⏳ |
 | 9 | AI gợi ý luật sư khi không trả lời được | ⏳ |
@@ -44,7 +44,7 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
   (`Conversations` trỏ `Users`/`LawyerProfiles` bằng `ON DELETE RESTRICT`, không
   nằm trong `AccountPurgeService.anonymize`); phòng chat hiện "Tài khoản đã xoá"
   và khoá ô nhập, tài khoản bị khoá thì ghi "tạm thời không hoạt động" (§7).
-  Còn lại: thời hạn lưu tin nhắn (con số chốt sau) và xoá nội dung khi quá hạn.
+  Thời hạn lưu tin nhắn đã chốt 3 năm và có cron xoá (§7).
 - Bước 6b: gửi file đính kèm trong phòng chat (§3.2 `attachments[]`) — cần quyền
   xem cho **cả hai** bên, khác chat AI (chỉ người tải lên xem được).
 - Mọi bảng mới trỏ tới `Users`/`LawyerProfiles`: quyết định là dữ liệu cá nhân
@@ -71,7 +71,8 @@ lưu MongoDB.
 | Bước lịch | 30 phút | Thời lượng dịch vụ là bội số của 30 |
 | Nhắc lịch | 10 phút trước giờ hẹn | Cho cả hai bên |
 | Mở lịch tối đa | 14 ngày tới | |
-| Vào phòng sớm | 5 phút trước giờ hẹn | Chỉ gửi tin khi phiên đang `in_progress` |
+| Vào phòng sớm | 5 phút trước giờ hẹn | `joinEarlyMinutes`. Nhắn tin được từ mốc này (gửi trước hợp đồng, bối cảnh) cho tới khi phiên kết thúc |
+| Thời hạn lưu tin nhắn | 3 năm (1095 ngày) sau khi tin nhắn được gửi | `MESSAGE_RETENTION_DAYS`; cron 3 giờ sáng xoá nội dung quá hạn, giữ lại cuộc trò chuyện và phiên tư vấn (§7) |
 
 Tất cả nằm trong bảng `PlatformSettings` để admin chỉnh.
 
@@ -646,7 +647,7 @@ stateDiagram-v2
 | Bị từ chối / hết hạn | Hoàn 100% | Hoàn 100%, gợi ý luật sư khác đang sẵn sàng |
 | Vắng mặt | Tới `endAt` mà không có sự kiện `lawyer_joined`: `cancelled`, hoàn 100%, `noShowCount + 1`. User vắng mà luật sư có mặt: phiên vẫn tính | Như đặt lịch |
 | Kết thúc | Luật sư nộp kết quả tư vấn (được nộp sớm). Sau `endAt` chưa nộp thì hệ thống nhắc, admin thấy danh sách quá hạn, tiền vẫn giữ | Như đặt lịch |
-| Nhắn tin | Chỉ khi `in_progress`; vào phòng từ 5 phút trước | Chỉ khi `in_progress` |
+| Nhắn tin | Từ `startAt - joinEarlyMinutes` (phiên đã `confirmed`) tới khi phiên kết thúc | Chỉ khi `in_progress` |
 | Đổi lịch | Chưa có trong bản đầu: huỷ rồi đặt lại | Không áp dụng |
 
 Luật sư huỷ phiên được tính vào `cancelCount` để admin theo dõi.
@@ -1067,8 +1068,29 @@ cuộc trò chuyện của tài khoản bị xoá, nên bên còn lại mất l�
   - bị khoá (`isActive = false`): vẫn hiện tên và ảnh, ghi "Tài khoản tạm thời
     không hoạt động" (không nói là bị admin khoá), chặn gửi tin và đặt lịch mới.
 - Điều khoản sử dụng phải nói rõ tin nhắn với luật sư được giữ lại sau khi xoá
-  tài khoản. Đặt thời hạn lưu cấu hình được (con số cụ thể chốt sau, hỏi giảng
-  viên hoặc người hiểu luật); quá hạn thì xoá nội dung tin nhắn và file.
+  tài khoản, và giữ trong bao lâu.
+- **Thời hạn lưu: 3 năm** kể từ lúc tin nhắn được gửi
+  (`MESSAGE_RETENTION_DAYS`, mặc định 1095 ngày). Cron 3 giờ sáng
+  (`MessageRetentionService`, cùng khung giờ với cron ẩn danh hoá) xoá nội dung
+  quá hạn theo lô 500; cuộc trò chuyện và phiên tư vấn thì giữ, vì đó là bản ghi
+  ai đã tư vấn cho ai và đã trả bao nhiêu. Bước 6b phải xoá cả file trên MinIO
+  của lô đó trước khi xoá tin nhắn, không thì file sống lâu hơn tin nhắn trỏ tới
+  nó.
+- Chọn 3 năm vì đó là **thời hiệu khởi kiện tranh chấp hợp đồng** (Bộ luật Dân
+  sự 2015, Điều 429) — khoảng thời gian dài nhất mà một trong hai bên còn có thể
+  đưa vụ việc ra toà và cần tới bản ghi nội dung đã tư vấn. Giữ lâu hơn thì trái
+  nguyên tắc "chỉ lưu trong thời gian cần cho mục đích đã thu thập" của **Luật
+  Bảo vệ dữ liệu cá nhân 91/2025/QH15** (hiệu lực 01/01/2026, cùng Nghị định
+  356/2025/NĐ-CP thay Nghị định 13/2023/NĐ-CP); giữ ngắn hơn thì có thể làm mất
+  bằng chứng khi vụ việc vẫn còn khởi kiện được.
+- Hệ quả phải ghi vào điều khoản sử dụng: người dùng **yêu cầu xoá** tin nhắn
+  trong thời hạn này thì nền tảng từ chối được, vì đó là bản ghi cần cho việc
+  giải quyết tranh chấp và cho nghĩa vụ của luật sư với khách hàng — Luật cũng
+  loại trừ quyền xoá khi pháp luật không cho phép xoá. Dù vậy mọi dữ liệu cá
+  nhân **khác** vẫn ẩn danh hoá sau 14 ngày như trên.
+- Con số 3 năm là mặc định, đổi bằng một biến môi trường. Nếu giảng viên hoặc
+  người hiểu luật muốn mốc khác (ví dụ 2 năm theo Luật Thương mại cho tranh chấp
+  thương mại) thì chỉ cần đổi `MESSAGE_RETENTION_DAYS` và sửa điều khoản.
 
 **Màn tài chính của admin** (bước 5.4, `/admin/finance`). Chỉ đọc — tiền chỉ
 di chuyển từ màn ví, nạp tiền và rút tiền.

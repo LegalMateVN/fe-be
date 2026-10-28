@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { startConsultationNow } from "./db";
+import { confirmConsultationStartingIn, startConsultationNow } from "./db";
 import {
   adminSession,
   API_URL,
@@ -180,6 +180,28 @@ test.describe.serial("chatting inside a consultation", () => {
     // The lawyer read the client's message by opening the room, so there
     // is nothing unread left to badge.
     await expect(lawyerRow).toContainText("Bạn: Chào bạn, bạn gửi hợp đồng nhé.");
+  });
+
+  test("the room opens before the start, and says it has not started yet", async () => {
+    // Inside the 5-minute window of §1: the client may write ahead.
+    await confirmConsultationStartingIn(slug, 3);
+    await clientPage.goto(`/consultations/${slug}`);
+    const panel = clientPage.getByTestId("chat-panel");
+    await expect(panel).toContainText("chưa tới giờ");
+    await clientPage.getByTestId("chat-input").fill("Em gửi trước hợp đồng nhé.");
+    await clientPage.getByTestId("chat-send").click();
+    await expect(panel).toContainText("Em gửi trước hợp đồng nhé.");
+
+    // Further out than the window: closed again, and the line says when it
+    // opens.
+    await confirmConsultationStartingIn(slug, 90);
+    await clientPage.reload();
+    await expect(clientPage.getByTestId("chat-blocked")).toContainText(
+      "Phòng mở trước giờ hẹn 5 phút",
+    );
+
+    // Put it back for the tests that follow.
+    await startConsultationNow(slug);
   });
 
   test("the lawyer can switch being ready for an instant consultation", async () => {

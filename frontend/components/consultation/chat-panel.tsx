@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
 import { logStoreError } from "@/lib/api-error";
+import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import * as conversationService from "@/services/conversation.service";
 import { useRealtimeStore } from "@/store/realtime-store";
@@ -151,7 +152,9 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
           <p className="truncate text-sm font-medium">{partyName}</p>
           <p className="truncate text-xs text-muted-foreground">
             {room.activeConsultation
-              ? room.activeConsultation.serviceName
+              ? room.activeConsultation.hasStarted
+                ? room.activeConsultation.serviceName
+                : `${room.activeConsultation.serviceName} · ${t("chat.notStartedYet")}`
               : t("chat.noActiveConsultation")}
           </p>
         </div>
@@ -229,7 +232,10 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
             data-testid="chat-blocked"
             className="text-sm text-muted-foreground"
           >
-            {t(BLOCKED_TEXT[room.blockedReason ?? "no_active_consultation"])}
+            {interpolate(
+              t(BLOCKED_TEXT[room.blockedReason ?? "no_active_consultation"]),
+              { minutes: room.roomOpensBeforeMinutes },
+            )}
           </p>
         )}
         {failure ? (

@@ -33,9 +33,13 @@ export interface ChatRoom {
     serviceName: string;
     startAt: string;
     endAt: string;
+    // False while the room is open ahead of the start time.
+    hasStarted: boolean;
   } | null;
   canSend: boolean;
   blockedReason: SendBlockedReason | null;
+  // How many minutes before the start the room opens.
+  roomOpensBeforeMinutes: number;
   unreadCount: number;
 }
 

@@ -5,11 +5,13 @@ import { Consultation } from '../consultation/entities/consultation.entity';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
 import { ConversationModule } from '../conversation/conversation.module';
 import { NotificationModule } from '../notification/notification.module';
+import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { User } from '../user/entities/user.entity';
 import { ConsultationMessagesController } from './consultation-messages.controller';
 import { ConsultationMessagesService } from './consultation-messages.service';
 import { MessageNotifyService } from './message-notify.service';
+import { MessageRetentionService } from './message-retention.service';
 import { RealtimeSyncController } from './realtime-sync.controller';
 import {
   ConsultationMessage,
@@ -29,10 +31,16 @@ import {
     TypeOrmModule.forFeature([Consultation, ConsultationEvent, User]),
     ConversationModule,
     NotificationModule,
+    // joinEarlyMinutes: how long before the start the room opens (§1).
+    PlatformSettingsModule,
     RealtimeModule,
   ],
   controllers: [ConsultationMessagesController, RealtimeSyncController],
-  providers: [ConsultationMessagesService, MessageNotifyService],
+  providers: [
+    ConsultationMessagesService,
+    MessageNotifyService,
+    MessageRetentionService,
+  ],
   exports: [ConsultationMessagesService],
 })
 export class ConsultationMessagesModule {}

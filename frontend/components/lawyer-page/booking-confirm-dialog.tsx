@@ -1,7 +1,8 @@
 "use client";
 
-import { AlertCircle, CalendarCheck, CalendarDays, CircleCheck, Loader2 } from "lucide-react";
+import { AlertCircle, CalendarCheck, CalendarDays, CircleCheck, Loader2, Zap } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -19,7 +20,7 @@ import { formatTime, formatVnd } from "@/lib/booking-slots";
 import { interpolate } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
-import { createConsultation } from "@/services/consultation.service";
+import { createConsultation, createInstantConsultation } from "@/services/consultation.service";
 import { getMyWallet } from "@/services/wallet.service";
 import type { ClientConsultation } from "@/types/consultation";
 import type { LawyerPublicService } from "@/types/lawyer";
@@ -27,15 +28,20 @@ import type { LawyerPublicService } from "@/types/lawyer";
 export interface BookingDraft {
   lawyerName: string;
   service: LawyerPublicService;
-  startAt: Date;
+  // null for an instant request: it starts when the lawyer accepts.
+  startAt: Date | null;
   problemDescription: string;
+  // How long the lawyer has to accept an instant request.
+  instantMinutes?: number | null;
 }
 
 type WalletState = { status: "loading" } | { status: "error" } | { status: "ready"; balance: number };
 
-// The last step of a scheduled booking: shows what will be paid against the
-// wallet balance, sends POST /consultations and confirms the request. Mount
-// with a fresh key per draft so every booking starts clean.
+// The last step of a booking: shows what will be paid against the wallet
+// balance, then sends it. A scheduled booking (POST /consultations) is
+// confirmed here; an instant request (POST /consultations/instant) goes
+// straight to its page, which waits for the lawyer's answer. Mount with a
+// fresh key per draft so every booking starts clean.
 export function BookingConfirmDialog({
   draft,
   onClose,
@@ -46,6 +52,7 @@ export function BookingConfirmDialog({
   // reloads the open times, since a refused time may have just been taken.
   onClose: (booked: boolean) => void;
 }) {
+  const router = useRouter();
   const { t, locale } = useTranslation();
   const [wallet, setWallet] = useState<WalletState>({ status: "loading" });
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -65,7 +72,7 @@ export function BookingConfirmDialog({
 
   if (!draft) return null;
   const { service, startAt } = draft;
-  const endAt = new Date(startAt.getTime() + service.durationMinutes * 60_000);
+  const isInstant = startAt === null;
   const shortfall =
     wallet.status === "ready" ? Math.max(0, service.price - wallet.balance) : 0;
   const dateFormat = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", {
@@ -79,6 +86,14 @@ export function BookingConfirmDialog({
     setError(null);
     setIsSubmitting(true);
     try {
+      if (isInstant) {
+        const requested = await createInstantConsultation({
+          serviceId: service.id,
+          problemDescription: draft.problemDescription,
+        });
+        router.push(`/consultations/${requested.slug}`);
+        return;
+      }
       const consultation = await createConsultation({
         serviceId: service.id,
         startAt: startAt.toISOString(),
@@ -124,7 +139,9 @@ export function BookingConfirmDialog({
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>{t("booking.confirmTitle")}</DialogTitle>
+              <DialogTitle>
+                {t(isInstant ? "booking.confirmInstantTitle" : "booking.confirmTitle")}
+              </DialogTitle>
               <DialogDescription>{t("booking.confirmDescription")}</DialogDescription>
             </DialogHeader>
 
@@ -133,7 +150,14 @@ export function BookingConfirmDialog({
               <Row label={t("lawyerPage.summaryService")} value={service.name} />
               <Row
                 label={t("lawyerPage.summaryTime")}
-                value={`${formatTime(startAt, locale)} – ${formatTime(endAt, locale)}, ${dateFormat.format(startAt)}`}
+                value={
+                  startAt
+                    ? `${formatTime(startAt, locale)} – ${formatTime(
+                        new Date(startAt.getTime() + service.durationMinutes * 60_000),
+                        locale,
+                      )}, ${dateFormat.format(startAt)}`
+                    : t("lawyerPage.summaryTimeNow")
+                }
               />
               <Row
                 label={t("lawyerPage.summaryChannel")}
@@ -183,7 +207,11 @@ export function BookingConfirmDialog({
             )}
             {error && <ErrorMessage>{error}</ErrorMessage>}
             {shortfall === 0 && !error && (
-              <p className="text-xs leading-relaxed text-muted-foreground">{t("booking.holdNotice")}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                {isInstant
+                  ? interpolate(t("booking.instantHoldNotice"), { minutes: draft.instantMinutes ?? 2 })
+                  : t("booking.holdNotice")}
+              </p>
             )}
 
             <DialogFooter>
@@ -194,8 +222,16 @@ export function BookingConfirmDialog({
                 disabled={isSubmitting || wallet.status !== "ready" || shortfall > 0}
                 onClick={handleConfirm}
               >
-                {isSubmitting ? <Loader2 className="animate-spin" /> : <CalendarCheck />}
-                {isSubmitting ? t("booking.submitting") : t("booking.confirm")}
+                {isSubmitting ? (
+                  <Loader2 className="animate-spin" />
+                ) : isInstant ? (
+                  <Zap />
+                ) : (
+                  <CalendarCheck />
+                )}
+                {isSubmitting
+                  ? t("booking.submitting")
+                  : t(isInstant ? "booking.confirmInstant" : "booking.confirm")}
               </Button>
             </DialogFooter>
           </>

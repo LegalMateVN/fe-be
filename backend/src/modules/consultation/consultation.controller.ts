@@ -24,7 +24,10 @@ import { ConsultationLifecycleService } from './consultation-lifecycle.service';
 import { ClientConsultation } from './consultation.mapper';
 import { ConsultationService } from './consultation.service';
 import { OptionalReasonDto } from './dto/consultation-action.dto';
-import { CreateConsultationDto } from './dto/create-consultation.dto';
+import {
+  CreateConsultationDto,
+  CreateInstantConsultationDto,
+} from './dto/create-consultation.dto';
 import { QueryClientConsultationsDto } from './dto/query-consultation.dto';
 
 // A malformed slug is "no such consultation", not a 400 — and never
@@ -89,6 +92,25 @@ export class ConsultationController {
       consultation,
       HttpStatus.CREATED,
       'consultation.requested',
+    );
+  }
+
+  @Post('instant')
+  @ApiOperation({
+    summary:
+      'Ask a lawyer who is available now for an instant consultation: holds the price and rings them for instantResponseSeconds',
+    description:
+      'Refused (409) unless the lawyer has "available now" on and is not in a consultation. Accepting starts it at once; unanswered, it expires with a full refund.',
+  })
+  async createInstant(
+    @CurrentUser() user: User,
+    @Body() dto: CreateInstantConsultationDto,
+  ): Promise<ResponseData<ClientConsultation>> {
+    const consultation = await this.bookingService.bookInstant(user.id, dto);
+    return new ResponseData(
+      consultation,
+      HttpStatus.CREATED,
+      'consultation.instantRequested',
     );
   }
 

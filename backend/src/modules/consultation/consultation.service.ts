@@ -211,6 +211,9 @@ export class ConsultationService {
       })
       .orderBy(tab.orderBy, tab.order)
       .addOrderBy('consultation.id', 'DESC');
+    if (query.mode) {
+      qb.andWhere('consultation.mode = :mode', { mode: query.mode });
+    }
     const [{ items, meta }, rules] = await Promise.all([
       paginate(qb, query),
       this.mappingRules(),
@@ -344,6 +347,21 @@ export class ConsultationService {
       order: { startAt: 'ASC' },
     });
     return rows.map(({ startAt, endAt }) => ({ startAt, endAt }));
+  }
+
+  // The lawyers in a consultation right now, i.e. shown as busy (§4,
+  // "Trạng thái sẵn sàng"). Busy is derived, never stored — see
+  // LawyerPresenceService.
+  async findLawyersInSession(lawyerProfileIds: number[]): Promise<Set<number>> {
+    if (lawyerProfileIds.length === 0) return new Set();
+    const rows = await this.consultationRepository.find({
+      select: { lawyerProfileId: true },
+      where: {
+        lawyerProfileId: In(lawyerProfileIds),
+        status: ConsultationStatus.IN_PROGRESS,
+      },
+    });
+    return new Set(rows.map((row) => row.lawyerProfileId));
   }
 
   // Live scheduled consultations overlapping [from, to) — the ones booked

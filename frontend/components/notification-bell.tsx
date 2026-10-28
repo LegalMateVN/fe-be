@@ -34,6 +34,7 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   credential_update_approved: "notification.credentialUpdateApproved",
   credential_update_rejected: "notification.credentialUpdateRejected",
   consultation_requested: "notification.consultationRequested",
+  instant_request_incoming: "notification.instantRequestIncoming",
   consultation_confirmed: "notification.consultationConfirmed",
   consultation_rejected: "notification.consultationRejected",
   consultation_expired: "notification.consultationExpired",

@@ -1,3 +1,4 @@
+import { isAwaitingOutcome } from '../consultation/consultation-lifecycle.rules';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { ConsultationStatus } from '../consultation/enums/consultation.enums';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
@@ -58,9 +59,7 @@ export function toHeldConsultation(
   consultation: Consultation,
   now: Date,
 ): HeldConsultation {
-  const overdue =
-    consultation.status === ConsultationStatus.IN_PROGRESS &&
-    consultation.endAt < now;
+  const overdue = isAwaitingOutcome(consultation, now);
   return {
     slug: consultation.slug,
     serviceName: consultation.serviceName,

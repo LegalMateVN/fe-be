@@ -230,6 +230,32 @@ describe('ConsultationMessagesService (database)', () => {
     ).resolves.toBe(1);
   });
 
+  it('never puts what was said into the notification', async () => {
+    const room = await openRoom();
+    const secret = 'Hợp đồng ghi số tiền 1.250.000.000 đồng';
+    await messages.send(
+      asClient(room),
+      room.conversation.slug,
+      secret,
+      randomUUID(),
+    );
+    const notification = await dataSource.manager.findOneOrFail(Notification, {
+      where: {
+        userId: room.lawyer.user.id,
+        type: NotificationType.NEW_MESSAGE,
+      },
+    });
+    // The bell is rendered from `type` + `data` (§3.1), and `data` must
+    // carry no message text: a notification is read by whoever opens the
+    // app, and will later be pushed to a device.
+    expect(JSON.stringify(notification.data)).not.toContain(secret);
+    expect(notification.data).toEqual({
+      consultationSlug: room.consultation.slug,
+      serviceName: room.consultation.serviceName,
+      name: room.client.name,
+    });
+  });
+
   it('moves the thread up the inbox and counts the unread for the other side', async () => {
     const room = await openRoom();
     await messages.send(

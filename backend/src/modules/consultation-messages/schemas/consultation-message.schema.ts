@@ -60,8 +60,10 @@ export class MessageNotify {
 @Schema({ collection: 'consultation_messages', timestamps: true })
 export class ConsultationMessage extends Document {
   // Points to the Conversations table on the Postgres side (no real FK,
-  // just a numeric id) — same arrangement as ChatMessage.sessionId.
-  @Prop({ required: true, index: true })
+  // just a numeric id) — same arrangement as ChatMessage.sessionId. No
+  // index of its own: the (conversationId, _id) index below covers a
+  // lookup by conversation too.
+  @Prop({ required: true })
   conversationId: number;
 
   // The consultation this was said during. Messages are only allowed

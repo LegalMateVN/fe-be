@@ -4,6 +4,7 @@ import type {
   AdminConsultation,
   AdminConsultationDetail,
   AdminConsultationFilters,
+  AdminConsultationMessage,
   ClientConsultation,
   ClientConsultationDetail,
   ClientConsultationTab,
@@ -169,6 +170,27 @@ export async function getAdminConsultations(
 export async function getAdminConsultation(slug: string): Promise<AdminConsultationDetail> {
   const response = await apiClient.get<ApiEnvelope<AdminConsultationDetail>>(
     `/admin/consultations/${slug}`,
+  );
+  return response.data.data;
+}
+
+export async function getAdminConsultationMessages(
+  slug: string,
+): Promise<AdminConsultationMessage[]> {
+  const response = await apiClient.get<ApiEnvelope<AdminConsultationMessage[]>>(
+    `/admin/consultations/${slug}/messages`,
+  );
+  return response.data.data;
+}
+
+// Past its time with no outcome: cancel it and refund the client in full.
+export async function cancelAdminConsultation(
+  slug: string,
+  reason: string,
+): Promise<AdminConsultationDetail> {
+  const response = await apiClient.post<ApiEnvelope<AdminConsultationDetail>>(
+    `/admin/consultations/${slug}/cancel`,
+    { reason },
   );
   return response.data.data;
 }

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { startConsultationInThePast } from "./db";
+import { runOutConsultation, startConsultationNow } from "./db";
 import {
   adminSession,
   API_URL,
@@ -14,13 +14,15 @@ import {
   type Session,
 } from "./helpers";
 
-// The admin's read-only consultations screen (phase2-data-model.md §7): a
+// The admin's consultations screen (phase2-data-model.md §7): a
 // consultation past its time with no outcome waits in the overdue queue,
-// reached from the finance screen too; its page shows the money and the
-// log, and once it has a report, the way to the reports queue. 300,000
-// with the 10% fee: 30,000 to the platform, 270,000 to the lawyer. The
-// outcome's side (leaving the queue) is in the backend's
-// admin-consultations.e2e-spec.ts.
+// reached from the finance screen too; its page shows the money, the log,
+// the messages and, once it has a report, the way to the reports queue;
+// and the admin cancels it with a full refund. Both sides joined the room
+// and wrote while it ran, so it is the admin's case rather than the
+// no-show run's. 300,000 with the 10% fee: 30,000 to the platform, 270,000
+// to the lawyer. The outcome's side (leaving the queue) is in the
+// backend's admin-consultations.e2e-spec.ts.
 test.describe.serial("admin consultations", () => {
   const suffix = uniqueSuffix();
   const lawyerEmail = `e2e-admin-cons-lawyer-${suffix}@example.com`;
@@ -28,6 +30,9 @@ test.describe.serial("admin consultations", () => {
   const clientEmail = `e2e-admin-cons-client-${suffix}@example.com`;
   const clientName = `Khách Theo Dõi ${suffix}`;
   const reportText = `Luật sư đến muộn và không chuẩn bị trước (${suffix}).`;
+  const clientMessage = `Chào luật sư, công ty chưa ký hợp đồng với tôi (${suffix}).`;
+  const lawyerMessage = `Tôi sẽ xem và trả lời sau (${suffix}).`;
+  const cancelReason = `Luật sư vào phòng nhưng không tư vấn gì (${suffix}).`;
 
   let admin: Session;
   let lawyer: ApprovedLawyer;
@@ -88,17 +93,33 @@ test.describe.serial("admin consultations", () => {
     });
     slug = (await booked.json()).data.slug;
     await request.post(`${API_URL}/lawyer/consultations/${slug}/accept`, { headers: lawyerHeaders });
-    // Its hour is over and no outcome was sent: overdue.
-    await startConsultationInThePast(slug);
+    // Running: both open the room (which records their joins) and write.
+    await startConsultationNow(slug);
+    const mine = await request.get(`${API_URL}/consultations/${slug}`, {
+      headers: { Authorization: `Bearer ${client.token}` },
+    });
+    const conversationSlug: string = (await mine.json()).data.conversationSlug;
+    const say = async (headers: Record<string, string>, content: string) => {
+      await request.post(`${API_URL}/conversations/${conversationSlug}/open`, { headers });
+      const sent = await request.post(`${API_URL}/conversations/${conversationSlug}/messages`, {
+        headers,
+        data: { content, clientMessageId: crypto.randomUUID() },
+      });
+      expect(sent.ok()).toBe(true);
+    };
+    await say({ Authorization: `Bearer ${client.token}` }, clientMessage);
+    await say(lawyerHeaders, lawyerMessage);
+    // Then its hour is over and no outcome was sent: overdue.
+    await runOutConsultation(slug);
 
     adminPage = await (await browser.newContext()).newPage();
     await useSession(adminPage, admin);
   });
 
   test.afterAll(async ({ request }) => {
-    // The client first: the consultation left in progress makes theirs a
-    // forced deletion, which cancels and refunds it, and then nothing is
-    // left to block the lawyer's.
+    // The client first: if a run stops before the admin cancels, the
+    // consultation left in progress makes theirs a forced deletion, which
+    // cancels and refunds it, and then nothing blocks the lawyer's.
     await deleteUserByEmail(request, admin, clientEmail);
     await deleteUserByEmail(request, admin, lawyerEmail);
     await adminPage?.context().close();
@@ -154,15 +175,27 @@ test.describe.serial("admin consultations", () => {
     await expect(money).toContainText("30.000");
     await expect(money).toContainText("270.000");
     const log = adminPage.getByTestId("consultation-log").getByRole("listitem");
-    // Booked by the client, accepted by the lawyer (the test moved it on
-    // in the database, not through the log).
-    await expect(log).toHaveCount(2);
+    // Booked by the client, accepted by the lawyer, both joined the room
+    // (the test started it in the database, not through the log).
+    await expect(log).toHaveCount(4);
     await expect(log.nth(0)).toContainText("Chờ xác nhận");
     await expect(log.nth(0)).toContainText("Khách hàng");
     await expect(log.nth(1)).toContainText("Chờ xác nhận → Đã xác nhận");
     await expect(log.nth(1)).toContainText("Luật sư");
-    // Read-only: nothing to act on here.
-    await expect(adminPage.getByTestId("admin-consultation-detail").getByRole("button")).toHaveCount(0);
+    await expect(log.nth(2)).toContainText("Khách vào phòng chat");
+    await expect(log.nth(3)).toContainText("Luật sư vào phòng chat");
+
+    // The lawyer did turn up, so it is the admin's call, on the messages.
+    const panel = adminPage.getByTestId("admin-overdue");
+    await expect(panel).toContainText("Luật sư đã vào phòng chat lúc");
+    const transcript = adminPage.getByTestId("admin-transcript");
+    await expect(transcript.getByRole("listitem")).toHaveCount(2);
+    await expect(transcript.getByRole("listitem").nth(0)).toContainText(clientMessage);
+    await expect(transcript.getByRole("listitem").nth(1)).toContainText(lawyerMessage);
+    // The one thing to act on.
+    await expect(adminPage.getByTestId("admin-consultation-detail").getByRole("button")).toHaveText([
+      "Huỷ và hoàn tiền cho khách",
+    ]);
   });
 
   test("a report on it leads to the reports queue and back", async ({ request }) => {
@@ -179,5 +212,25 @@ test.describe.serial("admin consultations", () => {
     await adminPage.getByRole("link", { name: "Xem phiên tư vấn" }).click();
     await adminPage.waitForURL(`**/admin/consultations/${slug}`);
     await expect(adminPage.getByTestId("consultation-status")).toHaveText("Đang diễn ra");
+  });
+
+  test("the admin cancels it with a reason, and the client is refunded", async ({ request }) => {
+    await adminPage.goto(`/admin/consultations/${slug}`);
+    await adminPage.getByRole("button", { name: "Huỷ và hoàn tiền cho khách" }).click();
+    const dialog = adminPage.getByRole("dialog");
+    await expect(dialog).toContainText("300.000");
+    await dialog.getByRole("textbox").fill(cancelReason);
+    await dialog.getByRole("button", { name: "Huỷ và hoàn tiền" }).click();
+    await expect(dialog).toBeHidden();
+
+    await expect(adminPage.getByTestId("consultation-status")).toHaveText("Đã huỷ");
+    await expect(adminPage.getByTestId("settlement-status")).toHaveText("Đã hoàn khách");
+    await expect(adminPage.getByTestId("admin-overdue")).toHaveCount(0);
+    await expect(adminPage.getByText("Admin", { exact: true }).first()).toBeVisible();
+
+    const wallet = await request.get(`${API_URL}/admin/wallets/users/${client.user.id}`, {
+      headers: { Authorization: `Bearer ${admin.token}` },
+    });
+    expect((await wallet.json()).data.balance).toBe(300_000);
   });
 });

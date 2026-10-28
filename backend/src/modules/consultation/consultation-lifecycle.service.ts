@@ -31,6 +31,7 @@ import {
   canSubmitSummary,
   findCancelViolation,
   instantEnd,
+  isAwaitingOutcome,
   settleAtFor,
 } from './consultation-lifecycle.rules';
 import { SubmitSummaryDto } from './dto/consultation-action.dto';
@@ -352,6 +353,63 @@ export class ConsultationLifecycleService {
       );
       return true;
     });
+  }
+
+  // ── Admins ─────────────────────────────────────────────────────────────
+
+  // The time is up, the lawyer opened the room but never sent the outcome,
+  // and an admin who has read the conversation decides the client gets
+  // their money back (phase2-data-model.md §7). A lawyer who never joined
+  // is cancelled by the noShow run on its own, so this is the case left
+  // for a person. The reason is required: it is shown to both sides and
+  // is the record of the decision.
+  async cancelByAdmin(
+    adminId: number,
+    slug: string,
+    reason: string,
+  ): Promise<void> {
+    const consultation = await this.load({ slug });
+    if (!consultation) {
+      throw new NotFoundException(t('consultation.notFound'));
+    }
+    const now = new Date();
+    if (!isAwaitingOutcome(consultation, now)) {
+      throw new ConflictException(t('consultation.adminCancelNotAllowed'));
+    }
+    await this.dataSource.transaction(async (manager) => {
+      await this.moveOrThrow(
+        manager,
+        consultation,
+        CANCELLED,
+        adminId,
+        {
+          settlementStatus: SettlementStatus.REFUNDED,
+          cancelledById: adminId,
+          cancelReason: reason,
+        },
+        { sql: '"endAt" < :now', params: { now } },
+      );
+      await this.refund(manager, consultation);
+      await this.notify(
+        manager,
+        consultation.userId,
+        NotificationType.CONSULTATION_CANCELLED,
+        consultation,
+        consultation.lawyerProfile.user,
+        { amount: consultation.price, reason, byAdmin: 1 },
+      );
+      await this.notify(
+        manager,
+        consultation.lawyerProfile.userId,
+        NotificationType.CONSULTATION_CANCELLED,
+        consultation,
+        consultation.user,
+        { reason, byAdmin: 1 },
+      );
+    });
+    this.logger.log(
+      `Admin id=${adminId} cancelled overdue consultation id=${consultation.id} with a refund`,
+    );
   }
 
   // §4: the booked time ran out and the lawyer never opened the chat

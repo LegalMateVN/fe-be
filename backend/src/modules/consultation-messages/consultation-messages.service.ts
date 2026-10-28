@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model, Types } from 'mongoose';
-import { Repository } from 'typeorm';
+import { LessThanOrEqual, Repository } from 'typeorm';
 import { t } from '../../i18n/messages';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
@@ -14,6 +14,7 @@ import {
 import { ConversationService } from '../conversation/conversation.service';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { User } from '../user/entities/user.entity';
 import { MessageNotifyService } from './message-notify.service';
 import {
@@ -74,6 +75,7 @@ export class ConsultationMessagesService {
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly conversations: ConversationService,
     private readonly notifications: NotificationService,
+    private readonly platformSettings: PlatformSettingsService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -106,7 +108,13 @@ export class ConsultationMessagesService {
       party.otherUserId,
       consultation,
     );
-    if (blocked) throw new BadRequestException(t(`message.${blocked}`));
+    if (blocked) {
+      throw new BadRequestException(
+        t(`message.${blocked}`, {
+          minutes: await this.roomOpensBeforeMinutes(),
+        }),
+      );
+    }
 
     const now = new Date();
     let saved: ConsultationMessage;
@@ -204,7 +212,11 @@ export class ConsultationMessagesService {
       { $set: { readAt: new Date() } },
     );
     const consultation = await this.activeConsultation(party.conversation.id);
-    if (consultation) {
+    // Only once the consultation really started: opening the room in the
+    // early window must not count as turning up, or a lawyer who looks in
+    // five minutes before and then vanishes would pass the no-show check
+    // (§4, §7).
+    if (consultation?.status === ConsultationStatus.IN_PROGRESS) {
       await this.recordJoin(consultation.id, viewer);
     }
   }
@@ -296,10 +308,12 @@ export class ConsultationMessagesService {
             serviceName: consultation.serviceName,
             startAt: consultation.startAt,
             endAt: consultation.endAt,
+            hasStarted: consultation.status === ConsultationStatus.IN_PROGRESS,
           }
         : null,
       canSend: blocked === null,
       blockedReason: blocked,
+      roomOpensBeforeMinutes: await this.roomOpensBeforeMinutes(),
       unreadCount: unread.get(party.conversation.id) ?? 0,
     };
   }
@@ -420,14 +434,44 @@ export class ConsultationMessagesService {
     return null;
   }
 
-  // The consultation this thread may talk in right now. The EXCLUDE
-  // constraints of §3.2 mean at most one can be in progress for a pair.
+  // The consultation this thread may talk in right now: the one in
+  // progress, or one that is confirmed and about to start — §1 opens the
+  // room `joinEarlyMinutes` ahead, so the client can send the contract or
+  // some context before the clock starts.
+  //
+  // The EXCLUDE constraints of §3.2 keep live consultations from
+  // overlapping, but back-to-back ones mean both can qualify at once (the
+  // current hour, and the next one five minutes away). The one in
+  // progress wins; otherwise the soonest.
   async activeConsultation(
     conversationId: number,
   ): Promise<Consultation | null> {
-    return this.consultations.findOne({
-      where: { conversationId, status: ConsultationStatus.IN_PROGRESS },
+    const opensFrom = new Date(
+      Date.now() + (await this.roomOpensBeforeMinutes()) * 60_000,
+    );
+    const candidates = await this.consultations.find({
+      where: [
+        { conversationId, status: ConsultationStatus.IN_PROGRESS },
+        {
+          conversationId,
+          status: ConsultationStatus.CONFIRMED,
+          startAt: LessThanOrEqual(opensFrom),
+        },
+      ],
+      order: { startAt: 'ASC' },
     });
+    return (
+      candidates.find(
+        (candidate) => candidate.status === ConsultationStatus.IN_PROGRESS,
+      ) ??
+      candidates[0] ??
+      null
+    );
+  }
+
+  async roomOpensBeforeMinutes(): Promise<number> {
+    const { joinEarlyMinutes } = await this.platformSettings.get();
+    return joinEarlyMinutes;
   }
 
   private toView(
@@ -547,9 +591,15 @@ export interface ChatRoom {
     serviceName: string;
     startAt: Date;
     endAt: Date;
+    // False while the room is open ahead of the start time (§1,
+    // joinEarlyMinutes), so the frontend can word it as "starting soon".
+    hasStarted: boolean;
   } | null;
   canSend: boolean;
   blockedReason: SendBlockedReason | null;
+  // How many minutes before the start the room opens, for the line shown
+  // when the composer is closed.
+  roomOpensBeforeMinutes: number;
   unreadCount: number;
 }
 

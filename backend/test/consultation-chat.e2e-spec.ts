@@ -16,10 +16,12 @@ import {
 } from 'src/modules/consultation/enums/consultation.enums';
 import { ConsultationMessagesModule } from 'src/modules/consultation-messages/consultation-messages.module';
 import { ConsultationMessagesService } from 'src/modules/consultation-messages/consultation-messages.service';
+import { MessageRetentionService } from 'src/modules/consultation-messages/message-retention.service';
 import { ConsultationMessage } from 'src/modules/consultation-messages/schemas/consultation-message.schema';
 import { Conversation } from 'src/modules/conversation/entities/conversation.entity';
 import { LawyerProfile } from 'src/modules/lawyer/entities/lawyer-profile.entity';
 import { Notification } from 'src/modules/notification/entities/notification.entity';
+import { PlatformSettingsService } from 'src/modules/platform-settings/platform-settings.service';
 import { NotificationType } from 'src/modules/notification/enums/notification-type.enum';
 import { User } from 'src/modules/user/entities/user.entity';
 import { DataSource } from 'typeorm';
@@ -54,6 +56,8 @@ describe('ConsultationMessagesService (database)', () => {
   let scheduler: ConsultationSchedulerService;
   let messages: ConsultationMessagesService;
   let consultations: ConsultationService;
+  let settings: PlatformSettingsService;
+  let retention: MessageRetentionService;
   let messageModel: Model<ConsultationMessage>;
   const conversationIds: number[] = [];
 
@@ -65,6 +69,8 @@ describe('ConsultationMessagesService (database)', () => {
     scheduler = fixtures.moduleRef.get(ConsultationSchedulerService);
     messages = fixtures.moduleRef.get(ConsultationMessagesService);
     consultations = fixtures.moduleRef.get(ConsultationService);
+    settings = fixtures.moduleRef.get(PlatformSettingsService);
+    retention = fixtures.moduleRef.get(MessageRetentionService);
     messageModel = fixtures.moduleRef.get<Model<ConsultationMessage>>(
       getModelToken(ConsultationMessage.name),
     );
@@ -349,6 +355,93 @@ describe('ConsultationMessagesService (database)', () => {
     ).rejects.toThrow(ForbiddenException);
   });
 
+  it('opens the room joinEarlyMinutes before the start, and not sooner', async () => {
+    const room = await openRoom();
+    const { joinEarlyMinutes } = await settings.get();
+    // Back to confirmed, starting just inside the early window.
+    const startAt = new Date(Date.now() + (joinEarlyMinutes - 1) * MINUTE_MS);
+    await dataSource.manager.update(Consultation, room.consultation.id, {
+      status: ConsultationStatus.CONFIRMED,
+      startAt,
+      endAt: new Date(startAt.getTime() + DURATION_MINUTES * MINUTE_MS),
+    });
+
+    const early = await messages.room(asClient(room), room.conversation.slug);
+    expect(early.canSend).toBe(true);
+    expect(early.activeConsultation?.hasStarted).toBe(false);
+    expect(early.roomOpensBeforeMinutes).toBe(joinEarlyMinutes);
+    const sent = await messages.send(
+      asClient(room),
+      room.conversation.slug,
+      'Em gửi trước hợp đồng nhé.',
+      randomUUID(),
+    );
+    expect(sent.content).toBe('Em gửi trước hợp đồng nhé.');
+
+    // Looking in early is not turning up: the no-show check must still
+    // see nobody (§4, §7).
+    await messages.open(asLawyer(room), room.conversation.slug);
+    await expect(
+      dataSource.manager.countBy(ConsultationEvent, {
+        consultationId: room.consultation.id,
+        type: ConsultationEventType.LAWYER_JOINED,
+      }),
+    ).resolves.toBe(0);
+
+    // Further out than the window, the composer is closed again.
+    const later = new Date(Date.now() + (joinEarlyMinutes + 30) * MINUTE_MS);
+    await dataSource.manager.update(Consultation, room.consultation.id, {
+      startAt: later,
+      endAt: new Date(later.getTime() + DURATION_MINUTES * MINUTE_MS),
+    });
+    const closed = await messages.room(asClient(room), room.conversation.slug);
+    expect(closed.canSend).toBe(false);
+    expect(closed.blockedReason).toBe('no_active_consultation');
+    expect(closed.activeConsultation).toBeNull();
+  });
+
+  it('prefers the consultation in progress over the next one starting soon', async () => {
+    const room = await openRoom();
+    const { joinEarlyMinutes } = await settings.get();
+    // Two bookings back to back: the running one ends in a few minutes
+    // and the next starts exactly then, so it is already inside its early
+    // window. They must touch, not overlap — EX_Consultations_lawyer_time
+    // refuses an overlap.
+    const handover = new Date(Date.now() + (joinEarlyMinutes - 1) * MINUTE_MS);
+    await dataSource.manager.update(Consultation, room.consultation.id, {
+      startAt: new Date(handover.getTime() - DURATION_MINUTES * MINUTE_MS),
+      endAt: handover,
+    });
+    const current = room.consultation;
+    const next = await dataSource.manager.save(
+      dataSource.manager.create(Consultation, {
+        userId: current.userId,
+        lawyerProfileId: current.lawyerProfileId,
+        serviceId: current.serviceId,
+        conversationId: current.conversationId,
+        mode: current.mode,
+        channel: current.channel,
+        startAt: handover,
+        endAt: new Date(handover.getTime() + DURATION_MINUTES * MINUTE_MS),
+        respondBy: current.respondBy,
+        problemDescription: current.problemDescription,
+        serviceName: current.serviceName,
+        price: current.price,
+        platformFeePercent: current.platformFeePercent,
+        platformFee: current.platformFee,
+        lawyerEarning: current.lawyerEarning,
+        status: ConsultationStatus.CONFIRMED,
+        settlementStatus: current.settlementStatus,
+      }),
+    );
+    // The running one keeps the room, so a message belongs to the session
+    // being paid for right now.
+    const open = await messages.room(asClient(room), room.conversation.slug);
+    expect(open.activeConsultation?.slug).toBe(room.consultation.slug);
+    expect(open.activeConsultation?.hasStarted).toBe(true);
+    await dataSource.manager.delete(Consultation, next.id);
+  });
+
   it('only lets them talk while the consultation is in progress', async () => {
     const room = await openRoom();
     await lifecycle.submitSummary(room.lawyer.user.id, room.consultation.slug, {
@@ -421,6 +514,42 @@ describe('ConsultationMessagesService (database)', () => {
     await expect(
       messages.sync(room.client.id, 'not-a-cursor', 2),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  it('deletes what was said once its retention is up, keeping the thread', async () => {
+    const room = await openRoom();
+    const kept = await messages.send(
+      asClient(room),
+      room.conversation.slug,
+      'Tin nhắn còn trong thời hạn lưu',
+      randomUUID(),
+    );
+    const expired = await messages.send(
+      asClient(room),
+      room.conversation.slug,
+      'Tin nhắn đã quá thời hạn lưu',
+      randomUUID(),
+    );
+    // Backdate one of them past the retention. Mongoose makes `createdAt`
+    // immutable, so an ordinary update would be dropped without a word —
+    // overwriteImmutable is what lets a test travel in time.
+    await messageModel.updateOne(
+      { _id: expired.id },
+      { $set: { createdAt: new Date('2000-01-01T00:00:00Z') } },
+      { timestamps: false, overwriteImmutable: true },
+    );
+
+    await expect(retention.purge(new Date())).resolves.toBeGreaterThanOrEqual(
+      1,
+    );
+    await expect(messageModel.findById(expired.id)).resolves.toBeNull();
+    await expect(messageModel.findById(kept.id)).resolves.not.toBeNull();
+    // The thread itself stays: it is the record of who advised whom (§7).
+    await expect(
+      dataSource.manager.findOneBy(Conversation, {
+        id: room.conversation.id,
+      }),
+    ).resolves.not.toBeNull();
   });
 
   it('cancels and refunds a consultation the lawyer never joined', async () => {

@@ -79,3 +79,23 @@ export async function startConsultationNow(slug: string): Promise<void> {
     if (rowCount !== 1) throw new Error(`Consultation ${slug} is not confirmed`);
   });
 }
+
+// An accepted consultation whose start is `minutes` away, so the chat room
+// is inside (or outside) the joinEarlyMinutes window of §1 without the
+// test having to wait for the clock.
+export async function confirmConsultationStartingIn(
+  slug: string,
+  minutes: number,
+): Promise<void> {
+  await withDatabase(async (client) => {
+    const { rowCount } = await client.query(
+      `UPDATE "Consultations"
+       SET "status" = 'confirmed',
+           "startAt" = now() + ($2::int * interval '1 minute'),
+           "endAt" = now() + (($2::int + 60) * interval '1 minute')
+       WHERE "slug" = $1`,
+      [slug, minutes],
+    );
+    if (rowCount !== 1) throw new Error(`Consultation ${slug} not found`);
+  });
+}

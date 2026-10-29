@@ -84,6 +84,19 @@ export function canSubmitSummary(consultation: {
   return consultation.status === ConsultationStatus.IN_PROGRESS;
 }
 
+// The time is up and the outcome never came (§4 "Kết thúc"). Nothing moves
+// such a consultation on its own — the cron only reminds the lawyer — so
+// the money stays held until an admin looks at it.
+export function isAwaitingOutcome(
+  consultation: { status: ConsultationStatus; endAt: Date },
+  now: Date,
+): boolean {
+  return (
+    consultation.status === ConsultationStatus.IN_PROGRESS &&
+    consultation.endAt < now
+  );
+}
+
 // The released earning waits out the dispute window before it can be
 // withdrawn.
 export function settleAtFor(completedAt: Date, earningHoldHours: number): Date {

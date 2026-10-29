@@ -109,6 +109,7 @@ test.describe("admin finance", () => {
   // (the lawyer's): POST /auth/login allows 5 a minute for the whole run,
   // so the shared user stands in as the client.
   test("deletes an account with an open consultation, cancelling and refunding it", async ({
+    browser,
     page,
     request,
   }) => {
@@ -240,8 +241,23 @@ test.describe("admin finance", () => {
         headers: { Authorization: `Bearer ${client.token}` },
       });
       expect(mine.ok()).toBe(true);
-      const past: { status: string }[] = (await mine.json()).data;
-      expect(past[0]?.status).toBe("cancelled");
+      const past: { slug: string; status: string; cancelledBy: string }[] = (
+        await mine.json()
+      ).data;
+      expect(past[0]).toMatchObject({ status: "cancelled", cancelledBy: "admin" });
+
+      // Told it was LegalMate, not the lawyer, who cancelled it.
+      const clientContext = await browser.newContext();
+      const clientPage = await clientContext.newPage();
+      await useSession(clientPage, client);
+      await clientPage.goto(`/consultations/${past[0].slug}`);
+      await expect(clientPage.getByTestId("consultation-notice")).toContainText(
+        "LegalMate đã huỷ lịch hẹn này.",
+      );
+      await expect(clientPage.getByTestId("consultation-notice")).toContainText(
+        "Phiên bị huỷ vì tài khoản đã bị xoá",
+      );
+      await clientContext.close();
     } finally {
       await adjust(-(((await balanceOf()) - before) || 0));
       await deleteUserByEmail(request, admin, lawyerEmail);

@@ -1,6 +1,12 @@
 import type { Locale, TranslationKey } from "@/lib/i18n/translations";
 import { formatTime } from "@/lib/booking-slots";
-import type { ConsultationPerson, ConsultationStatus } from "@/types/consultation";
+import type {
+  AdminConsultationEvent,
+  ConsultationActor,
+  ConsultationPerson,
+  ConsultationStatus,
+  SettlementStatus,
+} from "@/types/consultation";
 
 export const CONSULTATION_STATUS_LABEL: Record<ConsultationStatus, TranslationKey> = {
   requested: "consultation.status.requested",
@@ -47,4 +53,54 @@ export function personName(
   t: (key: TranslationKey) => string,
 ): string {
   return person.name ?? t("consultation.deletedAccount");
+}
+
+// Where the money is, in the admin's words (the lawyer's earnings page says
+// it from their side).
+export const SETTLEMENT_STATUS_LABEL: Record<SettlementStatus, TranslationKey> = {
+  held: "adminConsultations.settlement.held",
+  released: "adminConsultations.settlement.released",
+  settled: "adminConsultations.settlement.settled",
+  refunded: "adminConsultations.settlement.refunded",
+  partially_refunded: "adminConsultations.settlement.partiallyRefunded",
+};
+
+export const SETTLEMENT_STATUS_CLASS: Record<SettlementStatus, string> = {
+  held: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
+  released: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+  settled: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+  refunded: "bg-muted text-muted-foreground",
+  partially_refunded: "bg-muted text-muted-foreground",
+};
+
+export const CONSULTATION_ACTOR_LABEL: Record<ConsultationActor, TranslationKey> = {
+  client: "adminConsultations.actor.client",
+  lawyer: "adminConsultations.actor.lawyer",
+  admin: "adminConsultations.actor.admin",
+  system: "adminConsultations.actor.system",
+};
+
+// One line of the log in words. Types added by later steps (joins, calls)
+// fall back to their raw name until they get a label.
+export function describeConsultationEvent(
+  event: AdminConsultationEvent,
+  t: (key: TranslationKey) => string,
+): string {
+  const { from, to } = event.metadata;
+  switch (event.type) {
+    case "status_changed":
+      return from
+        ? `${t(CONSULTATION_STATUS_LABEL[from as ConsultationStatus])} → ${t(CONSULTATION_STATUS_LABEL[to as ConsultationStatus])}`
+        : t(CONSULTATION_STATUS_LABEL[to as ConsultationStatus]);
+    case "reminder_sent":
+      return t(
+        event.metadata.kind === "summary"
+          ? "adminConsultations.event.summaryReminder"
+          : "adminConsultations.event.startReminder",
+      );
+    case "summary_submitted":
+      return t("adminConsultations.event.summarySubmitted");
+    default:
+      return event.type;
+  }
 }

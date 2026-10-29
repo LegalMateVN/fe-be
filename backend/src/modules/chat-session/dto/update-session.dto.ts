@@ -9,7 +9,10 @@ export class UpdateSessionDto {
   @MinLength(1, { message: () => t('validation.sessionTitleRequired') })
   title?: string;
 
-  @ApiProperty({ description: 'Pinned status of the chat session', required: false })
+  @ApiProperty({
+    description: 'Pinned status of the chat session',
+    required: false,
+  })
   @IsOptional()
   @IsBoolean()
   isPinned?: boolean;

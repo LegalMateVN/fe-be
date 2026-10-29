@@ -1,20 +1,6 @@
 "use client";
 
-import {
-  ArrowRight,
-  Bot,
-  CalendarCheck,
-  ChevronDown,
-  CircleHelp,
-  LayoutDashboard,
-  ListOrdered,
-  LogOut,
-  Menu,
-  Scale,
-  User as UserIcon,
-  UserRoundSearch,
-  Wallet,
-} from "lucide-react";
+import { ArrowRight, Bot, CalendarCheck, ChevronDown, CircleHelp, LayoutDashboard, ListOrdered, LogOut, Menu, MessageSquare, Scale, User as UserIcon, UserRoundSearch, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -51,6 +37,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { homePathFor, loginPathFor } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
+import { useRealtimeStore } from "@/store/realtime-store";
 import { useChatWidgetStore } from "@/store/chat-widget-store";
 import { usePracticeAreaStore } from "@/store/practice-area-store";
 
@@ -60,6 +47,9 @@ export const LAWYER_REGISTER_HREF = "/lawyer/register";
 export function lawyersHref(areaSlug?: string): string {
   return areaSlug ? `/lawyers?area=${areaSlug}` : "/lawyers";
 }
+
+// The search filtered to lawyers who can take an instant consultation now.
+export const INSTANT_LAWYERS_HREF = "/lawyers?now=1";
 
 // White-on-red controls for the header bar.
 const BAR_LINK =
@@ -71,6 +61,9 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const logout = useAuthStore((state) => state.logout);
+  // Kept current by the realtime store: a hint, a reconnect or its poll
+  // timer refreshes it (phase2-data-model.md §4, realtime).
+  const unreadMessages = useRealtimeStore((state) => state.unreadMessages);
   const openWidget = useChatWidgetStore((state) => state.open);
   const areas = usePracticeAreaStore((state) => state.areas);
   const fetchAreas = usePracticeAreaStore((state) => state.fetchAreas);
@@ -320,6 +313,18 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
                       >
                         <CalendarCheck />
                         {t("consultations.title")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => router.push("/messages")}
+                        className="h-9"
+                      >
+                        <MessageSquare />
+                        {t("chat.inboxTitle")}
+                        {unreadMessages > 0 && (
+                          <span className="ml-auto rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">
+                            {unreadMessages}
+                          </span>
+                        )}
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => router.push("/wallet")}

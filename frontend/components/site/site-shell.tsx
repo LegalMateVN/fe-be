@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 
 import { ChatWidget } from "@/components/chat-widget";
-import { ComingSoonDialog } from "@/components/site/coming-soon-dialog";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 
@@ -20,7 +19,6 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <SiteHeader compact />
         <main className="min-h-0 flex-1">{children}</main>
-        <ComingSoonDialog />
       </div>
     );
   }
@@ -31,7 +29,6 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <main className="flex-1">{children}</main>
       <SiteFooter />
       <ChatWidget />
-      <ComingSoonDialog />
     </div>
   );
 }

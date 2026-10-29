@@ -1,23 +1,12 @@
 "use client";
 
-import {
-  Banknote,
-  BriefcaseBusiness,
-  CalendarCheck,
-  CalendarClock,
-  ChevronsUpDown,
-  ListChecks,
-  LogOut,
-  PiggyBank,
-  User as UserIcon,
-  UserRound,
-  Wallet,
-} from "lucide-react";
+import { Banknote, BriefcaseBusiness, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, User as UserIcon, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { HeaderMenu } from "@/components/header-menu";
+import { IncomingInstantRequest } from "@/components/lawyer/incoming-instant-request";
 import { NotificationBell } from "@/components/notification-bell";
 import {
   AlertDialog,
@@ -67,6 +56,7 @@ const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
     label: "lawyerNav.groupConsultations",
     items: [
       { href: "/lawyer/consultations", label: "lawyerNav.consultations", icon: CalendarCheck },
+      { href: "/lawyer/messages", label: "chat.inboxTitle", icon: MessageSquare },
     ],
   },
   {
@@ -209,6 +199,7 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
           <div className="mx-auto w-full max-w-5xl">{children}</div>
         </div>
       </SidebarInset>
+      <IncomingInstantRequest />
 
       <AlertDialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
         <AlertDialogContent>

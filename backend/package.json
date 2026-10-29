@@ -41,6 +41,7 @@
     "@nestjs/typeorm": "^11.0.3",
     "@payos/node": "^2.0.5",
     "@types/nodemailer": "^8.0.1",
+    "agora-token": "^2.0.7",
     "axios": "^1.19.0",
     "bcrypt": "^6.0.0",
     "class-transformer": "^0.5.1",
@@ -96,6 +97,9 @@
     ],
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
+    "moduleNameMapper": {
+      "^src/(.*)$": "<rootDir>/$1"
+    },
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },

@@ -1,5 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
+import { Model } from 'mongoose';
 import { Paginated, paginate } from 'src/common/pagination';
 import { t } from 'src/i18n/messages';
 import {
@@ -11,6 +17,7 @@ import {
   Repository,
   SelectQueryBuilder,
 } from 'typeorm';
+import { ConsultationMessage } from '../consultation-messages/schemas/consultation-message.schema';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { ConsultationReport } from '../report/report.mapper';
 import { canDispute, canReport } from '../report/report.rules';
@@ -19,14 +26,17 @@ import { ConsultationReview } from '../review/review.mapper';
 import { canReview } from '../review/review.rules';
 import { ReviewService } from '../review/review.service';
 import { UserService } from '../user/user.service';
+import { canAdminReadTranscript } from './consultation-lifecycle.rules';
 import {
   AdminConsultation,
   AdminConsultationEvent,
+  AdminConsultationMessage,
   ClientConsultation,
   LawyerConsultation,
   MappingRules,
   toAdminConsultation,
   toAdminConsultationEvent,
+  toAdminConsultationMessage,
   toClientConsultation,
   toLawyerConsultation,
 } from './consultation.mapper';
@@ -76,6 +86,8 @@ export type AdminConsultationDetail = AdminConsultation & {
   events: AdminConsultationEvent[];
   review: ConsultationReview | null;
   reports: ConsultationReport[];
+  // Whether its messages may be read here (canAdminReadTranscript).
+  transcriptAvailable: boolean;
 };
 
 // The SQL side of isAwaitingOutcome (consultation-lifecycle.rules.ts), for
@@ -141,6 +153,8 @@ export class ConsultationService {
     private readonly consultationRepository: Repository<Consultation>,
     @InjectRepository(ConsultationEvent)
     private readonly eventRepository: Repository<ConsultationEvent>,
+    @InjectModel(ConsultationMessage.name)
+    private readonly messageModel: Model<ConsultationMessage>,
     private readonly userService: UserService,
     private readonly platformSettingsService: PlatformSettingsService,
     private readonly reviewService: ReviewService,
@@ -211,6 +225,9 @@ export class ConsultationService {
       })
       .orderBy(tab.orderBy, tab.order)
       .addOrderBy('consultation.id', 'DESC');
+    if (query.mode) {
+      qb.andWhere('consultation.mode = :mode', { mode: query.mode });
+    }
     const [{ items, meta }, rules] = await Promise.all([
       paginate(qb, query),
       this.mappingRules(),
@@ -314,14 +331,47 @@ export class ConsultationService {
       this.reviewService.findForConsultation(consultation.id),
       this.reportService.findAllForConsultation(consultation.id),
     ]);
+    const now = new Date();
     return {
-      ...toAdminConsultation(consultation, new Date()),
+      ...toAdminConsultation(consultation, now),
       events: events.map((event) =>
         toAdminConsultationEvent(event, consultation),
       ),
       review,
       reports,
+      transcriptAvailable: canAdminReadTranscript(
+        consultation,
+        reports.length > 0,
+        now,
+      ),
     };
+  }
+
+  // The messages written during this consultation, oldest first — only
+  // this one's, not the pair's whole thread, and only when they are the
+  // evidence for a decision (canAdminReadTranscript, §7).
+  async findTranscriptForAdmin(
+    slug: string,
+  ): Promise<AdminConsultationMessage[]> {
+    const consultation = await this.adminQuery()
+      .where('consultation.slug = :slug', { slug })
+      .getOne();
+    if (!consultation) {
+      throw new NotFoundException(t('consultation.notFound'));
+    }
+    const reports = await this.reportService.findAllForConsultation(
+      consultation.id,
+    );
+    if (!canAdminReadTranscript(consultation, reports.length > 0, new Date())) {
+      throw new ForbiddenException(t('consultation.transcriptNotAvailable'));
+    }
+    const messages = await this.messageModel
+      .find({ consultationId: consultation.id })
+      .sort({ _id: 1 })
+      .exec();
+    return messages.map((message) =>
+      toAdminConsultationMessage(message, consultation),
+    );
   }
 
   // ── The public profile ─────────────────────────────────────────────────
@@ -344,6 +394,21 @@ export class ConsultationService {
       order: { startAt: 'ASC' },
     });
     return rows.map(({ startAt, endAt }) => ({ startAt, endAt }));
+  }
+
+  // The lawyers in a consultation right now, i.e. shown as busy (§4,
+  // "Trạng thái sẵn sàng"). Busy is derived, never stored — see
+  // LawyerPresenceService.
+  async findLawyersInSession(lawyerProfileIds: number[]): Promise<Set<number>> {
+    if (lawyerProfileIds.length === 0) return new Set();
+    const rows = await this.consultationRepository.find({
+      select: { lawyerProfileId: true },
+      where: {
+        lawyerProfileId: In(lawyerProfileIds),
+        status: ConsultationStatus.IN_PROGRESS,
+      },
+    });
+    return new Set(rows.map((row) => row.lawyerProfileId));
   }
 
   // Live scheduled consultations overlapping [from, to) — the ones booked
@@ -381,11 +446,14 @@ export class ConsultationService {
   // row disappears the moment the other account goes. Same ordering rule
   // as the admin ledger query (§6).
   private clientQuery(clientId: number): SelectQueryBuilder<Consultation> {
+    // The conversation join is for the chat room's link; it is null on a
+    // booking made before step 6.
     return this.consultationRepository
       .createQueryBuilder('consultation')
       .withDeleted()
       .innerJoinAndSelect('consultation.lawyerProfile', 'lawyerProfile')
       .innerJoinAndSelect('lawyerProfile.user', 'lawyerUser')
+      .leftJoinAndSelect('consultation.conversation', 'conversation')
       .where('consultation.userId = :clientId', { clientId });
   }
 
@@ -395,6 +463,7 @@ export class ConsultationService {
       .withDeleted()
       .innerJoin('consultation.lawyerProfile', 'lawyerProfile')
       .innerJoinAndSelect('consultation.user', 'client')
+      .leftJoinAndSelect('consultation.conversation', 'conversation')
       .where('lawyerProfile.userId = :lawyerUserId', { lawyerUserId });
   }
 

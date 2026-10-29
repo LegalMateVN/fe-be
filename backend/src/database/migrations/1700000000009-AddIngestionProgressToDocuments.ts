@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddIngestionProgressToDocuments1700000000009
-  implements MigrationInterface
-{
+export class AddIngestionProgressToDocuments1700000000009 implements MigrationInterface {
   name = 'AddIngestionProgressToDocuments1700000000009';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

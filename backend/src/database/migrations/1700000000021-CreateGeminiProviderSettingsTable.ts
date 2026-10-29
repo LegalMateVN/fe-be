@@ -6,9 +6,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // question — not cached on either NestJS or the AI service (see
 // GeminiProviderService.getCurrent() and build_genai_client on the AI
 // service side, ai/src/core/genai_client.py).
-export class CreateGeminiProviderSettingsTable1700000000021
-  implements MigrationInterface
-{
+export class CreateGeminiProviderSettingsTable1700000000021 implements MigrationInterface {
   name = 'CreateGeminiProviderSettingsTable1700000000021';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

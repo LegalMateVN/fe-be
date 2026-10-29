@@ -4,9 +4,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // split from thinkingBudget (which only caps the internal "thinking"
 // part). These 2 columns added together = the total tokens the AI is
 // allowed to generate for one answer turn.
-export class AddMaxOutputTokensToThinkingLevels1700000000013
-  implements MigrationInterface
-{
+export class AddMaxOutputTokensToThinkingLevels1700000000013 implements MigrationInterface {
   name = 'AddMaxOutputTokensToThinkingLevels1700000000013';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

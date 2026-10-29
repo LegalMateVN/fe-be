@@ -1,11 +1,13 @@
 import { ModuleMetadata } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
+import { MongooseModule } from '@nestjs/mongoose';
 import { Test, TestingModule, TestingModuleBuilder } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
 import { Role } from 'src/global/globalEnum';
 import { ConsultationModule } from 'src/modules/consultation/consultation.module';
 import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
+import { Conversation } from 'src/modules/conversation/entities/conversation.entity';
 import { SettlementStatus } from 'src/modules/consultation/enums/consultation.enums';
 import { LawyerAvailability } from 'src/modules/lawyer/entities/lawyer-availability.entity';
 import { LawyerProfile } from 'src/modules/lawyer/entities/lawyer-profile.entity';
@@ -38,8 +40,8 @@ export interface TestLawyer {
   startAt: Date;
 }
 
-// ConsultationModule against the real database (the local stack's
-// Postgres, from backend/.env, migrations applied), with the accounts the
+// ConsultationModule against the real databases (the local stack's
+// Postgres and MongoDB, from backend/.env, migrations applied), with the accounts the
 // consultation specs need. Booking and the lifecycle run their own
 // transactions, so everything is committed and removed by cleanUp: money
 // still held is refunded first, and the system wallets are then put back
@@ -81,6 +83,14 @@ export class ConsultationFixtures {
             entities: [join(__dirname, '../src/**/*.entity.ts')],
           }),
         }),
+        // ConsultationModule reads a consultation's messages for the admin
+        // (and the chat module stores them there).
+        MongooseModule.forRootAsync({
+          inject: [ConfigService],
+          useFactory: (config: ConfigService) => ({
+            uri: config.getOrThrow<string>('MONGODB_URI'),
+          }),
+        }),
         ConsultationModule,
         ...this.extraImports,
       ],
@@ -116,6 +126,20 @@ export class ConsultationFixtures {
       if (consultations.length > 0) {
         await manager.delete(Consultation, {
           id: In(consultations.map((row) => row.id)),
+        });
+      }
+      // Conversations point at Users and LawyerProfiles with RESTRICT
+      // (they are evidence in a dispute, §7), so the test threads have to
+      // go before the accounts do — and after the consultations, which
+      // point at them. Both sides are covered: a test client's threads,
+      // and a test lawyer's.
+      const profiles = await manager.findBy(LawyerProfile, {
+        userId: In(this.userIds),
+      });
+      await manager.delete(Conversation, { userId: In(this.userIds) });
+      if (profiles.length > 0) {
+        await manager.delete(Conversation, {
+          lawyerProfileId: In(profiles.map((profile) => profile.id)),
         });
       }
       // The test users' side of the ledger; the system wallets keep theirs.

@@ -11,6 +11,7 @@ import { ConversationModule } from '../conversation/conversation.module';
 import { MailModule } from '../mail/mail.module';
 import { NotificationModule } from '../notification/notification.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
+import { RealtimeHintModule } from '../realtime/realtime-hint.module';
 import { ReportModule } from '../report/report.module';
 import { ReviewModule } from '../review/review.module';
 import { UserModule } from '../user/user.module';
@@ -47,6 +48,10 @@ import { Consultation } from './entities/consultation.entity';
     // A booking creates (or finds) the pair's chat thread.
     ConversationModule,
     PlatformSettingsModule,
+    // Rings the lawyer's open tabs on an instant request (§4). Only the
+    // sending half, so this does not close a circle back through
+    // LawyerModule.
+    RealtimeHintModule,
     UserModule,
     MailModule,
     ReviewModule,

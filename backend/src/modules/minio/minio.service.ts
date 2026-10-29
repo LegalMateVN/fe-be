@@ -31,6 +31,14 @@ const STAGING_LIFECYCLE_EXPIRATION_DAYS = 2;
 // touches it, no matter how long that message exists.
 export const CHAT_ATTACHMENT_COMMITTED_PREFIX = 'chat-attachments/committed/';
 
+// A file sent inside a consultation chat (phase2-data-model.md §3.2).
+// Unlike a chat attachment there is no staging step: the upload and the
+// message are one request (see ConsultationAttachmentService), so an
+// object here always belongs to a message that exists. No lifecycle rule
+// touches it — the message retention cron deletes these objects when the
+// messages pointing at them go (§7).
+export const CONSULTATION_ATTACHMENT_PREFIX = 'consultation-attachments/';
+
 // A .docx file generated from an AI answer when the user clicks "Export
 // to document" (see ChatMessageExportService.getExportUrl) — has NO
 // "commit" step like a chat attachment, it's regenerated fresh every

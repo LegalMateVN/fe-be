@@ -4,6 +4,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model, Types } from 'mongoose';
 import { LessThanOrEqual, Repository } from 'typeorm';
+import { fixMulterFilenameEncoding } from 'src/common/multer-filename.util';
 import { t } from '../../i18n/messages';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
@@ -11,14 +12,19 @@ import {
   ConsultationEventType,
   ConsultationStatus,
 } from '../consultation/enums/consultation.enums';
-import { ConversationService } from '../conversation/conversation.service';
+import {
+  ConversationParty,
+  ConversationService,
+} from '../conversation/conversation.service';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { User } from '../user/entities/user.entity';
+import { ConsultationAttachmentService } from './consultation-attachment.service';
 import { MessageNotifyService } from './message-notify.service';
 import {
   ConsultationMessage,
+  MessageAttachment,
   MessageType,
 } from './schemas/consultation-message.schema';
 
@@ -36,17 +42,35 @@ export interface MessageViewer {
   isLawyer: boolean;
 }
 
+// What the frontend needs to show one file: never the objectKey, only a
+// short-lived URL on our own domain.
+export interface MessageAttachmentView {
+  fileName: string;
+  mimeType: string;
+  size: number;
+  url: string;
+}
+
 export interface MessageView {
   id: string;
   conversationSlug: string;
   consultationSlug: string | null;
   type: string;
   content: string;
+  // null on a message that carries no file.
+  attachments: MessageAttachmentView[] | null;
   // True when the viewer wrote it, so the frontend does not have to know
   // any account ids.
   mine: boolean;
   readAt: Date | null;
   createdAt: Date;
+}
+
+// A thread the viewer may talk in right now, and the consultation that
+// makes that so.
+interface OpenRoom {
+  party: ConversationParty;
+  consultation: Consultation;
 }
 
 // Why the composer is closed, for the frontend to word
@@ -74,6 +98,7 @@ export class ConsultationMessagesService {
     private readonly events: Repository<ConsultationEvent>,
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly conversations: ConversationService,
+    private readonly attachments: ConsultationAttachmentService,
     private readonly notifications: NotificationService,
     private readonly platformSettings: PlatformSettingsService,
     private readonly configService: ConfigService,
@@ -93,11 +118,50 @@ export class ConsultationMessagesService {
   ): Promise<MessageView> {
     const text = content.trim();
     if (!text) throw new BadRequestException(t('message.empty'));
-    if (text.length > MAX_CONTENT_LENGTH) {
-      throw new BadRequestException(
-        t('message.tooLong', { max: MAX_CONTENT_LENGTH }),
-      );
-    }
+    const open = await this.assertMayTalk(viewer, conversationSlug);
+    return this.store(viewer, conversationSlug, open, {
+      type: MessageType.TEXT,
+      content: this.withinLength(text),
+      attachments: null,
+      clientMessageId,
+    });
+  }
+
+  // A file sent in the room (§3.2). The upload and the message are one
+  // request: by the time the object exists the sender has already passed
+  // the same check as a text message, so no file can be left behind by a
+  // message that was never stored.
+  //
+  // `caption` is optional; without one the message reads as the file's
+  // name, which is also what the inbox preview shows.
+  async sendFile(
+    viewer: MessageViewer,
+    conversationSlug: string,
+    file: Express.Multer.File | undefined,
+    caption: string,
+    clientMessageId: string,
+  ): Promise<MessageView> {
+    const open = await this.assertMayTalk(viewer, conversationSlug);
+    const fileName = fixMulterFilenameEncoding(file?.originalname ?? '');
+    const attachment = await this.attachments.store(
+      open.party.conversation.id,
+      file,
+      fileName,
+    );
+    return this.store(viewer, conversationSlug, open, {
+      type: MessageType.FILE,
+      content: this.withinLength(caption.trim() || fileName),
+      attachments: [attachment],
+      clientMessageId,
+    });
+  }
+
+  // The checks every outgoing message passes, whatever it carries: the
+  // thread is mine, and a consultation of ours is open right now.
+  private async assertMayTalk(
+    viewer: MessageViewer,
+    conversationSlug: string,
+  ): Promise<OpenRoom> {
     const party = await this.conversations.findForParticipant(
       conversationSlug,
       viewer.userId,
@@ -115,7 +179,30 @@ export class ConsultationMessagesService {
         }),
       );
     }
+    return { party, consultation: consultation! };
+  }
 
+  private withinLength(text: string): string {
+    if (text.length > MAX_CONTENT_LENGTH) {
+      throw new BadRequestException(
+        t('message.tooLong', { max: MAX_CONTENT_LENGTH }),
+      );
+    }
+    return text;
+  }
+
+  private async store(
+    viewer: MessageViewer,
+    conversationSlug: string,
+    open: OpenRoom,
+    body: {
+      type: MessageType;
+      content: string;
+      attachments: MessageAttachment[] | null;
+      clientMessageId: string;
+    },
+  ): Promise<MessageView> {
+    const { party, consultation } = open;
     const now = new Date();
     let saved: ConsultationMessage;
     try {
@@ -123,12 +210,13 @@ export class ConsultationMessagesService {
       // so the two can never disagree (see MessageNotify).
       saved = await this.messages.create({
         conversationId: party.conversation.id,
-        consultationId: consultation!.id,
+        consultationId: consultation.id,
         senderId: viewer.userId,
         recipientId: party.otherUserId,
-        type: MessageType.TEXT,
-        content: text,
-        clientMessageId,
+        type: body.type,
+        content: body.content,
+        attachments: body.attachments,
+        clientMessageId: body.clientMessageId,
         readAt: null,
         notify: MessageNotifyService.freshNotify(),
       });
@@ -139,7 +227,7 @@ export class ConsultationMessagesService {
       // the message that is already stored instead of a second one.
       const existing = await this.messages.findOne({
         senderId: viewer.userId,
-        clientMessageId,
+        clientMessageId: body.clientMessageId,
       });
       if (!existing) throw error;
       return this.toView(
@@ -153,7 +241,7 @@ export class ConsultationMessagesService {
     await this.conversations.touch(party.conversation.id, now);
     // One in-app notification per thread while it is unread, so a burst
     // of messages does not bury the bell.
-    await this.notifyOnce(party.otherUserId, consultation!, viewer.userId);
+    await this.notifyOnce(party.otherUserId, consultation, viewer.userId);
     return this.toView(saved, viewer.userId, conversationSlug, consultation);
   }
 
@@ -489,10 +577,26 @@ export class ConsultationMessagesService {
           : null,
       type: message.type,
       content: message.content,
+      attachments: this.toAttachmentViews(message.attachments),
       mine: message.senderId === viewerUserId,
       readAt: message.readAt,
       createdAt: message.createdAt,
     };
+  }
+
+  // Signing happens per read, not once at send time, because the URL only
+  // lasts minutes — reloading the thread mints fresh ones. Reaching here
+  // at all means the viewer is a participant of the thread.
+  private toAttachmentViews(
+    attachments: MessageAttachment[] | null,
+  ): MessageAttachmentView[] | null {
+    if (!attachments?.length) return null;
+    return attachments.map((attachment) => ({
+      fileName: attachment.fileName,
+      mimeType: attachment.mimeType,
+      size: attachment.size,
+      url: this.attachments.viewUrl(attachment.objectKey),
+    }));
   }
 
   // Records user_joined / lawyer_joined once per consultation and side.

@@ -47,6 +47,12 @@ export class QueryLawyerConsultationsDto extends PageOptionsDto {
   @IsOptional()
   @IsEnum(LawyerConsultationTab)
   tab?: LawyerConsultationTab;
+
+  // instant + tab=requests is what the "incoming request" dialog asks for.
+  @ApiPropertyOptional({ enum: ConsultationMode })
+  @IsOptional()
+  @IsEnum(ConsultationMode)
+  mode?: ConsultationMode;
 }
 
 // all = every consultation, newest booking first; overdue = in progress

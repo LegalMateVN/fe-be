@@ -282,10 +282,7 @@ export class ChatAttachmentService {
         attachment.objectKey.slice(CHAT_ATTACHMENT_STAGING_PREFIX.length);
 
       try {
-        await this.minioService.moveObject(
-          attachment.objectKey,
-          destObjectKey,
-        );
+        await this.minioService.moveObject(attachment.objectKey, destObjectKey);
       } catch (error: any) {
         if (error?.code === 'NoSuchKey') {
           throw new BadRequestException(

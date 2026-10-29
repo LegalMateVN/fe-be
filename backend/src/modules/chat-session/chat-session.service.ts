@@ -82,10 +82,13 @@ export class ChatSessionService {
 
     if (cursor) {
       const decoded = decodeSessionsCursor(cursor);
-      qb.andWhere('(session.updatedAt, session.id) < (:cursorUpdatedAt, :cursorId)', {
-        cursorUpdatedAt: decoded.updatedAt,
-        cursorId: decoded.id,
-      });
+      qb.andWhere(
+        '(session.updatedAt, session.id) < (:cursorUpdatedAt, :cursorId)',
+        {
+          cursorUpdatedAt: decoded.updatedAt,
+          cursorId: decoded.id,
+        },
+      );
     }
 
     // Fetches one extra record to know whether an older page still
@@ -103,7 +106,9 @@ export class ChatSessionService {
     return {
       pinned,
       recent,
-      nextCursor: hasMore ? encodeSessionsCursor(recent[recent.length - 1]) : null,
+      nextCursor: hasMore
+        ? encodeSessionsCursor(recent[recent.length - 1])
+        : null,
     };
   }
 
@@ -174,8 +179,7 @@ export class ChatSessionService {
       .set({
         totalPromptTokens: () => `"totalPromptTokens" + :promptTokens`,
         totalAnswerTokens: () => `"totalAnswerTokens" + :answerTokens`,
-        totalThinkingTokens: () =>
-          `"totalThinkingTokens" + :thinkingTokens`,
+        totalThinkingTokens: () => `"totalThinkingTokens" + :thinkingTokens`,
         totalTokens: () => `"totalTokens" + :totalTokens`,
         updatedAt: session.updatedAt,
       })
@@ -243,8 +247,7 @@ export class ChatSessionService {
 
     if (prevSession && nextSession) {
       newUpdatedAt = new Date(
-        (prevSession.updatedAt.getTime() + nextSession.updatedAt.getTime()) /
-          2,
+        (prevSession.updatedAt.getTime() + nextSession.updatedAt.getTime()) / 2,
       );
     } else if (nextSession) {
       // Dropped at the top of the list — make it newer than everything

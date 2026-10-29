@@ -611,7 +611,12 @@ export class WalletService {
           },
         ],
       })),
-      { refType: 'account_deletion', refId: userId, note, createdById: adminId },
+      {
+        refType: 'account_deletion',
+        refId: userId,
+        note,
+        createdById: adminId,
+      },
     );
     return wallet.balance + wallet.pendingBalance;
   }

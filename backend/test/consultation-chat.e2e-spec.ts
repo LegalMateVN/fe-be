@@ -1,6 +1,5 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { MongooseModule, getModelToken } from '@nestjs/mongoose';
+import { getModelToken } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { randomUUID } from 'crypto';
 import { Role } from 'src/global/globalEnum';
@@ -41,13 +40,8 @@ const BALANCE = 1_000_000;
 //
 //   npm run test:e2e -- consultation-chat
 describe('ConsultationMessagesService (database)', () => {
+  // The fixtures connect MongoDB for every consultation spec.
   const fixtures = new ConsultationFixtures('chat-test', [
-    MongooseModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        uri: config.getOrThrow<string>('MONGODB_URI'),
-      }),
-    }),
     ConsultationMessagesModule,
   ]);
   let dataSource: DataSource;

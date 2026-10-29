@@ -80,8 +80,8 @@ export const CONSULTATION_ACTOR_LABEL: Record<ConsultationActor, TranslationKey>
   system: "adminConsultations.actor.system",
 };
 
-// One line of the log in words. Types added by later steps (joins, calls)
-// fall back to their raw name until they get a label.
+// One line of the log in words. Types added by later steps (calls) fall
+// back to their raw name until they get a label.
 export function describeConsultationEvent(
   event: AdminConsultationEvent,
   t: (key: TranslationKey) => string,
@@ -100,6 +100,10 @@ export function describeConsultationEvent(
       );
     case "summary_submitted":
       return t("adminConsultations.event.summarySubmitted");
+    case "user_joined":
+      return t("adminConsultations.event.clientJoined");
+    case "lawyer_joined":
+      return t("adminConsultations.event.lawyerJoined");
     default:
       return event.type;
   }

@@ -2,9 +2,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 // Requires the pgvector extension (Postgres must be running the
 // pgvector/pgvector:pg15 image — see docker-compose.yml).
-export class CreateDocumentChunksTable1700000000005
-  implements MigrationInterface
-{
+export class CreateDocumentChunksTable1700000000005 implements MigrationInterface {
   name = 'CreateDocumentChunksTable1700000000005';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

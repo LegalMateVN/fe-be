@@ -16,6 +16,7 @@ import {
 } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
+import { isExclusionViolation } from '../lawyer/lawyer.mapper';
 import { MailService } from '../mail/mail.service';
 import { NotificationData } from '../notification/entities/notification.entity';
 import { NotificationType } from '../notification/enums/notification-type.enum';
@@ -29,6 +30,8 @@ import {
   canRespond,
   canSubmitSummary,
   findCancelViolation,
+  instantEnd,
+  isAwaitingOutcome,
   settleAtFor,
 } from './consultation-lifecycle.rules';
 import { SubmitSummaryDto } from './dto/consultation-action.dto';
@@ -36,6 +39,7 @@ import { ConsultationEvent } from './entities/consultation-event.entity';
 import { Consultation } from './entities/consultation.entity';
 import {
   ConsultationEventType,
+  ConsultationMode,
   ConsultationStatus,
   ReminderKind,
   SettlementStatus,
@@ -86,6 +90,9 @@ export class ConsultationLifecycleService {
     if (!canRespond(consultation, now)) {
       throw new ConflictException(t('consultation.cannotRespond'));
     }
+    if (consultation.mode === ConsultationMode.INSTANT) {
+      return this.acceptInstant(consultation, lawyerUserId, now);
+    }
     await this.dataSource.transaction(async (manager) => {
       await this.moveOrThrow(
         manager,
@@ -106,6 +113,44 @@ export class ConsultationLifecycleService {
         consultation.lawyerProfile.user,
       );
     });
+  }
+
+  // An instant request starts the moment it's accepted (§4): its time
+  // moves to [now, now + duration], which the time constraints check again
+  // — a booking of the lawyer's may begin inside the new span.
+  private async acceptInstant(
+    consultation: LoadedConsultation,
+    lawyerUserId: number,
+    now: Date,
+  ): Promise<void> {
+    const endAt = instantEnd(consultation, now);
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        await this.moveOrThrow(
+          manager,
+          consultation,
+          IN_PROGRESS,
+          lawyerUserId,
+          { startAt: now, endAt },
+          { sql: '"respondBy" > :now', params: { now } },
+        );
+        await this.notify(
+          manager,
+          consultation.userId,
+          NotificationType.CONSULTATION_STARTED,
+          { ...consultation, startAt: now },
+          consultation.lawyerProfile.user,
+        );
+      });
+    } catch (error) {
+      if (
+        isExclusionViolation(error, 'EX_Consultations_lawyer_time') ||
+        isExclusionViolation(error, 'EX_Consultations_user_time')
+      ) {
+        throw new ConflictException(t('consultation.instantScheduleConflict'));
+      }
+      throw error;
+    }
   }
 
   // The reason (optional) is shown to the client; it's kept in cancelReason
@@ -308,6 +353,63 @@ export class ConsultationLifecycleService {
       );
       return true;
     });
+  }
+
+  // ── Admins ─────────────────────────────────────────────────────────────
+
+  // The time is up, the lawyer opened the room but never sent the outcome,
+  // and an admin who has read the conversation decides the client gets
+  // their money back (phase2-data-model.md §7). A lawyer who never joined
+  // is cancelled by the noShow run on its own, so this is the case left
+  // for a person. The reason is required: it is shown to both sides and
+  // is the record of the decision.
+  async cancelByAdmin(
+    adminId: number,
+    slug: string,
+    reason: string,
+  ): Promise<void> {
+    const consultation = await this.load({ slug });
+    if (!consultation) {
+      throw new NotFoundException(t('consultation.notFound'));
+    }
+    const now = new Date();
+    if (!isAwaitingOutcome(consultation, now)) {
+      throw new ConflictException(t('consultation.adminCancelNotAllowed'));
+    }
+    await this.dataSource.transaction(async (manager) => {
+      await this.moveOrThrow(
+        manager,
+        consultation,
+        CANCELLED,
+        adminId,
+        {
+          settlementStatus: SettlementStatus.REFUNDED,
+          cancelledById: adminId,
+          cancelReason: reason,
+        },
+        { sql: '"endAt" < :now', params: { now } },
+      );
+      await this.refund(manager, consultation);
+      await this.notify(
+        manager,
+        consultation.userId,
+        NotificationType.CONSULTATION_CANCELLED,
+        consultation,
+        consultation.lawyerProfile.user,
+        { amount: consultation.price, reason, byAdmin: 1 },
+      );
+      await this.notify(
+        manager,
+        consultation.lawyerProfile.userId,
+        NotificationType.CONSULTATION_CANCELLED,
+        consultation,
+        consultation.user,
+        { reason, byAdmin: 1 },
+      );
+    });
+    this.logger.log(
+      `Admin id=${adminId} cancelled overdue consultation id=${consultation.id} with a refund`,
+    );
   }
 
   // §4: the booked time ran out and the lawyer never opened the chat

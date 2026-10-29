@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddPageProgressToDocuments1700000000012
-  implements MigrationInterface
-{
+export class AddPageProgressToDocuments1700000000012 implements MigrationInterface {
   name = 'AddPageProgressToDocuments1700000000012';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

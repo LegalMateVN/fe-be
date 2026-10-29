@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsNumber,
@@ -62,6 +63,17 @@ export class QueryLawyerDirectoryDto extends PageOptionsDto {
   @IsInt()
   @Min(0)
   maxPrice?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'Only lawyers who can take an instant consultation right now: "available now" on, not in a consultation, with an instant service',
+  })
+  @IsOptional()
+  @Transform(
+    ({ value }: { value: unknown }) => value === true || value === 'true',
+  )
+  @IsBoolean()
+  availableNow?: boolean;
 
   @ApiPropertyOptional({ minimum: 0, maximum: 5, example: 4 })
   @IsOptional()

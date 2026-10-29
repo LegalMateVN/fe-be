@@ -12,8 +12,10 @@ import {
   ScheduleRows,
   StatusNotice,
 } from "@/components/consultation/consultation-detail-parts";
+import { ChatPanel } from "@/components/consultation/chat-panel";
 import { ConsultationOutcomeView } from "@/components/consultation/consultation-outcome";
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
+import { InstantCountdown } from "@/components/consultation/instant-countdown";
 import { OutcomeDialog } from "@/components/consultation/outcome-dialog";
 import { ReasonDialog } from "@/components/consultation/reason-dialog";
 import { ReportCard } from "@/components/consultation/report-card";
@@ -146,6 +148,15 @@ export default function LawyerConsultationPage() {
             />
           </section>
 
+          {consultation.conversationSlug && (
+            // Keyed by the status so the room reloads the moment this page
+            // changes it (sending the outcome closes the composer) instead
+            // of waiting for the next realtime sync.
+            <ChatPanel
+              key={consultation.status}
+              conversationSlug={consultation.conversationSlug}
+            />
+          )}
           {consultation.outcome && <ConsultationOutcomeView outcome={consultation.outcome} />}
           {consultation.dispute && (
             <section className="rounded-lg border bg-card p-5 shadow-sm">
@@ -309,6 +320,17 @@ function lawyerNotice(
   );
   switch (consultation.status) {
     case "requested":
+      if (consultation.mode === "instant") {
+        return (
+          <p>
+            {t("lawyerConsultations.noticeInstantRequested")}{" "}
+            <InstantCountdown
+              respondBy={consultation.respondBy}
+              whenOver={t("instantRequest.timeUp")}
+            />
+          </p>
+        );
+      }
       return interpolate(t("lawyerConsultations.noticeRequested"), {
         time: formatDateTime(consultation.respondBy, locale),
       });

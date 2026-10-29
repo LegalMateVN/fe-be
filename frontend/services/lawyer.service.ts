@@ -1,5 +1,6 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
 import type {
+  AvailabilityStatus,
   LawyerAvailability,
   LawyerDocument,
   LawyerDocumentType,
@@ -17,6 +18,18 @@ import type {
 
 // The logged-in lawyer's own profile (backend: LawyerMeController). Every
 // profile mutation returns the full updated profile.
+
+// The lawyer's own switch for instant consultations
+// (phase2-data-model.md §4). Ignored while they are offline, since
+// nothing would reach them — the answer says what it ended up as.
+export async function setAvailableNow(
+  availableNow: boolean,
+): Promise<AvailabilityStatus> {
+  const response = await apiClient.patch<
+    ApiEnvelope<{ availabilityStatus: AvailabilityStatus }>
+  >("/lawyers/me/availability", { availableNow });
+  return response.data.data.availabilityStatus;
+}
 
 export async function getMyProfile(): Promise<MyLawyerProfile> {
   const response =

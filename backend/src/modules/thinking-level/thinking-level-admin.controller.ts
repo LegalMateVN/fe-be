@@ -69,17 +69,26 @@ export class ThinkingLevelAdminController {
     @Body() dto: UpdateThinkingLevelDto,
   ): Promise<ResponseData<ThinkingLevel>> {
     const level = await this.thinkingLevelService.update(id, dto);
-    return new ResponseData<ThinkingLevel>(level, HttpStatus.OK, HttpMessage.OK);
+    return new ResponseData<ThinkingLevel>(
+      level,
+      HttpStatus.OK,
+      HttpMessage.OK,
+    );
   }
 
   @Delete(':id')
   @ApiOperation({
-    summary: 'Disable a thinking level (soft-delete, keeps message history intact)',
+    summary:
+      'Disable a thinking level (soft-delete, keeps message history intact)',
   })
   async softDelete(
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<ThinkingLevel>> {
     const level = await this.thinkingLevelService.softDelete(id);
-    return new ResponseData<ThinkingLevel>(level, HttpStatus.OK, HttpMessage.OK);
+    return new ResponseData<ThinkingLevel>(
+      level,
+      HttpStatus.OK,
+      HttpMessage.OK,
+    );
   }
 }

@@ -9,8 +9,9 @@ const DOT: Record<AvailabilityStatus, string> = {
   offline: "bg-muted-foreground/50",
 };
 
-// The lawyer's live state (drives "Tư vấn ngay"). Stays whatever the seed
-// or the lawyer set until the realtime step tracks connections.
+// The lawyer's live state (drives "Tư vấn ngay"): online while one of
+// their tabs beats, available now by their own switch, busy while a
+// consultation of theirs is in progress (worked out by the backend).
 export function AvailabilityPill({
   status,
   className,

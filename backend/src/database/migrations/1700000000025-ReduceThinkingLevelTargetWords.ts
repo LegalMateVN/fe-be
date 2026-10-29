@@ -23,9 +23,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // production data at the time of writing still matched exactly
 // 150/300/900 — untouched by hand), preserving the same cautious spirit as
 // the earlier ThinkingLevels migrations.
-export class ReduceThinkingLevelTargetWords1700000000025
-  implements MigrationInterface
-{
+export class ReduceThinkingLevelTargetWords1700000000025 implements MigrationInterface {
   name = 'ReduceThinkingLevelTargetWords1700000000025';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

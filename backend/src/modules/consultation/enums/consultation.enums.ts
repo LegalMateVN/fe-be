@@ -46,6 +46,11 @@ export enum ConsultationEventType {
   // Also what keeps the cron from sending the same reminder twice.
   REMINDER_SENT = 'reminder_sent',
   SUMMARY_SUBMITTED = 'summary_submitted',
+  // Written once per side the first time they open the chat room while
+  // the consultation is in progress (step 6). The no-show check of §7
+  // looks for LAWYER_JOINED.
+  USER_JOINED = 'user_joined',
+  LAWYER_JOINED = 'lawyer_joined',
 }
 
 export enum ReminderKind {

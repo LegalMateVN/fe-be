@@ -19,6 +19,10 @@ export enum NotificationType {
   // To the lawyer, when a client books a scheduled consultation.
   // data: { consultationSlug, clientName, serviceName, startAt (ISO) }
   CONSULTATION_REQUESTED = 'consultation_requested',
+  // To the lawyer, when a client asks for an instant consultation (§4,
+  // "Luồng tư vấn ngay"); they have until respondBy to accept.
+  // data: { consultationSlug, clientName, serviceName, respondBy (ISO) }
+  INSTANT_REQUEST_INCOMING = 'instant_request_incoming',
   // The rest of a consultation's life (phase2-data-model.md §4). Every one
   // carries { consultationSlug, serviceName, startAt (ISO), name } where
   // name is the other side; the extra fields are listed per type.
@@ -29,6 +33,8 @@ export enum NotificationType {
   // To the client, nobody answered in time. + { amount (refunded) }
   CONSULTATION_EXPIRED = 'consultation_expired',
   // To the other side. + { reason (or null) }; + { amount } to the client.
+  // + { byAdmin: 1 } when an admin cancelled it (an overdue consultation,
+  // a forced deletion), { noShow: 1 } when the lawyer never joined.
   CONSULTATION_CANCELLED = 'consultation_cancelled',
   // To both, reminderBeforeMinutes ahead. + { minutes }
   CONSULTATION_REMINDER = 'consultation_reminder',
@@ -38,6 +44,11 @@ export enum NotificationType {
   SUMMARY_REQUIRED = 'summary_required',
   // To the client, with the lawyer's outcome.
   CONSULTATION_COMPLETED = 'consultation_completed',
+  // To the other side, when a message arrives in a consultation's chat
+  // (step 6) — only while they have nothing unread in that thread yet, so
+  // a burst of messages is one bell. data: { consultationSlug,
+  // serviceName, name (the sender) }
+  NEW_MESSAGE = 'new_message',
   // To the lawyer, when the client reviews a consultation.
   // data: { consultationSlug, serviceName, rating, name (the client) }
   REVIEW_RECEIVED = 'review_received',

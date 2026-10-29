@@ -4,6 +4,7 @@ import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { LocaleEffect } from "@/components/locale-effect";
+import { RealtimeEffect } from "@/components/realtime-effect";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col overflow-x-clip">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <LocaleEffect />
+          <RealtimeEffect />
           <TooltipProvider>{children}</TooltipProvider>
         </ThemeProvider>
       </body>

@@ -28,6 +28,7 @@ export function ReasonDialog({
   description,
   confirmLabel,
   required = false,
+  reasonLabel,
   onConfirm,
   onClose,
 }: {
@@ -35,6 +36,8 @@ export function ReasonDialog({
   description: string;
   confirmLabel: string;
   required?: boolean;
+  // Who will read the reason, when it isn't just the other side.
+  reasonLabel?: string;
   onConfirm: (reason: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -67,7 +70,8 @@ export function ReasonDialog({
         </DialogHeader>
         <div className="space-y-2">
           <Label htmlFor="consultation-reason">
-            {t(required ? "consultation.reasonLabel" : "consultation.reasonLabelOptional")}
+            {reasonLabel ??
+              t(required ? "consultation.reasonLabel" : "consultation.reasonLabelOptional")}
           </Label>
           <Textarea
             id="consultation-reason"

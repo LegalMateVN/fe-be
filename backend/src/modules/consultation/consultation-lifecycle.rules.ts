@@ -76,6 +76,33 @@ export function canRespond(
   );
 }
 
+// An admin may read a consultation's messages only when they are evidence
+// for a decision (phase2-data-model.md §7): the time is up with no outcome
+// (cancel and refund, or leave it), it is disputed, or it was reported.
+// Everyone else's conversations stay between the two sides.
+export function canAdminReadTranscript(
+  consultation: { status: ConsultationStatus; endAt: Date },
+  hasReports: boolean,
+  now: Date,
+): boolean {
+  return (
+    isAwaitingOutcome(consultation, now) ||
+    consultation.status === ConsultationStatus.DISPUTED ||
+    hasReports
+  );
+}
+
+// Where an accepted instant consultation ends: its duration, counted from
+// the moment it was accepted rather than from when it was asked for.
+export function instantEnd(
+  consultation: { startAt: Date; endAt: Date },
+  acceptedAt: Date,
+): Date {
+  const duration =
+    consultation.endAt.getTime() - consultation.startAt.getTime();
+  return new Date(acceptedAt.getTime() + duration);
+}
+
 // The outcome can be sent once the consultation has started (early is
 // fine), and closes it.
 export function canSubmitSummary(consultation: {

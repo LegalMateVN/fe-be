@@ -176,8 +176,11 @@ test.describe.serial("admin consultations", () => {
     await expect(money).toContainText("270.000");
     const log = adminPage.getByTestId("consultation-log").getByRole("listitem");
     // Booked by the client, accepted by the lawyer, both joined the room
-    // (the test started it in the database, not through the log).
-    await expect(log).toHaveCount(4);
+    // (the test started it in the database, not through the log). Not an
+    // exact count: the consultation is deliberately past its end, so the
+    // per-minute cron may well have added its "send the outcome" reminder
+    // by now.
+    await expect(log.nth(3)).toBeVisible();
     await expect(log.nth(0)).toContainText("Chờ xác nhận");
     await expect(log.nth(0)).toContainText("Khách hàng");
     await expect(log.nth(1)).toContainText("Chờ xác nhận → Đã xác nhận");

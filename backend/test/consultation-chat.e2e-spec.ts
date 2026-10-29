@@ -16,8 +16,10 @@ import {
 import { ConsultationMessagesModule } from 'src/modules/consultation-messages/consultation-messages.module';
 import { ConsultationMessagesService } from 'src/modules/consultation-messages/consultation-messages.service';
 import { MessageRetentionService } from 'src/modules/consultation-messages/message-retention.service';
+import { ConsultationAttachmentService } from 'src/modules/consultation-messages/consultation-attachment.service';
 import { ConsultationMessage } from 'src/modules/consultation-messages/schemas/consultation-message.schema';
 import { Conversation } from 'src/modules/conversation/entities/conversation.entity';
+import { MinioService } from 'src/modules/minio/minio.service';
 import { LawyerProfile } from 'src/modules/lawyer/entities/lawyer-profile.entity';
 import { Notification } from 'src/modules/notification/entities/notification.entity';
 import { PlatformSettingsService } from 'src/modules/platform-settings/platform-settings.service';
@@ -32,6 +34,20 @@ import {
 } from './consultation-fixtures';
 
 const BALANCE = 1_000_000;
+
+// A real PNG signature: the upload is judged by the leading bytes, not by
+// the type the client declares (§3.2).
+const PNG = Buffer.from('89504e470d0a1a0a0000000d', 'hex');
+
+// What multer hands the controller: the filename arrives latin1-decoded
+// from UTF-8 bytes, which fixMulterFilenameEncoding undoes.
+const upload = (name: string, buffer = PNG): Express.Multer.File =>
+  ({
+    buffer,
+    originalname: Buffer.from(name, 'utf8').toString('latin1'),
+    size: buffer.length,
+    mimetype: 'image/png',
+  }) as Express.Multer.File;
 
 // The consultation chat against the real stack: Postgres for the threads
 // and consultations, MongoDB for the messages (backend/.env, migrations
@@ -52,6 +68,8 @@ describe('ConsultationMessagesService (database)', () => {
   let consultations: ConsultationService;
   let settings: PlatformSettingsService;
   let retention: MessageRetentionService;
+  let attachments: ConsultationAttachmentService;
+  let minio: MinioService;
   let messageModel: Model<ConsultationMessage>;
   const conversationIds: number[] = [];
 
@@ -65,6 +83,8 @@ describe('ConsultationMessagesService (database)', () => {
     consultations = fixtures.moduleRef.get(ConsultationService);
     settings = fixtures.moduleRef.get(PlatformSettingsService);
     retention = fixtures.moduleRef.get(MessageRetentionService);
+    attachments = fixtures.moduleRef.get(ConsultationAttachmentService);
+    minio = fixtures.moduleRef.get(MinioService);
     messageModel = fixtures.moduleRef.get<Model<ConsultationMessage>>(
       getModelToken(ConsultationMessage.name),
     );
@@ -508,6 +528,180 @@ describe('ConsultationMessagesService (database)', () => {
     await expect(
       messages.sync(room.client.id, 'not-a-cursor', 2),
     ).rejects.toThrow(BadRequestException);
+  });
+
+  describe('files in the room (§3.2)', () => {
+    it('stores the file, and both sides read it back with a URL', async () => {
+      const room = await openRoom();
+
+      const sent = await messages.sendFile(
+        asClient(room),
+        room.conversation.slug,
+        upload('Hợp đồng thuê nhà.png'),
+        'Anh xem giúp em hợp đồng này',
+        randomUUID(),
+      );
+
+      expect(sent.type).toBe('file');
+      // The name survives multer's latin1 decoding.
+      expect(sent.attachments).toEqual([
+        {
+          fileName: 'Hợp đồng thuê nhà.png',
+          mimeType: 'image/png',
+          size: PNG.length,
+          url: expect.stringContaining('/conversations/attachments/raw-file'),
+        },
+      ]);
+      // The caption is the message text, so the inbox has something to
+      // preview.
+      expect(sent.content).toBe('Anh xem giúp em hợp đồng này');
+
+      // The lawyer reads the same file out of the thread — the AI chat
+      // would only let the uploader look back (§3.2).
+      const forLawyer = await messages.history(
+        asLawyer(room),
+        room.conversation.slug,
+        undefined,
+        10,
+      );
+      const file = forLawyer.messages.find((message) => message.id === sent.id);
+      expect(file?.attachments?.[0].fileName).toBe('Hợp đồng thuê nhà.png');
+      expect(file?.mine).toBe(false);
+
+      // And the URL really serves it: the token in it is the access check
+      // on the public route.
+      const token = new URL(file!.attachments![0].url).searchParams.get(
+        'token',
+      )!;
+      await expect(attachments.contentForToken(token)).resolves.toMatchObject({
+        buffer: PNG,
+        contentType: 'image/png',
+        fileName: 'Hợp đồng thuê nhà.png',
+      });
+    });
+
+    it('reads as the file name when no caption is typed', async () => {
+      const room = await openRoom();
+
+      const sent = await messages.sendFile(
+        asClient(room),
+        room.conversation.slug,
+        upload('cmnd.png'),
+        '',
+        randomUUID(),
+      );
+
+      expect(sent.content).toBe('cmnd.png');
+    });
+
+    // The same rule as a text message, checked before the upload so a
+    // refused file leaves nothing behind.
+    it('refuses a file once the consultation is over, storing nothing', async () => {
+      const room = await openRoom();
+      // The outcome ends the consultation, which shuts the room.
+      await lifecycle.submitSummary(
+        room.lawyer.user.id,
+        room.consultation.slug,
+        {
+          summary: 'Đã tư vấn xong.',
+          legalBasis: 'Điều 1',
+          recommendations: 'Ký hợp đồng.',
+        },
+      );
+
+      await expect(
+        messages.sendFile(
+          asClient(room),
+          room.conversation.slug,
+          upload('muon.png'),
+          '',
+          randomUUID(),
+        ),
+      ).rejects.toThrow(BadRequestException);
+
+      // The check runs before the upload, so the thread has no file in it.
+      const page = await messages.history(
+        asClient(room),
+        room.conversation.slug,
+        undefined,
+        50,
+      );
+      expect(
+        page.messages.filter((message) => message.type === 'file'),
+      ).toHaveLength(0);
+    });
+
+    it('refuses a file whose bytes are not an allowed type', async () => {
+      const room = await openRoom();
+
+      await expect(
+        messages.sendFile(
+          asClient(room),
+          room.conversation.slug,
+          upload('anh.png', Buffer.from('<html>not a png</html>')),
+          '',
+          randomUUID(),
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    // Sending twice with the same clientMessageId stores one message, so
+    // it must not leave a second file either.
+    it('hands back the same message when a send is retried', async () => {
+      const room = await openRoom();
+      const clientMessageId = randomUUID();
+
+      const first = await messages.sendFile(
+        asClient(room),
+        room.conversation.slug,
+        upload('mot-lan.png'),
+        '',
+        clientMessageId,
+      );
+      const again = await messages.sendFile(
+        asClient(room),
+        room.conversation.slug,
+        upload('mot-lan.png'),
+        '',
+        clientMessageId,
+      );
+
+      expect(again.id).toBe(first.id);
+      const page = await messages.history(
+        asClient(room),
+        room.conversation.slug,
+        undefined,
+        50,
+      );
+      expect(
+        page.messages.filter((message) => message.type === 'file'),
+      ).toHaveLength(1);
+    });
+
+    it('deletes the file from storage when the message reaches its retention', async () => {
+      const room = await openRoom();
+      const sent = await messages.sendFile(
+        asClient(room),
+        room.conversation.slug,
+        upload('het-han.png'),
+        '',
+        randomUUID(),
+      );
+      const stored = await messageModel.findById(sent.id).exec();
+      const objectKey = stored!.attachments![0].objectKey;
+      await expect(minio.objectExists(objectKey)).resolves.toBe(true);
+
+      await messageModel.updateOne(
+        { _id: sent.id },
+        { $set: { createdAt: new Date('2000-01-01T00:00:00Z') } },
+        { timestamps: false, overwriteImmutable: true },
+      );
+      await retention.purge(new Date());
+
+      await expect(messageModel.findById(sent.id)).resolves.toBeNull();
+      // No file outlives the message that pointed at it (§7).
+      await expect(minio.objectExists(objectKey)).resolves.toBe(false);
+    });
   });
 
   it('deletes what was said once its retention is up, keeping the thread', async () => {

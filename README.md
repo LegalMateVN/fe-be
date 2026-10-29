@@ -487,6 +487,11 @@ matter when touching this code:
   hint (`realtime.sync_required`) to the recipient's Agora user channel; the
   client verifies it and then fetches the real data from our REST API
   (`GET /realtime/chat-sync`). Messages are only ever read from the backend.
+- **Files go in one request.** A file sent in the room uploads and becomes the
+  message in a single call (`POST /conversations/:slug/messages/file`), unlike
+  the AI chat's attachments, which stage first and commit on send. Both sides of
+  the thread can open it, so permission comes from the conversation, never from
+  a userId baked into the object key — see `ConsultationAttachmentService`.
 - **The message and the intent to announce it commit together.** Mongo runs as a
   single node here (no multi-document transactions), so the hint's state lives
   on the message document itself (`notify`) and goes in with one `insertOne` —
@@ -504,6 +509,12 @@ matter when touching this code:
   instead. Never make chat depend on the hint arriving — treat it as a nudge
   that may be lost, which is why the client also reconciles on login, on
   reconnect and periodically.
+- **Ringing somebody is not messaging them.** A module that only wants to nudge
+  a user (an instant request) imports `RealtimeHintModule`, not `RealtimeModule`
+  — the latter also carries the routes a tab calls, which need `LawyerModule`
+  and would close a circle back through `ConsultationModule`. Publish the hint
+  **after** the transaction commits (a hint means "ask the backend again") and
+  treat a failure as nothing: the portal polls anyway.
 - Calls (step 8) reuse all of the above and add Agora RTC tokens per call
   session.
 

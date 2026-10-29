@@ -9,6 +9,7 @@ export type NotificationType =
   | "credential_update_approved"
   | "credential_update_rejected"
   | "consultation_requested"
+  | "instant_request_incoming"
   | "consultation_confirmed"
   | "consultation_rejected"
   | "consultation_expired"

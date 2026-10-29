@@ -5,9 +5,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // the visible answer's tokens) and totalThinkingTokens (new) — see
 // TokenUsage in chat-message.schema.ts. Renames the column (instead of
 // drop-and-recreate) to preserve the figures already accumulated before.
-export class SplitThinkingTokensInChatSessions1700000000011
-  implements MigrationInterface
-{
+export class SplitThinkingTokensInChatSessions1700000000011 implements MigrationInterface {
   name = 'SplitThinkingTokensInChatSessions1700000000011';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

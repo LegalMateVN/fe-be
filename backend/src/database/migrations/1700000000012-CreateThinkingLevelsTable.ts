@@ -6,9 +6,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // values that were hardcoded on the AI service before this table existed
 // (thinking_budget_low/medium/high in ai/src/core/config.py — that
 // hardcoding is now removed, this DB is the single source of truth).
-export class CreateThinkingLevelsTable1700000000012
-  implements MigrationInterface
-{
+export class CreateThinkingLevelsTable1700000000012 implements MigrationInterface {
   name = 'CreateThinkingLevelsTable1700000000012';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

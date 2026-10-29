@@ -24,6 +24,7 @@ import { LawyerVerificationRequest } from '../lawyer/entities/lawyer-verificatio
 import { AvailabilityStatus } from '../lawyer/enums/lawyer.enums';
 import { MinioService } from '../minio/minio.service';
 import { Notification } from '../notification/entities/notification.entity';
+import { RealtimeDevice } from '../realtime/entities/realtime-device.entity';
 import { getDeletionGraceDays, getPurgeCutoff } from '../user/account-deletion';
 import { User } from '../user/entities/user.entity';
 
@@ -200,11 +201,17 @@ export class AccountPurgeService implements OnApplicationBootstrap {
     // BankAccounts are personal data and go for good; the withdrawal
     // requests that used them stay (a financial record) and keep their own
     // bankSnapshot, which is why the pointer is ON DELETE SET NULL.
+    //
+    // RealtimeDevices are open browser tabs, nothing to keep. NOT here:
+    // Conversations and the messages in them — the other side still needs
+    // to read back what was advised, and it is the evidence in a dispute
+    // (phase2-data-model.md §7).
     for (const entity of [
       ChatSession,
       Notification,
       PasswordResetToken,
       BankAccount,
+      RealtimeDevice,
     ]) {
       await manager
         .createQueryBuilder()

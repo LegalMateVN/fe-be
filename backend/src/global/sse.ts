@@ -3,9 +3,7 @@ import { Readable } from 'stream';
 // Reads a Server-Sent Events stream (`data: <json>\n\n` format) and yields
 // each event already parsed as JSON. Buffers input since one chunk from
 // the socket can contain multiple events or just part of one.
-export async function* parseSseStream(
-  stream: Readable,
-): AsyncGenerator<any> {
+export async function* parseSseStream(stream: Readable): AsyncGenerator<any> {
   let buffer = '';
 
   for await (const chunk of stream) {

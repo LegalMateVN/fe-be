@@ -1,0 +1,249 @@
+"use client";
+
+import { Loader2, SendHorizontal, WifiOff } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { useTranslation } from "@/hooks/use-translation";
+import { logStoreError } from "@/lib/api-error";
+import { interpolate } from "@/lib/i18n/translations";
+import { cn } from "@/lib/utils";
+import * as conversationService from "@/services/conversation.service";
+import { useRealtimeStore } from "@/store/realtime-store";
+import type { ChatMessage, ChatRoom, SendBlockedReason } from "@/types/conversation";
+
+const PAGE_SIZE = 50;
+const MAX_LENGTH = 4000;
+
+const BLOCKED_TEXT: Record<SendBlockedReason, "chat.blockedNoConsultation" | "chat.blockedDeleted" | "chat.blockedInactive"> = {
+  no_active_consultation: "chat.blockedNoConsultation",
+  recipient_deleted: "chat.blockedDeleted",
+  recipient_inactive: "chat.blockedInactive",
+};
+
+// The chat room of one consultation, used by both the client's and the
+// lawyer's consultation page (phase2-data-model.md §3.2).
+//
+// Messages always come from the backend. Realtime only decides HOW SOON
+// this refetches: a verified hint refreshes it at once, and without Agora
+// the store's poll timer does the same a few seconds later — so the room
+// works either way and never shows anything Agora sent.
+export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
+  const { t } = useTranslation();
+  const syncTick = useRealtimeStore((state) => state.syncTick);
+  const connected = useRealtimeStore((state) => state.connected);
+  const realtimeEnabled = useRealtimeStore(
+    (state) => state.session?.realtimeEnabled ?? false,
+  );
+  const [room, setRoom] = useState<ChatRoom | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [draft, setDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [loading, setLoading] = useState(true);
+  // The KIND of error, not its text: useTranslation returns a new `t` on
+  // every render, so keeping a translated string here would put `t` in
+  // load's dependencies and make the effect below refetch on every
+  // render.
+  const [failure, setFailure] = useState<"load" | "send" | null>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  // Only scroll down for a message that is actually new.
+  const newestRef = useRef<string | null>(null);
+
+  const load = useCallback(async () => {
+    try {
+      const [loadedRoom, page] = await Promise.all([
+        conversationService.getChatRoom(conversationSlug),
+        conversationService.getMessages(conversationSlug, { limit: PAGE_SIZE }),
+      ]);
+      setRoom(loadedRoom);
+      // The API returns newest first; a thread reads oldest first.
+      setMessages([...page.messages].reverse());
+      setFailure(null);
+    } catch (caught) {
+      logStoreError("chat room", caught);
+      setFailure("load");
+    } finally {
+      setLoading(false);
+    }
+  }, [conversationSlug]);
+
+  // Entering the room marks the other side's messages read and records
+  // that we turned up — what the no-show check looks for (§7).
+  useEffect(() => {
+    void conversationService
+      .openChatRoom(conversationSlug)
+      .catch((caught) => logStoreError("chat open", caught));
+  }, [conversationSlug]);
+
+  // queueMicrotask, not a direct call: setting state straight from an
+  // effect body cascades renders (the same pattern as the other pages).
+  useEffect(() => {
+    queueMicrotask(load);
+  }, [load, syncTick]);
+
+  useEffect(() => {
+    const newest = messages[messages.length - 1]?.id ?? null;
+    if (newest && newest !== newestRef.current) {
+      newestRef.current = newest;
+      bottomRef.current?.scrollIntoView({ block: "end" });
+    }
+  }, [messages]);
+
+  const send = async () => {
+    const content = draft.trim();
+    if (!content || sending) return;
+    setSending(true);
+    // Generated here, so a retry after a dropped answer cannot store the
+    // message twice.
+    const clientMessageId = crypto.randomUUID();
+    try {
+      const sent = await conversationService.sendMessage(
+        conversationSlug,
+        content,
+        clientMessageId,
+      );
+      setDraft("");
+      setMessages((current) =>
+        current.some((message) => message.id === sent.id)
+          ? current
+          : [...current, sent],
+      );
+      setFailure(null);
+    } catch (caught) {
+      logStoreError("chat send", caught);
+      setFailure("send");
+      await load();
+    } finally {
+      setSending(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex h-64 items-center justify-center rounded-xl border">
+        <Loader2 className="size-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+  if (!room) {
+    return (
+      <div className="rounded-xl border p-4 text-sm text-muted-foreground">
+        {t("chat.loadFailed")}
+      </div>
+    );
+  }
+
+  const partyName = room.otherParty.isDeleted
+    ? t("consultation.deletedAccount")
+    : (room.otherParty.name ?? "");
+
+  return (
+    <section data-testid="chat-panel" className="flex flex-col rounded-xl border">
+      <header className="flex items-center gap-3 border-b px-4 py-3">
+        <Avatar className="size-9">
+          {room.otherParty.avatarUrl ? (
+            <AvatarImage src={room.otherParty.avatarUrl} alt={partyName} />
+          ) : null}
+          <AvatarFallback>{partyName.charAt(0) || "?"}</AvatarFallback>
+        </Avatar>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">{partyName}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {room.activeConsultation
+              ? room.activeConsultation.hasStarted
+                ? room.activeConsultation.serviceName
+                : `${room.activeConsultation.serviceName} · ${t("chat.notStartedYet")}`
+              : t("chat.noActiveConsultation")}
+          </p>
+        </div>
+        {/* Only shown when Agora is on but not connected: the chat still
+            works, it just catches up on the timer. */}
+        {realtimeEnabled && !connected ? (
+          <span
+            title={t("chat.reconnecting")}
+            className="flex items-center gap-1 text-xs text-muted-foreground"
+          >
+            <WifiOff className="size-3.5" />
+            {t("chat.reconnecting")}
+          </span>
+        ) : null}
+      </header>
+
+      <div className="flex max-h-96 min-h-48 flex-col gap-2 overflow-y-auto px-4 py-3">
+        {messages.length === 0 ? (
+          <p className="my-auto text-center text-sm text-muted-foreground">
+            {t("chat.empty")}
+          </p>
+        ) : (
+          messages.map((message) => (
+            <div
+              key={message.id}
+              className={cn(
+                "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap break-words",
+                message.mine
+                  ? "self-end bg-primary text-primary-foreground"
+                  : "self-start bg-muted",
+              )}
+            >
+              {message.content}
+            </div>
+          ))
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      <footer className="border-t px-4 py-3">
+        {room.canSend ? (
+          <div className="flex items-end gap-2">
+            <Textarea
+              value={draft}
+              onChange={(event) => setDraft(event.target.value.slice(0, MAX_LENGTH))}
+              onKeyDown={(event) => {
+                // Enter sends, Shift+Enter starts a new line.
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  void send();
+                }
+              }}
+              rows={1}
+              placeholder={t("chat.placeholder")}
+              className="max-h-32 min-h-10 resize-none"
+              data-testid="chat-input"
+            />
+            <Button
+              type="button"
+              size="icon"
+              onClick={() => void send()}
+              disabled={sending || draft.trim().length === 0}
+              aria-label={t("chat.send")}
+              data-testid="chat-send"
+            >
+              {sending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <SendHorizontal className="size-4" />
+              )}
+            </Button>
+          </div>
+        ) : (
+          <p
+            data-testid="chat-blocked"
+            className="text-sm text-muted-foreground"
+          >
+            {interpolate(
+              t(BLOCKED_TEXT[room.blockedReason ?? "no_active_consultation"]),
+              { minutes: room.roomOpensBeforeMinutes },
+            )}
+          </p>
+        )}
+        {failure ? (
+          <p className="mt-2 text-sm text-destructive">
+            {t(failure === "send" ? "chat.sendFailed" : "chat.loadFailed")}
+          </p>
+        ) : null}
+      </footer>
+    </section>
+  );
+}

@@ -7,12 +7,17 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { t } from 'src/i18n/messages';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, EntityManager, Repository } from 'typeorm';
 import { LawyerAvailability } from '../lawyer/entities/lawyer-availability.entity';
 import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
-import { VerificationStatus } from '../lawyer/enums/lawyer.enums';
+import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
+import {
+  AvailabilityStatus,
+  VerificationStatus,
+} from '../lawyer/enums/lawyer.enums';
 import { isExclusionViolation } from '../lawyer/lawyer.mapper';
 import { NotificationType } from '../notification/enums/notification-type.enum';
+import { ConversationService } from '../conversation/conversation.service';
 import { NotificationService } from '../notification/notification.service';
 import { PlatformSetting } from '../platform-settings/entities/platform-setting.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
@@ -22,6 +27,7 @@ import {
   bookingEnd,
   BookingTimeViolation,
   findBookingTimeViolation,
+  instantRespondBy,
   scheduledRespondBy,
   splitPrice,
 } from './consultation-booking.rules';
@@ -29,7 +35,10 @@ import {
   ClientConsultation,
   toClientConsultation,
 } from './consultation.mapper';
-import { CreateConsultationDto } from './dto/create-consultation.dto';
+import {
+  CreateConsultationDto,
+  CreateInstantConsultationDto,
+} from './dto/create-consultation.dto';
 import { ConsultationEvent } from './entities/consultation-event.entity';
 import { Consultation } from './entities/consultation.entity';
 import {
@@ -57,6 +66,7 @@ export class ConsultationBookingService {
     private readonly walletService: WalletService,
     private readonly notificationService: NotificationService,
     private readonly platformSettingsService: PlatformSettingsService,
+    private readonly conversationService: ConversationService,
   ) {}
 
   // A scheduled booking: the start must be one the booking panel offers —
@@ -88,11 +98,6 @@ export class ConsultationBookingService {
     if (violation) {
       throw new BadRequestException(timeViolationMessage(violation, settings));
     }
-    const { platformFee, lawyerEarning } = splitPrice(
-      service.price,
-      settings.platformFeePercent,
-    );
-
     const consultation = await this.dataSource.transaction(async (manager) => {
       // FOR SHARE: removing a window locks it FOR UPDATE and then checks
       // for bookings inside (LawyerAvailabilityService.remove), so the
@@ -112,50 +117,20 @@ export class ConsultationBookingService {
         throw new ConflictException(t('consultation.slotUnavailable'));
       }
 
-      let created: Consultation;
-      try {
-        created = await manager.getRepository(Consultation).save({
-          userId: clientId,
-          lawyerProfileId: lawyer.id,
-          serviceId: service.id,
-          mode: ConsultationMode.SCHEDULED,
-          channel: service.channel,
+      const created = await this.createRequest(manager, {
+        clientId,
+        service,
+        settings,
+        mode: ConsultationMode.SCHEDULED,
+        startAt,
+        endAt,
+        respondBy: scheduledRespondBy(
+          now,
           startAt,
-          endAt,
-          respondBy: scheduledRespondBy(
-            now,
-            startAt,
-            settings.requestResponseHours,
-          ),
-          problemDescription: dto.problemDescription,
-          serviceName: service.name,
-          price: service.price,
-          platformFeePercent: settings.platformFeePercent,
-          platformFee,
-          lawyerEarning,
-          status: ConsultationStatus.REQUESTED,
-          settlementStatus: SettlementStatus.HELD,
-        });
-      } catch (error) {
-        if (isExclusionViolation(error, LAWYER_TIME_CONSTRAINT)) {
-          throw new ConflictException(t('consultation.slotTaken'));
-        }
-        if (isExclusionViolation(error, USER_TIME_CONSTRAINT)) {
-          throw new ConflictException(t('consultation.clientBusy'));
-        }
-        throw error;
-      }
-
-      await this.walletService.holdForConsultation(manager, {
-        consultationId: created.id,
-        userId: clientId,
-        amount: created.price,
-      });
-      await manager.insert(ConsultationEvent, {
-        consultationId: created.id,
-        type: ConsultationEventType.STATUS_CHANGED,
-        actorId: clientId,
-        metadata: { from: null, to: ConsultationStatus.REQUESTED },
+          settings.requestResponseHours,
+        ),
+        problemDescription: dto.problemDescription,
+        lawyerTakenMessage: t('consultation.slotTaken'),
       });
       const client = await manager.findOneByOrFail(User, { id: clientId });
       await this.notificationService.create(
@@ -179,6 +154,160 @@ export class ConsultationBookingService {
       now,
       cancelCutoffMinutes: settings.cancelCutoffMinutes,
     });
+  }
+
+  // An instant consultation (§4, "Luồng tư vấn ngay"): only while the
+  // lawyer has "available now" on and is not in a consultation. It holds
+  // the time from now for the service's duration — so nobody else can
+  // book the lawyer in that span either — and rings for
+  // instantResponseSeconds. Accepting starts it there and then
+  // (ConsultationLifecycleService.accept); unanswered, the cron expires
+  // and refunds it.
+  async bookInstant(
+    clientId: number,
+    dto: CreateInstantConsultationDto,
+  ): Promise<ClientConsultation> {
+    const service = await this.findBookableServiceOrThrow(dto.serviceId);
+    const lawyer = service.lawyerProfile;
+    if (!service.allowInstant) {
+      throw new BadRequestException(t('consultation.instantNotAllowed'));
+    }
+    if (!lawyer.isAcceptingRequests) {
+      throw new BadRequestException(t('consultation.lawyerNotAccepting'));
+    }
+    if (lawyer.availabilityStatus !== AvailabilityStatus.AVAILABLE_NOW) {
+      throw new ConflictException(t('consultation.lawyerNotAvailableNow'));
+    }
+
+    const settings = await this.platformSettingsService.get();
+    const now = new Date();
+    const consultation = await this.dataSource.transaction(async (manager) => {
+      // Busy (§4): in a consultation, even one past its end that still
+      // waits for the outcome — the time constraint only sees overlaps.
+      const inSession = await manager.exists(Consultation, {
+        where: {
+          lawyerProfileId: lawyer.id,
+          status: ConsultationStatus.IN_PROGRESS,
+        },
+      });
+      if (inSession) {
+        throw new ConflictException(t('consultation.lawyerBusy'));
+      }
+      const created = await this.createRequest(manager, {
+        clientId,
+        service,
+        settings,
+        mode: ConsultationMode.INSTANT,
+        startAt: now,
+        endAt: bookingEnd(now, service.durationMinutes),
+        respondBy: instantRespondBy(now, settings.instantResponseSeconds),
+        problemDescription: dto.problemDescription,
+        // Another request ringing, or a booking starting within the span.
+        lawyerTakenMessage: t('consultation.lawyerBusy'),
+      });
+      const client = await manager.findOneByOrFail(User, { id: clientId });
+      // Step 6b rings the lawyer's open tabs on top of this notification.
+      await this.notificationService.create(
+        lawyer.userId,
+        NotificationType.INSTANT_REQUEST_INCOMING,
+        {
+          consultationSlug: created.slug,
+          clientName: client.name,
+          serviceName: created.serviceName,
+          respondBy: created.respondBy.toISOString(),
+        },
+        manager,
+      );
+      return created;
+    });
+
+    this.logger.log(
+      `User id=${clientId} requested instant consultation id=${consultation.id} with lawyer profile id=${lawyer.id}`,
+    );
+    return toClientConsultation(consultation, lawyer, {
+      now,
+      cancelCutoffMinutes: settings.cancelCutoffMinutes,
+    });
+  }
+
+  // The part both kinds share, inside the caller's transaction: the pair's
+  // chat thread, the consultation with its price and fee split fixed at
+  // hire time, the money hold (not enough money rolls it all back) and
+  // the first log line. An overlap is refused by
+  // EX_Consultations_lawyer_time / _user_time, not by a check here, since
+  // two requests can both pass an in-code check.
+  private async createRequest(
+    manager: EntityManager,
+    request: {
+      clientId: number;
+      service: LawyerService & { lawyerProfile: LawyerProfile };
+      settings: PlatformSetting;
+      mode: ConsultationMode;
+      startAt: Date;
+      endAt: Date;
+      respondBy: Date;
+      problemDescription: string;
+      // What the client is told when the lawyer's time is taken.
+      lawyerTakenMessage: string;
+    },
+  ): Promise<Consultation> {
+    const { clientId, service, settings } = request;
+    const lawyer = service.lawyerProfile;
+    const { platformFee, lawyerEarning } = splitPrice(
+      service.price,
+      settings.platformFeePercent,
+    );
+    // The pair's chat thread, created on their first booking and kept
+    // from then on (phase2-data-model.md §3.2).
+    const conversation = await this.conversationService.ensureForPair(
+      manager,
+      clientId,
+      lawyer.id,
+    );
+
+    let created: Consultation;
+    try {
+      created = await manager.getRepository(Consultation).save({
+        userId: clientId,
+        lawyerProfileId: lawyer.id,
+        serviceId: service.id,
+        conversationId: conversation.id,
+        mode: request.mode,
+        channel: service.channel,
+        startAt: request.startAt,
+        endAt: request.endAt,
+        respondBy: request.respondBy,
+        problemDescription: request.problemDescription,
+        serviceName: service.name,
+        price: service.price,
+        platformFeePercent: settings.platformFeePercent,
+        platformFee,
+        lawyerEarning,
+        status: ConsultationStatus.REQUESTED,
+        settlementStatus: SettlementStatus.HELD,
+      });
+    } catch (error) {
+      if (isExclusionViolation(error, LAWYER_TIME_CONSTRAINT)) {
+        throw new ConflictException(request.lawyerTakenMessage);
+      }
+      if (isExclusionViolation(error, USER_TIME_CONSTRAINT)) {
+        throw new ConflictException(t('consultation.clientBusy'));
+      }
+      throw error;
+    }
+
+    await this.walletService.holdForConsultation(manager, {
+      consultationId: created.id,
+      userId: clientId,
+      amount: created.price,
+    });
+    await manager.insert(ConsultationEvent, {
+      consultationId: created.id,
+      type: ConsultationEventType.STATUS_CHANGED,
+      actorId: clientId,
+      metadata: { from: null, to: ConsultationStatus.REQUESTED },
+    });
+    return created;
   }
 
   // Only what users can see: an active service of an approved lawyer whose

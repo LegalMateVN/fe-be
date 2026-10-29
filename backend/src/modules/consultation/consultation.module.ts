@@ -1,7 +1,13 @@
 import { Module } from '@nestjs/common';
+import { MongooseModule } from '@nestjs/mongoose';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import {
+  ConsultationMessage,
+  ConsultationMessageSchema,
+} from '../consultation-messages/schemas/consultation-message.schema';
 import { LawyerAvailability } from '../lawyer/entities/lawyer-availability.entity';
 import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
+import { ConversationModule } from '../conversation/conversation.module';
 import { MailModule } from '../mail/mail.module';
 import { NotificationModule } from '../notification/notification.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
@@ -29,8 +35,17 @@ import { Consultation } from './entities/consultation.entity';
       LawyerService,
       LawyerAvailability,
     ]),
+    // Read-only, for the admin's view of a consultation's messages: the
+    // chat module itself can't be imported here (it reaches back through
+    // realtime and the lawyer module), the same way it reads Consultations
+    // through their entity.
+    MongooseModule.forFeature([
+      { name: ConsultationMessage.name, schema: ConsultationMessageSchema },
+    ]),
     WalletModule,
     NotificationModule,
+    // A booking creates (or finds) the pair's chat thread.
+    ConversationModule,
     PlatformSettingsModule,
     UserModule,
     MailModule,

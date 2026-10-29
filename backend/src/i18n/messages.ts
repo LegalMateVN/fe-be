@@ -10,7 +10,8 @@ const vi = {
   'common.forbidden': 'Không có quyền truy cập',
   'common.notFound': 'Không tìm thấy tài nguyên',
   'common.conflict': 'Tài nguyên đã tồn tại',
-  'common.tooManyRequests': 'Bạn đã thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.',
+  'common.tooManyRequests':
+    'Bạn đã thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.',
   'common.internalServerError': 'Đã xảy ra lỗi hệ thống',
   'common.actionForbidden': 'Bạn không có quyền thực hiện hành động này!',
   'common.payloadTooLarge': 'File tải lên vượt quá dung lượng cho phép',
@@ -18,14 +19,21 @@ const vi = {
   // auth
   'auth.invalidCredentials': 'Email hoặc mật khẩu không chính xác',
   'auth.accountLocked': 'Tài khoản của bạn đã bị khóa',
-  'auth.accountDeleted': 'Tài khoản này đã bị xoá. Vui lòng liên hệ quản trị viên nếu bạn muốn khôi phục',
-  'auth.resetLinkInvalid': 'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn',
-  'auth.forgotPasswordCooldown': 'Bạn vừa yêu cầu đặt lại mật khẩu, vui lòng thử lại sau ít phút',
-  'auth.forgotPasswordSuccess': 'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu',
+  'auth.accountDeleted':
+    'Tài khoản này đã bị xoá. Vui lòng liên hệ quản trị viên nếu bạn muốn khôi phục',
+  'auth.resetLinkInvalid':
+    'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn',
+  'auth.forgotPasswordCooldown':
+    'Bạn vừa yêu cầu đặt lại mật khẩu, vui lòng thử lại sau ít phút',
+  'auth.forgotPasswordSuccess':
+    'Nếu email tồn tại trong hệ thống, chúng tôi đã gửi hướng dẫn đặt lại mật khẩu',
   'auth.resetPasswordSuccess': 'Đặt lại mật khẩu thành công',
-  'auth.useLawyerPortal': 'Đây là tài khoản luật sư, vui lòng đăng nhập ở trang dành cho luật sư',
-  'auth.useUserPortal': 'Đây là tài khoản khách hàng, vui lòng đăng nhập ở trang đăng nhập dành cho khách hàng',
-  'auth.useAdminPortal': 'Đây là tài khoản quản trị, vui lòng đăng nhập ở trang quản trị',
+  'auth.useLawyerPortal':
+    'Đây là tài khoản luật sư, vui lòng đăng nhập ở trang dành cho luật sư',
+  'auth.useUserPortal':
+    'Đây là tài khoản khách hàng, vui lòng đăng nhập ở trang đăng nhập dành cho khách hàng',
+  'auth.useAdminPortal':
+    'Đây là tài khoản quản trị, vui lòng đăng nhập ở trang quản trị',
   'auth.notAdmin': 'Tài khoản này không có quyền quản trị',
 
   // validation — message dùng chung trong các DTO (class-validator)
@@ -36,16 +44,19 @@ const vi = {
   'validation.deletionNoteRequired': 'Vui lòng ghi rõ lý do khác',
   'validation.deletionNoteMaxLength': 'Lý do không được vượt quá 500 ký tự',
   'validation.passwordMinLength': 'Mật khẩu phải có ít nhất 8 ký tự',
-  'validation.passwordStrength': 'Mật khẩu phải có chữ hoa, chữ thường, số và ký tự đặc biệt',
+  'validation.passwordStrength':
+    'Mật khẩu phải có chữ hoa, chữ thường, số và ký tự đặc biệt',
   'validation.newPasswordRequired': 'Mật khẩu mới là bắt buộc',
   'validation.newPasswordMinLength': 'Mật khẩu mới phải có ít nhất 8 ký tự',
-  'validation.newPasswordStrength': 'Mật khẩu mới phải có chữ hoa, chữ thường, số và ký tự đặc biệt',
+  'validation.newPasswordStrength':
+    'Mật khẩu mới phải có chữ hoa, chữ thường, số và ký tự đặc biệt',
   'validation.currentPasswordRequired': 'Mật khẩu hiện tại là bắt buộc',
   'validation.tokenRequired': 'Token là bắt buộc',
   'validation.nameRequired': 'Họ tên là bắt buộc',
   'validation.nameMinLength': 'Tên phải có ít nhất 4 ký tự',
   'validation.phoneRequired': 'Số điện thoại là bắt buộc',
-  'validation.phoneInvalidVN': 'Số điện thoại phải là số điện thoại Việt Nam hợp lệ',
+  'validation.phoneInvalidVN':
+    'Số điện thoại phải là số điện thoại Việt Nam hợp lệ',
   'validation.dobRequired': 'Ngày sinh là bắt buộc',
   'validation.dobInvalid': 'Ngày sinh phải là ngày hợp lệ',
   'validation.minAge': 'Bạn phải từ {years} tuổi trở lên',
@@ -55,7 +66,8 @@ const vi = {
 
   // user
   'user.emailInUse': 'Email đã được sử dụng',
-  'user.emailPendingDeletion': 'Email này thuộc một tài khoản đã bị xoá và đang chờ xoá vĩnh viễn',
+  'user.emailPendingDeletion':
+    'Email này thuộc một tài khoản đã bị xoá và đang chờ xoá vĩnh viễn',
   'user.passwordInvalid': 'Mật khẩu không đúng',
   'user.adminCannotBeDeleted': 'Không thể xoá tài khoản quản trị viên',
   'user.deleteAccountSuccess': 'Tài khoản đã được xoá',
@@ -63,25 +75,34 @@ const vi = {
   'wallet.insufficientBalance': 'Số dư ví không đủ',
   'wallet.invalidAmount': 'Số tiền không hợp lệ',
   'wallet.ownerNotFound': 'Không tìm thấy ví của người dùng này',
-  'wallet.adjustmentTooLarge': 'Mỗi lần điều chỉnh không được vượt quá 100.000.000đ',
+  'wallet.adjustmentTooLarge':
+    'Mỗi lần điều chỉnh không được vượt quá 100.000.000đ',
   'wallet.adjustmentNoteRequired': 'Vui lòng ghi lý do điều chỉnh',
   'wallet.adjustSuccess': 'Đã điều chỉnh số dư ví',
   'topup.providerInvalid': 'Cổng thanh toán không hợp lệ',
   'topup.providerUnavailable': 'Cổng thanh toán này hiện chưa sẵn sàng',
-  'topup.amountInvalid': 'Số tiền nạp phải là số nguyên từ 10.000đ đến 50.000.000đ',
-  'topup.gatewayError': 'Không tạo được giao dịch với cổng thanh toán, vui lòng thử lại sau',
+  'topup.amountInvalid':
+    'Số tiền nạp phải là số nguyên từ 10.000đ đến 50.000.000đ',
+  'topup.gatewayError':
+    'Không tạo được giao dịch với cổng thanh toán, vui lòng thử lại sau',
   'topup.notFound': 'Không tìm thấy lệnh nạp tiền',
-  'user.deletionBlocked': 'Không thể xoá tài khoản khi còn tiền trong ví hoặc còn việc chưa xong',
-  'user.deletionBlockedByConsultation': 'Tài khoản còn phiên tư vấn chưa kết thúc, phải xử lý xong trước khi xoá',
-  'user.forceDeleteNoteRequired': 'Vui lòng ghi cách đã hoàn tiền cho người dùng',
+  'user.deletionBlocked':
+    'Không thể xoá tài khoản khi còn tiền trong ví hoặc còn việc chưa xong',
+  'user.deletionBlockedByConsultation':
+    'Tài khoản còn phiên tư vấn chưa kết thúc, phải xử lý xong trước khi xoá',
+  'user.forceDeleteNoteRequired':
+    'Vui lòng ghi cách đã hoàn tiền cho người dùng',
   'user.forceDeleteCancelReason': 'Phiên bị huỷ vì tài khoản đã bị xoá',
-  'user.deletionBlockedByDispute': 'Tài khoản còn phiên tư vấn đang khiếu nại, phải xử lý khiếu nại trước khi xoá',
+  'user.deletionBlockedByDispute':
+    'Tài khoản còn phiên tư vấn đang khiếu nại, phải xử lý khiếu nại trước khi xoá',
   'bankAccount.notFound': 'Không tìm thấy tài khoản ngân hàng',
   'bankAccount.duplicate': 'Tài khoản ngân hàng này đã được lưu',
   'bankAccount.limitReached': 'Bạn chỉ lưu được tối đa 5 tài khoản ngân hàng',
-  'bankAccount.inUse': 'Tài khoản này đang có lệnh rút chờ duyệt, không xoá được',
+  'bankAccount.inUse':
+    'Tài khoản này đang có lệnh rút chờ duyệt, không xoá được',
   'bankAccount.bankCodeRequired': 'Vui lòng chọn ngân hàng',
-  'bankAccount.accountNumberInvalid': 'Số tài khoản chỉ gồm chữ số, từ 6 đến 32 ký tự',
+  'bankAccount.accountNumberInvalid':
+    'Số tài khoản chỉ gồm chữ số, từ 6 đến 32 ký tự',
   'bankAccount.accountHolderRequired': 'Vui lòng nhập tên chủ tài khoản',
   'withdrawal.notFound': 'Không tìm thấy lệnh rút tiền',
   'withdrawal.amountInvalid': 'Số tiền rút không hợp lệ',
@@ -92,28 +113,36 @@ const vi = {
   'withdrawal.adminNoteRequired': 'Vui lòng ghi lý do từ chối',
   'user.currentPasswordInvalid': 'Mật khẩu hiện tại không đúng',
   'user.changePasswordSuccess': 'Đổi mật khẩu thành công',
-  'user.avatarTypeNotAllowed': 'Chỉ chấp nhận ảnh định dạng JPEG, PNG hoặc WEBP',
+  'user.avatarTypeNotAllowed':
+    'Chỉ chấp nhận ảnh định dạng JPEG, PNG hoặc WEBP',
   'user.avatarTooLarge': 'Kích thước ảnh không được vượt quá 3MB',
 
   // document
-  'document.fileTypeNotAllowed': 'Chỉ chấp nhận file định dạng PDF, DOCX hoặc TXT',
+  'document.fileTypeNotAllowed':
+    'Chỉ chấp nhận file định dạng PDF, DOCX hoặc TXT',
   'document.fileTooLarge': 'Kích thước file không được vượt quá 10MB',
-  'document.normalizedContentUnavailable': 'Tài liệu này chưa có bản nội dung đã chuẩn hóa',
-  'document.restoreFileMissing': 'Không thể khôi phục: file gốc không còn tồn tại trên hệ thống lưu trữ.',
+  'document.normalizedContentUnavailable':
+    'Tài liệu này chưa có bản nội dung đã chuẩn hóa',
+  'document.restoreFileMissing':
+    'Không thể khôi phục: file gốc không còn tồn tại trên hệ thống lưu trữ.',
 
   // thinking level
   'thinkingLevel.keyRequired': 'Key là bắt buộc',
-  'thinkingLevel.keyFormat': 'Key chỉ được chứa chữ thường, số và dấu gạch dưới',
+  'thinkingLevel.keyFormat':
+    'Key chỉ được chứa chữ thường, số và dấu gạch dưới',
   'thinkingLevel.keyExists': 'Key "{key}" đã tồn tại',
   'thinkingLevel.labelViRequired': 'Tên hiển thị (VI) là bắt buộc',
   'thinkingLevel.labelEnRequired': 'Tên hiển thị (EN) là bắt buộc',
   'thinkingLevel.minOutputTokenAtLeastOne': 'Max output token phải >= 1',
-  'thinkingLevel.maxOutputTokenTooHigh': 'Max output token vượt quá giới hạn model hỗ trợ',
+  'thinkingLevel.maxOutputTokenTooHigh':
+    'Max output token vượt quá giới hạn model hỗ trợ',
   'thinkingLevel.targetWordsTooLow': 'Số từ mục tiêu phải >= 10',
-  'thinkingLevel.targetWordsTooHigh': 'Số từ mục tiêu vượt quá giới hạn cho phép',
+  'thinkingLevel.targetWordsTooHigh':
+    'Số từ mục tiêu vượt quá giới hạn cho phép',
   'thinkingLevel.styleKeyInvalid': 'Phong cách trả lời không hợp lệ',
   'thinkingLevel.notFound': 'Không tìm thấy mức độ suy nghĩ',
-  'thinkingLevel.noneActive': 'Không còn mức độ suy nghĩ nào đang bật — admin cần kích hoạt lại ít nhất 1 mức',
+  'thinkingLevel.noneActive':
+    'Không còn mức độ suy nghĩ nào đang bật — admin cần kích hoạt lại ít nhất 1 mức',
 
   // gemini provider
   'geminiProvider.providerInvalid': 'Kênh gọi Gemini không hợp lệ',
@@ -151,92 +180,130 @@ const vi = {
   'practiceArea.slugInvalid': 'Slug chỉ gồm chữ thường, số và dấu gạch ngang',
 
   // platform settings
-  'platformSettings.servicePriceRange': 'Giá dịch vụ tối thiểu không được lớn hơn giá tối đa',
-  'platformSettings.withdrawalRange': 'Số tiền rút tối thiểu không được lớn hơn hạn mức rút mỗi ngày',
+  'platformSettings.servicePriceRange':
+    'Giá dịch vụ tối thiểu không được lớn hơn giá tối đa',
+  'platformSettings.withdrawalRange':
+    'Số tiền rút tối thiểu không được lớn hơn hạn mức rút mỗi ngày',
 
   // lawyer profile & verification
   'lawyer.profileNotFound': 'Không tìm thấy hồ sơ luật sư',
   'lawyer.profileLockedPending': 'Hồ sơ đang chờ duyệt nên chưa thể chỉnh sửa',
   'lawyer.sensitiveFieldLocked':
     'Số chứng chỉ hành nghề và đoàn luật sư đã được duyệt. Hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ.',
-  'lawyer.licenseNumberInUse': 'Số chứng chỉ hành nghề này đã được dùng cho một hồ sơ khác',
+  'lawyer.licenseNumberInUse':
+    'Số chứng chỉ hành nghề này đã được dùng cho một hồ sơ khác',
   'lawyer.experienceNotFound': 'Không tìm thấy mục học vấn hoặc công tác',
-  'lawyer.experienceLimit': 'Chỉ được thêm tối đa {max} mục học vấn và công tác',
+  'lawyer.experienceLimit':
+    'Chỉ được thêm tối đa {max} mục học vấn và công tác',
   'lawyer.experienceDateRange': 'Ngày kết thúc phải sau ngày bắt đầu',
-  'lawyer.documentsLocked': 'Chỉ có thể thay đổi giấy tờ khi hồ sơ ở trạng thái nháp hoặc bị từ chối',
-  'lawyer.documentTypeNotAllowed': 'Chỉ chấp nhận file PDF, JPEG, PNG hoặc WEBP',
+  'lawyer.documentsLocked':
+    'Chỉ có thể thay đổi giấy tờ khi hồ sơ ở trạng thái nháp hoặc bị từ chối',
+  'lawyer.documentTypeNotAllowed':
+    'Chỉ chấp nhận file PDF, JPEG, PNG hoặc WEBP',
   'lawyer.documentTooLarge': 'Kích thước file không được vượt quá 10MB',
   'lawyer.documentEmpty': 'File rỗng, vui lòng chọn file khác',
   'lawyer.documentLimit': 'Chỉ được tải lên tối đa {max} giấy tờ',
   'lawyer.documentNotFound': 'Không tìm thấy giấy tờ',
   'lawyer.invalidFileToken': 'Liên kết xem file không hợp lệ hoặc đã hết hạn',
-  'lawyer.cannotSubmit': 'Chỉ có thể gửi duyệt khi hồ sơ ở trạng thái nháp hoặc bị từ chối',
+  'lawyer.cannotSubmit':
+    'Chỉ có thể gửi duyệt khi hồ sơ ở trạng thái nháp hoặc bị từ chối',
   'lawyer.profileIncomplete': 'Hồ sơ còn thiếu thông tin, chưa thể gửi duyệt',
-  'lawyer.statusChanged': 'Trạng thái hồ sơ vừa thay đổi, vui lòng tải lại trang',
+  'lawyer.statusChanged':
+    'Trạng thái hồ sơ vừa thay đổi, vui lòng tải lại trang',
   'lawyer.notPendingReview': 'Hồ sơ không ở trạng thái chờ duyệt',
   'lawyer.rejectReasonLength': 'Lý do từ chối phải từ 10 đến 1000 ký tự',
-  'lawyer.credentialUpdateNotAllowed': 'Chỉ luật sư đã được duyệt mới gửi được yêu cầu cập nhật chứng chỉ, giấy tờ',
-  'lawyer.credentialUpdateExists': 'Bạn đang có một yêu cầu cập nhật chưa hoàn tất',
+  'lawyer.credentialUpdateNotAllowed':
+    'Chỉ luật sư đã được duyệt mới gửi được yêu cầu cập nhật chứng chỉ, giấy tờ',
+  'lawyer.credentialUpdateExists':
+    'Bạn đang có một yêu cầu cập nhật chưa hoàn tất',
   'lawyer.credentialUpdateNotFound': 'Không có yêu cầu cập nhật nào đang mở',
   'lawyer.credentialUpdateEmpty': 'Yêu cầu chưa có thay đổi nào',
-  'lawyer.credentialUpdateIncomplete': 'Sau khi cập nhật, hồ sơ sẽ thiếu thông tin bắt buộc',
-  'lawyer.noPendingCredentialUpdate': 'Hồ sơ không có yêu cầu cập nhật nào đang chờ duyệt',
+  'lawyer.credentialUpdateIncomplete':
+    'Sau khi cập nhật, hồ sơ sẽ thiếu thông tin bắt buộc',
+  'lawyer.noPendingCredentialUpdate':
+    'Hồ sơ không có yêu cầu cập nhật nào đang chờ duyệt',
 
   // lawyer services & open hours
   'lawyer.serviceNotFound': 'Không tìm thấy dịch vụ',
   'lawyer.serviceLimit': 'Chỉ được tạo tối đa {max} dịch vụ',
-  'lawyer.servicePracticeArea': 'Lĩnh vực của dịch vụ phải là một lĩnh vực hành nghề của bạn',
-  'lawyer.serviceNotBookable': 'Dịch vụ phải cho phép đặt lịch hẹn hoặc tư vấn ngay',
+  'lawyer.servicePracticeArea':
+    'Lĩnh vực của dịch vụ phải là một lĩnh vực hành nghề của bạn',
+  'lawyer.serviceNotBookable':
+    'Dịch vụ phải cho phép đặt lịch hẹn hoặc tư vấn ngay',
   'lawyer.serviceDurationStep': 'Thời lượng phải là bội số của {step} phút',
   'lawyer.servicePriceRange': 'Giá dịch vụ phải từ {min}đ đến {max}đ',
-  'lawyer.serviceInUse': 'Dịch vụ đã có lượt đặt nên không xoá được, bạn có thể tắt dịch vụ',
+  'lawyer.serviceInUse':
+    'Dịch vụ đã có lượt đặt nên không xoá được, bạn có thể tắt dịch vụ',
   'lawyer.availabilityNotFound': 'Không tìm thấy khung giờ',
   'lawyer.availabilityRange': 'Giờ kết thúc phải sau giờ bắt đầu',
-  'lawyer.availabilityStep': 'Giờ bắt đầu và kết thúc phải theo bước {step} phút',
+  'lawyer.availabilityStep':
+    'Giờ bắt đầu và kết thúc phải theo bước {step} phút',
   'lawyer.availabilityPast': 'Khung giờ đã qua',
   'lawyer.availabilityHorizon': 'Chỉ được mở lịch trong {days} ngày tới',
   'lawyer.availabilityOverlap': 'Khung giờ bị trùng với một khung giờ đã mở',
-  'lawyer.availabilityBooked': 'Khung giờ đã có {count} lịch hẹn nên chưa xoá được',
+  'lawyer.availabilityBooked':
+    'Khung giờ đã có {count} lịch hẹn nên chưa xoá được',
 
   // consultations
   'consultation.requested': 'Đã gửi yêu cầu tư vấn',
-  'consultation.serviceNotFound': 'Dịch vụ không tồn tại hoặc đã ngừng nhận đặt lịch',
+  'consultation.serviceNotFound':
+    'Dịch vụ không tồn tại hoặc đã ngừng nhận đặt lịch',
   'consultation.scheduledNotAllowed': 'Dịch vụ này không nhận đặt lịch hẹn',
   'consultation.lawyerNotAccepting': 'Luật sư đang tạm ngừng nhận yêu cầu mới',
   'consultation.startStep': 'Giờ bắt đầu phải theo bước {step} phút',
   'consultation.startPast': 'Giờ hẹn đã qua, vui lòng chọn giờ khác',
   'consultation.startHorizon': 'Chỉ đặt được lịch trong {days} ngày tới',
-  'consultation.slotUnavailable': 'Luật sư không còn mở lịch vào giờ này, vui lòng chọn giờ khác',
+  'consultation.slotUnavailable':
+    'Luật sư không còn mở lịch vào giờ này, vui lòng chọn giờ khác',
   'consultation.slotTaken': 'Giờ này vừa có người đặt, vui lòng chọn giờ khác',
   'consultation.clientBusy': 'Bạn đã có một lịch tư vấn khác trùng giờ này',
   'consultation.problemRequired': 'Vui lòng mô tả vấn đề cần tư vấn',
   'consultation.problemTooLong': 'Mô tả vấn đề tối đa {max} ký tự',
   'consultation.notFound': 'Không tìm thấy lịch hẹn',
-  'consultation.statusChanged': 'Lịch hẹn vừa thay đổi trạng thái, vui lòng tải lại trang',
+  'consultation.statusChanged':
+    'Lịch hẹn vừa thay đổi trạng thái, vui lòng tải lại trang',
   'consultation.cannotRespond': 'Yêu cầu này không còn chờ bạn trả lời',
   'consultation.cannotCancel': 'Lịch hẹn này không huỷ được nữa',
-  'consultation.cancelCutoff': 'Chỉ huỷ được chậm nhất {minutes} phút trước giờ hẹn',
-  'consultation.cannotSubmitSummary': 'Chỉ gửi được kết quả tư vấn khi phiên đang diễn ra',
+  'consultation.cancelCutoff':
+    'Chỉ huỷ được chậm nhất {minutes} phút trước giờ hẹn',
+  'consultation.cannotSubmitSummary':
+    'Chỉ gửi được kết quả tư vấn khi phiên đang diễn ra',
   'consultation.reasonRequired': 'Vui lòng cho khách hàng biết lý do',
   'consultation.reasonTooLong': 'Lý do tối đa {max} ký tự',
   'consultation.summaryRequired': 'Vui lòng nhập tóm tắt buổi tư vấn',
   'consultation.legalBasisRequired': 'Vui lòng nhập căn cứ pháp lý',
-  'consultation.recommendationsRequired': 'Vui lòng nhập khuyến nghị cho khách hàng',
+  'consultation.recommendationsRequired':
+    'Vui lòng nhập khuyến nghị cho khách hàng',
   'consultation.accepted': 'Đã nhận lịch hẹn',
   'consultation.rejected': 'Đã từ chối yêu cầu',
   'consultation.cancelled': 'Đã huỷ lịch hẹn',
   'consultation.completed': 'Đã gửi kết quả tư vấn',
+  'consultation.instantRequested': 'Đã gửi yêu cầu tư vấn ngay',
+  'consultation.instantNotAllowed': 'Dịch vụ này không nhận tư vấn ngay',
+  'consultation.lawyerNotAvailableNow':
+    'Luật sư hiện không sẵn sàng tư vấn ngay',
+  'consultation.lawyerBusy':
+    'Luật sư đang bận với một buổi tư vấn khác, vui lòng thử lại sau hoặc chọn luật sư khác',
+  'consultation.instantScheduleConflict':
+    'Bạn có lịch hẹn khác trong khoảng thời gian của buổi tư vấn này, không nhận được',
+  'consultation.adminCancelNotAllowed':
+    'Chỉ huỷ được phiên đã hết giờ mà luật sư chưa gửi kết quả tư vấn',
+  'consultation.adminCancelled': 'Đã huỷ phiên và hoàn tiền cho khách hàng',
+  'consultation.transcriptNotAvailable':
+    'Chỉ xem được tin nhắn của phiên quá giờ chưa có kết quả, đang khiếu nại hoặc bị báo cáo',
 
   // consultation reminder email
   'mail.consultationReminderSubject': 'Nhắc lịch: "{service}" lúc {startAt}',
   'mail.consultationReminderGreeting': 'Xin chào {name},',
-  'mail.consultationReminderBody': 'Buổi tư vấn "{service}" với {counterpart} sẽ bắt đầu sau khoảng {minutes} phút, lúc {startAt}.',
+  'mail.consultationReminderBody':
+    'Buổi tư vấn "{service}" với {counterpart} sẽ bắt đầu sau khoảng {minutes} phút, lúc {startAt}.',
   'mail.consultationReminderCta': 'Xem lịch hẹn',
 
   // reviews
   'review.notFound': 'Không tìm thấy đánh giá',
   'review.notCompleted': 'Chỉ đánh giá được buổi tư vấn đã hoàn thành',
-  'review.alreadyExists': 'Bạn đã đánh giá buổi tư vấn này, hãy sửa đánh giá cũ',
+  'review.alreadyExists':
+    'Bạn đã đánh giá buổi tư vấn này, hãy sửa đánh giá cũ',
   'review.ratingRange': 'Vui lòng chọn từ 1 đến 5 sao',
   'review.commentTooLong': 'Nhận xét tối đa {max} ký tự',
   'review.created': 'Cảm ơn bạn đã đánh giá',
@@ -247,8 +314,10 @@ const vi = {
   'report.notFound': 'Không tìm thấy báo cáo',
   'report.created': 'Đã gửi, quản trị viên sẽ xem xét sớm',
   'report.cannotReport': 'Chưa thể báo cáo luật sư cho lịch hẹn này',
-  'report.cannotDispute': 'Chỉ khiếu nại được buổi tư vấn đã hoàn thành, trong thời gian thu nhập của luật sư còn chờ',
-  'report.alreadyOpen': 'Bạn đã có một báo cáo cùng loại đang chờ xử lý cho lịch hẹn này',
+  'report.cannotDispute':
+    'Chỉ khiếu nại được buổi tư vấn đã hoàn thành, trong thời gian thu nhập của luật sư còn chờ',
+  'report.alreadyOpen':
+    'Bạn đã có một báo cáo cùng loại đang chờ xử lý cho lịch hẹn này',
   'report.disputeExists': 'Buổi tư vấn này đã được khiếu nại',
   'report.descriptionLength': 'Nội dung phải từ {min} đến {max} ký tự',
   'report.notOpen': 'Báo cáo này đã được xử lý',
@@ -257,6 +326,20 @@ const vi = {
   'report.refundAmountRange': 'Số tiền hoàn phải từ 1đ đến {max}đ',
   'report.refundOnlyForDispute': 'Chỉ hoàn tiền khi chấp nhận một khiếu nại',
   'report.resolved': 'Đã xử lý báo cáo',
+
+  // Nhắn tin trong phiên tư vấn (bước 6)
+  'conversation.notFound': 'Không tìm thấy cuộc trò chuyện',
+  'conversation.notYours': 'Bạn không tham gia cuộc trò chuyện này',
+  'message.empty': 'Vui lòng nhập nội dung tin nhắn',
+  'message.tooLong': 'Tin nhắn tối đa {max} ký tự',
+  'message.badCursor': 'Trang tin nhắn không hợp lệ',
+  'message.no_active_consultation':
+    'Chỉ nhắn tin được khi buổi tư vấn đang diễn ra, hoặc trước giờ hẹn {minutes} phút',
+  'message.recipient_deleted': 'Bạn không thể nhắn cho tài khoản này nữa',
+  'message.recipient_inactive': 'Tài khoản tạm thời không hoạt động',
+  'realtime.deviceRequired': 'Thiếu mã thiết bị',
+  'realtime.deviceNotRegistered': 'Thiết bị chưa được đăng ký',
+  'realtime.unavailable': 'Chưa bật kết nối realtime',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -269,34 +352,42 @@ const en: Record<keyof typeof vi, string> = {
   'common.conflict': 'Resource already exists',
   'common.tooManyRequests': 'Too many requests, please try again later',
   'common.internalServerError': 'Internal server error',
-  'common.actionForbidden': 'You do not have permission to perform this action!',
+  'common.actionForbidden':
+    'You do not have permission to perform this action!',
   'common.payloadTooLarge': 'The uploaded file is larger than allowed',
 
   'auth.invalidCredentials': 'Invalid email or password',
   'auth.accountLocked': 'Your account has been locked',
-  'auth.accountDeleted': 'This account has been deleted. Contact an administrator to restore it',
+  'auth.accountDeleted':
+    'This account has been deleted. Contact an administrator to restore it',
   'auth.resetLinkInvalid': 'This password reset link is invalid or has expired',
   'auth.forgotPasswordCooldown':
     'You just requested a password reset, please try again in a few minutes',
   'auth.forgotPasswordSuccess':
     'If that email exists in our system, we have sent password reset instructions',
   'auth.resetPasswordSuccess': 'Password reset successfully',
-  'auth.useLawyerPortal': 'This is a lawyer account, please sign in on the lawyer sign-in page',
-  'auth.useUserPortal': 'This is a client account, please sign in on the client sign-in page',
-  'auth.useAdminPortal': 'This is an administrator account, please sign in on the admin page',
+  'auth.useLawyerPortal':
+    'This is a lawyer account, please sign in on the lawyer sign-in page',
+  'auth.useUserPortal':
+    'This is a client account, please sign in on the client sign-in page',
+  'auth.useAdminPortal':
+    'This is an administrator account, please sign in on the admin page',
   'auth.notAdmin': 'This account does not have administrator access',
 
   'validation.emailRequired': 'Email is required',
   'validation.emailInvalidFormat': 'Invalid email format',
   'validation.passwordRequired': 'Password is required',
-  'validation.deletionReasonRequired': 'Please choose why you are deleting your account',
+  'validation.deletionReasonRequired':
+    'Please choose why you are deleting your account',
   'validation.deletionNoteRequired': 'Please describe your other reason',
-  'validation.deletionNoteMaxLength': 'The reason must not exceed 500 characters',
+  'validation.deletionNoteMaxLength':
+    'The reason must not exceed 500 characters',
   'validation.passwordMinLength': 'Password must be at least 8 characters',
   'validation.passwordStrength':
     'Password must contain an uppercase letter, a lowercase letter, a number, and a special character',
   'validation.newPasswordRequired': 'New password is required',
-  'validation.newPasswordMinLength': 'New password must be at least 8 characters',
+  'validation.newPasswordMinLength':
+    'New password must be at least 8 characters',
   'validation.newPasswordStrength':
     'New password must contain an uppercase letter, a lowercase letter, a number, and a special character',
   'validation.currentPasswordRequired': 'Current password is required',
@@ -304,7 +395,8 @@ const en: Record<keyof typeof vi, string> = {
   'validation.nameRequired': 'Full name is required',
   'validation.nameMinLength': 'Name must be at least 4 characters',
   'validation.phoneRequired': 'Phone number is required',
-  'validation.phoneInvalidVN': 'Phone number must be a valid Vietnamese phone number',
+  'validation.phoneInvalidVN':
+    'Phone number must be a valid Vietnamese phone number',
   'validation.dobRequired': 'Date of birth is required',
   'validation.dobInvalid': 'Date of birth must be a valid date',
   'validation.minAge': 'You must be at least {years} years old',
@@ -313,7 +405,8 @@ const en: Record<keyof typeof vi, string> = {
   'validation.fileRequired': 'File is required',
 
   'user.emailInUse': 'Email is already in use',
-  'user.emailPendingDeletion': 'This email belongs to a deleted account waiting to be permanently removed',
+  'user.emailPendingDeletion':
+    'This email belongs to a deleted account waiting to be permanently removed',
   'user.passwordInvalid': 'Incorrect password',
   'user.adminCannotBeDeleted': 'Admin accounts cannot be deleted',
   'user.deleteAccountSuccess': 'Account deleted',
@@ -325,28 +418,38 @@ const en: Record<keyof typeof vi, string> = {
   'wallet.adjustmentNoteRequired': 'Please give a reason for the adjustment',
   'wallet.adjustSuccess': 'Wallet balance adjusted',
   'topup.providerInvalid': 'Invalid payment gateway',
-  'topup.providerUnavailable': 'This payment gateway is not available right now',
-  'topup.amountInvalid': 'The top-up amount must be a whole number from 10,000 to 50,000,000 VND',
-  'topup.gatewayError': 'Could not create the payment with the gateway, please try again later',
+  'topup.providerUnavailable':
+    'This payment gateway is not available right now',
+  'topup.amountInvalid':
+    'The top-up amount must be a whole number from 10,000 to 50,000,000 VND',
+  'topup.gatewayError':
+    'Could not create the payment with the gateway, please try again later',
   'topup.notFound': 'Top-up order not found',
-  'user.deletionBlocked': 'This account cannot be deleted while it still holds money or has unfinished business',
-  'user.deletionBlockedByConsultation': 'This account still has an unfinished consultation; settle it before deleting',
+  'user.deletionBlocked':
+    'This account cannot be deleted while it still holds money or has unfinished business',
+  'user.deletionBlockedByConsultation':
+    'This account still has an unfinished consultation; settle it before deleting',
   'user.forceDeleteNoteRequired': 'Please record how the money was given back',
   'user.forceDeleteCancelReason': 'Cancelled because the account was deleted',
-  'user.deletionBlockedByDispute': 'This account still has a consultation under dispute; settle the dispute before deleting',
+  'user.deletionBlockedByDispute':
+    'This account still has a consultation under dispute; settle the dispute before deleting',
   'bankAccount.notFound': 'Bank account not found',
   'bankAccount.duplicate': 'This bank account is already saved',
   'bankAccount.limitReached': 'You can save at most 5 bank accounts',
-  'bankAccount.inUse': 'This account has a withdrawal waiting for review and cannot be removed',
+  'bankAccount.inUse':
+    'This account has a withdrawal waiting for review and cannot be removed',
   'bankAccount.bankCodeRequired': 'Please choose a bank',
-  'bankAccount.accountNumberInvalid': 'The account number must be 6 to 32 digits',
+  'bankAccount.accountNumberInvalid':
+    'The account number must be 6 to 32 digits',
   'bankAccount.accountHolderRequired': "Please enter the account holder's name",
   'withdrawal.notFound': 'Withdrawal request not found',
   'withdrawal.amountInvalid': 'Invalid withdrawal amount',
   'withdrawal.belowMinimum': 'The amount is below the withdrawal minimum',
-  'withdrawal.dailyLimitReached': 'You have reached your withdrawal limit for today',
+  'withdrawal.dailyLimitReached':
+    'You have reached your withdrawal limit for today',
   'withdrawal.notPending': 'This withdrawal request has already been processed',
-  'withdrawal.payoutReferenceRequired': 'Please enter the bank transaction reference',
+  'withdrawal.payoutReferenceRequired':
+    'Please enter the bank transaction reference',
   'withdrawal.adminNoteRequired': 'Please give a reason for the rejection',
   'user.currentPasswordInvalid': 'Current password is incorrect',
   'user.changePasswordSuccess': 'Password changed successfully',
@@ -361,7 +464,8 @@ const en: Record<keyof typeof vi, string> = {
     'Cannot restore: the original file no longer exists in storage.',
 
   'thinkingLevel.keyRequired': 'Key is required',
-  'thinkingLevel.keyFormat': 'Key can only contain lowercase letters, digits, and underscores',
+  'thinkingLevel.keyFormat':
+    'Key can only contain lowercase letters, digits, and underscores',
   'thinkingLevel.keyExists': 'Key "{key}" already exists',
   'thinkingLevel.labelViRequired': 'Display name (VI) is required',
   'thinkingLevel.labelEnRequired': 'Display name (EN) is required',
@@ -369,7 +473,8 @@ const en: Record<keyof typeof vi, string> = {
   'thinkingLevel.maxOutputTokenTooHigh':
     'Max output token exceeds the limit supported by the model',
   'thinkingLevel.targetWordsTooLow': 'Target word count must be >= 10',
-  'thinkingLevel.targetWordsTooHigh': 'Target word count exceeds the allowed limit',
+  'thinkingLevel.targetWordsTooHigh':
+    'Target word count exceeds the allowed limit',
   'thinkingLevel.styleKeyInvalid': 'Invalid response style',
   'thinkingLevel.notFound': 'Thinking level not found',
   'thinkingLevel.noneActive':
@@ -382,8 +487,10 @@ const en: Record<keyof typeof vi, string> = {
   'geminiModel.notFound': 'Model not found',
 
   'chatSession.notFound': 'Chat session not found',
-  'chatSession.forbidden': 'You do not have permission to access this chat session',
-  'chat.aiUnavailable': 'The AI system is currently experiencing issues, please try again later.',
+  'chatSession.forbidden':
+    'You do not have permission to access this chat session',
+  'chat.aiUnavailable':
+    'The AI system is currently experiencing issues, please try again later.',
   'chat.attachmentExpired':
     'File "{fileName}" has expired (it was attached too long before sending) — please remove it and attach the file again.',
   'chat.contentTooLong':
@@ -401,95 +508,151 @@ const en: Record<keyof typeof vi, string> = {
     'If you did not request this, please ignore this email — your password will remain unchanged.',
 
   'practiceArea.notFound': 'Practice area not found',
-  'practiceArea.duplicate': 'A practice area with this name or slug already exists',
-  'practiceArea.invalidSelection': 'Some practice areas do not exist or are hidden',
-  'practiceArea.slugInvalid': 'Slug may only contain lowercase letters, digits and hyphens',
+  'practiceArea.duplicate':
+    'A practice area with this name or slug already exists',
+  'practiceArea.invalidSelection':
+    'Some practice areas do not exist or are hidden',
+  'practiceArea.slugInvalid':
+    'Slug may only contain lowercase letters, digits and hyphens',
 
-  'platformSettings.servicePriceRange': 'The minimum service price cannot exceed the maximum',
-  'platformSettings.withdrawalRange': 'The minimum withdrawal cannot exceed the daily withdrawal limit',
+  'platformSettings.servicePriceRange':
+    'The minimum service price cannot exceed the maximum',
+  'platformSettings.withdrawalRange':
+    'The minimum withdrawal cannot exceed the daily withdrawal limit',
 
   'lawyer.profileNotFound': 'Lawyer profile not found',
-  'lawyer.profileLockedPending': 'Your profile is under review and cannot be edited yet',
+  'lawyer.profileLockedPending':
+    'Your profile is under review and cannot be edited yet',
   'lawyer.sensitiveFieldLocked':
     'Your license number and bar association are approved. Send a request from the credential update section instead.',
-  'lawyer.licenseNumberInUse': 'This license number is already used by another profile',
+  'lawyer.licenseNumberInUse':
+    'This license number is already used by another profile',
   'lawyer.experienceNotFound': 'Education or work entry not found',
-  'lawyer.experienceLimit': 'You can add at most {max} education and work entries',
+  'lawyer.experienceLimit':
+    'You can add at most {max} education and work entries',
   'lawyer.experienceDateRange': 'The end date must be after the start date',
-  'lawyer.documentsLocked': 'Documents can only be changed while the profile is a draft or rejected',
-  'lawyer.documentTypeNotAllowed': 'Only PDF, JPEG, PNG or WEBP files are accepted',
+  'lawyer.documentsLocked':
+    'Documents can only be changed while the profile is a draft or rejected',
+  'lawyer.documentTypeNotAllowed':
+    'Only PDF, JPEG, PNG or WEBP files are accepted',
   'lawyer.documentTooLarge': 'The file must not exceed 10MB',
   'lawyer.documentEmpty': 'The file is empty, please choose another one',
   'lawyer.documentLimit': 'You can upload at most {max} documents',
   'lawyer.documentNotFound': 'Document not found',
   'lawyer.invalidFileToken': 'The file link is invalid or has expired',
-  'lawyer.cannotSubmit': 'You can only submit while the profile is a draft or rejected',
-  'lawyer.profileIncomplete': 'Your profile is missing information and cannot be submitted yet',
-  'lawyer.statusChanged': 'The profile status just changed, please reload the page',
+  'lawyer.cannotSubmit':
+    'You can only submit while the profile is a draft or rejected',
+  'lawyer.profileIncomplete':
+    'Your profile is missing information and cannot be submitted yet',
+  'lawyer.statusChanged':
+    'The profile status just changed, please reload the page',
   'lawyer.notPendingReview': 'This profile is not waiting for review',
-  'lawyer.rejectReasonLength': 'The rejection reason must be between 10 and 1000 characters',
-  'lawyer.credentialUpdateNotAllowed': 'Only approved lawyers can request a credential update',
-  'lawyer.credentialUpdateExists': 'You already have a credential update in progress',
-  'lawyer.credentialUpdateNotFound': 'There is no open credential update request',
+  'lawyer.rejectReasonLength':
+    'The rejection reason must be between 10 and 1000 characters',
+  'lawyer.credentialUpdateNotAllowed':
+    'Only approved lawyers can request a credential update',
+  'lawyer.credentialUpdateExists':
+    'You already have a credential update in progress',
+  'lawyer.credentialUpdateNotFound':
+    'There is no open credential update request',
   'lawyer.credentialUpdateEmpty': 'The request does not change anything yet',
-  'lawyer.credentialUpdateIncomplete': 'After this update the profile would miss required information',
-  'lawyer.noPendingCredentialUpdate': 'This profile has no credential update waiting for review',
+  'lawyer.credentialUpdateIncomplete':
+    'After this update the profile would miss required information',
+  'lawyer.noPendingCredentialUpdate':
+    'This profile has no credential update waiting for review',
 
   // lawyer services & open hours
   'lawyer.serviceNotFound': 'Service not found',
   'lawyer.serviceLimit': 'You can create at most {max} services',
-  'lawyer.servicePracticeArea': "The service's practice area must be one of your practice areas",
-  'lawyer.serviceNotBookable': 'A service must allow scheduled or instant consultations',
-  'lawyer.serviceDurationStep': 'The duration must be a multiple of {step} minutes',
+  'lawyer.servicePracticeArea':
+    "The service's practice area must be one of your practice areas",
+  'lawyer.serviceNotBookable':
+    'A service must allow scheduled or instant consultations',
+  'lawyer.serviceDurationStep':
+    'The duration must be a multiple of {step} minutes',
   'lawyer.servicePriceRange': 'The price must be between {min} and {max} VND',
-  'lawyer.serviceInUse': 'This service has bookings and cannot be deleted; you can switch it off instead',
+  'lawyer.serviceInUse':
+    'This service has bookings and cannot be deleted; you can switch it off instead',
   'lawyer.availabilityNotFound': 'Time window not found',
   'lawyer.availabilityRange': 'The end time must be after the start time',
-  'lawyer.availabilityStep': 'Start and end times must be on {step}-minute steps',
+  'lawyer.availabilityStep':
+    'Start and end times must be on {step}-minute steps',
   'lawyer.availabilityPast': 'This time window is already over',
-  'lawyer.availabilityHorizon': 'You can only open hours within the next {days} days',
-  'lawyer.availabilityOverlap': 'This time window overlaps one you already opened',
-  'lawyer.availabilityBooked': 'This time window has {count} booking(s) and cannot be removed yet',
+  'lawyer.availabilityHorizon':
+    'You can only open hours within the next {days} days',
+  'lawyer.availabilityOverlap':
+    'This time window overlaps one you already opened',
+  'lawyer.availabilityBooked':
+    'This time window has {count} booking(s) and cannot be removed yet',
 
   // consultations
   'consultation.requested': 'Consultation request sent',
-  'consultation.serviceNotFound': 'This service does not exist or no longer takes bookings',
-  'consultation.scheduledNotAllowed': 'This service does not take scheduled bookings',
-  'consultation.lawyerNotAccepting': 'This lawyer is not taking new requests for now',
+  'consultation.serviceNotFound':
+    'This service does not exist or no longer takes bookings',
+  'consultation.scheduledNotAllowed':
+    'This service does not take scheduled bookings',
+  'consultation.lawyerNotAccepting':
+    'This lawyer is not taking new requests for now',
   'consultation.startStep': 'The start time must be on {step}-minute steps',
   'consultation.startPast': 'This time has passed, please pick another one',
   'consultation.startHorizon': 'You can only book within the next {days} days',
-  'consultation.slotUnavailable': 'The lawyer no longer has this time open, please pick another one',
-  'consultation.slotTaken': 'Someone just booked this time, please pick another one',
-  'consultation.clientBusy': 'You already have another consultation at this time',
+  'consultation.slotUnavailable':
+    'The lawyer no longer has this time open, please pick another one',
+  'consultation.slotTaken':
+    'Someone just booked this time, please pick another one',
+  'consultation.clientBusy':
+    'You already have another consultation at this time',
   'consultation.problemRequired': 'Please describe what you need advice on',
-  'consultation.problemTooLong': 'The description can be at most {max} characters',
+  'consultation.problemTooLong':
+    'The description can be at most {max} characters',
   'consultation.notFound': 'Consultation not found',
-  'consultation.statusChanged': 'This consultation just changed, please reload the page',
-  'consultation.cannotRespond': 'This request is no longer waiting for your answer',
+  'consultation.statusChanged':
+    'This consultation just changed, please reload the page',
+  'consultation.cannotRespond':
+    'This request is no longer waiting for your answer',
   'consultation.cannotCancel': 'This consultation can no longer be cancelled',
-  'consultation.cancelCutoff': 'You can cancel up to {minutes} minutes before the start',
-  'consultation.cannotSubmitSummary': 'The outcome can only be sent while the consultation is in progress',
+  'consultation.cancelCutoff':
+    'You can cancel up to {minutes} minutes before the start',
+  'consultation.cannotSubmitSummary':
+    'The outcome can only be sent while the consultation is in progress',
   'consultation.reasonRequired': 'Please tell the client why',
   'consultation.reasonTooLong': 'The reason can be at most {max} characters',
   'consultation.summaryRequired': 'Please write a summary of the consultation',
   'consultation.legalBasisRequired': 'Please give the legal basis',
-  'consultation.recommendationsRequired': 'Please give your recommendations to the client',
+  'consultation.recommendationsRequired':
+    'Please give your recommendations to the client',
   'consultation.accepted': 'Booking accepted',
   'consultation.rejected': 'Request rejected',
   'consultation.cancelled': 'Booking cancelled',
   'consultation.completed': 'Outcome sent',
+  'consultation.instantRequested': 'Instant consultation requested',
+  'consultation.instantNotAllowed':
+    'This service does not take instant consultations',
+  'consultation.lawyerNotAvailableNow':
+    'This lawyer is not available for an instant consultation right now',
+  'consultation.lawyerBusy':
+    'This lawyer is busy with another consultation, please try again later or pick another lawyer',
+  'consultation.instantScheduleConflict':
+    'You have another booking during this consultation, so it cannot be accepted',
+  'consultation.adminCancelNotAllowed':
+    'Only a consultation past its time with no outcome can be cancelled here',
+  'consultation.adminCancelled':
+    'Consultation cancelled and the client refunded',
+  'consultation.transcriptNotAvailable':
+    'Messages are only shown for a consultation past its time with no outcome, under dispute or reported',
 
   // consultation reminder email
   'mail.consultationReminderSubject': 'Reminder: "{service}" at {startAt}',
   'mail.consultationReminderGreeting': 'Hello {name},',
-  'mail.consultationReminderBody': 'Your consultation "{service}" with {counterpart} starts in about {minutes} minutes, at {startAt}.',
+  'mail.consultationReminderBody':
+    'Your consultation "{service}" with {counterpart} starts in about {minutes} minutes, at {startAt}.',
   'mail.consultationReminderCta': 'View the consultation',
 
   // reviews
   'review.notFound': 'Review not found',
   'review.notCompleted': 'Only a completed consultation can be reviewed',
-  'review.alreadyExists': 'You already reviewed this consultation; edit that review instead',
+  'review.alreadyExists':
+    'You already reviewed this consultation; edit that review instead',
   'review.ratingRange': 'Please pick 1 to 5 stars',
   'review.commentTooLong': 'The comment can be at most {max} characters',
   'review.created': 'Thanks for your review',
@@ -500,16 +663,33 @@ const en: Record<keyof typeof vi, string> = {
   'report.notFound': 'Report not found',
   'report.created': 'Sent; an admin will look into it soon',
   'report.cannotReport': 'You cannot report the lawyer for this booking yet',
-  'report.cannotDispute': "Only a completed consultation can be disputed, while the lawyer's earning is still on hold",
-  'report.alreadyOpen': 'You already have an open report of this kind for this booking',
+  'report.cannotDispute':
+    "Only a completed consultation can be disputed, while the lawyer's earning is still on hold",
+  'report.alreadyOpen':
+    'You already have an open report of this kind for this booking',
   'report.disputeExists': 'This consultation has already been disputed',
-  'report.descriptionLength': 'The description must be between {min} and {max} characters',
+  'report.descriptionLength':
+    'The description must be between {min} and {max} characters',
   'report.notOpen': 'This report has already been handled',
   'report.adminNoteRequired': 'Please write down the decision',
   'report.refundAmountInvalid': 'Invalid refund amount',
   'report.refundAmountRange': 'The refund must be between 1 and {max} VND',
   'report.refundOnlyForDispute': 'A refund only goes with an upheld dispute',
   'report.resolved': 'Report handled',
+
+  // Consultation chat (step 6)
+  'conversation.notFound': 'Conversation not found',
+  'conversation.notYours': 'You are not part of this conversation',
+  'message.empty': 'Please type a message',
+  'message.tooLong': 'A message can be at most {max} characters',
+  'message.badCursor': 'Invalid message page',
+  'message.no_active_consultation':
+    'You can only send messages while the consultation is in progress, or {minutes} minutes before it starts',
+  'message.recipient_deleted': 'You can no longer message this account',
+  'message.recipient_inactive': 'This account is temporarily inactive',
+  'realtime.deviceRequired': 'Device id is required',
+  'realtime.deviceNotRegistered': 'This device is not registered',
+  'realtime.unavailable': 'Realtime is not enabled',
 };
 
 export type MessageKey = keyof typeof vi;
@@ -535,7 +715,8 @@ export function t(
   }
 
   const locale = getCurrentLocale();
-  let text = dictionaries[locale][key] ?? dictionaries[DEFAULT_LOCALE_FALLBACK][key];
+  let text =
+    dictionaries[locale][key] ?? dictionaries[DEFAULT_LOCALE_FALLBACK][key];
 
   if (params) {
     for (const [paramKey, paramValue] of Object.entries(params)) {

@@ -7,6 +7,7 @@ import { Switch } from "@/components/ui/switch";
 import { useTranslation } from "@/hooks/use-translation";
 import { logStoreError } from "@/lib/api-error";
 import * as lawyerService from "@/services/lawyer.service";
+import { useRealtimeStore } from "@/store/realtime-store";
 import type { AvailabilityStatus } from "@/types/lawyer";
 
 // "Ready for an instant consultation" (phase2-data-model.md §4). The
@@ -16,6 +17,10 @@ import type { AvailabilityStatus } from "@/types/lawyer";
 // own and the switch says so.
 export function AvailabilityToggle() {
   const { t } = useTranslation();
+  // Registering this tab is what lifts the lawyer offline -> online, so
+  // read the status once that has happened: reading it on mount can win
+  // the race and leave the switch disabled until a reload.
+  const registered = useRealtimeStore((state) => state.session !== null);
   const [status, setStatus] = useState<AvailabilityStatus | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +34,7 @@ export function AvailabilityToggle() {
         logStoreError("lawyer availability", caught);
       }
     })();
-  }, []);
+  }, [registered]);
 
   const change = async (next: boolean) => {
     setSaving(true);

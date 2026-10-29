@@ -44,6 +44,28 @@ export async function openChatRoom(slug: string): Promise<void> {
   await apiClient.post(`/conversations/${slug}/open`);
 }
 
+// The upload and the message are one request, so there is never a file
+// attached to nothing (phase2-data-model.md §3.2).
+export async function sendFileMessage(
+  slug: string,
+  file: File,
+  caption: string,
+  clientMessageId: string,
+): Promise<ChatMessage> {
+  const form = new FormData();
+  form.append("caption", caption);
+  form.append("clientMessageId", clientMessageId);
+  form.append("file", file);
+  const response = await apiClient.post<ApiEnvelope<ChatMessage>>(
+    `/conversations/${slug}/messages/file`,
+    form,
+    // The client defaults to JSON; without this axios sends the form
+    // without a boundary and the fields never reach the route.
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return response.data.data;
+}
+
 export async function sendMessage(
   slug: string,
   content: string,

@@ -1,14 +1,7 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { LawyerModule } from '../lawyer/lawyer.module';
-import { User } from '../user/entities/user.entity';
-import { AgoraService } from './agora/agora.service';
-import { HintSignerService } from './agora/hint-signer.service';
-import { SignalingRestClient } from './agora/signaling-rest.client';
-import { RealtimeDevice } from './entities/realtime-device.entity';
-import { HintPublisherService } from './hint-publisher.service';
 import { RealtimeController } from './realtime.controller';
-import { RealtimeDeviceService } from './realtime-device.service';
+import { RealtimeHintModule } from './realtime-hint.module';
 
 // Agora Signaling: tokens, open tabs and the signed hints that tell a
 // client to come and sync (phase2-data-model.md §4, realtime).
@@ -16,16 +9,13 @@ import { RealtimeDeviceService } from './realtime-device.service';
 // Knows nothing about messages — whoever has something to announce
 // enqueues it and ConsultationMessagesModule's worker calls
 // HintPublisherService.
+//
+// The sending half lives in RealtimeHintModule and is re-exported here, so
+// a module that only rings somebody can import that one instead and avoid
+// LawyerModule (see the note there).
 @Module({
-  imports: [TypeOrmModule.forFeature([RealtimeDevice, User]), LawyerModule],
+  imports: [RealtimeHintModule, LawyerModule],
   controllers: [RealtimeController],
-  providers: [
-    AgoraService,
-    HintSignerService,
-    SignalingRestClient,
-    RealtimeDeviceService,
-    HintPublisherService,
-  ],
-  exports: [RealtimeDeviceService, HintPublisherService, AgoraService],
+  exports: [RealtimeHintModule],
 })
 export class RealtimeModule {}

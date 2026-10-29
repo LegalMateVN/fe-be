@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { Cron } from '@nestjs/schedule';
 import { Model } from 'mongoose';
+import { ConsultationAttachmentService } from './consultation-attachment.service';
 import {
   getMessageRetentionDays,
   getRetentionCutoff,
@@ -29,6 +30,7 @@ export class MessageRetentionService {
   constructor(
     @InjectModel(ConsultationMessage.name)
     private readonly messages: Model<ConsultationMessage>,
+    private readonly attachments: ConsultationAttachmentService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -55,14 +57,19 @@ export class MessageRetentionService {
     const cutoff = getRetentionCutoff(now, retentionDays);
     let deleted = 0;
     for (;;) {
-      // TODO (step 6b): when messages can carry files, delete the MinIO
-      // objects of this batch before the documents, or the files outlive
-      // the messages that pointed at them.
       const batch = await this.messages
-        .find({ createdAt: { $lt: cutoff } }, { _id: 1 })
+        .find({ createdAt: { $lt: cutoff } }, { _id: 1, attachments: 1 })
         .limit(BATCH)
         .exec();
       if (batch.length === 0) return deleted;
+      // The files go before the documents that point at them: a file left
+      // behind would be unreachable but still stored, while a document
+      // left behind is simply retried on the next run.
+      await this.attachments.removeObjects(
+        batch.flatMap((message) =>
+          (message.attachments ?? []).map((attachment) => attachment.objectKey),
+        ),
+      );
       const result = await this.messages.deleteMany({
         _id: { $in: batch.map((message) => message._id) },
       });

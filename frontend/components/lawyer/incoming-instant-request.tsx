@@ -2,7 +2,7 @@
 
 import { AlertCircle, Loader2, PhoneIncoming, X, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { InstantCountdown } from "@/components/consultation/instant-countdown";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,7 @@ import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { personName } from "@/lib/consultation";
 import { interpolate } from "@/lib/i18n/translations";
+import { playRing } from "@/lib/ring";
 import {
   acceptConsultation,
   getLawyerConsultations,
@@ -29,7 +30,8 @@ import type { LawyerConsultation } from "@/types/consultation";
 
 // How often the lawyer's portal looks for instant requests. A request only
 // rings for instantResponseSeconds (2 minutes by default), so this has to
-// be short; step 6b's realtime ring makes it immediate on top.
+// be short; the realtime hint sent with the request makes it immediate on
+// top (see ConsultationBookingService.ringLawyer).
 const POLL_INTERVAL_MS = 5_000;
 
 // "Someone wants a consultation now" (phase2-data-model.md §4, "Luồng tư
@@ -49,6 +51,9 @@ export function IncomingInstantRequest() {
   const [dismissed, setDismissed] = useState<Set<string>>(() => new Set());
   const [busy, setBusy] = useState<"accept" | "reject" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Which request we have already made a sound for, so re-polling the
+  // same one every few seconds does not ring again.
+  const rungFor = useRef<string | null>(null);
 
   const load = useCallback(() => {
     if (document.visibilityState === "hidden") return;
@@ -64,6 +69,16 @@ export function IncomingInstantRequest() {
   }, [load, syncTick]);
 
   const request = requests.find((item) => !dismissed.has(item.slug)) ?? null;
+
+  // Rings once per request, when it first shows. Dismissing with "Later"
+  // and answering both leave `rungFor` alone: the same request must not
+  // start beeping again from the consultations page.
+  useEffect(() => {
+    if (!request) return;
+    if (rungFor.current === request.slug) return;
+    rungFor.current = request.slug;
+    playRing();
+  }, [request]);
 
   const answer = async (kind: "accept" | "reject") => {
     if (!request) return;

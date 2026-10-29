@@ -40,7 +40,10 @@ async function bootstrap() {
     }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
-  app.useGlobalInterceptors(new LoggingInterceptor(), new LocalizationInterceptor());
+  app.useGlobalInterceptors(
+    new LoggingInterceptor(),
+    new LocalizationInterceptor(),
+  );
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('LegalMateVN API')

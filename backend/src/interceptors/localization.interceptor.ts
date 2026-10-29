@@ -30,10 +30,14 @@ function hasTranslatableMessage(
 @Injectable()
 export class LocalizationInterceptor implements NestInterceptor {
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    return next.handle().pipe(
-      map((body: unknown) =>
-        hasTranslatableMessage(body) ? { ...body, message: t(body.message) } : body,
-      ),
-    );
+    return next
+      .handle()
+      .pipe(
+        map((body: unknown) =>
+          hasTranslatableMessage(body)
+            ? { ...body, message: t(body.message) }
+            : body,
+        ),
+      );
   }
 }

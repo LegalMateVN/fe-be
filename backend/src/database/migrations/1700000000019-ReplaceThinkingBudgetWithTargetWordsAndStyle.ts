@@ -21,9 +21,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // the EXACT SAME target word count per length preset (150/300/.../1200)
 // as before, not changing the existing intent, only safely raising the
 // token ceiling below.
-export class ReplaceThinkingBudgetWithTargetWordsAndStyle1700000000019
-  implements MigrationInterface
-{
+export class ReplaceThinkingBudgetWithTargetWordsAndStyle1700000000019 implements MigrationInterface {
   name = 'ReplaceThinkingBudgetWithTargetWordsAndStyle1700000000019';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

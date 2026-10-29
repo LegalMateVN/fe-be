@@ -127,9 +127,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return t(exceptionResponse.message);
     }
 
-    return t(
-      exceptionResponse.error ?? this.getDefaultMessage(statusCode),
-    );
+    return t(exceptionResponse.error ?? this.getDefaultMessage(statusCode));
   }
 
   private getDefaultMessage(statusCode: number): HttpMessage {

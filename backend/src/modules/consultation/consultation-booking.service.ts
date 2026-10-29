@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { randomUUID } from 'crypto';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, Repository } from 'typeorm';
 import { LawyerAvailability } from '../lawyer/entities/lawyer-availability.entity';
@@ -21,6 +22,7 @@ import { ConversationService } from '../conversation/conversation.service';
 import { NotificationService } from '../notification/notification.service';
 import { PlatformSetting } from '../platform-settings/entities/platform-setting.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { HintPublisherService } from '../realtime/hint-publisher.service';
 import { User } from '../user/entities/user.entity';
 import { WalletService } from '../wallet/wallet.service';
 import {
@@ -67,6 +69,7 @@ export class ConsultationBookingService {
     private readonly notificationService: NotificationService,
     private readonly platformSettingsService: PlatformSettingsService,
     private readonly conversationService: ConversationService,
+    private readonly hintPublisher: HintPublisherService,
   ) {}
 
   // A scheduled booking: the start must be one the booking panel offers —
@@ -206,7 +209,6 @@ export class ConsultationBookingService {
         lawyerTakenMessage: t('consultation.lawyerBusy'),
       });
       const client = await manager.findOneByOrFail(User, { id: clientId });
-      // Step 6b rings the lawyer's open tabs on top of this notification.
       await this.notificationService.create(
         lawyer.userId,
         NotificationType.INSTANT_REQUEST_INCOMING,
@@ -221,6 +223,17 @@ export class ConsultationBookingService {
       return created;
     });
 
+    // Rings the lawyer's open tabs, on top of the notification above
+    // (§4, "Luồng tư vấn ngay"). After the commit, because a hint only
+    // means "ask the backend again" — sending it while the request was
+    // still uncommitted would have the portal look and find nothing.
+    //
+    // Best-effort on purpose, and not through the message outbox: the
+    // portal already polls for requests every few seconds, so a hint
+    // that does not make it costs a little time, not the request. A
+    // failure here must never undo a hold that went through.
+    await this.ringLawyer(lawyer.userId, consultation.id);
+
     this.logger.log(
       `User id=${clientId} requested instant consultation id=${consultation.id} with lawyer profile id=${lawyer.id}`,
     );
@@ -228,6 +241,19 @@ export class ConsultationBookingService {
       now,
       cancelCutoffMinutes: settings.cancelCutoffMinutes,
     });
+  }
+
+  private async ringLawyer(
+    lawyerUserId: number,
+    consultationId: number,
+  ): Promise<void> {
+    try {
+      await this.hintPublisher.publish(randomUUID(), lawyerUserId);
+    } catch (error) {
+      this.logger.warn(
+        `Could not ring lawyer user id=${lawyerUserId} for instant consultation id=${consultationId}: ${String(error)}`,
+      );
+    }
   }
 
   // The part both kinds share, inside the caller's transaction: the pair's

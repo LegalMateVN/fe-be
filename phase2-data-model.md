@@ -24,7 +24,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration) |
 | 4 | Phiên tư vấn | 🔄 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Màn admin theo dõi phiên `/admin/consultations` (chỉ xem): mọi phiên lọc theo trạng thái, nơi tiền nằm, loại phiên, ngày bắt đầu, tên/email hoặc mã phiên; tab "Quá giờ chưa có kết quả" (cùng điều kiện với cảnh báo ở `/admin/finance`, nối từ đó sang); trang chi tiết có tiền chốt lúc thuê, nhật ký `ConsultationEvents` kèm người thao tác, kết quả tư vấn, đánh giá và báo cáo dẫn sang `/admin/reports` (fe-be PR #24, không thêm migration). 4c tư vấn ngay: `POST /consultations/instant` (chỉ khi luật sư đang `available_now`, không bận, dịch vụ cho tư vấn ngay), giữ tiền và giữ chỗ `[bây giờ, bây giờ + thời lượng]`, báo `instant_request_incoming`; luật sư nhận thì phiên `in_progress` ngay, thời gian tính lại từ lúc nhận; từ chối / hết `instantResponseSeconds` thì hoàn 100% (cron riêng 10 giây/lần); khách rút lại được trước khi luật sư nhận; trang chờ có đếm ngược, luật sư có hộp thoại "Có yêu cầu tư vấn ngay" ở mọi trang trong khu luật sư; `busy` hiện trên trang công khai, bộ lọc "Sẵn sàng tư vấn ngay" ở `/lawyers` (`?now=1`, nút "Tư vấn ngay" trang chủ dẫn tới đây) ; admin xử lý phiên quá giờ mà luật sư có vào phòng: đọc tin nhắn của phiên (chỉ khi phiên quá giờ, đang khiếu nại hoặc bị báo cáo) và "Huỷ và hoàn tiền cho khách" bắt buộc ghi lý do (nhánh `feat/instant-consultation`, không thêm migration) |
 | 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration) |
-| 6 | Chat realtime | 🔄 6a xong: nền tảng realtime qua **Agora Signaling** thay Socket.IO (§4 phần realtime) — `Conversations`, `RealtimeDevices`, `consultation_messages` (Mongo, mang luôn trạng thái gửi hint), `POST /realtime/devices` (đăng ký + nhịp tim), `POST /realtime/signaling-token`, `GET /realtime/hint-verification-key`, `GET /realtime/chat-sync`, worker gửi hint 2 giây/lượt; phòng chat trong phiên tư vấn cho cả hai bên (`/conversations/:slug`), hộp thư `/messages` và `/lawyer/messages`, badge tin chưa đọc; trạng thái online theo nhịp tim + cron hạ `offline`, luật sư bật/tắt `available_now`; xét vắng mặt của luật sư lúc hết giờ phiên (§7) nhờ sự kiện `lawyer_joined`; chạy được khi `AGORA_ENABLED=false` (client hỏi lại `chat-sync` định kỳ); phòng mở trước giờ hẹn `joinEarlyMinutes` (§1) nhưng mở sớm không tính là có mặt; tin nhắn hết hạn lưu 3 năm thì cron xoá (§7) (migration 045, nhánh `feat/realtime-chat-agora`). Còn 6b: gửi file đính kèm trong phòng chat, và đổ chuông tư vấn ngay (4c đã có phiên `instant` và hộp thoại nhận/từ chối, 6b chỉ cần gửi hint + âm thanh, xem §4 "Luồng tư vấn ngay") |
+| 6 | Chat realtime | ✅ 6a: nền tảng realtime qua **Agora Signaling** thay Socket.IO (§4 phần realtime) — `Conversations`, `RealtimeDevices`, `consultation_messages` (Mongo, mang luôn trạng thái gửi hint), `POST /realtime/devices` (đăng ký + nhịp tim), `POST /realtime/signaling-token`, `GET /realtime/hint-verification-key`, `GET /realtime/chat-sync`, worker gửi hint 2 giây/lượt; phòng chat trong phiên tư vấn cho cả hai bên (`/conversations/:slug`), hộp thư `/messages` và `/lawyer/messages`, badge tin chưa đọc; trạng thái online theo nhịp tim + cron hạ `offline`, luật sư bật/tắt `available_now`; xét vắng mặt của luật sư lúc hết giờ phiên (§7) nhờ sự kiện `lawyer_joined`; chạy được khi `AGORA_ENABLED=false` (client hỏi lại `chat-sync` định kỳ); phòng mở trước giờ hẹn `joinEarlyMinutes` (§1) nhưng mở sớm không tính là có mặt; tin nhắn hết hạn lưu 3 năm thì cron xoá (§7) (migration 045, nhánh `feat/realtime-chat-agora`). 6b: gửi file trong phòng chat — một request vừa tải lên vừa gửi tin (`POST /conversations/:slug/messages/file`), nhận PDF/JPG/PNG/WEBP tối đa 10MB xét theo magic bytes, **cả hai bên** xem được (khác chat AI chỉ người tải lên xem được), phục vụ qua link ký ngắn hạn trên tên miền backend; cron xoá hết hạn lưu xoá luôn file trên MinIO. Đổ chuông tư vấn ngay: `bookInstant` gửi hint cho luật sư sau khi commit, hộp thoại phát 2 tiếng bíp (Web Audio, không cần file âm thanh) (không thêm migration) |
 | 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, fe-be PR #22) |
 | 8 | Gọi điện | ⏳ |
 | 9 | AI gợi ý luật sư khi không trả lời được | ⏳ |
@@ -44,8 +44,8 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
   nằm trong `AccountPurgeService.anonymize`); phòng chat hiện "Tài khoản đã xoá"
   và khoá ô nhập, tài khoản bị khoá thì ghi "tạm thời không hoạt động" (§7).
   Thời hạn lưu tin nhắn đã chốt 3 năm và có cron xoá (§7).
-- Bước 6b: gửi file đính kèm trong phòng chat (§3.2 `attachments[]`) — cần quyền
-  xem cho **cả hai** bên, khác chat AI (chỉ người tải lên xem được).
+- ✅ Bước 6b: gửi file đính kèm trong phòng chat (§3.2 `attachments[]`) đã làm —
+  quyền xem theo cuộc trò chuyện chứ không theo người tải lên.
 - Mọi bảng mới trỏ tới `Users`/`LawyerProfiles`: quyết định là dữ liệu cá nhân
   (xoá trong `AccountPurgeService.anonymize`) hay bản ghi cần giữ
   (`ON DELETE RESTRICT`) (§7).
@@ -429,6 +429,21 @@ chồng lên phiên đã đặt lịch. Ngoài ra, code kiểm tra giờ đặt 
 - `clientMessageId` do frontend sinh (uuid) + unique index một phần theo
   (`senderId`, `clientMessageId`): bấm Gửi hai lần hay gửi lại sau khi mất mạng
   chỉ tạo một tin nhắn.
+- File đính kèm (bước 6b, `ConsultationAttachmentService`): **tải lên và gửi tin
+  trong cùng một request** (`POST /conversations/:slug/messages/file`), khác chat
+  AI (tải lên trước, "commit" lúc bấm Gửi, có vòng đời dọn rác cho file bỏ dở).
+  Nhờ vậy mỗi object dưới `consultation-attachments/{conversationId}/` luôn
+  thuộc về một tin nhắn có thật, không cần staging. Kiểm tra theo đúng thứ tự:
+  được phép nhắn trong phòng (giống tin nhắn chữ) → rỗng/quá 10MB → magic bytes
+  (`common/file-signature.ts`, nhận PDF/JPG/PNG/WEBP) → mới tải lên, nên file bị
+  từ chối không để lại gì. Không có chú thích thì `content` là tên file, để hộp
+  thư có cái mà xem trước.
+  **Quyền xem theo cuộc trò chuyện, không theo người tải lên**: chat AI suy ra
+  quyền từ `userId` nằm trong object key nên chỉ người tải lên mở lại được, còn
+  ở đây cả khách lẫn luật sư đều phải mở được. Vì vậy link xem là token ký 5
+  phút (`purpose: 'consultation-attachment'`, không dùng lại được cho loại file
+  khác) chỉ phát cho người trong phòng, và lúc phục vụ file còn đọc lại tin nhắn
+  — tin đã bị cron xoá hết hạn lưu thì file ngừng phục vụ.
 - `RealtimeDevices` (Postgres): mỗi tab đang mở của một người là một "thiết bị"
   realtime. Dùng để phát token Agora đúng danh tính và để biết gửi hint tới đâu
   (§4 phần realtime).
@@ -740,10 +755,17 @@ sequenceDiagram
 - Luật sư được báo bằng `instant_request_incoming` và hộp thoại "Có yêu cầu tư
   vấn ngay" (`IncomingInstantRequest`, ở mọi trang của khu luật sư) hỏi lại
   `GET /lawyer/consultations?tab=requests&mode=instant` 5 giây/lần **và** mỗi
-  khi `syncTick` của realtime store tăng. Vì vậy phần đổ chuông của 6b chỉ cần
-  gửi một hint cho luật sư khi tạo yêu cầu (chỗ ghi chú trong `bookInstant`) và
-  phát âm thanh; hộp thoại tự hiện ngay mà không phải sửa thêm. Trang chờ của
-  khách hỏi lại 3 giây/lần trong lúc đổ chuông, cũng theo `syncTick`.
+  khi `syncTick` của realtime store tăng. Trang chờ của khách hỏi lại 3 giây/lần
+  trong lúc đổ chuông, cũng theo `syncTick`.
+- ✅ Đổ chuông (bước 6b): `bookInstant` gửi một hint cho luật sư **sau khi
+  commit** — hint chỉ có nghĩa "hỏi lại backend", gửi lúc yêu cầu chưa commit
+  thì khu luật sư hỏi lại mà chẳng thấy gì. Gửi kiểu best-effort, không đi qua
+  outbox như tin nhắn: khu luật sư vốn đã hỏi lại vài giây một lần nên hint
+  không tới chỉ tốn chút thời gian, và lỗi lúc gửi tuyệt đối không được làm hỏng
+  khoản tiền đã giữ. Hộp thoại phát 2 tiếng bíp dựng bằng Web Audio
+  (`lib/ring.ts`) thay vì tải file âm thanh — file có thể tải hỏng đúng lúc luật
+  sư chỉ có 2 phút để trả lời; trình duyệt chặn âm thanh khi trang chưa được
+  tương tác thì bỏ qua, hộp thoại và đồng hồ đếm ngược vẫn là lời báo chính.
 - Danh sách luật sư (`GET /lawyers?availableNow=true`) dùng đúng các điều kiện
   trên, để ai hiện trong danh sách thì gửi yêu cầu được. Trang công khai và thẻ
   luật sư hiện `busy` khi luật sư có phiên đang diễn ra (`busy` không đè
@@ -1109,9 +1131,10 @@ cuộc trò chuyện của tài khoản bị xoá, nên bên còn lại mất l�
   (`MESSAGE_RETENTION_DAYS`, mặc định 1095 ngày). Cron 3 giờ sáng
   (`MessageRetentionService`, cùng khung giờ với cron ẩn danh hoá) xoá nội dung
   quá hạn theo lô 500; cuộc trò chuyện và phiên tư vấn thì giữ, vì đó là bản ghi
-  ai đã tư vấn cho ai và đã trả bao nhiêu. Bước 6b phải xoá cả file trên MinIO
-  của lô đó trước khi xoá tin nhắn, không thì file sống lâu hơn tin nhắn trỏ tới
-  nó.
+  ai đã tư vấn cho ai và đã trả bao nhiêu. File đính kèm của lô đó xoá trên MinIO
+  **trước** khi xoá tin nhắn (bước 6b): sót file thì nó sống lâu hơn tin nhắn trỏ
+  tới nó mà không ai với tới được, còn sót tin nhắn thì lượt chạy hôm sau dọn
+  tiếp.
 - Chọn 3 năm vì đó là **thời hiệu khởi kiện tranh chấp hợp đồng** (Bộ luật Dân
   sự 2015, Điều 429) — khoảng thời gian dài nhất mà một trong hai bên còn có thể
   đưa vụ việc ra toà và cần tới bản ghi nội dung đã tư vấn. Giữ lâu hơn thì trái

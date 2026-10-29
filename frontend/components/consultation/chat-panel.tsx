@@ -1,13 +1,14 @@
 "use client";
 
-import { Loader2, SendHorizontal, WifiOff } from "lucide-react";
+import { Loader2, Paperclip, SendHorizontal, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { ChatAttachmentView } from "@/components/consultation/chat-attachment";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
-import { logStoreError } from "@/lib/api-error";
+import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import * as conversationService from "@/services/conversation.service";
@@ -16,12 +17,26 @@ import type { ChatMessage, ChatRoom, SendBlockedReason } from "@/types/conversat
 
 const PAGE_SIZE = 50;
 const MAX_LENGTH = 4000;
+// Mirrors ConsultationAttachmentService: the backend judges the file by
+// its leading bytes, this only keeps the picker tidy and catches an
+// oversized file before it is uploaded.
+const ACCEPTED_FILE_TYPES = "application/pdf,image/jpeg,image/png,image/webp";
+const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 const BLOCKED_TEXT: Record<SendBlockedReason, "chat.blockedNoConsultation" | "chat.blockedDeleted" | "chat.blockedInactive"> = {
   no_active_consultation: "chat.blockedNoConsultation",
   recipient_deleted: "chat.blockedDeleted",
   recipient_inactive: "chat.blockedInactive",
 };
+
+// What to print under a file. The backend falls back to the file name so
+// the inbox has something to preview; inside the bubble that name is
+// already on the card (or is the picture itself), so only a real caption
+// is worth repeating.
+function captionOf(message: ChatMessage): string {
+  const only = message.attachments?.length === 1 ? message.attachments[0] : null;
+  return only && message.content === only.fileName ? "" : message.content;
+}
 
 // The chat room of one consultation, used by both the client's and the
 // lawyer's consultation page (phase2-data-model.md §3.2).
@@ -47,6 +62,10 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
   // load's dependencies and make the effect below refetch on every
   // render.
   const [failure, setFailure] = useState<"load" | "send" | null>(null);
+  // A rejected file explains itself (wrong type, too large), so unlike
+  // `failure` this keeps the backend's own wording.
+  const [fileError, setFileError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   // Only scroll down for a message that is actually new.
   const newestRef = useRef<string | null>(null);
@@ -120,6 +139,40 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
     }
   };
 
+  // The file goes in one request, with whatever is in the composer as its
+  // caption — there is no "attached, not sent yet" state to manage.
+  const sendFile = async (file: File) => {
+    if (sending) return;
+    setFileError(null);
+    if (file.size > MAX_FILE_SIZE) {
+      setFileError(t("chat.fileTooLarge"));
+      return;
+    }
+    setSending(true);
+    const clientMessageId = crypto.randomUUID();
+    try {
+      const sent = await conversationService.sendFileMessage(
+        conversationSlug,
+        file,
+        draft.trim(),
+        clientMessageId,
+      );
+      setDraft("");
+      setMessages((current) =>
+        current.some((message) => message.id === sent.id)
+          ? current
+          : [...current, sent],
+      );
+      setFailure(null);
+    } catch (caught) {
+      logStoreError("chat send file", caught);
+      setFileError(getApiErrorMessage(caught) ?? t("chat.sendFailed"));
+      await load();
+    } finally {
+      setSending(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center rounded-xl border">
@@ -187,7 +240,22 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
                   : "self-start bg-muted",
               )}
             >
-              {message.content}
+              {message.attachments?.map((attachment) => (
+                <ChatAttachmentView
+                  key={attachment.url}
+                  attachment={attachment}
+                  mine={message.mine}
+                />
+              ))}
+              {captionOf(message) && (
+                <p
+                  className={
+                    message.attachments?.length ? "mt-1.5 text-sm" : undefined
+                  }
+                >
+                  {captionOf(message)}
+                </p>
+              )}
             </div>
           ))
         )}
@@ -197,6 +265,30 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
       <footer className="border-t px-4 py-3">
         {room.canSend ? (
           <div className="flex items-end gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={ACCEPTED_FILE_TYPES}
+              className="hidden"
+              data-testid="chat-file-input"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                // Cleared so picking the same file twice still fires.
+                event.target.value = "";
+                if (file) void sendFile(file);
+              }}
+            />
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={sending}
+              aria-label={t("chat.attachFile")}
+              data-testid="chat-attach"
+            >
+              <Paperclip className="size-4" />
+            </Button>
             <Textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value.slice(0, MAX_LENGTH))}
@@ -238,6 +330,11 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
             )}
           </p>
         )}
+        {fileError ? (
+          <p data-testid="chat-file-error" className="mt-2 text-sm text-destructive">
+            {fileError}
+          </p>
+        ) : null}
         {failure ? (
           <p className="mt-2 text-sm text-destructive">
             {t(failure === "send" ? "chat.sendFailed" : "chat.loadFailed")}

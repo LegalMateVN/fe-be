@@ -13,12 +13,23 @@ export interface ChatParty {
   isActive: boolean;
 }
 
+// One file sent in the room. `url` is a short-lived link on the backend's
+// own domain, minted when the thread was read.
+export interface ChatAttachment {
+  fileName: string;
+  mimeType: string;
+  size: number;
+  url: string;
+}
+
 export interface ChatMessage {
   id: string;
   conversationSlug: string;
   consultationSlug: string | null;
   type: "text" | "file" | "system";
   content: string;
+  // null on a message that carries no file.
+  attachments: ChatAttachment[] | null;
   // The backend says whose message it is, so the UI needs no account ids.
   mine: boolean;
   readAt: string | null;

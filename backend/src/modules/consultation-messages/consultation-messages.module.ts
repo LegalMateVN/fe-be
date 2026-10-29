@@ -4,10 +4,13 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
 import { ConversationModule } from '../conversation/conversation.module';
+import { MinioModule } from '../minio/minio.module';
 import { NotificationModule } from '../notification/notification.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { User } from '../user/entities/user.entity';
+import { ConsultationAttachmentPublicController } from './consultation-attachment-public.controller';
+import { ConsultationAttachmentService } from './consultation-attachment.service';
 import { ConsultationMessagesController } from './consultation-messages.controller';
 import { ConsultationMessagesService } from './consultation-messages.service';
 import { MessageNotifyService } from './message-notify.service';
@@ -30,13 +33,20 @@ import {
     ]),
     TypeOrmModule.forFeature([Consultation, ConsultationEvent, User]),
     ConversationModule,
+    // Files sent in the room (§3.2).
+    MinioModule,
     NotificationModule,
     // joinEarlyMinutes: how long before the start the room opens (§1).
     PlatformSettingsModule,
     RealtimeModule,
   ],
-  controllers: [ConsultationMessagesController, RealtimeSyncController],
+  controllers: [
+    ConsultationMessagesController,
+    ConsultationAttachmentPublicController,
+    RealtimeSyncController,
+  ],
   providers: [
+    ConsultationAttachmentService,
     ConsultationMessagesService,
     MessageNotifyService,
     MessageRetentionService,

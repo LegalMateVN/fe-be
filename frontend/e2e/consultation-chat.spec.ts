@@ -20,6 +20,9 @@ import {
 // makes chat work with no Agora account at all.
 const SYNC_TIMEOUT_MS = 30_000;
 
+// A real PNG signature, which is what the backend checks (§3.2).
+const PNG = Buffer.from("89504e470d0a1a0a0000000d", "hex");
+
 // Step 6 of phase2-data-model.md through the UI: the two sides of a
 // consultation in progress talk to each other, the thread shows up in
 // both inboxes, and the composer closes once the consultation is over.
@@ -164,11 +167,52 @@ test.describe.serial("chatting inside a consultation", () => {
     );
   });
 
+  test("the client sends a file and the lawyer opens it", async () => {
+    await clientPage.goto(`/consultations/${slug}`);
+    const panel = clientPage.getByTestId("chat-panel");
+    // The caption in the composer rides along with the file.
+    await clientPage.getByTestId("chat-input").fill("Hợp đồng của em đây.");
+    await clientPage.getByTestId("chat-file-input").setInputFiles({
+      name: "hop-dong.png",
+      mimeType: "image/png",
+      buffer: PNG,
+    });
+    await expect(panel).toContainText("Hợp đồng của em đây.");
+    await expect(panel.getByTestId("chat-attachment")).toBeVisible();
+    await expect(clientPage.getByTestId("chat-input")).toHaveValue("");
+
+    // The other side can open it too, which the AI chat's attachments do
+    // not allow (§3.2).
+    await lawyerPage.goto(`/lawyer/consultations/${slug}`);
+    const link = lawyerPage.getByTestId("chat-panel").getByTestId("chat-attachment");
+    await expect(link).toBeVisible();
+    const href = await link.getAttribute("href");
+    const served = await lawyerPage.request.get(href!);
+    expect(served.status()).toBe(200);
+    expect(served.headers()["content-type"]).toBe("image/png");
+  });
+
+  test("a file of the wrong kind is refused with a reason", async () => {
+    await clientPage.goto(`/consultations/${slug}`);
+    // A .png name over HTML bytes: the backend judges the content, so the
+    // declared type does not get it through.
+    await clientPage.getByTestId("chat-file-input").setInputFiles({
+      name: "khong-phai-anh.png",
+      mimeType: "image/png",
+      buffer: Buffer.from("<html><script>alert(1)</script></html>"),
+    });
+    await expect(clientPage.getByTestId("chat-file-error")).toContainText(
+      "Chỉ gửi được file PDF, JPG, PNG hoặc WEBP",
+    );
+  });
+
   test("the thread is in both inboxes", async () => {
     await clientPage.goto("/messages");
     const clientRow = clientPage.getByTestId("conversation-row").first();
     await expect(clientRow).toContainText(lawyerName);
-    await expect(clientRow).toContainText("Chào bạn, bạn gửi hợp đồng nhé.");
+    // The newest message is now the file the client sent, previewed by
+    // its caption.
+    await expect(clientRow).toContainText("Hợp đồng của em đây.");
     await clientRow.click();
     await expect(clientPage.getByTestId("chat-panel")).toContainText(
       "Chào luật sư, tôi cần tư vấn.",
@@ -177,9 +221,9 @@ test.describe.serial("chatting inside a consultation", () => {
     await lawyerPage.goto("/lawyer/messages");
     const lawyerRow = lawyerPage.getByTestId("conversation-row").first();
     await expect(lawyerRow).toContainText(clientName);
-    // The lawyer read the client's message by opening the room, so there
+    // The lawyer read the client's messages by opening the room, so there
     // is nothing unread left to badge.
-    await expect(lawyerRow).toContainText("Bạn: Chào bạn, bạn gửi hợp đồng nhé.");
+    await expect(lawyerRow).toContainText("Hợp đồng của em đây.");
   });
 
   test("the room opens before the start, and says it has not started yet", async () => {

@@ -14,6 +14,19 @@ export class SendMessageDto {
   clientMessageId: string;
 }
 
+// Multipart, so every field arrives as a string: `caption` is optional and
+// the file itself is read by the interceptor, not validated here.
+export class SendFileDto {
+  @ApiPropertyOptional({ maxLength: 4000 })
+  @IsOptional()
+  @IsString()
+  caption?: string;
+
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  @IsUUID()
+  clientMessageId: string;
+}
+
 export class MessageHistoryQueryDto {
   // A message id to continue from, when scrolling up.
   @ApiPropertyOptional()

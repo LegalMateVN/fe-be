@@ -335,6 +335,10 @@ const vi = {
   'message.badCursor': 'Trang tin nhắn không hợp lệ',
   'message.no_active_consultation':
     'Chỉ nhắn tin được khi buổi tư vấn đang diễn ra, hoặc trước giờ hẹn {minutes} phút',
+  'message.attachmentEmpty': 'File rỗng',
+  'message.attachmentTooLarge': 'File tối đa 10MB',
+  'message.attachmentTypeNotAllowed': 'Chỉ gửi được file PDF, JPG, PNG hoặc WEBP',
+  'message.invalidFileToken': 'Liên kết file không hợp lệ hoặc đã hết hạn',
   'message.recipient_deleted': 'Bạn không thể nhắn cho tài khoản này nữa',
   'message.recipient_inactive': 'Tài khoản tạm thời không hoạt động',
   'realtime.deviceRequired': 'Thiếu mã thiết bị',
@@ -685,6 +689,10 @@ const en: Record<keyof typeof vi, string> = {
   'message.badCursor': 'Invalid message page',
   'message.no_active_consultation':
     'You can only send messages while the consultation is in progress, or {minutes} minutes before it starts',
+  'message.attachmentEmpty': 'The file is empty',
+  'message.attachmentTooLarge': 'A file can be at most 10MB',
+  'message.attachmentTypeNotAllowed': 'Only PDF, JPG, PNG or WEBP files can be sent',
+  'message.invalidFileToken': 'This file link is invalid or has expired',
   'message.recipient_deleted': 'You can no longer message this account',
   'message.recipient_inactive': 'This account is temporarily inactive',
   'realtime.deviceRequired': 'Device id is required',

@@ -2,11 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PageOptionsDto, Paginated, paginate } from 'src/common/pagination';
 import { Repository } from 'typeorm';
+import { whereAwaitingOutcome } from '../consultation/consultation.service';
 import { Consultation } from '../consultation/entities/consultation.entity';
-import {
-  ConsultationStatus,
-  SettlementStatus,
-} from '../consultation/enums/consultation.enums';
+import { SettlementStatus } from '../consultation/enums/consultation.enums';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
 import { Wallet } from '../wallet/entities/wallet.entity';
 import {
@@ -162,15 +160,10 @@ export class FinanceService {
     count: number;
     amount: number;
   }> {
-    const row = await this.consultationRepository
-      .createQueryBuilder('consultation')
-      .where('consultation.status = :status', {
-        status: ConsultationStatus.IN_PROGRESS,
-      })
-      .andWhere('consultation.settlementStatus = :held', {
-        held: SettlementStatus.HELD,
-      })
-      .andWhere('consultation.endAt < :now', { now: new Date() })
+    const row = await whereAwaitingOutcome(
+      this.consultationRepository.createQueryBuilder('consultation'),
+      new Date(),
+    )
       .select('COUNT(*)', 'count')
       .addSelect('COALESCE(SUM(consultation.price), 0)', 'amount')
       .getRawOne<{ count: string; amount: string }>();

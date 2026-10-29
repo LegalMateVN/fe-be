@@ -239,6 +239,8 @@ export interface LawyerDirectoryQuery extends PageQueryParams {
   minPrice?: number;
   maxPrice?: number;
   minRating?: number;
+  // Can take an instant consultation right now.
+  availableNow?: boolean;
   sort?: LawyerDirectorySort;
 }
 

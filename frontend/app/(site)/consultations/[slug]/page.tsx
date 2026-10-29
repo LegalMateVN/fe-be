@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, CalendarX, Flag, Loader2, Pencil, Scale, Star } from "lucide-react";
+import { AlertCircle, CalendarX, Flag, Loader2, Pencil, Scale, Star, Zap } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -14,6 +14,7 @@ import {
   StatusNotice,
 } from "@/components/consultation/consultation-detail-parts";
 import { ChatPanel } from "@/components/consultation/chat-panel";
+import { InstantCountdown } from "@/components/consultation/instant-countdown";
 import { ConsultationOutcomeView } from "@/components/consultation/consultation-outcome";
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
 import { ReasonDialog } from "@/components/consultation/reason-dialog";
@@ -22,8 +23,9 @@ import { ReportDialog } from "@/components/consultation/report-dialog";
 import { ReviewCard } from "@/components/consultation/review-card";
 import { ReviewForm } from "@/components/consultation/review-form";
 import { RequireClient } from "@/components/consultation/require-client";
+import { INSTANT_LAWYERS_HREF } from "@/components/site/site-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -38,11 +40,15 @@ import {
   updateReview,
 } from "@/services/consultation.service";
 import { createReport } from "@/services/report.service";
+import { useRealtimeStore } from "@/store/realtime-store";
 import type {
   ClientConsultation,
   ClientConsultationDetail,
   ConsultationReview,
 } from "@/types/consultation";
+
+// How often a ringing instant request is checked for the lawyer's answer.
+const INSTANT_POLL_INTERVAL_MS = 3_000;
 
 export default function MyConsultationPage() {
   return (
@@ -78,6 +84,18 @@ function MyConsultation() {
     queueMicrotask(load);
   }, [load]);
 
+  // While an instant request rings, the answer may come any second: check
+  // every few seconds, and at once on a realtime nudge.
+  const isRinging =
+    consultation?.mode === "instant" && consultation.status === "requested";
+  const syncTick = useRealtimeStore((state) => state.syncTick);
+  useEffect(() => {
+    if (!isRinging) return;
+    queueMicrotask(load);
+    const timer = setInterval(load, INSTANT_POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [isRinging, syncTick, load]);
+
   return (
     <div className="space-y-5">
       <BackLink href="/consultations" label={t("consultations.title")} />
@@ -112,16 +130,28 @@ function MyConsultation() {
                 <span data-testid="consultation-price">{formatVnd(consultation.price, locale)}</span>
               </InfoRow>
             </dl>
+            {consultation.mode === "instant" &&
+              (consultation.status === "rejected" || consultation.status === "expired") && (
+                <Link
+                  href={INSTANT_LAWYERS_HREF}
+                  className={buttonVariants({ variant: "outline", className: "w-full sm:w-auto" })}
+                >
+                  <Zap />
+                  {t("consultations.findAnotherLawyer")}
+                </Link>
+              )}
             {consultation.actions.canCancel && (
               <div className="flex flex-col gap-2 border-t pt-4 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-muted-foreground">
-                  {interpolate(t("consultations.cancelUntil"), {
-                    time: formatDateTime(consultation.actions.cancelDeadline, locale),
-                  })}
+                  {consultation.actions.cancelDeadline
+                    ? interpolate(t("consultations.cancelUntil"), {
+                        time: formatDateTime(consultation.actions.cancelDeadline, locale),
+                      })
+                    : t("consultations.cancelInstantHint")}
                 </p>
                 <Button variant="destructive" onClick={() => setIsCancelling(true)}>
                   <CalendarX />
-                  {t("consultations.cancel")}
+                  {t(consultation.mode === "instant" ? "consultations.withdraw" : "consultations.cancel")}
                 </Button>
               </div>
             )}
@@ -341,6 +371,17 @@ function clientNotice(
   );
   switch (consultation.status) {
     case "requested":
+      if (consultation.mode === "instant") {
+        return (
+          <p>
+            {t("consultations.noticeInstantRequested")}{" "}
+            <InstantCountdown
+              respondBy={consultation.respondBy}
+              whenOver={t("consultations.noticeInstantRunningOut")}
+            />
+          </p>
+        );
+      }
       return interpolate(t("consultations.noticeRequested"), {
         time: formatDateTime(consultation.respondBy, locale),
       });
@@ -373,7 +414,13 @@ function clientNotice(
     case "expired":
       return (
         <>
-          <p>{t("consultations.noticeExpired")}</p>
+          <p>
+            {t(
+              consultation.mode === "instant"
+                ? "consultations.noticeInstantExpired"
+                : "consultations.noticeExpired",
+            )}
+          </p>
           <p>{refunded}</p>
         </>
       );

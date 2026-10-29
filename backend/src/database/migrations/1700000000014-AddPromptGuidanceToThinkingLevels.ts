@@ -6,9 +6,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // maxOutputTokens - thinkingBudget), never replacing it. NULL = only the
 // automatic length guidance is used. See
 // GenerationService._build_length_guidance on the AI service side.
-export class AddPromptGuidanceToThinkingLevels1700000000014
-  implements MigrationInterface
-{
+export class AddPromptGuidanceToThinkingLevels1700000000014 implements MigrationInterface {
   name = 'AddPromptGuidanceToThinkingLevels1700000000014';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

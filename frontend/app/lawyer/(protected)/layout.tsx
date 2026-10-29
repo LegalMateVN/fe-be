@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { HeaderMenu } from "@/components/header-menu";
+import { IncomingInstantRequest } from "@/components/lawyer/incoming-instant-request";
 import { NotificationBell } from "@/components/notification-bell";
 import {
   AlertDialog,
@@ -198,6 +199,7 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
           <div className="mx-auto w-full max-w-5xl">{children}</div>
         </div>
       </SidebarInset>
+      <IncomingInstantRequest />
 
       <AlertDialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
         <AlertDialogContent>

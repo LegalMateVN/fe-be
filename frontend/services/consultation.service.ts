@@ -4,11 +4,14 @@ import type {
   AdminConsultation,
   AdminConsultationDetail,
   AdminConsultationFilters,
+  AdminConsultationMessage,
   ClientConsultation,
   ClientConsultationDetail,
   ClientConsultationTab,
+  ConsultationMode,
   ConsultationOutcomePayload,
   CreateConsultationPayload,
+  CreateInstantConsultationPayload,
   ConsultationReview,
   LawyerConsultation,
   LawyerConsultationDetail,
@@ -24,6 +27,18 @@ export async function createConsultation(
 ): Promise<ClientConsultation> {
   const response = await apiClient.post<ApiEnvelope<ClientConsultation>>(
     "/consultations",
+    payload,
+  );
+  return response.data.data;
+}
+
+// Asks a lawyer who is available now; the price is held and the lawyer
+// has instantResponseSeconds to accept.
+export async function createInstantConsultation(
+  payload: CreateInstantConsultationPayload,
+): Promise<ClientConsultation> {
+  const response = await apiClient.post<ApiEnvelope<ClientConsultation>>(
+    "/consultations/instant",
     payload,
   );
   return response.data.data;
@@ -60,7 +75,7 @@ export async function cancelMyConsultation(
 // ── The lawyer ──
 
 export async function getLawyerConsultations(
-  params: PageQueryParams & { tab: LawyerConsultationTab },
+  params: PageQueryParams & { tab: LawyerConsultationTab; mode?: ConsultationMode },
 ): Promise<PaginatedResponse<LawyerConsultation>> {
   const response = await apiClient.get<ApiEnvelope<LawyerConsultation[]>>(
     "/lawyer/consultations",
@@ -155,6 +170,27 @@ export async function getAdminConsultations(
 export async function getAdminConsultation(slug: string): Promise<AdminConsultationDetail> {
   const response = await apiClient.get<ApiEnvelope<AdminConsultationDetail>>(
     `/admin/consultations/${slug}`,
+  );
+  return response.data.data;
+}
+
+export async function getAdminConsultationMessages(
+  slug: string,
+): Promise<AdminConsultationMessage[]> {
+  const response = await apiClient.get<ApiEnvelope<AdminConsultationMessage[]>>(
+    `/admin/consultations/${slug}/messages`,
+  );
+  return response.data.data;
+}
+
+// Past its time with no outcome: cancel it and refund the client in full.
+export async function cancelAdminConsultation(
+  slug: string,
+  reason: string,
+): Promise<AdminConsultationDetail> {
+  const response = await apiClient.post<ApiEnvelope<AdminConsultationDetail>>(
+    `/admin/consultations/${slug}/cancel`,
+    { reason },
   );
   return response.data.data;
 }

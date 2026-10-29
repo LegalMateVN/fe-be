@@ -75,3 +75,12 @@ export function scheduledRespondBy(
     Math.min(now.getTime() + requestResponseHours * HOUR_MS, startAt.getTime()),
   );
 }
+
+// An instant request rings for instantResponseSeconds; unanswered, it
+// expires and the client is refunded.
+export function instantRespondBy(
+  now: Date,
+  instantResponseSeconds: number,
+): Date {
+  return new Date(now.getTime() + instantResponseSeconds * 1000);
+}

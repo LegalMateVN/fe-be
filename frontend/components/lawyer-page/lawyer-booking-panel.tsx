@@ -23,7 +23,6 @@ import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import { getLawyerAvailability } from "@/services/lawyer-directory.service";
 import { useAuthStore } from "@/store/auth-store";
-import { useComingSoonStore } from "@/store/coming-soon-store";
 import type {
   LawyerAvailability,
   LawyerPublicProfile,
@@ -47,10 +46,9 @@ export function servicesForMode(
 }
 
 // The right column of the profile page. It works through the real data
-// (services, open windows minus booked time, the platform's rules); a
-// scheduled booking is confirmed in BookingConfirmDialog, which sends
-// POST /consultations. Instant requests are still a "coming soon" notice
-// (step 4c). Mode and service are owned by the page, so "Chọn" in the
+// (services, open windows minus booked time, the platform's rules); both a
+// scheduled booking and an instant request (step 4c, while the lawyer is
+// available now) are confirmed in BookingConfirmDialog. Mode and service are owned by the page, so "Chọn" in the
 // services list can preselect them. In the lawyer's own preview everything
 // but the submit works, on the preview's availability.
 export function LawyerBookingPanel({
@@ -73,7 +71,6 @@ export function LawyerBookingPanel({
   const router = useRouter();
   const { t, locale } = useTranslation();
   const user = useAuthStore((state) => state.user);
-  const showComingSoon = useComingSoonStore((state) => state.show);
 
   const [reloadKey, setReloadKey] = useState(0);
   const [result, setResult] = useState<{ key: string; state: AvailabilityState } | null>(null);
@@ -136,11 +133,7 @@ export function LawyerBookingPanel({
     (mode === "instant" ? isInstantReady : slot !== null);
 
   const handleSubmit = () => {
-    if (mode === "instant") {
-      showComingSoon("instant");
-      return;
-    }
-    if (!service || !slot) return;
+    if (!service || (mode === "scheduled" && !slot)) return;
     // Guests sign in first and come back to this panel.
     if (!user) {
       const back = `${window.location.pathname}#booking`;
@@ -151,8 +144,9 @@ export function LawyerBookingPanel({
     setDraft({
       lawyerName: lawyer.name,
       service,
-      startAt: slot,
+      startAt: mode === "instant" ? null : slot,
       problemDescription: problem.trim(),
+      instantMinutes,
     });
   };
 

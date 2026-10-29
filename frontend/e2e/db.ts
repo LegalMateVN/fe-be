@@ -99,3 +99,20 @@ export async function confirmConsultationStartingIn(
     if (rowCount !== 1) throw new Error(`Consultation ${slug} not found`);
   });
 }
+
+// A consultation in progress whose time has just run out, with no outcome
+// sent: what the admin's overdue queue is for. Unlike
+// startConsultationInThePast it keeps the joins the room recorded while it
+// ran, so the no-show run leaves it to the admin.
+export async function runOutConsultation(slug: string): Promise<void> {
+  await withDatabase(async (client) => {
+    const { rowCount } = await client.query(
+      `UPDATE "Consultations"
+       SET "startAt" = now() - interval '2 hours',
+           "endAt" = now() - interval '1 hour'
+       WHERE "slug" = $1 AND "status" = 'in_progress'`,
+      [slug],
+    );
+    if (rowCount !== 1) throw new Error(`Consultation ${slug} is not in progress`);
+  });
+}

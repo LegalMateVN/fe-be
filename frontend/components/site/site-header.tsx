@@ -48,6 +48,9 @@ export function lawyersHref(areaSlug?: string): string {
   return areaSlug ? `/lawyers?area=${areaSlug}` : "/lawyers";
 }
 
+// The search filtered to lawyers who can take an instant consultation now.
+export const INSTANT_LAWYERS_HREF = "/lawyers?now=1";
+
 // White-on-red controls for the header bar.
 const BAR_LINK =
   "inline-flex h-10 items-center gap-1.5 rounded-lg px-3 text-sm font-medium text-white/90 transition-colors hover:bg-white/15 hover:text-white data-popup-open:bg-white/15";

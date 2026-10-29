@@ -70,7 +70,9 @@ function stripDiacritics(text: string): string {
 
 function looksLikeFullConversationSummaryRequest(content: string): boolean {
   const normalized = stripDiacritics(content);
-  return SUMMARY_VERB_RE.test(normalized) && CONVERSATION_NOUN_RE.test(normalized);
+  return (
+    SUMMARY_VERB_RE.test(normalized) && CONVERSATION_NOUN_RE.test(normalized)
+  );
 }
 
 export interface GetSessionMessagesResult {
@@ -117,9 +119,7 @@ export class ChatMessagesService {
   ): Promise<GetSessionMessagesResult> {
     await this.chatSessionService.getSessionForUser(sessionId, userId);
 
-    const filter = cursor
-      ? { sessionId, _id: { $lt: cursor } }
-      : { sessionId };
+    const filter = cursor ? { sessionId, _id: { $lt: cursor } } : { sessionId };
 
     // Fetches one extra document to know whether an older page still
     // exists, without a separate total-message count.
@@ -442,9 +442,7 @@ export class ChatMessagesService {
         return;
       }
 
-      this.logger.error(
-        `AI stream failed for session ${sessionId}: ${error}`,
-      );
+      this.logger.error(`AI stream failed for session ${sessionId}: ${error}`);
 
       const aiUnavailableMessage = getAiUnavailableMessage();
       const fallbackMessage = new this.chatMessageModel({
@@ -560,30 +558,26 @@ export class ChatMessagesService {
       .limit(limit)
       .exec();
 
-    return messages
-      .reverse()
-      .map((message) => ({
-        role: message.role as 'user' | 'assistant',
-        content: message.content,
-        // Resend this past turn's attachments (if any) — see the
-        // AskChatTurn.attachments comment for why: without this, a
-        // follow-up question in the same session that doesn't re-attach
-        // the file has no way to see it again.
-        attachments: message.attachments?.length
-          ? message.attachments.map((attachment) => ({
-              objectKey: attachment.objectKey,
-              fileName: attachment.fileName,
-              mimeType: attachment.mimeType,
-              extractedText: attachment.extractedText ?? undefined,
-            }))
-          : undefined,
-        // Resend this past turn's citations (if any) — see the
-        // AskChatTurn.citations comment: a later reformat-only turn needs
-        // these to re-attach sources to the markers it copies forward.
-        citations: message.citations?.length
-          ? message.citations
-          : undefined,
-      }));
+    return messages.reverse().map((message) => ({
+      role: message.role as 'user' | 'assistant',
+      content: message.content,
+      // Resend this past turn's attachments (if any) — see the
+      // AskChatTurn.attachments comment for why: without this, a
+      // follow-up question in the same session that doesn't re-attach
+      // the file has no way to see it again.
+      attachments: message.attachments?.length
+        ? message.attachments.map((attachment) => ({
+            objectKey: attachment.objectKey,
+            fileName: attachment.fileName,
+            mimeType: attachment.mimeType,
+            extractedText: attachment.extractedText ?? undefined,
+          }))
+        : undefined,
+      // Resend this past turn's citations (if any) — see the
+      // AskChatTurn.citations comment: a later reformat-only turn needs
+      // these to re-attach sources to the markers it copies forward.
+      citations: message.citations?.length ? message.citations : undefined,
+    }));
   }
 
   private async replyWithAi(

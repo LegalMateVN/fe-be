@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { Search, X, Zap } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 
@@ -16,6 +16,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
+import { cn } from "@/lib/utils";
 import { getLawyerDirectory, getLawyerProvinces } from "@/services/lawyer-directory.service";
 import type { Locale } from "@/store/locale-store";
 import { usePracticeAreaStore } from "@/store/practice-area-store";
@@ -54,8 +55,8 @@ export default function LawyerSearchPage() {
   );
 }
 
-// Every filter lives in the URL (?q=&area=&province=&price=&rating=&sort=
-// &page=), so results can be shared and the header's "Lĩnh vực" menu links
+// Every filter lives in the URL (?q=&area=&province=&price=&rating=&now=
+// &sort=&page=), so results can be shared and the header's "Lĩnh vực" menu links
 // straight to an area.
 function LawyerSearch() {
   const { t, locale } = useTranslation();
@@ -71,6 +72,7 @@ function LawyerSearch() {
   const province = searchParams.get("province") ?? "all";
   const price = searchParams.get("price") ?? "all";
   const rating = searchParams.get("rating") ?? "all";
+  const availableNow = searchParams.get("now") === "1";
   const sort = (searchParams.get("sort") as LawyerDirectorySort | null) ?? "rating";
   const page = Math.max(1, Number(searchParams.get("page")) || 1);
   const urlQuery = searchParams.get("q") ?? "";
@@ -113,6 +115,7 @@ function LawyerSearch() {
     sort,
     ...priceRange(price),
     minRating: rating === "all" ? undefined : Number(rating),
+    availableNow: availableNow || undefined,
   };
   const requestKey = JSON.stringify(query);
   const [reloadKey, setReloadKey] = useState(0);
@@ -137,11 +140,16 @@ function LawyerSearch() {
   }, [resultKey]);
 
   const hasFilters =
-    urlQuery !== "" || area !== "all" || province !== "all" || price !== "all" || rating !== "all";
+    urlQuery !== "" ||
+    area !== "all" ||
+    province !== "all" ||
+    price !== "all" ||
+    rating !== "all" ||
+    availableNow;
 
   const clearFilters = () => {
     setSearchInput("");
-    setParams({ q: null, area: null, province: null, price: null, rating: null });
+    setParams({ q: null, area: null, province: null, price: null, rating: null, now: null });
   };
 
   return (
@@ -215,6 +223,20 @@ function LawyerSearch() {
                 })),
               ]}
             />
+            <button
+              type="button"
+              aria-pressed={availableNow}
+              onClick={() => setParams({ now: availableNow ? null : "1" })}
+              className={cn(
+                "col-span-2 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border px-3 text-sm font-medium transition-colors sm:col-span-1",
+                availableNow
+                  ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  : "border-input text-muted-foreground hover:border-emerald-500/50 hover:text-foreground",
+              )}
+            >
+              <Zap className="size-4" />
+              {t("lawyerSearch.availableNow")}
+            </button>
           </div>
         </div>
 

@@ -243,6 +243,8 @@ const vi = {
   'lawyer.availabilityOverlap': 'Khung giờ bị trùng với một khung giờ đã mở',
   'lawyer.availabilityBooked':
     'Khung giờ đã có {count} lịch hẹn nên chưa xoá được',
+  'lawyer.availabilityLocked':
+    'Khung giờ có lịch hẹn đã bắt đầu hoặc đã quá hạn huỷ nên chưa xoá được',
 
   // consultations
   'consultation.requested': 'Đã gửi yêu cầu tư vấn',
@@ -337,7 +339,8 @@ const vi = {
     'Chỉ nhắn tin được khi buổi tư vấn đang diễn ra, hoặc trước giờ hẹn {minutes} phút',
   'message.attachmentEmpty': 'File rỗng',
   'message.attachmentTooLarge': 'File tối đa 10MB',
-  'message.attachmentTypeNotAllowed': 'Chỉ gửi được file PDF, JPG, PNG hoặc WEBP',
+  'message.attachmentTypeNotAllowed':
+    'Chỉ gửi được file PDF, JPG, PNG hoặc WEBP',
   'message.invalidFileToken': 'Liên kết file không hợp lệ hoặc đã hết hạn',
   'message.recipient_deleted': 'Bạn không thể nhắn cho tài khoản này nữa',
   'message.recipient_inactive': 'Tài khoản tạm thời không hoạt động',
@@ -588,6 +591,8 @@ const en: Record<keyof typeof vi, string> = {
     'This time window overlaps one you already opened',
   'lawyer.availabilityBooked':
     'This time window has {count} booking(s) and cannot be removed yet',
+  'lawyer.availabilityLocked':
+    'This time window has a booking that has started or is past the cancellation deadline, so it cannot be removed yet',
 
   // consultations
   'consultation.requested': 'Consultation request sent',
@@ -691,7 +696,8 @@ const en: Record<keyof typeof vi, string> = {
     'You can only send messages while the consultation is in progress, or {minutes} minutes before it starts',
   'message.attachmentEmpty': 'The file is empty',
   'message.attachmentTooLarge': 'A file can be at most 10MB',
-  'message.attachmentTypeNotAllowed': 'Only PDF, JPG, PNG or WEBP files can be sent',
+  'message.attachmentTypeNotAllowed':
+    'Only PDF, JPG, PNG or WEBP files can be sent',
   'message.invalidFileToken': 'This file link is invalid or has expired',
   'message.recipient_deleted': 'You can no longer message this account',
   'message.recipient_inactive': 'This account is temporarily inactive',

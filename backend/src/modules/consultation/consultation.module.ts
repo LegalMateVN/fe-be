@@ -68,7 +68,8 @@ import { Consultation } from './entities/consultation.entity';
     ConsultationLifecycleService,
     ConsultationSchedulerService,
   ],
-  // LawyerModule reads booked time for the public schedule.
-  exports: [ConsultationService],
+  // LawyerModule reads booked time for the public schedule, and takes the
+  // bookings back when a lawyer closes a window that has some.
+  exports: [ConsultationService, ConsultationLifecycleService],
 })
 export class ConsultationModule {}

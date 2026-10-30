@@ -7,6 +7,7 @@ import {
   instantEnd,
   isAwaitingOutcome,
   settleAtFor,
+  windowWithdrawal,
 } from './consultation-lifecycle.rules';
 import {
   ConsultationMode,
@@ -108,6 +109,40 @@ describe('canRespond', () => {
         new Date('2026-10-28T01:00:00Z'),
       ),
     ).toBe(false);
+  });
+});
+
+describe('windowWithdrawal', () => {
+  const startAt = new Date('2026-10-28T03:00:00Z');
+  const respondBy = new Date('2026-10-27T03:00:00Z');
+  const booking = (status: ConsultationStatus) => ({
+    mode: SCHEDULED,
+    status,
+    startAt,
+    respondBy,
+  });
+  const before = (minutes: number) =>
+    new Date(startAt.getTime() - minutes * 60_000);
+
+  it('rejects a request the lawyer can still answer', () => {
+    expect(
+      windowWithdrawal(
+        booking(REQUESTED),
+        new Date(respondBy.getTime() - 1),
+        30,
+      ),
+    ).toBe('reject');
+  });
+
+  it('cancels an accepted booking before the cut-off', () => {
+    expect(windowWithdrawal(booking(CONFIRMED), before(30), 30)).toBe('cancel');
+  });
+
+  it('keeps the window for what the lawyer could not take back alone', () => {
+    // A request past respondBy is the cron's to expire.
+    expect(windowWithdrawal(booking(REQUESTED), respondBy, 30)).toBeNull();
+    expect(windowWithdrawal(booking(CONFIRMED), before(29), 30)).toBeNull();
+    expect(windowWithdrawal(booking(IN_PROGRESS), before(-5), 30)).toBeNull();
   });
 });
 

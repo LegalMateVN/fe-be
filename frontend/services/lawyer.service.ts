@@ -229,6 +229,20 @@ export async function deleteAvailability(
   return response.data.data;
 }
 
+// Removes a window that has bookings in it: the backend rejects or cancels
+// each one (refunded in full, `reason` sent to the client) in the same
+// transaction.
+export async function forceDeleteAvailability(
+  id: number,
+  reason: string,
+): Promise<MyAvailabilityResponse> {
+  const response = await apiClient.post<ApiEnvelope<MyAvailabilityResponse>>(
+    `/lawyers/me/availabilities/${id}/force-delete`,
+    { reason },
+  );
+  return response.data.data;
+}
+
 // "View as a client" (backend: LawyerScheduleController): the same data as
 // GET /lawyers/:slug and its availability, but also before approval.
 export async function getMyPreview(): Promise<LawyerPreview> {

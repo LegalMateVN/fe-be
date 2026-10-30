@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircle, Loader2 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +29,8 @@ export function ReasonDialog({
   confirmLabel,
   required = false,
   reasonLabel,
+  confirmDisabled = false,
+  children,
   onConfirm,
   onClose,
 }: {
@@ -38,6 +40,9 @@ export function ReasonDialog({
   required?: boolean;
   // Who will read the reason, when it isn't just the other side.
   reasonLabel?: string;
+  confirmDisabled?: boolean;
+  // Shown above the reason, e.g. what the action will affect.
+  children?: ReactNode;
   onConfirm: (reason: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -68,6 +73,7 @@ export function ReasonDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {children}
         <div className="space-y-2">
           <Label htmlFor="consultation-reason">
             {reasonLabel ??
@@ -91,7 +97,11 @@ export function ReasonDialog({
           <Button variant="outline" disabled={isSaving} onClick={onClose}>
             {t("consultation.back")}
           </Button>
-          <Button variant="destructive" disabled={isSaving} onClick={handleConfirm}>
+          <Button
+            variant="destructive"
+            disabled={isSaving || confirmDisabled}
+            onClick={handleConfirm}
+          >
             {isSaving && <Loader2 className="animate-spin" />}
             {confirmLabel}
           </Button>

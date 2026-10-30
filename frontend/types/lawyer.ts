@@ -1,3 +1,4 @@
+import type { ConsultationStatus } from "@/types/consultation";
 import type { PageQueryParams } from "@/types/pagination";
 import type { PracticeAreaSummary } from "@/types/practice-area";
 
@@ -356,11 +357,21 @@ export type UpdateLawyerServicePayload = Partial<LawyerServicePayload> & {
   isActive?: boolean;
 };
 
+// A live booking inside one of the lawyer's windows. `withdrawable`: closing
+// the window can still take it back (a request rejected, an accepted
+// booking cancelled); false once it started or is past the cut-off.
+export interface MyWindowBooking extends TimeRange {
+  slug: string;
+  status: ConsultationStatus;
+  withdrawable: boolean;
+}
+
 // One open window of the lawyer's (GET /lawyers/me/availabilities).
 export interface MyAvailabilityWindow extends TimeRange {
   id: number;
-  // Live scheduled consultations inside it; while any, it can't be removed.
-  booked: TimeRange[];
+  // Live scheduled consultations inside it; while any, removing it means
+  // taking them back (POST /lawyers/me/availabilities/:id/force-delete).
+  booked: MyWindowBooking[];
 }
 
 export interface MyAvailabilityResponse {

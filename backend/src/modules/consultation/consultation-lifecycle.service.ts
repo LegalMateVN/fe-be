@@ -12,9 +12,13 @@ import {
   DataSource,
   EntityManager,
   FindOptionsWhere,
+  In,
+  LessThan,
+  MoreThan,
   ObjectLiteral,
 } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { LawyerAvailability } from '../lawyer/entities/lawyer-availability.entity';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
 import { isExclusionViolation } from '../lawyer/lawyer.mapper';
 import { MailService } from '../mail/mail.service';
@@ -33,6 +37,7 @@ import {
   instantEnd,
   isAwaitingOutcome,
   settleAtFor,
+  windowWithdrawal,
 } from './consultation-lifecycle.rules';
 import { SubmitSummaryDto } from './dto/consultation-action.dto';
 import { ConsultationEvent } from './entities/consultation-event.entity';
@@ -41,6 +46,7 @@ import {
   ConsultationEventType,
   ConsultationMode,
   ConsultationStatus,
+  LIVE_CONSULTATION_STATUSES,
   ReminderKind,
   SettlementStatus,
 } from './enums/consultation.enums';
@@ -165,25 +171,9 @@ export class ConsultationLifecycleService {
     if (!canRespond(consultation, now)) {
       throw new ConflictException(t('consultation.cannotRespond'));
     }
-    await this.dataSource.transaction(async (manager) => {
-      await this.moveOrThrow(
-        manager,
-        consultation,
-        REJECTED,
-        lawyerUserId,
-        { settlementStatus: SettlementStatus.REFUNDED, cancelReason: reason },
-        { sql: '"respondBy" > :now', params: { now } },
-      );
-      await this.refund(manager, consultation);
-      await this.notify(
-        manager,
-        consultation.userId,
-        NotificationType.CONSULTATION_REJECTED,
-        consultation,
-        consultation.lawyerProfile.user,
-        { amount: consultation.price, reason },
-      );
-    });
+    await this.dataSource.transaction((manager) =>
+      this.rejectIn(manager, consultation, lawyerUserId, reason, now),
+    );
   }
 
   // Completes the consultation: the earning goes to the lawyer's pending
@@ -273,54 +263,74 @@ export class ConsultationLifecycleService {
       );
     }
 
-    await this.dataSource.transaction(async (manager) => {
-      await this.moveOrThrow(
+    await this.dataSource.transaction((manager) =>
+      this.cancelIn(
         manager,
         consultation,
-        CANCELLED,
+        actor,
         userId,
-        {
-          settlementStatus: SettlementStatus.REFUNDED,
-          cancelledById: userId,
-          cancelReason: reason,
+        reason,
+        now,
+        cancelCutoffMinutes,
+      ),
+    );
+  }
+
+  // ── Closing an open window (LawyerAvailabilityService.forceRemove) ─────
+
+  // Takes back every live booking inside a window the lawyer is closing
+  // (phase2-data-model.md §3.1), in the caller's transaction — which holds
+  // the window's row lock, so nothing new is booked into it meanwhile.
+  // Each goes exactly as if the lawyer had acted on it alone: a request is
+  // rejected, an accepted booking cancelled and counted in cancelCount, the
+  // client refunded in full and told the reason. One that can no longer be
+  // taken back (windowWithdrawal) fails the whole close and nothing
+  // changes. Returns how many were taken back.
+  async withdrawFromWindow(
+    manager: EntityManager,
+    lawyerUserId: number,
+    window: Pick<LawyerAvailability, 'lawyerProfileId' | 'startAt' | 'endAt'>,
+    reason: string,
+  ): Promise<number> {
+    const { cancelCutoffMinutes } = await this.platformSettingsService.get();
+    const now = new Date();
+    const consultations: LoadedConsultation[] = await manager.find(
+      Consultation,
+      {
+        where: {
+          lawyerProfileId: window.lawyerProfileId,
+          mode: ConsultationMode.SCHEDULED,
+          status: In(LIVE_CONSULTATION_STATUSES),
+          startAt: LessThan(window.endAt),
+          endAt: MoreThan(window.startAt),
         },
-        // The cut-off again, in the UPDATE: an instant request has none.
-        cancelDeadline(consultation, cancelCutoffMinutes) && {
-          sql: '"startAt" >= :earliestStart',
-          params: {
-            earliestStart: new Date(
-              now.getTime() + cancelCutoffMinutes * MINUTE_MS,
-            ),
-          },
-        },
-      );
-      await this.refund(manager, consultation);
-      if (actor === 'lawyer') {
-        await manager.increment(
-          LawyerProfile,
-          { id: consultation.lawyerProfileId },
-          'cancelCount',
-          1,
-        );
-        await this.notify(
-          manager,
-          consultation.userId,
-          NotificationType.CONSULTATION_CANCELLED,
-          consultation,
-          consultation.lawyerProfile.user,
-          { amount: consultation.price, reason },
-        );
+        relations: { user: true, lawyerProfile: { user: true } },
+        withDeleted: true,
+        order: { startAt: 'ASC' },
+      },
+    );
+    const withdrawals = consultations.map((consultation) =>
+      windowWithdrawal(consultation, now, cancelCutoffMinutes),
+    );
+    if (withdrawals.includes(null)) {
+      throw new ConflictException(t('lawyer.availabilityLocked'));
+    }
+    for (const [index, consultation] of consultations.entries()) {
+      if (withdrawals[index] === 'reject') {
+        await this.rejectIn(manager, consultation, lawyerUserId, reason, now);
       } else {
-        await this.notify(
+        await this.cancelIn(
           manager,
-          consultation.lawyerProfile.userId,
-          NotificationType.CONSULTATION_CANCELLED,
           consultation,
-          consultation.user,
-          { reason },
+          'lawyer',
+          lawyerUserId,
+          reason,
+          now,
+          cancelCutoffMinutes,
         );
       }
-    });
+    }
+    return consultations.length;
   }
 
   // ── The cron (ConsultationSchedulerService) ────────────────────────────
@@ -609,6 +619,91 @@ export class ConsultationLifecycleService {
   ): Promise<void> {
     if (!(await this.move(...args))) {
       throw new ConflictException(t('consultation.statusChanged'));
+    }
+  }
+
+  // The writes of reject() and cancel(), in the caller's transaction so
+  // withdrawFromWindow can run several in one.
+  private async rejectIn(
+    manager: EntityManager,
+    consultation: LoadedConsultation,
+    lawyerUserId: number,
+    reason: string | null,
+    now: Date,
+  ): Promise<void> {
+    await this.moveOrThrow(
+      manager,
+      consultation,
+      REJECTED,
+      lawyerUserId,
+      { settlementStatus: SettlementStatus.REFUNDED, cancelReason: reason },
+      { sql: '"respondBy" > :now', params: { now } },
+    );
+    await this.refund(manager, consultation);
+    await this.notify(
+      manager,
+      consultation.userId,
+      NotificationType.CONSULTATION_REJECTED,
+      consultation,
+      consultation.lawyerProfile.user,
+      { amount: consultation.price, reason },
+    );
+  }
+
+  private async cancelIn(
+    manager: EntityManager,
+    consultation: LoadedConsultation,
+    actor: CancelActor,
+    userId: number,
+    reason: string | null,
+    now: Date,
+    cancelCutoffMinutes: number,
+  ): Promise<void> {
+    await this.moveOrThrow(
+      manager,
+      consultation,
+      CANCELLED,
+      userId,
+      {
+        settlementStatus: SettlementStatus.REFUNDED,
+        cancelledById: userId,
+        cancelReason: reason,
+      },
+      // The cut-off again, in the UPDATE: an instant request has none.
+      cancelDeadline(consultation, cancelCutoffMinutes) && {
+        sql: '"startAt" >= :earliestStart',
+        params: {
+          earliestStart: new Date(
+            now.getTime() + cancelCutoffMinutes * MINUTE_MS,
+          ),
+        },
+      },
+    );
+    await this.refund(manager, consultation);
+    if (actor === 'lawyer') {
+      await manager.increment(
+        LawyerProfile,
+        { id: consultation.lawyerProfileId },
+        'cancelCount',
+        1,
+      );
+      await this.notify(
+        manager,
+        consultation.userId,
+        NotificationType.CONSULTATION_CANCELLED,
+        consultation,
+        consultation.lawyerProfile.user,
+        { amount: consultation.price, reason },
+      );
+    } else {
+      await this.notify(
+        manager,
+        consultation.lawyerProfile.userId,
+        NotificationType.CONSULTATION_CANCELLED,
+        consultation,
+        consultation.user,
+        { reason },
+      );
     }
   }
 

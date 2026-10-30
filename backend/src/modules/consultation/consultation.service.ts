@@ -66,6 +66,14 @@ export interface TimeRange {
   endAt: Date;
 }
 
+// A live scheduled consultation inside one of the lawyer's open windows:
+// enough for the lawyer's schedule to show it and tell whether closing the
+// window could take it back (windowWithdrawal).
+export type ScheduledBooking = Pick<
+  Consultation,
+  'slug' | 'mode' | 'status' | 'startAt' | 'endAt' | 'respondBy'
+>;
+
 export type ClientConsultationDetail = ClientConsultation & {
   review: ConsultationReview | null;
   canReview: boolean;
@@ -413,17 +421,25 @@ export class ConsultationService {
 
   // Live scheduled consultations overlapping [from, to) — the ones booked
   // inside the lawyer's open windows, which a window can't be removed
-  // under. `manager` lets the caller read inside its own transaction.
-  async findScheduledRanges(
+  // under without taking them back first. `manager` lets the caller read
+  // inside its own transaction.
+  async findScheduledBookings(
     lawyerProfileId: number,
     from: Date,
     to: Date,
     manager?: EntityManager,
-  ): Promise<TimeRange[]> {
+  ): Promise<ScheduledBooking[]> {
     const repository =
       manager?.getRepository(Consultation) ?? this.consultationRepository;
-    const rows = await repository.find({
-      select: { startAt: true, endAt: true },
+    return repository.find({
+      select: {
+        slug: true,
+        mode: true,
+        status: true,
+        startAt: true,
+        endAt: true,
+        respondBy: true,
+      },
       where: {
         lawyerProfileId,
         mode: ConsultationMode.SCHEDULED,
@@ -433,7 +449,6 @@ export class ConsultationService {
       },
       order: { startAt: 'ASC' },
     });
-    return rows.map(({ startAt, endAt }) => ({ startAt, endAt }));
   }
 
   // ── Helpers ────────────────────────────────────────────────────────────

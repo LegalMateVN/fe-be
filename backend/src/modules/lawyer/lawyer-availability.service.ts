@@ -6,11 +6,15 @@ import {
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { t } from 'src/i18n/messages';
-import { DataSource, MoreThan, Repository } from 'typeorm';
+import { DataSource, EntityManager, MoreThan, Repository } from 'typeorm';
+import { ConsultationLifecycleService } from '../consultation/consultation-lifecycle.service';
+import { windowWithdrawal } from '../consultation/consultation-lifecycle.rules';
 import {
   ConsultationService,
+  ScheduledBooking,
   TimeRange,
 } from '../consultation/consultation.service';
+import { ConsultationStatus } from '../consultation/enums/consultation.enums';
 import { PlatformSetting } from '../platform-settings/entities/platform-setting.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { CreateAvailabilitiesDto } from './dto/lawyer-availability.dto';
@@ -22,11 +26,21 @@ import { findWindowViolation, WindowViolation } from './lawyer-schedule.rules';
 
 const NO_OVERLAP_CONSTRAINT = 'EX_LawyerAvailabilities_no_overlap';
 
+// A live booking inside one of the lawyer's windows. `withdrawable`: the
+// window can still be closed with this booking taken back (rejected or
+// cancelled, see windowWithdrawal); false once it has started or is past
+// the cut-off, which keeps the window.
+export interface MyWindowBooking extends TimeRange {
+  slug: string;
+  status: ConsultationStatus;
+  withdrawable: boolean;
+}
+
 export interface MyAvailabilityWindow extends TimeRange {
   id: number;
   // Live scheduled consultations inside it: while there are any, the
-  // window can't be removed.
-  booked: TimeRange[];
+  // window can only be removed by taking them back (forceRemove).
+  booked: MyWindowBooking[];
 }
 
 export interface MyAvailabilityResponse {
@@ -51,6 +65,7 @@ export class LawyerAvailabilityService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly consultationService: ConsultationService,
+    private readonly lifecycleService: ConsultationLifecycleService,
     private readonly platformSettingsService: PlatformSettingsService,
   ) {}
 
@@ -66,20 +81,31 @@ export class LawyerAvailabilityService {
     const booked =
       windows.length === 0
         ? []
-        : await this.consultationService.findScheduledRanges(
+        : await this.consultationService.findScheduledBookings(
             profile.id,
             windows[0].startAt,
             windows[windows.length - 1].endAt,
           );
+    const now = new Date();
+    const toBooking = (booking: ScheduledBooking): MyWindowBooking => ({
+      slug: booking.slug,
+      status: booking.status,
+      startAt: booking.startAt,
+      endAt: booking.endAt,
+      withdrawable:
+        windowWithdrawal(booking, now, settings.cancelCutoffMinutes) !== null,
+    });
     return {
       windows: windows.map((window) => ({
         id: window.id,
         startAt: window.startAt,
         endAt: window.endAt,
-        booked: booked.filter(
-          (range) =>
-            range.startAt < window.endAt && window.startAt < range.endAt,
-        ),
+        booked: booked
+          .filter(
+            (range) =>
+              range.startAt < window.endAt && window.startAt < range.endAt,
+          )
+          .map(toBooking),
       })),
       rules: {
         slotStepMinutes: settings.slotStepMinutes,
@@ -133,19 +159,8 @@ export class LawyerAvailabilityService {
   ): Promise<MyAvailabilityResponse> {
     const profile = await this.findProfileOrThrow(userId);
     await this.dataSource.transaction(async (manager) => {
-      const window = await manager
-        .getRepository(LawyerAvailability)
-        .createQueryBuilder('window')
-        .setLock('pessimistic_write')
-        .where('window.id = :windowId', { windowId })
-        .andWhere('window.lawyerProfileId = :profileId', {
-          profileId: profile.id,
-        })
-        .getOne();
-      if (!window) {
-        throw new NotFoundException(t('lawyer.availabilityNotFound'));
-      }
-      const booked = await this.consultationService.findScheduledRanges(
+      const window = await this.lockWindowOrThrow(manager, profile, windowId);
+      const booked = await this.consultationService.findScheduledBookings(
         profile.id,
         window.startAt,
         window.endAt,
@@ -159,6 +174,49 @@ export class LawyerAvailabilityService {
       await manager.delete(LawyerAvailability, { id: window.id });
     });
     return this.findMine(userId);
+  }
+
+  // Closes a window that has bookings in it, taking every one of them back
+  // first (refunded in full, `reason` sent to each client), all in one
+  // transaction under the window's lock — amaz's "force cancel" when a
+  // doctor deletes a working schedule (phase2-data-model.md §3.1).
+  async forceRemove(
+    userId: number,
+    windowId: number,
+    reason: string,
+  ): Promise<MyAvailabilityResponse> {
+    const profile = await this.findProfileOrThrow(userId);
+    await this.dataSource.transaction(async (manager) => {
+      const window = await this.lockWindowOrThrow(manager, profile, windowId);
+      await this.lifecycleService.withdrawFromWindow(
+        manager,
+        userId,
+        window,
+        reason,
+      );
+      await manager.delete(LawyerAvailability, { id: window.id });
+    });
+    return this.findMine(userId);
+  }
+
+  private async lockWindowOrThrow(
+    manager: EntityManager,
+    profile: LawyerProfile,
+    windowId: number,
+  ): Promise<LawyerAvailability> {
+    const window = await manager
+      .getRepository(LawyerAvailability)
+      .createQueryBuilder('window')
+      .setLock('pessimistic_write')
+      .where('window.id = :windowId', { windowId })
+      .andWhere('window.lawyerProfileId = :profileId', {
+        profileId: profile.id,
+      })
+      .getOne();
+    if (!window) {
+      throw new NotFoundException(t('lawyer.availabilityNotFound'));
+    }
+    return window;
   }
 
   private async findProfileOrThrow(userId: number): Promise<LawyerProfile> {

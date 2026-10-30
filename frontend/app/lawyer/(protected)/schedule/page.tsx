@@ -1,8 +1,11 @@
 "use client";
 
 import { AlertCircle, CalendarPlus, CheckCircle2, Info, Loader2, X } from "lucide-react";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
+import { ReasonDialog } from "@/components/consultation/reason-dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -27,7 +30,7 @@ import {
 } from "@/lib/lawyer-schedule";
 import { cn } from "@/lib/utils";
 import * as lawyerService from "@/services/lawyer.service";
-import type { MyAvailabilityResponse, MyAvailabilityWindow } from "@/types/lawyer";
+import type { MyAvailabilityResponse, MyAvailabilityWindow, TimeRange } from "@/types/lawyer";
 
 const DEFAULT_START = 8 * 60;
 const DEFAULT_END = 12 * 60;
@@ -49,6 +52,10 @@ export default function LawyerSchedulePage() {
   const [addedCount, setAddedCount] = useState<number | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [listError, setListError] = useState<string | null>(null);
+  // A window with bookings inside, waiting for the lawyer to confirm
+  // taking them back.
+  const [closing, setClosing] = useState<MyAvailabilityWindow | null>(null);
+  const [withdrawnCount, setWithdrawnCount] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -138,8 +145,13 @@ export default function LawyerSchedulePage() {
   };
 
   const handleDelete = async (window: MyAvailabilityWindow) => {
-    setDeletingId(window.id);
     setListError(null);
+    setWithdrawnCount(null);
+    if (window.booked.length > 0) {
+      setClosing(window);
+      return;
+    }
+    setDeletingId(window.id);
     try {
       setData(await lawyerService.deleteAvailability(window.id));
     } catch (err: unknown) {
@@ -148,6 +160,18 @@ export default function LawyerSchedulePage() {
       setDeletingId(null);
     }
   };
+
+  // Errors stay in the dialog (ReasonDialog shows them); it closes only on
+  // success.
+  const handleForceDelete = async (reason: string) => {
+    if (!closing) return;
+    setData(await lawyerService.forceDeleteAvailability(closing.id, reason));
+    setWithdrawnCount(closing.booked.length);
+    setClosing(null);
+  };
+
+  const rangeLabel = (range: TimeRange) =>
+    `${formatTime(new Date(range.startAt), locale)} – ${formatTime(new Date(range.endAt), locale)}`;
 
   return (
     <div className="space-y-5">
@@ -285,6 +309,12 @@ export default function LawyerSchedulePage() {
             {listError}
           </p>
         )}
+        {withdrawnCount !== null && (
+          <p className="mt-3 flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
+            <CheckCircle2 className="size-4 shrink-0" />
+            {interpolate(t("lawyerSchedule.forceDone"), { count: withdrawnCount })}
+          </p>
+        )}
         {data.windows.length === 0 && (
           <p className="mt-3 rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
             {interpolate(t("lawyerSchedule.empty"), { days: scheduleHorizonDays })}
@@ -315,10 +345,7 @@ export default function LawyerSchedulePage() {
                   ) : (
                     <div className="flex flex-wrap gap-2">
                       {windows.map((window) => {
-                        const label = `${formatTime(new Date(window.startAt), locale)} – ${formatTime(
-                          new Date(window.endAt),
-                          locale,
-                        )}`;
+                        const label = rangeLabel(window);
                         const isBooked = window.booked.length > 0;
                         return (
                           <span
@@ -337,10 +364,10 @@ export default function LawyerSchedulePage() {
                             <button
                               type="button"
                               onClick={() => handleDelete(window)}
-                              disabled={isBooked || deletingId !== null}
+                              disabled={deletingId !== null}
                               title={
                                 isBooked
-                                  ? t("lawyerSchedule.bookedLocked")
+                                  ? t("lawyerSchedule.deleteBookedTitle")
                                   : t("lawyerSchedule.deleteTitle")
                               }
                               aria-label={`${t("lawyerSchedule.deleteTitle")} ${label}`}
@@ -363,7 +390,78 @@ export default function LawyerSchedulePage() {
           </ul>
         )}
       </section>
+
+      {closing && (
+        <ForceDeleteDialog
+          window={closing}
+          label={`${longDayFormat.format(new Date(closing.startAt))}, ${rangeLabel(closing)}`}
+          rangeLabel={rangeLabel}
+          onConfirm={handleForceDelete}
+          onClose={() => setClosing(null)}
+        />
+      )}
     </div>
+  );
+}
+
+// Removing a window that has bookings: lists them, says what happens to
+// each (requests rejected, accepted bookings cancelled, clients refunded
+// in full), and asks for the reason the clients will read. Refused while
+// one can't be taken back any more — the backend checks again.
+function ForceDeleteDialog({
+  window,
+  label,
+  rangeLabel,
+  onConfirm,
+  onClose,
+}: {
+  window: MyAvailabilityWindow;
+  label: string;
+  rangeLabel: (range: TimeRange) => string;
+  onConfirm: (reason: string) => Promise<void>;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const isLocked = window.booked.some((booking) => !booking.withdrawable);
+  return (
+    <ReasonDialog
+      title={t("lawyerSchedule.forceTitle")}
+      description={interpolate(t("lawyerSchedule.forceDescription"), {
+        label,
+        count: window.booked.length,
+      })}
+      confirmLabel={interpolate(t("lawyerSchedule.forceConfirm"), {
+        count: window.booked.length,
+      })}
+      required
+      reasonLabel={t("lawyerSchedule.forceReasonLabel")}
+      confirmDisabled={isLocked}
+      onConfirm={onConfirm}
+      onClose={onClose}
+    >
+      <ul className="divide-y rounded-lg border" data-testid="force-delete-bookings">
+        {window.booked.map((booking) => (
+          <li key={booking.slug} className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
+            <Link
+              href={`/lawyer/consultations/${booking.slug}`}
+              className="font-medium tabular-nums hover:text-primary hover:underline"
+            >
+              {rangeLabel(booking)}
+            </Link>
+            <ConsultationStatusBadge status={booking.status} />
+            {!booking.withdrawable && (
+              <span className="text-xs text-destructive">{t("lawyerSchedule.forceItemLocked")}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {isLocked && (
+        <p role="alert" className="flex items-start gap-2 rounded-lg bg-amber-500/10 px-3 py-2.5 text-sm text-amber-700 dark:text-amber-300">
+          <Info className="mt-0.5 size-4 shrink-0" />
+          {t("lawyerSchedule.forceLocked")}
+        </p>
+      )}
+    </ReasonDialog>
   );
 }
 

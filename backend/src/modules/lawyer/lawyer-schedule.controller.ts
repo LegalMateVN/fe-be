@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   ParseIntPipe,
@@ -17,6 +18,7 @@ import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage, Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
+import { RequiredReasonDto } from '../consultation/dto/consultation-action.dto';
 import { User } from '../user/entities/user.entity';
 import { CreateAvailabilitiesDto } from './dto/lawyer-availability.dto';
 import {
@@ -152,13 +154,34 @@ export class LawyerScheduleController {
 
   @Delete('availabilities/:id')
   @ApiOperation({
-    summary: 'Remove a window with no booking inside it (409 otherwise)',
+    summary:
+      'Remove a window with no booking inside it (409 otherwise, see force-delete)',
   })
   async removeAvailability(
     @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<MyAvailabilityResponse>> {
     const result = await this.availabilityService.remove(user.id, id);
+    return new ResponseData(result, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Post('availabilities/:id/force-delete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Remove a window and take back the bookings inside it',
+    description:
+      'In one transaction: open requests are rejected and accepted bookings cancelled (counted in cancelCount), each client refunded in full and sent the reason, then the window is removed. 409, with nothing changed, while one of them has started or is past the cancellation cut-off. See phase2-data-model.md §3.1.',
+  })
+  async forceRemoveAvailability(
+    @CurrentUser() user: User,
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: RequiredReasonDto,
+  ): Promise<ResponseData<MyAvailabilityResponse>> {
+    const result = await this.availabilityService.forceRemove(
+      user.id,
+      id,
+      dto.reason,
+    );
     return new ResponseData(result, HttpStatus.OK, HttpMessage.OK);
   }
 }

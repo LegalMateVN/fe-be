@@ -76,6 +76,26 @@ export function canRespond(
   );
 }
 
+export type WindowWithdrawal = 'reject' | 'cancel';
+
+// How a booking inside a window the lawyer is closing gets taken back
+// (phase2-data-model.md §3.1): the way the lawyer could act on it alone —
+// an open request is rejected, an accepted booking cancelled before the
+// cut-off. Null once that is no longer possible (it started, it is past
+// the cut-off, or the request is past respondBy and about to expire), so
+// closing the window is no way round those rules.
+export function windowWithdrawal(
+  consultation: CancelCheckInput & { respondBy: Date },
+  now: Date,
+  cancelCutoffMinutes: number,
+): WindowWithdrawal | null {
+  if (canRespond(consultation, now)) return 'reject';
+  if (!findCancelViolation(consultation, 'lawyer', now, cancelCutoffMinutes)) {
+    return 'cancel';
+  }
+  return null;
+}
+
 // An admin may read a consultation's messages only when they are evidence
 // for a decision (phase2-data-model.md §7): the time is up with no outcome
 // (cancel and refund, or leave it), it is disputed, or it was reported.

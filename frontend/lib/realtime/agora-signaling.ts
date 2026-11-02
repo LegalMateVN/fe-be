@@ -39,8 +39,17 @@ export class AgoraSignaling {
     const credential = await this.fetchToken();
     // Imported here rather than at the top so the SDK is only downloaded
     // by a browser that actually has Agora turned on.
-    const { RTMClient: Client } = await import("agora-rtm-sdk");
-    const client = new Client(credential.appId, credential.rtmUserId);
+    //
+    // The constructor only exists on the default export (`AgoraRTM.RTM`):
+    // the named `RTMClient` is a type, so importing it as a value gives
+    // undefined and `new` throws "is not a constructor" — which looked
+    // exactly like Agora being switched off, since chat just carried on
+    // polling.
+    const { default: AgoraRTM } = await import("agora-rtm-sdk");
+    const client = new AgoraRTM.RTM(
+      credential.appId,
+      credential.rtmUserId,
+    ) as RTMClient;
     this.client = client;
     this.rtmUserId = credential.rtmUserId;
 

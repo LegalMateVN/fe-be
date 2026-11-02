@@ -7,6 +7,8 @@ import {
   Phone,
   PhoneIncoming,
   PhoneOff,
+  Video,
+  VideoOff,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -60,6 +62,10 @@ export function CallPanel({
   // live but this tab is not in it.
   const [joined, setJoined] = useState(false);
   const [muted, setMuted] = useState(false);
+  // Our camera, and whether the other side has one on. Both are optional:
+  // a call is sound first, and a refused camera never ends the call.
+  const [cameraOn, setCameraOn] = useState(false);
+  const [remoteVideo, setRemoteVideo] = useState(false);
   const [busy, setBusy] = useState<"connect" | "end" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -70,6 +76,7 @@ export function CallPanel({
   const voice = useCallback((): VoiceCall => {
     voiceRef.current ??= new VoiceCall({
       onRemoteAudio: () => undefined,
+      onRemoteVideo: setRemoteVideo,
       // A consultation can outlive a token; the same request issues the
       // next one.
       onTokenExpiring: async () => {
@@ -90,6 +97,8 @@ export function CallPanel({
     await voiceRef.current?.stop();
     setJoined(false);
     setMuted(false);
+    setCameraOn(false);
+    setRemoteVideo(false);
   }, []);
 
   // Leaving the room (or the page) must not leave a microphone open.
@@ -179,6 +188,24 @@ export function CallPanel({
     const next = !muted;
     setMuted(next);
     await voiceRef.current?.setMuted(next);
+  };
+
+  // Turning the camera on can be refused on its own; the call carries on
+  // with sound when it is.
+  const toggleCamera = async () => {
+    const next = !cameraOn;
+    try {
+      await voiceRef.current?.setCameraOn(next);
+      setCameraOn(next);
+      setError(null);
+    } catch (caught) {
+      setCameraOn(false);
+      setError(
+        caught instanceof CallStartError && caught.kind === "camera"
+          ? t("call.cameraDenied")
+          : t("call.failed"),
+      );
+    }
   };
 
   // Nothing to show: a chat-only consultation, or none in progress.
@@ -288,6 +315,19 @@ export function CallPanel({
         </Button>
       ) : null}
 
+      {joined ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() => void toggleCamera()}
+          aria-label={t(cameraOn ? "call.cameraOff" : "call.cameraOn")}
+          data-testid="call-camera"
+        >
+          {cameraOn ? <Video /> : <VideoOff />}
+        </Button>
+      ) : null}
+
       {activeCall ? (
         <Button
           type="button"
@@ -300,6 +340,32 @@ export function CallPanel({
           {busy === "end" ? <Loader2 className="animate-spin" /> : <PhoneOff />}
           {ringing && !activeCall.mine ? t("call.decline") : t("call.hangUp")}
         </Button>
+      ) : null}
+
+      {joined && (cameraOn || remoteVideo) ? (
+        <div
+          data-testid="call-video"
+          className="relative mt-2 w-full overflow-hidden rounded-xl bg-black"
+        >
+          {/* The other side fills the frame; ours sits in the corner, the
+              way every call app does it. Each <div> is handed to the SDK
+              to draw into — no React child ever touches a media track. */}
+          <div
+            ref={(element) => voiceRef.current?.attachRemoteVideo(element)}
+            className="aspect-video w-full"
+          />
+          {!remoteVideo ? (
+            <p className="absolute inset-0 flex items-center justify-center text-xs text-white/70">
+              {t("call.cameraOtherOff")}
+            </p>
+          ) : null}
+          {cameraOn ? (
+            <div
+              ref={(element) => voiceRef.current?.attachLocalVideo(element)}
+              className="absolute right-2 bottom-2 h-20 w-28 overflow-hidden rounded-lg border border-white/20 bg-black"
+            />
+          ) : null}
+        </div>
       ) : null}
 
       {error ? (

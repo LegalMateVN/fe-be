@@ -11,7 +11,6 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { ServiceChannel } from '../enums/lawyer.enums';
 import { MAX_SERVICE_DURATION_MINUTES } from '../lawyer-schedule.rules';
 import { TrimToNull } from './lawyer-profile.dto';
 
@@ -40,9 +39,12 @@ export class CreateLawyerServiceDto {
   @MaxLength(1000)
   description?: string | null;
 
-  @ApiProperty({ enum: ServiceChannel })
-  @IsEnum(ServiceChannel)
-  channel: ServiceChannel;
+  // Chat needs no flag: every consultation has its room (§3.2). This only
+  // says whether the client may also hold it as a call.
+  @ApiPropertyOptional({ example: false })
+  @IsOptional()
+  @IsBoolean()
+  allowsCall?: boolean;
 
   @ApiProperty({ example: 60, description: 'A multiple of slotStepMinutes' })
   @Type(() => Number)

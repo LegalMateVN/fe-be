@@ -6,6 +6,8 @@ import {
   CircleAlert,
   Clock,
   Info,
+  MessageSquareText,
+  Phone,
   ShieldCheck,
   Zap,
 } from "lucide-react";
@@ -13,7 +15,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { BookingConfirmDialog, type BookingDraft } from "@/components/lawyer-page/booking-confirm-dialog";
-import { CHANNEL_ICONS } from "@/components/lawyer-page/lawyer-page-details";
+import { ServiceChannels } from "@/components/lawyer-page/lawyer-page-details";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { getLawyerAvailability } from "@/services/lawyer-directory.service";
 import { useAuthStore } from "@/store/auth-store";
 import type {
+  ConsultationChannel,
   LawyerAvailability,
   LawyerPublicProfile,
   LawyerPublicService,
@@ -107,6 +110,10 @@ export function LawyerBookingPanel({
   const [pickedDay, setPickedDay] = useState<string | null>(null);
   const [pickedSlot, setPickedSlot] = useState<string | null>(null);
   const [problem, setProblem] = useState("");
+  // What the client wants: writing only, or writing plus a call. Resolved
+  // against the chosen service, so picking a chat-only service after
+  // asking for a call never books a call (§3.1).
+  const [wantsCall, setWantsCall] = useState(false);
   const [draft, setDraft] = useState<BookingDraft | null>(null);
   const [draftKey, setDraftKey] = useState(0);
   const day =
@@ -114,6 +121,9 @@ export function LawyerBookingPanel({
     days.find((item) => item.slots.length > 0) ??
     null;
   const slot = day?.slots.find((item) => item.toISOString() === pickedSlot) ?? null;
+
+  const channel: ConsultationChannel =
+    service?.allowsCall && wantsCall ? "call" : "chat";
 
   const minPrice = lawyer.services.length
     ? Math.min(...lawyer.services.map((item) => item.price))
@@ -144,6 +154,7 @@ export function LawyerBookingPanel({
     setDraft({
       lawyerName: lawyer.name,
       service,
+      channel,
       startAt: mode === "instant" ? null : slot,
       problemDescription: problem.trim(),
       instantMinutes,
@@ -214,7 +225,6 @@ export function LawyerBookingPanel({
           ) : (
             <div className="space-y-2" role="radiogroup">
               {options.map((item) => {
-                const ChannelIcon = CHANNEL_ICONS[item.channel];
                 const selected = item.id === service?.id;
                 return (
                   <button
@@ -241,10 +251,7 @@ export function LawyerBookingPanel({
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm leading-snug font-medium">{item.name}</span>
                       <span className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-                        <span className="inline-flex items-center gap-1">
-                          <ChannelIcon className="size-3.5" />
-                          {t(`lawyerPage.channel.${item.channel}`)}
-                        </span>
+                        <ServiceChannels allowsCall={item.allowsCall} t={t} />
                         <span className="inline-flex items-center gap-1">
                           <Clock className="size-3.5" />
                           {interpolate(t("lawyerPage.minutes"), { n: item.durationMinutes })}
@@ -257,6 +264,39 @@ export function LawyerBookingPanel({
                   </button>
                 );
               })}
+            </div>
+          )}
+          {/* Only worth asking when the service offers both; a chat-only
+              service has nothing to choose (§3.1). */}
+          {service?.allowsCall && (
+            <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup">
+              {[false, true].map((call) => (
+                <button
+                  key={String(call)}
+                  type="button"
+                  role="radio"
+                  aria-checked={wantsCall === call}
+                  data-testid={call ? "booking-wants-call" : "booking-chat-only"}
+                  onClick={() => setWantsCall(call)}
+                  className={cn(
+                    "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors",
+                    wantsCall === call
+                      ? "border-primary bg-primary/5 ring-1 ring-primary"
+                      : "border-border hover:border-primary/40",
+                  )}
+                >
+                  {call ? (
+                    <Phone className="size-4 shrink-0" />
+                  ) : (
+                    <MessageSquareText className="size-4 shrink-0" />
+                  )}
+                  {t(
+                    call
+                      ? "lawyerPage.channelChatAndCall"
+                      : "lawyerPage.channelChatOnly",
+                  )}
+                </button>
+              ))}
             </div>
           )}
         </Step>
@@ -394,10 +434,13 @@ export function LawyerBookingPanel({
             />
             <SummaryRow
               label={t("lawyerPage.summaryChannel")}
-              value={`${t(`lawyerPage.channel.${service.channel}`)} · ${interpolate(
-                t("lawyerPage.minutes"),
-                { n: service.durationMinutes },
-              )}`}
+              value={`${t(
+                channel === "call"
+                  ? "lawyerPage.channelChatAndCall"
+                  : "lawyerPage.channel.chat",
+              )} · ${interpolate(t("lawyerPage.minutes"), {
+                n: service.durationMinutes,
+              })}`}
             />
             <div className="flex items-center justify-between border-t border-border pt-2">
               <dt className="font-medium">{t("lawyerPage.summaryTotal")}</dt>

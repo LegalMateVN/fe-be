@@ -4,7 +4,7 @@ import type {
   ConsultationStatus,
   SettlementStatus,
 } from "@/types/consultation";
-import type { ServiceChannel } from "@/types/lawyer";
+import type { ConsultationChannel } from "@/types/lawyer";
 
 // Mirrors backend/src/modules/report (report.enums.ts, report.mapper.ts).
 
@@ -42,7 +42,7 @@ export interface AdminReport extends ConsultationReport {
   consultation: {
     slug: string;
     mode: ConsultationMode;
-    channel: ServiceChannel;
+    channel: ConsultationChannel;
     status: ConsultationStatus;
     settlementStatus: SettlementStatus;
     serviceName: string;

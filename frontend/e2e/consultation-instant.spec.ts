@@ -63,7 +63,7 @@ test.describe.serial("instant consultations", () => {
       data: {
         practiceAreaId: areas.find((area) => area.slug === "lao-dong")!.id,
         name: "Tư vấn lao động ngay",
-        channel: "chat",
+        allowsCall: false,
         durationMinutes: 30,
         price: 200_000,
         allowScheduled: false,

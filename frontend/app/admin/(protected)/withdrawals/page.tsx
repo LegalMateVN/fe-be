@@ -29,6 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
+import { BankLogo } from "@/components/wallet/payment-logo";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { formatDateTime } from "@/lib/lawyer";
@@ -150,11 +151,17 @@ export default function AdminWithdrawalsPage() {
                     {formatVnd(request.amount, locale)}
                   </TableCell>
                   <TableCell>
-                    <span className="block text-sm">
-                      {bankLabel(
-                        request.bankSnapshot.bankCode,
-                        request.bankSnapshot.bankName,
-                      )}
+                    <span className="flex items-center gap-2">
+                      <BankLogo
+                        bankCode={request.bankSnapshot.bankCode}
+                        bankName={request.bankSnapshot.bankName}
+                      />
+                      <span className="text-sm">
+                        {bankLabel(
+                          request.bankSnapshot.bankCode,
+                          request.bankSnapshot.bankName,
+                        )}
+                      </span>
                     </span>
                     {/* The full number and name: the admin types them into
                         their banking app. */}

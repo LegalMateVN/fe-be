@@ -52,6 +52,8 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   dispute_resolved: "notification.disputeResolved",
   dispute_dismissed: "notification.disputeDismissed",
   report_resolved: "notification.reportResolved",
+  withdrawal_requested: "notification.withdrawalRequested",
+  withdrawal_payout_failed: "notification.withdrawalPayoutFailed",
   topup_succeeded: "notification.topupSucceeded",
   withdrawal_paid: "notification.withdrawalPaid",
   withdrawal_rejected: "notification.withdrawalRejected",
@@ -119,6 +121,13 @@ function getNotificationLink(
     const base = role === "lawyer" ? "/lawyer/consultations" : "/consultations";
     return `${base}/${notification.data.consultationSlug}`;
   }
+  // The payout queue: only admins ever get these.
+  if (
+    notification.type === "withdrawal_requested" ||
+    notification.type === "withdrawal_payout_failed"
+  ) {
+    return "/admin/withdrawals";
+  }
   switch (notification.type) {
     case "lawyer_verification_submitted":
     case "lawyer_credential_update_submitted":
@@ -129,10 +138,11 @@ function getNotificationLink(
     case "credential_update_rejected":
       return "/lawyer/profile";
     case "topup_succeeded":
-      return "/wallet";
     case "withdrawal_paid":
     case "withdrawal_rejected":
-      return "/wallet";
+      // A lawyer's wallet lives in their own portal (§2); /wallet is the
+      // client's page and turns them away.
+      return role === "lawyer" ? "/lawyer/wallet" : "/wallet";
     default:
       return null;
   }

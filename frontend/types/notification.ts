@@ -27,6 +27,8 @@ export type NotificationType =
   | "dispute_resolved"
   | "dispute_dismissed"
   | "report_resolved"
+  | "withdrawal_requested"
+  | "withdrawal_payout_failed"
   | "topup_succeeded"
   | "withdrawal_paid"
   | "withdrawal_rejected";

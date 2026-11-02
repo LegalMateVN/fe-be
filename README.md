@@ -124,6 +124,15 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
 | Logging | NestJS Logger | ✅ `LoggingInterceptor`, `AllExceptionsFilter` |
 | AI assistant | Gemini + Elasticsearch (hybrid BM25 + vector search) | ✅ in the `ai` repo. The spec's Qdrant is dropped — see [Decisions](#decisions) |
 
+## Running it by hand
+
+[`TESTING.md`](./TESTING.md) walks the whole product through by hand: the
+business loop on MoMo's sandbox (free), one small real-money loop on PayOS
+including an automatic payout, the side branches worth checking (cancel,
+no-show, dispute, instant consultation) and what the books must say
+afterwards. Read its first section before paying anything: a wallet funded by
+the MoMo sandbox must never be paid out through PayOS.
+
 ## Decisions
 
 Where the spec and the code differ, these are the agreed choices. Don't

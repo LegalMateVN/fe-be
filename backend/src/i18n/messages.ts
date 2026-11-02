@@ -347,6 +347,11 @@ const vi = {
   'realtime.deviceRequired': 'Thiếu mã thiết bị',
   'realtime.deviceNotRegistered': 'Thiết bị chưa được đăng ký',
   'realtime.unavailable': 'Chưa bật kết nối realtime',
+
+  // call — gọi điện trong phiên tư vấn
+  'call.unavailable': 'Tính năng gọi điện chưa được bật',
+  'call.notACallService': 'Dịch vụ của phiên này không bao gồm gọi điện',
+  'call.notInProgress': 'Chỉ gọi được trong lúc phiên tư vấn đang diễn ra',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -704,6 +709,10 @@ const en: Record<keyof typeof vi, string> = {
   'realtime.deviceRequired': 'Device id is required',
   'realtime.deviceNotRegistered': 'This device is not registered',
   'realtime.unavailable': 'Realtime is not enabled',
+
+  'call.unavailable': 'Calling is not enabled',
+  'call.notACallService': 'This consultation was not hired as a call',
+  'call.notInProgress': 'Calls are only possible while the consultation runs',
 };
 
 export type MessageKey = keyof typeof vi;

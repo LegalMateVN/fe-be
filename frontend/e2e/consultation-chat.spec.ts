@@ -167,6 +167,18 @@ test.describe.serial("chatting inside a consultation", () => {
     );
   });
 
+  // The bell is for someone who is not looking at the room: the backend
+  // sends one per thread while it is unread (notifyOnce), and it has to
+  // lead back to the consultation the message was written in.
+  test("the lawyer's message leaves a line in the client's bell", async () => {
+    await clientPage.goto("/consultations");
+    await clientPage.getByRole("button", { name: "Thông báo" }).click();
+    const line = clientPage.getByText(`${lawyerName} đã nhắn cho bạn`);
+    await expect(line).toBeVisible();
+    await line.click();
+    await expect(clientPage).toHaveURL(new RegExp(`/consultations/${slug}$`));
+  });
+
   test("the client sends a file and the lawyer opens it", async () => {
     await clientPage.goto(`/consultations/${slug}`);
     const panel = clientPage.getByTestId("chat-panel");

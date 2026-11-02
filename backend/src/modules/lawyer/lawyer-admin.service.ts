@@ -139,6 +139,8 @@ export class LawyerAdminService {
           reviewedBy: true,
           proposedDocuments: true,
           supersededDocuments: true,
+          proposedExperiences: true,
+          supersededExperiences: true,
         },
       },
       order: { practiceAreas: { sortOrder: 'ASC' }, documents: { id: 'ASC' } },

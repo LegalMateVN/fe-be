@@ -310,14 +310,18 @@ export class LawyerDirectoryService {
   }
 }
 
-// What toPublicProfile reads: practice areas, experiences and the active
-// services with their practice area.
+// What toPublicProfile reads: practice areas, the approved (active)
+// experiences and the active services with their practice area.
 function withDetails(
   qb: SelectQueryBuilder<LawyerProfile>,
 ): SelectQueryBuilder<LawyerProfile> {
   return qb
     .leftJoinAndSelect('profile.practiceAreas', 'practiceArea')
-    .leftJoinAndSelect('profile.experiences', 'experience')
+    .leftJoinAndSelect(
+      'profile.experiences',
+      'experience',
+      "experience.status = 'active'",
+    )
     .leftJoinAndSelect('profile.services', 'service', 'service.isActive = true')
     .leftJoinAndSelect('service.practiceArea', 'servicePracticeArea');
 }

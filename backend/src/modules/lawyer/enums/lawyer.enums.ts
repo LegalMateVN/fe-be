@@ -24,11 +24,12 @@ export enum ExperienceType {
 }
 
 // license = chứng chỉ hành nghề luật sư, bar_card = thẻ luật sư,
-// id_card = CCCD.
+// id_card = CCCD, degree = bằng cấp (backs an education entry).
 export enum LawyerDocumentType {
   LICENSE = 'license',
   BAR_CARD = 'bar_card',
   ID_CARD = 'id_card',
+  DEGREE = 'degree',
   OTHER = 'other',
 }
 
@@ -36,6 +37,14 @@ export enum LawyerDocumentType {
 // request that isn't approved yet. SUPERSEDED = replaced by an approved
 // update; kept (file included) so old and new versions can be compared.
 export enum LawyerDocumentStatus {
+  ACTIVE = 'active',
+  PENDING = 'pending',
+  SUPERSEDED = 'superseded',
+}
+
+// Same lifecycle as LawyerDocumentStatus, for education and work entries:
+// once approved they change only through a credential update request.
+export enum LawyerExperienceStatus {
   ACTIVE = 'active',
   PENDING = 'pending',
   SUPERSEDED = 'superseded',

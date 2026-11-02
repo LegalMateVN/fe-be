@@ -12,7 +12,7 @@ import {
   ScheduleRows,
   StatusNotice,
 } from "@/components/consultation/consultation-detail-parts";
-import { ChatPanel } from "@/components/consultation/chat-panel";
+import { OpenChatCard } from "@/components/consultation/open-chat-card";
 import { ConsultationOutcomeView } from "@/components/consultation/consultation-outcome";
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
 import { InstantCountdown } from "@/components/consultation/instant-countdown";
@@ -149,12 +149,9 @@ export default function LawyerConsultationPage() {
           </section>
 
           {consultation.conversationSlug && (
-            // Keyed by the status so the room reloads the moment this page
-            // changes it (sending the outcome closes the composer) instead
-            // of waiting for the next realtime sync.
-            <ChatPanel
-              key={consultation.status}
+            <OpenChatCard
               conversationSlug={consultation.conversationSlug}
+              basePath="/lawyer/messages"
             />
           )}
           {consultation.outcome && <ConsultationOutcomeView outcome={consultation.outcome} />}

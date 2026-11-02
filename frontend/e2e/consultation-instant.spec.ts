@@ -152,13 +152,16 @@ test.describe.serial("instant consultations", () => {
 
     await lawyerPage.waitForURL(`**/lawyer/consultations/${slug}`);
     await expect(lawyerPage.getByTestId("consultation-status")).toHaveText("Đang diễn ra");
-    await expect(lawyerPage.getByTestId("chat-panel")).toBeVisible();
+    // The messages moved to the messenger; the consultation points there.
+    await expect(lawyerPage.getByTestId("open-chat")).toBeVisible();
   });
 
   test("the client's page moves into the consultation on its own", async () => {
     await expect(clientPage.getByTestId("consultation-status")).toHaveText("Đang diễn ra", {
       timeout: RING_TIMEOUT_MS,
     });
+    // And from there the thread is one click away, open for writing.
+    await clientPage.getByTestId("open-chat").click();
     await expect(clientPage.getByTestId("chat-input")).toBeEnabled();
   });
 

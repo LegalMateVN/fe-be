@@ -46,7 +46,15 @@ function captionOf(message: ChatMessage): string {
 // this refetches: a verified hint refreshes it at once, and without Agora
 // the store's poll timer does the same a few seconds later — so the room
 // works either way and never shows anything Agora sent.
-export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
+export function ChatPanel({
+  conversationSlug,
+  // Fills whatever box it is put in (the messenger's middle column)
+  // instead of being a card of its own with a capped thread.
+  fill = false,
+}: {
+  conversationSlug: string;
+  fill?: boolean;
+}) {
   const { t } = useTranslation();
   const syncTick = useRealtimeStore((state) => state.syncTick);
   const connected = useRealtimeStore((state) => state.connected);
@@ -67,7 +75,7 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
   // `failure` this keeps the backend's own wording.
   const [fileError, setFileError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const threadRef = useRef<HTMLDivElement>(null);
   // Only scroll down for a message that is actually new.
   const newestRef = useRef<string | null>(null);
 
@@ -103,12 +111,15 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
     queueMicrotask(load);
   }, [load, syncTick]);
 
+  // Scrolls the thread itself, never scrollIntoView: that walks up every
+  // scrollable ancestor, so a message arriving while the reader was
+  // further down the page yanked the whole page to the top of the room.
   useEffect(() => {
     const newest = messages[messages.length - 1]?.id ?? null;
-    if (newest && newest !== newestRef.current) {
-      newestRef.current = newest;
-      bottomRef.current?.scrollIntoView({ block: "end" });
-    }
+    if (!newest || newest === newestRef.current) return;
+    newestRef.current = newest;
+    const thread = threadRef.current;
+    if (thread) thread.scrollTop = thread.scrollHeight;
   }, [messages]);
 
   const send = async () => {
@@ -176,7 +187,12 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
 
   if (loading) {
     return (
-      <div className="flex h-64 items-center justify-center rounded-xl border">
+      <div
+        className={cn(
+          "flex items-center justify-center",
+          fill ? "h-full" : "h-64 rounded-xl border",
+        )}
+      >
         <Loader2 className="size-5 animate-spin text-muted-foreground" />
       </div>
     );
@@ -194,7 +210,13 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
     : (room.otherParty.name ?? "");
 
   return (
-    <section data-testid="chat-panel" className="flex flex-col rounded-xl border">
+    <section
+      data-testid="chat-panel"
+      className={cn(
+        "flex min-h-0 flex-col",
+        fill ? "h-full" : "rounded-xl border",
+      )}
+    >
       <header className="flex items-center gap-3 border-b px-4 py-3">
         <Avatar className="size-9">
           {room.otherParty.avatarUrl ? (
@@ -237,7 +259,21 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
         onChanged={() => void load()}
       />
 
-      <div className="flex max-h-96 min-h-48 flex-col gap-2 overflow-y-auto px-4 py-3">
+      <div
+        ref={threadRef}
+        className={cn(
+          "flex flex-col overflow-y-auto px-4 py-3",
+          fill ? "min-h-0 flex-1" : "max-h-96 min-h-48",
+        )}
+      >
+        {/* A bubble reading the full width of a wide column is hard to
+            follow, so the thread keeps a column of its own and centres it. */}
+        <div
+          className={cn(
+            "flex flex-1 flex-col gap-2",
+            fill && "mx-auto w-full max-w-2xl",
+          )}
+        >
         {messages.length === 0 ? (
           <p className="my-auto text-center text-sm text-muted-foreground">
             {t("chat.empty")}
@@ -272,7 +308,7 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
             </div>
           ))
         )}
-        <div ref={bottomRef} />
+        </div>
       </div>
 
       <footer className="border-t px-4 py-3">

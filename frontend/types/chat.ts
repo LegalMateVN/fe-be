@@ -132,6 +132,9 @@ export interface Message {
   // suggestions under a "no_context" answer filter by it (see
   // lawyer-suggestions.tsx).
   practiceArea?: string | null;
+  // Slugs of the lawyers a "lawyer_info" answer names, in order — a card
+  // is shown for each (AnswerLawyers in lawyer-suggestions.tsx).
+  lawyers?: string[] | null;
   citations?: Citation[];
   // The language the AI detected for THIS ANSWER (e.g. "Vietnamese",
   // "English") — used to show the right "Nguồn"/"Source" word matching
@@ -181,6 +184,7 @@ export interface ChatMessageDto {
   attachments?: Attachment[] | null;
   status?: string | null;
   practiceArea?: string | null;
+  lawyers?: string[] | null;
 }
 
 // GET .../messages returns pages, newest first — see

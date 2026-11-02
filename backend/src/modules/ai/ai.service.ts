@@ -129,6 +129,10 @@ export interface AskResult {
   // AskPracticeArea sent), null when it isn't a legal question or matches
   // none — the chat suggests lawyers in that area on no_context.
   practice_area?: string | null;
+  // Slugs of the lawyers a "lawyer_info" answer names (a question about
+  // the platform's lawyers, answered from the public lawyer endpoints) —
+  // the chat shows a card for each. Absent/empty for every other status.
+  lawyers?: string[];
 }
 
 // A practice area the AI service's intent guard may tag the question with

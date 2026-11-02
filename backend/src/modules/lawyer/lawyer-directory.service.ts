@@ -125,6 +125,9 @@ export class LawyerDirectoryService {
         minRating: query.minRating,
       });
     }
+    if (query.slugs?.length) {
+      qb.andWhere('profile.slug IN (:...slugs)', { slugs: query.slugs });
+    }
 
     applySort(qb, query.sort ?? LawyerDirectorySort.RATING);
 

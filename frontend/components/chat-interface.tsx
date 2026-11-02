@@ -47,7 +47,10 @@ import remarkGfm from "remark-gfm";
 
 import { ChatAttachmentViewer } from "@/components/chat-attachment-viewer";
 import { DocumentCitationViewer } from "@/components/document-citation-viewer";
-import { LawyerSuggestions } from "@/components/lawyer-suggestions";
+import {
+  AnswerLawyers,
+  LawyerSuggestions,
+} from "@/components/lawyer-suggestions";
 import { SuggestedQuestions } from "@/components/suggested-questions";
 import {
   AlertDialog,
@@ -3011,6 +3014,9 @@ export default function ChatInterface({
                       {msg.status === "no_context" && (
                         <LawyerSuggestions practiceArea={msg.practiceArea} />
                       )}
+                      {msg.status === "lawyer_info" && msg.lawyers?.length ? (
+                        <AnswerLawyers slugs={msg.lawyers} />
+                      ) : null}
                       {msg.content.trim() && (
                         <div className="mt-1.5 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
                           <Button

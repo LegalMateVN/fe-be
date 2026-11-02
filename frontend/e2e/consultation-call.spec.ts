@@ -37,6 +37,9 @@ test.describe.serial("calling inside a consultation", () => {
   let lawyer: ApprovedLawyer;
   let client: Session;
   let slug = "";
+  // Whether this deployment can place calls at all — the backend's own
+  // answer, which the room renders from.
+  let canCall = false;
 
   test.beforeAll(async ({ request }) => {
     test.setTimeout(180_000);
@@ -109,6 +112,17 @@ test.describe.serial("calling inside a consultation", () => {
     expect(accepted.ok()).toBe(true);
     // A call is only possible while the consultation runs (§4).
     await startConsultationNow(slug);
+
+    const detail = await request.get(`${API_URL}/consultations/${slug}`, {
+      headers: { Authorization: `Bearer ${client.token}` },
+    });
+    const conversationSlug: string = (await detail.json()).data
+      .conversationSlug;
+    const room = await request.get(
+      `${API_URL}/conversations/${conversationSlug}`,
+      { headers: { Authorization: `Bearer ${client.token}` } },
+    );
+    canCall = (await room.json()).data.canCall;
   });
 
   test.afterAll(async ({ request }) => {
@@ -116,16 +130,25 @@ test.describe.serial("calling inside a consultation", () => {
     await deleteUserByEmail(request, admin, clientEmail);
   });
 
-  test("says calling is off when the stack has no Agora account", async ({
+  // Whether a call can be placed depends on the deployment's Agora keys, so
+  // the room is checked against what the backend says rather than against
+  // one assumed setup: with Agora the button is there, without it the room
+  // says so instead of offering a button that could only fail.
+  test("offers a call, or says calling is off — whichever is true here", async ({
     page,
   }) => {
     await useSession(page, client);
     await page.goto(`/consultations/${slug}`);
     await expect(page.getByTestId("chat-panel")).toBeVisible();
-    await expect(page.getByTestId("call-unavailable")).toBeVisible();
-    // No button that would only fail when pressed.
-    await expect(page.getByTestId("call-start")).toHaveCount(0);
-    // Chat is unaffected: it has its own fallback.
+
+    if (canCall) {
+      await expect(page.getByTestId("call-start")).toBeVisible();
+      await expect(page.getByTestId("call-unavailable")).toHaveCount(0);
+    } else {
+      await expect(page.getByTestId("call-unavailable")).toBeVisible();
+      await expect(page.getByTestId("call-start")).toHaveCount(0);
+    }
+    // Chat is unaffected either way: it has its own fallback.
     await expect(page.getByTestId("chat-input")).toBeVisible();
   });
 

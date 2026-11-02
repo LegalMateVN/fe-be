@@ -153,7 +153,10 @@ export class LawyerMeController {
   }
 
   @Post('experiences')
-  @ApiOperation({ summary: 'Add an education or work history entry' })
+  @ApiOperation({
+    summary:
+      'Add an education or work history entry — only while draft or rejected (afterwards through a credential update request)',
+  })
   async addExperience(
     @CurrentUser() user: User,
     @Body() dto: CreateLawyerExperienceDto,
@@ -306,6 +309,35 @@ export class LawyerMeController {
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<MyLawyerProfileResponse>> {
     const profile = await this.credentialUpdateService.removeDocument(
+      user.id,
+      id,
+    );
+    return new ResponseData(profile, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Post('credential-update/experiences')
+  @ApiOperation({
+    summary:
+      'Propose a new education or work entry (shown once approved). To edit one, also remove the old one via supersedeExperienceIds',
+  })
+  async addCredentialUpdateExperience(
+    @CurrentUser() user: User,
+    @Body() dto: CreateLawyerExperienceDto,
+  ): Promise<ResponseData<MyLawyerProfileResponse>> {
+    const profile = await this.credentialUpdateService.addExperience(
+      user.id,
+      dto,
+    );
+    return new ResponseData(profile, HttpStatus.CREATED, HttpMessage.CREATED);
+  }
+
+  @Delete('credential-update/experiences/:id')
+  @ApiOperation({ summary: 'Remove a proposed entry from the draft' })
+  async removeCredentialUpdateExperience(
+    @CurrentUser() user: User,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<MyLawyerProfileResponse>> {
+    const profile = await this.credentialUpdateService.removeExperience(
       user.id,
       id,
     );

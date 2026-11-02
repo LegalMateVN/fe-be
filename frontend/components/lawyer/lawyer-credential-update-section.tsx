@@ -7,6 +7,8 @@ import {
   FilePlus2,
   FileText,
   Loader2,
+  Pencil,
+  Plus,
   Send,
   Trash2,
   Upload,
@@ -15,6 +17,8 @@ import {
 import { useRef, useState } from "react";
 
 import { CredentialChangeSummary } from "@/components/lawyer/credential-change-summary";
+import { ExperienceFormDialog } from "@/components/lawyer/experience-form-dialog";
+import { ExperienceItem } from "@/components/lawyer/experience-item";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -51,6 +55,8 @@ import * as lawyerService from "@/services/lawyer.service";
 import type {
   LawyerDocument,
   LawyerDocumentType,
+  LawyerExperience,
+  LawyerExperiencePayload,
   MyLawyerProfile,
 } from "@/types/lawyer";
 
@@ -61,9 +67,10 @@ interface LawyerCredentialUpdateSectionProps {
   onChange: (profile: MyLawyerProfile) => void;
 }
 
-// An approved lawyer's way to change what the admin vouched for: a request
-// that only takes effect once an admin approves it. Old documents are kept
-// as "replaced" after approval, never deleted.
+// An approved lawyer's way to change what the admin vouched for (license
+// number, bar association, documents, education and work entries): a
+// request that only takes effect once an admin approves it. Old documents
+// and removed entries are kept after approval, never deleted.
 export function LawyerCredentialUpdateSection({
   profile,
   onChange,
@@ -81,6 +88,12 @@ export function LawyerCredentialUpdateSection({
   const [replacedIds, setReplacedIds] = useState<Set<number>>(
     () => new Set(update?.supersededDocuments.map((doc) => doc.id)),
   );
+  const [removedExperienceIds, setRemovedExperienceIds] = useState<Set<number>>(
+    () => new Set(update?.supersededExperiences.map((item) => item.id)),
+  );
+  // undefined = dialog closed, null = proposing a new entry, an entry =
+  // proposing a new version of it (the old one is removed on approval).
+  const [proposing, setProposing] = useState<LawyerExperience | null | undefined>();
   const [uploadType, setUploadType] = useState<LawyerDocumentType>("license");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +145,39 @@ export function LawyerCredentialUpdateSection({
     } finally {
       setBusy(null);
     }
+  };
+
+  const saveRemovedExperiences = (next: Set<number>) =>
+    lawyerService.updateCredentialUpdate({ supersedeExperienceIds: [...next] });
+
+  const toggleRemoveExperience = async (
+    experience: LawyerExperience,
+    remove: boolean,
+  ) => {
+    const previous = removedExperienceIds;
+    const next = new Set(previous);
+    if (remove) next.add(experience.id);
+    else next.delete(experience.id);
+    setRemovedExperienceIds(next);
+    setBusy(`remove-experience-${experience.id}`);
+    setError(null);
+    try {
+      onChange(await saveRemovedExperiences(next));
+    } catch (err: unknown) {
+      setRemovedExperienceIds(previous);
+      setError(getApiErrorMessage(err) || t("credentialUpdate.actionError"));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  // An edit proposes the new version, then marks the old entry for removal.
+  const proposeExperience = async (payload: LawyerExperiencePayload) => {
+    const added = await lawyerService.addCredentialUpdateExperience(payload);
+    if (!proposing) return added;
+    const next = new Set(removedExperienceIds).add(proposing.id);
+    setRemovedExperienceIds(next);
+    return saveRemovedExperiences(next);
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -301,6 +347,86 @@ export function LawyerCredentialUpdateSection({
             </div>
           )}
 
+          <div data-testid="credential-update-experiences">
+            <p className="mb-1 text-sm font-medium">
+              {t("credentialUpdate.currentExperiences")}
+            </p>
+            <p className="mb-2 text-xs text-muted-foreground">
+              {t("credentialUpdate.experienceHint")}
+            </p>
+            {profile.experiences.length > 0 && (
+              <ul className="mb-2 space-y-1.5">
+                {profile.experiences.map((experience) => (
+                  <li
+                    key={experience.id}
+                    className="flex items-start gap-3 rounded-md border px-2.5 py-2 text-sm"
+                  >
+                    <ExperienceItem experience={experience} />
+                    <div className="flex shrink-0 items-center gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        onClick={() => setProposing(experience)}
+                        disabled={busy !== null || removedExperienceIds.has(experience.id)}
+                        title={t("lawyerExperience.editTitle")}
+                        aria-label={t("lawyerExperience.editTitle")}
+                      >
+                        <Pencil className="size-4" />
+                      </Button>
+                      <label className="flex items-center gap-1.5 text-xs">
+                        <input
+                          type="checkbox"
+                          className="size-4 rounded border-border"
+                          checked={removedExperienceIds.has(experience.id)}
+                          onChange={(e) =>
+                            void toggleRemoveExperience(experience, e.target.checked)
+                          }
+                          disabled={busy !== null}
+                        />
+                        {t("credentialUpdate.removeLabel")}
+                      </label>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {update.newExperiences.length > 0 && (
+              <ul className="mb-2 space-y-1.5">
+                {update.newExperiences.map((experience) => (
+                  <li
+                    key={experience.id}
+                    className="flex items-start gap-3 rounded-md bg-muted/50 px-2.5 py-2 text-sm"
+                  >
+                    <ExperienceItem experience={experience} />
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() =>
+                        run(`delete-experience-${experience.id}`, () =>
+                          lawyerService.deleteCredentialUpdateExperience(experience.id),
+                        )
+                      }
+                      disabled={busy !== null}
+                      title={t("lawyerExperience.deleteTitle")}
+                      aria-label={t("lawyerExperience.deleteTitle")}
+                      className="shrink-0 text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="size-4" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Button
+              variant="outline"
+              onClick={() => setProposing(null)}
+              disabled={busy !== null}
+            >
+              <Plus className="size-4" />
+              {t("credentialUpdate.addExperience")}
+            </Button>
+          </div>
+
           <div>
             <p className="mb-1 text-sm font-medium">
               {t("credentialUpdate.currentDocuments")}
@@ -439,6 +565,21 @@ export function LawyerCredentialUpdateSection({
             </Button>
           </div>
         </div>
+      )}
+
+      {proposing !== undefined && (
+        <ExperienceFormDialog
+          experience={proposing}
+          title={
+            proposing
+              ? t("credentialUpdate.editExperienceTitle")
+              : t("lawyerExperience.addTitle")
+          }
+          description={t("credentialUpdate.experienceDialogDescription")}
+          onSave={proposeExperience}
+          onSaved={onChange}
+          onClose={() => setProposing(undefined)}
+        />
       )}
 
       <AlertDialog open={showCancel} onOpenChange={setShowCancel}>

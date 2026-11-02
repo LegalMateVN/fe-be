@@ -37,4 +37,16 @@ export class UpdateCredentialUpdateDto {
   @ArrayMaxSize(10)
   @IsInt({ each: true })
   supersedeDocumentIds?: number[];
+
+  @ApiPropertyOptional({
+    type: [Number],
+    description:
+      'Active education/work entries this request removes (an edit = remove the old one + propose a new one); kept as superseded once approved',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayUnique()
+  @ArrayMaxSize(20)
+  @IsInt({ each: true })
+  supersedeExperienceIds?: number[];
 }

@@ -49,6 +49,11 @@ export enum NotificationType {
   // a burst of messages is one bell. data: { consultationSlug,
   // serviceName, name (the sender) }
   NEW_MESSAGE = 'new_message',
+  // To whoever never picked up, when a call of theirs was given up on or
+  // rang out (step 8). A refusal sends nothing: they know, and the caller
+  // sees it in the room. data: { consultationSlug, serviceName, name (the
+  // caller) }
+  CALL_MISSED = 'call_missed',
   // To the lawyer, when the client reviews a consultation.
   // data: { consultationSlug, serviceName, rating, name (the client) }
   REVIEW_RECEIVED = 'review_received',

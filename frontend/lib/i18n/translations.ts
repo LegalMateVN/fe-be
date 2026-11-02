@@ -1673,7 +1673,8 @@ export const vi = {
   "instantRequest.accept": "Nhận và bắt đầu",
 
   // call — gọi điện trong phiên tư vấn (phase2-data-model.md §4)
-  "call.start": "Gọi điện",
+  "call.start": "Gọi thoại",
+  "call.startVideo": "Gọi video",
   "call.calling": "Đang gọi…",
   "call.incoming": "{name} đang gọi cho bạn",
   "call.answer": "Trả lời",
@@ -3357,7 +3358,8 @@ export const en: Record<keyof typeof vi, string> = {
   "instantRequest.reject": "Decline",
   "instantRequest.accept": "Accept and start",
 
-  "call.start": "Call",
+  "call.start": "Voice call",
+  "call.startVideo": "Video call",
   "call.calling": "Calling…",
   "call.incoming": "{name} is calling you",
   "call.answer": "Answer",

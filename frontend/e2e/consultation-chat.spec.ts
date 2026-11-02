@@ -196,6 +196,18 @@ test.describe.serial("chatting inside a consultation", () => {
       mimeType: "image/png",
       buffer: PNG,
     });
+    // The file waits in the composer, where it can still be taken off,
+    // and only goes when the message is sent.
+    const draft = clientPage.getByTestId("chat-attachment-draft");
+    await expect(draft).toContainText("hop-dong.png");
+    await draft.getByTestId("chat-attachment-remove").click();
+    await expect(draft).toHaveCount(0);
+    await clientPage.getByTestId("chat-file-input").setInputFiles({
+      name: "hop-dong.png",
+      mimeType: "image/png",
+      buffer: PNG,
+    });
+    await clientPage.getByTestId("chat-send").click();
     await expect(panel).toContainText("Hợp đồng của em đây.");
     await expect(panel.getByTestId("chat-attachment")).toBeVisible();
     await expect(clientPage.getByTestId("chat-input")).toHaveValue("");
@@ -220,6 +232,7 @@ test.describe.serial("chatting inside a consultation", () => {
       mimeType: "image/png",
       buffer: Buffer.from("<html><script>alert(1)</script></html>"),
     });
+    await clientPage.getByTestId("chat-send").click();
     await expect(clientPage.getByTestId("chat-file-error")).toContainText(
       "Chỉ gửi được file PDF, JPG, PNG hoặc WEBP",
     );

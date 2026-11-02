@@ -60,6 +60,36 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
   (xoá trong `AccountPurgeService.anonymize`) hay bản ghi cần giữ
   (`ON DELETE RESTRICT`) (§7).
 
+**Giao diện nhắn tin và gọi — nhánh `feat/messenger-ui`, chưa xong.** Trang
+`/messages` ba cột, thẻ file, dán ảnh, gửi nhiều file đã làm; năm việc dưới đây
+thì chưa:
+
+- ⬜ **Chấm đỏ chưa đọc phản ứng chậm.** Hiện phòng chat chỉ đánh dấu đã đọc khi
+  vòng đồng bộ mang về tin chưa đọc, nên bấm vào ô nhập hay giữa đoạn chat thì
+  một lúc chấm mới tắt. Cần đánh dấu ngay lúc người dùng chạm vào phòng (focus
+  ô nhập, cuộn tới đáy) và **bỏ chấm ở danh sách ngay** (cập nhật lạc quan)
+  thay vì chờ máy chủ trả lời — `components/consultation/chat-panel.tsx` và
+  `components/messenger/messenger-threads.tsx`.
+- ⬜ **Dòng xem trước của tin có file**: hiện đang in tên file
+  (`istockphoto-1151557689-612x612.jpg`). Phải đọc thành "Đã gửi 1 ảnh" / "Đã
+  gửi 1 file" / "Đã gửi 2 ảnh" theo loại và số lượng. Chỗ dựng câu này là
+  `previewOf` trong `consultation-messages.service.ts` (backend trả sẵn chuỗi),
+  nên sửa ở đó cho cả hộp thư lẫn dock sau này dùng chung.
+- ⬜ **Nút ẩn/hiện cột thông tin bên phải** (file, liên kết) trong
+  `components/messenger/messenger.tsx`; nhớ giữ lựa chọn đó lại giữa các lần
+  mở (localStorage) và vẫn ẩn sẵn dưới màn `xl`.
+- ⬜ **Dock chat nổi ở mọi trang** như Messenger: nút tròn góc phải dưới có
+  badge chưa đọc, mở cửa sổ nhỏ ~340×460 (danh sách → chọn người → nhắn), thu
+  nhỏ/đóng/mở trang lớn, trạng thái giữ trong store nên chuyển trang không mất;
+  mobile mở dạng sheet toàn màn. Phải sắp chỗ với nút trợ lý AI đang nổi sẵn ở
+  góc đó.
+- ⬜ **Cuộc gọi mở cửa sổ riêng** như Messenger: route `/call/[slug]` không
+  header/footer, `window.open` ~960×640, video người kia chiếm khung lớn và
+  mình ở góc; chuông cuộc gọi đến hiện ở **mọi trang** (không chỉ trong phòng
+  chat), đóng cửa sổ là cúp máy. Hook `components/consultation/use-call.ts` đã
+  tách sẵn để cửa sổ đó dùng lại nguyên vẹn; popup chỉ mở được từ một cú bấm
+  của người dùng, bị chặn thì rơi về mở tab mới.
+
 Theo đúng convention hiện có của `backend/`: bảng PascalCase số nhiều, `id`
 integer tự tăng, cột `slug` uuid cho những gì lộ ra URL, cột camelCase, enum là
 Postgres enum, migration SQL viết tay đánh số tiếp từ `1700000000029`, tin nhắn

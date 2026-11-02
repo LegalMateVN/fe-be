@@ -3,6 +3,7 @@
 import { Loader2, Paperclip, SendHorizontal, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { CallPanel } from "@/components/consultation/call-panel";
 import { ChatAttachmentView } from "@/components/consultation/chat-attachment";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -223,6 +224,18 @@ export function ChatPanel({ conversationSlug }: { conversationSlug: string }) {
           </span>
         ) : null}
       </header>
+
+      {/* The call of this consultation (§4, "Gọi điện trong phiên"). It
+          reads the room's own state, so a call started by the other side
+          shows up with the next refetch — which a hint makes immediate. */}
+      <CallPanel
+        consultationSlug={room.activeConsultation?.slug ?? null}
+        partyName={partyName}
+        canCall={room.canCall}
+        blockedReason={room.callBlockedReason}
+        activeCall={room.activeCall}
+        onChanged={() => void load()}
+      />
 
       <div className="flex max-h-96 min-h-48 flex-col gap-2 overflow-y-auto px-4 py-3">
         {messages.length === 0 ? (

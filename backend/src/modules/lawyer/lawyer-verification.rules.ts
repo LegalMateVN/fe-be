@@ -1,4 +1,8 @@
-import { LawyerDocumentType, VerificationStatus } from './enums/lawyer.enums';
+import {
+  ExperienceType,
+  LawyerDocumentType,
+  VerificationStatus,
+} from './enums/lawyer.enums';
 
 // Pure rules for the lawyer verification flow (phase2-data-model.md §5),
 // kept free of DB/Nest dependencies so they're unit-tested directly
@@ -49,6 +53,22 @@ export function canEditSensitiveFields(status: VerificationStatus): boolean {
 
 export function canManageDocuments(status: VerificationStatus): boolean {
   return OPEN_FOR_SUBMISSION.includes(status);
+}
+
+// Education and work entries are edited directly only before the first
+// approval (the admin reviews them with the rest of the profile); after it,
+// through a credential update request, like the documents.
+export function canManageExperiences(status: VerificationStatus): boolean {
+  return OPEN_FOR_SUBMISSION.includes(status);
+}
+
+// A current workplace (no end date) needs its address — the admin checks it
+// and may call to confirm. Past workplaces and education don't.
+export function needsWorkAddress(
+  type: ExperienceType,
+  toDate: string | null,
+): boolean {
+  return type === ExperienceType.WORK && toDate === null;
 }
 
 export function canSubmitForReview(status: VerificationStatus): boolean {
@@ -111,6 +131,9 @@ export interface CredentialUpdateCheckInput {
   activeDocuments: { id: number; type: LawyerDocumentType }[];
   supersedeDocumentIds: number[];
   newDocumentTypes: LawyerDocumentType[];
+  activeExperienceIds: number[];
+  supersedeExperienceIds: number[];
+  newExperienceCount: number;
 }
 
 export interface CredentialUpdateCheck {
@@ -130,6 +153,10 @@ export function checkCredentialUpdate(
   const superseded = new Set(
     input.supersedeDocumentIds.filter((id) => activeIds.has(id)),
   );
+  const activeExperienceIds = new Set(input.activeExperienceIds);
+  const removesExperience = input.supersedeExperienceIds.some((id) =>
+    activeExperienceIds.has(id),
+  );
   const resultingTypes = [
     ...input.activeDocuments
       .filter((doc) => !superseded.has(doc.id))
@@ -147,7 +174,9 @@ export function checkCredentialUpdate(
       input.proposed.licenseNumber !== input.current.licenseNumber ||
       input.proposed.barAssociation !== input.current.barAssociation ||
       superseded.size > 0 ||
-      input.newDocumentTypes.length > 0,
+      input.newDocumentTypes.length > 0 ||
+      removesExperience ||
+      input.newExperienceCount > 0,
     missingRequirements: missing,
   };
 }

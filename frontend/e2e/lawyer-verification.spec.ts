@@ -21,6 +21,8 @@ test.describe.serial("lawyer verification", () => {
   const lawyerEmail = `e2e-lawyer-${suffix}@example.com`;
   const licenseNumber = `E2E-${suffix}`;
   const rejectionReason = "Ảnh thẻ luật sư bị mờ, vui lòng tải lại bản rõ nét.";
+  const workAddress = `${suffix} Nguyễn Huệ, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh`;
+  const newWorkAddress = `${suffix} Lê Lợi, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh`;
 
   let admin: Session;
   let lawyerPage: Page;
@@ -90,6 +92,19 @@ test.describe.serial("lawyer verification", () => {
     await expect(dialog).toBeHidden();
     await expect(page.getByText("Cử nhân Luật")).toBeVisible();
 
+    // A current workplace needs its address; a past one or education doesn't.
+    await page.getByRole("button", { name: "Thêm", exact: true }).click();
+    await dialog.getByRole("button", { name: "Công tác" }).click();
+    await dialog.getByLabel("Chức danh").fill("Luật sư thành viên");
+    await dialog.getByLabel("Nơi công tác", { exact: true }).fill("Công ty Luật Kiểm Thử");
+    await dialog.getByLabel("Từ ngày").fill("2017-01-01");
+    await dialog.getByRole("button", { name: "Lưu", exact: true }).click();
+    await expect(dialog).toContainText("Vui lòng nhập địa chỉ nơi bạn đang công tác.");
+    await dialog.getByLabel("Địa chỉ nơi công tác").fill(workAddress);
+    await dialog.getByRole("button", { name: "Lưu", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(workAddress)).toBeVisible();
+
     // Rejected by content, not extension: the server checks the file's
     // signature, so an HTML page renamed to .png never gets stored.
     await pickFile(page, "license", {
@@ -126,6 +141,8 @@ test.describe.serial("lawyer verification", () => {
     await page.waitForURL(/\/admin\/lawyers\/\d+$/);
 
     await expect(page.getByText(SAMPLE_PDF.name)).toBeVisible();
+    // The admin checks the workplace address too (and may call to confirm).
+    await expect(page.getByText(workAddress)).toBeVisible();
     // A document opens in a new tab through a signed, short-lived URL. The
     // image is used here: headless Chromium has no PDF viewer and turns a
     // PDF tab into a download.
@@ -187,8 +204,11 @@ test.describe.serial("lawyer verification", () => {
     await expect(page.getByTestId("lawyer-status-banner")).toContainText("Đã duyệt");
     await expect(page.getByLabel("Số chứng chỉ hành nghề")).toBeDisabled();
     await expect(page.getByLabel("Số chứng chỉ hành nghề")).toHaveValue(licenseNumber);
-    await expect(page.getByText("hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ")).toBeVisible();
+    await expect(page.getByText("Số chứng chỉ và đoàn luật sư đã được duyệt.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Tải lên" })).toHaveCount(0);
+    // Education and work history are reviewed too: no direct edits any more.
+    await expect(page.getByText("Học vấn và công tác đã được duyệt.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Thêm", exact: true })).toHaveCount(0);
 
     await page.getByLabel("Giới thiệu").fill("Luật sư 9 năm kinh nghiệm tranh chấp đất đai.");
     await page.getByRole("button", { name: "Lưu thông tin" }).click();
@@ -201,7 +221,7 @@ test.describe.serial("lawyer verification", () => {
 
     // Lawyer drafts and submits the first request.
     await lawyerPage.reload();
-    await draftCredentialUpdate(lawyerPage, newLicense, newPdf);
+    await draftCredentialUpdate(lawyerPage, newLicense, newWorkAddress, newPdf);
 
     // Admin sees old → new and rejects it; the live profile is untouched.
     await adminPage.reload();
@@ -210,6 +230,8 @@ test.describe.serial("lawyer verification", () => {
     await expect(request).toContainText(newLicense);
     await expect(request.getByTestId("credential-new-documents")).toContainText(newPdf.name);
     await expect(request.getByTestId("credential-replaced-documents")).toContainText(SAMPLE_PDF.name);
+    await expect(request.getByTestId("credential-new-experiences")).toContainText(newWorkAddress);
+    await expect(request.getByTestId("credential-removed-experiences")).toContainText(workAddress);
     await request.getByRole("button", { name: "Từ chối" }).click();
     const rejectDialog = adminPage.getByRole("dialog");
     await rejectDialog.getByLabel("Lý do từ chối").fill("Chứng chỉ mới bị mờ, vui lòng tải lại.");
@@ -222,7 +244,9 @@ test.describe.serial("lawyer verification", () => {
     const section = lawyerPage.getByTestId("credential-update-section");
     await expect(section).toContainText("Chứng chỉ mới bị mờ");
     await expect(lawyerPage.getByLabel("Số chứng chỉ hành nghề", { exact: true })).toHaveValue(licenseNumber);
-    await draftCredentialUpdate(lawyerPage, newLicense, newPdf);
+    // The rejected request's entries never reached the profile.
+    await expect(lawyerPage.getByText(newWorkAddress)).toHaveCount(0);
+    await draftCredentialUpdate(lawyerPage, newLicense, newWorkAddress, newPdf);
 
     // Admin approves: the new number applies, the old certificate is kept.
     await adminPage.reload();
@@ -241,6 +265,9 @@ test.describe.serial("lawyer verification", () => {
     await expect(section.getByTestId("credential-replaced-documents")).toContainText(SAMPLE_PDF.name);
     await expect(lawyerPage.getByTestId("document-row-license")).toContainText(newPdf.name);
     await expect(lawyerPage.getByTestId("previous-documents")).toContainText(SAMPLE_PDF.name);
+    // The edited workplace replaced the old one on the profile.
+    await expect(lawyerPage.getByText(newWorkAddress).first()).toBeVisible();
+    await expect(section.getByTestId("credential-removed-experiences")).toContainText(workAddress);
   });
 
   test("admin locks the account and the lawyer is signed out", async () => {
@@ -311,13 +338,32 @@ async function uploadDocument(page: Page, type: "license" | "bar_card", file: Up
   await expect(page.getByTestId(`document-row-${type}`)).toContainText(file.name);
 }
 
-// Starts a credential update that changes the license number and replaces
-// the license document, then submits it.
-async function draftCredentialUpdate(page: Page, newLicense: string, newPdf: UploadFile) {
+// Starts a credential update that changes the license number, edits the
+// current workplace (new address) and replaces the license document, then
+// submits it.
+async function draftCredentialUpdate(
+  page: Page,
+  newLicense: string,
+  newWorkAddress: string,
+  newPdf: UploadFile,
+) {
   const section = page.getByTestId("credential-update-section");
   await section.getByRole("button", { name: "Tạo yêu cầu cập nhật" }).click();
   await section.getByLabel("Số chứng chỉ hành nghề mới").fill(newLicense);
   await section.getByRole("button", { name: "Lưu thay đổi" }).click();
+  // Editing an approved entry proposes a new version and removes the old one.
+  const currentWorkplace = section
+    .getByTestId("credential-update-experiences")
+    .getByRole("listitem")
+    .filter({ hasText: "Công ty Luật Kiểm Thử" })
+    .first();
+  await currentWorkplace.getByRole("button", { name: "Sửa" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Địa chỉ nơi công tác").fill(newWorkAddress);
+  await dialog.getByRole("button", { name: "Lưu", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(currentWorkplace.getByRole("checkbox", { name: "Gỡ" })).toBeChecked();
+  await expect(section).toContainText(newWorkAddress);
   await section
     .getByRole("listitem")
     .filter({ hasText: SAMPLE_PDF.name })

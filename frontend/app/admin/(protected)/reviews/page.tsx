@@ -46,7 +46,7 @@ const SORTS: { value: ReviewSort; label: TranslationKey }[] = [
 // and hiding the abusive ones from the profile and the lawyer's rating.
 export default function AdminReviewsPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("adminReviews.title")} · LegalMate Admin`);
+  useDocumentTitle(`${t("adminReviews.title")} · LegalMateVN Admin`);
   const [visibility, setVisibility] = useState<ReviewVisibility>("all");
   const [rating, setRating] = useState("all");
   const [anonymity, setAnonymity] = useState<ReviewAnonymity>("all");

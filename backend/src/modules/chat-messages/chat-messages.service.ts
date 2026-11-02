@@ -5,20 +5,27 @@ import { Model } from 'mongoose';
 import {
   AiService,
   AskAttachment,
+  AskBookingDraft,
   AskChatTurn,
+  AskPracticeArea,
   Citation,
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
+import { PracticeAreaService } from '../practice-area/practice-area.service';
 import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity';
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { UserService } from '../user/user.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
 import { t } from '../../i18n/messages';
 import { ChatAttachmentService } from './chat-attachment.service';
-import { ChatMessage, TokenUsage } from './schemas/chat-message.schema';
+import {
+  ChatBookingDraft,
+  ChatMessage,
+  TokenUsage,
+} from './schemas/chat-message.schema';
 import { CreateMessageDto, MessageRole } from './dto/create-message.dto';
 
 // The AI service returns token_usage in snake_case (raw JSON from
@@ -31,6 +38,25 @@ const toMongoTokenUsage = (usage: AiTokenUsage): TokenUsage => ({
   totalTokens: usage.total_tokens,
   embeddingCharacters: usage.embedding_characters,
 });
+
+// Same snake_case -> camelCase conversion for the AI's pre-filled booking.
+const toChatBookingDraft = (
+  draft: AskBookingDraft | null | undefined,
+): ChatBookingDraft | null =>
+  draft
+    ? {
+        lawyerSlug: draft.lawyer_slug,
+        lawyerName: draft.lawyer_name,
+        serviceId: draft.service_id,
+        serviceName: draft.service_name,
+        channel: draft.channel,
+        durationMinutes: draft.duration_minutes,
+        price: draft.price,
+        mode: draft.mode,
+        startAt: draft.start_at,
+        problemDescription: draft.problem_description,
+      }
+    : null;
 
 const HISTORY_LIMIT = 10;
 // Used instead of HISTORY_LIMIT when the question looks like a request to
@@ -100,6 +126,7 @@ export class ChatMessagesService {
     private readonly geminiProviderService: GeminiProviderService,
     private readonly chatAttachmentService: ChatAttachmentService,
     private readonly userService: UserService,
+    private readonly practiceAreaService: PracticeAreaService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
@@ -188,13 +215,17 @@ export class ChatMessagesService {
     // calling the AI service, see latency-optimization-notes.md in the
     // "ai" repo (the backend side contributes very little compared to the
     // AI service, but this is a safe win with no tradeoff).
-    const [thinkingLevel, { provider: geminiProvider, model: geminiModel }] =
-      await Promise.all([
-        this.thinkingLevelService.resolveForRequest(
-          createMessageDto.thinkingLevelId,
-        ),
-        this.geminiProviderService.getCurrentConfig(),
-      ]);
+    const [
+      thinkingLevel,
+      { provider: geminiProvider, model: geminiModel },
+      practiceAreas,
+    ] = await Promise.all([
+      this.thinkingLevelService.resolveForRequest(
+        createMessageDto.thinkingLevelId,
+      ),
+      this.geminiProviderService.getCurrentConfig(),
+      this.getAskPracticeAreas(),
+    ]);
 
     return this.replyWithAi(
       sessionId,
@@ -205,6 +236,7 @@ export class ChatMessagesService {
       thinkingLevel,
       geminiProvider,
       geminiModel,
+      practiceAreas,
       attachments,
     );
   }
@@ -277,13 +309,17 @@ export class ChatMessagesService {
     // calling the AI service, see latency-optimization-notes.md in the
     // "ai" repo (the backend side contributes very little compared to the
     // AI service, but this is a safe win with no tradeoff).
-    const [thinkingLevel, { provider: geminiProvider, model: geminiModel }] =
-      await Promise.all([
-        this.thinkingLevelService.resolveForRequest(
-          createMessageDto.thinkingLevelId,
-        ),
-        this.geminiProviderService.getCurrentConfig(),
-      ]);
+    const [
+      thinkingLevel,
+      { provider: geminiProvider, model: geminiModel },
+      practiceAreas,
+    ] = await Promise.all([
+      this.thinkingLevelService.resolveForRequest(
+        createMessageDto.thinkingLevelId,
+      ),
+      this.geminiProviderService.getCurrentConfig(),
+      this.getAskPracticeAreas(),
+    ]);
 
     await this.streamAiReply(
       sessionId,
@@ -294,6 +330,7 @@ export class ChatMessagesService {
       thinkingLevel,
       geminiProvider,
       geminiModel,
+      practiceAreas,
       res,
       attachments,
     );
@@ -308,6 +345,7 @@ export class ChatMessagesService {
     thinkingLevel: ThinkingLevel,
     geminiProvider: GeminiProvider,
     geminiModel: string,
+    practiceAreas: AskPracticeArea[],
     res: Response,
     attachments?: AskAttachment[],
   ): Promise<void> {
@@ -315,6 +353,9 @@ export class ChatMessagesService {
     let fullAnswer = '';
     let status = 'answered';
     let language = 'Vietnamese';
+    let practiceArea: string | null = null;
+    let lawyers: string[] | null = null;
+    let bookingDraft: ChatBookingDraft | null = null;
     let tokenUsage: TokenUsage = {
       promptTokens: 0,
       answerTokens: 0,
@@ -340,6 +381,7 @@ export class ChatMessagesService {
         attachments,
         geminiProvider,
         geminiModel,
+        practiceAreas,
       );
 
       const onClientClose = () => {
@@ -385,6 +427,14 @@ export class ChatMessagesService {
             if (event.token_usage) {
               tokenUsage = toMongoTokenUsage(event.token_usage);
             }
+            const done = event as {
+              practice_area?: string | null;
+              lawyers?: string[];
+              booking?: AskBookingDraft | null;
+            };
+            practiceArea = done.practice_area ?? null;
+            lawyers = done.lawyers?.length ? done.lawyers : null;
+            bookingDraft = toChatBookingDraft(done.booking);
           }
         }
       } finally {
@@ -402,6 +452,10 @@ export class ChatMessagesService {
         content: fullAnswer,
         citations,
         language,
+        status,
+        practiceArea,
+        lawyers,
+        bookingDraft,
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
@@ -418,6 +472,9 @@ export class ChatMessagesService {
           messageId: String(savedMessage._id),
           status,
           language,
+          practiceArea,
+          lawyers,
+          bookingDraft,
         }),
       );
 
@@ -449,6 +506,7 @@ export class ChatMessagesService {
         sessionId,
         role: MessageRole.ASSISTANT,
         content: aiUnavailableMessage,
+        status: 'error',
       });
       const savedFallback = await fallbackMessage.save();
 
@@ -580,6 +638,13 @@ export class ChatMessagesService {
     }));
   }
 
+  // The active practice areas, sent with every question so the AI service
+  // can tag which one it belongs to (see AskResult.practice_area).
+  private async getAskPracticeAreas(): Promise<AskPracticeArea[]> {
+    const areas = await this.practiceAreaService.findActive();
+    return areas.map(({ slug, name }) => ({ slug, name }));
+  }
+
   private async replyWithAi(
     sessionId: number,
     userId: number,
@@ -589,6 +654,7 @@ export class ChatMessagesService {
     thinkingLevel: ThinkingLevel,
     geminiProvider: GeminiProvider,
     geminiModel: string,
+    practiceAreas: AskPracticeArea[],
     attachments?: AskAttachment[],
   ) {
     const startedAt = Date.now();
@@ -602,6 +668,7 @@ export class ChatMessagesService {
         attachments,
         geminiProvider,
         geminiModel,
+        practiceAreas,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 
@@ -611,6 +678,10 @@ export class ChatMessagesService {
         content: aiResult.answer,
         citations: aiResult.citations,
         language: aiResult.language,
+        status: aiResult.status,
+        practiceArea: aiResult.practice_area ?? null,
+        lawyers: aiResult.lawyers?.length ? aiResult.lawyers : null,
+        bookingDraft: toChatBookingDraft(aiResult.booking),
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
@@ -644,6 +715,7 @@ export class ChatMessagesService {
         sessionId,
         role: MessageRole.ASSISTANT,
         content: getAiUnavailableMessage(),
+        status: 'error',
       });
 
       return fallbackMessage.save();

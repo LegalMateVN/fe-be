@@ -1,0 +1,261 @@
+import type { Response } from 'express';
+import { Model } from 'mongoose';
+import { Readable } from 'stream';
+import { formatSseEvent } from '../../global/sse';
+import { AiService } from '../ai/ai.service';
+import { ChatSessionService } from '../chat-session/chat-session.service';
+import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
+import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
+import { PracticeAreaService } from '../practice-area/practice-area.service';
+import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
+import { UserService } from '../user/user.service';
+import { ChatAttachmentService } from './chat-attachment.service';
+import { ChatMessagesService } from './chat-messages.service';
+import { MessageRole } from './dto/create-message.dto';
+import { ChatMessage } from './schemas/chat-message.schema';
+
+type Row = Record<string, unknown>;
+
+// A stand-in for the Mongoose model: `new Model(doc).save()` records the
+// document, `find().sort().limit().exec()` returns the session's history.
+function fakeMessageModel(history: Row[]) {
+  const saved: Row[] = [];
+  class FakeMessage {
+    constructor(doc: Row) {
+      Object.assign(this, doc);
+    }
+
+    save() {
+      const row = { ...(this as unknown as Row), _id: `m${saved.length + 1}` };
+      saved.push(row);
+      return Promise.resolve(row);
+    }
+
+    static find() {
+      const chain = {
+        sort: () => chain,
+        limit: () => chain,
+        exec: () => Promise.resolve([...history]),
+      };
+      return chain;
+    }
+  }
+  return { model: FakeMessage, saved };
+}
+
+function fakeResponse() {
+  const events: Row[] = [];
+  const res = {
+    writableEnded: false,
+    write: (chunk: string) => {
+      events.push(JSON.parse(chunk.slice('data:'.length)) as Row);
+      return true;
+    },
+    on: () => res,
+    off: () => res,
+  };
+  return { res: res as unknown as Response, events };
+}
+
+function aiStream(...events: Row[]): Readable {
+  return Readable.from(events.map((event) => formatSseEvent(event)));
+}
+
+describe('ChatMessagesService — practice area tagging (step 9)', () => {
+  const thinkingLevel = {
+    id: 1,
+    targetWords: 300,
+    maxOutputTokens: 4096,
+    styleKey: 'neutral',
+    labelVi: 'Vừa',
+    labelEn: 'Medium',
+  };
+  const tokenUsage = {
+    prompt_tokens: 10,
+    answer_tokens: 5,
+    thinking_tokens: 0,
+    total_tokens: 15,
+    embedding_characters: 0,
+  };
+
+  function setup(askStream: jest.Mock) {
+    const { model, saved } = fakeMessageModel([
+      { role: 'user', content: 'câu hỏi trước' },
+    ]);
+    const service = new ChatMessagesService(
+      {
+        getSessionForUser: jest.fn().mockResolvedValue({}),
+        touchSession: jest.fn().mockResolvedValue(undefined),
+        addTokenUsage: jest.fn().mockResolvedValue(undefined),
+      } as unknown as ChatSessionService,
+      { askStream } as unknown as AiService,
+      {
+        resolveForRequest: jest.fn().mockResolvedValue(thinkingLevel),
+      } as unknown as ThinkingLevelService,
+      {
+        getCurrentConfig: jest.fn().mockResolvedValue({
+          provider: GeminiProvider.AI_STUDIO,
+          model: 'gemini-test',
+        }),
+      } as unknown as GeminiProviderService,
+      {} as ChatAttachmentService,
+      {
+        ensureWithinTokenQuota: jest.fn().mockResolvedValue(undefined),
+        recordTokenUsage: jest.fn().mockResolvedValue(undefined),
+      } as unknown as UserService,
+      {
+        findActive: jest
+          .fn()
+          .mockResolvedValue([
+            { id: 4, slug: 'dat-dai', name: 'Đất đai', nameEn: 'Land law' },
+          ]),
+      } as unknown as PracticeAreaService,
+      model as unknown as Model<ChatMessage>,
+    );
+    return { service, saved };
+  }
+
+  it('sends the active practice areas and keeps the tagged one on a no_context answer', async () => {
+    const askStream = jest.fn().mockResolvedValue(
+      aiStream(
+        { type: 'citations', citations: [] },
+        { type: 'chunk', text: 'Tôi không tìm thấy thông tin…' },
+        {
+          type: 'done',
+          status: 'no_context',
+          token_usage: tokenUsage,
+          language: 'Vietnamese',
+          practice_area: 'dat-dai',
+        },
+      ),
+    );
+    const { service, saved } = setup(askStream);
+    const { res, events } = fakeResponse();
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'hàng xóm lấn đất nhà tôi' },
+      res,
+    );
+
+    const askArgs = askStream.mock.calls[0] as Parameters<
+      AiService['askStream']
+    >;
+    expect(askArgs[8]).toEqual([{ slug: 'dat-dai', name: 'Đất đai' }]);
+    const answer = saved.find((row) => row.role === MessageRole.ASSISTANT);
+    expect(answer).toMatchObject({
+      status: 'no_context',
+      practiceArea: 'dat-dai',
+    });
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'message_saved',
+        status: 'no_context',
+        practiceArea: 'dat-dai',
+      }),
+    );
+  });
+
+  it('stores no practice area when the AI service does not send one', async () => {
+    const askStream = jest
+      .fn()
+      .mockResolvedValue(
+        aiStream(
+          { type: 'chunk', text: 'Theo Điều 1…' },
+          { type: 'done', status: 'answered', token_usage: tokenUsage },
+        ),
+      );
+    const { service, saved } = setup(askStream);
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'Điều 1 nói gì' },
+      fakeResponse().res,
+    );
+
+    expect(
+      saved.find((row) => row.role === MessageRole.ASSISTANT),
+    ).toMatchObject({
+      status: 'answered',
+      practiceArea: null,
+      lawyers: null,
+      bookingDraft: null,
+    });
+  });
+
+  it('keeps the lawyers a lawyer_info answer names and its booking draft', async () => {
+    const askStream = jest.fn().mockResolvedValue(
+      aiStream(
+        { type: 'status', text: 'Đang tìm luật sư...' },
+        { type: 'chunk', text: 'LS. Lý Gia Hân và LS. Nguyễn Minh Tuấn…' },
+        {
+          type: 'done',
+          status: 'lawyer_info',
+          token_usage: tokenUsage,
+          practice_area: 'dat-dai',
+          lawyers: ['han', 'tuan'],
+          booking: {
+            lawyer_slug: 'tuan',
+            lawyer_name: 'Nguyễn Minh Tuấn',
+            service_id: 6,
+            service_name: 'Hỏi nhanh',
+            channel: 'chat',
+            duration_minutes: 30,
+            price: 280000,
+            mode: 'scheduled',
+            start_at: '2026-11-05T02:00:00.000Z',
+            problem_description: 'Hàng xóm lấn đất nhà tôi.',
+          },
+        },
+      ),
+    );
+    const { service, saved } = setup(askStream);
+    const { res, events } = fakeResponse();
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'luật sư đất đai nào giỏi' },
+      res,
+    );
+
+    expect(
+      saved.find((row) => row.role === MessageRole.ASSISTANT),
+    ).toMatchObject({
+      status: 'lawyer_info',
+      lawyers: ['han', 'tuan'],
+      bookingDraft: {
+        lawyerSlug: 'tuan',
+        serviceId: 6,
+        mode: 'scheduled',
+        startAt: '2026-11-05T02:00:00.000Z',
+        problemDescription: 'Hàng xóm lấn đất nhà tôi.',
+      },
+    });
+    expect(
+      events.find((event) => event.type === 'message_saved'),
+    ).toMatchObject({
+      status: 'lawyer_info',
+      lawyers: ['han', 'tuan'],
+      bookingDraft: { lawyerName: 'Nguyễn Minh Tuấn' },
+    });
+  });
+
+  it('marks the stand-in answer as an error when the AI service is down', async () => {
+    const askStream = jest.fn().mockRejectedValue(new Error('ECONNREFUSED'));
+    const { service, saved } = setup(askStream);
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'hàng xóm lấn đất nhà tôi' },
+      fakeResponse().res,
+    );
+
+    expect(
+      saved.find((row) => row.role === MessageRole.ASSISTANT),
+    ).toMatchObject({ status: 'error' });
+  });
+});

@@ -49,7 +49,7 @@ const SETTLEMENT_TONE: Record<SettlementStatus, string> = {
 // page, which this one links to.
 export default function LawyerEarningsPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("lawyerEarnings.title")} · LegalMate`);
+  useDocumentTitle(`${t("lawyerEarnings.title")} · LegalMateVN`);
 
   const [summary, setSummary] = useState<EarningsSummary | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);

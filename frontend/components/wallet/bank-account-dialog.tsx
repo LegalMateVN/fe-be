@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { BankLogo } from "@/components/wallet/payment-logo";
 import { BANKS } from "@/lib/withdrawal";
 import * as withdrawalService from "@/services/withdrawal.service";
 import type { BankAccount } from "@/types/withdrawal";
@@ -106,7 +107,14 @@ export function BankAccountDialog({
                 <SelectContent>
                   {BANKS.map((item) => (
                     <SelectItem key={item.code} value={item.code}>
-                      {item.shortName}
+                      <span className="flex items-center gap-2">
+                        <BankLogo
+                          bankCode={item.code}
+                          bankName={item.name}
+                          className="h-6 w-9"
+                        />
+                        {item.shortName}
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectContent>

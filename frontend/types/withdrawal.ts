@@ -1,7 +1,14 @@
 // Mirrors backend/src/modules/withdrawal (withdrawal.enums.ts,
 // withdrawal.mapper.ts).
 
-export type WithdrawalStatus = "pending" | "paid" | "rejected" | "cancelled";
+// `processing` means the payout is out at PayOS and its answer is not in
+// yet; the money is still held (§3.3, "Chi hộ tự động").
+export type WithdrawalStatus =
+  | "pending"
+  | "processing"
+  | "paid"
+  | "rejected"
+  | "cancelled";
 
 export interface BankAccount {
   id: number;
@@ -47,6 +54,12 @@ export interface AdminWithdrawal extends Withdrawal {
   userId: number;
   userName: string;
   userEmail: string;
+  // How the automatic payout went, all null on one transferred by hand.
+  payoutId: string | null;
+  payoutState: string | null;
+  payoutError: string | null;
+  // False when this bank has no BIN, so it can only be paid by hand.
+  payoutSupported: boolean;
 }
 
 export interface WithdrawalOptions {

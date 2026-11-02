@@ -4,6 +4,7 @@ import {
   WithdrawalRequest,
 } from './entities/withdrawal-request.entity';
 import { WithdrawalStatus } from './enums/withdrawal.enums';
+import { bankBin } from './gateways/bank-bin';
 
 export interface BankAccountResponse {
   id: number;
@@ -37,11 +38,17 @@ export interface WithdrawalOptions {
   availableBalance: number;
 }
 
-// The queue row an admin works from: the request plus who asked for it.
+// The queue row an admin works from: the request, who asked for it, and
+// how the automatic payout went (§3.3, "Chi hộ tự động").
 export interface AdminWithdrawalResponse extends WithdrawalResponse {
   userId: number;
   userName: string;
   userEmail: string;
+  payoutId: string | null;
+  payoutState: string | null;
+  payoutError: string | null;
+  // Whether this one could be sent to PayOS at all: its bank has a BIN.
+  payoutSupported: boolean;
 }
 
 export function toBankAccountResponse(
@@ -83,6 +90,10 @@ export function toAdminWithdrawalResponse(
     userId: request.userId,
     userName: request.user?.name ?? '',
     userEmail: request.user?.email ?? '',
+    payoutId: request.payoutId,
+    payoutState: request.payoutState,
+    payoutError: request.payoutError,
+    payoutSupported: bankBin(request.bankSnapshot.bankCode) !== null,
   };
 }
 

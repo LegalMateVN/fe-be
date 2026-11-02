@@ -166,9 +166,17 @@ export function ChatPanel({
   // Scrolls the thread itself, never scrollIntoView: that walks up every
   // scrollable ancestor, so a message arriving while the reader was
   // further down the page yanked the whole page to the top of the room.
+  // Scrolling ourselves fires a scroll event too, and it arrives a frame
+  // later — by then a picture may have grown the thread, so the handler
+  // below would read "the reader scrolled up" and stop following along.
+  // Our own scrolls are therefore stamped and ignored.
+  const selfScrollUntilRef = useRef(0);
   const toBottom = useCallback(() => {
     const thread = threadRef.current;
-    if (thread) thread.scrollTop = thread.scrollHeight;
+    if (!thread) return;
+    thread.scrollTop = thread.scrollHeight;
+    atBottomRef.current = true;
+    selfScrollUntilRef.current = Date.now() + 200;
   }, []);
 
   useEffect(() => {
@@ -181,16 +189,28 @@ export function ChatPanel({
   // Pictures and fonts arrive after the markup does, so the thread grows
   // under the reader: opening a room full of images used to land halfway
   // up. While they are reading the newest message, keep them there.
-  useEffect(() => {
-    const thread = threadRef.current;
-    const content = contentRef.current;
-    if (!thread || !content || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => {
-      if (atBottomRef.current) toBottom();
-    });
-    observer.observe(content);
-    return () => observer.disconnect();
-  }, [toBottom]);
+  //
+  // Attached as a callback ref, not in an effect: the first render is the
+  // loading spinner, so an effect would look for a thread that is not
+  // there yet and never run again.
+  const observerRef = useRef<ResizeObserver | null>(null);
+  const attachContent = useCallback(
+    (element: HTMLDivElement | null) => {
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+      contentRef.current = element;
+      if (!element || typeof ResizeObserver === "undefined") return;
+      const observer = new ResizeObserver(() => {
+        if (atBottomRef.current) toBottom();
+      });
+      observer.observe(element);
+      observerRef.current = observer;
+      // The thread has just appeared: start at the newest message.
+      toBottom();
+    },
+    [toBottom],
+  );
+  useEffect(() => () => observerRef.current?.disconnect(), []);
 
   // The call of this consultation (§4, "Gọi điện trong phiên"). It reads
   // the room's own state, so a call started by the other side shows up
@@ -226,6 +246,9 @@ export function ChatPanel({
           : [...current, sent],
       );
       setFailure(null);
+      // Nobody sends us a hint about our own message, so the thread list
+      // (and the bell) would sit on the old preview until the next poll.
+      useRealtimeStore.getState().requestSync();
     } catch (caught) {
       logStoreError("chat send", caught);
       setFailure("send");
@@ -258,6 +281,7 @@ export function ChatPanel({
           : [...current, sent],
       );
       setFailure(null);
+      useRealtimeStore.getState().requestSync();
     } catch (caught) {
       logStoreError("chat send file", caught);
       setFileError(getApiErrorMessage(caught) ?? t("chat.sendFailed"));
@@ -340,16 +364,19 @@ export function ChatPanel({
       <div
         ref={threadRef}
         onScroll={(event) => {
+          if (Date.now() < selfScrollUntilRef.current) return;
           const box = event.currentTarget;
           atBottomRef.current =
             box.scrollHeight - box.scrollTop - box.clientHeight < 80;
         }}
         className={cn(
-          "flex flex-col overflow-y-auto px-4 py-3",
+          // Chrome's scroll anchoring fights the stick-to-bottom above when
+          // a picture above the fold changes height.
+          "flex flex-col overflow-y-auto px-4 py-3 [overflow-anchor:none]",
           fill ? "min-h-0 flex-1" : "max-h-96 min-h-48",
         )}
       >
-        <div ref={contentRef} className="flex flex-1 flex-col gap-2">
+        <div ref={attachContent} className="flex flex-1 flex-col gap-2">
         {messages.length === 0 ? (
           <p className="my-auto text-center text-sm text-muted-foreground">
             {t("chat.empty")}

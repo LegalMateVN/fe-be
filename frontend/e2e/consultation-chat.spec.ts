@@ -152,6 +152,11 @@ test.describe.serial("chatting inside a consultation", () => {
     await clientPage.getByTestId("chat-send").click();
     await expect(panel).toContainText("Chào luật sư, tôi cần tư vấn.");
     await expect(clientPage.getByTestId("chat-input")).toHaveValue("");
+    // The list beside it follows our own message without a reload: we get
+    // no hint about what we sent ourselves.
+    await expect(
+      clientPage.getByTestId("conversation-row").first(),
+    ).toContainText("Chào luật sư, tôi cần tư vấn.");
   });
 
   test("the lawyer sees it and answers", async () => {

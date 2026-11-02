@@ -537,7 +537,7 @@ describe('ConsultationMessagesService (database)', () => {
       const sent = await messages.sendFile(
         asClient(room),
         room.conversation.slug,
-        upload('Hợp đồng thuê nhà.png'),
+        [upload('Hợp đồng thuê nhà.png')],
         'Anh xem giúp em hợp đồng này',
         randomUUID(),
       );
@@ -586,7 +586,7 @@ describe('ConsultationMessagesService (database)', () => {
       const sent = await messages.sendFile(
         asClient(room),
         room.conversation.slug,
-        upload('cmnd.png'),
+        [upload('cmnd.png')],
         '',
         randomUUID(),
       );
@@ -613,7 +613,7 @@ describe('ConsultationMessagesService (database)', () => {
         messages.sendFile(
           asClient(room),
           room.conversation.slug,
-          upload('muon.png'),
+          [upload('muon.png')],
           '',
           randomUUID(),
         ),
@@ -638,7 +638,40 @@ describe('ConsultationMessagesService (database)', () => {
         messages.sendFile(
           asClient(room),
           room.conversation.slug,
-          upload('anh.png', Buffer.from('<html>not a png</html>')),
+          [upload('anh.png', Buffer.from('<html>not a png</html>'))],
+          '',
+          randomUUID(),
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('carries several files in one message', async () => {
+      const room = await openRoom();
+      const sent = await messages.sendFile(
+        asClient(room),
+        room.conversation.slug,
+        [upload('hop-dong.png'), upload('phu-luc.png')],
+        'Hai file anh xem giúp em',
+        randomUUID(),
+      );
+
+      expect(sent.attachments).toHaveLength(2);
+      expect(sent.attachments!.map((file) => file.fileName)).toEqual([
+        'hop-dong.png',
+        'phu-luc.png',
+      ]);
+      // Each one is served by its own short-lived link.
+      expect(new Set(sent.attachments!.map((file) => file.url)).size).toBe(2);
+      expect(sent.content).toBe('Hai file anh xem giúp em');
+    });
+
+    it('refuses more files than a message may carry', async () => {
+      const room = await openRoom();
+      await expect(
+        messages.sendFile(
+          asClient(room),
+          room.conversation.slug,
+          Array.from({ length: 6 }, (_, index) => upload(`file-${index}.png`)),
           '',
           randomUUID(),
         ),
@@ -654,14 +687,14 @@ describe('ConsultationMessagesService (database)', () => {
       const first = await messages.sendFile(
         asClient(room),
         room.conversation.slug,
-        upload('mot-lan.png'),
+        [upload('mot-lan.png')],
         '',
         clientMessageId,
       );
       const again = await messages.sendFile(
         asClient(room),
         room.conversation.slug,
-        upload('mot-lan.png'),
+        [upload('mot-lan.png')],
         '',
         clientMessageId,
       );
@@ -683,7 +716,7 @@ describe('ConsultationMessagesService (database)', () => {
       const sent = await messages.sendFile(
         asClient(room),
         room.conversation.slug,
-        upload('het-han.png'),
+        [upload('het-han.png')],
         '',
         randomUUID(),
       );

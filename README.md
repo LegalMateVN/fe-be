@@ -62,7 +62,7 @@ HTTP; this repo contains no RAG logic itself.
 | 1-1 audio call within a consultation | ✅ | A call strip in the chat room of a consultation hired as a call (`channel = call`), while it is in progress: ring, answer, refuse, mute, hang up. Agora RTC; with `AGORA_ENABLED=false` the room says so instead of offering the button. Video is deferred — `phase2-data-model.md` §4, "Gọi điện trong phiên" |
 | Review / report a lawyer after a completed consultation | ✅ | On `/consultations/[slug]` once completed: 1–5 stars, optional comment, anonymous on the public page; editable. Updates the lawyer's rating and notifies them. Report the lawyer, or dispute a completed consultation while the earning is on hold (it stays frozen until an admin decides) — `phase2-data-model.md` §3.2, §6 |
 | Wallet: balance and transaction history | ✅ | `/wallet` for users, `/lawyer/wallet` in the lawyer portal, `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
-| Wallet top-up: PayOS (VietQR, real money) and MoMo (sandbox) | ✅ | `/wallet/topup` → gateway page → `/wallet/topups/:orderCode`; `topup` module, one class per gateway. Set the keys in `backend/.env` (see `.env.example`), check PayOS with `npm run payos:check`. Works on localhost without a webhook: the order is confirmed by asking the gateway |
+| Wallet top-up: PayOS (VietQR, real money) and MoMo (sandbox) | ✅ | `/wallet/topup` → gateway page → `/wallet/topups/:orderCode`; `topup` module, one class per gateway. Set the keys in `backend/.env` (see `.env.example`), check PayOS with `npm run payos:check`. Works on localhost without a webhook: the order is confirmed by asking the gateway — **the webhook is a deployment step, see below** |
 | Wallet: withdrawal request | ✅ | `/wallet/withdraw` (`/lawyer/withdraw` in the portal): save a bank account, ask to be paid out. The money moves to `ESCROW` at once and comes back if the request is refused or cancelled; an admin transfers it by hand — see `phase2-data-model.md` §3.3 / §6 |
 
 ### Lawyer
@@ -473,6 +473,25 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
   reversal), never edits.
 - PayOS webhooks: verify the signature, and make processing **idempotent** on
   the PayOS order code — a webhook can arrive more than once.
+
+**The webhook is deliberately left for deployment.** It only makes a paid
+top-up land sooner; the money arrives either way, because the result page
+asks the gateway the moment the payer comes back and `TopupService` has an
+every-five-minutes reconcile pass. On a laptop the gateway cannot reach the
+backend at all, so a webhook needs a tunnel whose URL changes on every run
+and has to be re-registered with PayOS each time — more to go wrong during a
+demo than it is worth. Once the backend has a public URL:
+
+```bash
+PAYMENT_WEBHOOK_BASE_URL=https://<the backend's public URL>   # backend/.env
+npm run payos:webhook -- https://<the backend's public URL>/payments/payos/webhook
+```
+
+That is the whole job: the route (`POST /payments/payos/webhook`), the
+signature check and the idempotency are already in place and covered by
+`topup.e2e-spec.ts`. The same URL also gives MoMo its IPN, which otherwise
+falls back to the same reconcile pass. PayOS has **no** webhook for payouts
+(Chi hộ) at all — that side always polls (§3.3).
 - Paying for a consultation moves money into a held/pending state; it becomes
   withdrawable for the lawyer only after completion (rules TBD, see
   [Decisions](#decisions)).

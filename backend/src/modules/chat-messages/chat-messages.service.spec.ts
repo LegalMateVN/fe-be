@@ -177,7 +177,43 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
 
     expect(
       saved.find((row) => row.role === MessageRole.ASSISTANT),
-    ).toMatchObject({ status: 'answered', practiceArea: null });
+    ).toMatchObject({ status: 'answered', practiceArea: null, lawyers: null });
+  });
+
+  it('keeps the lawyers a lawyer_info answer names, in order', async () => {
+    const askStream = jest.fn().mockResolvedValue(
+      aiStream(
+        { type: 'status', text: 'Đang tìm luật sư...' },
+        { type: 'chunk', text: 'LS. Lý Gia Hân và LS. Nguyễn Minh Tuấn…' },
+        {
+          type: 'done',
+          status: 'lawyer_info',
+          token_usage: tokenUsage,
+          practice_area: 'dat-dai',
+          lawyers: ['han', 'tuan'],
+        },
+      ),
+    );
+    const { service, saved } = setup(askStream);
+    const { res, events } = fakeResponse();
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'luật sư đất đai nào giỏi' },
+      res,
+    );
+
+    expect(
+      saved.find((row) => row.role === MessageRole.ASSISTANT),
+    ).toMatchObject({ status: 'lawyer_info', lawyers: ['han', 'tuan'] });
+    expect(events).toContainEqual(
+      expect.objectContaining({
+        type: 'message_saved',
+        status: 'lawyer_info',
+        lawyers: ['han', 'tuan'],
+      }),
+    );
   });
 
   it('marks the stand-in answer as an error when the AI service is down', async () => {

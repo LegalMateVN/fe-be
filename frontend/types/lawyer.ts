@@ -243,6 +243,8 @@ export interface LawyerDirectoryQuery extends PageQueryParams {
   // Can take an instant consultation right now.
   availableNow?: boolean;
   sort?: LawyerDirectorySort;
+  // Comma-separated slugs (at most 10) — only these lawyers.
+  slugs?: string;
 }
 
 export interface LawyerProvince {

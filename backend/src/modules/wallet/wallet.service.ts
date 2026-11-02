@@ -51,7 +51,9 @@ interface MovementContext {
   refType?: string;
   refId?: number;
   note?: string;
-  createdById?: number;
+  // null when nobody in particular did it (a cron, a gateway answering
+  // later); the column is nullable for the same reason.
+  createdById?: number | null;
 }
 
 // Consultation money flow (phase2-data-model.md §6). Every method takes the
@@ -526,10 +528,13 @@ export class WalletService {
   // Paid: the admin transferred the money at the bank, so it leaves ESCROW
   // for good (one row, the receiving side is outside the system). Any fee
   // stays with the platform instead of leaving.
+  // `adminId` is whoever released it; null when PayOS paid it out during
+  // the reconcile pass and no admin was in the request (§3.3, "Chi hộ tự
+  // động"). The ledger column is nullable for exactly that reason.
   async payoutWithdrawal(
     manager: EntityManager,
     payment: WithdrawalPayment,
-    adminId: number,
+    adminId: number | null,
   ): Promise<boolean> {
     const { withdrawalId, amount, feeAmount } = payment;
     const escrowId = await this.systemWalletId(

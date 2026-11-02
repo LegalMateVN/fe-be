@@ -1,7 +1,7 @@
 "use client";
 
-import { AlertCircle, Banknote, Check, Loader2, X } from "lucide-react";
-import { useState } from "react";
+import { AlertCircle, Banknote, Check, Loader2, Send, X } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
-import { getApiErrorMessage } from "@/lib/api-error";
+import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { formatDateTime } from "@/lib/lawyer";
 import {
@@ -41,7 +41,10 @@ import * as withdrawalService from "@/services/withdrawal.service";
 import type { AdminWithdrawal, WithdrawalStatus } from "@/types/withdrawal";
 
 type StatusFilter = "all" | WithdrawalStatus;
-type Decision = { request: AdminWithdrawal; action: "pay" | "reject" } | null;
+type Decision = {
+  request: AdminWithdrawal;
+  action: "pay" | "reject" | "payout";
+} | null;
 
 // The payout queue (phase2-data-model.md §6). The transfer itself happens
 // at the bank; this screen records it — paying takes the money out of
@@ -52,6 +55,16 @@ export default function AdminWithdrawalsPage() {
 
   const [status, setStatus] = useState<StatusFilter>("pending");
   const [decision, setDecision] = useState<Decision>(null);
+  // Whether this deployment can hand transfers to PayOS at all; without
+  // the keys the queue works exactly as it did before (§3.3).
+  const [payoutsAvailable, setPayoutsAvailable] = useState(false);
+
+  useEffect(() => {
+    withdrawalService
+      .getPayoutStatus()
+      .then(setPayoutsAvailable)
+      .catch((err) => logStoreError("payout status", err));
+  }, []);
 
   const { items, meta, page, limit, setPage, isLoading, error, refetch } =
     usePaginatedQuery<AdminWithdrawal>({
@@ -78,6 +91,7 @@ export default function AdminWithdrawalsPage() {
           onValueChange={(value) => setStatus(value as StatusFilter)}
           options={[
             { value: "pending", label: t("withdrawal.statusPending") },
+            { value: "processing", label: t("withdrawal.statusProcessing") },
             { value: "paid", label: t("withdrawal.statusPaid") },
             { value: "rejected", label: t("withdrawal.statusRejected") },
             { value: "cancelled", label: t("withdrawal.statusCancelled") },
@@ -161,11 +175,39 @@ export default function AdminWithdrawalsPage() {
                         {request.payoutReference}
                       </span>
                     )}
+                    {/* Why PayOS could not pay it: nearly always a wrong
+                        account number, so the admin reads it and decides. */}
+                    {request.status === "pending" && request.payoutError && (
+                      <span
+                        data-testid="payout-error"
+                        className="mt-1 block max-w-56 text-xs text-destructive"
+                      >
+                        {request.payoutError}
+                      </span>
+                    )}
+                    {request.status === "processing" && request.payoutState && (
+                      <span className="mt-1 block text-xs text-muted-foreground">
+                        {request.payoutState}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="text-right whitespace-nowrap">
                     {request.status === "pending" && (
                       <span className="inline-flex gap-2">
+                        {payoutsAvailable && request.payoutSupported && (
+                          <Button
+                            className="h-8 text-xs"
+                            data-testid="payout-button"
+                            onClick={() =>
+                              setDecision({ request, action: "payout" })
+                            }
+                          >
+                            <Send className="size-3.5" />
+                            {t("adminWithdrawals.payoutButton")}
+                          </Button>
+                        )}
                         <Button
+                          variant={payoutsAvailable ? "outline" : "default"}
                           className="h-8 text-xs"
                           onClick={() =>
                             setDecision({ request, action: "pay" })
@@ -232,7 +274,14 @@ function DecisionDialog({
   const [error, setError] = useState<string | null>(null);
 
   const isPay = decision?.action === "pay";
-  const isValid = isPay ? reference.trim().length > 0 : note.trim().length > 0;
+  const isPayout = decision?.action === "payout";
+  // The payout only needs confirming: PayOS decides the reference, and the
+  // owner is told what happened either way.
+  const isValid = isPayout
+    ? true
+    : isPay
+      ? reference.trim().length > 0
+      : note.trim().length > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -240,7 +289,9 @@ function DecisionDialog({
     setError(null);
     setIsSaving(true);
     try {
-      if (isPay) {
+      if (isPayout) {
+        await withdrawalService.sendWithdrawalPayout(decision.request.id);
+      } else if (isPay) {
         await withdrawalService.payWithdrawal(
           decision.request.id,
           reference.trim(),
@@ -271,9 +322,11 @@ function DecisionDialog({
           <DialogHeader>
             <DialogTitle>
               {t(
-                isPay
-                  ? "adminWithdrawals.payTitle"
-                  : "adminWithdrawals.rejectTitle",
+                isPayout
+                  ? "adminWithdrawals.payoutTitle"
+                  : isPay
+                    ? "adminWithdrawals.payTitle"
+                    : "adminWithdrawals.rejectTitle",
               )}
             </DialogTitle>
             <DialogDescription>
@@ -286,6 +339,11 @@ function DecisionDialog({
           </DialogHeader>
 
           <div className="space-y-4 py-4">
+            {isPayout && (
+              <p className="text-sm text-muted-foreground">
+                {t("adminWithdrawals.payoutHint")}
+              </p>
+            )}
             {isPay && (
               <div className="space-y-2">
                 <Label htmlFor="payout-reference">
@@ -303,22 +361,24 @@ function DecisionDialog({
                 </p>
               </div>
             )}
-            <div className="space-y-2">
-              <Label htmlFor="admin-note">
-                {t(
-                  isPay
-                    ? "adminWithdrawals.noteOptionalLabel"
-                    : "adminWithdrawals.reasonLabel",
-                )}
-              </Label>
-              <Textarea
-                id="admin-note"
-                rows={3}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                maxLength={1000}
-              />
-            </div>
+            {!isPayout && (
+              <div className="space-y-2">
+                <Label htmlFor="admin-note">
+                  {t(
+                    isPay
+                      ? "adminWithdrawals.noteOptionalLabel"
+                      : "adminWithdrawals.reasonLabel",
+                  )}
+                </Label>
+                <Textarea
+                  id="admin-note"
+                  rows={3}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={1000}
+                />
+              </div>
+            )}
             {error && (
               <p
                 className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
@@ -337,13 +397,17 @@ function DecisionDialog({
             <Button type="submit" disabled={!isValid || isSaving}>
               {isSaving ? (
                 <Loader2 className="size-4 animate-spin" />
+              ) : isPayout ? (
+                <Send className="size-4" />
               ) : (
                 <Banknote className="size-4" />
               )}
               {t(
-                isPay
-                  ? "adminWithdrawals.payButton"
-                  : "adminWithdrawals.rejectButton",
+                isPayout
+                  ? "adminWithdrawals.payoutButton"
+                  : isPay
+                    ? "adminWithdrawals.payButton"
+                    : "adminWithdrawals.rejectButton",
               )}
             </Button>
           </DialogFooter>

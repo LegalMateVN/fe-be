@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
+    "agora-rtc-sdk-ng": "^4.24.9",
     "agora-rtm-sdk": "^2.3.0",
     "axios": "^1.18.1",
     "class-variance-authority": "^0.7.1",

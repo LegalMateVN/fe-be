@@ -51,6 +51,11 @@ export enum ConsultationEventType {
   // looks for LAWYER_JOINED.
   USER_JOINED = 'user_joined',
   LAWYER_JOINED = 'lawyer_joined',
+  // The calls of step 8 (phase2-data-model.md §4, "Gọi điện trong phiên").
+  // metadata: {} on the first two, { endReason, durationSeconds } on the last.
+  CALL_STARTED = 'call_started',
+  CALL_ANSWERED = 'call_answered',
+  CALL_ENDED = 'call_ended',
 }
 
 export enum ReminderKind {

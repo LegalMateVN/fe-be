@@ -2,6 +2,7 @@ import { apiClient, type ApiEnvelope } from "./api-client";
 import { useAuthStore } from "@/store/auth-store";
 import type {
   AttachmentPayload,
+  ChatBookingDraft,
   ChatMessageDto,
   ChatSessionDto,
   Citation,
@@ -135,14 +136,21 @@ export interface SendMessageStreamHandlers {
   // later view/download attempts within the current session don't
   // wrongly call the old, now-moved objectKey.
   onAttachments?: (attachments: AttachmentPayload[]) => void;
-  onMessageSaved?: (
-    messageId: string,
-    status: string,
-    language: string | null,
-  ) => void;
+  onMessageSaved?: (saved: SavedAnswer) => void;
   onTitleChunk?: (text: string) => void;
   onTitleDone?: (title: string) => void;
   onError?: (message: string) => void;
+}
+
+// What the SSE "message_saved" event says about the answer just saved
+// (see ChatMessagesService.streamAiReply on the BE).
+export interface SavedAnswer {
+  messageId: string;
+  status: string;
+  language: string | null;
+  practiceArea: string | null;
+  lawyers: string[] | null;
+  bookingDraft: ChatBookingDraft | null;
 }
 
 // Sends a message and receives the AI's answer as SSE (server-sent
@@ -222,6 +230,9 @@ interface StreamEvent {
   title?: string;
   message?: string;
   language?: string | null;
+  practiceArea?: string | null;
+  lawyers?: string[] | null;
+  bookingDraft?: ChatBookingDraft | null;
   attachments?: AttachmentPayload[];
 }
 
@@ -243,11 +254,14 @@ function dispatchStreamEvent(
       handlers.onChunk?.(event.text ?? "");
       break;
     case "message_saved":
-      handlers.onMessageSaved?.(
-        event.messageId ?? "",
-        event.status ?? "",
-        event.language ?? null,
-      );
+      handlers.onMessageSaved?.({
+        messageId: event.messageId ?? "",
+        status: event.status ?? "",
+        language: event.language ?? null,
+        practiceArea: event.practiceArea ?? null,
+        lawyers: event.lawyers ?? null,
+        bookingDraft: event.bookingDraft ?? null,
+      });
       break;
     case "title_chunk":
       handlers.onTitleChunk?.(event.text ?? "");

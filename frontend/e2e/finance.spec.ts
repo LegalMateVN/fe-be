@@ -246,13 +246,13 @@ test.describe("admin finance", () => {
       ).data;
       expect(past[0]).toMatchObject({ status: "cancelled", cancelledBy: "admin" });
 
-      // Told it was LegalMate, not the lawyer, who cancelled it.
+      // Told it was LegalMateVN, not the lawyer, who cancelled it.
       const clientContext = await browser.newContext();
       const clientPage = await clientContext.newPage();
       await useSession(clientPage, client);
       await clientPage.goto(`/consultations/${past[0].slug}`);
       await expect(clientPage.getByTestId("consultation-notice")).toContainText(
-        "LegalMate đã huỷ lịch hẹn này.",
+        "LegalMateVN đã huỷ lịch hẹn này.",
       );
       await expect(clientPage.getByTestId("consultation-notice")).toContainText(
         "Phiên bị huỷ vì tài khoản đã bị xoá",

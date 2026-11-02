@@ -23,7 +23,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
 | 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration). Xoá khung giờ còn lịch hẹn bằng "huỷ cưỡng bức" (§3.1): nhánh `feat/availability-force-cancel` (không thêm migration) |
 | 4 | Phiên tư vấn | ✅ 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Màn admin theo dõi phiên `/admin/consultations` (chỉ xem): mọi phiên lọc theo trạng thái, nơi tiền nằm, loại phiên, ngày bắt đầu, tên/email hoặc mã phiên; tab "Quá giờ chưa có kết quả" (cùng điều kiện với cảnh báo ở `/admin/finance`, nối từ đó sang); trang chi tiết có tiền chốt lúc thuê, nhật ký `ConsultationEvents` kèm người thao tác, kết quả tư vấn, đánh giá và báo cáo dẫn sang `/admin/reports` (fe-be PR #24, không thêm migration). 4c tư vấn ngay: `POST /consultations/instant` (chỉ khi luật sư đang `available_now`, không bận, dịch vụ cho tư vấn ngay), giữ tiền và giữ chỗ `[bây giờ, bây giờ + thời lượng]`, báo `instant_request_incoming`; luật sư nhận thì phiên `in_progress` ngay, thời gian tính lại từ lúc nhận; từ chối / hết `instantResponseSeconds` thì hoàn 100% (cron riêng 10 giây/lần); khách rút lại được trước khi luật sư nhận; trang chờ có đếm ngược, luật sư có hộp thoại "Có yêu cầu tư vấn ngay" ở mọi trang trong khu luật sư; `busy` hiện trên trang công khai, bộ lọc "Sẵn sàng tư vấn ngay" ở `/lawyers` (`?now=1`, nút "Tư vấn ngay" trang chủ dẫn tới đây) ; admin xử lý phiên quá giờ mà luật sư có vào phòng: đọc tin nhắn của phiên (chỉ khi phiên quá giờ, đang khiếu nại hoặc bị báo cáo) và "Huỷ và hoàn tiền cho khách" bắt buộc ghi lý do (nhánh `feat/instant-consultation`, không thêm migration) |
-| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration) |
+| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration). 5.10 chi hộ tự động qua PayOS (§3.3 mục "Chi hộ tự động", migration 047): trạng thái `processing`, `POST /admin/withdrawals/:id/payout` gửi lệnh với `referenceId` + idempotency key cố định, tiền chỉ rời `ESCROW` khi PayOS báo `SUCCEEDED`, cron mỗi phút đối soát (PayOS không có webhook cho chi hộ), lệnh hỏng quay lại hàng đợi kèm lý do, `BANK_BINS` ánh xạ mã ngân hàng sang BIN; chưa cấu hình `PAYOS_PAYOUT_*` thì hàng đợi chạy y như cũ (admin chi tay) |
 | 6 | Chat realtime | ✅ 6a: nền tảng realtime qua **Agora Signaling** thay Socket.IO (§4 phần realtime) — `Conversations`, `RealtimeDevices`, `consultation_messages` (Mongo, mang luôn trạng thái gửi hint), `POST /realtime/devices` (đăng ký + nhịp tim), `POST /realtime/signaling-token`, `GET /realtime/hint-verification-key`, `GET /realtime/chat-sync`, worker gửi hint 2 giây/lượt; phòng chat trong phiên tư vấn cho cả hai bên (`/conversations/:slug`), hộp thư `/messages` và `/lawyer/messages`, badge tin chưa đọc; trạng thái online theo nhịp tim + cron hạ `offline`, luật sư bật/tắt `available_now`; xét vắng mặt của luật sư lúc hết giờ phiên (§7) nhờ sự kiện `lawyer_joined`; chạy được khi `AGORA_ENABLED=false` (client hỏi lại `chat-sync` định kỳ); phòng mở trước giờ hẹn `joinEarlyMinutes` (§1) nhưng mở sớm không tính là có mặt; tin nhắn hết hạn lưu 3 năm thì cron xoá (§7) (migration 045, nhánh `feat/realtime-chat-agora`). 6b: gửi file trong phòng chat — một request vừa tải lên vừa gửi tin (`POST /conversations/:slug/messages/file`), nhận PDF/JPG/PNG/WEBP tối đa 10MB xét theo magic bytes, **cả hai bên** xem được (khác chat AI chỉ người tải lên xem được), phục vụ qua link ký ngắn hạn trên tên miền backend; cron xoá hết hạn lưu xoá luôn file trên MinIO. Đổ chuông tư vấn ngay: `bookInstant` gửi hint cho luật sư sau khi commit, hộp thoại phát 2 tiếng bíp (Web Audio, không cần file âm thanh) (không thêm migration) |
 | 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, fe-be PR #22) |
 | 8 | Gọi điện | ✅ Gọi thoại trong phòng chat của phiên có `channel = call` đang diễn ra (§4 mục "Gọi điện trong phiên"): `ConsultationCallSessions` (migration 046, mỗi phiên tối đa một cuộc đang mở bằng unique index một phần), `POST /consultations/:slug/call` (gọi / bắt máy / vào lại, phát token Agora RTC, `uid` là vai chứ không phải id tài khoản) và `POST /consultations/:slug/call/end` (lý do do backend suy ra: `hung_up` / `declined` / `cancelled`); bên kia biết qua `activeCall` trong `GET /conversations/:slug` + hint của bước 6, kèm tiếng bíp; cuộc gọi nhỡ vào chuông `call_missed`; nhật ký `call_started` / `call_answered` / `call_ended`; cron mỗi phút dọn cuộc treo (`no_answer`, `session_ended`). Agora tắt thì phòng báo "chưa bật" thay vì đưa nút không bấm được. Video để sau |
@@ -540,8 +540,13 @@ erDiagram
     bigint amount
     bigint feeAmount
     jsonb bankSnapshot
-    enum status "pending / paid / rejected"
+    enum status "pending / processing / paid / rejected / cancelled"
     string payoutReference
+    string payoutId "lệnh chi ở PayOS"
+    uuid payoutIdempotencyKey "cố định theo yêu cầu"
+    string payoutState "trạng thái lệnh chi lần hỏi gần nhất"
+    text payoutError "lý do lệnh chi hỏng"
+    timestamptz payoutSentAt
     text adminNote
     int processedById FK
     timestamptz processedAt
@@ -617,6 +622,39 @@ erDiagram
   lệnh khi admin chưa xử lý, đối xứng với nút huỷ đơn nạp). Giá trị enum khai
   báo theo đúng thứ tự đó nên `ORDER BY status` cho ra hàng đợi admin (chờ
   duyệt lên đầu) mà không cần cột phụ.
+- **Chi hộ tự động qua PayOS (bước 5.10).** Admin vẫn là người duyệt — nút
+  "Chi qua PayOS" chỉ thay việc mở app ngân hàng gõ tay, chứ tiền không tự đi
+  khi người dùng bấm rút. Chi tay vẫn còn nguyên, dùng khi chưa cấu hình kênh
+  chuyển tiền hoặc khi lệnh chi hỏng.
+  - Trạng thái `processing` nằm giữa `pending` và `paid`: đã gửi lệnh, **chưa
+    biết kết quả**. Không có nó thì khoảng giữa lúc gọi API và lúc PayOS trả
+    lời là vùng mù — đúng lúc nguy hiểm nhất. Enum khai báo theo thứ tự
+    `pending / processing / paid / rejected / cancelled` nên `ORDER BY status`
+    vẫn cho ra hàng đợi admin như cũ.
+  - **Tiền chỉ rời `ESCROW` khi PayOS báo `SUCCEEDED`**, không phải lúc admin
+    bấm. Mất mạng giữa chừng thì yêu cầu nằm ở `processing`: không ai mất tiền,
+    cũng không ai được trả hai lần.
+  - `payoutIdempotencyKey` (uuid sinh một lần cho mỗi yêu cầu) và
+    `referenceId = LMW<id>`: gửi lại bao nhiêu lần PayOS cũng chỉ chi một lần,
+    cùng tinh thần `idempotencyKey` của sổ cái §6.
+  - **Đối soát bằng hỏi lại, không webhook**: PayOS không có webhook cho chi hộ,
+    nên cron mỗi phút quét các lệnh `processing` và gọi `payouts.get`; lệnh gửi
+    lỗi mạng (chưa kịp có `payoutId`) thì tra theo `referenceId`.
+  - Kết quả: `SUCCEEDED` → `paid`, ghi `withdrawal_payout` (tiền rời `ESCROW`),
+    báo chuông người rút. `FAILED` / `CANCELLED` / `REVERSED` → **quay lại
+    `pending`** kèm `payoutError` cho admin đọc, không tự hoàn ví: tiền vẫn nằm
+    `ESCROW` nên không ai mất gì, mà lý do hỏng thường là sai số tài khoản —
+    cần người quyết định thử lại hay từ chối. `RECEIVED` / `PROCESSING` /
+    `ON_HOLD` thì để nguyên, hỏi lại lần sau.
+  - **BIN ngân hàng**: PayOS nhận `toBin` sáu số, không nhận mã ngắn như `VCB`.
+    `BANK_BINS` ánh xạ mã trong danh sách ngân hàng của mình sang BIN chuẩn
+    VietQR; mã nào chưa có BIN thì không chi tự động được và admin chi tay. Mã
+    của mình lệch VietQR ở hai chỗ (`CTG` ↔ `ICB`, `VARB` ↔ `VBA`) nên ánh xạ
+    đi theo BIN chứ không theo mã.
+  - Trước khi gửi, hỏi số dư ví payOS (`payoutsAccount.balance`): không đủ thì
+    báo admin ngay thay vì để lệnh hỏng. Khoá riêng của kênh chuyển tiền
+    (`PAYOS_PAYOUT_*`, mặc định dùng lại khoá kênh thu); chưa cấu hình thì màn
+    admin không hiện nút và mọi thứ chạy y như trước.
 - **Phí rút tiền = 0.** Cột `feeAmount` vẫn có và mọi chỗ tính tiền đều cộng nó
   vào, nên sau này thu phí chỉ là đổi một hằng số, không cần migration.
   Tham khảo hệ thống tương tự: cũng để phí 0 ở bản đầu nhưng vẫn giữ cột `FeeAmount`.
@@ -1038,7 +1076,7 @@ Ví dụ: dịch vụ 500.000đ, phí 10%.
 | Hết 72 giờ không khiếu nại | luật sư `pendingBalance` → `balance`: 450.000 | `settled` |
 | Từ chối / hết hạn / huỷ / luật sư vắng mặt | `ESCROW` → user `balance`: 500.000 | `refunded` |
 | Tranh chấp, admin hoàn X đồng | lấy từ `pendingBalance` luật sư và `PLATFORM_REVENUE` theo tỷ lệ 90/10, trả user | `partially_refunded` |
-| Rút tiền | user `balance` → `ESCROW` khi tạo yêu cầu; admin chuyển khoản xong thì ghi `withdrawal_payout`; admin từ chối thì `ESCROW` → user | |
+| Rút tiền | user `balance` → `ESCROW` khi tạo yêu cầu; tiền rời `ESCROW` bằng `withdrawal_payout` khi khoản chi thành công (admin chuyển tay rồi ghi lại, hoặc PayOS báo `SUCCEEDED` ở bước 5.10); admin từ chối thì `ESCROW` → user | |
 
 Vì thu nhập nằm ở `pendingBalance` trong 72 giờ, hoàn tiền khi tranh chấp
 không bao giờ phải trừ vào số dư luật sư đã rút được, nên ví không bị âm.

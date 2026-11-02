@@ -1,9 +1,21 @@
 "use client";
 
-import { Loader2, Paperclip, SendHorizontal, WifiOff } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  FileText,
+  Loader2,
+  Paperclip,
+  SendHorizontal,
+  WifiOff,
+  X,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { CallPanel } from "@/components/consultation/call-panel";
+import {
+  CallBar,
+  CallHeaderButtons,
+  CallVideo,
+} from "@/components/consultation/call-panel";
+import { useCall } from "@/components/consultation/use-call";
 import { ChatAttachmentView } from "@/components/consultation/chat-attachment";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -74,8 +86,31 @@ export function ChatPanel({
   // A rejected file explains itself (wrong type, too large), so unlike
   // `failure` this keeps the backend's own wording.
   const [fileError, setFileError] = useState<string | null>(null);
+  // Picked but not sent yet. One at a time: a message carries one file
+  // (§3.2), and the caption is whatever is in the box when it goes.
+  const [attachment, setAttachment] = useState<File | null>(null);
+  // One object URL per picked image, revoked when it goes: created inline
+  // it would be a new URL (and a leak) on every render.
+  const attachmentPreview = useMemo(
+    () =>
+      attachment?.type.startsWith("image/")
+        ? URL.createObjectURL(attachment)
+        : null,
+    [attachment],
+  );
+  useEffect(
+    () => () => {
+      if (attachmentPreview) URL.revokeObjectURL(attachmentPreview);
+    },
+    [attachmentPreview],
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  // Whether the reader is parked at the newest message. Scrolling up to
+  // read history must not be yanked back by someone else's picture
+  // finishing its download.
+  const atBottomRef = useRef(true);
   // Only scroll down for a message that is actually new.
   const newestRef = useRef<string | null>(null);
 
@@ -87,8 +122,25 @@ export function ChatPanel({
       ]);
       setRoom(loadedRoom);
       // The API returns newest first; a thread reads oldest first.
-      setMessages([...page.messages].reverse());
+      const fresh = [...page.messages].reverse();
+      // Keep the object already on screen for a message we have seen
+      // before. Every read mints new signed attachment URLs, so replacing
+      // them wholesale changed every <img src> on each sync and the
+      // pictures flickered as they reloaded.
+      setMessages((current) => {
+        const seen = new Map(current.map((message) => [message.id, message]));
+        return fresh.map((message) => seen.get(message.id) ?? message);
+      });
       setFailure(null);
+      // Reading the room while sitting in it: a message that arrives now
+      // must not stay unread (the badge in the list, and the other side's
+      // read mark, both hang off this).
+      if (loadedRoom.unreadCount > 0) {
+        await conversationService
+          .openChatRoom(conversationSlug)
+          .catch((caught) => logStoreError("chat open", caught));
+        void useRealtimeStore.getState().refreshUnread();
+      }
     } catch (caught) {
       logStoreError("chat room", caught);
       setFailure("load");
@@ -114,17 +166,49 @@ export function ChatPanel({
   // Scrolls the thread itself, never scrollIntoView: that walks up every
   // scrollable ancestor, so a message arriving while the reader was
   // further down the page yanked the whole page to the top of the room.
+  const toBottom = useCallback(() => {
+    const thread = threadRef.current;
+    if (thread) thread.scrollTop = thread.scrollHeight;
+  }, []);
+
   useEffect(() => {
     const newest = messages[messages.length - 1]?.id ?? null;
     if (!newest || newest === newestRef.current) return;
     newestRef.current = newest;
+    toBottom();
+  }, [messages, toBottom]);
+
+  // Pictures and fonts arrive after the markup does, so the thread grows
+  // under the reader: opening a room full of images used to land halfway
+  // up. While they are reading the newest message, keep them there.
+  useEffect(() => {
     const thread = threadRef.current;
-    if (thread) thread.scrollTop = thread.scrollHeight;
-  }, [messages]);
+    const content = contentRef.current;
+    if (!thread || !content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (atBottomRef.current) toBottom();
+    });
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [toBottom]);
+
+  // The call of this consultation (§4, "Gọi điện trong phiên"). It reads
+  // the room's own state, so a call started by the other side shows up
+  // with the next refetch — which a hint makes immediate.
+  const call = useCall({
+    consultationSlug: room?.activeConsultation?.slug ?? null,
+    activeCall: room?.activeCall ?? null,
+    onChanged: () => void load(),
+  });
 
   const send = async () => {
     const content = draft.trim();
-    if (!content || sending) return;
+    if (sending) return;
+    if (attachment) {
+      await sendFile(attachment, content);
+      return;
+    }
+    if (!content) return;
     setSending(true);
     // Generated here, so a retry after a dropped answer cannot store the
     // message twice.
@@ -153,23 +237,21 @@ export function ChatPanel({
 
   // The file goes in one request, with whatever is in the composer as its
   // caption — there is no "attached, not sent yet" state to manage.
-  const sendFile = async (file: File) => {
-    if (sending) return;
+  // The upload and the message are one request (§3.2), so this runs when
+  // the composer is sent, not when the file is picked.
+  const sendFile = async (file: File, caption: string) => {
     setFileError(null);
-    if (file.size > MAX_FILE_SIZE) {
-      setFileError(t("chat.fileTooLarge"));
-      return;
-    }
     setSending(true);
     const clientMessageId = crypto.randomUUID();
     try {
       const sent = await conversationService.sendFileMessage(
         conversationSlug,
         file,
-        draft.trim(),
+        caption,
         clientMessageId,
       );
       setDraft("");
+      setAttachment(null);
       setMessages((current) =>
         current.some((message) => message.id === sent.id)
           ? current
@@ -245,35 +327,29 @@ export function ChatPanel({
             {t("chat.reconnecting")}
           </span>
         ) : null}
+        <CallHeaderButtons
+          call={call}
+          canCall={room.canCall}
+          blockedReason={room.callBlockedReason}
+        />
       </header>
 
-      {/* The call of this consultation (§4, "Gọi điện trong phiên"). It
-          reads the room's own state, so a call started by the other side
-          shows up with the next refetch — which a hint makes immediate. */}
-      <CallPanel
-        consultationSlug={room.activeConsultation?.slug ?? null}
-        partyName={partyName}
-        canCall={room.canCall}
-        blockedReason={room.callBlockedReason}
-        activeCall={room.activeCall}
-        onChanged={() => void load()}
-      />
+      <CallBar call={call} partyName={partyName} />
+      <CallVideo call={call} />
 
       <div
         ref={threadRef}
+        onScroll={(event) => {
+          const box = event.currentTarget;
+          atBottomRef.current =
+            box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+        }}
         className={cn(
           "flex flex-col overflow-y-auto px-4 py-3",
           fill ? "min-h-0 flex-1" : "max-h-96 min-h-48",
         )}
       >
-        {/* A bubble reading the full width of a wide column is hard to
-            follow, so the thread keeps a column of its own and centres it. */}
-        <div
-          className={cn(
-            "flex flex-1 flex-col gap-2",
-            fill && "mx-auto w-full max-w-2xl",
-          )}
-        >
+        <div ref={contentRef} className="flex flex-1 flex-col gap-2">
         {messages.length === 0 ? (
           <p className="my-auto text-center text-sm text-muted-foreground">
             {t("chat.empty")}
@@ -313,6 +389,48 @@ export function ChatPanel({
 
       <footer className="border-t px-4 py-3">
         {room.canSend ? (
+          <div className="space-y-2">
+            {/* Picked, not sent: an image shows itself, anything else
+                shows what it is. Either can be taken back off. */}
+            {attachment ? (
+              <div
+                data-testid="chat-attachment-draft"
+                className="flex items-center gap-3 rounded-xl border bg-muted/50 p-2"
+              >
+                {attachmentPreview ? (
+                  // A local blob: URL, nothing for next/image to optimise.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={attachmentPreview}
+                    alt=""
+                    className="size-14 shrink-0 rounded-lg object-cover"
+                  />
+                ) : (
+                  <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-background">
+                    <FileText className="size-6 text-muted-foreground" />
+                  </span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium">
+                    {attachment.name}
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    {Math.max(1, Math.round(attachment.size / 1024))} KB
+                  </span>
+                </span>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => setAttachment(null)}
+                  disabled={sending}
+                  aria-label={t("chat.removeAttachment")}
+                  data-testid="chat-attachment-remove"
+                >
+                  <X className="size-4" />
+                </Button>
+              </div>
+            ) : null}
           <div className="flex items-end gap-2">
             <input
               ref={fileInputRef}
@@ -324,7 +442,13 @@ export function ChatPanel({
                 const file = event.target.files?.[0];
                 // Cleared so picking the same file twice still fires.
                 event.target.value = "";
-                if (file) void sendFile(file);
+                if (!file) return;
+                if (file.size > MAX_FILE_SIZE) {
+                  setFileError(t("chat.fileTooLarge"));
+                  return;
+                }
+                setFileError(null);
+                setAttachment(file);
               }}
             />
             <Button
@@ -357,7 +481,7 @@ export function ChatPanel({
               type="button"
               size="icon"
               onClick={() => void send()}
-              disabled={sending || draft.trim().length === 0}
+              disabled={sending || (draft.trim().length === 0 && !attachment)}
               aria-label={t("chat.send")}
               data-testid="chat-send"
             >
@@ -367,6 +491,7 @@ export function ChatPanel({
                 <SendHorizontal className="size-4" />
               )}
             </Button>
+          </div>
           </div>
         ) : (
           <p

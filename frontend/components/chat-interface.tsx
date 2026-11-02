@@ -45,6 +45,7 @@ import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 
+import { BookingDraftCard } from "@/components/booking-draft-card";
 import { ChatAttachmentViewer } from "@/components/chat-attachment-viewer";
 import { DocumentCitationViewer } from "@/components/document-citation-viewer";
 import {
@@ -3013,6 +3014,9 @@ export default function ChatInterface({
                       )}
                       {msg.status === "no_context" && (
                         <LawyerSuggestions practiceArea={msg.practiceArea} />
+                      )}
+                      {msg.status === "lawyer_info" && msg.bookingDraft && (
+                        <BookingDraftCard draft={msg.bookingDraft} />
                       )}
                       {msg.status === "lawyer_info" && msg.lawyers?.length ? (
                         <AnswerLawyers slugs={msg.lawyers} />

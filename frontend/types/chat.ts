@@ -119,6 +119,22 @@ export interface ComposerAttachment {
   abortController?: AbortController;
 }
 
+// A booking the AI assistant pre-filled (step 9c) — ChatBookingDraft on the
+// BE. Shown as a card that opens the lawyer's booking panel already filled
+// in (lib/booking-prefill.ts); the user still books it themselves.
+export interface ChatBookingDraft {
+  lawyerSlug: string;
+  lawyerName: string;
+  serviceId: number;
+  serviceName: string;
+  channel: string;
+  durationMinutes: number;
+  price: number;
+  mode: "scheduled" | "instant";
+  startAt: string | null;
+  problemDescription: string;
+}
+
 export interface Message {
   id: number | string;
   role: "user" | "assistant";
@@ -135,6 +151,7 @@ export interface Message {
   // Slugs of the lawyers a "lawyer_info" answer names, in order — a card
   // is shown for each (AnswerLawyers in lawyer-suggestions.tsx).
   lawyers?: string[] | null;
+  bookingDraft?: ChatBookingDraft | null;
   citations?: Citation[];
   // The language the AI detected for THIS ANSWER (e.g. "Vietnamese",
   // "English") — used to show the right "Nguồn"/"Source" word matching
@@ -185,6 +202,7 @@ export interface ChatMessageDto {
   status?: string | null;
   practiceArea?: string | null;
   lawyers?: string[] | null;
+  bookingDraft?: ChatBookingDraft | null;
 }
 
 // GET .../messages returns pages, newest first — see

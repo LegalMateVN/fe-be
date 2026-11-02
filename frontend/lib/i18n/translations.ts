@@ -1682,6 +1682,11 @@ export const vi = {
   "aiSuggest.seeArea": "Xem tất cả luật sư {area}",
   "aiSuggest.seeAll": "Tìm luật sư",
   "aiSuggest.availableNow": "Sẵn sàng tư vấn ngay",
+  "aiSuggest.draftTitle": "Form đặt lịch đã điền sẵn",
+  "aiSuggest.draftOpen": "Mở form đặt lịch",
+  "aiSuggest.draftNote": "Bạn kiểm tra lại rồi tự bấm đặt — tiền trong ví chỉ được giữ khi bạn xác nhận.",
+  "aiSuggest.prefilled": "Trợ lý AI đã điền sẵn form theo cuộc trò chuyện. Bạn kiểm tra lại rồi bấm đặt.",
+  "aiSuggest.prefillSlotGone": "Giờ trợ lý AI chọn không còn trống, bạn chọn giờ khác nhé.",
 } as const;
 
 export const en: Record<keyof typeof vi, string> = {
@@ -3353,6 +3358,11 @@ export const en: Record<keyof typeof vi, string> = {
   "aiSuggest.seeArea": "See all {area} lawyers",
   "aiSuggest.seeAll": "Find a lawyer",
   "aiSuggest.availableNow": "Available now",
+  "aiSuggest.draftTitle": "Pre-filled booking form",
+  "aiSuggest.draftOpen": "Open the booking form",
+  "aiSuggest.draftNote": "Check it and book it yourself — your wallet is only charged once you confirm.",
+  "aiSuggest.prefilled": "The AI assistant filled this in from your conversation. Check it, then book.",
+  "aiSuggest.prefillSlotGone": "The time the AI assistant picked is no longer free — please pick another.",
 };
 
 export type Locale = "vi" | "en";

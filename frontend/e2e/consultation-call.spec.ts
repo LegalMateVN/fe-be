@@ -141,7 +141,10 @@ test.describe.serial("calling inside a consultation", () => {
     page,
   }) => {
     await useSession(page, client);
+    // The consultation points at the thread; the room (and its call
+    // strip) lives in the messenger now.
     await page.goto(`/consultations/${slug}`);
+    await page.getByTestId("open-chat").click();
     await expect(page.getByTestId("chat-panel")).toBeVisible();
 
     if (canCall) {
@@ -177,6 +180,7 @@ test.describe.serial("calling inside a consultation", () => {
       patchRoom({ canCall: true, callBlockedReason: null }),
     );
     await page.goto(`/consultations/${slug}`);
+    await page.getByTestId("open-chat").click();
     await expect(page.getByTestId("call-start")).toBeVisible();
     await expect(page.getByTestId("call-unavailable")).toHaveCount(0);
   });
@@ -200,6 +204,7 @@ test.describe.serial("calling inside a consultation", () => {
       }),
     );
     await page.goto(`/consultations/${slug}`);
+    await page.getByTestId("open-chat").click();
     await expect(page.getByTestId("call-status")).toContainText(lawyerName);
     await expect(page.getByTestId("call-answer")).toBeVisible();
     // Hanging up on a call that is ringing for us reads as refusing it.

@@ -195,9 +195,15 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
             <HeaderMenu />
           </div>
         </header>
-        <div className="flex-1 p-4 sm:p-6">
-          <div className="mx-auto w-full max-w-5xl">{children}</div>
-        </div>
+        {/* The messenger is its own screen: full width, its own height,
+            and it scrolls inside instead of growing the page. */}
+        {pathname.startsWith("/lawyer/messages") ? (
+          <div className="min-h-0 flex-1">{children}</div>
+        ) : (
+          <div className="flex-1 p-4 sm:p-6">
+            <div className="mx-auto w-full max-w-5xl">{children}</div>
+          </div>
+        )}
       </SidebarInset>
       <IncomingInstantRequest />
 

@@ -52,6 +52,12 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
   `/lawyer/schedule`.
 - Bước 8: bật camera trong cuộc gọi (thêm track video và ô hiển thị). Bước 8
   làm gọi thoại trước (§4 mục gọi điện).
+- **Khi deploy**: đăng ký webhook nạp tiền với PayOS
+  (`PAYMENT_WEBHOOK_BASE_URL` + `npm run payos:webhook -- <url>/payments/payos/webhook`).
+  Chạy trên máy cá nhân thì cổng không gọi vào được, mà webhook chỉ rút ngắn
+  thời gian tiền vào ví — trang kết quả hỏi lại cổng ngay khi người trả tiền
+  quay về, và cron 5 phút quét lại — nên để tới lúc backend có URL công khai.
+  Code phía nhận (route, kiểm chữ ký, chống trùng) đã xong từ bước 5.2.
 - Mọi bảng mới trỏ tới `Users`/`LawyerProfiles`: quyết định là dữ liệu cá nhân
   (xoá trong `AccountPurgeService.anonymize`) hay bản ghi cần giữ
   (`ON DELETE RESTRICT`) (§7).

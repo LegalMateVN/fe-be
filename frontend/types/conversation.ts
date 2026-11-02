@@ -36,6 +36,35 @@ export interface ChatMessage {
   createdAt: string;
 }
 
+// ── Calls (phase2-data-model.md §4, "Gọi điện trong phiên") ──
+
+export type CallBlockedReason =
+  | "not_a_call_service"
+  | "not_in_progress"
+  | "calls_unavailable";
+
+// The call the room has right now, as the backend reports it. This is how
+// the other side finds out somebody is calling.
+export interface ActiveCall {
+  callId: number;
+  startedAt: string;
+  // null while it is still ringing.
+  answeredAt: string | null;
+  // true when we are the one calling.
+  mine: boolean;
+  // When ringing gives up if nobody answers.
+  ringingUntil: string;
+}
+
+// What a tab needs to join the call's Agora RTC channel.
+export interface CallCredential extends ActiveCall {
+  roomId: string;
+  appId: string;
+  token: string;
+  uid: number;
+  expiresAt: string;
+}
+
 export interface ChatRoom {
   conversationSlug: string;
   otherParty: ChatParty;
@@ -52,6 +81,9 @@ export interface ChatRoom {
   // How many minutes before the start the room opens.
   roomOpensBeforeMinutes: number;
   unreadCount: number;
+  canCall: boolean;
+  callBlockedReason: CallBlockedReason | null;
+  activeCall: ActiveCall | null;
 }
 
 export interface ChatThread {

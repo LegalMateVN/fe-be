@@ -13,6 +13,11 @@ import {
   ConsultationStatus,
 } from '../consultation/enums/consultation.enums';
 import {
+  ActiveCall,
+  ConsultationCallService,
+} from '../consultation-call/consultation-call.service';
+import { CallBlockedReason } from '../consultation-call/consultation-call.rules';
+import {
   ConversationParty,
   ConversationService,
 } from '../conversation/conversation.service';
@@ -98,6 +103,7 @@ export class ConsultationMessagesService {
     private readonly events: Repository<ConsultationEvent>,
     @InjectRepository(User) private readonly users: Repository<User>,
     private readonly conversations: ConversationService,
+    private readonly calls: ConsultationCallService,
     private readonly attachments: ConsultationAttachmentService,
     private readonly notifications: NotificationService,
     private readonly platformSettings: PlatformSettingsService,
@@ -387,6 +393,11 @@ export class ConsultationMessagesService {
     const unread = await this.unreadByConversation(viewer.userId, [
       party.conversation.id,
     ]);
+    // Calling lives in its own module (§4, "Gọi điện trong phiên") but is
+    // shown here: the room is the only place a call happens, and it
+    // already refetches after a hint, so the callee needs no channel of
+    // its own to hear the phone ring.
+    const call = await this.calls.roomState(consultation, viewer.userId);
     return {
       conversationSlug,
       otherParty: await this.otherParty(party.otherUserId),
@@ -403,6 +414,7 @@ export class ConsultationMessagesService {
       blockedReason: blocked,
       roomOpensBeforeMinutes: await this.roomOpensBeforeMinutes(),
       unreadCount: unread.get(party.conversation.id) ?? 0,
+      ...call,
     };
   }
 
@@ -705,6 +717,12 @@ export interface ChatRoom {
   // when the composer is closed.
   roomOpensBeforeMinutes: number;
   unreadCount: number;
+  // Calling (§4, "Gọi điện trong phiên"): whether the button works, why
+  // not when it doesn't, and the call this room has right now — which is
+  // how the other side learns somebody is calling.
+  canCall: boolean;
+  callBlockedReason: CallBlockedReason | null;
+  activeCall: ActiveCall | null;
 }
 
 export interface ChatThread {

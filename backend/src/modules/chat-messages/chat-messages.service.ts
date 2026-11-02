@@ -6,12 +6,14 @@ import {
   AiService,
   AskAttachment,
   AskChatTurn,
+  AskPracticeArea,
   Citation,
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
+import { PracticeAreaService } from '../practice-area/practice-area.service';
 import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity';
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { UserService } from '../user/user.service';
@@ -100,6 +102,7 @@ export class ChatMessagesService {
     private readonly geminiProviderService: GeminiProviderService,
     private readonly chatAttachmentService: ChatAttachmentService,
     private readonly userService: UserService,
+    private readonly practiceAreaService: PracticeAreaService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
   ) {}
@@ -188,13 +191,17 @@ export class ChatMessagesService {
     // calling the AI service, see latency-optimization-notes.md in the
     // "ai" repo (the backend side contributes very little compared to the
     // AI service, but this is a safe win with no tradeoff).
-    const [thinkingLevel, { provider: geminiProvider, model: geminiModel }] =
-      await Promise.all([
-        this.thinkingLevelService.resolveForRequest(
-          createMessageDto.thinkingLevelId,
-        ),
-        this.geminiProviderService.getCurrentConfig(),
-      ]);
+    const [
+      thinkingLevel,
+      { provider: geminiProvider, model: geminiModel },
+      practiceAreas,
+    ] = await Promise.all([
+      this.thinkingLevelService.resolveForRequest(
+        createMessageDto.thinkingLevelId,
+      ),
+      this.geminiProviderService.getCurrentConfig(),
+      this.getAskPracticeAreas(),
+    ]);
 
     return this.replyWithAi(
       sessionId,
@@ -205,6 +212,7 @@ export class ChatMessagesService {
       thinkingLevel,
       geminiProvider,
       geminiModel,
+      practiceAreas,
       attachments,
     );
   }
@@ -277,13 +285,17 @@ export class ChatMessagesService {
     // calling the AI service, see latency-optimization-notes.md in the
     // "ai" repo (the backend side contributes very little compared to the
     // AI service, but this is a safe win with no tradeoff).
-    const [thinkingLevel, { provider: geminiProvider, model: geminiModel }] =
-      await Promise.all([
-        this.thinkingLevelService.resolveForRequest(
-          createMessageDto.thinkingLevelId,
-        ),
-        this.geminiProviderService.getCurrentConfig(),
-      ]);
+    const [
+      thinkingLevel,
+      { provider: geminiProvider, model: geminiModel },
+      practiceAreas,
+    ] = await Promise.all([
+      this.thinkingLevelService.resolveForRequest(
+        createMessageDto.thinkingLevelId,
+      ),
+      this.geminiProviderService.getCurrentConfig(),
+      this.getAskPracticeAreas(),
+    ]);
 
     await this.streamAiReply(
       sessionId,
@@ -294,6 +306,7 @@ export class ChatMessagesService {
       thinkingLevel,
       geminiProvider,
       geminiModel,
+      practiceAreas,
       res,
       attachments,
     );
@@ -308,6 +321,7 @@ export class ChatMessagesService {
     thinkingLevel: ThinkingLevel,
     geminiProvider: GeminiProvider,
     geminiModel: string,
+    practiceAreas: AskPracticeArea[],
     res: Response,
     attachments?: AskAttachment[],
   ): Promise<void> {
@@ -315,6 +329,7 @@ export class ChatMessagesService {
     let fullAnswer = '';
     let status = 'answered';
     let language = 'Vietnamese';
+    let practiceArea: string | null = null;
     let tokenUsage: TokenUsage = {
       promptTokens: 0,
       answerTokens: 0,
@@ -340,6 +355,7 @@ export class ChatMessagesService {
         attachments,
         geminiProvider,
         geminiModel,
+        practiceAreas,
       );
 
       const onClientClose = () => {
@@ -385,6 +401,9 @@ export class ChatMessagesService {
             if (event.token_usage) {
               tokenUsage = toMongoTokenUsage(event.token_usage);
             }
+            practiceArea =
+              (event as { practice_area?: string | null }).practice_area ??
+              null;
           }
         }
       } finally {
@@ -402,6 +421,8 @@ export class ChatMessagesService {
         content: fullAnswer,
         citations,
         language,
+        status,
+        practiceArea,
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
@@ -418,6 +439,7 @@ export class ChatMessagesService {
           messageId: String(savedMessage._id),
           status,
           language,
+          practiceArea,
         }),
       );
 
@@ -449,6 +471,7 @@ export class ChatMessagesService {
         sessionId,
         role: MessageRole.ASSISTANT,
         content: aiUnavailableMessage,
+        status: 'error',
       });
       const savedFallback = await fallbackMessage.save();
 
@@ -580,6 +603,13 @@ export class ChatMessagesService {
     }));
   }
 
+  // The active practice areas, sent with every question so the AI service
+  // can tag which one it belongs to (see AskResult.practice_area).
+  private async getAskPracticeAreas(): Promise<AskPracticeArea[]> {
+    const areas = await this.practiceAreaService.findActive();
+    return areas.map(({ slug, name }) => ({ slug, name }));
+  }
+
   private async replyWithAi(
     sessionId: number,
     userId: number,
@@ -589,6 +619,7 @@ export class ChatMessagesService {
     thinkingLevel: ThinkingLevel,
     geminiProvider: GeminiProvider,
     geminiModel: string,
+    practiceAreas: AskPracticeArea[],
     attachments?: AskAttachment[],
   ) {
     const startedAt = Date.now();
@@ -602,6 +633,7 @@ export class ChatMessagesService {
         attachments,
         geminiProvider,
         geminiModel,
+        practiceAreas,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 
@@ -611,6 +643,8 @@ export class ChatMessagesService {
         content: aiResult.answer,
         citations: aiResult.citations,
         language: aiResult.language,
+        status: aiResult.status,
+        practiceArea: aiResult.practice_area ?? null,
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
@@ -644,6 +678,7 @@ export class ChatMessagesService {
         sessionId,
         role: MessageRole.ASSISTANT,
         content: getAiUnavailableMessage(),
+        status: 'error',
       });
 
       return fallbackMessage.save();

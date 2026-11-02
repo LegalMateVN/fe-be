@@ -6,6 +6,7 @@ import { ChatSessionModule } from '../chat-session/chat-session.module';
 import { DocumentModule } from '../document/document.module';
 import { GeminiProviderModule } from '../gemini-provider/gemini-provider.module';
 import { MinioModule } from '../minio/minio.module';
+import { PracticeAreaModule } from '../practice-area/practice-area.module';
 import { ThinkingLevelModule } from '../thinking-level/thinking-level.module';
 import { UserModule } from '../user/user.module';
 import { ChatAttachmentController } from './chat-attachment.controller';
@@ -24,6 +25,9 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
     ThinkingLevelModule,
     GeminiProviderModule,
     MinioModule,
+    // Only for PracticeAreaService.findActive — the list the AI tags each
+    // question with, see ChatMessagesService.getAskPracticeAreas.
+    PracticeAreaModule,
     // Only for UserService.ensureWithinTokenQuota/recordTokenUsage (see
     // ChatMessagesService) — the per-user anti-abuse token quota check.
     UserModule,

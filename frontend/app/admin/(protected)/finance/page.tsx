@@ -51,7 +51,7 @@ type TypeFilter = "all" | WalletTransactionType;
 // top-up and withdrawal screens, never from here.
 export default function AdminFinancePage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("adminFinance.title")} · LegalMate`);
+  useDocumentTitle(`${t("adminFinance.title")} · LegalMateVN`);
 
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);

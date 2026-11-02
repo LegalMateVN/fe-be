@@ -125,6 +125,42 @@ export interface AskResult {
   // so the title is in the same language as the answer, without
   // detecting it again.
   language: string;
+  // Slug of the practice area the question belongs to (one of the
+  // AskPracticeArea sent), null when it isn't a legal question or matches
+  // none — the chat suggests lawyers in that area on no_context.
+  practice_area?: string | null;
+  // Slugs of the lawyers a "lawyer_info" answer names (a question about
+  // the platform's lawyers, answered from the public lawyer endpoints) —
+  // the chat shows a card for each. Absent/empty for every other status.
+  lawyers?: string[];
+  // The booking a "lawyer_info" answer pre-filled, if the user asked to
+  // book — see AskBookingDraft.
+  booking?: AskBookingDraft | null;
+}
+
+// A practice area the AI service's intent guard may tag the question with
+// (see AskResult.practice_area) — the active PracticeAreas, sent with every
+// question since the AI service keeps no copy of its own.
+export interface AskPracticeArea {
+  slug: string;
+  name: string;
+}
+
+// A booking the AI's lawyer assistant pre-filled from the conversation and
+// checked against the public lawyer data (step 9c) — snake_case as the AI
+// service sends it. Never a booking: the user still confirms it in the
+// booking panel, where POST /consultations checks everything again.
+export interface AskBookingDraft {
+  lawyer_slug: string;
+  lawyer_name: string;
+  service_id: number;
+  service_name: string;
+  channel: string;
+  duration_minutes: number;
+  price: number;
+  mode: 'scheduled' | 'instant';
+  start_at: string | null;
+  problem_description: string;
 }
 
 export interface GenerateTitleResult {
@@ -193,6 +229,7 @@ export class AiService {
     attachments?: AskAttachment[],
     geminiProvider?: GeminiProvider,
     geminiModel?: string,
+    practiceAreas?: AskPracticeArea[],
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -206,6 +243,7 @@ export class AiService {
         attachments,
         gemini_provider: geminiProvider,
         gemini_model: geminiModel,
+        practice_areas: practiceAreas,
       }),
     );
 
@@ -264,6 +302,7 @@ export class AiService {
     attachments?: AskAttachment[],
     geminiProvider?: GeminiProvider,
     geminiModel?: string,
+    practiceAreas?: AskPracticeArea[],
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -279,6 +318,7 @@ export class AiService {
           attachments,
           gemini_provider: geminiProvider,
           gemini_model: geminiModel,
+          practice_areas: practiceAreas,
         },
         { responseType: 'stream' },
       ),

@@ -1,4 +1,8 @@
-import { LawyerDocumentType, VerificationStatus } from './enums/lawyer.enums';
+import {
+  ExperienceType,
+  LawyerDocumentType,
+  VerificationStatus,
+} from './enums/lawyer.enums';
 import {
   canEditProfile,
   canRequestCredentialUpdate,
@@ -6,9 +10,11 @@ import {
   CredentialUpdateCheckInput,
   canEditSensitiveFields,
   canManageDocuments,
+  canManageExperiences,
   canReview,
   canSubmitForReview,
   findMissingRequirements,
+  needsWorkAddress,
   SubmissionCheckInput,
 } from './lawyer-verification.rules';
 
@@ -31,13 +37,22 @@ describe('lawyer verification rules', () => {
       [APPROVED, false],
       [REJECTED, true],
     ])(
-      'canEditSensitiveFields / canManageDocuments / canSubmitForReview(%s) = %s',
+      'canEditSensitiveFields / canManageDocuments / canManageExperiences / canSubmitForReview(%s) = %s',
       (status, expected) => {
         expect(canEditSensitiveFields(status)).toBe(expected);
         expect(canManageDocuments(status)).toBe(expected);
+        expect(canManageExperiences(status)).toBe(expected);
         expect(canSubmitForReview(status)).toBe(expected);
       },
     );
+
+    it.each([
+      [ExperienceType.WORK, null, true],
+      [ExperienceType.WORK, '2020-12-31', false],
+      [ExperienceType.EDUCATION, null, false],
+    ])('needsWorkAddress(%s, toDate %s) = %s', (type, toDate, expected) => {
+      expect(needsWorkAddress(type, toDate)).toBe(expected);
+    });
 
     it.each([
       [DRAFT, false],
@@ -130,6 +145,9 @@ describe('lawyer verification rules', () => {
       ],
       supersedeDocumentIds: [],
       newDocumentTypes: [],
+      activeExperienceIds: [10, 11],
+      supersedeExperienceIds: [],
+      newExperienceCount: 0,
     };
 
     it('reports no changes for an untouched draft', () => {
@@ -171,6 +189,23 @@ describe('lawyer verification rules', () => {
           proposed: { ...unchanged.proposed, licenseNumber: '  ' },
         }).missingRequirements,
       ).toEqual(['licenseNumber']);
+    });
+
+    it('counts a new education or work entry as a change', () => {
+      expect(
+        checkCredentialUpdate({ ...unchanged, newExperienceCount: 1 }),
+      ).toEqual({ hasChanges: true, missingRequirements: [] });
+    });
+
+    it('counts removing an entry as a change, but not an unknown id', () => {
+      expect(
+        checkCredentialUpdate({ ...unchanged, supersedeExperienceIds: [11] })
+          .hasChanges,
+      ).toBe(true);
+      expect(
+        checkCredentialUpdate({ ...unchanged, supersedeExperienceIds: [99] })
+          .hasChanges,
+      ).toBe(false);
     });
 
     it('ignores ids that are not active documents of the profile', () => {

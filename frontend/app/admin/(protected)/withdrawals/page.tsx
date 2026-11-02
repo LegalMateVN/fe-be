@@ -52,7 +52,7 @@ type Decision = {
 // ESCROW for good, refusing puts it straight back in the owner's wallet.
 export default function AdminWithdrawalsPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("adminWithdrawals.title")} · LegalMate`);
+  useDocumentTitle(`${t("adminWithdrawals.title")} · LegalMateVN`);
 
   const [status, setStatus] = useState<StatusFilter>("pending");
   const [decision, setDecision] = useState<Decision>(null);

@@ -23,7 +23,7 @@ import {
 
 const REQUEST_TIMEOUT_MS = 15_000;
 // MoMo shows this on its payment page; plain ASCII on purpose.
-const ORDER_INFO = 'Nap tien vi LegalMate';
+const ORDER_INFO = 'Nap tien vi LegalMateVN';
 // Lets the user pick the MoMo wallet, a domestic ATM card or Visa/Master.
 const REQUEST_TYPE = 'payWithMethod';
 
@@ -70,7 +70,7 @@ export class MomoGateway implements PaymentGateway {
     };
     const result = await this.call(settings, '/v2/gateway/api/create', {
       ...fields,
-      partnerName: 'LegalMate',
+      partnerName: 'LegalMateVN',
       storeId: 'LegalMate',
       lang: 'vi',
       autoCapture: true,

@@ -170,13 +170,14 @@ export class ConsultationMessagesService {
         ),
       );
     }
-    const fallback =
-      attachments.length === 1
-        ? attachments[0].fileName
-        : t('message.filesSent', { count: attachments.length });
+    // `content` is what the person actually typed, so a file sent with
+    // nothing to say carries nothing: the thread shows the file alone,
+    // the way a chat app does. The inbox makes its own preview out of the
+    // attachments (previewOf) rather than storing a sentence nobody
+    // wrote.
     return this.store(viewer, conversationSlug, open, {
       type: MessageType.FILE,
-      content: this.withinLength(caption.trim() || fallback),
+      content: this.withinLength(caption.trim()),
       attachments,
       clientMessageId,
     });
@@ -209,6 +210,7 @@ export class ConsultationMessagesService {
   }
 
   private withinLength(text: string): string {
+    if (!text) return '';
     if (text.length > MAX_CONTENT_LENGTH) {
       throw new BadRequestException(
         t('message.tooLong', { max: MAX_CONTENT_LENGTH }),
@@ -457,7 +459,7 @@ export class ConsultationMessagesService {
           otherParty: await this.otherParty(thread.otherUserId),
           lastMessage: preview
             ? {
-                content: preview.content,
+                content: previewOf(preview),
                 mine: preview.senderId === viewer.userId,
                 createdAt: preview.createdAt,
               }
@@ -676,6 +678,16 @@ export class ConsultationMessagesService {
       name: sender?.name ?? null,
     });
   }
+}
+
+// What the inbox shows for a message: what was written, or what was
+// sent when nothing was written.
+function previewOf(message: ConsultationMessage): string {
+  if (message.content) return message.content;
+  const files = message.attachments ?? [];
+  if (files.length === 1) return files[0].fileName;
+  if (files.length > 1) return t('message.filesSent', { count: files.length });
+  return '';
 }
 
 export function pageSize(limit: number | undefined): number {

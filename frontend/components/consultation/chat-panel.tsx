@@ -4,6 +4,7 @@ import {
   FileText,
   Loader2,
   Paperclip,
+  Plus,
   SendHorizontal,
   WifiOff,
   X,
@@ -44,13 +45,49 @@ const BLOCKED_TEXT: Record<SendBlockedReason, "chat.blockedNoConsultation" | "ch
   recipient_inactive: "chat.blockedInactive",
 };
 
-// What to print under a file. The backend falls back to the file name so
-// the inbox has something to preview; inside the bubble that name is
-// already on the card (or is the picture itself), so only a real caption
-// is worth repeating.
+// Anything that looks like a link in a message is one: people paste
+// case files and forms at each other all day, and copying the text out
+// to the address bar is a silly thing to ask.
+const LINK_PATTERN = /(https?:\/\/[^\s]+)/g;
+// A separate, non-global test: calling .test() on the splitter itself
+// would carry lastIndex between calls and flag every other piece.
+const IS_LINK = /^https?:\/\//;
+
+function Linkified({ text, className }: { text: string; className: string }) {
+  return (
+    <>
+      {text.split(LINK_PATTERN).map((part, index) =>
+        IS_LINK.test(part) ? (
+          <a
+            key={index}
+            href={part}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={className}
+          >
+            {part}
+          </a>
+        ) : (
+          <span key={index}>{part}</span>
+        ),
+      )}
+    </>
+  );
+}
+
+// What to print beside a file. New file messages carry only what the
+// person typed, so this is usually just the content; the rule below is
+// for messages stored before that (their content was the file's name).
+// Messages stored before that kept a generated line instead ("2 tệp đính
+// kèm", or the file's own name), which now reads as noise beside the
+// files themselves.
+const GENERATED_FILE_CAPTION = /^\d+ (tệp đính kèm|files)$/;
+
 function captionOf(message: ChatMessage): string {
-  const only = message.attachments?.length === 1 ? message.attachments[0] : null;
-  return only && message.content === only.fileName ? "" : message.content;
+  const files = message.attachments ?? [];
+  if (files.length === 0) return message.content;
+  if (files.length === 1 && message.content === files[0].fileName) return "";
+  return GENERATED_FILE_CAPTION.test(message.content) ? "" : message.content;
 }
 
 // The chat room of one consultation, used by both the client's and the
@@ -264,6 +301,27 @@ export function ChatPanel({
   // caption — there is no "attached, not sent yet" state to manage.
   // The upload and the message are one request (§3.2), so this runs when
   // the composer is sent, not when the file is picked.
+  // Picked from the dialog or pasted from the clipboard — a screenshot
+  // arrives as an image/png File with no name, so it gets one.
+  const addFiles = (picked: File[]) => {
+    if (picked.length === 0) return;
+    if (picked.some((file) => file.size > MAX_FILE_SIZE)) {
+      setFileError(t("chat.fileTooLarge"));
+      return;
+    }
+    setAttachments((current) => {
+      const room = MAX_ATTACHMENTS - current.length;
+      if (picked.length > room) {
+        setFileError(
+          interpolate(t("chat.tooManyFiles"), { max: MAX_ATTACHMENTS }),
+        );
+      } else {
+        setFileError(null);
+      }
+      return [...current, ...picked.slice(0, Math.max(0, room))];
+    });
+  };
+
   const sendFile = async (files: File[], caption: string) => {
     setFileError(null);
     setSending(true);
@@ -388,26 +446,36 @@ export function ChatPanel({
             <div
               key={message.id}
               className={cn(
-                "max-w-[80%] rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap break-words",
-                message.mine
-                  ? "self-end bg-primary text-primary-foreground"
-                  : "self-start bg-muted",
+                "flex max-w-[85%] flex-col gap-1.5",
+                message.mine ? "self-end items-end" : "self-start items-start",
               )}
             >
+              {/* Pictures and files stand on their own, the way the AI
+                  chat shows them: a coloured bubble around a picture only
+                  gets in the way. */}
               {message.attachments?.map((attachment) => (
                 <ChatAttachmentView
                   key={attachment.url}
                   attachment={attachment}
-                  mine={message.mine}
                 />
               ))}
               {captionOf(message) && (
                 <p
-                  className={
-                    message.attachments?.length ? "mt-1.5 text-sm" : undefined
-                  }
+                  className={cn(
+                    "w-fit rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap break-words",
+                    message.mine
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-muted",
+                  )}
                 >
-                  {captionOf(message)}
+                  <Linkified
+                    text={captionOf(message)}
+                    className={
+                      message.mine
+                        ? "underline decoration-primary-foreground/50 underline-offset-2 hover:decoration-primary-foreground"
+                        : "text-primary underline underline-offset-2"
+                    }
+                  />
                 </p>
               )}
             </div>
@@ -469,6 +537,18 @@ export function ChatPanel({
                     </button>
                   </span>
                 ))}
+                {attachments.length < MAX_ATTACHMENTS ? (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={sending}
+                    aria-label={t("chat.attachFile")}
+                    data-testid="chat-attachment-add"
+                    className="flex size-[68px] items-center justify-center rounded-xl border border-dashed text-muted-foreground transition-colors hover:border-primary hover:text-primary"
+                  >
+                    <Plus className="size-5" />
+                  </button>
+                ) : null}
               </div>
             ) : null}
           <div className="flex items-end gap-2">
@@ -483,24 +563,7 @@ export function ChatPanel({
                 const picked = [...(event.target.files ?? [])];
                 // Cleared so picking the same file twice still fires.
                 event.target.value = "";
-                if (picked.length === 0) return;
-                if (picked.some((file) => file.size > MAX_FILE_SIZE)) {
-                  setFileError(t("chat.fileTooLarge"));
-                  return;
-                }
-                setAttachments((current) => {
-                  const room = MAX_ATTACHMENTS - current.length;
-                  if (picked.length > room) {
-                    setFileError(
-                      interpolate(t("chat.tooManyFiles"), {
-                        max: MAX_ATTACHMENTS,
-                      }),
-                    );
-                  } else {
-                    setFileError(null);
-                  }
-                  return [...current, ...picked.slice(0, Math.max(0, room))];
-                });
+                addFiles(picked);
               }}
             />
             <Button
@@ -517,6 +580,21 @@ export function ChatPanel({
             <Textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value.slice(0, MAX_LENGTH))}
+              onPaste={(event) => {
+                const pasted = [...event.clipboardData.files];
+                if (pasted.length === 0) return;
+                // A pasted screenshot would otherwise do nothing at all.
+                event.preventDefault();
+                addFiles(
+                  pasted.map((file) =>
+                    file.name
+                      ? file
+                      : new File([file], `${t("chat.pastedImageName")}.png`, {
+                          type: file.type || "image/png",
+                        }),
+                  ),
+                );
+              }}
               onKeyDown={(event) => {
                 // Enter sends, Shift+Enter starts a new line.
                 if (event.key === "Enter" && !event.shiftKey) {

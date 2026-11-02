@@ -272,3 +272,26 @@ test("a pre-filled time that is no longer free is called out", async ({ page, re
     "Giờ trợ lý AI chọn không còn trống, bạn chọn giờ khác nhé.",
   );
 });
+
+// The usage guide ("guide" answers) links pages of this site; those open in
+// place instead of in a new tab like external links.
+test("a link to a page of the site in an answer opens in place", async ({ page }) => {
+  await useSession(page, userSession());
+  await cannedReply(
+    page,
+    "1. Mở [Ví của tôi](/wallet), bấm **Nạp tiền**.\n2. Xem thêm [quy định](https://thuvienphapluat.vn).",
+    { status: "guide" },
+  );
+  await page.goto("/assistant");
+  const composer = page.getByPlaceholder("Hỏi tôi bất cứ điều gì...");
+  await composer.fill("Làm sao nạp tiền vào ví?");
+  await composer.press("Enter");
+
+  const external = page.getByRole("link", { name: "quy định" });
+  await expect(external).toHaveAttribute("target", "_blank");
+  const wallet = page.getByRole("link", { name: "Ví của tôi", exact: true });
+  await expect(wallet).not.toHaveAttribute("target", /.+/);
+  await wallet.click();
+  await page.waitForURL("**/wallet");
+  await expect(page.getByRole("heading", { name: "Ví của tôi" })).toBeVisible();
+});

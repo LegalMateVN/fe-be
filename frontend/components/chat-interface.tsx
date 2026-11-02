@@ -41,6 +41,7 @@ import {
   Zap,
 } from "lucide-react";
 
+import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
@@ -247,16 +248,23 @@ const markdownComponents = {
   em: ({ children }: { children?: React.ReactNode }) => (
     <em className="italic">{children}</em>
   ),
-  a: ({ children, href }: { children?: React.ReactNode; href?: string }) => (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="text-primary underline underline-offset-2"
-    >
-      {children}
-    </a>
-  ),
+  // A path on this site (the usage guide links pages like "/wallet") opens
+  // in place; anything else opens in a new tab.
+  a: ({ children, href }: { children?: React.ReactNode; href?: string }) =>
+    href?.startsWith("/") && !href.startsWith("//") ? (
+      <Link href={href} className="text-primary underline underline-offset-2">
+        {children}
+      </Link>
+    ) : (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="text-primary underline underline-offset-2"
+      >
+        {children}
+      </a>
+    ),
   // Markdown table (GFM syntax, needs remarkGfm to parse — without this
   // plugin, "| a | b |" just shows up as raw text, not a real table) —
   // wrapped in an overflow-x-auto div since a table with many columns
@@ -1462,7 +1470,7 @@ export default function ChatInterface({
     (chat) => chat.id === activeSessionId,
   )?.title;
   // The widget sits on another page, which keeps its own tab title.
-  useDocumentTitle(isWidget ? null : activeSessionTitle || "LegalMate AI");
+  useDocumentTitle(isWidget ? null : activeSessionTitle || "LegalMateVN AI");
 
   // The current browser/OS's real scrollbar width (varies by machine, and
   // is 0 when the content isn't tall enough to scroll yet) — measured
@@ -2613,7 +2621,7 @@ export default function ChatInterface({
                 <Scale className="text-primary-foreground w-5 h-5" />
               </div>
               <span className="font-bold text-lg text-foreground">
-                LegalMate AI
+                LegalMateVN AI
               </span>
             </button>
             <Button
@@ -2799,7 +2807,7 @@ export default function ChatInterface({
             <Scale
               className={`text-primary w-5 h-5 ${isWidget ? "" : "hidden md:block"}`}
             />
-            LegalMate AI
+            LegalMateVN AI
           </button>
           {isWidget && (
             <div className="ml-auto flex items-center gap-0.5">

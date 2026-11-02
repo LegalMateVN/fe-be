@@ -1644,6 +1644,13 @@ export const vi = {
   "instantRequest.later": "Để sau",
   "instantRequest.reject": "Từ chối",
   "instantRequest.accept": "Nhận và bắt đầu",
+
+  // AI assistant — lawyer suggestions when it can't answer (step 9)
+  "aiSuggest.areaTitle": "Luật sư {area} có thể giúp bạn",
+  "aiSuggest.topTitle": "Luật sư được đánh giá cao có thể giúp bạn",
+  "aiSuggest.seeArea": "Xem tất cả luật sư {area}",
+  "aiSuggest.seeAll": "Tìm luật sư",
+  "aiSuggest.availableNow": "Sẵn sàng tư vấn ngay",
 } as const;
 
 export const en: Record<keyof typeof vi, string> = {
@@ -3278,6 +3285,13 @@ export const en: Record<keyof typeof vi, string> = {
   "instantRequest.later": "Later",
   "instantRequest.reject": "Decline",
   "instantRequest.accept": "Accept and start",
+
+  // AI assistant — lawyer suggestions when it can't answer (step 9)
+  "aiSuggest.areaTitle": "{area} lawyers who can help",
+  "aiSuggest.topTitle": "Top-rated lawyers who can help",
+  "aiSuggest.seeArea": "See all {area} lawyers",
+  "aiSuggest.seeAll": "Find a lawyer",
+  "aiSuggest.availableNow": "Available now",
 };
 
 export type Locale = "vi" | "en";

@@ -37,7 +37,7 @@ import type { AdminConsultationDetail } from "@/types/consultation";
 // report page.
 export default function AdminConsultationPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("adminConsultations.detailTitle")} · LegalMate Admin`);
+  useDocumentTitle(`${t("adminConsultations.detailTitle")} · LegalMateVN Admin`);
   const { slug } = useParams<{ slug: string }>();
   const [consultation, setConsultation] = useState<AdminConsultationDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);

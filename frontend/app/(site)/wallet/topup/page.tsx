@@ -54,7 +54,7 @@ export default function TopupPage() {
 
 function TopupContent() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("topup.title")} · LegalMate`);
+  useDocumentTitle(`${t("topup.title")} · LegalMateVN`);
 
   const [options, setOptions] = useState<TopupOptions | null>(null);
   const [recent, setRecent] = useState<TopupOrder[]>([]);

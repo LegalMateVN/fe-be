@@ -34,6 +34,8 @@ import {
 } from './schemas/consultation-message.schema';
 
 const MAX_CONTENT_LENGTH = 4000;
+// One message may carry a handful of files, like the AI chat's composer.
+export const MAX_ATTACHMENTS_PER_MESSAGE = 5;
 const DEFAULT_PAGE = 50;
 const MAX_PAGE = 100;
 
@@ -143,21 +145,39 @@ export class ConsultationMessagesService {
   async sendFile(
     viewer: MessageViewer,
     conversationSlug: string,
-    file: Express.Multer.File | undefined,
+    files: Express.Multer.File[] | undefined,
     caption: string,
     clientMessageId: string,
   ): Promise<MessageView> {
+    if (!files?.length) {
+      throw new BadRequestException(t('validation.fileRequired'));
+    }
+    if (files.length > MAX_ATTACHMENTS_PER_MESSAGE) {
+      throw new BadRequestException(
+        t('message.tooManyAttachments', { max: MAX_ATTACHMENTS_PER_MESSAGE }),
+      );
+    }
     const open = await this.assertMayTalk(viewer, conversationSlug);
-    const fileName = fixMulterFilenameEncoding(file?.originalname ?? '');
-    const attachment = await this.attachments.store(
-      open.party.conversation.id,
-      file,
-      fileName,
-    );
+    // Stored one after another on purpose: the first file that fails its
+    // content check stops the message, and nothing has been said yet.
+    const attachments: MessageAttachment[] = [];
+    for (const file of files) {
+      attachments.push(
+        await this.attachments.store(
+          open.party.conversation.id,
+          file,
+          fixMulterFilenameEncoding(file.originalname ?? ''),
+        ),
+      );
+    }
+    const fallback =
+      attachments.length === 1
+        ? attachments[0].fileName
+        : t('message.filesSent', { count: attachments.length });
     return this.store(viewer, conversationSlug, open, {
       type: MessageType.FILE,
-      content: this.withinLength(caption.trim() || fileName),
-      attachments: [attachment],
+      content: this.withinLength(caption.trim() || fallback),
+      attachments,
       clientMessageId,
     });
   }

@@ -207,21 +207,28 @@ test.describe.serial("chatting inside a consultation", () => {
     await expect(draft).toContainText("hop-dong.png");
     await draft.getByTestId("chat-attachment-remove").click();
     await expect(draft).toHaveCount(0);
-    await clientPage.getByTestId("chat-file-input").setInputFiles({
-      name: "hop-dong.png",
-      mimeType: "image/png",
-      buffer: PNG,
-    });
+    // Several files ride in one message, like the AI composer's.
+    await clientPage.getByTestId("chat-file-input").setInputFiles([
+      { name: "hop-dong.png", mimeType: "image/png", buffer: PNG },
+      { name: "phu-luc.png", mimeType: "image/png", buffer: PNG },
+    ]);
+    await expect(
+      clientPage.getByTestId("chat-attachment-draft"),
+    ).toContainText("phu-luc.png");
     await clientPage.getByTestId("chat-send").click();
     await expect(panel).toContainText("Hợp đồng của em đây.");
-    await expect(panel.getByTestId("chat-attachment")).toBeVisible();
+    await expect(panel.getByTestId("chat-attachment").first()).toBeVisible();
+    await expect(panel.getByTestId("chat-attachment")).toHaveCount(2);
     await expect(clientPage.getByTestId("chat-input")).toHaveValue("");
 
     // The other side can open it too, which the AI chat's attachments do
     // not allow (§3.2).
     await openThread(lawyerPage, "lawyer");
-    const link = lawyerPage.getByTestId("chat-panel").getByTestId("chat-attachment");
-    await expect(link).toBeVisible();
+    // Both files arrived on the other side; one of them is enough to
+    // prove it is served.
+    const links = lawyerPage.getByTestId("chat-panel").getByTestId("chat-attachment");
+    await expect(links).toHaveCount(2);
+    const link = links.first();
     const href = await link.getAttribute("href");
     const served = await lawyerPage.request.get(href!);
     expect(served.status()).toBe(200);

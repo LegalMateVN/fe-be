@@ -1,8 +1,17 @@
 "use client";
 
-import { ArrowLeft, CalendarClock, Info, MessageSquare } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarClock,
+  ChevronDown,
+  FileText,
+  Info,
+  Link as LinkIcon,
+  MessageSquare,
+  Paperclip,
+} from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ChatPanel } from "@/components/consultation/chat-panel";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -13,7 +22,7 @@ import { formatDateTime } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
 import * as conversationService from "@/services/conversation.service";
 import { useRealtimeStore } from "@/store/realtime-store";
-import type { ChatRoom } from "@/types/conversation";
+import type { ChatMessage, ChatRoom } from "@/types/conversation";
 import { MessengerThreads } from "./messenger-threads";
 
 // The messages screen: threads on the left, the open one in the middle,
@@ -96,9 +105,10 @@ export function Messenger({
   );
 }
 
-// The right column: who this is, and the consultation it belongs to.
-// Deliberately read-only — everything you can do lives in the thread or on
-// the consultation itself.
+// The right column, the way a chat app does it: who this is, what the
+// conversation is about, and what has been shared in it — files and the
+// links people pasted, newest first. Read-only: everything you can DO
+// lives in the thread or on the consultation.
 function ThreadDetails({
   conversationSlug,
   consultationBasePath,
@@ -109,10 +119,19 @@ function ThreadDetails({
   const { t, locale } = useTranslation();
   const syncTick = useRealtimeStore((state) => state.syncTick);
   const [room, setRoom] = useState<ChatRoom | null>(null);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [open, setOpen] = useState<"files" | "links" | null>(null);
 
   const load = useCallback(async () => {
     try {
-      setRoom(await conversationService.getChatRoom(conversationSlug));
+      const [loadedRoom, page] = await Promise.all([
+        conversationService.getChatRoom(conversationSlug),
+        // Enough to fill the panels without a second endpoint; older
+        // files stay reachable by scrolling the thread itself.
+        conversationService.getMessages(conversationSlug, { limit: 100 }),
+      ]);
+      setRoom(loadedRoom);
+      setMessages(page.messages);
     } catch (error) {
       logStoreError("chat details", error);
     }
@@ -122,13 +141,28 @@ function ThreadDetails({
     queueMicrotask(load);
   }, [load, syncTick]);
 
+  // Newest first, which is how getMessages already returns them.
+  const files = useMemo(
+    () => messages.flatMap((message) => message.attachments ?? []),
+    [messages],
+  );
+  const links = useMemo(() => {
+    const found: { url: string; id: string }[] = [];
+    for (const message of messages) {
+      for (const match of message.content.matchAll(/https?:\/\/\S+/g)) {
+        found.push({ url: match[0], id: `${message.id}-${found.length}` });
+      }
+    }
+    return found;
+  }, [messages]);
+
   if (!room) return null;
   const name = room.otherParty.isDeleted
     ? t("consultation.deletedAccount")
     : (room.otherParty.name ?? "");
 
   return (
-    <aside className="hidden w-72 shrink-0 overflow-y-auto border-l p-5 xl:block">
+    <aside className="hidden w-80 shrink-0 overflow-y-auto border-l p-5 xl:block">
       <div className="flex flex-col items-center text-center">
         <Avatar className="size-20">
           {room.otherParty.avatarUrl ? (
@@ -175,6 +209,107 @@ function ThreadDetails({
           </p>
         )}
       </div>
+
+      <Section
+        icon={<Paperclip className="size-4" />}
+        label={`${t("chat.detailsFiles")} (${files.length})`}
+        open={open === "files"}
+        onToggle={() => setOpen(open === "files" ? null : "files")}
+        emptyLabel={t("chat.detailsNoFiles")}
+        count={files.length}
+      >
+        <div className="grid grid-cols-3 gap-2">
+          {files.map((file) => (
+            <a
+              key={file.url}
+              href={file.url}
+              target="_blank"
+              rel="noreferrer"
+              title={file.fileName}
+              className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border bg-muted/40"
+            >
+              {file.mimeType.startsWith("image/") ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={file.url}
+                  alt={file.fileName}
+                  className="size-full object-cover"
+                />
+              ) : (
+                <FileText className="size-5 text-muted-foreground" />
+              )}
+            </a>
+          ))}
+        </div>
+      </Section>
+
+      <Section
+        icon={<LinkIcon className="size-4" />}
+        label={`${t("chat.detailsLinks")} (${links.length})`}
+        open={open === "links"}
+        onToggle={() => setOpen(open === "links" ? null : "links")}
+        emptyLabel={t("chat.detailsNoLinks")}
+        count={links.length}
+      >
+        <ul className="space-y-1.5">
+          {links.map((link) => (
+            <li key={link.id}>
+              <a
+                href={link.url}
+                target="_blank"
+                rel="noreferrer"
+                className="block truncate text-xs text-primary hover:underline"
+              >
+                {link.url}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Section>
     </aside>
+  );
+}
+
+// One foldable block of the details column.
+function Section({
+  icon,
+  label,
+  open,
+  onToggle,
+  emptyLabel,
+  count,
+  children,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  open: boolean;
+  onToggle: () => void;
+  emptyLabel: string;
+  count: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="mt-4 border-t pt-4 text-sm">
+      <button
+        type="button"
+        onClick={onToggle}
+        className="flex w-full items-center gap-2 font-medium"
+      >
+        {icon}
+        <span className="flex-1 text-left">{label}</span>
+        <ChevronDown
+          className={cn("size-4 transition-transform", open && "rotate-180")}
+        />
+      </button>
+      {open ? (
+        <div className="mt-3">
+          {count === 0 ? (
+            <p className="text-xs text-muted-foreground">{emptyLabel}</p>
+          ) : (
+            children
+          )}
+        </div>
+      ) : null}
+    </div>
   );
 }

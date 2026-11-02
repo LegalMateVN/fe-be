@@ -35,6 +35,8 @@ const MAX_LENGTH = 4000;
 // oversized file before it is uploaded.
 const ACCEPTED_FILE_TYPES = "application/pdf,image/jpeg,image/png,image/webp";
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+// Mirrors MAX_ATTACHMENTS_PER_MESSAGE on the backend.
+const MAX_ATTACHMENTS = 5;
 
 const BLOCKED_TEXT: Record<SendBlockedReason, "chat.blockedNoConsultation" | "chat.blockedDeleted" | "chat.blockedInactive"> = {
   no_active_consultation: "chat.blockedNoConsultation",
@@ -88,21 +90,21 @@ export function ChatPanel({
   const [fileError, setFileError] = useState<string | null>(null);
   // Picked but not sent yet. One at a time: a message carries one file
   // (§3.2), and the caption is whatever is in the box when it goes.
-  const [attachment, setAttachment] = useState<File | null>(null);
-  // One object URL per picked image, revoked when it goes: created inline
-  // it would be a new URL (and a leak) on every render.
-  const attachmentPreview = useMemo(
+  const [attachments, setAttachments] = useState<File[]>([]);
+  // One object URL per picked image, revoked when the picks change:
+  // created inline they would be new URLs (and a leak) on every render.
+  const previews = useMemo(
     () =>
-      attachment?.type.startsWith("image/")
-        ? URL.createObjectURL(attachment)
-        : null,
-    [attachment],
+      attachments.map((file) =>
+        file.type.startsWith("image/") ? URL.createObjectURL(file) : null,
+      ),
+    [attachments],
   );
   useEffect(
     () => () => {
-      if (attachmentPreview) URL.revokeObjectURL(attachmentPreview);
+      for (const url of previews) if (url) URL.revokeObjectURL(url);
     },
-    [attachmentPreview],
+    [previews],
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
   const threadRef = useRef<HTMLDivElement>(null);
@@ -224,8 +226,8 @@ export function ChatPanel({
   const send = async () => {
     const content = draft.trim();
     if (sending) return;
-    if (attachment) {
-      await sendFile(attachment, content);
+    if (attachments.length > 0) {
+      await sendFile(attachments, content);
       return;
     }
     if (!content) return;
@@ -262,19 +264,19 @@ export function ChatPanel({
   // caption — there is no "attached, not sent yet" state to manage.
   // The upload and the message are one request (§3.2), so this runs when
   // the composer is sent, not when the file is picked.
-  const sendFile = async (file: File, caption: string) => {
+  const sendFile = async (files: File[], caption: string) => {
     setFileError(null);
     setSending(true);
     const clientMessageId = crypto.randomUUID();
     try {
       const sent = await conversationService.sendFileMessage(
         conversationSlug,
-        file,
+        files,
         caption,
         clientMessageId,
       );
       setDraft("");
-      setAttachment(null);
+      setAttachments([]);
       setMessages((current) =>
         current.some((message) => message.id === sent.id)
           ? current
@@ -417,45 +419,56 @@ export function ChatPanel({
       <footer className="border-t px-4 py-3">
         {room.canSend ? (
           <div className="space-y-2">
-            {/* Picked, not sent: an image shows itself, anything else
-                shows what it is. Either can be taken back off. */}
-            {attachment ? (
+            {/* Picked, not sent: a row of cards like the AI composer's —
+                an image shows itself, anything else shows what it is, and
+                each can be taken back off. */}
+            {attachments.length > 0 ? (
               <div
                 data-testid="chat-attachment-draft"
-                className="flex items-center gap-3 rounded-xl border bg-muted/50 p-2"
+                className="flex flex-wrap gap-2"
               >
-                {attachmentPreview ? (
-                  // A local blob: URL, nothing for next/image to optimise.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={attachmentPreview}
-                    alt=""
-                    className="size-14 shrink-0 rounded-lg object-cover"
-                  />
-                ) : (
-                  <span className="flex size-14 shrink-0 items-center justify-center rounded-lg bg-background">
-                    <FileText className="size-6 text-muted-foreground" />
+                {attachments.map((file, index) => (
+                  <span
+                    key={`${file.name}-${index}`}
+                    className="group relative flex items-center gap-2 rounded-xl border bg-muted/50 p-2 pr-7"
+                  >
+                    {previews[index] ? (
+                      // A local blob: URL, nothing for next/image to optimise.
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={previews[index]}
+                        alt=""
+                        className="size-12 shrink-0 rounded-lg object-cover"
+                      />
+                    ) : (
+                      <span className="flex size-12 shrink-0 items-center justify-center rounded-lg bg-background">
+                        <FileText className="size-5 text-muted-foreground" />
+                      </span>
+                    )}
+                    <span className="min-w-0 max-w-40">
+                      <span className="block truncate text-sm font-medium">
+                        {file.name}
+                      </span>
+                      <span className="block text-xs text-muted-foreground">
+                        {Math.max(1, Math.round(file.size / 1024))} KB
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setAttachments((current) =>
+                          current.filter((_, at) => at !== index),
+                        )
+                      }
+                      disabled={sending}
+                      aria-label={t("chat.removeAttachment")}
+                      data-testid="chat-attachment-remove"
+                      className="absolute top-1 right-1 rounded-full bg-background/90 p-0.5 text-muted-foreground hover:text-foreground"
+                    >
+                      <X className="size-3.5" />
+                    </button>
                   </span>
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">
-                    {attachment.name}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {Math.max(1, Math.round(attachment.size / 1024))} KB
-                  </span>
-                </span>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => setAttachment(null)}
-                  disabled={sending}
-                  aria-label={t("chat.removeAttachment")}
-                  data-testid="chat-attachment-remove"
-                >
-                  <X className="size-4" />
-                </Button>
+                ))}
               </div>
             ) : null}
           <div className="flex items-end gap-2">
@@ -465,17 +478,29 @@ export function ChatPanel({
               accept={ACCEPTED_FILE_TYPES}
               className="hidden"
               data-testid="chat-file-input"
+              multiple
               onChange={(event) => {
-                const file = event.target.files?.[0];
+                const picked = [...(event.target.files ?? [])];
                 // Cleared so picking the same file twice still fires.
                 event.target.value = "";
-                if (!file) return;
-                if (file.size > MAX_FILE_SIZE) {
+                if (picked.length === 0) return;
+                if (picked.some((file) => file.size > MAX_FILE_SIZE)) {
                   setFileError(t("chat.fileTooLarge"));
                   return;
                 }
-                setFileError(null);
-                setAttachment(file);
+                setAttachments((current) => {
+                  const room = MAX_ATTACHMENTS - current.length;
+                  if (picked.length > room) {
+                    setFileError(
+                      interpolate(t("chat.tooManyFiles"), {
+                        max: MAX_ATTACHMENTS,
+                      }),
+                    );
+                  } else {
+                    setFileError(null);
+                  }
+                  return [...current, ...picked.slice(0, Math.max(0, room))];
+                });
               }}
             />
             <Button
@@ -508,7 +533,9 @@ export function ChatPanel({
               type="button"
               size="icon"
               onClick={() => void send()}
-              disabled={sending || (draft.trim().length === 0 && !attachment)}
+              disabled={
+                sending || (draft.trim().length === 0 && attachments.length === 0)
+              }
               aria-label={t("chat.send")}
               data-testid="chat-send"
             >

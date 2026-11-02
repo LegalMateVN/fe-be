@@ -177,10 +177,15 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
 
     expect(
       saved.find((row) => row.role === MessageRole.ASSISTANT),
-    ).toMatchObject({ status: 'answered', practiceArea: null, lawyers: null });
+    ).toMatchObject({
+      status: 'answered',
+      practiceArea: null,
+      lawyers: null,
+      bookingDraft: null,
+    });
   });
 
-  it('keeps the lawyers a lawyer_info answer names, in order', async () => {
+  it('keeps the lawyers a lawyer_info answer names and its booking draft', async () => {
     const askStream = jest.fn().mockResolvedValue(
       aiStream(
         { type: 'status', text: 'Đang tìm luật sư...' },
@@ -191,6 +196,18 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
           token_usage: tokenUsage,
           practice_area: 'dat-dai',
           lawyers: ['han', 'tuan'],
+          booking: {
+            lawyer_slug: 'tuan',
+            lawyer_name: 'Nguyễn Minh Tuấn',
+            service_id: 6,
+            service_name: 'Hỏi nhanh',
+            channel: 'chat',
+            duration_minutes: 30,
+            price: 280000,
+            mode: 'scheduled',
+            start_at: '2026-11-05T02:00:00.000Z',
+            problem_description: 'Hàng xóm lấn đất nhà tôi.',
+          },
         },
       ),
     );
@@ -206,14 +223,24 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
 
     expect(
       saved.find((row) => row.role === MessageRole.ASSISTANT),
-    ).toMatchObject({ status: 'lawyer_info', lawyers: ['han', 'tuan'] });
-    expect(events).toContainEqual(
-      expect.objectContaining({
-        type: 'message_saved',
-        status: 'lawyer_info',
-        lawyers: ['han', 'tuan'],
-      }),
-    );
+    ).toMatchObject({
+      status: 'lawyer_info',
+      lawyers: ['han', 'tuan'],
+      bookingDraft: {
+        lawyerSlug: 'tuan',
+        serviceId: 6,
+        mode: 'scheduled',
+        startAt: '2026-11-05T02:00:00.000Z',
+        problemDescription: 'Hàng xóm lấn đất nhà tôi.',
+      },
+    });
+    expect(
+      events.find((event) => event.type === 'message_saved'),
+    ).toMatchObject({
+      status: 'lawyer_info',
+      lawyers: ['han', 'tuan'],
+      bookingDraft: { lawyerName: 'Nguyễn Minh Tuấn' },
+    });
   });
 
   it('marks the stand-in answer as an error when the AI service is down', async () => {

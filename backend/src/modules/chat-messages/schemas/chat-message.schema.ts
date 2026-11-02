@@ -39,6 +39,24 @@ export class ChatAttachment {
   extractedText: string | null;
 }
 
+// A booking the AI pre-filled (see AskBookingDraft), camelCase like the
+// rest of the message — the FE turns it into a link that opens the
+// lawyer's booking panel already filled in. Not a booking, and not
+// re-checked here: the panel shows live free times and POST
+// /consultations validates when the user confirms.
+export class ChatBookingDraft {
+  lawyerSlug: string;
+  lawyerName: string;
+  serviceId: number;
+  serviceName: string;
+  channel: string;
+  durationMinutes: number;
+  price: number;
+  mode: 'scheduled' | 'instant';
+  startAt: string | null;
+  problemDescription: string;
+}
+
 @Schema({ timestamps: true })
 export class ChatMessage extends Document {
   // Points to the ChatSessions table on the Postgres side (no real FK,
@@ -91,6 +109,10 @@ export class ChatMessage extends Document {
   // every other answer.
   @Prop({ type: [String], required: false, default: null })
   lawyers: string[] | null;
+
+  // See ChatBookingDraft — null on every answer that didn't pre-fill one.
+  @Prop({ type: Object, required: false, default: null })
+  bookingDraft: ChatBookingDraft | null;
 
   @Prop({ type: Object, required: false, default: null })
   tokenUsage: TokenUsage | null;

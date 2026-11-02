@@ -2,6 +2,7 @@ import { apiClient, type ApiEnvelope } from "./api-client";
 import { useAuthStore } from "@/store/auth-store";
 import type {
   AttachmentPayload,
+  ChatBookingDraft,
   ChatMessageDto,
   ChatSessionDto,
   Citation,
@@ -149,6 +150,7 @@ export interface SavedAnswer {
   language: string | null;
   practiceArea: string | null;
   lawyers: string[] | null;
+  bookingDraft: ChatBookingDraft | null;
 }
 
 // Sends a message and receives the AI's answer as SSE (server-sent
@@ -230,6 +232,7 @@ interface StreamEvent {
   language?: string | null;
   practiceArea?: string | null;
   lawyers?: string[] | null;
+  bookingDraft?: ChatBookingDraft | null;
   attachments?: AttachmentPayload[];
 }
 
@@ -257,6 +260,7 @@ function dispatchStreamEvent(
         language: event.language ?? null,
         practiceArea: event.practiceArea ?? null,
         lawyers: event.lawyers ?? null,
+        bookingDraft: event.bookingDraft ?? null,
       });
       break;
     case "title_chunk":

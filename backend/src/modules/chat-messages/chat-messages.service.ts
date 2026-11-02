@@ -5,6 +5,7 @@ import { Model } from 'mongoose';
 import {
   AiService,
   AskAttachment,
+  AskBookingDraft,
   AskChatTurn,
   AskPracticeArea,
   Citation,
@@ -20,7 +21,11 @@ import { UserService } from '../user/user.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
 import { t } from '../../i18n/messages';
 import { ChatAttachmentService } from './chat-attachment.service';
-import { ChatMessage, TokenUsage } from './schemas/chat-message.schema';
+import {
+  ChatBookingDraft,
+  ChatMessage,
+  TokenUsage,
+} from './schemas/chat-message.schema';
 import { CreateMessageDto, MessageRole } from './dto/create-message.dto';
 
 // The AI service returns token_usage in snake_case (raw JSON from
@@ -33,6 +38,25 @@ const toMongoTokenUsage = (usage: AiTokenUsage): TokenUsage => ({
   totalTokens: usage.total_tokens,
   embeddingCharacters: usage.embedding_characters,
 });
+
+// Same snake_case -> camelCase conversion for the AI's pre-filled booking.
+const toChatBookingDraft = (
+  draft: AskBookingDraft | null | undefined,
+): ChatBookingDraft | null =>
+  draft
+    ? {
+        lawyerSlug: draft.lawyer_slug,
+        lawyerName: draft.lawyer_name,
+        serviceId: draft.service_id,
+        serviceName: draft.service_name,
+        channel: draft.channel,
+        durationMinutes: draft.duration_minutes,
+        price: draft.price,
+        mode: draft.mode,
+        startAt: draft.start_at,
+        problemDescription: draft.problem_description,
+      }
+    : null;
 
 const HISTORY_LIMIT = 10;
 // Used instead of HISTORY_LIMIT when the question looks like a request to
@@ -331,6 +355,7 @@ export class ChatMessagesService {
     let language = 'Vietnamese';
     let practiceArea: string | null = null;
     let lawyers: string[] | null = null;
+    let bookingDraft: ChatBookingDraft | null = null;
     let tokenUsage: TokenUsage = {
       promptTokens: 0,
       answerTokens: 0,
@@ -405,9 +430,11 @@ export class ChatMessagesService {
             const done = event as {
               practice_area?: string | null;
               lawyers?: string[];
+              booking?: AskBookingDraft | null;
             };
             practiceArea = done.practice_area ?? null;
             lawyers = done.lawyers?.length ? done.lawyers : null;
+            bookingDraft = toChatBookingDraft(done.booking);
           }
         }
       } finally {
@@ -428,6 +455,7 @@ export class ChatMessagesService {
         status,
         practiceArea,
         lawyers,
+        bookingDraft,
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
@@ -446,6 +474,7 @@ export class ChatMessagesService {
           language,
           practiceArea,
           lawyers,
+          bookingDraft,
         }),
       );
 
@@ -652,6 +681,7 @@ export class ChatMessagesService {
         status: aiResult.status,
         practiceArea: aiResult.practice_area ?? null,
         lawyers: aiResult.lawyers?.length ? aiResult.lawyers : null,
+        bookingDraft: toChatBookingDraft(aiResult.booking),
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,

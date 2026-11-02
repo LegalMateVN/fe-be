@@ -80,8 +80,23 @@ export const CONSULTATION_ACTOR_LABEL: Record<ConsultationActor, TranslationKey>
   system: "adminConsultations.actor.system",
 };
 
-// One line of the log in words. Types added by later steps (calls) fall
-// back to their raw name until they get a label.
+// How a call ended (phase2-data-model.md §4, "Gọi điện trong phiên"),
+// as the log words it.
+const CALL_END_REASON_LABEL: Record<string, TranslationKey> = {
+  hung_up: "adminConsultations.event.callEnded",
+  declined: "adminConsultations.event.callDeclined",
+  cancelled: "adminConsultations.event.callCancelled",
+  no_answer: "adminConsultations.event.callNoAnswer",
+  session_ended: "adminConsultations.event.callSessionEnded",
+};
+
+function callLength(seconds: number): string {
+  const minutes = Math.floor(seconds / 60);
+  return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+// One line of the log in words. A type with no label of its own falls
+// back to its raw name.
 export function describeConsultationEvent(
   event: AdminConsultationEvent,
   t: (key: TranslationKey) => string,
@@ -104,6 +119,20 @@ export function describeConsultationEvent(
       return t("adminConsultations.event.clientJoined");
     case "lawyer_joined":
       return t("adminConsultations.event.lawyerJoined");
+    case "call_started":
+      return t("adminConsultations.event.callStarted");
+    case "call_answered":
+      return t("adminConsultations.event.callAnswered");
+    case "call_ended": {
+      const reason =
+        CALL_END_REASON_LABEL[String(event.metadata.endReason)] ??
+        "adminConsultations.event.callEnded";
+      const seconds = Number(event.metadata.durationSeconds ?? 0);
+      // Only a call that was actually talked in has a length worth showing.
+      return seconds > 0
+        ? `${t(reason)} · ${callLength(seconds)}`
+        : t(reason);
+    }
     default:
       return event.type;
   }

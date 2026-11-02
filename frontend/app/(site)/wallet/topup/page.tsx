@@ -5,11 +5,9 @@ import {
   ArrowLeft,
   ChevronRight,
   Clock,
-  CreditCard,
   ExternalLink,
   Info,
   Loader2,
-  QrCode,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -17,6 +15,7 @@ import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ProviderLogo } from "@/components/wallet/payment-logo";
 import { CancelTopupButton } from "@/components/wallet/cancel-topup-button";
 import { RequireWalletOwner } from "@/components/wallet/require-wallet-owner";
 import { useDocumentTitle } from "@/hooks/use-document-title";
@@ -37,10 +36,7 @@ import type { PaymentProvider, TopupOptions, TopupOrder } from "@/types/topup";
 
 const RECENT_LIMIT = 5;
 
-const PROVIDER_ICON: Record<PaymentProvider, React.ReactNode> = {
-  payos: <QrCode className="size-5" />,
-  momo: <CreditCard className="size-5" />,
-};
+
 
 // Top up the wallet: pick a gateway and an amount, then pay on the
 // gateway's own page, which sends the user back to /wallet/topups/:orderCode.
@@ -205,9 +201,7 @@ function TopupContent() {
                         : "border-border hover:border-primary/40 hover:bg-accent/40",
                     )}
                   >
-                    <span className="mt-0.5 text-primary">
-                      {PROVIDER_ICON[option.provider]}
-                    </span>
+                    <ProviderLogo provider={option.provider} />
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
                         {t(PROVIDER_LABEL[option.provider])}

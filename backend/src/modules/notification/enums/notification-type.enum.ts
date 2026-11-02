@@ -74,6 +74,14 @@ export enum NotificationType {
   DISPUTE_DISMISSED = 'dispute_dismissed',
   // To the reporter: an admin closed their report (see its adminNote).
   REPORT_RESOLVED = 'report_resolved',
+  // To every admin, when someone asks to be paid out: the payout queue is
+  // the one screen nobody watches by itself.
+  // data: { withdrawalId, amount, name (the owner) }
+  WITHDRAWAL_REQUESTED = 'withdrawal_requested',
+  // To every admin, when PayOS refused or failed a payout and the request
+  // went back in the queue (§3.3, "Chi hộ tự động").
+  // data: { withdrawalId, amount, name, reason }
+  WITHDRAWAL_PAYOUT_FAILED = 'withdrawal_payout_failed',
   // To the user or lawyer whose top-up was paid. data: { amount, provider }
   TOPUP_SUCCEEDED = 'topup_succeeded',
   // To the owner, once an admin transferred the money. data: { amount, reference }

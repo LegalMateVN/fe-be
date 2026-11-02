@@ -85,6 +85,13 @@ export class ChatMessage extends Document {
   @Prop({ type: String, required: false, default: null })
   practiceArea: string | null;
 
+  // Slugs of the lawyers a "lawyer_info" answer names, in order (see
+  // AskResult.lawyers) — the FE shows a card for each, read fresh from
+  // GET /lawyers?slugs= so ratings and presence are never stale. null on
+  // every other answer.
+  @Prop({ type: [String], required: false, default: null })
+  lawyers: string[] | null;
+
   @Prop({ type: Object, required: false, default: null })
   tokenUsage: TokenUsage | null;
 

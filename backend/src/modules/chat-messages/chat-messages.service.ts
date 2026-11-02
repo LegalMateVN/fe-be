@@ -330,6 +330,7 @@ export class ChatMessagesService {
     let status = 'answered';
     let language = 'Vietnamese';
     let practiceArea: string | null = null;
+    let lawyers: string[] | null = null;
     let tokenUsage: TokenUsage = {
       promptTokens: 0,
       answerTokens: 0,
@@ -401,9 +402,12 @@ export class ChatMessagesService {
             if (event.token_usage) {
               tokenUsage = toMongoTokenUsage(event.token_usage);
             }
-            practiceArea =
-              (event as { practice_area?: string | null }).practice_area ??
-              null;
+            const done = event as {
+              practice_area?: string | null;
+              lawyers?: string[];
+            };
+            practiceArea = done.practice_area ?? null;
+            lawyers = done.lawyers?.length ? done.lawyers : null;
           }
         }
       } finally {
@@ -423,6 +427,7 @@ export class ChatMessagesService {
         language,
         status,
         practiceArea,
+        lawyers,
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
@@ -440,6 +445,7 @@ export class ChatMessagesService {
           status,
           language,
           practiceArea,
+          lawyers,
         }),
       );
 
@@ -645,6 +651,7 @@ export class ChatMessagesService {
         language: aiResult.language,
         status: aiResult.status,
         practiceArea: aiResult.practice_area ?? null,
+        lawyers: aiResult.lawyers?.length ? aiResult.lawyers : null,
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,

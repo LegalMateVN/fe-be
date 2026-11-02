@@ -126,6 +126,59 @@ export function LawyerSuggestions({
   );
 }
 
+// The lawyers a "lawyer_info" answer names (step 9b — the AI answered a
+// question about the platform's lawyers), as cards in the answer's order.
+// Read fresh by slug, so ratings and presence are current even on an old
+// answer; a lawyer no longer listed simply drops out, and on an error the
+// answer stands alone.
+export function AnswerLawyers({ slugs }: { slugs: string[] }) {
+  const requestKey = slugs.join(",");
+  const [result, setResult] = useState<{
+    key: string;
+    items: LawyerDirectoryItem[];
+  } | null>(null);
+  const items = result?.key === requestKey ? result.items : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    getLawyerDirectory({ page: 1, limit: slugs.length, slugs: requestKey })
+      .then(({ items: found }) => {
+        if (cancelled) return;
+        const bySlug = new Map(found.map((item) => [item.slug, item]));
+        setResult({
+          key: requestKey,
+          items: slugs.flatMap((slug) => bySlug.get(slug) ?? []),
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setResult({ key: requestKey, items: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+    // requestKey is the slugs themselves.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestKey]);
+
+  if (items?.length === 0) return null;
+
+  return (
+    <ul data-testid="answer-lawyers" className="mt-3 space-y-2">
+      {items === null
+        ? slugs.map((slug) => (
+            <li key={slug}>
+              <Skeleton className="h-16 w-full rounded-xl" />
+            </li>
+          ))
+        : items.map((lawyer) => (
+            <li key={lawyer.slug}>
+              <SuggestedLawyer lawyer={lawyer} />
+            </li>
+          ))}
+    </ul>
+  );
+}
+
 function SuggestedLawyer({ lawyer }: { lawyer: LawyerDirectoryItem }) {
   const { t, locale } = useTranslation();
 

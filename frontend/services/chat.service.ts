@@ -139,6 +139,7 @@ export interface SendMessageStreamHandlers {
     messageId: string,
     status: string,
     language: string | null,
+    practiceArea: string | null,
   ) => void;
   onTitleChunk?: (text: string) => void;
   onTitleDone?: (title: string) => void;
@@ -222,6 +223,7 @@ interface StreamEvent {
   title?: string;
   message?: string;
   language?: string | null;
+  practiceArea?: string | null;
   attachments?: AttachmentPayload[];
 }
 
@@ -247,6 +249,7 @@ function dispatchStreamEvent(
         event.messageId ?? "",
         event.status ?? "",
         event.language ?? null,
+        event.practiceArea ?? null,
       );
       break;
     case "title_chunk":

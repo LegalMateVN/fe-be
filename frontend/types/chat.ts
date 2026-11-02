@@ -124,10 +124,14 @@ export interface Message {
   role: "user" | "assistant";
   content: string;
   timestamp: string;
-  // The answer turn's status (e.g. "error") — only present in the
-  // currently open session, taken from the SSE "message_saved" event,
-  // never persisted when history is reloaded.
-  status?: string;
+  // The answer turn's status (e.g. "no_context", "error") — from the SSE
+  // "message_saved" event while streaming, or from the saved message when
+  // history is reloaded (null on older messages and stopped answers).
+  status?: string | null;
+  // Slug of the practice area the AI tagged the question with — the lawyer
+  // suggestions under a "no_context" answer filter by it (see
+  // lawyer-suggestions.tsx).
+  practiceArea?: string | null;
   citations?: Citation[];
   // The language the AI detected for THIS ANSWER (e.g. "Vietnamese",
   // "English") — used to show the right "Nguồn"/"Source" word matching
@@ -175,6 +179,8 @@ export interface ChatMessageDto {
   citations?: Citation[] | null;
   language?: string | null;
   attachments?: Attachment[] | null;
+  status?: string | null;
+  practiceArea?: string | null;
 }
 
 // GET .../messages returns pages, newest first — see

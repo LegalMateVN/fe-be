@@ -125,6 +125,18 @@ export interface AskResult {
   // so the title is in the same language as the answer, without
   // detecting it again.
   language: string;
+  // Slug of the practice area the question belongs to (one of the
+  // AskPracticeArea sent), null when it isn't a legal question or matches
+  // none — the chat suggests lawyers in that area on no_context.
+  practice_area?: string | null;
+}
+
+// A practice area the AI service's intent guard may tag the question with
+// (see AskResult.practice_area) — the active PracticeAreas, sent with every
+// question since the AI service keeps no copy of its own.
+export interface AskPracticeArea {
+  slug: string;
+  name: string;
 }
 
 export interface GenerateTitleResult {
@@ -193,6 +205,7 @@ export class AiService {
     attachments?: AskAttachment[],
     geminiProvider?: GeminiProvider,
     geminiModel?: string,
+    practiceAreas?: AskPracticeArea[],
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -206,6 +219,7 @@ export class AiService {
         attachments,
         gemini_provider: geminiProvider,
         gemini_model: geminiModel,
+        practice_areas: practiceAreas,
       }),
     );
 
@@ -264,6 +278,7 @@ export class AiService {
     attachments?: AskAttachment[],
     geminiProvider?: GeminiProvider,
     geminiModel?: string,
+    practiceAreas?: AskPracticeArea[],
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -279,6 +294,7 @@ export class AiService {
           attachments,
           gemini_provider: geminiProvider,
           gemini_model: geminiModel,
+          practice_areas: practiceAreas,
         },
         { responseType: 'stream' },
       ),

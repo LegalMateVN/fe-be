@@ -70,6 +70,21 @@ export class ChatMessage extends Document {
   @Prop({ type: String, required: false, default: null })
   language: string | null;
 
+  // The AI service's status for this answer ("answered", "no_context",
+  // "out_of_scope", "error"...) — only on role="assistant" messages, null
+  // for user messages, an answer the user stopped mid-way, and messages
+  // predating this field. Kept so a reloaded session still shows what
+  // depends on it, e.g. the lawyer suggestions under a no_context answer.
+  @Prop({ type: String, required: false, default: null })
+  status: string | null;
+
+  // Slug of the practice area the AI tagged the question with (see
+  // AskResult.practice_area) — the FE suggests lawyers in this area under a
+  // no_context answer. Not a live reference: an area renamed/hidden later
+  // just matches no lawyer and the FE falls back to the best-rated ones.
+  @Prop({ type: String, required: false, default: null })
+  practiceArea: string | null;
+
   @Prop({ type: Object, required: false, default: null })
   tokenUsage: TokenUsage | null;
 

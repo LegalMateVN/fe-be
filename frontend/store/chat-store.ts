@@ -114,6 +114,8 @@ const toMessage = (dto: ChatMessageDto, index: number): Message => ({
   citations: dto.citations ?? undefined,
   language: dto.language ?? undefined,
   attachments: dto.attachments ?? undefined,
+  status: dto.status ?? undefined,
+  practiceArea: dto.practiceArea ?? undefined,
 });
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -693,13 +695,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
             },
           }));
         },
-        onMessageSaved: (messageId, status, language) => {
+        onMessageSaved: (messageId, status, language, practiceArea) => {
           set((state) => ({
             messagesBySession: {
               ...state.messagesBySession,
               [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
                 m.id === botMessageId
-                  ? { ...m, id: messageId, status, language: language ?? undefined }
+                  ? {
+                      ...m,
+                      id: messageId,
+                      status,
+                      language: language ?? undefined,
+                      practiceArea,
+                    }
                   : m,
               ),
             },

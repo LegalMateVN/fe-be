@@ -63,7 +63,7 @@ test.describe.serial("booking a scheduled consultation", () => {
       data: {
         practiceAreaId: areas.find((area) => area.slug === "dan-su")!.id,
         name: serviceName,
-        channel: "chat",
+        allowsCall: false,
         durationMinutes: 60,
         price: 350_000,
       },

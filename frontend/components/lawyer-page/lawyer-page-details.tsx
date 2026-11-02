@@ -22,19 +22,44 @@ import { practiceAreaIcon, practiceAreaName } from "@/components/home/home-share
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatVnd } from "@/lib/booking-slots";
-import { interpolate } from "@/lib/i18n/translations";
+import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import type {
   LawyerExperience,
   LawyerPublicProfile,
   LawyerPublicService,
-  ServiceChannel,
+  ConsultationChannel,
 } from "@/types/lawyer";
 
-export const CHANNEL_ICONS: Record<ServiceChannel, LucideIcon> = {
+export const CHANNEL_ICONS: Record<ConsultationChannel, LucideIcon> = {
   chat: MessageSquareText,
   call: Phone,
 };
+
+// What a service offers, in the order a client reads it: writing is always
+// possible, calling only when the lawyer allows it (§3.1).
+export function ServiceChannels({
+  allowsCall,
+  t,
+}: {
+  allowsCall: boolean;
+  t: (key: TranslationKey) => string;
+}) {
+  return (
+    <>
+      <span className="inline-flex items-center gap-1">
+        <MessageSquareText className="size-3.5" />
+        {t("lawyerPage.channel.chat")}
+      </span>
+      {allowsCall && (
+        <span className="inline-flex items-center gap-1">
+          <Phone className="size-3.5" />
+          {t("lawyerPage.channel.call")}
+        </span>
+      )}
+    </>
+  );
+}
 
 // The long left column: everything that helps decide on this lawyer,
 // roughly in the order a client reads it.
@@ -126,7 +151,6 @@ export function LawyerPageDetails({
         ) : (
           <ul className="divide-y divide-border">
             {lawyer.services.map((service) => {
-              const ChannelIcon = CHANNEL_ICONS[service.channel];
               return (
                 <li
                   key={service.id}
@@ -138,10 +162,7 @@ export function LawyerPageDetails({
                       <p className="mt-1 text-sm text-muted-foreground">{service.description}</p>
                     )}
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      <span className="inline-flex items-center gap-1">
-                        <ChannelIcon className="size-3.5" />
-                        {t(`lawyerPage.channel.${service.channel}`)}
-                      </span>
+                      <ServiceChannels allowsCall={service.allowsCall} t={t} />
                       <span className="inline-flex items-center gap-1">
                         <Clock className="size-3.5" />
                         {interpolate(t("lawyerPage.minutes"), { n: service.durationMinutes })}

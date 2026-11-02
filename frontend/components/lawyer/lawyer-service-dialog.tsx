@@ -1,10 +1,9 @@
 "use client";
 
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2, Phone } from "lucide-react";
 import { useState } from "react";
 
 import { practiceAreaName } from "@/components/home/home-shared";
-import { CHANNEL_ICONS } from "@/components/lawyer-page/lawyer-page-details";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -29,19 +28,17 @@ import type {
   LawyerServicePayload,
   MyLawyerService,
   MyServicesResponse,
-  ServiceChannel,
 } from "@/types/lawyer";
 
 // Must match MAX_SERVICE_DURATION_MINUTES in the backend's
 // lawyer-schedule.rules.ts.
 const MAX_DURATION_MINUTES = 240;
-const CHANNELS: ServiceChannel[] = ["chat", "call"];
 
 interface FormState {
   practiceAreaId: number | null;
   name: string;
   description: string;
-  channel: ServiceChannel;
+  allowsCall: boolean;
   durationMinutes: number;
   // Kept as typed, so the field can be empty while editing.
   price: string;
@@ -58,7 +55,7 @@ function toFormState(
       practiceAreaId: service.practiceArea.id,
       name: service.name,
       description: service.description ?? "",
-      channel: service.channel,
+      allowsCall: service.allowsCall,
       durationMinutes: service.durationMinutes,
       price: String(service.price),
       allowScheduled: service.allowScheduled,
@@ -69,7 +66,7 @@ function toFormState(
     practiceAreaId: data.practiceAreas.length === 1 ? data.practiceAreas[0].id : null,
     name: "",
     description: "",
-    channel: "chat",
+    allowsCall: false,
     durationMinutes: data.rules.slotStepMinutes * 2,
     price: "",
     allowScheduled: true,
@@ -127,7 +124,7 @@ export function LawyerServiceDialog({
       practiceAreaId: form.practiceAreaId,
       name: form.name.trim(),
       description: form.description.trim() || null,
-      channel: form.channel,
+      allowsCall: form.allowsCall,
       durationMinutes: form.durationMinutes,
       price,
       allowScheduled: form.allowScheduled,
@@ -207,28 +204,31 @@ export function LawyerServiceDialog({
           </fieldset>
 
           <div className="grid gap-5 sm:grid-cols-2">
+            {/* Chat is in every consultation (§3.2), so the only thing to
+                decide is whether this service may also be held as a call —
+                the client picks which one they want when they book. */}
             <fieldset>
               <legend className="mb-2 text-sm font-medium">
                 {t("lawyerServices.channelLabel")}
               </legend>
-              <div className="grid grid-cols-2 gap-2">
-                {CHANNELS.map((channel) => {
-                  const Icon = CHANNEL_ICONS[channel];
-                  return (
-                    <button
-                      key={channel}
-                      type="button"
-                      aria-pressed={form.channel === channel}
-                      onClick={() => setForm((f) => ({ ...f, channel }))}
-                      disabled={isSaving}
-                      className={cn(chip(form.channel === channel), "flex items-center justify-center gap-1.5")}
-                    >
-                      <Icon className="size-4" />
-                      {t(`lawyerPage.channel.${channel}`)}
-                    </button>
-                  );
-                })}
-              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={form.allowsCall}
+                onClick={() => setForm((f) => ({ ...f, allowsCall: !f.allowsCall }))}
+                disabled={isSaving}
+                data-testid="service-allows-call"
+                className={cn(
+                  chip(form.allowsCall),
+                  "flex w-full items-center justify-center gap-1.5",
+                )}
+              >
+                <Phone className="size-4" />
+                {t("lawyerServices.allowsCallLabel")}
+              </button>
+              <p className="mt-2 text-xs text-muted-foreground">
+                {t("lawyerServices.allowsCallHint")}
+              </p>
             </fieldset>
 
             <div className="space-y-2">

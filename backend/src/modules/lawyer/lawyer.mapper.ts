@@ -292,7 +292,7 @@ export function toPublicService(service: LawyerService) {
     id: service.id,
     name: service.name,
     description: service.description,
-    channel: service.channel,
+    allowsCall: service.allowsCall,
     durationMinutes: service.durationMinutes,
     price: service.price,
     allowScheduled: service.allowScheduled,

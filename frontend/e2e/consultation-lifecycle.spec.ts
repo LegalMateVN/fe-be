@@ -63,7 +63,7 @@ test.describe.serial("following a consultation on both sides", () => {
       data: {
         practiceAreaId: areas.find((area) => area.slug === "lao-dong")!.id,
         name: serviceName,
-        channel: "call",
+        allowsCall: true,
         durationMinutes: 60,
         price: 400_000,
       },

@@ -720,7 +720,9 @@ interface SeededService {
   id: number;
   practiceAreaSlug: string;
   name: string;
-  channel: 'chat' | 'call';
+  // Whether the client may hire it as a call (§3.1); the demo bookings
+  // below pick chat or call per consultation, like a real client would.
+  allowsCall: boolean;
   durationMinutes: number;
   price: number;
   allowInstant: boolean;
@@ -770,6 +772,9 @@ interface ConsultationRow {
   lawyerProfileId: number;
   service: SeededService;
   mode: 'scheduled' | 'instant';
+  // What the client picked when booking (§3.1): a service that allows
+  // calls can still be hired as chat.
+  channel?: 'chat' | 'call';
   startAt: Date;
   status: string;
   createdAt: Date;
@@ -810,7 +815,7 @@ function toConsultationValues(
     row.lawyerProfileId,
     service.id,
     row.mode,
-    service.channel,
+    row.channel ?? (service.allowsCall ? 'call' : 'chat'),
     row.startAt,
     endAt,
     respondBy,
@@ -1119,7 +1124,7 @@ async function seedServices(
     {
       practiceAreaSlug: mainArea,
       name: AREA_TEMPLATES[mainArea].quickName,
-      channel: 'chat',
+      allowsCall: false,
       durationMinutes: 30,
       price: base,
       allowInstant: true,
@@ -1127,7 +1132,7 @@ async function seedServices(
     {
       practiceAreaSlug: mainArea,
       name: AREA_TEMPLATES[mainArea].fullName,
-      channel: 'call',
+      allowsCall: true,
       durationMinutes: 60,
       price: roundTo(base * 2.2, 10_000),
       allowInstant: false,
@@ -1135,7 +1140,7 @@ async function seedServices(
     ...otherAreas.map((slug, index): Omit<SeededService, 'id'> => ({
       practiceAreaSlug: slug,
       name: AREA_TEMPLATES[slug].fullName,
-      channel: index % 2 === 0 ? 'call' : 'chat',
+      allowsCall: index % 2 === 0,
       durationMinutes: index % 2 === 0 ? 60 : 90,
       price: roundTo(base * (index % 2 === 0 ? 2 : 2.6), 10_000),
       allowInstant: false,
@@ -1146,7 +1151,7 @@ async function seedServices(
   for (const draft of drafts) {
     const [{ id }]: { id: number }[] = await manager.query(
       `INSERT INTO "LawyerServices" (
-         "lawyerProfileId", "practiceAreaId", "name", "description", "channel",
+         "lawyerProfileId", "practiceAreaId", "name", "description", "allowsCall",
          "durationMinutes", "price", "allowScheduled", "allowInstant"
        )
        VALUES ($1, $2, $3, $4, $5, $6, $7, true, $8) RETURNING "id"`,
@@ -1155,7 +1160,7 @@ async function seedServices(
         areaIds.get(draft.practiceAreaSlug),
         draft.name,
         AREA_TEMPLATES[draft.practiceAreaSlug].description,
-        draft.channel,
+        draft.allowsCall,
         draft.durationMinutes,
         draft.price,
         draft.allowInstant,

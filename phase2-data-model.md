@@ -21,12 +21,12 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 2 | Đăng ký luật sư + admin kiểm duyệt (§5), cập nhật chứng chỉ/giấy tờ sau khi duyệt (giữ bản cũ), kiểm tra file tải lên theo nội dung thật | ✅ fe-be PR #6 (migration 029–034) |
 | — | Xoá tài khoản: xoá mềm, bắt buộc lý do khi tự xoá, admin khôi phục trong 14 ngày, sau đó ẩn danh hoá (§7) | ✅ fe-be PR #8 (migration 035) |
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
-| 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration). Xoá khung giờ còn lịch hẹn bằng "huỷ cưỡng bức" (§3.1): nhánh `feat/availability-force-cancel` (không thêm migration) |
+| 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration). Xoá khung giờ còn lịch hẹn bằng "huỷ cưỡng bức" (§3.1): nhánh `feat/availability-force-cancel` (không thêm migration). Gói dịch vụ bỏ `channel`, chỉ còn cờ `allowsCall`; khách chọn "chỉ nhắn tin" hay "nhắn tin + gọi điện" lúc đặt (migration 048) |
 | 4 | Phiên tư vấn | ✅ 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Màn admin theo dõi phiên `/admin/consultations` (chỉ xem): mọi phiên lọc theo trạng thái, nơi tiền nằm, loại phiên, ngày bắt đầu, tên/email hoặc mã phiên; tab "Quá giờ chưa có kết quả" (cùng điều kiện với cảnh báo ở `/admin/finance`, nối từ đó sang); trang chi tiết có tiền chốt lúc thuê, nhật ký `ConsultationEvents` kèm người thao tác, kết quả tư vấn, đánh giá và báo cáo dẫn sang `/admin/reports` (fe-be PR #24, không thêm migration). 4c tư vấn ngay: `POST /consultations/instant` (chỉ khi luật sư đang `available_now`, không bận, dịch vụ cho tư vấn ngay), giữ tiền và giữ chỗ `[bây giờ, bây giờ + thời lượng]`, báo `instant_request_incoming`; luật sư nhận thì phiên `in_progress` ngay, thời gian tính lại từ lúc nhận; từ chối / hết `instantResponseSeconds` thì hoàn 100% (cron riêng 10 giây/lần); khách rút lại được trước khi luật sư nhận; trang chờ có đếm ngược, luật sư có hộp thoại "Có yêu cầu tư vấn ngay" ở mọi trang trong khu luật sư; `busy` hiện trên trang công khai, bộ lọc "Sẵn sàng tư vấn ngay" ở `/lawyers` (`?now=1`, nút "Tư vấn ngay" trang chủ dẫn tới đây) ; admin xử lý phiên quá giờ mà luật sư có vào phòng: đọc tin nhắn của phiên (chỉ khi phiên quá giờ, đang khiếu nại hoặc bị báo cáo) và "Huỷ và hoàn tiền cho khách" bắt buộc ghi lý do (nhánh `feat/instant-consultation`, không thêm migration) |
 | 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration). 5.10 chi hộ tự động qua PayOS (§3.3 mục "Chi hộ tự động", migration 047): trạng thái `processing`, `POST /admin/withdrawals/:id/payout` gửi lệnh với `referenceId` + idempotency key cố định, tiền chỉ rời `ESCROW` khi PayOS báo `SUCCEEDED`, cron mỗi phút đối soát (PayOS không có webhook cho chi hộ), lệnh hỏng quay lại hàng đợi kèm lý do, `BANK_BINS` ánh xạ mã ngân hàng sang BIN; chưa cấu hình `PAYOS_PAYOUT_*` thì hàng đợi chạy y như cũ (admin chi tay) |
 | 6 | Chat realtime | ✅ 6a: nền tảng realtime qua **Agora Signaling** thay Socket.IO (§4 phần realtime) — `Conversations`, `RealtimeDevices`, `consultation_messages` (Mongo, mang luôn trạng thái gửi hint), `POST /realtime/devices` (đăng ký + nhịp tim), `POST /realtime/signaling-token`, `GET /realtime/hint-verification-key`, `GET /realtime/chat-sync`, worker gửi hint 2 giây/lượt; phòng chat trong phiên tư vấn cho cả hai bên (`/conversations/:slug`), hộp thư `/messages` và `/lawyer/messages`, badge tin chưa đọc; trạng thái online theo nhịp tim + cron hạ `offline`, luật sư bật/tắt `available_now`; xét vắng mặt của luật sư lúc hết giờ phiên (§7) nhờ sự kiện `lawyer_joined`; chạy được khi `AGORA_ENABLED=false` (client hỏi lại `chat-sync` định kỳ); phòng mở trước giờ hẹn `joinEarlyMinutes` (§1) nhưng mở sớm không tính là có mặt; tin nhắn hết hạn lưu 3 năm thì cron xoá (§7) (migration 045, nhánh `feat/realtime-chat-agora`). 6b: gửi file trong phòng chat — một request vừa tải lên vừa gửi tin (`POST /conversations/:slug/messages/file`), nhận PDF/JPG/PNG/WEBP tối đa 10MB xét theo magic bytes, **cả hai bên** xem được (khác chat AI chỉ người tải lên xem được), phục vụ qua link ký ngắn hạn trên tên miền backend; cron xoá hết hạn lưu xoá luôn file trên MinIO. Đổ chuông tư vấn ngay: `bookInstant` gửi hint cho luật sư sau khi commit, hộp thoại phát 2 tiếng bíp (Web Audio, không cần file âm thanh) (không thêm migration) |
 | 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, fe-be PR #22) |
-| 8 | Gọi điện | ✅ Gọi thoại trong phòng chat của phiên có `channel = call` đang diễn ra (§4 mục "Gọi điện trong phiên"): `ConsultationCallSessions` (migration 046, mỗi phiên tối đa một cuộc đang mở bằng unique index một phần), `POST /consultations/:slug/call` (gọi / bắt máy / vào lại, phát token Agora RTC, `uid` là vai chứ không phải id tài khoản) và `POST /consultations/:slug/call/end` (lý do do backend suy ra: `hung_up` / `declined` / `cancelled`); bên kia biết qua `activeCall` trong `GET /conversations/:slug` + hint của bước 6, kèm tiếng bíp; cuộc gọi nhỡ vào chuông `call_missed`; nhật ký `call_started` / `call_answered` / `call_ended`; cron mỗi phút dọn cuộc treo (`no_answer`, `session_ended`). Agora tắt thì phòng báo "chưa bật" thay vì đưa nút không bấm được. Video để sau |
+| 8 | Gọi điện | ✅ Gọi thoại trong phòng chat của phiên có `channel = call` đang diễn ra (§4 mục "Gọi điện trong phiên"): `ConsultationCallSessions` (migration 046, mỗi phiên tối đa một cuộc đang mở bằng unique index một phần), `POST /consultations/:slug/call` (gọi / bắt máy / vào lại, phát token Agora RTC, `uid` là vai chứ không phải id tài khoản) và `POST /consultations/:slug/call/end` (lý do do backend suy ra: `hung_up` / `declined` / `cancelled`); bên kia biết qua `activeCall` trong `GET /conversations/:slug` + hint của bước 6, kèm tiếng bíp; cuộc gọi nhỡ vào chuông `call_missed`; nhật ký `call_started` / `call_answered` / `call_ended`; cron mỗi phút dọn cuộc treo (`no_answer`, `session_ended`). Agora tắt thì phòng báo "chưa bật" thay vì đưa nút không bấm được. Có cả camera: bật/tắt trong cuộc gọi, camera bị từ chối vẫn gọi tiếng bình thường |
 | 9 | AI gợi ý luật sư khi không trả lời được | ⏳ |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
@@ -50,8 +50,6 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
   (cách amaz làm, §3.1 mục khung giờ): `POST
   /lawyers/me/availabilities/:id/force-delete`, hộp thoại liệt kê lịch hẹn ở
   `/lawyer/schedule`.
-- Bước 8: bật camera trong cuộc gọi (thêm track video và ô hiển thị). Bước 8
-  làm gọi thoại trước (§4 mục gọi điện).
 - **Khi deploy**: đăng ký webhook nạp tiền với PayOS
   (`PAYMENT_WEBHOOK_BASE_URL` + `npm run payos:webhook -- <url>/payments/payos/webhook`).
   Chạy trên máy cá nhân thì cổng không gọi vào được, mà webhook chỉ rút ngắn
@@ -217,7 +215,7 @@ erDiagram
     int practiceAreaId FK
     string name
     text description
-    enum channel "chat / call"
+    bool allowsCall "cho phép thuê dạng gọi điện"
     int durationMinutes "bội số của 30"
     bigint price "VND"
     bool allowScheduled
@@ -259,6 +257,16 @@ erDiagram
   30 phút. Cách này hợp với dịch vụ dài 30/60/90 phút hơn là cắt slot cố định.
 - Luật sư quản lý dịch vụ và lịch rảnh ở mọi trạng thái kiểm duyệt (hồ sơ nháp
   chuẩn bị trước được), nhưng người dùng chỉ thấy khi hồ sơ đã duyệt.
+- **Gói dịch vụ không quyết định hình thức, khách quyết định.** `LawyerServices`
+  chỉ có cờ `allowsCall`: gói này có cho thuê dạng gọi điện không. Nhắn tin
+  không cần cờ nào vì **mọi phiên đều có phòng chat** (§3.2) — luật sư không
+  có gì để tắt ở đó. Lúc đặt lịch khách chọn "chỉ nhắn tin" hay "nhắn tin +
+  gọi điện", và lựa chọn đó nằm ở `Consultations.channel`; chọn gọi trên gói
+  không cho gọi thì bị từ chối ngay ở API. Nhờ vậy luật sư chỉ tạo **một** gói
+  cho mỗi loại việc thay vì hai gói nội dung giống nhau, mà vẫn giữ được quyền
+  từ chối gọi điện. Bản đầu `channel` nằm trên gói (`chat`/`call`) và khách
+  không có quyền chọn — migration 048 đổi sang cách này, gói cũ bán dạng gọi
+  thì thành `allowsCall = true`.
 - Dịch vụ (`LawyerServices`): lĩnh vực phải là một lĩnh vực hành nghề của luật
   sư; giá trong `[minServicePrice, maxServicePrice]`, thời lượng là bội số của
   `slotStepMinutes` (tối đa 240 phút), phải bật ít nhất một trong đặt lịch /
@@ -970,9 +978,10 @@ không có gì thay được đường truyền. Nên Agora tắt là nút gọi
 chạy y như cũ.
 
 **Ai gọi được, khi nào.** Chỉ hai bên của phiên, chỉ khi phiên `in_progress` và
-dịch vụ đã thuê có `channel = call`. Phòng chat mở sớm `joinEarlyMinutes` (§1)
-nhưng gọi thì không, vì cuộc gọi ăn vào giờ tư vấn thật. Phiên `channel = chat`
-không gọi được: khách trả tiền cho dịch vụ nào thì dùng đúng dịch vụ đó. Phòng
+phiên được thuê dạng `channel = call` — tức là khách đã chọn "nhắn tin + gọi
+điện" lúc đặt (§3.1). Phòng chat mở sớm `joinEarlyMinutes` (§1) nhưng gọi thì
+không, vì cuộc gọi ăn vào giờ tư vấn thật. Phiên `channel = chat` không gọi
+được: khách thuê hình thức nào thì dùng đúng hình thức đó. Phòng
 chat trả thêm `canCall` và `callBlockedReason` (`not_a_call_service`,
 `not_in_progress`, `calls_unavailable`) để giao diện nói đúng lý do, cùng cách
 `canSend` / `blockedReason` đang làm. Xét bản thân phiên trước (không có phiên →
@@ -1022,9 +1031,13 @@ giây không gây sai (§2.8).
 phiên ở khu admin. Không có đường nào từ cuộc gọi đi vào sổ cái, nên bất biến
 §6 không bị ảnh hưởng.
 
-**Gọi thoại trước, video sau.** Bước 8 chỉ bật track âm thanh (mic, tắt/mở mic,
-cúp máy, đồng hồ). Bật camera là thêm track video và ô hiển thị — ghi vào mục
-việc đã hẹn.
+**Tiếng trước, hình sau — trong cùng một cuộc gọi.** Vào cuộc là bật mic; camera
+là nút riêng, ai muốn thì bật, và **camera bị từ chối không làm hỏng cuộc gọi**
+(khác mic: không có tiếng thì không còn là cuộc tư vấn, nên mic hỏng là cúp
+máy). Khung hình chỉ dựng khi thực sự có người bật camera, nên một cuộc gọi
+thuần tiếng trông y như trước. Không thêm cột nào để ghi "cuộc này có video":
+`durationSeconds` đã đủ làm bằng chứng, và bật/tắt camera giữa chừng thì một cờ
+cũng không mô tả nổi.
 
 **Kiểm tới đâu được.** `RtcTokenBuilder` chỉ là phép ký, không gọi ra ngoài,
 nên e2e dựng được token bằng App ID/Certificate giả (32 ký tự hex) và kiểm trọn

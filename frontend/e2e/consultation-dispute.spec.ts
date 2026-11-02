@@ -55,7 +55,7 @@ test.describe.serial("reports and disputes", () => {
       data: {
         practiceAreaId: areas.find((area) => area.slug === "lao-dong")!.id,
         name: "Tư vấn tranh chấp lao động",
-        channel: "call",
+        allowsCall: true,
         durationMinutes: 60,
         price: 300_000,
       },

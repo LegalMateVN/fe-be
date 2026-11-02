@@ -18,6 +18,7 @@ import { BankAccountDialog } from "@/components/wallet/bank-account-dialog";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
+import { BankLogo } from "@/components/wallet/payment-logo";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate } from "@/lib/i18n/translations";
@@ -216,6 +217,10 @@ export function WithdrawPanel() {
                     className="mt-1 accent-primary"
                     checked={bankAccountId === account.id}
                     onChange={() => setBankAccountId(account.id)}
+                  />
+                  <BankLogo
+                    bankCode={account.bankCode}
+                    bankName={account.bankName}
                   />
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-1.5 text-sm font-medium">

@@ -2,10 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { userSession, useSession } from "./helpers";
 
-// Wallet top-ups. The first test needs nothing outside the stack; the second
-// pays for real on MoMo's sandbox (public test credentials, test ATM card), so
-// it depends on MoMo's servers and is opt-in: E2E_MOMO=1 npx playwright test.
-// Both assume the backend's .env has the MoMo sandbox keys (see .env.example).
+// Wallet top-ups. The first test needs nothing outside the stack and works
+// whichever gateways the deployment has keys for; the second pays for real
+// on MoMo's sandbox (public test credentials, test ATM card), so it depends
+// on MoMo's servers and is opt-in: E2E_MOMO=1 npx playwright test, with the
+// sandbox keys in the backend's .env (see .env.example).
 test.describe("wallet top-up", () => {
   test("the top-up form offers the configured gateways and checks the amount", async ({
     page,
@@ -15,15 +16,18 @@ test.describe("wallet top-up", () => {
     await page.getByRole("link", { name: "Nạp tiền" }).click();
     await page.waitForURL("**/wallet/topup");
 
-    // Which gateway starts selected depends on what the deployment has
-    // keys for (the first enabled one), so the sandbox is picked here
-    // rather than assumed — the point of this test is the sandbox notice
-    // and the amount check, not the default.
+    // What the page offers depends on which keys the deployment has, so
+    // nothing here assumes a particular gateway is present or selected:
+    // at least one must be offered, and the sandbox notice is only checked
+    // when the sandbox is actually on offer.
+    const gateways = page.getByRole("radio");
+    await expect(gateways.first()).toBeVisible();
     const momo = page.getByRole("radio", { name: /MoMo/ });
-    await expect(page.getByRole("radio", { name: /PayOS/ })).toBeVisible();
-    await momo.click();
-    await expect(momo).toHaveAttribute("aria-checked", "true");
-    await expect(page.getByText("9704 0000 0000 0018")).toBeVisible();
+    if ((await momo.count()) > 0 && (await momo.isEnabled())) {
+      await momo.click();
+      await expect(momo).toHaveAttribute("aria-checked", "true");
+      await expect(page.getByText("9704 0000 0000 0018")).toBeVisible();
+    }
 
     await page.getByLabel("Số tiền").fill("5000");
     await page.getByRole("button", { name: "Tiếp tục thanh toán" }).click();

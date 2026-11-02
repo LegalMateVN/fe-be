@@ -293,7 +293,7 @@ Full reference with comments: [`backend/.env.example`](backend/.env.example).
 | `AGORA_ENABLED` | `false` by default — chat then runs entirely over REST (the browser polls `/realtime/chat-sync`) and no Agora account is needed |
 | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` | From the Agora Console project (App Certificate must be enabled); both are 32 hex characters. Needed to issue Signaling tokens, and the RTC tokens calls join with |
 | `AGORA_CUSTOMER_ID`, `AGORA_CUSTOMER_SECRET` | Agora Console → RESTful API key. Only the backend uses them, to push hints |
-| `AGORA_HINT_SIGNING_KEY` | **Ours, not Agora's**: base64 PKCS8 RSA (≥2048-bit) key that signs the hints. Generate with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -outform DER \| base64 -w0` |
+| `AGORA_HINT_SIGNING_KEY` | **Ours, not Agora's**: base64 PKCS8 RSA (≥2048-bit) key that signs the hints. Generate with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \| openssl pkcs8 -topk8 -nocrypt -outform DER \| base64 -w0`. The `pkcs8` step matters: `-outform DER` on its own writes PKCS#1 on some OpenSSL builds and the backend logs `wrong tag` and signs nothing. A good key starts with `MIIEv` |
 | `REALTIME_THROTTLE_LIMIT` | Signaling-token requests per minute per account (default 20); raised for the e2e suite |
 
 New integrations (PayOS, Redis, RabbitMQ, TURN, Firebase, ...) must add their

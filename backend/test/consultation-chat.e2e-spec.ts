@@ -580,7 +580,9 @@ describe('ConsultationMessagesService (database)', () => {
       });
     });
 
-    it('reads as the file name when no caption is typed', async () => {
+    // Nothing typed, nothing stored as text: the thread shows the file on
+    // its own, and the inbox builds its own line out of the attachments.
+    it('stores no text when no caption is typed, but the inbox still reads', async () => {
       const room = await openRoom();
 
       const sent = await messages.sendFile(
@@ -590,8 +592,21 @@ describe('ConsultationMessagesService (database)', () => {
         '',
         randomUUID(),
       );
+      expect(sent.content).toBe('');
 
-      expect(sent.content).toBe('cmnd.png');
+      const [thread] = await messages.inbox(asClient(room));
+      expect(thread.lastMessage?.content).toBe('cmnd.png');
+
+      const twoFiles = await messages.sendFile(
+        asClient(room),
+        room.conversation.slug,
+        [upload('mat-truoc.png'), upload('mat-sau.png')],
+        '',
+        randomUUID(),
+      );
+      expect(twoFiles.content).toBe('');
+      const [withFiles] = await messages.inbox(asClient(room));
+      expect(withFiles.lastMessage?.content).toContain('2');
     });
 
     // The same rule as a text message, checked before the upload so a

@@ -84,7 +84,10 @@ export class ConsultationMessage extends Document {
   @Prop({ required: true, enum: Object.values(MessageType) })
   type: string;
 
-  @Prop({ required: true })
+  // What the person typed. Empty on a message that is only files:
+  // Mongoose counts '' as missing, so this cannot be `required` — a text
+  // message is kept non-empty by the service, which refuses a blank one.
+  @Prop({ type: String, default: '' })
   content: string;
 
   @Prop({ type: [Object], required: false, default: null })

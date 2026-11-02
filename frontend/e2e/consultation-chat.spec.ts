@@ -47,6 +47,15 @@ test.describe.serial("chatting inside a consultation", () => {
   let clientPage: Page;
   let slug = "";
 
+  // The consultation page no longer carries the chat; it points at the
+  // thread, which is where the room lives now.
+  async function openThread(page: Page, portal: "client" | "lawyer") {
+    const base = portal === "lawyer" ? "/lawyer/consultations" : "/consultations";
+    await page.goto(`${base}/${slug}`);
+    await page.getByTestId("open-chat").click();
+    await expect(page.getByTestId("chat-panel")).toBeVisible();
+  }
+
   test.beforeAll(async ({ browser, request }) => {
     // Two logins on top of the run's others may wait out the login limit.
     test.setTimeout(180_000);
@@ -134,9 +143,8 @@ test.describe.serial("chatting inside a consultation", () => {
   });
 
   test("the client finds the room on their consultation and writes", async () => {
-    await clientPage.goto(`/consultations/${slug}`);
+    await openThread(clientPage, "client");
     const panel = clientPage.getByTestId("chat-panel");
-    await expect(panel).toBeVisible();
     await expect(panel).toContainText(lawyerName);
     await expect(panel).toContainText("Tư vấn hợp đồng dân sự");
 
@@ -147,9 +155,8 @@ test.describe.serial("chatting inside a consultation", () => {
   });
 
   test("the lawyer sees it and answers", async () => {
-    await lawyerPage.goto(`/lawyer/consultations/${slug}`);
+    await openThread(lawyerPage, "lawyer");
     const panel = lawyerPage.getByTestId("chat-panel");
-    await expect(panel).toBeVisible();
     await expect(panel).toContainText(clientName);
     await expect(panel).toContainText("Chào luật sư, tôi cần tư vấn.");
 
@@ -180,7 +187,7 @@ test.describe.serial("chatting inside a consultation", () => {
   });
 
   test("the client sends a file and the lawyer opens it", async () => {
-    await clientPage.goto(`/consultations/${slug}`);
+    await openThread(clientPage, "client");
     const panel = clientPage.getByTestId("chat-panel");
     // The caption in the composer rides along with the file.
     await clientPage.getByTestId("chat-input").fill("Hợp đồng của em đây.");
@@ -195,7 +202,7 @@ test.describe.serial("chatting inside a consultation", () => {
 
     // The other side can open it too, which the AI chat's attachments do
     // not allow (§3.2).
-    await lawyerPage.goto(`/lawyer/consultations/${slug}`);
+    await openThread(lawyerPage, "lawyer");
     const link = lawyerPage.getByTestId("chat-panel").getByTestId("chat-attachment");
     await expect(link).toBeVisible();
     const href = await link.getAttribute("href");
@@ -205,7 +212,7 @@ test.describe.serial("chatting inside a consultation", () => {
   });
 
   test("a file of the wrong kind is refused with a reason", async () => {
-    await clientPage.goto(`/consultations/${slug}`);
+    await openThread(clientPage, "client");
     // A .png name over HTML bytes: the backend judges the content, so the
     // declared type does not get it through.
     await clientPage.getByTestId("chat-file-input").setInputFiles({
@@ -241,7 +248,7 @@ test.describe.serial("chatting inside a consultation", () => {
   test("the room opens before the start, and says it has not started yet", async () => {
     // Inside the 5-minute window of §1: the client may write ahead.
     await confirmConsultationStartingIn(slug, 3);
-    await clientPage.goto(`/consultations/${slug}`);
+    await openThread(clientPage, "client");
     const panel = clientPage.getByTestId("chat-panel");
     await expect(panel).toContainText("chưa tới giờ");
     await clientPage.getByTestId("chat-input").fill("Em gửi trước hợp đồng nhé.");
@@ -284,6 +291,8 @@ test.describe.serial("chatting inside a consultation", () => {
     await dialog.getByRole("button", { name: "Gửi và hoàn thành" }).click();
     await expect(dialog).toBeHidden();
 
+    // The outcome closed the composer; the thread says so.
+    await openThread(lawyerPage, "lawyer");
     await expect(lawyerPage.getByTestId("chat-blocked")).toContainText(
       "Chỉ nhắn tin được khi buổi tư vấn đang diễn ra",
     );

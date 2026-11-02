@@ -103,6 +103,27 @@ export async function payWithdrawal(
   return response.data.data;
 }
 
+// Hands the transfer to PayOS (§3.3, "Chi hộ tự động"). The request comes
+// back as `processing` and only turns into `paid` once PayOS reports the
+// money arrived.
+export async function sendWithdrawalPayout(
+  id: number,
+): Promise<AdminWithdrawal> {
+  const response = await apiClient.post<ApiEnvelope<AdminWithdrawal>>(
+    `/admin/withdrawals/${id}/payout`,
+  );
+  return response.data.data;
+}
+
+// Whether this deployment has PayOS payout keys at all; without them the
+// queue only offers recording a transfer made by hand.
+export async function getPayoutStatus(): Promise<boolean> {
+  const response = await apiClient.get<ApiEnvelope<{ available: boolean }>>(
+    "/admin/withdrawals/payout-status",
+  );
+  return response.data.data.available;
+}
+
 export async function rejectWithdrawal(
   id: number,
   adminNote: string,

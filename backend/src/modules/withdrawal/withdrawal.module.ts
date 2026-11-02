@@ -7,6 +7,9 @@ import { BankAccountController } from './bank-account.controller';
 import { BankAccountService } from './bank-account.service';
 import { BankAccount } from './entities/bank-account.entity';
 import { WithdrawalRequest } from './entities/withdrawal-request.entity';
+import { PayosPayoutGateway } from './gateways/payos-payout.gateway';
+import { PAYOUT_GATEWAY } from './gateways/payout-gateway';
+import { PayoutReconcileService } from './payout-reconcile.service';
 import { WithdrawalAdminController } from './withdrawal-admin.controller';
 import { WithdrawalController } from './withdrawal.controller';
 import { WithdrawalService } from './withdrawal.service';
@@ -23,6 +26,13 @@ import { WithdrawalService } from './withdrawal.service';
     WithdrawalController,
     WithdrawalAdminController,
   ],
-  providers: [BankAccountService, WithdrawalService],
+  providers: [
+    BankAccountService,
+    WithdrawalService,
+    // Behind a token so a test can script the provider's answers, the same
+    // way the top-up gateways are wired.
+    { provide: PAYOUT_GATEWAY, useClass: PayosPayoutGateway },
+    PayoutReconcileService,
+  ],
 })
 export class WithdrawalModule {}

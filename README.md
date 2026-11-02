@@ -280,6 +280,7 @@ Full reference with comments: [`backend/.env.example`](backend/.env.example).
 | `BACKEND_PUBLIC_URL` | Browser-reachable backend URL used for signed file URLs — must be a public domain in production |
 | `NEXT_PUBLIC_API_URL` | Backend URL the browser calls — baked into the FE bundle at build time |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` | Outgoing email; empty `SMTP_HOST` logs the reset link to the console instead |
+| `PAYOS_PAYOUT_ENABLED`, `PAYOS_PAYOUT_CLIENT_ID/API_KEY/CHECKSUM_KEY` | Step 5.10, PayOS Chi hộ: an admin sends the transfer from the payout queue instead of making it by hand. Off by default; the keys come from "Kênh chuyển tiền" at my.payos.vn and fall back to the collecting channel's. The money comes from the payOS wallet balance |
 | `AGORA_ENABLED` | `false` by default — chat then runs entirely over REST (the browser polls `/realtime/chat-sync`) and no Agora account is needed |
 | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` | From the Agora Console project (App Certificate must be enabled); both are 32 hex characters. Needed to issue Signaling tokens, and the RTC tokens calls join with |
 | `AGORA_CUSTOMER_ID`, `AGORA_CUSTOMER_SECRET` | Agora Console → RESTful API key. Only the backend uses them, to push hints |

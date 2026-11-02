@@ -111,6 +111,12 @@ const vi = {
   'withdrawal.notPending': 'Lệnh rút tiền này đã được xử lý',
   'withdrawal.payoutReferenceRequired': 'Vui lòng nhập mã giao dịch ngân hàng',
   'withdrawal.adminNoteRequired': 'Vui lòng ghi lý do từ chối',
+  'withdrawal.payoutNotConfigured': 'Chưa bật chi hộ qua PayOS',
+  'withdrawal.payoutBankUnsupported':
+    'Ngân hàng này chưa chi tự động được, vui lòng chuyển khoản tay',
+  'withdrawal.payoutBalanceTooLow': 'Số dư ví PayOS không đủ để chi lệnh này',
+  'withdrawal.payoutNotFound': 'PayOS không ghi nhận lệnh chi này',
+  'withdrawal.payoutFailed': 'PayOS không chi được lệnh này',
   'user.currentPasswordInvalid': 'Mật khẩu hiện tại không đúng',
   'user.changePasswordSuccess': 'Đổi mật khẩu thành công',
   'user.avatarTypeNotAllowed':
@@ -463,6 +469,13 @@ const en: Record<keyof typeof vi, string> = {
   'withdrawal.payoutReferenceRequired':
     'Please enter the bank transaction reference',
   'withdrawal.adminNoteRequired': 'Please give a reason for the rejection',
+  'withdrawal.payoutNotConfigured': 'PayOS payouts are not enabled',
+  'withdrawal.payoutBankUnsupported':
+    'This bank cannot be paid automatically; transfer it by hand',
+  'withdrawal.payoutBalanceTooLow':
+    'The PayOS wallet does not hold enough for this payout',
+  'withdrawal.payoutNotFound': 'PayOS has no record of this payout',
+  'withdrawal.payoutFailed': 'PayOS could not pay this out',
   'user.currentPasswordInvalid': 'Current password is incorrect',
   'user.changePasswordSuccess': 'Password changed successfully',
   'user.avatarTypeNotAllowed': 'Only JPEG, PNG, and WEBP images are allowed',

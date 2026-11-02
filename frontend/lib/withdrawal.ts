@@ -6,6 +6,7 @@ export const WITHDRAWAL_STATUS_LABEL: Record<
   TranslationKey
 > = {
   pending: "withdrawal.statusPending",
+  processing: "withdrawal.statusProcessing",
   paid: "withdrawal.statusPaid",
   rejected: "withdrawal.statusRejected",
   cancelled: "withdrawal.statusCancelled",
@@ -14,6 +15,8 @@ export const WITHDRAWAL_STATUS_LABEL: Record<
 export const WITHDRAWAL_STATUS_BADGE: Record<WithdrawalStatus, string> = {
   pending:
     "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300",
+  processing:
+    "border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-300",
   paid: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300",
   rejected: "border-destructive/30 bg-destructive/10 text-destructive",
   cancelled: "border-border bg-muted text-muted-foreground",

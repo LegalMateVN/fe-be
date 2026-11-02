@@ -26,8 +26,9 @@ import {
 import { AdminWithdrawalResponse } from './withdrawal.mapper';
 import { WithdrawalService } from './withdrawal.service';
 
-// The payout queue: an admin transfers the money at the bank by hand, then
-// records it here.
+// The payout queue. The admin decides either way; the transfer itself is
+// made by hand and recorded here, or handed to PayOS (§3.3, "Chi hộ tự
+// động").
 @ApiTags('Withdrawals Admin')
 @Controller('admin/withdrawals')
 @UseGuards(JwtAuthGuard, RolesGuard)
@@ -63,6 +64,33 @@ export class WithdrawalAdminController {
     @Body() dto: PayWithdrawalDto,
   ): Promise<ResponseData<AdminWithdrawalResponse>> {
     const request = await this.withdrawalService.pay(id, admin.id, dto);
+    return new ResponseData(request, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Get('payout-status')
+  @ApiOperation({
+    summary: 'Whether payouts can be sent to PayOS from this deployment',
+  })
+  payoutStatus(): ResponseData<{ available: boolean }> {
+    return new ResponseData(
+      { available: this.withdrawalService.payoutsAvailable() },
+      HttpStatus.OK,
+      HttpMessage.OK,
+    );
+  }
+
+  @Post(':id/payout')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Send the transfer to PayOS',
+    description:
+      'The money stays in ESCROW until PayOS reports the transfer arrived; a request whose payout failed comes back to the queue with the reason.',
+  })
+  async payout(
+    @CurrentUser() admin: User,
+    @Param('id', ParseIntPipe) id: number,
+  ): Promise<ResponseData<AdminWithdrawalResponse>> {
+    const request = await this.withdrawalService.sendPayout(id, admin.id);
     return new ResponseData(request, HttpStatus.OK, HttpMessage.OK);
   }
 

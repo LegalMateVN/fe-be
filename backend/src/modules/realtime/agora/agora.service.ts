@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { RtmTokenBuilder } from 'agora-token';
+import { RtcRole, RtcTokenBuilder, RtmTokenBuilder } from 'agora-token';
 import { isSignalingIdentity } from './signaling-identity';
 
 // Agora refuses a token the moment it expires, so clients renew well
@@ -13,6 +13,12 @@ const CREDENTIAL_PATTERN = /^[0-9a-f]{32}$/i;
 
 export interface RtmToken {
   identity: string;
+  token: string;
+  expiresAt: Date;
+}
+
+export interface RtcToken {
+  uid: number;
   token: string;
   expiresAt: Date;
 }
@@ -74,6 +80,43 @@ export class AgoraService {
       // The builder's message can quote the certificate; keep it out.
       this.logger.error(
         `Could not build an Agora RTM token (${(error as Error).name})`,
+      );
+      return null;
+    }
+  }
+
+  // A token to join one call's channel (phase2-data-model.md §4, "Gọi
+  // điện trong phiên"). The channel and the uid are decided by the
+  // backend — the uid is the caller's ROLE in that call, never an account
+  // id, because the other participant can read it.
+  //
+  // A consultation can run longer than a token lives, so the client asks
+  // for another one when the SDK says this is about to expire, exactly as
+  // Signaling does.
+  buildRtcToken(channelName: string, uid: number): RtcToken | null {
+    if (!this.isEnabled() || !channelName || !Number.isInteger(uid)) {
+      return null;
+    }
+    try {
+      const token = RtcTokenBuilder.buildTokenWithUid(
+        this.appId(),
+        this.appCertificate(),
+        channelName,
+        uid,
+        RtcRole.PUBLISHER,
+        TOKEN_TTL_SECONDS,
+        TOKEN_TTL_SECONDS,
+      );
+      if (!token) return null;
+      return {
+        uid,
+        token,
+        expiresAt: new Date(Date.now() + TOKEN_TTL_SECONDS * 1000),
+      };
+    } catch (error) {
+      // The builder's message can quote the certificate; keep it out.
+      this.logger.error(
+        `Could not build an Agora RTC token (${(error as Error).name})`,
       );
       return null;
     }

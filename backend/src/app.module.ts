@@ -16,6 +16,7 @@ import { ChatMessagesModule } from './modules/chat-messages/chat-messages.module
 import { ChatSessionModule } from './modules/chat-session/chat-session.module';
 import { ConsultationModule } from './modules/consultation/consultation.module';
 import { ConsultationMessagesModule } from './modules/consultation-messages/consultation-messages.module';
+import { ConsultationCallModule } from './modules/consultation-call/consultation-call.module';
 import { ConversationModule } from './modules/conversation/conversation.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DocumentModule } from './modules/document/document.module';
@@ -112,6 +113,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
     ConversationModule,
     RealtimeModule,
     ConsultationMessagesModule,
+    ConsultationCallModule,
   ],
   controllers: [AppController],
   providers: [

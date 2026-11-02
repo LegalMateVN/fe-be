@@ -26,7 +26,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration) |
 | 6 | Chat realtime | ✅ 6a: nền tảng realtime qua **Agora Signaling** thay Socket.IO (§4 phần realtime) — `Conversations`, `RealtimeDevices`, `consultation_messages` (Mongo, mang luôn trạng thái gửi hint), `POST /realtime/devices` (đăng ký + nhịp tim), `POST /realtime/signaling-token`, `GET /realtime/hint-verification-key`, `GET /realtime/chat-sync`, worker gửi hint 2 giây/lượt; phòng chat trong phiên tư vấn cho cả hai bên (`/conversations/:slug`), hộp thư `/messages` và `/lawyer/messages`, badge tin chưa đọc; trạng thái online theo nhịp tim + cron hạ `offline`, luật sư bật/tắt `available_now`; xét vắng mặt của luật sư lúc hết giờ phiên (§7) nhờ sự kiện `lawyer_joined`; chạy được khi `AGORA_ENABLED=false` (client hỏi lại `chat-sync` định kỳ); phòng mở trước giờ hẹn `joinEarlyMinutes` (§1) nhưng mở sớm không tính là có mặt; tin nhắn hết hạn lưu 3 năm thì cron xoá (§7) (migration 045, nhánh `feat/realtime-chat-agora`). 6b: gửi file trong phòng chat — một request vừa tải lên vừa gửi tin (`POST /conversations/:slug/messages/file`), nhận PDF/JPG/PNG/WEBP tối đa 10MB xét theo magic bytes, **cả hai bên** xem được (khác chat AI chỉ người tải lên xem được), phục vụ qua link ký ngắn hạn trên tên miền backend; cron xoá hết hạn lưu xoá luôn file trên MinIO. Đổ chuông tư vấn ngay: `bookInstant` gửi hint cho luật sư sau khi commit, hộp thoại phát 2 tiếng bíp (Web Audio, không cần file âm thanh) (không thêm migration) |
 | 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, fe-be PR #22) |
-| 8 | Gọi điện | ⏳ |
+| 8 | Gọi điện | ✅ Gọi thoại trong phòng chat của phiên có `channel = call` đang diễn ra (§4 mục "Gọi điện trong phiên"): `ConsultationCallSessions` (migration 046, mỗi phiên tối đa một cuộc đang mở bằng unique index một phần), `POST /consultations/:slug/call` (gọi / bắt máy / vào lại, phát token Agora RTC, `uid` là vai chứ không phải id tài khoản) và `POST /consultations/:slug/call/end` (lý do do backend suy ra: `hung_up` / `declined` / `cancelled`); bên kia biết qua `activeCall` trong `GET /conversations/:slug` + hint của bước 6, kèm tiếng bíp; cuộc gọi nhỡ vào chuông `call_missed`; nhật ký `call_started` / `call_answered` / `call_ended`; cron mỗi phút dọn cuộc treo (`no_answer`, `session_ended`). Agora tắt thì phòng báo "chưa bật" thay vì đưa nút không bấm được. Video để sau |
 | 9 | AI gợi ý luật sư khi không trả lời được | ⏳ |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
@@ -50,6 +50,8 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
   (cách amaz làm, §3.1 mục khung giờ): `POST
   /lawyers/me/availabilities/:id/force-delete`, hộp thoại liệt kê lịch hẹn ở
   `/lawyer/schedule`.
+- Bước 8: bật camera trong cuộc gọi (thêm track video và ô hiển thị). Bước 8
+  làm gọi thoại trước (§4 mục gọi điện).
 - Mọi bảng mới trỏ tới `Users`/`LawyerProfiles`: quyết định là dữ liệu cá nhân
   (xoá trong `AccountPurgeService.anonymize`) hay bản ghi cần giữ
   (`ON DELETE RESTRICT`) (§7).
@@ -378,10 +380,14 @@ erDiagram
   ConsultationCallSessions {
     int id PK
     int consultationId FK
-    string roomId
+    uuid roomId UK "tên channel Agora RTC"
+    int startedById "người bấm gọi"
     timestamptz startedAt
+    timestamptz answeredAt "null khi không ai bắt"
+    int endedById "null khi cron đóng"
     timestamptz endedAt
-    int durationSeconds
+    enum endReason "hung_up / declined / cancelled / no_answer / session_ended"
+    int durationSeconds "answeredAt đến endedAt, 0 khi không ai bắt"
   }
 ```
 
@@ -406,9 +412,17 @@ chồng lên phiên đã đặt lịch. Ngoài ra, code kiểm tra giờ đặt 
   phiên. Ngoài giờ phiên thì chỉ đọc lại lịch sử.
 - `ConsultationEvents`: ghi một lần, không sửa. Loại sự kiện: `status_changed`,
   `user_joined`, `lawyer_joined`, `user_left`, `lawyer_left`, `call_started`,
-  `call_ended`, `call_declined`, `call_timeout`, `summary_submitted`,
-  `reminder_sent`. Dùng để xét vắng mặt và làm bằng chứng khi tranh chấp.
-- `ConsultationCallSessions` làm ở bước 8.
+  `call_answered`, `call_ended` (metadata `{ endReason, durationSeconds }`),
+  `summary_submitted`, `reminder_sent`. Dùng để xét vắng mặt và làm bằng chứng
+  khi tranh chấp. `type` là varchar nên bước sau thêm loại mới không cần
+  migration.
+- `ConsultationCallSessions` (bước 8, §4 mục gọi điện): một dòng cho mỗi cuộc
+  gọi của phiên, kể cả cuộc không ai bắt. `consultationId` là
+  `ON DELETE CASCADE` như `ConsultationEvents`; `startedById` / `endedById` là
+  int thường không FK (giống `ConsultationEvents.actorId`) nên bảng không vướng
+  quy tắc xoá tài khoản ở §7. Một phiên tối đa một cuộc gọi đang mở, chốt bằng
+  unique index một phần `WHERE "endedAt" IS NULL`: hai bên bấm gọi cùng lúc thì
+  người sau đọc lại cuộc của người trước và thành người bắt máy.
 - `Reports` (bước 7b, `ReportService`, migration 044): luôn gắn với một phiên
   của chính người gửi (chỉ ai đã làm việc với luật sư mới báo cáo được), không
   báo cáo được phiên còn `requested` hoặc `expired`. Mỗi phiên tối đa một báo
@@ -903,6 +917,78 @@ App Certificate cho project), `AGORA_CUSTOMER_ID` + `AGORA_CUSTOMER_SECRET`
 (RESTful API key, để server gửi hint), `AGORA_HINT_SIGNING_KEY` (khoá RSA 2048
 PKCS8 base64 do mình tự sinh, không phải của Agora).
 
+### Gọi điện trong phiên (Agora RTC)
+
+Bước 8 đặt cuộc gọi thoại ngay trong phòng chat của phiên, dùng **Agora RTC**
+trên cùng project với Signaling của bước 6. Khác chat ở một điểm quan trọng:
+chat có đường lùi (hỏi lại backend thay cho tiếng gõ cửa), còn tiếng nói thì
+không có gì thay được đường truyền. Nên Agora tắt là nút gọi tắt theo, chat vẫn
+chạy y như cũ.
+
+**Ai gọi được, khi nào.** Chỉ hai bên của phiên, chỉ khi phiên `in_progress` và
+dịch vụ đã thuê có `channel = call`. Phòng chat mở sớm `joinEarlyMinutes` (§1)
+nhưng gọi thì không, vì cuộc gọi ăn vào giờ tư vấn thật. Phiên `channel = chat`
+không gọi được: khách trả tiền cho dịch vụ nào thì dùng đúng dịch vụ đó. Phòng
+chat trả thêm `canCall` và `callBlockedReason` (`not_a_call_service`,
+`not_in_progress`, `calls_unavailable`) để giao diện nói đúng lý do, cùng cách
+`canSend` / `blockedReason` đang làm. Xét bản thân phiên trước (không có phiên →
+dịch vụ không có gọi → chưa tới giờ), Agora sau cùng: nếu ngược lại thì mọi
+phòng chat trên máy chưa cấu hình Agora đều hiện "chưa bật gọi điện", trong khi
+phòng đó vốn dĩ không gọi được.
+
+**Hai endpoint, không thêm kênh nào.**
+
+- `POST /consultations/:slug/call` — bấm gọi, bắt máy, hay vào lại cuộc đang mở
+  đều là request này. Chưa có cuộc nào mở thì tạo (ghi `call_started`, gửi hint
+  cho bên kia); đang có cuộc của bên kia thì đây là lần bắt máy đầu tiên
+  (`answeredAt`, ghi `call_answered`, hint lại để người gọi biết đã có người
+  nghe); đang có cuộc của chính mình thì chỉ phát lại token. Trả về
+  `{ callId, roomId, appId, token, uid, expiresAt, startedAt, answeredAt, mine }`.
+- `POST /consultations/:slug/call/end` — cúp máy. Lý do do **backend tự suy**,
+  không nhận từ client: đã bắt rồi mà cúp là `hung_up`; chưa bắt mà bên nhận
+  bấm là `declined`; chưa bắt mà người gọi bấm là `cancelled`. Ghi `endedAt`,
+  `durationSeconds`, `call_ended` kèm metadata.
+
+Bên kia biết có cuộc gọi qua chính `GET /conversations/:slug`, nay mang thêm
+`activeCall`. Phòng chat đã refetch sau mỗi hint hợp lệ và theo nhịp poll của
+bước 6, nên không cần kênh thăm dò riêng: hint tới là thẻ "Cuộc gọi đến" hiện
+ngay, kèm hai tiếng bíp (Web Audio, dùng lại cách của hộp thoại tư vấn ngay ở
+bước 6b). Người đã rời phòng thì nhận `call_missed` ở chuông thông báo.
+
+**Token.** `RtcTokenBuilder` của `agora-token`, channel chính là `roomId`
+(uuid), `uid` = 1 cho khách và 2 cho luật sư. Không dùng `userId` làm `uid` vì
+`uid` lộ ra cho người còn lại trong channel, mà vai thì hai bên đã biết của
+nhau rồi. Hệ quả có lợi: hai tab cùng một người vào cùng `uid` thì Agora đạp
+tab trước ra — đúng điều mình muốn ở một cuộc gọi. Token sống một giờ; phiên có
+thể dài hơn, nên SDK báo sắp hết hạn thì client xin lại đúng endpoint trên và
+`renewToken`, giống cách Signaling đang gia hạn.
+
+**Dọn cuộc gọi treo.** Đóng tab giữa cuộc gọi thì không ai gửi `end`, nên cron
+mỗi phút của riêng module cuộc gọi (`ConsultationCallSweeperService`, tách khỏi
+`ConsultationSchedulerService` vì chỗ đó lo hạn chót và tiền của phiên, còn đây
+chỉ dọn bản ghi cuộc gọi) đóng những cuộc còn `endedAt IS NULL`: chưa ai bắt sau `CALL_RING_SECONDS` (45 giây) → `no_answer`
+kèm chuông `call_missed`; phiên không còn `in_progress` → `session_ended`. 45
+giây là hằng số trong code, không phải tham số `PlatformSettings`: nó là chi
+tiết kỹ thuật của cuộc gọi, không phải chính sách như mốc huỷ hay hạn khiếu
+nại. Handler cũng từ chối thao tác trên cuộc đã đóng, nên cron chậm vài chục
+giây không gây sai (§2.8).
+
+**Cuộc gọi không chạm tiền.** Tiền vẫn chốt theo phiên lúc thuê (§1, §6);
+`durationSeconds` chỉ dùng làm bằng chứng khi tranh chấp và hiện trong nhật ký
+phiên ở khu admin. Không có đường nào từ cuộc gọi đi vào sổ cái, nên bất biến
+§6 không bị ảnh hưởng.
+
+**Gọi thoại trước, video sau.** Bước 8 chỉ bật track âm thanh (mic, tắt/mở mic,
+cúp máy, đồng hồ). Bật camera là thêm track video và ô hiển thị — ghi vào mục
+việc đã hẹn.
+
+**Kiểm tới đâu được.** `RtcTokenBuilder` chỉ là phép ký, không gọi ra ngoài,
+nên e2e dựng được token bằng App ID/Certificate giả (32 ký tự hex) và kiểm trọn
+vòng một cuộc gọi qua service thật: tạo, bắt máy, cúp, thời lượng, không ai
+bắt, phiên sai trạng thái, người ngoài. Âm thanh thật thì cần Agora thật, nên
+Playwright chỉ kiểm phần giao diện quyết định được tại chỗ (nút gọi hiện/ẩn
+đúng, lý do khi không gọi được).
+
 ## 5. Kiểm duyệt luật sư
 
 ```mermaid
@@ -1228,7 +1314,7 @@ di chuyển từ màn ví, nạp tiền và rút tiền.
 | 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions` (✅ migration 039), `TopupOrders` (✅ migration 041), `BankAccounts` và `WithdrawalRequests` (✅ migration 042), loại `account_deletion_refund` (✅ migration 043) |
 | 6. Chat realtime | `Conversations`, `RealtimeDevices`, `consultation_messages` (MongoDB, mang luôn trạng thái gửi hint), Agora Signaling thay cho Socket.IO (§4 phần realtime), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
 | 7. Đánh giá, báo cáo | `Reviews` (✅ migration 038), `Reports` (✅ migration 044), xử lý tranh chấp |
-| 8. Gọi điện | `ConsultationCallSessions` (Agora RTC trên nền signaling của bước 6) |
+| 8. Gọi điện | `ConsultationCallSessions` (migration 046; Agora RTC trên nền signaling của bước 6) |
 | 9. AI gợi ý luật sư | Không thêm bảng: AI trả `status: "no_context"`, backend gợi ý luật sư theo `PracticeAreas` |
 
 Tư vấn ngay có dữ liệu từ bước 3–4, nhưng chỉ chạy trọn vẹn sau bước 6 (cần

@@ -1,0 +1,439 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { randomUUID } from 'crypto';
+import { DataSource, EntityManager, IsNull, Repository } from 'typeorm';
+import { t } from '../../i18n/messages';
+import { Consultation } from '../consultation/entities/consultation.entity';
+import {
+  ConsultationEvent,
+  ConsultationEventMetadata,
+} from '../consultation/entities/consultation-event.entity';
+import {
+  ConsultationEventType,
+  ConsultationStatus,
+} from '../consultation/enums/consultation.enums';
+import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
+import { NotificationType } from '../notification/enums/notification-type.enum';
+import { NotificationService } from '../notification/notification.service';
+import { AgoraService } from '../realtime/agora/agora.service';
+import { HintPublisherService } from '../realtime/hint-publisher.service';
+import { User } from '../user/entities/user.entity';
+import {
+  CallBlockedReason,
+  callDurationSeconds,
+  endReasonFor,
+  findCallBlock,
+  isMissedCall,
+  ringingExpiresAt,
+  uidFor,
+} from './consultation-call.rules';
+import { ConsultationCallSession } from './entities/consultation-call-session.entity';
+import { CallEndReason } from './enums/call.enums';
+
+// Who is asking, as the controllers know it.
+export interface CallViewer {
+  userId: number;
+  isLawyer: boolean;
+}
+
+// The call the room currently has, as both sides see it.
+export interface ActiveCall {
+  callId: number;
+  startedAt: Date;
+  // Null while it is still ringing.
+  answeredAt: Date | null;
+  // True when the viewer is the one who called, so the frontend shows
+  // "đang gọi…" rather than an incoming call.
+  mine: boolean;
+  // When ringing stops if nobody answers — the caller's own timer, and
+  // what the sweep enforces.
+  ringingUntil: Date;
+}
+
+// Everything a tab needs to join the Agora RTC channel.
+export interface CallCredential extends ActiveCall {
+  roomId: string;
+  appId: string;
+  token: string;
+  uid: number;
+  expiresAt: Date;
+}
+
+// What the chat room shows about calling.
+export interface CallRoomState {
+  canCall: boolean;
+  callBlockedReason: CallBlockedReason | null;
+  activeCall: ActiveCall | null;
+}
+
+type LoadedConsultation = Consultation & { lawyerProfile: LawyerProfile };
+
+// The calls made inside a consultation (phase2-data-model.md §4, "Gọi
+// điện trong phiên").
+//
+// Agora RTC carries the audio itself, which is the one place realtime has
+// no fallback: with Agora off there is no call, while chat carries on
+// over REST. The rows here are the record of what happened — who called,
+// whether it was answered, how long they talked — and they never touch
+// the money, which stays fixed per consultation at hire time (§6).
+@Injectable()
+export class ConsultationCallService {
+  private readonly logger = new Logger(ConsultationCallService.name);
+
+  constructor(
+    @InjectRepository(ConsultationCallSession)
+    private readonly calls: Repository<ConsultationCallSession>,
+    @InjectRepository(Consultation)
+    private readonly consultations: Repository<Consultation>,
+    @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly dataSource: DataSource,
+    private readonly agora: AgoraService,
+    private readonly hintPublisher: HintPublisherService,
+    private readonly notifications: NotificationService,
+  ) {}
+
+  // Tokens are all we need to offer a call; sending hints needs more keys
+  // (§4, realtime), and a hint that cannot be sent only costs the callee
+  // a poll interval.
+  callsAvailable(): boolean {
+    return this.agora.isEnabled();
+  }
+
+  // What the chat room says about calling, for the consultation it is
+  // already showing.
+  async roomState(
+    consultation: Consultation | null,
+    viewerUserId: number,
+  ): Promise<CallRoomState> {
+    const blocked = findCallBlock(consultation, this.callsAvailable());
+    return {
+      canCall: blocked === null,
+      callBlockedReason: blocked,
+      activeCall: consultation
+        ? await this.activeCall(consultation.id, viewerUserId)
+        : null,
+    };
+  }
+
+  async activeCall(
+    consultationId: number,
+    viewerUserId: number,
+  ): Promise<ActiveCall | null> {
+    const open = await this.calls.findOne({
+      where: { consultationId, endedAt: IsNull() },
+    });
+    return open ? toActiveCall(open, viewerUserId) : null;
+  }
+
+  // Pressing call, picking up, and coming back after a reload are all
+  // this one request: what it does depends on the open call the
+  // consultation already has, never on what the client claims.
+  async join(viewer: CallViewer, slug: string): Promise<CallCredential> {
+    const consultation = await this.findForParticipantOrThrow(viewer, slug);
+    this.assertCallable(consultation);
+    const now = new Date();
+
+    const joined = await this.dataSource.transaction(async (manager) => {
+      // Locks the consultation row so the two sides pressing call in the
+      // same instant are serialized here rather than ending up as a
+      // unique violation to recover from. The partial unique index on an
+      // open call is still the backstop.
+      await manager.getRepository(Consultation).findOne({
+        where: { id: consultation.id },
+        select: { id: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const repository = manager.getRepository(ConsultationCallSession);
+      const open = await repository.findOne({
+        where: { consultationId: consultation.id, endedAt: IsNull() },
+      });
+      if (!open) {
+        const created = await repository.save(
+          repository.create({
+            consultationId: consultation.id,
+            startedById: viewer.userId,
+            startedAt: now,
+          }),
+        );
+        await this.log(
+          manager,
+          consultation.id,
+          ConsultationEventType.CALL_STARTED,
+          viewer.userId,
+        );
+        return { call: created, ringOther: true };
+      }
+      // The caller coming back to their own ringing call, or either side
+      // reloading mid-call: nothing to record, just a fresh token.
+      if (open.startedById === viewer.userId || open.answeredAt) {
+        return { call: open, ringOther: false };
+      }
+      await repository.update(
+        { id: open.id, answeredAt: IsNull(), endedAt: IsNull() },
+        { answeredAt: now },
+      );
+      open.answeredAt = now;
+      await this.log(
+        manager,
+        consultation.id,
+        ConsultationEventType.CALL_ANSWERED,
+        viewer.userId,
+      );
+      // Tells the caller their call was picked up.
+      return { call: open, ringOther: true };
+    });
+
+    if (joined.ringOther) {
+      await this.ring(this.otherUserId(consultation, viewer), consultation.id);
+    }
+    const token = this.agora.buildRtcToken(
+      joined.call.roomId,
+      uidFor(viewer.isLawyer),
+    );
+    // Agora was on when assertCallable ran; losing it in between leaves
+    // the row open for the sweep to close.
+    if (!token) throw new ServiceUnavailableException(t('call.unavailable'));
+    return {
+      ...toActiveCall(joined.call, viewer.userId),
+      roomId: joined.call.roomId,
+      appId: this.agora.appId(),
+      token: token.token,
+      uid: token.uid,
+      expiresAt: token.expiresAt,
+    };
+  }
+
+  // Hanging up, refusing, or giving up: one request, and the reason is
+  // worked out here rather than sent by the client. Silent when there is
+  // nothing open, so a second press (or a press racing the sweep) is
+  // harmless.
+  async end(viewer: CallViewer, slug: string): Promise<void> {
+    const consultation = await this.findForParticipantOrThrow(viewer, slug);
+    const now = new Date();
+    const ended = await this.dataSource.transaction(async (manager) => {
+      const open = await manager
+        .getRepository(ConsultationCallSession)
+        .findOne({
+          where: { consultationId: consultation.id, endedAt: IsNull() },
+        });
+      if (!open) return false;
+      const reason = endReasonFor({
+        answered: open.answeredAt !== null,
+        endedByCaller: open.startedById === viewer.userId,
+      });
+      return this.close(
+        manager,
+        consultation,
+        open,
+        reason,
+        now,
+        viewer.userId,
+      );
+    });
+    // Drops the other side's call card without waiting for their poll.
+    if (ended) {
+      await this.ring(this.otherUserId(consultation, viewer), consultation.id);
+    }
+  }
+
+  // Calls left open by a closed tab or a crash (phase2-data-model.md §4,
+  // "Gọi điện trong phiên"): nobody picked up in time, or the
+  // consultation itself is over. Each call is its own transaction and one
+  // failure does not stop the others.
+  async sweep(now = new Date()): Promise<void> {
+    const open = await this.calls.find({
+      where: { endedAt: IsNull() },
+      relations: { consultation: { lawyerProfile: true } },
+    });
+    for (const call of open) {
+      const reason = this.staleReason(call, now);
+      if (!reason) continue;
+      try {
+        const consultation = call.consultation as LoadedConsultation;
+        const closed = await this.dataSource.transaction((manager) =>
+          this.close(manager, consultation, call, reason, now, null),
+        );
+        if (!closed) continue;
+        await this.ring(consultation.userId, consultation.id);
+        await this.ring(consultation.lawyerProfile.userId, consultation.id);
+      } catch (error) {
+        this.logger.warn(
+          `Could not close stale call id=${call.id}: ${String(error)}`,
+        );
+      }
+    }
+  }
+
+  // Why this open call should be closed, or null while it is a call that
+  // is really happening.
+  private staleReason(
+    call: ConsultationCallSession,
+    now: Date,
+  ): CallEndReason | null {
+    if (!call.answeredAt && ringingExpiresAt(call.startedAt) <= now) {
+      return CallEndReason.NO_ANSWER;
+    }
+    if (call.consultation?.status !== ConsultationStatus.IN_PROGRESS) {
+      return CallEndReason.SESSION_ENDED;
+    }
+    return null;
+  }
+
+  // The one write that ends a call, guarded on the call still being open
+  // so a person and the cron cannot both close it. `endedById` is null
+  // when the cron did it, same convention as ConsultationEvents.actorId.
+  private async close(
+    manager: EntityManager,
+    consultation: Consultation,
+    call: ConsultationCallSession,
+    reason: CallEndReason,
+    now: Date,
+    endedById: number | null,
+  ): Promise<boolean> {
+    const durationSeconds = callDurationSeconds(call.answeredAt, now);
+    const result = await manager
+      .getRepository(ConsultationCallSession)
+      .update(
+        { id: call.id, endedAt: IsNull() },
+        { endedAt: now, endedById, endReason: reason, durationSeconds },
+      );
+    if (!result.affected) return false;
+    await this.log(
+      manager,
+      consultation.id,
+      ConsultationEventType.CALL_ENDED,
+      endedById,
+      { endReason: reason, durationSeconds },
+    );
+    if (isMissedCall(reason)) {
+      await this.notifyMissed(manager, consultation, call);
+    }
+    return true;
+  }
+
+  // A bell for the side that never picked up, so a missed call survives
+  // leaving the room.
+  private async notifyMissed(
+    manager: EntityManager,
+    consultation: Consultation,
+    call: ConsultationCallSession,
+  ): Promise<void> {
+    const lawyerUserId = await this.lawyerUserId(manager, consultation);
+    const calleeId =
+      call.startedById === consultation.userId
+        ? lawyerUserId
+        : consultation.userId;
+    const caller = await manager.getRepository(User).findOne({
+      where: { id: call.startedById },
+      select: ['id', 'name'],
+    });
+    await this.notifications.create(
+      calleeId,
+      NotificationType.CALL_MISSED,
+      {
+        consultationSlug: consultation.slug,
+        serviceName: consultation.serviceName,
+        name: caller?.name ?? null,
+      },
+      manager,
+    );
+  }
+
+  private async lawyerUserId(
+    manager: EntityManager,
+    consultation: Consultation,
+  ): Promise<number> {
+    const loaded = consultation as Partial<LoadedConsultation>;
+    if (loaded.lawyerProfile) return loaded.lawyerProfile.userId;
+    const profile = await manager.getRepository(LawyerProfile).findOneOrFail({
+      where: { id: consultation.lawyerProfileId },
+      select: ['id', 'userId'],
+    });
+    return profile.userId;
+  }
+
+  private async log(
+    manager: EntityManager,
+    consultationId: number,
+    type: ConsultationEventType,
+    actorId: number | null,
+    metadata: ConsultationEventMetadata = {},
+  ): Promise<void> {
+    await manager
+      .getRepository(ConsultationEvent)
+      .insert({ consultationId, type, actorId, metadata });
+  }
+
+  // Best-effort, like the instant request's ring (§4, "Luồng tư vấn
+  // ngay"): a hint only means "ask the backend again", and the room polls
+  // anyway, so a failure here costs a little time, never the call.
+  private async ring(userId: number, consultationId: number): Promise<void> {
+    try {
+      await this.hintPublisher.publish(randomUUID(), userId);
+    } catch (error) {
+      this.logger.warn(
+        `Could not ring user id=${userId} about the call of consultation id=${consultationId}: ${String(error)}`,
+      );
+    }
+  }
+
+  private otherUserId(
+    consultation: LoadedConsultation,
+    viewer: CallViewer,
+  ): number {
+    return viewer.isLawyer
+      ? consultation.userId
+      : consultation.lawyerProfile.userId;
+  }
+
+  private assertCallable(consultation: LoadedConsultation): void {
+    const blocked = findCallBlock(consultation, this.callsAvailable());
+    if (!blocked) return;
+    if (blocked === 'calls_unavailable') {
+      throw new ServiceUnavailableException(t('call.unavailable'));
+    }
+    if (blocked === 'not_a_call_service') {
+      throw new BadRequestException(t('call.notACallService'));
+    }
+    throw new ConflictException(t('call.notInProgress'));
+  }
+
+  // A lawyer reaches a consultation through their own profile, never
+  // through an id from the client; anyone else gets the same 404 as a
+  // slug that does not exist.
+  private async findForParticipantOrThrow(
+    viewer: CallViewer,
+    slug: string,
+  ): Promise<LoadedConsultation> {
+    const consultation = await this.consultations.findOne({
+      where: viewer.isLawyer
+        ? { slug, lawyerProfile: { userId: viewer.userId } }
+        : { slug, userId: viewer.userId },
+      relations: { lawyerProfile: true },
+    });
+    if (!consultation) {
+      throw new NotFoundException(t('consultation.notFound'));
+    }
+    return consultation;
+  }
+}
+
+function toActiveCall(
+  call: ConsultationCallSession,
+  viewerUserId: number,
+): ActiveCall {
+  return {
+    callId: call.id,
+    startedAt: call.startedAt,
+    answeredAt: call.answeredAt,
+    mine: call.startedById === viewerUserId,
+    ringingUntil: ringingExpiresAt(call.startedAt),
+  };
+}

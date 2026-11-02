@@ -12,10 +12,11 @@ import { User } from '../../user/entities/user.entity';
 import { WithdrawalStatus } from '../enums/withdrawal.enums';
 import { BankAccount } from './bank-account.entity';
 
-// Money the owner asked to be paid out. While it is pending the amount sits
-// in ESCROW, so it can neither be spent nor withdrawn twice; the transfer
-// itself happens at the bank, outside the system, and the admin records it
-// here with payoutReference.
+// Money the owner asked to be paid out. While it is pending (or out at
+// PayOS) the amount sits in ESCROW, so it can neither be spent nor
+// withdrawn twice. The transfer itself happens at the bank: either the
+// admin makes it and records it here with payoutReference, or PayOS makes
+// it for us and the payout columns below say where it got to.
 @Entity('WithdrawalRequests')
 export class WithdrawalRequest {
   @PrimaryGeneratedColumn()
@@ -58,9 +59,33 @@ export class WithdrawalRequest {
   })
   status: WithdrawalStatus;
 
-  // The bank's transaction reference, typed in by the admin who paid it.
+  // The bank's transaction reference: typed in by the admin who paid it by
+  // hand, or taken from PayOS once it paid it for us.
   @Column({ type: 'varchar', length: 255, nullable: true })
   payoutReference: string | null;
+
+  // ── PayOS Chi hộ (§3.3, "Chi hộ tự động") ───────────────────────────────
+  // All null on a withdrawal the admin transferred by hand.
+
+  // PayOS's id for the payout, once it answered with one.
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  payoutId: string | null;
+
+  // Generated once per request and reused by every retry, so PayOS pays at
+  // most once however many times the order is sent.
+  @Column({ type: 'uuid', nullable: true })
+  payoutIdempotencyKey: string | null;
+
+  // PayOS's own state name, kept as it is so support can read it.
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  payoutState: string | null;
+
+  // Why the payout failed, for the admin who has to decide what next.
+  @Column({ type: 'text', nullable: true })
+  payoutError: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  payoutSentAt: Date | null;
 
   // Why it was rejected; shown to the owner.
   @Column({ type: 'text', nullable: true })

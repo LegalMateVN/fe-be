@@ -1,10 +1,12 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { randomUUID } from 'crypto';
 import { Paginated, PageOptionsDto, paginate } from 'src/common/pagination';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, Repository } from 'typeorm';
@@ -21,6 +23,15 @@ import {
 } from './dto/withdrawal.dto';
 import { WithdrawalRequest } from './entities/withdrawal-request.entity';
 import { WithdrawalStatus } from './enums/withdrawal.enums';
+import { bankBin } from './gateways/bank-bin';
+import {
+  PAYOUT_GATEWAY,
+  PayoutUnknownError,
+  PayoutUnsentError,
+} from './gateways/payout-gateway';
+// Type-only: a decorated constructor signature may not import its types
+// as values while isolatedModules and emitDecoratorMetadata are on.
+import type { PayoutGateway, PayoutState } from './gateways/payout-gateway';
 import {
   AdminWithdrawalResponse,
   toAdminWithdrawalResponse,
@@ -35,6 +46,15 @@ import {
   vietnamDayRange,
   WithdrawalLimits,
 } from './withdrawal.rules';
+
+// What the owner sees on their bank statement. PayOS allows few characters,
+// and the reference the admin needs is payoutId.
+const PAYOUT_DESCRIPTION = 'LegalMate';
+
+// How long a payout PayOS claims not to have may still turn up. Shorter
+// than this and a slow create could be read as "never sent", which would
+// invite a second payout for the same money.
+const PAYOUT_UNSENT_GRACE_MS = 2 * 60_000;
 
 // Paying a wallet out to a bank account (phase2-data-model.md §3.3, §6).
 // Asking for money moves it into ESCROW at once, so it can't be spent or
@@ -56,6 +76,7 @@ export class WithdrawalService {
     private readonly walletService: WalletService,
     private readonly notificationService: NotificationService,
     private readonly platformSettingsService: PlatformSettingsService,
+    @Inject(PAYOUT_GATEWAY) private readonly payouts: PayoutGateway,
   ) {}
 
   // What the withdrawal form needs to show its limits before anything is
@@ -217,6 +238,198 @@ export class WithdrawalService {
     return this.withUser(request);
   }
 
+  // ── Paying out through PayOS (§3.3, "Chi hộ tự động") ──────────────────
+
+  // Whether the admin screen may offer the button at all.
+  payoutsAvailable(): boolean {
+    return this.payouts.isConfigured();
+  }
+
+  // The admin still decides; this only replaces opening a banking app.
+  //
+  // The row is moved to `processing` and committed BEFORE the order is
+  // sent: if this process dies mid-call, the request is found in
+  // `processing` and the reconcile pass asks PayOS what happened. The
+  // reverse order could lose a payout that was really made.
+  async sendPayout(
+    id: number,
+    adminId: number,
+  ): Promise<AdminWithdrawalResponse> {
+    const prepared = await this.preparePayout(id, adminId);
+    let state: PayoutState;
+    try {
+      state = await this.payouts.send({
+        referenceId: payoutReference(prepared.id),
+        idempotencyKey: prepared.payoutIdempotencyKey!,
+        amount: prepared.amount,
+        description: PAYOUT_DESCRIPTION,
+        bankBin: bankBin(prepared.bankSnapshot.bankCode)!,
+        accountNumber: prepared.bankSnapshot.accountNumber,
+      });
+    } catch (error) {
+      if (error instanceof PayoutUnsentError) {
+        // PayOS read the order and refused it: nothing was sent, so the
+        // request goes back in the queue with the reason.
+        this.logger.warn(`Withdrawal ${id} payout refused: ${error.message}`);
+        return this.withUser(await this.failPayout(id, error.message));
+      }
+      // Anything else leaves it in `processing` on purpose: PayOS may have
+      // taken the order, and paying twice is the one thing that must never
+      // happen.
+      this.logger.error(
+        `Withdrawal ${id} payout unresolved, left to the reconcile pass: ${
+          error instanceof PayoutUnknownError ? error.message : String(error)
+        }`,
+      );
+      return this.withUser(await this.findOrThrow(id));
+    }
+    return this.withUser(await this.applyPayoutState(id, state));
+  }
+
+  // Every payout still out at PayOS, asked about one at a time. Each is its
+  // own transaction and one failure doesn't stop the others.
+  async reconcilePayouts(now = new Date()): Promise<void> {
+    if (!this.payouts.isConfigured()) return;
+    const waiting = await this.repository.find({
+      where: { status: WithdrawalStatus.PROCESSING },
+      order: { payoutSentAt: 'ASC' },
+    });
+    for (const request of waiting) {
+      try {
+        const state = await this.payouts.query({
+          payoutId: request.payoutId,
+          referenceId: payoutReference(request.id),
+        });
+        if (state) {
+          await this.applyPayoutState(request.id, state);
+          continue;
+        }
+        // PayOS has no such payout. Only trusted after a grace period: a
+        // payout created seconds ago may simply not be listed yet, and
+        // calling it unsent too early would put it back in the queue for
+        // an admin to send a second time.
+        const sentAt = request.payoutSentAt?.getTime() ?? 0;
+        if (now.getTime() - sentAt < PAYOUT_UNSENT_GRACE_MS) continue;
+        await this.failPayout(request.id, t('withdrawal.payoutNotFound'));
+      } catch (error) {
+        this.logger.warn(
+          `Could not reconcile withdrawal ${request.id}: ${String(error)}`,
+        );
+      }
+    }
+  }
+
+  // Locks the row, checks it can be paid automatically, and marks it as
+  // out at PayOS. The idempotency key is generated once and kept, so every
+  // later attempt sends the same key.
+  private async preparePayout(
+    id: number,
+    adminId: number,
+  ): Promise<WithdrawalRequest> {
+    if (!this.payouts.isConfigured()) {
+      throw new BadRequestException(t('withdrawal.payoutNotConfigured'));
+    }
+    const request = await this.findOrThrow(id);
+    if (!bankBin(request.bankSnapshot.bankCode)) {
+      throw new BadRequestException(t('withdrawal.payoutBankUnsupported'));
+    }
+    const balance = await this.payouts.availableBalance();
+    if (balance !== null && balance < request.amount + request.feeAmount) {
+      throw new BadRequestException(t('withdrawal.payoutBalanceTooLow'));
+    }
+    return this.dataSource.transaction(async (manager) => {
+      const locked = await lockRequest(manager, id);
+      if (locked.status !== WithdrawalStatus.PENDING) {
+        throw new BadRequestException(t('withdrawal.notPending'));
+      }
+      Object.assign(locked, {
+        status: WithdrawalStatus.PROCESSING,
+        payoutIdempotencyKey: locked.payoutIdempotencyKey ?? randomUUID(),
+        payoutSentAt: new Date(),
+        payoutError: null,
+        processedById: adminId,
+      });
+      return manager.save(locked);
+    });
+  }
+
+  // What PayOS said, written down once. Guarded on the row still being
+  // `processing`, so the admin's own call and the reconcile pass cannot
+  // both pay the same request out.
+  private async applyPayoutState(
+    id: number,
+    state: PayoutState,
+  ): Promise<WithdrawalRequest> {
+    return this.dataSource.transaction(async (manager) => {
+      const locked = await lockRequest(manager, id);
+      if (locked.status !== WithdrawalStatus.PROCESSING) return locked;
+      Object.assign(locked, {
+        payoutId: state.payoutId ?? locked.payoutId,
+        payoutState: state.providerState,
+      });
+      if (state.outcome === 'pending') return manager.save(locked);
+
+      if (state.outcome === 'failed') {
+        // The money never left ESCROW, so the request simply goes back in
+        // the queue with the reason: a failure is nearly always a wrong
+        // account number, which a person has to look at.
+        Object.assign(locked, {
+          status: WithdrawalStatus.PENDING,
+          payoutError: state.error ?? t('withdrawal.payoutFailed'),
+        });
+        return manager.save(locked);
+      }
+
+      await this.walletService.payoutWithdrawal(
+        manager,
+        {
+          withdrawalId: locked.id,
+          userId: locked.userId,
+          amount: locked.amount,
+          feeAmount: locked.feeAmount,
+        },
+        locked.processedById,
+      );
+      const reference = state.reference ?? state.payoutId ?? '';
+      await this.notificationService.create(
+        locked.userId,
+        NotificationType.WITHDRAWAL_PAID,
+        { amount: locked.amount, reference },
+        manager,
+      );
+      Object.assign(locked, {
+        status: WithdrawalStatus.PAID,
+        payoutReference: reference,
+        payoutError: null,
+        processedAt: new Date(),
+      });
+      this.logger.log(`Withdrawal ${locked.id} paid by PayOS: ${reference}`);
+      return manager.save(locked);
+    });
+  }
+
+  // Back to the queue with a reason, from `processing` only.
+  private async failPayout(
+    id: number,
+    reason: string,
+  ): Promise<WithdrawalRequest> {
+    return this.dataSource.transaction(async (manager) => {
+      const locked = await lockRequest(manager, id);
+      if (locked.status !== WithdrawalStatus.PROCESSING) return locked;
+      Object.assign(locked, {
+        status: WithdrawalStatus.PENDING,
+        payoutError: reason,
+      });
+      return manager.save(locked);
+    });
+  }
+
+  private async findOrThrow(id: number): Promise<WithdrawalRequest> {
+    const request = await this.repository.findOne({ where: { id } });
+    if (!request) throw new NotFoundException(t('withdrawal.notFound'));
+    return request;
+  }
+
   // Refused: the money goes straight back to the owner's balance.
   async reject(
     id: number,
@@ -325,4 +538,25 @@ function amountMessage(violation: 'invalid' | 'min' | 'dailyLimit'): string {
   if (violation === 'min') return t('withdrawal.belowMinimum');
   if (violation === 'dailyLimit') return t('withdrawal.dailyLimitReached');
   return t('withdrawal.amountInvalid');
+}
+
+// The reference PayOS knows a withdrawal by, and what a payout is looked
+// up with when sending never returned an id.
+function payoutReference(withdrawalId: number): string {
+  return `LMW${withdrawalId}`;
+}
+
+// Every payout write takes the row's lock first, so the admin's call and
+// the reconcile pass can never decide the same request at once.
+async function lockRequest(
+  manager: EntityManager,
+  id: number,
+): Promise<WithdrawalRequest> {
+  const locked = await manager
+    .createQueryBuilder(WithdrawalRequest, 'request')
+    .setLock('pessimistic_write')
+    .where('request.id = :id', { id })
+    .getOne();
+  if (!locked) throw new NotFoundException(t('withdrawal.notFound'));
+  return locked;
 }

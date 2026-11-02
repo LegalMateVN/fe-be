@@ -32,6 +32,8 @@ interface DemoExperience {
   type: 'education' | 'work';
   title: string;
   organization: string;
+  // Required for a current workplace, like the real flow.
+  address?: string;
   fromDate: string | null;
   toDate: string | null;
 }
@@ -82,6 +84,8 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Luật sư điều hành',
         organization: 'Văn phòng Luật sư Minh Tuấn (demo)',
+        address:
+          '45 Nguyễn Thị Minh Khai, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh',
         fromDate: '2010-01-01',
         toDate: null,
       },
@@ -112,6 +116,8 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Luật sư thành viên',
         organization: 'Công ty Luật Thu Hà và Cộng sự (demo)',
+        address:
+          'Tầng 6, 18 Lý Thường Kiệt, Phường Phan Chu Trinh, Quận Hoàn Kiếm, Hà Nội',
         fromDate: '2014-03-01',
         toDate: null,
       },
@@ -142,6 +148,8 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Luật sư bào chữa',
         organization: 'Công ty Luật Hoàng Nam (demo)',
+        address:
+          '120 Điện Biên Phủ, Phường 15, Quận Bình Thạnh, TP. Hồ Chí Minh',
         fromDate: '2008-05-01',
         toDate: null,
       },
@@ -172,6 +180,7 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Luật sư tư vấn doanh nghiệp',
         organization: 'Công ty Luật Quỳnh Anh (demo)',
+        address: 'Tầng 3, 76 Lê Lai, Phường Bến Thành, Quận 1, TP. Hồ Chí Minh',
         fromDate: '2017-01-01',
         toDate: null,
       },
@@ -202,6 +211,8 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Trưởng văn phòng',
         organization: 'Văn phòng Luật sư Đức Thắng (demo)',
+        address:
+          '210 Nguyễn Văn Linh, Phường Thạc Gián, Quận Thanh Khê, Đà Nẵng',
         fromDate: '2013-07-01',
         toDate: null,
       },
@@ -232,6 +243,7 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Luật sư',
         organization: 'Văn phòng Luật sư Thanh Hương (demo)',
+        address: '32 Trần Hưng Đạo, Phường An Cư, Quận Ninh Kiều, Cần Thơ',
         fromDate: '2015-02-01',
         toDate: null,
       },
@@ -262,6 +274,7 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Luật sư sở hữu trí tuệ',
         organization: 'Công ty Luật Quang Huy IP (demo)',
+        address: 'Tầng 9, 88 Láng Hạ, Phường Láng Hạ, Quận Đống Đa, Hà Nội',
         fromDate: '2016-04-01',
         toDate: null,
       },
@@ -292,6 +305,8 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Luật sư tư vấn thuế',
         organization: 'Công ty Luật Mỹ Linh (demo)',
+        address:
+          '15 Đại lộ Bình Dương, Phường Phú Hòa, TP. Thủ Dầu Một, Bình Dương',
         fromDate: '2019-08-01',
         toDate: null,
       },
@@ -322,6 +337,7 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Luật sư',
         organization: 'Văn phòng Luật sư Văn Phúc (demo)',
+        address: '56 Lạch Tray, Phường Lạch Tray, Quận Ngô Quyền, Hải Phòng',
         fromDate: '2004-01-01',
         toDate: null,
       },
@@ -352,6 +368,7 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Luật sư',
         organization: 'Công ty Luật Bảo Ngọc (demo)',
+        address: '98 Phạm Văn Thuận, Phường Tân Mai, TP. Biên Hòa, Đồng Nai',
         fromDate: '2020-03-01',
         toDate: null,
       },
@@ -382,6 +399,7 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Luật sư',
         organization: 'Văn phòng Luật sư Tiến Dũng (demo)',
+        address: '27 Trần Phú, Phường Lộc Thọ, TP. Nha Trang, Khánh Hòa',
         fromDate: '2012-09-01',
         toDate: null,
       },
@@ -412,6 +430,8 @@ const LAWYERS: DemoLawyer[] = [
         type: 'work',
         title: 'Luật sư',
         organization: 'Công ty Luật Gia Hân (demo)',
+        address:
+          'Tầng 4, 154 Nguyễn Văn Trỗi, Phường 8, Quận Phú Nhuận, TP. Hồ Chí Minh',
         fromDate: '2022-01-01',
         toDate: null,
       },
@@ -1309,13 +1329,14 @@ async function seedDemoData(): Promise<void> {
 
       for (const experience of lawyer.experiences) {
         await manager.query(
-          `INSERT INTO "LawyerExperiences" ("lawyerProfileId", "type", "title", "organization", "fromDate", "toDate")
-           VALUES ($1, $2, $3, $4, $5, $6)`,
+          `INSERT INTO "LawyerExperiences" ("lawyerProfileId", "type", "title", "organization", "address", "fromDate", "toDate")
+           VALUES ($1, $2, $3, $4, $5, $6, $7)`,
           [
             profileId,
             experience.type,
             experience.title,
             experience.organization,
+            experience.address ?? null,
             experience.fromDate,
             experience.toDate,
           ],

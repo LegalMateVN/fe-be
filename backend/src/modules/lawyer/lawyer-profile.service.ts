@@ -27,9 +27,14 @@ import {
   LawyerProfileSnapshot,
   LawyerVerificationRequest,
 } from './entities/lawyer-verification-request.entity';
-import { VerificationStatus } from './enums/lawyer.enums';
+import {
+  ExperienceType,
+  LawyerExperienceStatus,
+  VerificationStatus,
+} from './enums/lawyer.enums';
 import {
   activeDocuments,
+  activeExperiences,
   isUniqueViolation,
   sortExperiences,
   toMyProfileResponse,
@@ -37,12 +42,16 @@ import {
 import {
   canEditProfile,
   canEditSensitiveFields,
+  canManageExperiences,
   canSubmitForReview,
   findMissingRequirements,
+  needsWorkAddress,
   SENSITIVE_PROFILE_FIELDS,
 } from './lawyer-verification.rules';
 
-const MAX_EXPERIENCES = 20;
+// Shared with LawyerCredentialUpdateService (it counts what the profile
+// would have once its request is applied).
+export const MAX_EXPERIENCES = 20;
 export const LICENSE_NUMBER_INDEX = 'UQ_LawyerProfiles_licenseNumber';
 export const ONE_OPEN_REQUEST_INDEX = 'UQ_LawyerVerificationRequests_one_open';
 
@@ -136,11 +145,12 @@ export class LawyerProfileService {
     userId: number,
     dto: CreateLawyerExperienceDto,
   ): Promise<MyLawyerProfileResponse> {
-    const profile = await this.findEditableProfile(userId);
-    assertDateRange(dto.fromDate ?? null, dto.toDate ?? null);
+    const profile = await this.findExperienceEditableProfile(userId);
+    const fields = toExperienceFields(dto);
 
     const count = await this.experienceRepository.countBy({
       lawyerProfileId: profile.id,
+      status: LawyerExperienceStatus.ACTIVE,
     });
     if (count >= MAX_EXPERIENCES) {
       throw new BadRequestException(
@@ -150,11 +160,7 @@ export class LawyerProfileService {
 
     await this.experienceRepository.insert({
       lawyerProfileId: profile.id,
-      type: dto.type,
-      title: dto.title,
-      organization: dto.organization,
-      fromDate: dto.fromDate ?? null,
-      toDate: dto.toDate ?? null,
+      ...fields,
     });
     return this.getMine(userId);
   }
@@ -164,7 +170,7 @@ export class LawyerProfileService {
     experienceId: number,
     dto: UpdateLawyerExperienceDto,
   ): Promise<MyLawyerProfileResponse> {
-    const profile = await this.findEditableProfile(userId);
+    const profile = await this.findExperienceEditableProfile(userId);
     const experience = await this.findOwnExperience(profile.id, experienceId);
 
     // PartialType makes every field optional, which also lets null through;
@@ -172,13 +178,18 @@ export class LawyerProfileService {
     if (dto.title === null || dto.organization === null) {
       throw new BadRequestException(t('common.badRequest'));
     }
-    if (dto.type !== undefined) experience.type = dto.type;
-    if (dto.title !== undefined) experience.title = dto.title;
-    if (dto.organization !== undefined)
-      experience.organization = dto.organization;
-    if (dto.fromDate !== undefined) experience.fromDate = dto.fromDate;
-    if (dto.toDate !== undefined) experience.toDate = dto.toDate;
-    assertDateRange(experience.fromDate, experience.toDate);
+    Object.assign(
+      experience,
+      toExperienceFields({
+        type: dto.type ?? experience.type,
+        title: dto.title ?? experience.title,
+        organization: dto.organization ?? experience.organization,
+        address: dto.address !== undefined ? dto.address : experience.address,
+        fromDate:
+          dto.fromDate !== undefined ? dto.fromDate : experience.fromDate,
+        toDate: dto.toDate !== undefined ? dto.toDate : experience.toDate,
+      }),
+    );
 
     await this.experienceRepository.save(experience);
     return this.getMine(userId);
@@ -188,7 +199,7 @@ export class LawyerProfileService {
     userId: number,
     experienceId: number,
   ): Promise<MyLawyerProfileResponse> {
-    const profile = await this.findEditableProfile(userId);
+    const profile = await this.findExperienceEditableProfile(userId);
     const experience = await this.findOwnExperience(profile.id, experienceId);
     await this.experienceRepository.remove(experience);
     return this.getMine(userId);
@@ -282,6 +293,8 @@ export class LawyerProfileService {
         verificationRequests: {
           proposedDocuments: true,
           supersededDocuments: true,
+          proposedExperiences: true,
+          supersededExperiences: true,
         },
       },
       order: { practiceAreas: { sortOrder: 'ASC' }, documents: { id: 'ASC' } },
@@ -293,10 +306,15 @@ export class LawyerProfileService {
     return profile;
   }
 
-  private async findEditableProfile(userId: number): Promise<LawyerProfile> {
+  private async findExperienceEditableProfile(
+    userId: number,
+  ): Promise<LawyerProfile> {
     const profile = await this.findProfileByUserIdOrThrow(userId);
     if (!canEditProfile(profile.verificationStatus)) {
       throw new ConflictException(t('lawyer.profileLockedPending'));
+    }
+    if (!canManageExperiences(profile.verificationStatus)) {
+      throw new ConflictException(t('lawyer.experiencesNeedUpdateRequest'));
     }
     return profile;
   }
@@ -308,6 +326,7 @@ export class LawyerProfileService {
     const experience = await this.experienceRepository.findOneBy({
       id: experienceId,
       lawyerProfileId: profileId,
+      status: LawyerExperienceStatus.ACTIVE,
     });
     if (!experience) {
       throw new NotFoundException(t('lawyer.experienceNotFound'));
@@ -322,6 +341,28 @@ function assertDateRange(fromDate: string | null, toDate: string | null) {
   }
 }
 
+// The columns of an entry from what the lawyer sent, checked: dates in
+// order, and an address for a current workplace (education never has one).
+// Shared with LawyerCredentialUpdateService for proposed entries.
+export function toExperienceFields(dto: CreateLawyerExperienceDto) {
+  const fromDate = dto.fromDate ?? null;
+  const toDate = dto.toDate ?? null;
+  assertDateRange(fromDate, toDate);
+  const address =
+    dto.type === ExperienceType.WORK ? (dto.address ?? null) : null;
+  if (needsWorkAddress(dto.type, toDate) && !address) {
+    throw new BadRequestException(t('lawyer.workAddressRequired'));
+  }
+  return {
+    type: dto.type,
+    title: dto.title,
+    organization: dto.organization,
+    address,
+    fromDate,
+    toDate,
+  };
+}
+
 export function buildSnapshot(profile: LawyerProfile): LawyerProfileSnapshot {
   return {
     name: profile.user.name,
@@ -334,11 +375,12 @@ export function buildSnapshot(profile: LawyerProfile): LawyerProfileSnapshot {
     lawFirm: profile.lawFirm,
     province: profile.province,
     practiceAreas: profile.practiceAreas.map(({ id, name }) => ({ id, name })),
-    experiences: sortExperiences(profile.experiences).map(
-      ({ type, title, organization, fromDate, toDate }) => ({
+    experiences: sortExperiences(activeExperiences(profile)).map(
+      ({ type, title, organization, address, fromDate, toDate }) => ({
         type,
         title,
         organization,
+        address,
         fromDate,
         toDate,
       }),

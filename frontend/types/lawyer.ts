@@ -20,7 +20,12 @@ export type VerificationRequestType = "initial" | "update";
 
 export type ExperienceType = "education" | "work";
 
-export type LawyerDocumentType = "license" | "bar_card" | "id_card" | "other";
+export type LawyerDocumentType =
+  | "license"
+  | "bar_card"
+  | "id_card"
+  | "degree"
+  | "other";
 
 // What still blocks "Gửi duyệt" — see findMissingRequirements on the backend.
 export type ProfileRequirement =
@@ -46,6 +51,9 @@ export interface LawyerExperience {
   type: ExperienceType;
   title: string;
   organization: string;
+  // Workplace address — set for a current workplace (required there), null
+  // for education.
+  address: string | null;
   fromDate: string | null;
   toDate: string | null;
 }
@@ -68,6 +76,9 @@ export interface LawyerPermissions {
   canEditProfile: boolean;
   canEditSensitiveFields: boolean;
   canManageDocuments: boolean;
+  // Edit education/work entries directly — only before the first approval;
+  // afterwards they change through the credential update request.
+  canManageExperiences: boolean;
   canSubmitForReview: boolean;
   canRequestCredentialUpdate: boolean;
 }
@@ -88,6 +99,9 @@ export interface CredentialUpdate {
   // replaced (now superseded).
   supersededDocuments: LawyerDocument[];
   newDocuments: LawyerDocument[];
+  // Same for education/work entries: an edit is one removed + one new.
+  supersededExperiences: LawyerExperience[];
+  newExperiences: LawyerExperience[];
   reason: string | null;
   submittedAt: string;
   reviewedAt: string | null;
@@ -100,6 +114,7 @@ export interface UpdateCredentialUpdatePayload {
   licenseNumber?: string | null;
   barAssociation?: string | null;
   supersedeDocumentIds?: number[];
+  supersedeExperienceIds?: number[];
 }
 
 interface LawyerProfileFields {
@@ -140,6 +155,7 @@ export interface LawyerExperiencePayload {
   type: ExperienceType;
   title: string;
   organization: string;
+  address: string | null;
   fromDate: string | null;
   toDate: string | null;
 }
@@ -164,7 +180,10 @@ export interface LawyerProfileSnapshot extends LawyerProfileFields {
   email: string;
   phone: string;
   practiceAreas: { id: number; name: string }[];
-  experiences: Omit<LawyerExperience, "id">[];
+  // address is absent in snapshots taken before workplace addresses existed.
+  experiences: (Omit<LawyerExperience, "id" | "address"> & {
+    address?: string | null;
+  })[];
   documents: { id: number; type: LawyerDocumentType; fileName: string }[];
 }
 

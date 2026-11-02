@@ -229,6 +229,12 @@ function Timeline({ items }: { items: LawyerExperience[] }) {
             )}
             <p className="mt-0.5 font-medium">{item.title}</p>
             <p className="text-sm text-muted-foreground">{item.organization}</p>
+            {item.address && (
+              <p className="mt-0.5 flex items-start gap-1 text-xs text-muted-foreground">
+                <MapPin className="mt-px size-3.5 shrink-0" />
+                <span className="break-words">{item.address}</span>
+              </p>
+            )}
           </li>
         );
       })}

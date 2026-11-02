@@ -1,0 +1,133 @@
+# Kịch bản chạy thử LegalMate
+
+Tài liệu này để chạy tay toàn bộ nghiệp vụ trước khi demo hoặc bảo vệ. Thiết kế
+và quy tắc nghiệp vụ nằm ở [`phase2-data-model.md`](./phase2-data-model.md);
+lệnh chạy và cấu hình nằm ở [`README.md`](./README.md).
+
+## 0. Chuẩn bị
+
+```bash
+cd fe-be/backend
+docker compose up -d --build backend frontend
+docker compose run --rm --build migrate     # khi có migration mới
+npm run seed:demo                           # dữ liệu demo: luật sư, dịch vụ, phiên mẫu
+```
+
+| Thứ | Địa chỉ |
+|---|---|
+| Khách hàng | http://localhost:23001 |
+| Luật sư | http://localhost:23001/lawyer/login |
+| Admin | http://localhost:23001/admin/login — `admin@gmail.com` / `admin` |
+| API (Swagger) | http://localhost:23000/api/docs |
+
+Hai tham số nên chỉnh ở `/admin/settings` **trước khi test** cho đỡ phải chờ, và
+**trả lại trước khi bảo vệ**:
+
+| Tham số | Khi test | Mặc định |
+|---|---|---|
+| `earningHoldHours` | `0` — thu nhập về ví ngay, không chờ 72 giờ | `72` |
+| `minWithdrawalAmount` | `10000` — rút được số nhỏ khi thử tiền thật | `50000` |
+
+## 1. Tiền thật hay tiền thử?
+
+| Cổng | Tiền | Ghi chú |
+|---|---|---|
+| **PayOS** | **Thật** | Khoá trong `backend/.env`. Kiểm bằng `npm run payos:check` |
+| **MoMo** | Sandbox | Khoá test công khai, giao diện tự gắn nhãn "Thử nghiệm" |
+| **Chi hộ PayOS** | **Thật** | Trừ thẳng vào số dư Ví payOS |
+
+> **Bẫy duy nhất phải nhớ:** tiền nạp bằng MoMo sandbox vào sổ cái **y hệt tiền
+> thật** — ví cộng, ESCROW giữ, thu nhập luật sư tính bình thường. Vì vậy
+> **không bao giờ bấm "Chi qua PayOS" cho lệnh rút có gốc là tiền sandbox**:
+> tiền đi ra là tiền thật của mình, tiền vào thì không có thật. Với số dư
+> sandbox, admin duyệt bằng nút **"Đã chuyển"** (ghi tay).
+
+Hai túi tiền ở PayOS cũng khác nhau: **nạp** chảy vào *tài khoản thu*, còn **chi
+hộ** trừ vào *Ví payOS*. Đừng trông chờ số dư hai bên bù trừ cho nhau.
+
+## 2. Kịch bản A — vòng nghiệp vụ đầy đủ (MoMo sandbox, không tốn tiền)
+
+Dùng cho hầu hết việc kiểm thử.
+
+| # | Làm gì | Kỳ vọng |
+|---|---|---|
+| 1 | Khách: `/wallet/topup` → **MoMo** → `500.000đ` → thẻ `9704 0000 0000 0018` / `NGUYEN VAN A` / `03/07` / OTP `OTP` | Quay về trang kết quả, ví cộng đủ; `/wallet` có dòng giao dịch `topup` |
+| 2 | Luật sư: `/lawyer/services` tạo dịch vụ `chat` 100.000đ và dịch vụ `call` 150.000đ | Giá phải nằm trong `minServicePrice`–`maxServicePrice`, ngoài khoảng là bị từ chối |
+| 3 | Luật sư: `/lawyer/schedule` mở khung giờ trong 14 ngày tới | Khung giờ hiện trên trang hồ sơ công khai |
+| 4 | Khách: `/lawyers` lọc theo lĩnh vực/tỉnh/giá/đánh giá → mở hồ sơ → đặt giờ | Ví trừ tiền ngay, phiên ở trạng thái **Chờ luật sư nhận**, tiền nằm ESCROW |
+| 5 | Luật sư: `/lawyer/consultations` bấm **Nhận** | Phiên thành **Đã nhận**; khách nhận thông báo |
+| 6 | Tới giờ hẹn (cron mỗi phút) | Phiên tự chuyển **Đang diễn ra**; cả hai nhận thông báo bắt đầu |
+| 7 | Hai bên nhắn tin trong phòng chat, gửi file PDF/ảnh | Tin nhắn hiện bên kia; file mở được cả hai phía |
+| 8 | Nếu dịch vụ là `call` và đã bật Agora: bấm **Gọi điện** | Bên kia hiện thẻ "Cuộc gọi đến" kèm tiếng bíp; bắt máy thì nói chuyện được |
+| 9 | Luật sư nộp **Kết quả tư vấn** | Phiên **Hoàn thành**; khách xem được kết quả; thu nhập luật sư vào *chờ về ví*, phí 10% vào `PLATFORM_REVENUE` |
+| 10 | Khách đánh giá phiên (1–5 sao) | Điểm trung bình của luật sư đổi theo; luật sư nhận thông báo |
+| 11 | Luật sư: `/lawyer/earnings` → `/lawyer/withdraw` rút ≥ `minWithdrawalAmount` | Lệnh rút **Chờ duyệt**, tiền chuyển sang ESCROW |
+| 12 | Admin: `/admin/withdrawals` → **Đã chuyển** + nhập mã giao dịch | Lệnh **Đã chi**; luật sư nhận thông báo |
+
+## 3. Kịch bản B — vòng tiền thật (PayOS), chạy một lần, số nhỏ
+
+| # | Làm gì | Kỳ vọng |
+|---|---|---|
+| 1 | Khách nạp **10.000đ** qua **PayOS**, quét QR bằng app ngân hàng | Quay về trang kết quả là ví cộng ngay (backend hỏi lại PayOS). Đóng tab sớm thì cron 5 phút cũng cộng |
+| 2 | Tạo lệnh rút **10.000đ** về **chính tài khoản ngân hàng của mình** | Lệnh **Chờ duyệt** |
+| 3 | Admin: `/admin/withdrawals` → **Chi qua PayOS** | Lệnh chuyển **Đang chi**, tiền **vẫn nằm ESCROW** |
+| 4 | Chờ ≤ 1 phút (cron đối soát) | Lệnh thành **Đã chi**, tiền về tài khoản ngân hàng, người rút nhận thông báo |
+| 5 | Thử nhánh hỏng: tạo lệnh rút tới **số tài khoản sai** rồi bấm chi | PayOS từ chối → lệnh **quay lại hàng đợi kèm lý do**, tiền vẫn nằm ESCROW, không ai mất gì |
+| 6 | Trả `minWithdrawalAmount` về `50000` | |
+
+Ngân hàng ngoài 15 mã trong `BANK_BINS` thì nút "Chi qua PayOS" không hiện —
+đó là chủ ý, admin chi tay.
+
+## 4. Kịch bản C — các nhánh phụ nên thử
+
+| Nhánh | Cách tạo | Kỳ vọng |
+|---|---|---|
+| Khách huỷ đúng hạn | Huỷ trước giờ hẹn hơn `cancelCutoffMinutes` (30 phút) | Hoàn 100% vào ví |
+| Khách huỷ muộn | Huỷ sát giờ | Bị từ chối kèm lý do |
+| Luật sư từ chối | `/lawyer/consultations` → Từ chối | Hoàn 100%, khách nhận thông báo |
+| Hết hạn trả lời | Để quá `respondBy` (24 giờ, hoặc sửa trong DB) | Cron tự huỷ + hoàn 100% |
+| Luật sư vắng mặt | Phiên `in_progress` mà luật sư không mở phòng chat tới hết giờ | Cron huỷ, hoàn 100%, `noShowCount + 1` |
+| Tư vấn ngay | Luật sư bật "Sẵn sàng tư vấn ngay" → khách vào `/lawyers?now=1` → gửi yêu cầu | Luật sư thấy hộp thoại + tiếng bíp; quá 2 phút không nhận thì tự huỷ và hoàn tiền |
+| Khiếu nại | Khách khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ | Phiên **Tranh chấp**, cron ngừng chốt thu nhập; admin xử ở `/admin/reports` (bác hoặc hoàn một phần/toàn bộ) |
+| Phiên quá giờ chưa có kết quả | Để phiên hết giờ mà luật sư không nộp kết quả | Hiện ở tab "Quá giờ chưa có kết quả" của `/admin/consultations`; admin đọc được tin nhắn và huỷ-hoàn kèm lý do |
+| Xoá tài khoản | `/profile` → xoá tài khoản | Xoá mềm, nằm mục "Đã xoá" của admin, khôi phục được trong 14 ngày; còn tiền trong ví thì bị chặn |
+
+## 5. Kiểm sổ sách sau mỗi vòng
+
+- `/admin/finance`: tổng quan dòng tiền và nút kiểm **bất biến §6**. Phải luôn
+  cân — lệch là có lỗi thật, không phải lỗi hiển thị.
+- `/admin/consultations` → mở một phiên: nhật ký có đủ `status_changed`,
+  `lawyer_joined`, `call_started` / `call_answered` / `call_ended`.
+- `/admin/withdrawals`: lệnh đang chi hiện trạng thái PayOS; lệnh hỏng hiện lý do.
+
+## 6. Test tự động
+
+```bash
+cd fe-be/backend
+npx jest                       # unit
+npm run test:e2e               # chạm Postgres + Mongo thật
+npx eslint <file>
+
+cd fe-be/frontend
+npx tsc --noEmit
+E2E_BASE_URL=http://localhost:23001 E2E_API_URL=http://localhost:23000 npx playwright test
+```
+
+Trước khi chạy Playwright, đặt trong `backend/.env`: `THROTTLE_LIMIT=2000`,
+`AUTH_THROTTLE_LIMIT=100`, `UPLOAD_THROTTLE_LIMIT=200` rồi
+`docker compose up -d --force-recreate backend` — thiếu bước này thì suite báo
+429 ở spec chạm ngưỡng trước, thường không phải spec có lỗi.
+
+Dữ liệu test bị xoá mềm (nằm mục "Đã xoá" và tự ẩn danh sau 14 ngày); mọi suite
+có chạm ví hệ thống đều trả ví về như cũ khi kết thúc, nên chạy test không làm
+lệch bất biến §6.
+
+## 7. Việc còn để lại cho lúc deploy
+
+- **Webhook nạp tiền**: chỉ rút ngắn thời gian tiền vào ví (trang kết quả và
+  cron 5 phút đã lo). Khi backend có URL công khai thì đặt
+  `PAYMENT_WEBHOOK_BASE_URL` và chạy
+  `npm run payos:webhook -- <url>/payments/payos/webhook`. Chi hộ **không có**
+  webhook, luôn đối soát bằng cron.
+- **Agora**: chat vẫn chạy khi `AGORA_ENABLED=false` (hỏi lại định kỳ), nhưng
+  **gọi điện thì không** — phòng sẽ báo "chưa bật gọi điện".

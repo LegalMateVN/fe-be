@@ -161,6 +161,9 @@ describe('WithdrawalService payouts (database)', () => {
       type: WalletTransactionType.WITHDRAWAL_PAYOUT,
     });
 
+  const adminNotices = (type: NotificationType) =>
+    dataSource.manager.findBy(Notification, { userId: adminId, type });
+
   const paidNotices = (userId: number) =>
     dataSource.manager.findBy(Notification, {
       userId,
@@ -279,6 +282,14 @@ describe('WithdrawalService payouts (database)', () => {
     expect(request.payoutState).toBe('FAILED');
     expect(await balance(userId)).toBe(held);
     expect(await payoutRows(id)).toHaveLength(0);
+    // The admins have to know: the request is back in their queue.
+    const notices = await adminNotices(
+      NotificationType.WITHDRAWAL_PAYOUT_FAILED,
+    );
+    expect(notices.at(-1)!.data).toMatchObject({
+      withdrawalId: id,
+      reason: 'Tài khoản đóng',
+    });
   });
 
   it('waits out the grace period before calling a payout unsent', async () => {

@@ -15,7 +15,13 @@ test.describe("wallet top-up", () => {
     await page.getByRole("link", { name: "Nạp tiền" }).click();
     await page.waitForURL("**/wallet/topup");
 
+    // Which gateway starts selected depends on what the deployment has
+    // keys for (the first enabled one), so the sandbox is picked here
+    // rather than assumed — the point of this test is the sandbox notice
+    // and the amount check, not the default.
     const momo = page.getByRole("radio", { name: /MoMo/ });
+    await expect(page.getByRole("radio", { name: /PayOS/ })).toBeVisible();
+    await momo.click();
     await expect(momo).toHaveAttribute("aria-checked", "true");
     await expect(page.getByText("9704 0000 0000 0018")).toBeVisible();
 

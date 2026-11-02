@@ -13,6 +13,7 @@ import { DataSource, EntityManager, Repository } from 'typeorm';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { User } from '../user/entities/user.entity';
 import { WalletService } from '../wallet/wallet.service';
 import { BankAccountService } from './bank-account.service';
 import {
@@ -134,6 +135,17 @@ export class WithdrawalService {
         amount: saved.amount,
         feeAmount: saved.feeAmount,
       });
+      // The payout queue is a screen an admin has to think to open, so the
+      // bell is what makes a waiting request visible at all.
+      await this.notificationService.notifyAdmins(
+        NotificationType.WITHDRAWAL_REQUESTED,
+        {
+          withdrawalId: saved.id,
+          amount: saved.amount,
+          name: await ownerName(manager, userId),
+        },
+        manager,
+      );
       return saved;
     });
     this.logger.log(
@@ -372,11 +384,13 @@ export class WithdrawalService {
       if (state.outcome === 'failed') {
         // The money never left ESCROW, so the request simply goes back in
         // the queue with the reason: a failure is nearly always a wrong
-        // account number, which a person has to look at.
+        // account number, which a person has to look at — hence the bell.
+        const reason = state.error ?? t('withdrawal.payoutFailed');
         Object.assign(locked, {
           status: WithdrawalStatus.PENDING,
-          payoutError: state.error ?? t('withdrawal.payoutFailed'),
+          payoutError: reason,
         });
+        await this.notifyPayoutFailed(manager, locked, reason);
         return manager.save(locked);
       }
 
@@ -420,8 +434,28 @@ export class WithdrawalService {
         status: WithdrawalStatus.PENDING,
         payoutError: reason,
       });
+      await this.notifyPayoutFailed(manager, locked, reason);
       return manager.save(locked);
     });
+  }
+
+  // One bell per failed payout, to every admin: the request is back in
+  // their queue and only a person can decide whether to try again.
+  private async notifyPayoutFailed(
+    manager: EntityManager,
+    request: WithdrawalRequest,
+    reason: string,
+  ): Promise<void> {
+    await this.notificationService.notifyAdmins(
+      NotificationType.WITHDRAWAL_PAYOUT_FAILED,
+      {
+        withdrawalId: request.id,
+        amount: request.amount,
+        name: await ownerName(manager, request.userId),
+        reason,
+      },
+      manager,
+    );
   }
 
   private async findOrThrow(id: number): Promise<WithdrawalRequest> {
@@ -559,4 +593,16 @@ async function lockRequest(
     .getOne();
   if (!locked) throw new NotFoundException(t('withdrawal.notFound'));
   return locked;
+}
+
+// Who asked to be paid out, for the admins' bell.
+async function ownerName(
+  manager: EntityManager,
+  userId: number,
+): Promise<string> {
+  const owner = await manager.getRepository(User).findOne({
+    where: { id: userId },
+    select: ['id', 'name'],
+  });
+  return owner?.name ?? '';
 }

@@ -60,7 +60,7 @@ test.describe.serial("calling inside a consultation", () => {
       data: {
         practiceAreaId: areas.find((area) => area.slug === "dan-su")!.id,
         name: "Tư vấn qua điện thoại",
-        channel: "call",
+        allowsCall: true,
         durationMinutes: 60,
         price: 400_000,
       },
@@ -99,6 +99,9 @@ test.describe.serial("calling inside a consultation", () => {
       headers: { Authorization: `Bearer ${client.token}` },
       data: {
         serviceId,
+        // The client is the one who decides this is a call (§3.1); the
+        // service only allows it.
+        channel: "call",
         startAt: at(8).toISOString(),
         problemDescription: "Tôi muốn được tư vấn qua điện thoại.",
       },

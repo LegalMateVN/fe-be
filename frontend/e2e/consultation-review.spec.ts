@@ -50,7 +50,7 @@ test.describe.serial("reviewing a consultation", () => {
       data: {
         practiceAreaId: areas.find((area) => area.slug === "dan-su")!.id,
         name: "Tư vấn hợp đồng thuê nhà",
-        channel: "chat",
+        allowsCall: false,
         durationMinutes: 60,
         price: 300_000,
       },

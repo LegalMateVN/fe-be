@@ -162,7 +162,7 @@ test.describe("admin finance", () => {
         data: {
           practiceAreaId: areas.find((area) => area.slug === "dan-su")!.id,
           name: "Tư vấn hợp đồng",
-          channel: "chat",
+          allowsCall: false,
           durationMinutes: 60,
           price: PRICE,
         },

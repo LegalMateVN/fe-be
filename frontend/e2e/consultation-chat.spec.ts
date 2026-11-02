@@ -66,7 +66,7 @@ test.describe.serial("chatting inside a consultation", () => {
       data: {
         practiceAreaId: areas.find((area) => area.slug === "dan-su")!.id,
         name: "Tư vấn hợp đồng dân sự",
-        channel: "chat",
+        allowsCall: false,
         durationMinutes: 60,
         price: 400_000,
       },

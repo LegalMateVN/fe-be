@@ -139,6 +139,29 @@ describe('WithdrawalService (database)', () => {
   const notificationsFor = (userId: number) =>
     dataSource.manager.findBy(Notification, { userId });
 
+  // The payout queue is a screen nobody watches by itself, so a waiting
+  // request only exists for an admin if the bell says so.
+  it('tells the admins a request is waiting for them', async () => {
+    const requestedNotices = async () =>
+      (await notificationsFor(adminId)).filter(
+        (notice) => notice.type === NotificationType.WITHDRAWAL_REQUESTED,
+      );
+    const { userId, bankAccountId } = await newOwner();
+    const before = (await requestedNotices()).length;
+
+    const request = await withdrawals.create(userId, {
+      bankAccountId,
+      amount: 300_000,
+    });
+
+    const after = await requestedNotices();
+    expect(after).toHaveLength(before + 1);
+    expect(after.at(-1)!.data).toMatchObject({
+      withdrawalId: request.id,
+      amount: 300_000,
+    });
+  });
+
   it('holds the money as soon as the request is made', async () => {
     const { userId, bankAccountId } = await newOwner();
     const request = await withdrawals.create(userId, {

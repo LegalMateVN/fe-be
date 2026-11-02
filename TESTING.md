@@ -20,6 +20,16 @@ npm run seed:demo                           # dữ liệu demo: luật sư, dị
 | Admin | http://localhost:23001/admin/login — `admin@gmail.com` / `admin` |
 | API (Swagger) | http://localhost:23000/api/docs |
 
+`npm run seed:demo` tạo sẵn tài khoản, **mật khẩu chung `Demo@123`**:
+
+| Vai | Email |
+|---|---|
+| Khách | `client01@demo.legalmate.vn` … `client14@…` |
+| Luật sư | `nguyen.minh.tuan@demo.legalmate.vn`, `tran.thi.thu.ha@…`, `le.hoang.nam@…`, `pham.quynh.anh@…` |
+
+Hai bên phải ngồi ở **hai cửa sổ trình duyệt khác nhau** (một thường, một ẩn
+danh): chung một cửa sổ thì phiên đăng nhập sau đá phiên trước.
+
 Hai tham số nên chỉnh ở `/admin/settings` **trước khi test** cho đỡ phải chờ, và
 **trả lại trước khi bảo vệ**:
 
@@ -52,13 +62,13 @@ Dùng cho hầu hết việc kiểm thử.
 | # | Làm gì | Kỳ vọng |
 |---|---|---|
 | 1 | Khách: `/wallet/topup` → **MoMo** → `500.000đ` → thẻ `9704 0000 0000 0018` / `NGUYEN VAN A` / `03/07` / OTP `OTP` | Quay về trang kết quả, ví cộng đủ; `/wallet` có dòng giao dịch `topup` |
-| 2 | Luật sư: `/lawyer/services` tạo dịch vụ `chat` 100.000đ và dịch vụ `call` 150.000đ | Giá phải nằm trong `minServicePrice`–`maxServicePrice`, ngoài khoảng là bị từ chối |
+| 2 | Luật sư: `/lawyer/services` tạo một dịch vụ, bật công tắc **"Cho phép gọi điện"** | Giá phải nằm trong `minServicePrice`–`maxServicePrice`, ngoài khoảng là bị từ chối. Gói **không** chọn kênh nữa — nhắn tin luôn có, công tắc chỉ mở thêm đường gọi (§3.1) |
 | 3 | Luật sư: `/lawyer/schedule` mở khung giờ trong 14 ngày tới | Khung giờ hiện trên trang hồ sơ công khai |
-| 4 | Khách: `/lawyers` lọc theo lĩnh vực/tỉnh/giá/đánh giá → mở hồ sơ → đặt giờ | Ví trừ tiền ngay, phiên ở trạng thái **Chờ luật sư nhận**, tiền nằm ESCROW |
+| 4 | Khách: `/lawyers` lọc theo lĩnh vực/tỉnh/giá/đánh giá → mở hồ sơ → chọn **"Nhắn tin + gọi điện"** → đặt giờ | Lựa chọn hình thức chỉ hiện khi gói cho phép gọi. Ví trừ tiền ngay, phiên **Chờ luật sư nhận**, tiền nằm ESCROW |
 | 5 | Luật sư: `/lawyer/consultations` bấm **Nhận** | Phiên thành **Đã nhận**; khách nhận thông báo |
 | 6 | Tới giờ hẹn (cron mỗi phút) | Phiên tự chuyển **Đang diễn ra**; cả hai nhận thông báo bắt đầu |
 | 7 | Hai bên nhắn tin trong phòng chat, gửi file PDF/ảnh | Tin nhắn hiện bên kia; file mở được cả hai phía |
-| 8 | Nếu dịch vụ là `call` và đã bật Agora: bấm **Gọi điện** | Bên kia hiện thẻ "Cuộc gọi đến" kèm tiếng bíp; bắt máy thì nói chuyện được |
+| 8 | Gọi điện và video | Xem [kịch bản D](#5-kịch-bản-d--gọi-điện-và-video) |
 | 9 | Luật sư nộp **Kết quả tư vấn** | Phiên **Hoàn thành**; khách xem được kết quả; thu nhập luật sư vào *chờ về ví*, phí 10% vào `PLATFORM_REVENUE` |
 | 10 | Khách đánh giá phiên (1–5 sao) | Điểm trung bình của luật sư đổi theo; luật sư nhận thông báo |
 | 11 | Luật sư: `/lawyer/earnings` → `/lawyer/withdraw` rút ≥ `minWithdrawalAmount` | Lệnh rút **Chờ duyệt**, tiền chuyển sang ESCROW |
@@ -92,7 +102,64 @@ Ngân hàng ngoài 15 mã trong `BANK_BINS` thì nút "Chi qua PayOS" không hi�
 | Phiên quá giờ chưa có kết quả | Để phiên hết giờ mà luật sư không nộp kết quả | Hiện ở tab "Quá giờ chưa có kết quả" của `/admin/consultations`; admin đọc được tin nhắn và huỷ-hoàn kèm lý do |
 | Xoá tài khoản | `/profile` → xoá tài khoản | Xoá mềm, nằm mục "Đã xoá" của admin, khôi phục được trong 14 ngày; còn tiền trong ví thì bị chặn |
 
-## 5. Kiểm sổ sách sau mỗi vòng
+## 5. Kịch bản D — gọi điện và video
+
+Cần **Agora đã cấu hình** (`AGORA_ENABLED=true` + 4 khoá, xem README). Chưa bật
+thì phòng chat ghi "Tính năng gọi điện chưa được bật" thay vì đưa nút — đó cũng
+là một trạng thái đáng kiểm.
+
+Gọi chỉ được khi **phiên đang diễn ra** và khách đã thuê dạng **"nhắn tin + gọi
+điện"**. Trình duyệt chỉ cấp micro/camera trên `localhost` hoặc HTTPS.
+
+| # | Làm gì | Kỳ vọng |
+|---|---|---|
+| 1 | Khách bấm **Gọi điện** trên thanh dưới tên luật sư, cho phép micro | Thanh đổi thành *"Đang gọi…"*; bên luật sư hiện thẻ *"… đang gọi cho bạn"* kèm hai tiếng bíp |
+| 2 | Luật sư bấm **Trả lời** | Cả hai thành *"Đang trong cuộc gọi · 0:0x"*, đồng hồ chạy; nghe được tiếng nhau (cắm tai nghe kẻo hú) |
+| 3 | Một bên bấm nút **camera** | Người kia vào khung lớn, mình ở ô nhỏ góc dưới. Bên chưa bật thì khung ghi *"Người kia chưa bật camera"* |
+| 4 | Tắt camera giữa cuộc | Cuộc gọi vẫn chạy bằng tiếng, khung hình biến mất khi không còn ai bật |
+| 5 | Một bên bấm **Cúp máy** | Bên kia rời cuộc gọi theo, thanh trở lại nút **Gọi điện** |
+| 6 | Admin mở phiên ở `/admin/consultations` | Nhật ký có `Bắt đầu gọi`, `Bắt máy`, `Kết thúc cuộc gọi · 0:xx` |
+
+Các nhánh nên thử thêm:
+
+| Nhánh | Cách làm | Kỳ vọng |
+|---|---|---|
+| Từ chối cuộc gọi | Luật sư bấm **Từ chối** khi đang đổ chuông | Cuộc gọi đóng, **không** có chuông cuộc gọi nhỡ — người từ chối đã biết |
+| Cuộc gọi nhỡ | Người gọi bấm **Cúp máy** trước khi bên kia bắt | Bên kia nhận chuông *"Bạn có cuộc gọi nhỡ từ…"*, bấm vào mở đúng phiên |
+| Không ai bắt | Người gọi **đóng hẳn tab** khi đang đổ chuông | Sau 45 giây + một vòng cron, cuộc gọi tự đóng (`no_answer`) và bên kia nhận chuông cuộc gọi nhỡ |
+| Chặn micro | Bấm **Chặn** khi trình duyệt hỏi quyền | Báo *"Không truy cập được micro…"* và cuộc gọi được gỡ, không để bên kia đổ chuông vô ích |
+| Chặn camera | Cho micro, chặn camera | Cuộc gọi **vẫn chạy bằng tiếng**, chỉ báo lỗi camera |
+| Thuê chỉ nhắn tin | Đặt phiên mới, chọn **"Chỉ nhắn tin"** | Phòng không có nút gọi; nhắn tin bình thường |
+| Gói không cho gọi | Gọi API đặt lịch với `channel: "call"` trên gói `allowsCall = false` | API từ chối: *"Gói dịch vụ này không có hình thức gọi điện"* |
+
+**Dựng nhanh một phiên đang diễn ra** (khỏi chờ tới giờ hẹn). Dịch vụ cho gọi
+điện trong dữ liệu demo: id 2, 3 (luật sư Tuấn), 6, 7 (Hà), 9, 10 (Nam).
+
+```bash
+cd fe-be/backend
+CT=$(curl -s -X POST http://localhost:23000/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"client01@demo.legalmate.vn","password":"Demo@123","portal":"user"}' \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["access_token"])')
+LT=$(curl -s -X POST http://localhost:23000/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"nguyen.minh.tuan@demo.legalmate.vn","password":"Demo@123","portal":"lawyer"}' \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["access_token"])')
+
+# giờ bắt đầu phải nằm trong một khung rảnh của luật sư:
+#   docker compose exec -T db psql -U postgres -d legalmate \
+#     -c 'select "startAt","endAt" from "LawyerAvailabilities" where "lawyerProfileId"=1 and "endAt">now() order by "startAt" limit 3;'
+SLUG=$(curl -s -X POST http://localhost:23000/consultations -H "Authorization: Bearer $CT" \
+  -H 'Content-Type: application/json' \
+  -d '{"serviceId":3,"channel":"call","startAt":"<ISO UTC trong khung rảnh>","problemDescription":"Thử gọi điện."}' \
+  | python3 -c 'import sys,json; print(json.load(sys.stdin)["data"]["slug"])')
+curl -s -X POST http://localhost:23000/lawyer/consultations/$SLUG/accept -H "Authorization: Bearer $LT" -o /dev/null
+
+docker compose exec -T db psql -U postgres -d legalmate -c \
+  "update \"Consultations\" set status='in_progress', \"startAt\"=now()-interval '5 minutes', \"endAt\"=now()+interval '55 minutes' where slug='$SLUG';"
+echo "khách:   http://localhost:23001/consultations/$SLUG"
+echo "luật sư: http://localhost:23001/lawyer/consultations/$SLUG"
+```
+
+## 6. Kiểm sổ sách sau mỗi vòng
 
 - `/admin/finance`: tổng quan dòng tiền và nút kiểm **bất biến §6**. Phải luôn
   cân — lệch là có lỗi thật, không phải lỗi hiển thị.
@@ -100,7 +167,7 @@ Ngân hàng ngoài 15 mã trong `BANK_BINS` thì nút "Chi qua PayOS" không hi�
   `lawyer_joined`, `call_started` / `call_answered` / `call_ended`.
 - `/admin/withdrawals`: lệnh đang chi hiện trạng thái PayOS; lệnh hỏng hiện lý do.
 
-## 6. Test tự động
+## 7. Test tự động
 
 ```bash
 cd fe-be/backend
@@ -122,7 +189,7 @@ Dữ liệu test bị xoá mềm (nằm mục "Đã xoá" và tự ẩn danh sau
 có chạm ví hệ thống đều trả ví về như cũ khi kết thúc, nên chạy test không làm
 lệch bất biến §6.
 
-## 7. Việc còn để lại cho lúc deploy
+## 8. Việc còn để lại cho lúc deploy
 
 - **Webhook nạp tiền**: chỉ rút ngắn thời gian tiền vào ví (trang kết quả và
   cron 5 phút đã lo). Khi backend có URL công khai thì đặt

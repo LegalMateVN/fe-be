@@ -18,6 +18,7 @@ export type NotificationType =
   | "consultation_started"
   | "summary_required"
   | "consultation_completed"
+  | "new_message"
   | "call_missed"
   | "review_received"
   | "review_updated"

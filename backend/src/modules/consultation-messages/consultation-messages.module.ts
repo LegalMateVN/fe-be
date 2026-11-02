@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { ConsultationCallModule } from '../consultation-call/consultation-call.module';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
 import { ConversationModule } from '../conversation/conversation.module';
@@ -33,6 +34,8 @@ import {
     ]),
     TypeOrmModule.forFeature([Consultation, ConsultationEvent, User]),
     ConversationModule,
+    // The call shown in the room's header (§4, "Gọi điện trong phiên").
+    ConsultationCallModule,
     // Files sent in the room (§3.2).
     MinioModule,
     NotificationModule,

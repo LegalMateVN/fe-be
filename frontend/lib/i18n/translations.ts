@@ -1669,6 +1669,7 @@ export const vi = {
   "call.unavailable": "Tính năng gọi điện chưa được bật",
   "call.micDenied": "Không truy cập được micro. Hãy cấp quyền micro cho trang này rồi gọi lại.",
   "call.failed": "Không kết nối được cuộc gọi. Hãy thử lại.",
+  "notification.newMessage": "{name} đã nhắn cho bạn trong buổi \"{serviceName}\".",
   "notification.callMissed": "Bạn có cuộc gọi nhỡ từ {name} trong buổi \"{serviceName}\".",
 } as const;
 
@@ -3328,6 +3329,7 @@ export const en: Record<keyof typeof vi, string> = {
   "call.unavailable": "Calling is not enabled",
   "call.micDenied": "No access to the microphone. Allow it for this page and call again.",
   "call.failed": "The call could not connect. Please try again.",
+  "notification.newMessage": "{name} sent you a message in \"{serviceName}\".",
   "notification.callMissed": "Missed call from {name} in \"{serviceName}\".",
 };
 

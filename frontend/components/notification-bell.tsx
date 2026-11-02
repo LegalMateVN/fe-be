@@ -43,6 +43,7 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   consultation_started: "notification.consultationStarted",
   summary_required: "notification.summaryRequired",
   consultation_completed: "notification.consultationCompleted",
+  new_message: "notification.newMessage",
   call_missed: "notification.callMissed",
   review_received: "notification.reviewReceived",
   review_updated: "notification.reviewUpdated",
@@ -112,6 +113,7 @@ function getNotificationLink(
     notification.type === "summary_required" ||
     notification.type === "review_received" ||
     notification.type === "review_updated" ||
+    notification.type === "new_message" ||
     notification.type === "call_missed"
   ) {
     const base = role === "lawyer" ? "/lawyer/consultations" : "/consultations";

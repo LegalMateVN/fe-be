@@ -30,7 +30,7 @@ const CATEGORIES: ReportCategory[] = ["dispute_refund", "misconduct", "quality",
 // forever; each opens on its own page to decide.
 export default function AdminReportsPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("adminReports.title")} · LegalMate Admin`);
+  useDocumentTitle(`${t("adminReports.title")} · LegalMateVN Admin`);
   const [status, setStatus] = useState<ReportStatusFilter>("open");
   const [category, setCategory] = useState("all");
   const [search, setSearch] = useState("");

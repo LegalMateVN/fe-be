@@ -44,7 +44,7 @@ import type {
 // (the portal), which only differ in the frame around it.
 export function WithdrawPanel() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("withdrawal.title")} · LegalMate`);
+  useDocumentTitle(`${t("withdrawal.title")} · LegalMateVN`);
 
   const [options, setOptions] = useState<WithdrawalOptions | null>(null);
   const [accounts, setAccounts] = useState<BankAccount[]>([]);

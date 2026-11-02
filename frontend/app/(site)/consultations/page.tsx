@@ -44,7 +44,7 @@ export default function MyConsultationsPage() {
 
 function MyConsultations() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("consultations.title")} · LegalMate`);
+  useDocumentTitle(`${t("consultations.title")} · LegalMateVN`);
   const [tab, setTab] = useState<ClientConsultationTab>("upcoming");
 
   const queryFn = useCallback(

@@ -32,7 +32,7 @@ type Decision = "refund" | "dismiss" | "resolve";
 // platform's fee — the split is shown before confirming.
 export default function AdminReportPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("adminReports.detailTitle")} · LegalMate Admin`);
+  useDocumentTitle(`${t("adminReports.detailTitle")} · LegalMateVN Admin`);
   const { id } = useParams<{ id: string }>();
   const [report, setReport] = useState<AdminReport | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);

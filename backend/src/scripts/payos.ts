@@ -37,7 +37,7 @@ async function main(): Promise<void> {
       returnUrl: `${frontend}/wallet`,
       cancelUrl: `${frontend}/wallet`,
     });
-    await payos.paymentRequests.cancel(orderCode, 'LegalMate key check');
+    await payos.paymentRequests.cancel(orderCode, 'LegalMateVN key check');
     console.log(
       `PayOS keys OK — receiving account: ${link.accountName} (${link.accountNumber}). Test link ${orderCode} cancelled.`,
     );

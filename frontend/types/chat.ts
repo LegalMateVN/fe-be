@@ -119,15 +119,41 @@ export interface ComposerAttachment {
   abortController?: AbortController;
 }
 
+// A booking the AI assistant pre-filled (step 9c) — ChatBookingDraft on the
+// BE. Shown as a card that opens the lawyer's booking panel already filled
+// in (lib/booking-prefill.ts); the user still books it themselves.
+export interface ChatBookingDraft {
+  lawyerSlug: string;
+  lawyerName: string;
+  serviceId: number;
+  serviceName: string;
+  // Whether the service may be held as a call (§3.1); the client picks
+  // chat or chat + call in the booking panel, not the AI.
+  allowsCall: boolean;
+  durationMinutes: number;
+  price: number;
+  mode: "scheduled" | "instant";
+  startAt: string | null;
+  problemDescription: string;
+}
+
 export interface Message {
   id: number | string;
   role: "user" | "assistant";
   content: string;
   timestamp: string;
-  // The answer turn's status (e.g. "error") — only present in the
-  // currently open session, taken from the SSE "message_saved" event,
-  // never persisted when history is reloaded.
-  status?: string;
+  // The answer turn's status (e.g. "no_context", "error") — from the SSE
+  // "message_saved" event while streaming, or from the saved message when
+  // history is reloaded (null on older messages and stopped answers).
+  status?: string | null;
+  // Slug of the practice area the AI tagged the question with — the lawyer
+  // suggestions under a "no_context" answer filter by it (see
+  // lawyer-suggestions.tsx).
+  practiceArea?: string | null;
+  // Slugs of the lawyers a "lawyer_info" answer names, in order — a card
+  // is shown for each (AnswerLawyers in lawyer-suggestions.tsx).
+  lawyers?: string[] | null;
+  bookingDraft?: ChatBookingDraft | null;
   citations?: Citation[];
   // The language the AI detected for THIS ANSWER (e.g. "Vietnamese",
   // "English") — used to show the right "Nguồn"/"Source" word matching
@@ -175,6 +201,10 @@ export interface ChatMessageDto {
   citations?: Citation[] | null;
   language?: string | null;
   attachments?: Attachment[] | null;
+  status?: string | null;
+  practiceArea?: string | null;
+  lawyers?: string[] | null;
+  bookingDraft?: ChatBookingDraft | null;
 }
 
 // GET .../messages returns pages, newest first — see

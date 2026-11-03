@@ -37,6 +37,7 @@ export const DOCUMENT_TYPES: LawyerDocumentType[] = [
   "license",
   "bar_card",
   "id_card",
+  "degree",
   "other",
 ];
 
@@ -51,6 +52,7 @@ export const DOCUMENT_TYPE_LABEL: Record<LawyerDocumentType, TranslationKey> = {
   license: "lawyerDocuments.typeLicense",
   bar_card: "lawyerDocuments.typeBarCard",
   id_card: "lawyerDocuments.typeIdCard",
+  degree: "lawyerDocuments.typeDegree",
   other: "lawyerDocuments.typeOther",
 };
 

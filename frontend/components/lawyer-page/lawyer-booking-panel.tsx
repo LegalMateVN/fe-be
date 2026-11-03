@@ -20,7 +20,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
-import { buildBookingDays, formatTime, formatVnd, splitDayLabel } from "@/lib/booking-slots";
+import type { BookingPrefill } from "@/lib/booking-prefill";
+import { buildBookingDays, dayKey, formatTime, formatVnd, splitDayLabel } from "@/lib/booking-slots";
 import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import { getLawyerAvailability } from "@/services/lawyer-directory.service";
@@ -62,6 +63,7 @@ export function LawyerBookingPanel({
   onServiceChange,
   preview = false,
   loadAvailability = getLawyerAvailability,
+  prefill = null,
 }: {
   lawyer: LawyerPublicProfile;
   mode: BookingMode;
@@ -70,6 +72,9 @@ export function LawyerBookingPanel({
   onServiceChange: (serviceId: number) => void;
   preview?: boolean;
   loadAvailability?: (slug: string) => Promise<LawyerAvailability>;
+  // The AI assistant's choices (step 9c) — the starting time and problem;
+  // mode and service come in through the page's own state.
+  prefill?: BookingPrefill | null;
 }) {
   const router = useRouter();
   const { t, locale } = useTranslation();
@@ -107,9 +112,14 @@ export function LawyerBookingPanel({
 
   // Selections are kept as keys and resolved against the current data, so
   // switching service or reloading never leaves a stale (now taken) time.
-  const [pickedDay, setPickedDay] = useState<string | null>(null);
-  const [pickedSlot, setPickedSlot] = useState<string | null>(null);
-  const [problem, setProblem] = useState("");
+  const prefillStart = prefill?.startAt ? new Date(prefill.startAt) : null;
+  const [pickedDay, setPickedDay] = useState<string | null>(
+    prefillStart ? dayKey(prefillStart) : null,
+  );
+  const [pickedSlot, setPickedSlot] = useState<string | null>(
+    prefillStart?.toISOString() ?? null,
+  );
+  const [problem, setProblem] = useState(prefill?.problem ?? "");
   // What the client wants: writing only, or writing plus a call. Resolved
   // against the chosen service, so picking a chat-only service after
   // asking for a call never books a call (§3.1).
@@ -121,6 +131,14 @@ export function LawyerBookingPanel({
     days.find((item) => item.slots.length > 0) ??
     null;
   const slot = day?.slots.find((item) => item.toISOString() === pickedSlot) ?? null;
+  // The AI's time was taken (or never fitted) while the user hasn't picked
+  // another one yet — say so instead of silently showing another day.
+  const isPrefillSlotGone =
+    mode === "scheduled" &&
+    prefillStart !== null &&
+    availability.status === "ready" &&
+    pickedSlot === prefillStart.toISOString() &&
+    slot === null;
 
   const channel: ConsultationChannel =
     service?.allowsCall && wantsCall ? "call" : "chat";
@@ -195,6 +213,9 @@ export function LawyerBookingPanel({
       <div className="space-y-5 p-5">
         {!lawyer.isAcceptingRequests && (
           <Notice tone="warning">{t("lawyerPage.notAccepting")}</Notice>
+        )}
+        {prefill && !preview && (
+          <Notice tone="muted">{t("aiSuggest.prefilled")}</Notice>
         )}
 
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
@@ -323,6 +344,11 @@ export function LawyerBookingPanel({
                   days: availability.data.rules.scheduleHorizonDays,
                 })}
               </p>
+            )}
+            {isPrefillSlotGone && (
+              <div className="mb-3">
+                <Notice tone="warning">{t("aiSuggest.prefillSlotGone")}</Notice>
+              </div>
             )}
             {availability.status === "ready" && day !== null && (
               <>

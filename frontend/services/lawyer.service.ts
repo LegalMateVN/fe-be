@@ -152,6 +152,25 @@ export async function deleteCredentialUpdateDocument(
   return response.data.data;
 }
 
+export async function addCredentialUpdateExperience(
+  payload: LawyerExperiencePayload,
+): Promise<MyLawyerProfile> {
+  const response = await apiClient.post<ApiEnvelope<MyLawyerProfile>>(
+    "/lawyers/me/credential-update/experiences",
+    payload,
+  );
+  return response.data.data;
+}
+
+export async function deleteCredentialUpdateExperience(
+  id: number,
+): Promise<MyLawyerProfile> {
+  const response = await apiClient.delete<ApiEnvelope<MyLawyerProfile>>(
+    `/lawyers/me/credential-update/experiences/${id}`,
+  );
+  return response.data.data;
+}
+
 export async function submitCredentialUpdate(): Promise<MyLawyerProfile> {
   const response = await apiClient.post<ApiEnvelope<MyLawyerProfile>>(
     "/lawyers/me/credential-update/submit",

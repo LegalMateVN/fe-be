@@ -1,6 +1,6 @@
-# LegalMate — Backend (NestJS)
+# LegalMateVN — Backend (NestJS)
 
-REST API (and, in Phase 2, Socket.IO gateways) for LegalMate: auth, users,
+REST API (and, in Phase 2, Socket.IO gateways) for LegalMateVN: auth, users,
 AI chat sessions/messages, legal documents, admin AI settings, and the planned
 lawyer / consultation / wallet / payment modules.
 

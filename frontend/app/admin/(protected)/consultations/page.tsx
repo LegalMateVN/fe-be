@@ -60,7 +60,7 @@ export default function AdminConsultationsPage() {
 // finance screen links straight to it (?tab=overdue).
 function AdminConsultationsContent() {
   const { t } = useTranslation();
-  useDocumentTitle(`${t("adminConsultations.title")} · LegalMate Admin`);
+  useDocumentTitle(`${t("adminConsultations.title")} · LegalMateVN Admin`);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();

@@ -202,6 +202,9 @@ const vi = {
   'lawyer.experienceLimit':
     'Chỉ được thêm tối đa {max} mục học vấn và công tác',
   'lawyer.experienceDateRange': 'Ngày kết thúc phải sau ngày bắt đầu',
+  'lawyer.workAddressRequired': 'Nơi đang công tác cần có địa chỉ',
+  'lawyer.experiencesNeedUpdateRequest':
+    'Học vấn và công tác đã được duyệt. Hãy gửi thay đổi qua mục Cập nhật chứng chỉ, giấy tờ.',
   'lawyer.documentsLocked':
     'Chỉ có thể thay đổi giấy tờ khi hồ sơ ở trạng thái nháp hoặc bị từ chối',
   'lawyer.documentTypeNotAllowed':
@@ -558,6 +561,9 @@ const en: Record<keyof typeof vi, string> = {
   'lawyer.experienceLimit':
     'You can add at most {max} education and work entries',
   'lawyer.experienceDateRange': 'The end date must be after the start date',
+  'lawyer.workAddressRequired': 'A current workplace needs its address',
+  'lawyer.experiencesNeedUpdateRequest':
+    'Your education and work history are approved. Send changes through the credential update section.',
   'lawyer.documentsLocked':
     'Documents can only be changed while the profile is a draft or rejected',
   'lawyer.documentTypeNotAllowed':

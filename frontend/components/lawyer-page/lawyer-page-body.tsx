@@ -11,6 +11,7 @@ import { LawyerPageDetails } from "@/components/lawyer-page/lawyer-page-details"
 import { LawyerPageHero, scrollToSection } from "@/components/lawyer-page/lawyer-page-hero";
 import { LawyerReviewsSection } from "@/components/lawyer-page/lawyer-reviews-section";
 import { RelatedLawyersSection } from "@/components/lawyer-page/related-lawyers-section";
+import type { BookingPrefill } from "@/lib/booking-prefill";
 import type {
   LawyerAvailability,
   LawyerPublicProfile,
@@ -22,17 +23,21 @@ import type {
 // own when taller than the screen, reviews and similar lawyers below.
 // Shared by /lawyers/[slug] and the lawyer's own "view as a client"
 // (/lawyer/preview), which passes `preview` and its own availability.
+// `prefill` is a booking the AI assistant filled in (step 9c): it starts the
+// panel on that mode, service, time and problem; the user books it.
 export function LawyerPageBody({
   lawyer,
   preview = false,
   loadAvailability,
+  prefill = null,
 }: {
   lawyer: LawyerPublicProfile;
   preview?: boolean;
   loadAvailability?: (slug: string) => Promise<LawyerAvailability>;
+  prefill?: BookingPrefill | null;
 }) {
-  const [mode, setMode] = useState<BookingMode>("scheduled");
-  const [serviceId, setServiceId] = useState<number | null>(null);
+  const [mode, setMode] = useState<BookingMode>(prefill?.mode ?? "scheduled");
+  const [serviceId, setServiceId] = useState<number | null>(prefill?.serviceId ?? null);
 
   // The cards' "Đặt lịch tư vấn" link to #booking, which only exists once
   // the profile has loaded, so the browser's own jump can't find it.
@@ -77,6 +82,7 @@ export function LawyerPageBody({
             onServiceChange={setServiceId}
             preview={preview}
             loadAvailability={loadAvailability}
+            prefill={prefill}
           />
         </aside>
       </div>

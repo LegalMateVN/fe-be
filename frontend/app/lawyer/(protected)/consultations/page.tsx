@@ -28,7 +28,7 @@ const TABS: { value: LawyerConsultationTab; label: TranslationKey; empty: Transl
 // on top), what's coming, and the history.
 export default function LawyerConsultationsPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("lawyerConsultations.title")} · LegalMate`);
+  useDocumentTitle(`${t("lawyerConsultations.title")} · LegalMateVN`);
   const [tab, setTab] = useState<LawyerConsultationTab>("requests");
 
   const queryFn = useCallback(

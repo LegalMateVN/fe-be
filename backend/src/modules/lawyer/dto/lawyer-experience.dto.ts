@@ -29,6 +29,17 @@ export class CreateLawyerExperienceDto {
   @MaxLength(150)
   organization: string;
 
+  @ApiPropertyOptional({
+    example: 'Tầng 5, 123 Nguyễn Huệ, P. Bến Nghé, Q.1, TP. Hồ Chí Minh',
+    description:
+      'Workplace address — required for a current workplace (work entry without toDate), ignored for education',
+  })
+  @IsOptional()
+  @TrimToNull()
+  @IsString()
+  @MaxLength(255)
+  address?: string | null;
+
   @ApiPropertyOptional({ example: '2012-09-01' })
   @IsOptional()
   @IsDateString({ strict: true })

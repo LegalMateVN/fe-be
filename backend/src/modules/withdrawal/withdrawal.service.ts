@@ -48,8 +48,9 @@ import {
   WithdrawalLimits,
 } from './withdrawal.rules';
 
-// What the owner sees on their bank statement. PayOS allows few characters,
-// and the reference the admin needs is payoutId.
+// What the owner sees on their bank statement. PayOS allows few characters
+// (9, like DESCRIPTION in payos.gateway.ts — "LegalMateVN" doesn't fit), and
+// the reference the admin needs is payoutId.
 const PAYOUT_DESCRIPTION = 'LegalMate';
 
 // How long a payout PayOS claims not to have may still turn up. Shorter

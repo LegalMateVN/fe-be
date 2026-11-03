@@ -27,6 +27,7 @@ import { PlatformSettingsService } from '../platform-settings/platform-settings.
 import { User } from '../user/entities/user.entity';
 import { ConsultationAttachmentService } from './consultation-attachment.service';
 import { MessageNotifyService } from './message-notify.service';
+import { previewOfAttachments } from './message-preview';
 import {
   ConsultationMessage,
   MessageAttachment,
@@ -459,7 +460,10 @@ export class ConsultationMessagesService {
           otherParty: await this.otherParty(thread.otherUserId),
           lastMessage: preview
             ? {
-                content: previewOf(preview),
+                content: previewOfAttachments(
+                  preview.content,
+                  preview.attachments,
+                ),
                 mine: preview.senderId === viewer.userId,
                 createdAt: preview.createdAt,
               }
@@ -678,16 +682,6 @@ export class ConsultationMessagesService {
       name: sender?.name ?? null,
     });
   }
-}
-
-// What the inbox shows for a message: what was written, or what was
-// sent when nothing was written.
-function previewOf(message: ConsultationMessage): string {
-  if (message.content) return message.content;
-  const files = message.attachments ?? [];
-  if (files.length === 1) return files[0].fileName;
-  if (files.length > 1) return t('message.filesSent', { count: files.length });
-  return '';
 }
 
 export function pageSize(limit: number | undefined): number {

@@ -5,7 +5,7 @@
 // the sweep cron cannot slip through between the check and the write.
 
 import { ConsultationStatus } from '../consultation/enums/consultation.enums';
-import { ServiceChannel } from '../lawyer/enums/lawyer.enums';
+import { ConsultationChannel } from '../consultation/enums/consultation.enums';
 import { CallEndReason } from './enums/call.enums';
 
 // How long a call rings before the sweep closes it as unanswered. A code
@@ -28,7 +28,7 @@ export type CallBlockedReason =
   'calls_unavailable' | 'not_a_call_service' | 'not_in_progress';
 
 export interface CallableConsultation {
-  channel: ServiceChannel;
+  channel: ConsultationChannel;
   status: ConsultationStatus;
 }
 
@@ -46,7 +46,7 @@ export function findCallBlock(
   callsAvailable: boolean,
 ): CallBlockedReason | null {
   if (!consultation) return 'not_in_progress';
-  if (consultation.channel !== ServiceChannel.CALL) {
+  if (consultation.channel !== ConsultationChannel.CALL) {
     return 'not_a_call_service';
   }
   if (consultation.status !== ConsultationStatus.IN_PROGRESS) {

@@ -53,7 +53,9 @@ test.describe.serial("lawyer services, open hours and search", () => {
     let dialog = page.getByRole("dialog");
     await dialog.getByLabel("Tên dịch vụ").fill("Tư vấn tranh chấp đất đai");
     await dialog.getByRole("button", { name: "Đất đai" }).click();
-    await dialog.getByRole("button", { name: "Gọi điện" }).click();
+    // The service no longer picks a channel; it only says a call may be
+    // hired (§3.1), and the client chooses when booking.
+    await dialog.getByTestId("service-allows-call").click();
     await dialog.getByRole("button", { name: "90 phút" }).click();
     await dialog.getByLabel("Giá (VNĐ)").fill("1000");
     await dialog.getByRole("button", { name: "Lưu dịch vụ" }).click();
@@ -77,6 +79,8 @@ test.describe.serial("lawyer services, open hours and search", () => {
     await expect(services).toHaveCount(2);
     const landService = services.filter({ hasText: "Tư vấn tranh chấp đất đai" });
     await expect(landService).toContainText("90 phút");
+    // Writing is always on offer; calling only because of the switch above.
+    await expect(landService).toContainText("Nhắn tin");
     await expect(landService).toContainText("Gọi điện");
 
     await landService.getByRole("button", { name: "Sửa" }).click();

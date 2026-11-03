@@ -127,7 +127,9 @@ export interface ChatBookingDraft {
   lawyerName: string;
   serviceId: number;
   serviceName: string;
-  channel: string;
+  // Whether the service may be held as a call (§3.1); the client picks
+  // chat or chat + call in the booking panel, not the AI.
+  allowsCall: boolean;
   durationMinutes: number;
   price: number;
   mode: "scheduled" | "instant";

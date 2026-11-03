@@ -1,13 +1,16 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  IsEnum,
   IsInt,
   IsISO8601,
   IsNotEmpty,
+  IsOptional,
   IsString,
   MaxLength,
   Min,
 } from 'class-validator';
+import { ConsultationChannel } from '../enums/consultation.enums';
 import { t } from 'src/i18n/messages';
 
 // Same limit as the booking panel's textarea.
@@ -22,6 +25,14 @@ export class CreateConsultationDto {
   @IsInt()
   @Min(1)
   serviceId: number;
+
+  // How the client wants to be advised (phase2-data-model.md §3.1). Chat
+  // is always possible, so this really asks "do I want a call too?" — and
+  // only a service with allowsCall may answer yes. Left out means chat.
+  @ApiPropertyOptional({ enum: ConsultationChannel })
+  @IsOptional()
+  @IsEnum(ConsultationChannel)
+  channel?: ConsultationChannel;
 
   @ApiProperty({ example: '2026-10-28T02:00:00.000Z' })
   @IsISO8601({ strict: true })
@@ -48,6 +59,14 @@ export class CreateInstantConsultationDto {
   @IsInt()
   @Min(1)
   serviceId: number;
+
+  // How the client wants to be advised (phase2-data-model.md §3.1). Chat
+  // is always possible, so this really asks "do I want a call too?" — and
+  // only a service with allowsCall may answer yes. Left out means chat.
+  @ApiPropertyOptional({ enum: ConsultationChannel })
+  @IsOptional()
+  @IsEnum(ConsultationChannel)
+  channel?: ConsultationChannel;
 
   @ApiProperty({ maxLength: MAX_PROBLEM_LENGTH })
   @Transform(({ value }: { value: unknown }) =>

@@ -35,7 +35,12 @@ export interface SignedHint {
 // AGORA_HINT_SIGNING_KEY is OUR key, not Agora's: a base64 PKCS8 RSA
 // private key. Generate one with
 //   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
-//     -outform DER | base64 -w0
+//     | openssl pkcs8 -topk8 -nocrypt -outform DER | base64 -w0
+//
+// The pkcs8 step is what makes it PKCS#8: `genpkey -outform DER` alone
+// writes PKCS#1 on some OpenSSL builds, which lands here as
+// "wrong tag" and leaves hints unsigned. A good key is base64 that
+// starts with MIIEv; MIIEo means PKCS#1.
 @Injectable()
 export class HintSignerService {
   private readonly logger = new Logger(HintSignerService.name);

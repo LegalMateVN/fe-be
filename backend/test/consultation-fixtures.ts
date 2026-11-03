@@ -12,10 +12,7 @@ import { SettlementStatus } from 'src/modules/consultation/enums/consultation.en
 import { LawyerAvailability } from 'src/modules/lawyer/entities/lawyer-availability.entity';
 import { LawyerProfile } from 'src/modules/lawyer/entities/lawyer-profile.entity';
 import { LawyerService } from 'src/modules/lawyer/entities/lawyer-service.entity';
-import {
-  ServiceChannel,
-  VerificationStatus,
-} from 'src/modules/lawyer/enums/lawyer.enums';
+import { VerificationStatus } from 'src/modules/lawyer/enums/lawyer.enums';
 import { Notification } from 'src/modules/notification/entities/notification.entity';
 import { PlatformSetting } from 'src/modules/platform-settings/entities/platform-setting.entity';
 import { PracticeArea } from 'src/modules/practice-area/entities/practice-area.entity';
@@ -202,7 +199,6 @@ export class ConsultationFixtures {
       lawyerProfileId: profile.id,
       practiceAreaId: this.practiceAreaId,
       name: 'Tư vấn hợp đồng',
-      channel: ServiceChannel.CHAT,
       durationMinutes: DURATION_MINUTES,
       price: PRICE,
       ...service,

@@ -5,6 +5,16 @@ export enum ConsultationMode {
   INSTANT = 'instant',
 }
 
+// How a consultation is held, chosen by the client when they book
+// (phase2-data-model.md §3.1). Mirrors consultations_channel_enum.
+//
+// `chat` means messages only; `call` means the room also has a voice/video
+// call in it — chat is in both, because every consultation has its room.
+export enum ConsultationChannel {
+  CHAT = 'chat',
+  CALL = 'call',
+}
+
 // Lifecycle in phase2-data-model.md §4.
 export enum ConsultationStatus {
   REQUESTED = 'requested',

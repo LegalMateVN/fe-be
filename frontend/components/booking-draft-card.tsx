@@ -22,10 +22,9 @@ export function BookingDraftCard({ draft }: { draft: ChatBookingDraft }) {
     month: "2-digit",
   });
   const start = draft.startAt ? new Date(draft.startAt) : null;
-  const channel =
-    draft.channel === "chat" || draft.channel === "call"
-      ? t(`lawyerPage.channel.${draft.channel}`)
-      : draft.channel;
+  // What the service allows, not what was chosen — the client picks chat
+  // or chat + call in the booking panel (§3.1).
+  const channel = t(draft.allowsCall ? "lawyerPage.channelChatAndCall" : "lawyerPage.channelChatOnly");
 
   return (
     <section

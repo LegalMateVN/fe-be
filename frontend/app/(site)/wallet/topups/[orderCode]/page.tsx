@@ -57,7 +57,7 @@ export default function TopupResultPage() {
 
 function TopupResult() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("topup.resultTitle")} · LegalMate`);
+  useDocumentTitle(`${t("topup.resultTitle")} · LegalMateVN`);
   const { orderCode } = useParams<{ orderCode: string }>();
   const attemptFailed = gatewaySaysNotPaid(useSearchParams());
   const maxPolls = attemptFailed ? MAX_POLLS_AFTER_FAILED_ATTEMPT : MAX_POLLS;

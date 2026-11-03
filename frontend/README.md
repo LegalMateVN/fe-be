@@ -1,6 +1,6 @@
-# LegalMate — Frontend (Next.js)
+# LegalMateVN — Frontend (Next.js)
 
-Web UI for LegalMate: the AI legal assistant chat, the admin dashboard, and in
+Web UI for LegalMateVN: the AI legal assistant chat, the admin dashboard, and in
 Phase 2 the lawyer search/hire flow, consultations (chat + call), wallet and
 the lawyer portal.
 

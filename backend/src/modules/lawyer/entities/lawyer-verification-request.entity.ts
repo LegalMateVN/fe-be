@@ -14,6 +14,7 @@ import {
   VerificationRequestType,
 } from '../enums/lawyer.enums';
 import { LawyerDocument } from './lawyer-document.entity';
+import { LawyerExperience } from './lawyer-experience.entity';
 import { LawyerProfile } from './lawyer-profile.entity';
 
 // What the lawyer submitted, frozen at submission time — the admin's
@@ -33,6 +34,8 @@ export interface LawyerProfileSnapshot {
     type: ExperienceType;
     title: string;
     organization: string;
+    // Absent in snapshots taken before workplace addresses existed.
+    address?: string | null;
     fromDate: string | null;
     toDate: string | null;
   }[];
@@ -48,6 +51,9 @@ export interface ProposedCredentialChanges {
   // Active documents this request replaces: marked superseded (not deleted)
   // on approval. New documents are the rows proposed by this request.
   supersedeDocumentIds: number[];
+  // Same for education and work entries: an edit is the old entry here plus
+  // a new one proposed by the request.
+  supersedeExperienceIds: number[];
 }
 
 // One row per submission. At most one open (draft or pending) row per
@@ -90,6 +96,20 @@ export class LawyerVerificationRequest {
   // Documents an approved UPDATE request replaced.
   @OneToMany(() => LawyerDocument, (document) => document.supersededByRequest)
   supersededDocuments: LawyerDocument[];
+
+  // Education and work entries an UPDATE request adds, and the ones an
+  // approved one removed — same as the documents above.
+  @OneToMany(
+    () => LawyerExperience,
+    (experience) => experience.proposedByRequest,
+  )
+  proposedExperiences: LawyerExperience[];
+
+  @OneToMany(
+    () => LawyerExperience,
+    (experience) => experience.supersededByRequest,
+  )
+  supersededExperiences: LawyerExperience[];
 
   @Column({
     type: 'enum',

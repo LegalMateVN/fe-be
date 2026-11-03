@@ -15,7 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ChatPanel } from "@/components/consultation/chat-panel";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { logStoreError } from "@/lib/api-error";
 import { formatDateTime } from "@/lib/lawyer";
@@ -24,6 +24,12 @@ import * as conversationService from "@/services/conversation.service";
 import { useRealtimeStore } from "@/store/realtime-store";
 import type { ChatMessage, ChatRoom } from "@/types/conversation";
 import { MessengerThreads } from "./messenger-threads";
+
+// Whether the details column is wanted, remembered so the choice outlives
+// the page. Nothing below `xl` has the width for it either way (the aside
+// keeps its own `hidden xl:block`), so this only decides what happens on
+// a screen wide enough to ask.
+const DETAILS_STORAGE_KEY = "messenger.details";
 
 // The messages screen: threads on the left, the open one in the middle,
 // what it is about on the right — one screen tall, each column scrolling
@@ -44,6 +50,31 @@ export function Messenger({
   className?: string;
 }) {
   const { t } = useTranslation();
+  // Lazily initialized from localStorage, like the AI chat's source
+  // panel: open unless this reader has closed it before.
+  const [showDetails, setShowDetails] = useState(() => {
+    if (typeof window === "undefined") return true;
+    try {
+      return window.localStorage.getItem(DETAILS_STORAGE_KEY) !== "0";
+    } catch {
+      // Blocked storage (private browsing) only costs us the memory of
+      // the choice, so fall back to showing the column.
+      return true;
+    }
+  });
+
+  const toggleDetails = () => {
+    setShowDetails((shown) => {
+      const next = !shown;
+      try {
+        window.localStorage.setItem(DETAILS_STORAGE_KEY, next ? "1" : "0");
+      } catch {
+        // See above: the column still toggles, it just won't be
+        // remembered next time.
+      }
+      return next;
+    });
+  };
 
   return (
     <div
@@ -85,7 +116,28 @@ export function Messenger({
                 {t("chat.backToInbox")}
               </Link>
             </div>
-            <ChatPanel key={activeSlug} conversationSlug={activeSlug} fill />
+            <ChatPanel
+              key={activeSlug}
+              conversationSlug={activeSlug}
+              fill
+              headerAction={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={toggleDetails}
+                  aria-pressed={showDetails}
+                  aria-label={t("chat.detailsToggle")}
+                  title={t("chat.detailsToggle")}
+                  // The column itself only exists from xl up, so the
+                  // button that hides it has nothing to do below that.
+                  className="hidden xl:inline-flex"
+                  data-testid="messenger-details-toggle"
+                >
+                  <Info className="size-4" />
+                </Button>
+              }
+            />
           </>
         ) : (
           <p className="m-auto flex flex-col items-center gap-2 text-sm text-muted-foreground">
@@ -95,7 +147,7 @@ export function Messenger({
         )}
       </div>
 
-      {activeSlug ? (
+      {activeSlug && showDetails ? (
         <ThreadDetails
           conversationSlug={activeSlug}
           consultationBasePath={consultationBasePath}
@@ -162,7 +214,10 @@ function ThreadDetails({
     : (room.otherParty.name ?? "");
 
   return (
-    <aside className="hidden w-80 shrink-0 overflow-y-auto border-l p-5 xl:block">
+    <aside
+      data-testid="thread-details"
+      className="hidden w-80 shrink-0 overflow-y-auto border-l p-5 xl:block"
+    >
       <div className="flex flex-col items-center text-center">
         <Avatar className="size-20">
           {room.otherParty.avatarUrl ? (

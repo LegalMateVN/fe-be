@@ -62,23 +62,28 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
   (`ON DELETE RESTRICT`) (§7).
 
 **Giao diện nhắn tin và gọi — nhánh `feat/messenger-ui`, chưa xong.** Trang
-`/messages` ba cột, thẻ file, dán ảnh, gửi nhiều file đã làm; năm việc dưới đây
-thì chưa:
+`/messages` ba cột, thẻ file, dán ảnh, gửi nhiều file đã làm; ba việc dưới đây
+vừa xong, còn hai việc cuối thì chưa:
 
-- ⬜ **Chấm đỏ chưa đọc phản ứng chậm.** Hiện phòng chat chỉ đánh dấu đã đọc khi
-  vòng đồng bộ mang về tin chưa đọc, nên bấm vào ô nhập hay giữa đoạn chat thì
-  một lúc chấm mới tắt. Cần đánh dấu ngay lúc người dùng chạm vào phòng (focus
-  ô nhập, cuộn tới đáy) và **bỏ chấm ở danh sách ngay** (cập nhật lạc quan)
-  thay vì chờ máy chủ trả lời — `components/consultation/chat-panel.tsx` và
-  `components/messenger/messenger-threads.tsx`.
-- ⬜ **Dòng xem trước của tin có file**: hiện đang in tên file
-  (`istockphoto-1151557689-612x612.jpg`). Phải đọc thành "Đã gửi 1 ảnh" / "Đã
-  gửi 1 file" / "Đã gửi 2 ảnh" theo loại và số lượng. Chỗ dựng câu này là
-  `previewOf` trong `consultation-messages.service.ts` (backend trả sẵn chuỗi),
-  nên sửa ở đó cho cả hộp thư lẫn dock sau này dùng chung.
-- ⬜ **Nút ẩn/hiện cột thông tin bên phải** (file, liên kết) trong
-  `components/messenger/messenger.tsx`; nhớ giữ lựa chọn đó lại giữa các lần
-  mở (localStorage) và vẫn ẩn sẵn dưới màn `xl`.
+- ✅ **Chấm đỏ chưa đọc tắt ngay.** Chạm vào phòng là đọc nó: focus ô nhập hoặc
+  cuộn tới tin mới nhất đều gọi `markRead` (`chat-panel.tsx`), và chấm ở danh
+  sách lẫn badge trên header **tắt ngay** chứ không chờ máy chủ trả lời. Trạng
+  thái lạc quan nằm ở `readThreads` trong `store/realtime-store.ts`: mỗi phòng
+  vừa đọc ghi lại số tin đang che, `selectUnreadMessages` trừ đi phần đó nên
+  một lượt `refreshUnread` đang bay về không bật lại badge. Che đến khi một lần
+  tải danh sách trả về **con số khác** với con số đang che
+  (`settleThreadRead`) — bằng 0 là máy chủ đã ghi nhận, khác 0 là tin mới đến
+  sau và xứng đáng có chấm; bằng đúng con số cũ nghĩa là câu trả lời còn trên
+  đường. Mỗi lần vuốt chỉ gửi một request nhờ nhớ đã đánh dấu tới tin nào.
+- ✅ **Dòng xem trước của tin có file** đọc theo loại và số lượng ("Đã gửi 1
+  ảnh", "Đã gửi 2 tệp") thay vì in tên file. Dựng ở backend
+  (`consultation-messages/message-preview.ts`) nên hộp thư, dock sau này và mọi
+  chỗ đọc cuộc trò chuyện đều dùng chung một câu; tin trộn ảnh với tài liệu thì
+  gọi là "tệp" cho khỏi nói sai.
+- ✅ **Nút ẩn/hiện cột thông tin bên phải** nằm ở cuối header phòng chat
+  (`ChatPanel` nhận `headerAction`, trang phiên tư vấn không truyền gì). Lựa
+  chọn nhớ trong localStorage (`messenger.details`), và vẫn ẩn sẵn dưới màn
+  `xl` — nút cũng chỉ hiện từ `xl` trở lên vì dưới đó không có cột để ẩn.
 - ⬜ **Dock chat nổi ở mọi trang** như Messenger: nút tròn góc phải dưới có
   badge chưa đọc, mở cửa sổ nhỏ ~340×460 (danh sách → chọn người → nhắn), thu
   nhỏ/đóng/mở trang lớn, trạng thái giữ trong store nên chuyển trang không mất;

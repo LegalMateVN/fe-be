@@ -9,6 +9,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
+import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
@@ -102,9 +103,14 @@ export function ChatPanel({
   // Fills whatever box it is put in (the messenger's middle column)
   // instead of being a card of its own with a capped thread.
   fill = false,
+  headerAction = null,
 }: {
   conversationSlug: string;
   fill?: boolean;
+  // Put at the end of the room header, after the call buttons — the
+  // messenger uses it for the details column's toggle. The consultation
+  // page has no such column and passes nothing.
+  headerAction?: ReactNode;
 }) {
   const { t } = useTranslation();
   const syncTick = useRealtimeStore((state) => state.syncTick);
@@ -153,6 +159,26 @@ export function ChatPanel({
   // Only scroll down for a message that is actually new.
   const newestRef = useRef<string | null>(null);
 
+  // Marks the other side's messages read, and records that we turned up —
+  // what the no-show check looks for (§7).
+  //
+  // The dot in the thread list and the badge in the header drop the count
+  // straight away rather than waiting for this round trip: the reader is
+  // looking at the message, so a dot that outlives their attention by a
+  // sync cycle reads as a bug. requestSync then brings everyone the
+  // server's own numbers.
+  const markRead = useCallback(
+    (unread: number) => {
+      const store = useRealtimeStore.getState();
+      store.markThreadRead(conversationSlug, unread);
+      void conversationService
+        .openChatRoom(conversationSlug)
+        .then(() => store.requestSync())
+        .catch((caught) => logStoreError("chat open", caught));
+    },
+    [conversationSlug],
+  );
+
   const load = useCallback(async () => {
     try {
       const [loadedRoom, page] = await Promise.all([
@@ -175,10 +201,7 @@ export function ChatPanel({
       // must not stay unread (the badge in the list, and the other side's
       // read mark, both hang off this).
       if (loadedRoom.unreadCount > 0) {
-        await conversationService
-          .openChatRoom(conversationSlug)
-          .catch((caught) => logStoreError("chat open", caught));
-        void useRealtimeStore.getState().refreshUnread();
+        markRead(loadedRoom.unreadCount);
       }
     } catch (caught) {
       logStoreError("chat room", caught);
@@ -186,15 +209,31 @@ export function ChatPanel({
     } finally {
       setLoading(false);
     }
-  }, [conversationSlug]);
+  }, [conversationSlug, markRead]);
 
-  // Entering the room marks the other side's messages read and records
-  // that we turned up — what the no-show check looks for (§7).
+  // Entering the room: nothing has been fetched yet, so there is no count
+  // to hide — the arriving room carries it, and the effects below pick it
+  // up from there.
   useEffect(() => {
-    void conversationService
-      .openChatRoom(conversationSlug)
-      .catch((caught) => logStoreError("chat open", caught));
-  }, [conversationSlug]);
+    markRead(0);
+  }, [markRead]);
+
+  // Touching the room is reading it: putting the cursor in the composer,
+  // or coming back down to the newest message. Either one marks whatever
+  // the last fetch found unread.
+  //
+  // Remembering how far we have marked keeps a scroll gesture — which
+  // fires its handler dozens of times — down to one request, while a
+  // message arriving later still gets marked the next time the reader
+  // touches the room.
+  const markedUpToRef = useRef<string | null>(null);
+  const touched = useCallback(() => {
+    const unread = room?.unreadCount ?? 0;
+    const newest = messages[messages.length - 1]?.id ?? null;
+    if (unread <= 0 || !newest || markedUpToRef.current === newest) return;
+    markedUpToRef.current = newest;
+    markRead(unread);
+  }, [markRead, messages, room?.unreadCount]);
 
   // queueMicrotask, not a direct call: setting state straight from an
   // effect body cascades renders (the same pattern as the other pages).
@@ -416,6 +455,7 @@ export function ChatPanel({
           canCall={room.canCall}
           blockedReason={room.callBlockedReason}
         />
+        {headerAction}
       </header>
 
       <CallBar call={call} partyName={partyName} />
@@ -428,6 +468,8 @@ export function ChatPanel({
           const box = event.currentTarget;
           atBottomRef.current =
             box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+          // Reading down to the newest message is reading it.
+          if (atBottomRef.current) touched();
         }}
         className={cn(
           // Chrome's scroll anchoring fights the stick-to-bottom above when
@@ -579,6 +621,7 @@ export function ChatPanel({
             </Button>
             <Textarea
               value={draft}
+              onFocus={touched}
               onChange={(event) => setDraft(event.target.value.slice(0, MAX_LENGTH))}
               onPaste={(event) => {
                 const pasted = [...event.clipboardData.files];

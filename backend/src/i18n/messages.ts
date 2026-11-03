@@ -344,7 +344,12 @@ const vi = {
   'conversation.notYours': 'Bạn không tham gia cuộc trò chuyện này',
   'message.empty': 'Vui lòng nhập nội dung tin nhắn',
   'message.tooManyAttachments': 'Mỗi tin nhắn chỉ gửi tối đa {max} tệp',
-  'message.filesSent': '{count} tệp đính kèm',
+  // The inbox line for a message that carries files and no text
+  // (previewOfAttachments) — what was sent, not what it was called.
+  'message.imageSent': 'Đã gửi 1 ảnh',
+  'message.imagesSent': 'Đã gửi {count} ảnh',
+  'message.fileSent': 'Đã gửi 1 tệp',
+  'message.filesSent': 'Đã gửi {count} tệp',
   'message.tooLong': 'Tin nhắn tối đa {max} ký tự',
   'message.badCursor': 'Trang tin nhắn không hợp lệ',
   'message.no_active_consultation':
@@ -719,7 +724,10 @@ const en: Record<keyof typeof vi, string> = {
   'conversation.notYours': 'You are not part of this conversation',
   'message.empty': 'Please type a message',
   'message.tooManyAttachments': 'A message carries at most {max} files',
-  'message.filesSent': '{count} files',
+  'message.imageSent': 'Sent a photo',
+  'message.imagesSent': 'Sent {count} photos',
+  'message.fileSent': 'Sent a file',
+  'message.filesSent': 'Sent {count} files',
   'message.tooLong': 'A message can be at most {max} characters',
   'message.badCursor': 'Invalid message page',
   'message.no_active_consultation':

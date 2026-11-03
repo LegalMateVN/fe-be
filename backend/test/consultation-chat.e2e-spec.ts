@@ -594,8 +594,10 @@ describe('ConsultationMessagesService (database)', () => {
       );
       expect(sent.content).toBe('');
 
+      // The inbox reads the file by kind, not by the name the sender
+      // happened to give it.
       const [thread] = await messages.inbox(asClient(room));
-      expect(thread.lastMessage?.content).toBe('cmnd.png');
+      expect(thread.lastMessage?.content).toBe('Đã gửi 1 ảnh');
 
       const twoFiles = await messages.sendFile(
         asClient(room),
@@ -606,7 +608,7 @@ describe('ConsultationMessagesService (database)', () => {
       );
       expect(twoFiles.content).toBe('');
       const [withFiles] = await messages.inbox(asClient(room));
-      expect(withFiles.lastMessage?.content).toContain('2');
+      expect(withFiles.lastMessage?.content).toBe('Đã gửi 2 ảnh');
     });
 
     // The same rule as a text message, checked before the upload so a

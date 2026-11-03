@@ -270,6 +270,68 @@ test.describe.serial("chatting inside a consultation", () => {
     await expect(lawyerRow).toContainText("Hợp đồng của em đây.");
   });
 
+  // A file sent with nothing typed: the inbox has to say what was sent,
+  // because the name the sender's phone gave it says nothing to the
+  // reader (previewOfAttachments on the backend).
+  test("a file sent without a caption previews by its kind", async () => {
+    await openThread(clientPage, "client");
+    await clientPage.getByTestId("chat-file-input").setInputFiles({
+      name: "istockphoto-1151557689-612x612.jpg",
+      mimeType: "image/jpeg",
+      buffer: Buffer.from("ffd8ffe000104a46494600", "hex"),
+    });
+    await clientPage.getByTestId("chat-send").click();
+    await expect(
+      clientPage.getByTestId("chat-attachment").last(),
+    ).toBeVisible();
+
+    await clientPage.goto("/messages");
+    const row = clientPage.getByTestId("conversation-row").first();
+    await expect(row).toContainText("Đã gửi 1 ảnh");
+    await expect(row).not.toContainText("istockphoto");
+  });
+
+  // Touching the room is reading it: the dot goes as soon as the reader
+  // puts the cursor in the composer, not a sync cycle later.
+  test("opening a thread clears its unread dot", async () => {
+    await openThread(lawyerPage, "lawyer");
+    await lawyerPage.getByTestId("chat-input").fill("Tôi đã xem ảnh của bạn.");
+    await lawyerPage.getByTestId("chat-send").click();
+
+    await clientPage.goto("/messages");
+    const row = clientPage.getByTestId("conversation-row").first();
+    await expect(row.getByTestId("conversation-unread")).toBeVisible({
+      timeout: SYNC_TIMEOUT_MS,
+    });
+
+    await row.click();
+    await clientPage.getByTestId("chat-input").click();
+    await expect(row.getByTestId("conversation-unread")).toHaveCount(0);
+  });
+
+  // The details column is the reader's choice, and it outlives the page.
+  test("the details column can be hidden, and stays hidden", async () => {
+    // Only a screen wide enough to hold three columns offers the toggle.
+    await clientPage.setViewportSize({ width: 1440, height: 900 });
+    await clientPage.goto("/messages");
+    await clientPage.getByTestId("conversation-row").first().click();
+
+    const details = clientPage.getByTestId("thread-details");
+    const toggle = clientPage.getByTestId("messenger-details-toggle");
+    await expect(details).toBeVisible();
+
+    await toggle.click();
+    await expect(details).toHaveCount(0);
+
+    await clientPage.reload();
+    await expect(clientPage.getByTestId("messenger")).toBeVisible();
+    await expect(details).toHaveCount(0);
+
+    // Put it back, so the next test sees the screen the others expect.
+    await clientPage.getByTestId("messenger-details-toggle").click();
+    await expect(details).toBeVisible();
+  });
+
   test("the room opens before the start, and says it has not started yet", async () => {
     // Inside the 5-minute window of §1: the client may write ahead.
     await confirmConsultationStartingIn(slug, 3);

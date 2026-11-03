@@ -126,7 +126,7 @@ function GuestPanel({ onClose }: { onClose: () => void }) {
         <div className="rounded-lg bg-primary p-1.5">
           <Scale className="size-4 text-primary-foreground" />
         </div>
-        <span className="font-bold">LegalMate AI</span>
+        <span className="font-bold">LegalMateVN AI</span>
         <Button
           variant="ghost"
           size="icon"

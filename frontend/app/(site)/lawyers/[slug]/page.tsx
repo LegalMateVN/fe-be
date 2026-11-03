@@ -3,7 +3,7 @@
 import { isAxiosError } from "axios";
 import { UserRoundSearch } from "lucide-react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { LawyerPageBody } from "@/components/lawyer-page/lawyer-page-body";
@@ -11,6 +11,7 @@ import { lawyersHref } from "@/components/site/site-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useTranslation } from "@/hooks/use-translation";
+import { parseBookingPrefill } from "@/lib/booking-prefill";
 import { getLawyerProfile } from "@/services/lawyer-directory.service";
 import type { LawyerPublicProfile } from "@/types/lawyer";
 
@@ -18,9 +19,12 @@ type LoadResult =
   | { key: string; status: "notFound" | "error" }
   | { key: string; status: "ready"; lawyer: LawyerPublicProfile };
 
-// Public lawyer profile (see LawyerPageBody).
+// Public lawyer profile (see LawyerPageBody). A link from the AI assistant's
+// booking card carries the choices it made (lib/booking-prefill.ts).
 export default function LawyerProfilePage() {
   const { slug } = useParams<{ slug: string }>();
+  const searchParams = useSearchParams();
+  const prefill = parseBookingPrefill(new URLSearchParams(searchParams.toString()));
   const { t } = useTranslation();
   const [reloadKey, setReloadKey] = useState(0);
   const requestKey = `${slug}#${reloadKey}`;
@@ -71,7 +75,15 @@ export default function LawyerProfilePage() {
     );
   }
 
-  return <LawyerPageBody lawyer={state.lawyer} />;
+  // Keyed so a different pre-filled link remounts the panel with its own
+  // choices instead of keeping the previous ones.
+  return (
+    <LawyerPageBody
+      key={searchParams.toString()}
+      lawyer={state.lawyer}
+      prefill={prefill}
+    />
+  );
 }
 
 function ProfileSkeleton() {

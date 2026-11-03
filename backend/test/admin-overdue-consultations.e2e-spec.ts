@@ -222,7 +222,7 @@ describe('Admins and overdue consultations (database)', () => {
       expect(notified).toHaveLength(1);
       expect(notified[0].data.reason).toBe(REASON);
     }
-    // Both sides read it as LegalMate's doing, and so does the admin.
+    // Both sides read it as LegalMateVN's doing, and so does the admin.
     const detail = await consultations.findOneForAdmin(consultation.slug);
     expect(detail.cancelledBy).toBe('admin');
     expect(detail.events.at(-1)).toMatchObject({

@@ -2,12 +2,17 @@
 
 import { ArrowRight, Eye, FileText } from "lucide-react";
 
+import { ExperienceItem } from "@/components/lawyer/experience-item";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { DOCUMENT_TYPE_LABEL, formatFileSize } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
-import type { CredentialUpdate, LawyerDocument } from "@/types/lawyer";
+import type {
+  CredentialUpdate,
+  LawyerDocument,
+  LawyerExperience,
+} from "@/types/lawyer";
 
 interface CredentialChangeSummaryProps {
   update: CredentialUpdate;
@@ -91,6 +96,27 @@ export function CredentialChangeSummary({
         })}
       </div>
 
+      {(update.newExperiences.length > 0 ||
+        update.supersededExperiences.length > 0) && (
+        <>
+          <ExperienceGroup
+            title={t("credentialUpdate.newExperiences")}
+            badge={t("credentialUpdate.newBadge")}
+            badgeClass="border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300"
+            experiences={update.newExperiences}
+            emptyText={t("credentialUpdate.noNewExperiences")}
+            testId="credential-new-experiences"
+          />
+          <ExperienceGroup
+            title={t("credentialUpdate.removedExperiences")}
+            badge={t("credentialUpdate.removedBadge")}
+            badgeClass="border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300"
+            experiences={update.supersededExperiences}
+            emptyText={t("credentialUpdate.noRemovedExperiences")}
+            testId="credential-removed-experiences"
+          />
+        </>
+      )}
       <DocumentGroup
         title={t("credentialUpdate.newDocuments")}
         badge={t("credentialUpdate.newBadge")}
@@ -165,6 +191,45 @@ function DocumentGroup({
               >
                 <Eye className="size-4" />
               </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function ExperienceGroup({
+  title,
+  badge,
+  badgeClass,
+  experiences,
+  emptyText,
+  testId,
+}: {
+  title: string;
+  badge: string;
+  badgeClass: string;
+  experiences: LawyerExperience[];
+  emptyText: string;
+  testId: string;
+}) {
+  return (
+    <div data-testid={testId}>
+      <p className="mb-1.5 text-sm font-medium">{title}</p>
+      {experiences.length === 0 ? (
+        <p className="text-xs text-muted-foreground">{emptyText}</p>
+      ) : (
+        <ul className="space-y-1.5">
+          {experiences.map((experience) => (
+            <li
+              key={experience.id}
+              className="flex items-start gap-3 rounded-md border px-2.5 py-2 text-sm"
+            >
+              <ExperienceItem experience={experience} />
+              <Badge variant="outline" className={cn("shrink-0 text-[11px]", badgeClass)}>
+                {badge}
+              </Badge>
             </li>
           ))}
         </ul>

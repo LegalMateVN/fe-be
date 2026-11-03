@@ -32,7 +32,7 @@ import type { WalletSummary, WalletTransaction } from "@/types/wallet";
 // page draws its own frame around it.
 export function WalletContent({ isLawyer }: { isLawyer: boolean }) {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("wallet.title")} · LegalMate`);
+  useDocumentTitle(`${t("wallet.title")} · LegalMateVN`);
 
   const [summary, setSummary] = useState<WalletSummary | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);

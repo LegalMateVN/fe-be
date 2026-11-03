@@ -8,8 +8,8 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // held as a call. One boolean says that; the enum column goes.
 // "Consultations"."channel" stays exactly as it was: it records what was
 // actually hired, which the call rules and the money still read.
-export class ServiceAllowsCall1700000000048 implements MigrationInterface {
-  name = 'ServiceAllowsCall1700000000048';
+export class ServiceAllowsCall1700000000049 implements MigrationInterface {
+  name = 'ServiceAllowsCall1700000000049';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
@@ -19,10 +19,10 @@ export class ServiceAllowsCall1700000000048 implements MigrationInterface {
     await queryRunner.query(
       `UPDATE "LawyerServices" SET "allowsCall" = ("channel" = 'call')`,
     );
-    await queryRunner.query(`ALTER TABLE "LawyerServices" DROP COLUMN "channel"`);
     await queryRunner.query(
-      `DROP TYPE "public"."lawyerservices_channel_enum"`,
+      `ALTER TABLE "LawyerServices" DROP COLUMN "channel"`,
     );
+    await queryRunner.query(`DROP TYPE "public"."lawyerservices_channel_enum"`);
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {

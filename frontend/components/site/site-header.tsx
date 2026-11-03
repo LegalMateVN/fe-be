@@ -37,7 +37,10 @@ import { useTranslation } from "@/hooks/use-translation";
 import { homePathFor, loginPathFor } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
-import { useRealtimeStore } from "@/store/realtime-store";
+import {
+  selectUnreadMessages,
+  useRealtimeStore,
+} from "@/store/realtime-store";
 import { useChatWidgetStore } from "@/store/chat-widget-store";
 import { usePracticeAreaStore } from "@/store/practice-area-store";
 
@@ -63,7 +66,7 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
   const logout = useAuthStore((state) => state.logout);
   // Kept current by the realtime store: a hint, a reconnect or its poll
   // timer refreshes it (phase2-data-model.md §4, realtime).
-  const unreadMessages = useRealtimeStore((state) => state.unreadMessages);
+  const unreadMessages = useRealtimeStore(selectUnreadMessages);
   const openWidget = useChatWidgetStore((state) => state.open);
   const areas = usePracticeAreaStore((state) => state.areas);
   const fetchAreas = usePracticeAreaStore((state) => state.fetchAreas);

@@ -45,12 +45,23 @@ export function MessengerThreads({
 }) {
   const { t } = useTranslation();
   const syncTick = useRealtimeStore((state) => state.syncTick);
+  // Threads the reader has just opened: their dot is already gone, before
+  // this fetch could possibly know (see the store's readThreads).
+  const readThreads = useRealtimeStore((state) => state.readThreads);
   const [threads, setThreads] = useState<ChatThread[] | null>(null);
   const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     try {
-      setThreads(await conversationService.getMyConversations());
+      const fetched = await conversationService.getMyConversations();
+      setThreads(fetched);
+      // This is the fetch the optimistic dots were waiting for: hand each
+      // thread's real count back, and the ones the server has caught up
+      // on stop being hidden.
+      const settle = useRealtimeStore.getState().settleThreadRead;
+      for (const thread of fetched) {
+        settle(thread.conversationSlug, thread.unreadCount);
+      }
     } catch (error) {
       logStoreError("conversations", error);
       setThreads([]);
@@ -103,7 +114,9 @@ export function MessengerThreads({
                 ? t("consultation.deletedAccount")
                 : (thread.otherParty.name ?? "");
               const active = thread.conversationSlug === activeSlug;
-              const unread = thread.unreadCount > 0;
+              const unread =
+                thread.unreadCount > 0 &&
+                !(thread.conversationSlug in readThreads);
               const row = (
                 <>
                   <Avatar className="size-10 shrink-0">
@@ -137,12 +150,15 @@ export function MessengerThreads({
                       )}
                     >
                       {thread.lastMessage
-                        ? `${thread.lastMessage.mine ? `${t("chat.youPrefix")} ` : ""}${thread.lastMessage.content}`
+                        ? `${thread.lastMessage.mine ? t("chat.youPrefix") : ""}${thread.lastMessage.content}`
                         : t("chat.noMessagesYet")}
                     </span>
                   </span>
                   {unread ? (
-                    <span className="size-2.5 shrink-0 rounded-full bg-primary" />
+                    <span
+                      data-testid="conversation-unread"
+                      className="size-2.5 shrink-0 rounded-full bg-primary"
+                    />
                   ) : null}
                 </>
               );

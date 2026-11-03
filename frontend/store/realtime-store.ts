@@ -30,10 +30,40 @@ interface RealtimeState {
   // (re)connection, or the poll timer. Screens watch it and refetch.
   syncTick: number;
   unreadMessages: number;
+  // Threads this tab has just read, and how many unread messages each one
+  // was holding when it was opened. The server has been told, but the
+  // answer and the next refetch are still on their way, so the dot and
+  // the badge hide that much in the meantime (selectUnreadMessages,
+  // isThreadRead) instead of staying lit while the reader is looking
+  // straight at the message. Keyed by conversation slug.
+  readThreads: Record<string, number>;
+  markThreadRead: (slug: string, unread: number) => void;
+  // Called with what a fresh fetch says the thread holds. A number other
+  // than the one being hidden means the server has already applied the
+  // read — either it dropped to nothing, or what is there now arrived
+  // afterwards and deserves its dot — so the pretence goes. Only an
+  // unchanged number means the answer is still on its way.
+  settleThreadRead: (slug: string, serverUnread: number) => void;
   start: () => Promise<void>;
   stop: () => Promise<void>;
   requestSync: () => void;
   refreshUnread: () => Promise<void>;
+}
+
+// The badge to show: what the server last counted, less what the reader
+// has already opened. Subtracted rather than overwritten, so a refresh
+// that was in flight when the thread was opened cannot light the badge
+// back up.
+export function selectUnreadMessages(state: RealtimeState): number {
+  const read = Object.values(state.readThreads).reduce(
+    (total, count) => total + count,
+    0,
+  );
+  return Math.max(0, state.unreadMessages - read);
+}
+
+export function isThreadRead(state: RealtimeState, slug: string): boolean {
+  return slug in state.readThreads;
 }
 
 // Everything in this module lives outside the store so React never
@@ -59,6 +89,7 @@ export const useRealtimeStore = create<RealtimeState>((set, get) => ({
   connected: false,
   syncTick: 0,
   unreadMessages: 0,
+  readThreads: {},
 
   // Registers this tab, then connects to Agora if the backend says it is
   // configured. Safe to call more than once.
@@ -141,7 +172,13 @@ export const useRealtimeStore = create<RealtimeState>((set, get) => ({
     verifier = null;
     const client = signaling;
     signaling = null;
-    set({ deviceId: null, session: null, connected: false, unreadMessages: 0 });
+    set({
+      deviceId: null,
+      session: null,
+      connected: false,
+      unreadMessages: 0,
+      readThreads: {},
+    });
     if (client) await client.stop();
     if (deviceId) {
       await realtimeService
@@ -154,6 +191,25 @@ export const useRealtimeStore = create<RealtimeState>((set, get) => ({
   requestSync: () => {
     set((state) => ({ syncTick: state.syncTick + 1 }));
     void get().refreshUnread();
+  },
+
+  markThreadRead: (slug, unread) => {
+    if (unread <= 0) return;
+    set((state) =>
+      slug in state.readThreads
+        ? state
+        : { readThreads: { ...state.readThreads, [slug]: unread } },
+    );
+  },
+
+  settleThreadRead: (slug, serverUnread) => {
+    set((state) => {
+      const hidden = state.readThreads[slug];
+      if (hidden === undefined || hidden === serverUnread) return state;
+      const rest = { ...state.readThreads };
+      delete rest[slug];
+      return { readThreads: rest };
+    });
   },
 
   refreshUnread: async () => {

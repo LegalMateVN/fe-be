@@ -268,6 +268,8 @@ const vi = {
     'Luật sư không còn mở lịch vào giờ này, vui lòng chọn giờ khác',
   'consultation.slotTaken': 'Giờ này vừa có người đặt, vui lòng chọn giờ khác',
   'consultation.clientBusy': 'Bạn đã có một lịch tư vấn khác trùng giờ này',
+  'consultation.callNotOffered':
+    'Gói dịch vụ này không có hình thức gọi điện',
   'consultation.problemRequired': 'Vui lòng mô tả vấn đề cần tư vấn',
   'consultation.problemTooLong': 'Mô tả vấn đề tối đa {max} ký tự',
   'consultation.notFound': 'Không tìm thấy lịch hẹn',
@@ -635,6 +637,7 @@ const en: Record<keyof typeof vi, string> = {
     'Someone just booked this time, please pick another one',
   'consultation.clientBusy':
     'You already have another consultation at this time',
+  'consultation.callNotOffered': 'This service is not offered as a call',
   'consultation.problemRequired': 'Please describe what you need advice on',
   'consultation.problemTooLong':
     'The description can be at most {max} characters',

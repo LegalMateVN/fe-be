@@ -1,5 +1,5 @@
 import { ConsultationStatus } from '../consultation/enums/consultation.enums';
-import { ServiceChannel } from '../lawyer/enums/lawyer.enums';
+import { ConsultationChannel } from '../consultation/enums/consultation.enums';
 import {
   CALL_RING_SECONDS,
   CLIENT_UID,
@@ -15,7 +15,7 @@ import { CallEndReason } from './enums/call.enums';
 
 const { IN_PROGRESS, CONFIRMED, COMPLETED } = ConsultationStatus;
 const callService = (status: ConsultationStatus) => ({
-  channel: ServiceChannel.CALL,
+  channel: ConsultationChannel.CALL,
   status,
 });
 
@@ -35,7 +35,7 @@ describe('findCallBlock', () => {
   it('answers about the consultation before it answers about Agora', () => {
     expect(
       findCallBlock(
-        { channel: ServiceChannel.CHAT, status: IN_PROGRESS },
+        { channel: ConsultationChannel.CHAT, status: IN_PROGRESS },
         false,
       ),
     ).toBe('not_a_call_service');
@@ -47,7 +47,7 @@ describe('findCallBlock', () => {
   it('refuses a consultation hired as chat', () => {
     expect(
       findCallBlock(
-        { channel: ServiceChannel.CHAT, status: IN_PROGRESS },
+        { channel: ConsultationChannel.CHAT, status: IN_PROGRESS },
         true,
       ),
     ).toBe('not_a_call_service');

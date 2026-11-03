@@ -201,7 +201,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
             lawyer_name: 'Nguyễn Minh Tuấn',
             service_id: 6,
             service_name: 'Hỏi nhanh',
-            channel: 'chat',
+            allows_call: false,
             duration_minutes: 30,
             price: 280000,
             mode: 'scheduled',

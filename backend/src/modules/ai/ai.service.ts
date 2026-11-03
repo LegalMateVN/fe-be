@@ -155,7 +155,9 @@ export interface AskBookingDraft {
   lawyer_name: string;
   service_id: number;
   service_name: string;
-  channel: string;
+  // Whether the service may be held as a call (§3.1) — the client still
+  // picks chat or chat + call in the booking panel, the AI never does.
+  allows_call: boolean;
   duration_minutes: number;
   price: number;
   mode: 'scheduled' | 'instant';

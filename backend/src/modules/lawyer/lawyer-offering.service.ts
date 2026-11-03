@@ -52,7 +52,7 @@ export interface MyServicesResponse {
 const REQUIRED_FIELDS = [
   'practiceAreaId',
   'name',
-  'channel',
+  'allowsCall',
   'durationMinutes',
   'price',
   'allowScheduled',
@@ -118,7 +118,7 @@ export class LawyerOfferingService {
       practiceAreaId: dto.practiceAreaId,
       name: dto.name,
       description: dto.description ?? null,
-      channel: dto.channel,
+      allowsCall: dto.allowsCall ?? false,
       durationMinutes: dto.durationMinutes,
       price: dto.price,
       allowScheduled: dto.allowScheduled ?? true,

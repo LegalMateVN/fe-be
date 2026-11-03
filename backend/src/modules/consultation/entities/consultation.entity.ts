@@ -11,7 +11,7 @@ import {
 import { Conversation } from '../../conversation/entities/conversation.entity';
 import { LawyerProfile } from '../../lawyer/entities/lawyer-profile.entity';
 import { LawyerService } from '../../lawyer/entities/lawyer-service.entity';
-import { ServiceChannel } from '../../lawyer/enums/lawyer.enums';
+import { ConsultationChannel } from '../enums/consultation.enums';
 import { User } from '../../user/entities/user.entity';
 import {
   ConsultationMode,
@@ -71,10 +71,10 @@ export class Consultation {
 
   @Column({
     type: 'enum',
-    enum: ServiceChannel,
+    enum: ConsultationChannel,
     enumName: 'consultations_channel_enum',
   })
-  channel: ServiceChannel;
+  channel: ConsultationChannel;
 
   // Instant consultations: the moment the lawyer accepted.
   @Column({ type: 'timestamptz' })

@@ -1,4 +1,4 @@
-import type { ServiceChannel } from "@/types/lawyer";
+import type { ConsultationChannel } from "@/types/lawyer";
 import type { ConsultationReport } from "@/types/report";
 
 // Mirrors backend/src/modules/consultation (consultation.enums.ts,
@@ -47,7 +47,7 @@ interface ConsultationBase {
   // The chat room for this pair; null on a booking made before step 6.
   conversationSlug: string | null;
   mode: ConsultationMode;
-  channel: ServiceChannel;
+  channel: ConsultationChannel;
   status: ConsultationStatus;
   settlementStatus: SettlementStatus;
   startAt: string;
@@ -188,11 +188,15 @@ export interface ConsultationOutcomePayload {
 // No time to pick: it starts when the lawyer accepts.
 export interface CreateInstantConsultationPayload {
   serviceId: number;
+  // Left out means chat; "call" only works on a service that allows it.
+  channel?: ConsultationChannel;
   problemDescription: string;
 }
 
 export interface CreateConsultationPayload {
   serviceId: number;
+  // Left out means chat; "call" only works on a service that allows it.
+  channel?: ConsultationChannel;
   startAt: string;
   problemDescription: string;
 }

@@ -1,12 +1,15 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
   IsInt,
   IsNumber,
   IsOptional,
   IsString,
+  IsUUID,
   Max,
   MaxLength,
   Min,
@@ -90,4 +93,25 @@ export class QueryLawyerDirectoryDto extends PageOptionsDto {
   @IsOptional()
   @IsEnum(LawyerDirectorySort)
   sort?: LawyerDirectorySort;
+
+  @ApiPropertyOptional({
+    type: String,
+    example:
+      '95aa2d64-afba-4004-8bb4-d31f0888d353,913e3152-7c1c-4cfe-abd5-852705a79f67',
+    description:
+      'Only these lawyers, as comma-separated slugs (at most 10) — the cards under an AI assistant answer',
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string'
+      ? value
+          .split(',')
+          .map((slug) => slug.trim())
+          .filter(Boolean)
+      : value,
+  )
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsUUID('all', { each: true })
+  slugs?: string[];
 }

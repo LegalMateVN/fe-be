@@ -9,6 +9,7 @@ import { LawyerService } from './entities/lawyer-service.entity';
 import { LawyerVerificationRequest } from './entities/lawyer-verification-request.entity';
 import {
   LawyerDocumentStatus,
+  LawyerExperienceStatus,
   VerificationRequestStatus,
   VerificationRequestType,
 } from './enums/lawyer.enums';
@@ -16,6 +17,7 @@ import {
   canEditProfile,
   canEditSensitiveFields,
   canManageDocuments,
+  canManageExperiences,
   canRequestCredentialUpdate,
   canSubmitForReview,
   checkCredentialUpdate,
@@ -63,6 +65,14 @@ export function sortExperiences(
     if (b.fromDate === null) return -1;
     return b.fromDate.localeCompare(a.fromDate);
   });
+}
+
+// What the profile shows: proposed entries wait for their request, removed
+// ones are kept only as history.
+export function activeExperiences(profile: LawyerProfile): LawyerExperience[] {
+  return profile.experiences.filter(
+    (experience) => experience.status === LawyerExperienceStatus.ACTIVE,
+  );
 }
 
 export function activeDocuments(profile: LawyerProfile): LawyerDocument[] {
@@ -127,7 +137,10 @@ export function toCredentialUpdateResponse(
     licenseNumber: profile.licenseNumber,
     barAssociation: profile.barAssociation,
     supersedeDocumentIds: [],
+    supersedeExperienceIds: [],
   };
+  // Requests started before entries were reviewed have no such list.
+  const supersedeExperienceIds = proposed.supersedeExperienceIds ?? [];
   const isOpen = isOpenRequest(request);
   const active = activeDocuments(profile);
   const supersedeIds = new Set(proposed.supersedeDocumentIds);
@@ -135,6 +148,12 @@ export function toCredentialUpdateResponse(
     ? active.filter((doc) => supersedeIds.has(doc.id))
     : (request.supersededDocuments ?? []);
   const added = request.proposedDocuments ?? [];
+  const liveExperiences = activeExperiences(profile);
+  const removedExperienceIds = new Set(supersedeExperienceIds);
+  const removedExperiences = isOpen
+    ? liveExperiences.filter((item) => removedExperienceIds.has(item.id))
+    : (request.supersededExperiences ?? []);
+  const addedExperiences = request.proposedExperiences ?? [];
   const check = isOpen
     ? checkCredentialUpdate({
         current: {
@@ -145,6 +164,9 @@ export function toCredentialUpdateResponse(
         activeDocuments: active,
         supersedeDocumentIds: proposed.supersedeDocumentIds,
         newDocumentTypes: added.map((doc) => doc.type),
+        activeExperienceIds: liveExperiences.map((item) => item.id),
+        supersedeExperienceIds,
+        newExperienceCount: addedExperiences.length,
       })
     : null;
   return {
@@ -165,6 +187,11 @@ export function toCredentialUpdateResponse(
     },
     supersededDocuments: replaced.map(toDocumentResponse),
     newDocuments: added.map(toDocumentResponse),
+    // Pending/draft: entries it will remove (an edit is one removed + one
+    // new). Approved: the ones it removed.
+    supersededExperiences:
+      sortExperiences(removedExperiences).map(toExperienceResponse),
+    newExperiences: sortExperiences(addedExperiences).map(toExperienceResponse),
     reason: request.reason,
     submittedAt: request.submittedAt,
     reviewedAt: request.reviewedAt,
@@ -180,6 +207,7 @@ function toExperienceResponse(experience: LawyerExperience) {
     type: experience.type,
     title: experience.title,
     organization: experience.organization,
+    address: experience.address,
     fromDate: experience.fromDate,
     toDate: experience.toDate,
   };
@@ -214,7 +242,9 @@ export function toMyProfileResponse(profile: LawyerProfile) {
     availabilityStatus: profile.availabilityStatus,
     user: toUserSummary(profile.user),
     practiceAreas: profile.practiceAreas.map(toPracticeAreaResponse),
-    experiences: sortExperiences(profile.experiences).map(toExperienceResponse),
+    experiences: sortExperiences(activeExperiences(profile)).map(
+      toExperienceResponse,
+    ),
     documents: documents.map(toDocumentResponse),
     previousDocuments: supersededDocuments(profile).map(
       toSupersededDocumentResponse,
@@ -234,6 +264,7 @@ export function toMyProfileResponse(profile: LawyerProfile) {
       canEditProfile: canEditProfile(status),
       canEditSensitiveFields: canEditSensitiveFields(status),
       canManageDocuments: canManageDocuments(status),
+      canManageExperiences: canManageExperiences(status),
       canSubmitForReview: canSubmitForReview(status),
       canRequestCredentialUpdate:
         canRequestCredentialUpdate(status) && !hasOpenUpdate,
@@ -324,7 +355,9 @@ export function toPublicProfile(
     barAssociation: profile.barAssociation,
     isAcceptingRequests: profile.isAcceptingRequests,
     memberSince: profile.approvedAt,
-    experiences: sortExperiences(profile.experiences).map(toExperienceResponse),
+    experiences: sortExperiences(activeExperiences(profile)).map(
+      toExperienceResponse,
+    ),
     services: [...profile.services]
       .sort(
         (a, b) => a.price - b.price || a.durationMinutes - b.durationMinutes,
@@ -371,7 +404,9 @@ export function toAdminDetail(profile: LawyerProfile) {
     bio: profile.bio,
     yearsOfExperience: profile.yearsOfExperience,
     lawFirm: profile.lawFirm,
-    experiences: sortExperiences(profile.experiences).map(toExperienceResponse),
+    experiences: sortExperiences(activeExperiences(profile)).map(
+      toExperienceResponse,
+    ),
     documents: activeDocuments(profile).map(toDocumentResponse),
     previousDocuments: supersededDocuments(profile).map(
       toSupersededDocumentResponse,

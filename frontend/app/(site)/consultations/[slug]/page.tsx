@@ -64,7 +64,7 @@ export default function MyConsultationPage() {
 
 function MyConsultation() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("consultations.detailTitle")} · LegalMate`);
+  useDocumentTitle(`${t("consultations.detailTitle")} · LegalMateVN`);
   const { slug } = useParams<{ slug: string }>();
   const [consultation, setConsultation] = useState<ClientConsultationDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);

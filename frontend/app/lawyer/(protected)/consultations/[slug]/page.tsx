@@ -39,7 +39,7 @@ type OpenDialog = "reject" | "cancel" | "outcome" | null;
 // completes it.
 export default function LawyerConsultationPage() {
   const { t, locale } = useTranslation();
-  useDocumentTitle(`${t("consultations.detailTitle")} · LegalMate`);
+  useDocumentTitle(`${t("consultations.detailTitle")} · LegalMateVN`);
   const { slug } = useParams<{ slug: string }>();
   const [consultation, setConsultation] = useState<LawyerConsultationDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);

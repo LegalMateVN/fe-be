@@ -12,7 +12,8 @@ import {
 } from './payment-gateway';
 
 // Shown on the PayOS page and in the bank transfer. PayOS allows only 9
-// characters for bank accounts not linked through PayOS.
+// characters for bank accounts not linked through PayOS, so the brand
+// "LegalMateVN" (11) doesn't fit.
 const DESCRIPTION = 'LegalMate';
 
 const PAYOS_STATUS: Record<PaymentLinkStatus, TopupStatus> = {

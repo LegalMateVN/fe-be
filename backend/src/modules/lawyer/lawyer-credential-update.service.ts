@@ -12,7 +12,9 @@ import { DataSource, EntityManager, In, Not, Repository } from 'typeorm';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { UpdateCredentialUpdateDto } from './dto/credential-update.dto';
+import { CreateLawyerExperienceDto } from './dto/lawyer-experience.dto';
 import { LawyerDocument } from './entities/lawyer-document.entity';
+import { LawyerExperience } from './entities/lawyer-experience.entity';
 import { LawyerProfile } from './entities/lawyer-profile.entity';
 import {
   LawyerVerificationRequest,
@@ -21,6 +23,7 @@ import {
 import {
   LawyerDocumentStatus,
   LawyerDocumentType,
+  LawyerExperienceStatus,
   VerificationRequestStatus,
   VerificationRequestType,
 } from './enums/lawyer.enums';
@@ -29,10 +32,16 @@ import {
   buildSnapshot,
   LICENSE_NUMBER_INDEX,
   LawyerProfileService,
+  MAX_EXPERIENCES,
   MyLawyerProfileResponse,
   ONE_OPEN_REQUEST_INDEX,
+  toExperienceFields,
 } from './lawyer-profile.service';
-import { activeDocuments, isUniqueViolation } from './lawyer.mapper';
+import {
+  activeDocuments,
+  activeExperiences,
+  isUniqueViolation,
+} from './lawyer.mapper';
 import {
   canRequestCredentialUpdate,
   checkCredentialUpdate,
@@ -42,9 +51,10 @@ const { DRAFT, PENDING, APPROVED, REJECTED, CANCELLED } =
   VerificationRequestStatus;
 
 // An approved lawyer's request to change what the admin vouched for
-// (license number, bar association, documents) — phase2-data-model.md §5.
-// The live profile doesn't change until an admin approves; replaced
-// documents are then kept as superseded, not deleted.
+// (license number, bar association, documents, education and work
+// entries) — phase2-data-model.md §5. The live profile doesn't change until
+// an admin approves; replaced documents and removed entries are then kept as
+// superseded, not deleted.
 //
 // draft (lawyer edits) → pending (admin reviews) → approved / rejected;
 // draft or pending → cancelled by the lawyer.
@@ -80,6 +90,7 @@ export class LawyerCredentialUpdateService {
           licenseNumber: profile.licenseNumber,
           barAssociation: profile.barAssociation,
           supersedeDocumentIds: [],
+          supersedeExperienceIds: [],
         },
       });
     } catch (error) {
@@ -109,6 +120,15 @@ export class LawyerCredentialUpdateService {
         throw new BadRequestException(t('lawyer.documentNotFound'));
       }
       changes.supersedeDocumentIds = dto.supersedeDocumentIds;
+    }
+    if (dto.supersedeExperienceIds !== undefined) {
+      const activeIds = new Set(
+        activeExperiences(profile).map((item) => item.id),
+      );
+      if (!dto.supersedeExperienceIds.every((id) => activeIds.has(id))) {
+        throw new BadRequestException(t('lawyer.experienceNotFound'));
+      }
+      changes.supersedeExperienceIds = dto.supersedeExperienceIds;
     }
 
     await this.requestRepository.update(
@@ -142,6 +162,52 @@ export class LawyerCredentialUpdateService {
     return this.lawyerProfileService.getMine(userId);
   }
 
+  // A new education or work entry, shown on the profile once approved. An
+  // edit is this plus removing the old entry (supersedeExperienceIds).
+  async addExperience(
+    userId: number,
+    dto: CreateLawyerExperienceDto,
+  ): Promise<MyLawyerProfileResponse> {
+    const { profile, request } = await this.findOpenRequest(userId, [DRAFT]);
+    const fields = toExperienceFields(dto);
+
+    const removed = new Set(request.proposedChanges!.supersedeExperienceIds);
+    const kept = activeExperiences(profile).filter(
+      (item) => !removed.has(item.id),
+    ).length;
+    if (kept + request.proposedExperiences.length >= MAX_EXPERIENCES) {
+      throw new BadRequestException(
+        t('lawyer.experienceLimit', { max: MAX_EXPERIENCES }),
+      );
+    }
+
+    await this.dataSource.getRepository(LawyerExperience).insert({
+      lawyerProfileId: profile.id,
+      ...fields,
+      status: LawyerExperienceStatus.PENDING,
+      proposedByRequestId: request.id,
+    });
+    return this.lawyerProfileService.getMine(userId);
+  }
+
+  async removeExperience(
+    userId: number,
+    experienceId: number,
+  ): Promise<MyLawyerProfileResponse> {
+    const { request } = await this.findOpenRequest(userId, [DRAFT]);
+    const result = await this.dataSource
+      .getRepository(LawyerExperience)
+      .delete({
+        id: experienceId,
+        proposedByRequestId: request.id,
+        status: LawyerExperienceStatus.PENDING,
+      });
+    if (result.affected !== 1) {
+      throw new NotFoundException(t('lawyer.experienceNotFound'));
+    }
+    return this.lawyerProfileService.getMine(userId);
+  }
+
   async submit(userId: number): Promise<MyLawyerProfileResponse> {
     const { profile, request } = await this.findOpenRequest(userId, [DRAFT]);
     const proposed = request.proposedChanges!;
@@ -154,6 +220,9 @@ export class LawyerCredentialUpdateService {
       activeDocuments: activeDocuments(profile),
       supersedeDocumentIds: proposed.supersedeDocumentIds,
       newDocumentTypes: request.proposedDocuments.map((doc) => doc.type),
+      activeExperienceIds: activeExperiences(profile).map((item) => item.id),
+      supersedeExperienceIds: proposed.supersedeExperienceIds ?? [],
+      newExperienceCount: request.proposedExperiences.length,
     });
     if (!check.hasChanges) {
       throw new BadRequestException(t('lawyer.credentialUpdateEmpty'));
@@ -214,6 +283,7 @@ export class LawyerCredentialUpdateService {
       if (result.affected !== 1) {
         throw new ConflictException(t('lawyer.statusChanged'));
       }
+      await this.deleteProposedExperiences(manager, request.id);
       return this.deleteProposedDocuments(manager, request.id);
     });
     await this.lawyerDocumentService.removeObjectsQuietly(objectKeys);
@@ -223,7 +293,8 @@ export class LawyerCredentialUpdateService {
   // ---- Admin side ----
 
   // Applies the request: new license number / bar association, proposed
-  // documents become active, replaced ones become superseded (kept).
+  // documents and entries become active, replaced documents and removed
+  // entries become superseded (kept).
   async approve(profileId: number, adminId: number): Promise<void> {
     try {
       await this.dataSource.transaction(async (manager) => {
@@ -267,6 +338,31 @@ export class LawyerCredentialUpdateService {
           { status: LawyerDocumentStatus.ACTIVE },
         );
 
+        const removedExperienceIds = changes.supersedeExperienceIds ?? [];
+        if (removedExperienceIds.length > 0) {
+          await manager.update(
+            LawyerExperience,
+            {
+              id: In(removedExperienceIds),
+              lawyerProfileId: profileId,
+              status: LawyerExperienceStatus.ACTIVE,
+            },
+            {
+              status: LawyerExperienceStatus.SUPERSEDED,
+              supersededByRequestId: request.id,
+              supersededAt: new Date(),
+            },
+          );
+        }
+        await manager.update(
+          LawyerExperience,
+          {
+            proposedByRequestId: request.id,
+            status: LawyerExperienceStatus.PENDING,
+          },
+          { status: LawyerExperienceStatus.ACTIVE },
+        );
+
         await this.notificationService.create(
           profile.userId,
           NotificationType.CREDENTIAL_UPDATE_APPROVED,
@@ -295,6 +391,7 @@ export class LawyerCredentialUpdateService {
         REJECTED,
         reason,
       );
+      await this.deleteProposedExperiences(manager, request.id);
       const keys = await this.deleteProposedDocuments(manager, request.id);
       const { userId } = await manager.findOneByOrFail(LawyerProfile, {
         id: profileId,
@@ -335,6 +432,18 @@ export class LawyerCredentialUpdateService {
       LawyerVerificationRequest,
       (result.raw as Partial<LawyerVerificationRequest>[])[0],
     );
+  }
+
+  // Entries a rejected or withdrawn request proposed were never part of the
+  // profile and have no files, so they simply go.
+  private async deleteProposedExperiences(
+    manager: EntityManager,
+    requestId: number,
+  ): Promise<void> {
+    await manager.delete(LawyerExperience, {
+      proposedByRequestId: requestId,
+      status: LawyerExperienceStatus.PENDING,
+    });
   }
 
   // Deletes the rows; returns the MinIO keys to remove after commit.

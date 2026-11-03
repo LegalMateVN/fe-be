@@ -3,11 +3,9 @@
 import {
   AlertCircle,
   ArrowLeft,
-  Briefcase,
   Check,
   Eye,
   FileText,
-  GraduationCap,
   Loader2,
   LockKeyhole,
   LockKeyholeOpen,
@@ -18,6 +16,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { CredentialChangeSummary } from "@/components/lawyer/credential-change-summary";
+import { ExperienceItem } from "@/components/lawyer/experience-item";
 import { VerificationStatusBadge } from "@/components/lawyer/verification-status-badge";
 import {
   AlertDialog,
@@ -48,7 +47,6 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import {
   DOCUMENT_TYPE_LABEL,
   formatDateTime,
-  formatExperiencePeriod,
   formatFileSize,
   openSignedUrl,
   practiceAreaName,
@@ -377,31 +375,11 @@ export default function LawyerReviewPage() {
               </p>
             ) : (
               <ul className="space-y-3">
-                {lawyer.experiences.map((experience) => {
-                  const period = formatExperiencePeriod(
-                    experience,
-                    locale,
-                    t("lawyerExperience.present"),
-                  );
-                  return (
-                    <li key={experience.id} className="flex gap-3">
-                      <div className="mt-0.5 h-fit rounded-md bg-muted p-1.5 text-muted-foreground">
-                        {experience.type === "education" ? (
-                          <GraduationCap className="size-4" />
-                        ) : (
-                          <Briefcase className="size-4" />
-                        )}
-                      </div>
-                      <div className="min-w-0 text-sm">
-                        <p className="font-medium">{experience.title}</p>
-                        <p className="text-muted-foreground">{experience.organization}</p>
-                        {period && (
-                          <p className="text-xs text-muted-foreground">{period}</p>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
+                {lawyer.experiences.map((experience) => (
+                  <li key={experience.id} className="flex items-start gap-3 text-sm">
+                    <ExperienceItem experience={experience} />
+                  </li>
+                ))}
               </ul>
             )}
           </section>

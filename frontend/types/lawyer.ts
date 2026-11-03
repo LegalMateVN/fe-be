@@ -271,15 +271,17 @@ export interface LawyerProvince {
   count: number;
 }
 
-// How a service is delivered (backend ServiceChannel).
-export type ServiceChannel = "chat" | "call";
+// How a consultation is held — the client's choice when booking (backend
+// ConsultationChannel). A service only says whether a call is on offer.
+export type ConsultationChannel = "chat" | "call";
 
 // An active service on the public profile (backend toPublicService).
 export interface LawyerPublicService {
   id: number;
   name: string;
   description: string | null;
-  channel: ServiceChannel;
+  // Whether this service may be hired as a call; chat is always possible.
+  allowsCall: boolean;
   durationMinutes: number;
   // VND.
   price: number;
@@ -317,7 +319,7 @@ export interface LawyerPublicReview {
   // Masked ("Nguyễn V. A."), or null when the reviewer chose anonymous.
   reviewerName: string | null;
   serviceName: string;
-  channel: ServiceChannel;
+  channel: ConsultationChannel;
 }
 
 export interface TimeRange {
@@ -367,7 +369,7 @@ export interface LawyerServicePayload {
   practiceAreaId: number;
   name: string;
   description: string | null;
-  channel: ServiceChannel;
+  allowsCall: boolean;
   durationMinutes: number;
   price: number;
   allowScheduled: boolean;

@@ -23,11 +23,13 @@ import { cn } from "@/lib/utils";
 import { createConsultation, createInstantConsultation } from "@/services/consultation.service";
 import { getMyWallet } from "@/services/wallet.service";
 import type { ClientConsultation } from "@/types/consultation";
-import type { LawyerPublicService } from "@/types/lawyer";
+import type { ConsultationChannel, LawyerPublicService } from "@/types/lawyer";
 
 export interface BookingDraft {
   lawyerName: string;
   service: LawyerPublicService;
+  // What the client picked: chat only, or chat plus a call (§3.1).
+  channel: ConsultationChannel;
   // null for an instant request: it starts when the lawyer accepts.
   startAt: Date | null;
   problemDescription: string;
@@ -89,6 +91,7 @@ export function BookingConfirmDialog({
       if (isInstant) {
         const requested = await createInstantConsultation({
           serviceId: service.id,
+          channel: draft.channel,
           problemDescription: draft.problemDescription,
         });
         router.push(`/consultations/${requested.slug}`);
@@ -96,6 +99,7 @@ export function BookingConfirmDialog({
       }
       const consultation = await createConsultation({
         serviceId: service.id,
+        channel: draft.channel,
         startAt: startAt.toISOString(),
         problemDescription: draft.problemDescription,
       });
@@ -161,7 +165,11 @@ export function BookingConfirmDialog({
               />
               <Row
                 label={t("lawyerPage.summaryChannel")}
-                value={`${t(`lawyerPage.channel.${service.channel}`)} · ${interpolate(
+                value={`${t(
+                draft.channel === "call"
+                  ? "lawyerPage.channelChatAndCall"
+                  : "lawyerPage.channel.chat",
+              )} · ${interpolate(
                   t("lawyerPage.minutes"),
                   { n: service.durationMinutes },
                 )}`}

@@ -9,7 +9,6 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { PracticeArea } from '../../practice-area/entities/practice-area.entity';
-import { ServiceChannel } from '../enums/lawyer.enums';
 import { LawyerProfile } from './lawyer-profile.entity';
 
 // A consultation package a lawyer offers. Consultations copy its name and
@@ -42,12 +41,10 @@ export class LawyerService {
   @Column({ type: 'text', nullable: true })
   description: string | null;
 
-  @Column({
-    type: 'enum',
-    enum: ServiceChannel,
-    enumName: 'lawyerservices_channel_enum',
-  })
-  channel: ServiceChannel;
+  // Whether this service may be held as a call. Chat needs no flag: every
+  // consultation has its room (§3.2), so the client can always write.
+  @Column({ default: false })
+  allowsCall: boolean;
 
   // A multiple of PlatformSettings.slotStepMinutes (checked in code, since
   // admins can change the step).

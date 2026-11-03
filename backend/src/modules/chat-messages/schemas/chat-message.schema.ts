@@ -49,7 +49,7 @@ export class ChatBookingDraft {
   lawyerName: string;
   serviceId: number;
   serviceName: string;
-  channel: string;
+  allowsCall: boolean;
   durationMinutes: number;
   price: number;
   mode: 'scheduled' | 'instant';

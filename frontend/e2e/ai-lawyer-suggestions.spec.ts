@@ -148,7 +148,7 @@ interface PublicService {
   name: string;
   durationMinutes: number;
   price: number;
-  channel: string;
+  allowsCall: boolean;
   allowScheduled: boolean;
 }
 
@@ -215,7 +215,7 @@ test("a booking draft opens the lawyer's booking panel already filled in", async
       lawyerName: lawyer.name,
       serviceId: service!.id,
       serviceName: service!.name,
-      channel: service!.channel,
+      allowsCall: service!.allowsCall,
       durationMinutes: service!.durationMinutes,
       price: service!.price,
       mode: "scheduled",

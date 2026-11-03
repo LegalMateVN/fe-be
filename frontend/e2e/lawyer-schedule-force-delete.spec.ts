@@ -71,7 +71,7 @@ test.describe.serial("removing open hours that have bookings", () => {
       data: {
         practiceAreaId: areas.find((area) => area.slug === "lao-dong")!.id,
         name: "Tư vấn hợp đồng lao động",
-        channel: "chat",
+        allowsCall: false,
         durationMinutes: 60,
         price: PRICE,
       },

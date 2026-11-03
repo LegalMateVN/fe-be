@@ -8,7 +8,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { formatConsultationTime } from "@/lib/consultation";
 import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
-import type { ServiceChannel } from "@/types/lawyer";
+import type { ConsultationChannel } from "@/types/lawyer";
 
 // Pieces shared by the client's and the lawyer's consultation pages.
 
@@ -65,7 +65,7 @@ export function ScheduleRows({
 }: {
   startAt: string;
   endAt: string;
-  channel: ServiceChannel;
+  channel: ConsultationChannel;
 }) {
   const { t, locale } = useTranslation();
   const ChannelIcon = CHANNEL_ICONS[channel];

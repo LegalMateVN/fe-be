@@ -49,7 +49,7 @@ const toChatBookingDraft = (
         lawyerName: draft.lawyer_name,
         serviceId: draft.service_id,
         serviceName: draft.service_name,
-        channel: draft.channel,
+        allowsCall: draft.allows_call,
         durationMinutes: draft.duration_minutes,
         price: draft.price,
         mode: draft.mode,

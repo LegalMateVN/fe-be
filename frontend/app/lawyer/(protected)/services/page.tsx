@@ -17,7 +17,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { practiceAreaName } from "@/components/home/home-shared";
 import { LawyerServiceDialog } from "@/components/lawyer/lawyer-service-dialog";
-import { CHANNEL_ICONS } from "@/components/lawyer-page/lawyer-page-details";
+import { ServiceChannels } from "@/components/lawyer-page/lawyer-page-details";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -172,7 +172,6 @@ export default function LawyerServicesPage() {
       ) : (
         <ul className="grid grid-cols-1 gap-3">
           {data.services.map((service) => {
-            const ChannelIcon = CHANNEL_ICONS[service.channel];
             return (
               <li
                 key={service.id}
@@ -192,10 +191,7 @@ export default function LawyerServicesPage() {
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                       <span>{practiceAreaName(service.practiceArea, locale)}</span>
-                      <span className="inline-flex items-center gap-1">
-                        <ChannelIcon className="size-3.5" />
-                        {t(`lawyerPage.channel.${service.channel}`)}
-                      </span>
+                      <ServiceChannels allowsCall={service.allowsCall} t={t} />
                       <span className="inline-flex items-center gap-1">
                         <Clock className="size-3.5" />
                         {interpolate(t("lawyerPage.minutes"), { n: service.durationMinutes })}

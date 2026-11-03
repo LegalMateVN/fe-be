@@ -902,8 +902,9 @@ function demoWalletService(): WalletService {
 // lawyer gets theirs back, and a demo account's own pending withdrawal
 // leaves nothing stranded in ESCROW. Then the consultations and the
 // withdrawal requests go, because both RESTRICT deleting the people in
-// them (reviews go with the consultations, CASCADE), then the demo
-// wallets with their history, their bank accounts and top-up orders.
+// them (reviews go with the consultations, CASCADE), then the chat rooms,
+// which RESTRICT the same way, then the demo wallets with their history,
+// their bank accounts and top-up orders.
 async function removeDemoData(): Promise<number> {
   return AppDataSource.transaction(async (manager) => {
     const pattern = `%@${DEMO_EMAIL_DOMAIN}`;
@@ -973,6 +974,21 @@ async function removeDemoData(): Promise<number> {
 
     await manager.query(
       `DELETE FROM "Consultations"
+       WHERE "userId" IN (SELECT "id" FROM "Users" WHERE "email" LIKE $1)
+          OR "lawyerProfileId" IN (
+            SELECT p."id" FROM "LawyerProfiles" p
+            INNER JOIN "Users" u ON u."id" = p."userId"
+            WHERE u."email" LIKE $1
+          )`,
+      [pattern],
+    );
+    // A chat room outlives the people in it (§7 keeps the messages when one
+    // side is deleted), so it RESTRICTs deleting them and has to go here —
+    // after the consultations, which point at it the same way. What the room
+    // holds in Mongo is left where it is: the demo data never writes any,
+    // and anything typed into a demo room locally is worth no migration.
+    await manager.query(
+      `DELETE FROM "Conversations"
        WHERE "userId" IN (SELECT "id" FROM "Users" WHERE "email" LIKE $1)
           OR "lawyerProfileId" IN (
             SELECT p."id" FROM "LawyerProfiles" p

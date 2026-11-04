@@ -27,7 +27,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration). 5.10 chi hộ tự động qua PayOS (§3.3 mục "Chi hộ tự động", migration 047): trạng thái `processing`, `POST /admin/withdrawals/:id/payout` gửi lệnh với `referenceId` + idempotency key cố định, tiền chỉ rời `ESCROW` khi PayOS báo `SUCCEEDED`, cron mỗi phút đối soát (PayOS không có webhook cho chi hộ), lệnh hỏng quay lại hàng đợi kèm lý do, `BANK_BINS` ánh xạ mã ngân hàng sang BIN; chưa cấu hình `PAYOS_PAYOUT_*` thì hàng đợi chạy y như cũ (admin chi tay) |
 | 6 | Chat realtime | ✅ 6a: nền tảng realtime qua **Agora Signaling** thay Socket.IO (§4 phần realtime) — `Conversations`, `RealtimeDevices`, `consultation_messages` (Mongo, mang luôn trạng thái gửi hint), `POST /realtime/devices` (đăng ký + nhịp tim), `POST /realtime/signaling-token`, `GET /realtime/hint-verification-key`, `GET /realtime/chat-sync`, worker gửi hint 2 giây/lượt; phòng chat trong phiên tư vấn cho cả hai bên (`/conversations/:slug`), hộp thư `/messages` và `/lawyer/messages`, badge tin chưa đọc; trạng thái online theo nhịp tim + cron hạ `offline`, luật sư bật/tắt `available_now`; xét vắng mặt của luật sư lúc hết giờ phiên (§7) nhờ sự kiện `lawyer_joined`; chạy được khi `AGORA_ENABLED=false` (client hỏi lại `chat-sync` định kỳ); phòng mở trước giờ hẹn `joinEarlyMinutes` (§1) nhưng mở sớm không tính là có mặt; tin nhắn hết hạn lưu 3 năm thì cron xoá (§7) (migration 045, nhánh `feat/realtime-chat-agora`). 6b: gửi file trong phòng chat — một request vừa tải lên vừa gửi tin (`POST /conversations/:slug/messages/file`), nhận PDF/JPG/PNG/WEBP tối đa 10MB xét theo magic bytes, **cả hai bên** xem được (khác chat AI chỉ người tải lên xem được), phục vụ qua link ký ngắn hạn trên tên miền backend; cron xoá hết hạn lưu xoá luôn file trên MinIO. Đổ chuông tư vấn ngay: `bookInstant` gửi hint cho luật sư sau khi commit, hộp thoại phát 2 tiếng bíp (Web Audio, không cần file âm thanh) (không thêm migration) |
 | 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, fe-be PR #22) |
-| 8 | Gọi điện | ✅ Gọi thoại trong phòng chat của phiên có `channel = call` đang diễn ra (§4 mục "Gọi điện trong phiên"): `ConsultationCallSessions` (migration 046, mỗi phiên tối đa một cuộc đang mở bằng unique index một phần), `POST /consultations/:slug/call` (gọi / bắt máy / vào lại, phát token Agora RTC, `uid` là vai chứ không phải id tài khoản) và `POST /consultations/:slug/call/end` (lý do do backend suy ra: `hung_up` / `declined` / `cancelled`); bên kia biết qua `activeCall` trong `GET /conversations/:slug` + hint của bước 6, kèm tiếng bíp; cuộc gọi nhỡ vào chuông `call_missed`; nhật ký `call_started` / `call_answered` / `call_ended`; cron mỗi phút dọn cuộc treo (`no_answer`, `session_ended`). Agora tắt thì phòng báo "chưa bật" thay vì đưa nút không bấm được. Có cả camera: bật/tắt trong cuộc gọi, camera bị từ chối vẫn gọi tiếng bình thường |
+| 8 | Gọi điện | ✅ Gọi thoại trong phòng chat của phiên có `channel = call` đang diễn ra (§4 mục "Gọi điện trong phiên"): `ConsultationCallSessions` (migration 046, mỗi phiên tối đa một cuộc đang mở bằng unique index một phần), `POST /consultations/:slug/call` (gọi / bắt máy / vào lại, phát token Agora RTC, `uid` là vai chứ không phải id tài khoản) và `POST /consultations/:slug/call/end` (lý do do backend suy ra: `hung_up` / `declined` / `cancelled`); bên kia biết qua `activeCall` trong `GET /conversations/:slug` + hint của bước 6, kèm tiếng bíp; cuộc gọi nhỡ vào chuông `call_missed`; nhật ký `call_started` / `call_answered` / `call_ended`; cron mỗi phút dọn cuộc treo (`no_answer`, `session_ended`). Agora tắt thì phòng báo "chưa bật" thay vì đưa nút không bấm được. Có cả camera: bật/tắt trong cuộc gọi, camera bị từ chối vẫn gọi tiếng bình thường. **Sau nhánh `feat/messenger-ui`** cuộc gọi chuyển sang cửa sổ riêng `/call/[slug]` và chuông đổ ở mọi trang qua `GET /conversations/current-call` — xem §4 mục "Gọi điện trong phiên" |
 | 9 | AI gợi ý luật sư khi không trả lời được | ✅ 9a gợi ý khi không trả lời được: backend gửi danh sách `PracticeAreas` đang bật kèm mỗi câu hỏi, intent guard của AI gắn luôn lĩnh vực (`practice_area`, cùng một lượt gọi Gemini, chỉ nhận slug có trong danh sách); câu trả lời `no_context` dùng đúng câu của đặc tả; `chat_messages` lưu thêm `status` và `practiceArea` (Mongo, không thêm migration) nên tải lại phiên vẫn thấy gợi ý; dưới câu trả lời `no_context` hiện 3 luật sư đánh giá cao nhất cùng lĩnh vực (không có ai thì lấy 3 người cao nhất mọi lĩnh vực) và link sang `/lawyers?area=…`, ở cả `/assistant` lẫn widget nổi (nhánh `feat/ai-lawyer-suggestions` ở `fe-be` và `ai`). 9b hỏi về luật sư: guard thêm nhãn `LAWYER` (tìm luật sư theo lĩnh vực/tỉnh/giá/đánh giá, ai đang sẵn sàng tư vấn ngay, ai rảnh ngày nào; câu hỏi nội dung pháp luật vẫn là `LEGAL`), AI trả lời bằng function calling với 3 công cụ cố định đọc API công khai `GET /lawyers`, `/lawyers/:slug`, `/lawyers/:slug/availability` lúc hỏi (không nạp sẵn dữ liệu vào prompt; lĩnh vực và tỉnh là enum nên luôn lọc khớp; giờ trống tính đúng như khung đặt lịch), trạng thái `lawyer_info` kèm `lawyers` (slug các luật sư câu trả lời nhắc tới), `chat_messages.lawyers` lưu lại, frontend hiện thẻ từng luật sư lấy mới qua `GET /lawyers?slugs=` (không thêm migration). 9c điền sẵn form đặt lịch (tham khảo hệ thống tương tự: AI điền form rồi mở deeplink, người dùng tự bấm đặt): công cụ `prepare_booking` kiểm tra dịch vụ, giờ còn trống (hoặc luật sư đang sẵn sàng tư vấn ngay) và mô tả vấn đề AI viết từ cuộc trò chuyện, trả bản nháp `booking`; `chat_messages.bookingDraft` lưu lại; thẻ "Form đặt lịch đã điền sẵn" dẫn tới `/lawyers/[slug]?mode=&service=&start=&problem=#booking`, panel đặt lịch chọn sẵn chế độ, dịch vụ, giờ và điền mô tả, báo khi giờ AI chọn đã kín; AI không bao giờ tự đặt hay giữ tiền, `POST /consultations` vẫn kiểm tra lại mọi thứ khi người dùng xác nhận (không thêm migration). 9d hướng dẫn sử dụng (tham khảo route `policy` của hệ thống tương tự, nhưng không cần RAG vì tài liệu nhỏ): guard thêm nhãn `GUIDE` (cách dùng LegalMateVN: đăng ký, nạp ví, đặt lịch, huỷ, đánh giá, khiếu nại, rút tiền, xoá tài khoản, đăng ký làm luật sư...; thủ tục pháp lý ngoài đời vẫn là `LEGAL`), AI trả lời từ file hướng dẫn viết tay `ai/src/prompts/platform_guide/guide.md` nạp nguyên vào prompt, trạng thái `guide`; link tới trang trong site (`/wallet`...) mở ngay trong trang, link ngoài mở tab mới. Các con số trong hướng dẫn (hạn huỷ, hạn phản hồi, phí, giới hạn nạp/rút, thời hạn khiếu nại, xoá tài khoản...) không viết cứng: AI đọc `GET /platform-settings` (công khai, chỉ những quy định người dùng và luật sư được biết, liệt kê từng trường) mỗi lần trả lời, không đọc được thì không nêu con số. Sửa giao diện, nhãn nút hay luồng nghiệp vụ thì cập nhật file hướng dẫn trong cùng PR. Thống nhất tên hiển thị của AI là "LegalMateVN" (không thêm migration) |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
@@ -1076,9 +1076,40 @@ phòng đó vốn dĩ không gọi được.
 
 Bên kia biết có cuộc gọi qua chính `GET /conversations/:slug`, nay mang thêm
 `activeCall`. Phòng chat đã refetch sau mỗi hint hợp lệ và theo nhịp poll của
-bước 6, nên không cần kênh thăm dò riêng: hint tới là thẻ "Cuộc gọi đến" hiện
-ngay, kèm hai tiếng bíp (Web Audio, dùng lại cách của hộp thoại tư vấn ngay ở
-bước 6b). Người đã rời phòng thì nhận `call_missed` ở chuông thông báo.
+bước 6, nên không cần kênh thăm dò riêng: hint tới là thanh cuộc gọi hiện ngay.
+Người đã rời phòng thì nhận `call_missed` ở chuông thông báo.
+
+**Chuông phải tới được người, không chỉ tới được phòng.** Trạng thái cuộc gọi
+vốn là thuộc tính của *phòng*, nghĩa là chỉ ai đang mở đúng đoạn chat mới nghe
+chuông — không đủ, vì người ta gọi lúc bên kia đang ở trang bất kỳ. Thêm
+`GET /conversations/current-call`: cuộc gọi đang mở của **một người**, tìm từ
+chính họ chứ không từ một phòng (`ConsultationCallService.current`, lọc theo
+`endedAt IS NULL` + phiên của họ), trả kèm `conversationSlug`,
+`consultationSlug`, tên đối phương và `activeCall`. Hầu như lúc nào cũng trả
+`null` nên hỏi mỗi vòng sync vẫn rẻ. Hộp thoại đổ chuông
+(`components/consultation/call-ringer.tsx`) gắn ở root layout cạnh
+`RealtimeEffect` — cùng chỗ với kết nối realtime mà nó đi nhờ — nên hiện ở mọi
+trang, trừ chính `/call/`. Hai tiếng bíp dùng lại Web Audio của hộp thoại tư
+vấn ngay (bước 6b).
+
+**Cuộc gọi có cửa sổ riêng.** `/call/[conversationSlug]` (`app/call/`, không
+header/footer) là nơi cuộc gọi thật sự diễn ra; phòng chat chỉ mở nó ra, nên
+cuộc trò chuyện vẫn nằm nguyên phía sau. **Chỉ cửa sổ chạm micro**:
+`use-call.ts` nay chỉ cửa sổ dùng, còn phòng chỉ giữ hai nút gọi ở header và
+thanh trạng thái với "mở cửa sổ" + "cúp máy / từ chối" — hai thao tác đó không
+cần media. `window.open` 960×640 đặt tên theo cuộc trò chuyện nên bấm gọi lần
+nữa là nâng đúng cửa sổ đang mở; popup bị chặn thì rơi về tab mới, chặn nốt thì
+đi thẳng trong trang hiện tại. Popup chỉ mở được **ngay trong cú bấm**, nên
+nhận máy ở hộp thoại chuông không gọi API trước — chính cửa sổ mới là bên bắt
+máy, bằng đúng endpoint ở trên. Đóng cửa sổ là cúp máy: `pagehide` gửi
+`call/end` bằng `fetch` kèm `keepalive`, vì trang đang đóng không kịp `await`
+(cron dọn cuộc treo bên dưới vẫn là lưới cuối).
+
+**Cửa sổ báo ngược về trang** (`lib/call-broadcast.ts`). Không ai gửi hint cho
+chính mình, nên phòng vừa bấm gọi sẽ còn hiện nút gọi tới tận vòng poll sau —
+tưởng như chưa có gì xảy ra. Cửa sổ phát một thông điệp `BroadcastChannel`
+**không mang dữ liệu**, đúng tinh thần hint của Agora (backend vẫn là nguồn sự
+thật duy nhất), mọi tab đang mở nhận được thì `requestSync`.
 
 **Token.** `RtcTokenBuilder` của `agora-token`, channel chính là `roomId`
 (uuid), `uid` = 1 cho khách và 2 cho luật sư. Không dùng `userId` làm `uid` vì
@@ -1116,7 +1147,8 @@ nên e2e dựng được token bằng App ID/Certificate giả (32 ký tự hex)
 vòng một cuộc gọi qua service thật: tạo, bắt máy, cúp, thời lượng, không ai
 bắt, phiên sai trạng thái, người ngoài. Âm thanh thật thì cần Agora thật, nên
 Playwright chỉ kiểm phần giao diện quyết định được tại chỗ (nút gọi hiện/ẩn
-đúng, lý do khi không gọi được).
+đúng, lý do khi không gọi được, bấm gọi mở đúng cửa sổ, và chuông hiện trên một
+trang không liên quan gì tới cuộc trò chuyện rồi nhận máy mở cửa sổ).
 
 ## 5. Kiểm duyệt luật sư
 

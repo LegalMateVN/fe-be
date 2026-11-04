@@ -67,7 +67,7 @@ Dùng cho hầu hết việc kiểm thử.
 | 4 | Khách: `/lawyers` lọc theo lĩnh vực/tỉnh/giá/đánh giá → mở hồ sơ → chọn **"Nhắn tin + gọi điện"** → đặt giờ | Lựa chọn hình thức chỉ hiện khi gói cho phép gọi. Ví trừ tiền ngay, phiên **Chờ luật sư nhận**, tiền nằm ESCROW |
 | 5 | Luật sư: `/lawyer/consultations` bấm **Nhận** | Phiên thành **Đã nhận**; khách nhận thông báo |
 | 6 | Tới giờ hẹn (cron mỗi phút) | Phiên tự chuyển **Đang diễn ra**; cả hai nhận thông báo bắt đầu |
-| 7 | Hai bên nhắn tin trong phòng chat, gửi file PDF/ảnh | Tin nhắn hiện bên kia; file mở được cả hai phía |
+| 7 | Hai bên nhắn tin trong phòng chat (`/messages`, `/lawyer/messages`), gửi file PDF/ảnh | Tin nhắn hiện bên kia; file mở được cả hai phía; dòng xem trước của tin chỉ có file đọc theo loại (*"Đã gửi 1 ảnh"*) chứ không in tên file |
 | 8 | Gọi điện và video | Xem [kịch bản D](#5-kịch-bản-d--gọi-điện-và-video) |
 | 9 | Luật sư nộp **Kết quả tư vấn** | Phiên **Hoàn thành**; khách xem được kết quả; thu nhập luật sư vào *chờ về ví*, phí 10% vào `PLATFORM_REVENUE` |
 | 10 | Khách đánh giá phiên (1–5 sao) | Điểm trung bình của luật sư đổi theo; luật sư nhận thông báo |
@@ -101,6 +101,10 @@ Ngân hàng ngoài 15 mã trong `BANK_BINS` thì nút "Chi qua PayOS" không hi�
 | Khiếu nại | Khách khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ | Phiên **Tranh chấp**, cron ngừng chốt thu nhập; admin xử ở `/admin/reports` (bác hoặc hoàn một phần/toàn bộ) |
 | Phiên quá giờ chưa có kết quả | Để phiên hết giờ mà luật sư không nộp kết quả | Hiện ở tab "Quá giờ chưa có kết quả" của `/admin/consultations`; admin đọc được tin nhắn và huỷ-hoàn kèm lý do |
 | Xoá tài khoản | `/profile` → xoá tài khoản | Xoá mềm, nằm mục "Đã xoá" của admin, khôi phục được trong 14 ngày; còn tiền trong ví thì bị chặn |
+| Dock chat nổi | Ở một trang bất kỳ (`/lawyers`, `/lawyer/earnings`…) bấm nút tròn tin nhắn góc phải dưới | Cửa sổ nhỏ mở **bên trái** cột nút, căn cùng mép dưới: danh sách → chọn người → nhắn. Chuyển sang trang khác (bấm link, không F5) thì cửa sổ vẫn mở đúng phòng cũ |
+| Dock và trợ lý AI | Mở dock rồi bấm nút trợ lý AI, và ngược lại | Hai ô dùng chung một chỗ nên mở cái này thì cái kia thu lại, không đè lên nhau |
+| Thu nhỏ và đóng dock | Bấm **thu nhỏ** (mũi tên xuống) rồi mở lại; sau đó bấm **đóng** (X) rồi mở lại | Thu nhỏ: quay lại đúng phòng đang xem. Đóng: lần mở sau bắt đầu từ danh sách |
+| Chấm đỏ chưa đọc | Để bên kia gửi tin, rồi mở phòng | Chấm ở danh sách và số trên nút dock tắt **ngay** khi chạm vào phòng (focus ô nhập hoặc cuộn tới tin mới nhất), không đợi vòng đồng bộ |
 
 ## 5. Kịch bản D — gọi điện và video
 
@@ -111,24 +115,32 @@ là một trạng thái đáng kiểm.
 Gọi chỉ được khi **phiên đang diễn ra** và khách đã thuê dạng **"nhắn tin + gọi
 điện"**. Trình duyệt chỉ cấp micro/camera trên `localhost` hoặc HTTPS.
 
+Cuộc gọi diễn ra trong **cửa sổ riêng** (`/call/[slug]`, 960×640), phòng chat
+chỉ mở nó ra. Để luật sư **ở một trang bất kỳ** (ví dụ **Thu nhập**) lúc khách
+gọi — chuông phải tới được người, không chỉ tới được phòng.
+
 | # | Làm gì | Kỳ vọng |
 |---|---|---|
-| 1 | Khách bấm **Gọi điện** trên thanh dưới tên luật sư, cho phép micro | Thanh đổi thành *"Đang gọi…"*; bên luật sư hiện thẻ *"… đang gọi cho bạn"* kèm hai tiếng bíp |
-| 2 | Luật sư bấm **Trả lời** | Cả hai thành *"Đang trong cuộc gọi · 0:0x"*, đồng hồ chạy; nghe được tiếng nhau (cắm tai nghe kẻo hú) |
-| 3 | Một bên bấm nút **camera** | Người kia vào khung lớn, mình ở ô nhỏ góc dưới. Bên chưa bật thì khung ghi *"Người kia chưa bật camera"* |
-| 4 | Tắt camera giữa cuộc | Cuộc gọi vẫn chạy bằng tiếng, khung hình biến mất khi không còn ai bật |
-| 5 | Một bên bấm **Cúp máy** | Bên kia rời cuộc gọi theo, thanh trở lại nút **Gọi điện** |
-| 6 | Admin mở phiên ở `/admin/consultations` | Nhật ký có `Bắt đầu gọi`, `Bắt máy`, `Kết thúc cuộc gọi · 0:xx` |
+| 1 | Khách mở phòng chat, bấm **Gọi điện** (hoặc **Gọi video**) ở đầu phòng | Cửa sổ cuộc gọi bật ra, hỏi quyền micro; phòng phía sau đổi thành thanh *"Đang gọi…"* với **Mở cửa sổ cuộc gọi** và **Cúp máy** (không đợi vài giây mới hiện) |
+| 2 | Nhìn sang màn luật sư — đang ở trang khác | Hộp thoại *"… đang gọi cho bạn"* hiện ngay trên trang đó kèm hai tiếng bíp |
+| 3 | Luật sư bấm **Trả lời** | Cửa sổ cuộc gọi của luật sư bật ra và vào cuộc; cả hai thấy *"Đang trong cuộc gọi"*; nghe được tiếng nhau (cắm tai nghe kẻo hú) |
+| 4 | Một bên bấm nút **camera** trong cửa sổ | Người kia chiếm cả khung cửa sổ bên này, mình nằm ô nhỏ góc dưới phải. Bên chưa bật camera thì khung hiện avatar + tên + trạng thái |
+| 5 | Tắt camera giữa cuộc | Cuộc gọi vẫn chạy bằng tiếng, khung hình trở lại avatar |
+| 6 | Bấm gọi lần nữa ở phòng chat khi cửa sổ đang mở | **Không** mở cửa sổ thứ hai — cửa sổ đang có được nâng lên |
+| 7 | Một bên **đóng cửa sổ** (nút X của trình duyệt) | Đó là cúp máy: bên kia hiện *"Cuộc gọi đã kết thúc. Bạn có thể đóng cửa sổ này."*, phòng chat trở lại nút **Gọi điện** |
+| 8 | Admin mở phiên ở `/admin/consultations` | Nhật ký có `Bắt đầu gọi`, `Bắt máy`, `Kết thúc cuộc gọi · 0:xx` |
 
 Các nhánh nên thử thêm:
 
 | Nhánh | Cách làm | Kỳ vọng |
 |---|---|---|
-| Từ chối cuộc gọi | Luật sư bấm **Từ chối** khi đang đổ chuông | Cuộc gọi đóng, **không** có chuông cuộc gọi nhỡ — người từ chối đã biết |
-| Cuộc gọi nhỡ | Người gọi bấm **Cúp máy** trước khi bên kia bắt | Bên kia nhận chuông *"Bạn có cuộc gọi nhỡ từ…"*, bấm vào mở đúng phiên |
-| Không ai bắt | Người gọi **đóng hẳn tab** khi đang đổ chuông | Sau 45 giây + một vòng cron, cuộc gọi tự đóng (`no_answer`) và bên kia nhận chuông cuộc gọi nhỡ |
-| Chặn micro | Bấm **Chặn** khi trình duyệt hỏi quyền | Báo *"Không truy cập được micro…"* và cuộc gọi được gỡ, không để bên kia đổ chuông vô ích |
+| Từ chối cuộc gọi | Luật sư bấm **Từ chối** ở hộp thoại chuông (không mở cửa sổ nào) | Cuộc gọi đóng, **không** có chuông cuộc gọi nhỡ — người từ chối đã biết |
+| Cúp máy từ phòng | Bấm **Cúp máy** trên thanh trong phòng chat, không mở cửa sổ | Cuộc gọi đóng — từ chối và cúp máy không cần micro nên làm được ngay trong phòng |
+| Cuộc gọi nhỡ | Người gọi **đóng cửa sổ** trước khi bên kia bắt | Bên kia nhận chuông *"Bạn có cuộc gọi nhỡ từ…"*, bấm vào mở đúng phiên |
+| Không ai bắt | Người gọi đóng cả cửa sổ lẫn tab chính (mất mạng, sập máy) | Sau 45 giây + một vòng cron, cuộc gọi tự đóng (`no_answer`) và bên kia nhận chuông cuộc gọi nhỡ |
+| Chặn micro | Bấm **Chặn** khi cửa sổ hỏi quyền | Cửa sổ báo *"Không truy cập được micro…"* và cuộc gọi được gỡ, không để bên kia đổ chuông vô ích |
 | Chặn camera | Cho micro, chặn camera | Cuộc gọi **vẫn chạy bằng tiếng**, chỉ báo lỗi camera |
+| Popup bị chặn | Bật chặn popup cho `localhost:23001` rồi bấm gọi | Rơi về mở tab mới; chặn nốt thì đi thẳng trong trang hiện tại — không bao giờ bấm gọi mà không có gì xảy ra |
 | Thuê chỉ nhắn tin | Đặt phiên mới, chọn **"Chỉ nhắn tin"** | Phòng không có nút gọi; nhắn tin bình thường |
 | Gói không cho gọi | Gọi API đặt lịch với `channel: "call"` trên gói `allowsCall = false` | API từ chối: *"Gói dịch vụ này không có hình thức gọi điện"* |
 

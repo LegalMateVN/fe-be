@@ -47,6 +47,15 @@ test.describe.serial("chatting inside a consultation", () => {
   let clientPage: Page;
   let slug = "";
 
+  // The consultation page no longer carries the chat; it points at the
+  // thread, which is where the room lives now.
+  async function openThread(page: Page, portal: "client" | "lawyer") {
+    const base = portal === "lawyer" ? "/lawyer/consultations" : "/consultations";
+    await page.goto(`${base}/${slug}`);
+    await page.getByTestId("open-chat").click();
+    await expect(page.getByTestId("chat-panel")).toBeVisible();
+  }
+
   test.beforeAll(async ({ browser, request }) => {
     // Two logins on top of the run's others may wait out the login limit.
     test.setTimeout(180_000);
@@ -134,9 +143,8 @@ test.describe.serial("chatting inside a consultation", () => {
   });
 
   test("the client finds the room on their consultation and writes", async () => {
-    await clientPage.goto(`/consultations/${slug}`);
+    await openThread(clientPage, "client");
     const panel = clientPage.getByTestId("chat-panel");
-    await expect(panel).toBeVisible();
     await expect(panel).toContainText(lawyerName);
     await expect(panel).toContainText("Tư vấn hợp đồng dân sự");
 
@@ -144,12 +152,16 @@ test.describe.serial("chatting inside a consultation", () => {
     await clientPage.getByTestId("chat-send").click();
     await expect(panel).toContainText("Chào luật sư, tôi cần tư vấn.");
     await expect(clientPage.getByTestId("chat-input")).toHaveValue("");
+    // The list beside it follows our own message without a reload: we get
+    // no hint about what we sent ourselves.
+    await expect(
+      clientPage.getByTestId("conversation-row").first(),
+    ).toContainText("Chào luật sư, tôi cần tư vấn.");
   });
 
   test("the lawyer sees it and answers", async () => {
-    await lawyerPage.goto(`/lawyer/consultations/${slug}`);
+    await openThread(lawyerPage, "lawyer");
     const panel = lawyerPage.getByTestId("chat-panel");
-    await expect(panel).toBeVisible();
     await expect(panel).toContainText(clientName);
     await expect(panel).toContainText("Chào luật sư, tôi cần tư vấn.");
 
@@ -180,7 +192,7 @@ test.describe.serial("chatting inside a consultation", () => {
   });
 
   test("the client sends a file and the lawyer opens it", async () => {
-    await clientPage.goto(`/consultations/${slug}`);
+    await openThread(clientPage, "client");
     const panel = clientPage.getByTestId("chat-panel");
     // The caption in the composer rides along with the file.
     await clientPage.getByTestId("chat-input").fill("Hợp đồng của em đây.");
@@ -189,15 +201,34 @@ test.describe.serial("chatting inside a consultation", () => {
       mimeType: "image/png",
       buffer: PNG,
     });
+    // The file waits in the composer, where it can still be taken off,
+    // and only goes when the message is sent.
+    const draft = clientPage.getByTestId("chat-attachment-draft");
+    await expect(draft).toContainText("hop-dong.png");
+    await draft.getByTestId("chat-attachment-remove").click();
+    await expect(draft).toHaveCount(0);
+    // Several files ride in one message, like the AI composer's.
+    await clientPage.getByTestId("chat-file-input").setInputFiles([
+      { name: "hop-dong.png", mimeType: "image/png", buffer: PNG },
+      { name: "phu-luc.png", mimeType: "image/png", buffer: PNG },
+    ]);
+    await expect(
+      clientPage.getByTestId("chat-attachment-draft"),
+    ).toContainText("phu-luc.png");
+    await clientPage.getByTestId("chat-send").click();
     await expect(panel).toContainText("Hợp đồng của em đây.");
-    await expect(panel.getByTestId("chat-attachment")).toBeVisible();
+    await expect(panel.getByTestId("chat-attachment").first()).toBeVisible();
+    await expect(panel.getByTestId("chat-attachment")).toHaveCount(2);
     await expect(clientPage.getByTestId("chat-input")).toHaveValue("");
 
     // The other side can open it too, which the AI chat's attachments do
     // not allow (§3.2).
-    await lawyerPage.goto(`/lawyer/consultations/${slug}`);
-    const link = lawyerPage.getByTestId("chat-panel").getByTestId("chat-attachment");
-    await expect(link).toBeVisible();
+    await openThread(lawyerPage, "lawyer");
+    // Both files arrived on the other side; one of them is enough to
+    // prove it is served.
+    const links = lawyerPage.getByTestId("chat-panel").getByTestId("chat-attachment");
+    await expect(links).toHaveCount(2);
+    const link = links.first();
     const href = await link.getAttribute("href");
     const served = await lawyerPage.request.get(href!);
     expect(served.status()).toBe(200);
@@ -205,7 +236,7 @@ test.describe.serial("chatting inside a consultation", () => {
   });
 
   test("a file of the wrong kind is refused with a reason", async () => {
-    await clientPage.goto(`/consultations/${slug}`);
+    await openThread(clientPage, "client");
     // A .png name over HTML bytes: the backend judges the content, so the
     // declared type does not get it through.
     await clientPage.getByTestId("chat-file-input").setInputFiles({
@@ -213,6 +244,7 @@ test.describe.serial("chatting inside a consultation", () => {
       mimeType: "image/png",
       buffer: Buffer.from("<html><script>alert(1)</script></html>"),
     });
+    await clientPage.getByTestId("chat-send").click();
     await expect(clientPage.getByTestId("chat-file-error")).toContainText(
       "Chỉ gửi được file PDF, JPG, PNG hoặc WEBP",
     );
@@ -238,10 +270,111 @@ test.describe.serial("chatting inside a consultation", () => {
     await expect(lawyerRow).toContainText("Hợp đồng của em đây.");
   });
 
+  // A file sent with nothing typed: the inbox has to say what was sent,
+  // because the name the sender's phone gave it says nothing to the
+  // reader (previewOfAttachments on the backend).
+  test("a file sent without a caption previews by its kind", async () => {
+    await openThread(clientPage, "client");
+    await clientPage.getByTestId("chat-file-input").setInputFiles({
+      name: "istockphoto-1151557689-612x612.jpg",
+      mimeType: "image/jpeg",
+      buffer: Buffer.from("ffd8ffe000104a46494600", "hex"),
+    });
+    await clientPage.getByTestId("chat-send").click();
+    await expect(
+      clientPage.getByTestId("chat-attachment").last(),
+    ).toBeVisible();
+
+    await clientPage.goto("/messages");
+    const row = clientPage.getByTestId("conversation-row").first();
+    await expect(row).toContainText("Đã gửi 1 ảnh");
+    await expect(row).not.toContainText("istockphoto");
+  });
+
+  // Touching the room is reading it: the dot goes as soon as the reader
+  // puts the cursor in the composer, not a sync cycle later.
+  test("opening a thread clears its unread dot", async () => {
+    await openThread(lawyerPage, "lawyer");
+    await lawyerPage.getByTestId("chat-input").fill("Tôi đã xem ảnh của bạn.");
+    await lawyerPage.getByTestId("chat-send").click();
+
+    await clientPage.goto("/messages");
+    const row = clientPage.getByTestId("conversation-row").first();
+    await expect(row.getByTestId("conversation-unread")).toBeVisible({
+      timeout: SYNC_TIMEOUT_MS,
+    });
+
+    await row.click();
+    await clientPage.getByTestId("chat-input").click();
+    await expect(row.getByTestId("conversation-unread")).toHaveCount(0);
+  });
+
+  // The details column is the reader's choice, and it outlives the page.
+  test("the details column can be hidden, and stays hidden", async () => {
+    // Only a screen wide enough to hold three columns offers the toggle.
+    await clientPage.setViewportSize({ width: 1440, height: 900 });
+    await clientPage.goto("/messages");
+    await clientPage.getByTestId("conversation-row").first().click();
+
+    const details = clientPage.getByTestId("thread-details");
+    const toggle = clientPage.getByTestId("messenger-details-toggle");
+    await expect(details).toBeVisible();
+
+    await toggle.click();
+    await expect(details).toHaveCount(0);
+
+    await clientPage.reload();
+    await expect(clientPage.getByTestId("messenger")).toBeVisible();
+    await expect(details).toHaveCount(0);
+
+    // Put it back, so the next test sees the screen the others expect.
+    await clientPage.getByTestId("messenger-details-toggle").click();
+    await expect(details).toBeVisible();
+  });
+
+  // The dock: the messenger in the corner of every other page. What
+  // matters is that it keeps its place while the reader moves around the
+  // site, because its state is in the store and not in the URL.
+  test("the dock writes from any page and keeps its thread while browsing", async () => {
+    await clientPage.goto("/lawyers");
+    await clientPage.getByTestId("chat-dock-launcher").click();
+    const dock = clientPage.getByTestId("chat-dock");
+    await expect(dock.getByTestId("messenger-threads")).toBeVisible();
+
+    await dock.getByTestId("conversation-row").first().click();
+    await expect(dock.getByTestId("chat-panel")).toContainText(lawyerName);
+    await dock.getByTestId("chat-input").fill("Gửi từ dock.");
+    await dock.getByTestId("chat-send").click();
+    await expect(dock.getByTestId("chat-panel")).toContainText("Gửi từ dock.");
+
+    // Another page, without a reload: the window is still open on the
+    // same thread.
+    await clientPage
+      .getByRole("banner")
+      .getByRole("link", { name: "LegalMateVN" })
+      .click();
+    await expect(clientPage).toHaveURL(/\/$/);
+    await expect(dock.getByTestId("chat-panel")).toContainText("Gửi từ dock.");
+
+    // Minimized it is out of the way, and the launcher brings back the
+    // same thread.
+    await dock.getByTestId("chat-dock-minimize").click();
+    await expect(dock).toHaveCount(0);
+    await clientPage.getByTestId("chat-dock-launcher").click();
+    await expect(dock.getByTestId("chat-panel")).toContainText("Gửi từ dock.");
+
+    // Closing is done with that conversation: the next open starts on the
+    // list again.
+    await dock.getByTestId("chat-dock-close").click();
+    await clientPage.getByTestId("chat-dock-launcher").click();
+    await expect(dock.getByTestId("messenger-threads")).toBeVisible();
+    await dock.getByTestId("chat-dock-close").click();
+  });
+
   test("the room opens before the start, and says it has not started yet", async () => {
     // Inside the 5-minute window of §1: the client may write ahead.
     await confirmConsultationStartingIn(slug, 3);
-    await clientPage.goto(`/consultations/${slug}`);
+    await openThread(clientPage, "client");
     const panel = clientPage.getByTestId("chat-panel");
     await expect(panel).toContainText("chưa tới giờ");
     await clientPage.getByTestId("chat-input").fill("Em gửi trước hợp đồng nhé.");
@@ -284,6 +417,8 @@ test.describe.serial("chatting inside a consultation", () => {
     await dialog.getByRole("button", { name: "Gửi và hoàn thành" }).click();
     await expect(dialog).toBeHidden();
 
+    // The outcome closed the composer; the thread says so.
+    await openThread(lawyerPage, "lawyer");
     await expect(lawyerPage.getByTestId("chat-blocked")).toContainText(
       "Chỉ nhắn tin được khi buổi tư vấn đang diễn ra",
     );

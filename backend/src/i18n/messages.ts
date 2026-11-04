@@ -268,8 +268,7 @@ const vi = {
     'Luật sư không còn mở lịch vào giờ này, vui lòng chọn giờ khác',
   'consultation.slotTaken': 'Giờ này vừa có người đặt, vui lòng chọn giờ khác',
   'consultation.clientBusy': 'Bạn đã có một lịch tư vấn khác trùng giờ này',
-  'consultation.callNotOffered':
-    'Gói dịch vụ này không có hình thức gọi điện',
+  'consultation.callNotOffered': 'Gói dịch vụ này không có hình thức gọi điện',
   'consultation.problemRequired': 'Vui lòng mô tả vấn đề cần tư vấn',
   'consultation.problemTooLong': 'Mô tả vấn đề tối đa {max} ký tự',
   'consultation.notFound': 'Không tìm thấy lịch hẹn',
@@ -344,6 +343,13 @@ const vi = {
   'conversation.notFound': 'Không tìm thấy cuộc trò chuyện',
   'conversation.notYours': 'Bạn không tham gia cuộc trò chuyện này',
   'message.empty': 'Vui lòng nhập nội dung tin nhắn',
+  'message.tooManyAttachments': 'Mỗi tin nhắn chỉ gửi tối đa {max} tệp',
+  // The inbox line for a message that carries files and no text
+  // (previewOfAttachments) — what was sent, not what it was called.
+  'message.imageSent': 'Đã gửi 1 ảnh',
+  'message.imagesSent': 'Đã gửi {count} ảnh',
+  'message.fileSent': 'Đã gửi 1 tệp',
+  'message.filesSent': 'Đã gửi {count} tệp',
   'message.tooLong': 'Tin nhắn tối đa {max} ký tự',
   'message.badCursor': 'Trang tin nhắn không hợp lệ',
   'message.no_active_consultation':
@@ -717,6 +723,11 @@ const en: Record<keyof typeof vi, string> = {
   'conversation.notFound': 'Conversation not found',
   'conversation.notYours': 'You are not part of this conversation',
   'message.empty': 'Please type a message',
+  'message.tooManyAttachments': 'A message carries at most {max} files',
+  'message.imageSent': 'Sent a photo',
+  'message.imagesSent': 'Sent {count} photos',
+  'message.fileSent': 'Sent a file',
+  'message.filesSent': 'Sent {count} files',
   'message.tooLong': 'A message can be at most {max} characters',
   'message.badCursor': 'Invalid message page',
   'message.no_active_consultation':

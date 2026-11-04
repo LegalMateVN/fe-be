@@ -65,6 +65,17 @@ export interface CallCredential extends ActiveCall {
   expiresAt: string;
 }
 
+// The call this person has open right now, told from their side rather
+// than a room's: what the ringer asks for on every page, and what tells
+// it which room to send them to.
+export interface CurrentCall {
+  conversationSlug: string;
+  consultationSlug: string;
+  serviceName: string;
+  otherParty: ChatParty;
+  call: ActiveCall;
+}
+
 export interface ChatRoom {
   conversationSlug: string;
   otherParty: ChatParty;

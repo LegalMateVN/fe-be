@@ -8,11 +8,11 @@ import {
   ParseUUIDPipe,
   Post,
   Query,
-  UploadedFile,
+  UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
+import { FilesInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -37,6 +37,8 @@ import {
   ChatRoom,
   ChatThread,
   ConsultationMessagesService,
+  CurrentCallView,
+  MAX_ATTACHMENTS_PER_MESSAGE,
   MessageView,
   MessageViewer,
 } from './consultation-messages.service';
@@ -82,6 +84,18 @@ export class ConsultationMessagesController {
   ): Promise<ResponseData<{ count: number }>> {
     const count = await this.messages.unreadCount(user.id);
     return new ResponseData({ count }, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  // Declared above :slug so the word is not read as a conversation slug.
+  @Get('current-call')
+  @ApiOperation({
+    summary: 'The call I am in or being rung about right now, if any',
+  })
+  async currentCall(
+    @CurrentUser() user: User,
+  ): Promise<ResponseData<CurrentCallView | null>> {
+    const call = await this.messages.currentCall(viewer(user));
+    return new ResponseData(call, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Get(':slug')
@@ -156,16 +170,19 @@ export class ConsultationMessagesController {
   @ApiBody({
     schema: {
       type: 'object',
-      required: ['file', 'clientMessageId'],
+      required: ['files', 'clientMessageId'],
       properties: {
-        file: { type: 'string', format: 'binary' },
+        files: {
+          type: 'array',
+          items: { type: 'string', format: 'binary' },
+        },
         caption: { type: 'string' },
         clientMessageId: { type: 'string', format: 'uuid' },
       },
     },
   })
   @UseInterceptors(
-    FileInterceptor('file', {
+    FilesInterceptor('files', MAX_ATTACHMENTS_PER_MESSAGE, {
       storage: memoryStorage(),
       // Stops an oversized upload before it is buffered in memory;
       // ConsultationAttachmentService repeats the check with a localized
@@ -174,18 +191,18 @@ export class ConsultationMessagesController {
     }),
   )
   @ApiOperation({
-    summary: 'Send a file (only while a consultation is in progress)',
+    summary: 'Send files (only while a consultation is in progress)',
   })
   async sendFile(
     @CurrentUser() user: User,
     @Param('slug', conversationSlugPipe) slug: string,
-    @UploadedFile() file: Express.Multer.File | undefined,
+    @UploadedFiles() files: Express.Multer.File[] | undefined,
     @Body() dto: SendFileDto,
   ): Promise<ResponseData<MessageView>> {
     const message = await this.messages.sendFile(
       viewer(user),
       slug,
-      file,
+      files,
       dto.caption ?? '',
       dto.clientMessageId,
     );

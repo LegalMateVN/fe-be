@@ -27,6 +27,7 @@ import { PlatformSettingsService } from '../platform-settings/platform-settings.
 import { User } from '../user/entities/user.entity';
 import { ConsultationAttachmentService } from './consultation-attachment.service';
 import { MessageNotifyService } from './message-notify.service';
+import { previewOfAttachments } from './message-preview';
 import {
   ConsultationMessage,
   MessageAttachment,
@@ -34,6 +35,8 @@ import {
 } from './schemas/consultation-message.schema';
 
 const MAX_CONTENT_LENGTH = 4000;
+// One message may carry a handful of files, like the AI chat's composer.
+export const MAX_ATTACHMENTS_PER_MESSAGE = 5;
 const DEFAULT_PAGE = 50;
 const MAX_PAGE = 100;
 
@@ -143,21 +146,40 @@ export class ConsultationMessagesService {
   async sendFile(
     viewer: MessageViewer,
     conversationSlug: string,
-    file: Express.Multer.File | undefined,
+    files: Express.Multer.File[] | undefined,
     caption: string,
     clientMessageId: string,
   ): Promise<MessageView> {
+    if (!files?.length) {
+      throw new BadRequestException(t('validation.fileRequired'));
+    }
+    if (files.length > MAX_ATTACHMENTS_PER_MESSAGE) {
+      throw new BadRequestException(
+        t('message.tooManyAttachments', { max: MAX_ATTACHMENTS_PER_MESSAGE }),
+      );
+    }
     const open = await this.assertMayTalk(viewer, conversationSlug);
-    const fileName = fixMulterFilenameEncoding(file?.originalname ?? '');
-    const attachment = await this.attachments.store(
-      open.party.conversation.id,
-      file,
-      fileName,
-    );
+    // Stored one after another on purpose: the first file that fails its
+    // content check stops the message, and nothing has been said yet.
+    const attachments: MessageAttachment[] = [];
+    for (const file of files) {
+      attachments.push(
+        await this.attachments.store(
+          open.party.conversation.id,
+          file,
+          fixMulterFilenameEncoding(file.originalname ?? ''),
+        ),
+      );
+    }
+    // `content` is what the person actually typed, so a file sent with
+    // nothing to say carries nothing: the thread shows the file alone,
+    // the way a chat app does. The inbox makes its own preview out of the
+    // attachments (previewOf) rather than storing a sentence nobody
+    // wrote.
     return this.store(viewer, conversationSlug, open, {
       type: MessageType.FILE,
-      content: this.withinLength(caption.trim() || fileName),
-      attachments: [attachment],
+      content: this.withinLength(caption.trim()),
+      attachments,
       clientMessageId,
     });
   }
@@ -189,6 +211,7 @@ export class ConsultationMessagesService {
   }
 
   private withinLength(text: string): string {
+    if (!text) return '';
     if (text.length > MAX_CONTENT_LENGTH) {
       throw new BadRequestException(
         t('message.tooLong', { max: MAX_CONTENT_LENGTH }),
@@ -418,6 +441,34 @@ export class ConsultationMessagesService {
     };
   }
 
+  // The call this person has open right now, wherever they are on the
+  // site (§4, "Gọi điện trong phiên"). The room answers this for the one
+  // thread it shows; a call has to reach them on every other page too,
+  // which is what this is for. Null almost always, so it is cheap to ask
+  // on every sync.
+  async currentCall(viewer: MessageViewer): Promise<CurrentCallView | null> {
+    const open = await this.calls.current(viewer);
+    if (!open) return null;
+    const conversation = await this.conversations.findForPair(
+      open.consultation.userId,
+      open.consultation.lawyerProfileId,
+    );
+    // A consultation always has a thread (it is made while booking), so
+    // this only guards against a hand-edited database.
+    if (!conversation) return null;
+    return {
+      conversationSlug: conversation.slug,
+      consultationSlug: open.consultation.slug,
+      serviceName: open.consultation.serviceName,
+      otherParty: await this.otherParty(
+        viewer.isLawyer
+          ? open.consultation.userId
+          : open.consultation.lawyerProfile.userId,
+      ),
+      call: open.call,
+    };
+  }
+
   // Every thread of this person, newest spoken first, with a preview.
   async inbox(viewer: MessageViewer): Promise<ChatThread[]> {
     const threads = await this.conversations.listWithOtherParty(
@@ -437,7 +488,10 @@ export class ConsultationMessagesService {
           otherParty: await this.otherParty(thread.otherUserId),
           lastMessage: preview
             ? {
-                content: preview.content,
+                content: previewOfAttachments(
+                  preview.content,
+                  preview.attachments,
+                ),
                 mine: preview.senderId === viewer.userId,
                 createdAt: preview.createdAt,
               }
@@ -730,4 +784,14 @@ export interface ChatThread {
   otherParty: ChatParty;
   lastMessage: { content: string; mine: boolean; createdAt: Date } | null;
   unreadCount: number;
+}
+
+// An open call, told from the person's side rather than a room's, so the
+// frontend can ring on any page and know where to send them.
+export interface CurrentCallView {
+  conversationSlug: string;
+  consultationSlug: string;
+  serviceName: string;
+  otherParty: ChatParty;
+  call: ActiveCall;
 }

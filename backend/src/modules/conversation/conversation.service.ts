@@ -154,6 +154,16 @@ export class ConversationService {
     }));
   }
 
+  // The thread of a pair we already know is a pair, because a
+  // consultation of theirs is in hand. No access check: the caller got
+  // the consultation through its own participant lookup.
+  async findForPair(
+    userId: number,
+    lawyerProfileId: number,
+  ): Promise<Conversation | null> {
+    return this.conversations.findOne({ where: { userId, lawyerProfileId } });
+  }
+
   async findByIds(ids: number[]): Promise<Conversation[]> {
     if (ids.length === 0) return [];
     return this.conversations.find({ where: { id: In(ids) } });

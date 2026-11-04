@@ -76,7 +76,9 @@ export function ChatWidget() {
           ref={panelRef}
           role="dialog"
           aria-label={t("chatWidget.guestTitle")}
-          className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background animate-in fade-in slide-in-from-bottom-4 duration-200 sm:inset-auto sm:right-6 sm:bottom-24 sm:h-[min(720px,calc(100dvh-8rem))] sm:w-[440px] sm:rounded-2xl sm:border sm:border-border sm:shadow-2xl"
+          // Beside the launchers, on the same bottom edge as the messages
+          // dock's window — the two panels share one seat.
+          className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-background animate-in fade-in slide-in-from-bottom-4 duration-200 sm:inset-auto sm:right-23 sm:bottom-6 sm:h-[min(720px,calc(100dvh-4rem))] sm:w-[440px] sm:rounded-2xl sm:border sm:border-border sm:shadow-2xl"
         >
           {user ? (
             <ChatInterface

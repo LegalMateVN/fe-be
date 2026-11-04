@@ -2057,16 +2057,34 @@ export default function ChatInterface({
     e.target.value = "";
   };
 
-  // A paste longer than PASTE_TO_ATTACHMENT_WORD_THRESHOLD is almost
+  // Two kinds of paste become attachments here.
+  //
+  // Files on the clipboard — a screenshot, or a file copied in the file
+  // manager — are attached as themselves; a screenshot arrives with no
+  // name, so it gets one. Nothing else in the browser would have
+  // happened for them, which is why this is worth intercepting.
+  //
+  // And a paste longer than PASTE_TO_ATTACHMENT_WORD_THRESHOLD is almost
   // always a whole document/contract, not something meant to be typed
-  // inline — convert it into a .txt attachment instead of dumping it into
-  // the textarea. Only plain-text pastes are intercepted here; anything
-  // else (e.g. an image copied to the clipboard) isn't handled by this
-  // composer at all, so the browser's default paste behavior is left
-  // alone for it.
+  // inline — it becomes a .txt attachment instead of being dumped into
+  // the textarea.
   const handleComposerPaste = (
     e: React.ClipboardEvent<HTMLTextAreaElement>,
   ) => {
+    const pastedFiles = Array.from(e.clipboardData.files);
+    if (pastedFiles.length > 0) {
+      e.preventDefault();
+      addFilesAsAttachments(
+        pastedFiles.map((file) =>
+          file.name
+            ? file
+            : new File([file], `${t("chat.pastedImageName")}.png`, {
+                type: file.type || "image/png",
+              }),
+        ),
+      );
+      return;
+    }
     const text = e.clipboardData.getData("text/plain");
     if (!text || countWords(text) <= PASTE_TO_ATTACHMENT_WORD_THRESHOLD) {
       return;

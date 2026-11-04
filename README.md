@@ -107,7 +107,7 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
         │                             │  │  └─▶ MinIO (files, shared with ai)
         │                             │  └────▶ MongoDB (messages, logs)
         └──Agora Signaling (hints) ───┤
-        └──WebRTC P2P (🚧, via TURN)  │
+        └──Agora RTC (voice/video)    │
                                        └───────▶ PostgreSQL (accounts, profiles, money)
 ```
 
@@ -509,7 +509,7 @@ falls back to the same reconcile pass. PayOS has **no** webhook for payouts
   [Decisions](#decisions)).
 - Sensitive actions (withdrawals, bank-account changes) require OTP — **deferred**, see [Decisions](#decisions).
 
-### Realtime (chat: ✅, calls: 🚧)
+### Realtime (chat and calls: ✅)
 
 Agora Signaling replaced the Socket.IO plan. The full design is in
 `phase2-data-model.md` §4 ("Realtime: Agora Signaling chở hint"); the rules that
@@ -547,8 +547,13 @@ matter when touching this code:
   and would close a circle back through `ConsultationModule`. Publish the hint
   **after** the transaction commits (a hint means "ask the backend again") and
   treat a failure as nothing: the portal polls anyway.
-- Calls (step 8) reuse all of the above and add Agora RTC tokens per call
-  session.
+- **Calls (step 8) reuse all of the above** and add Agora RTC tokens per call
+  session — but audio has no fallback the way chat does, so `AGORA_ENABLED=false`
+  turns calling off rather than degrading it. A call runs in its own window
+  (`/call/[slug]`), which is the only place that touches a microphone; an
+  incoming one rings on any page from `GET /conversations/current-call`, and the
+  window tells the tabs behind it to resync over a `BroadcastChannel` — nobody
+  gets a hint about their own call.
 
 ### Frontend (Next.js)
 

@@ -61,8 +61,8 @@ HTTP; this repo contains no RAG logic itself.
 | Search/filter lawyers | ✅ | `/lawyers`: name, practice area, province, price range, minimum rating, sort; filters live in the URL so the header's "Lĩnh vực" menu links to `/lawyers?area=<slug>`. `GET /lawyers` + `GET /lawyers/provinces`. The home page lists them 8 at a time with left/right arrows (next page fetched on demand) |
 | Pick a service offering and send a hire request | ✅ | The profile's sticky booking panel works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`). A scheduled booking is confirmed in a dialog against the wallet balance and sent to `POST /consultations` (`ConsultationBookingService`): the price is held in `ESCROW` and the lawyer is notified. Guests sign in first (`/login?next=…`). An instant request (`POST /consultations/instant`, only while the lawyer is available now and free) goes through the same dialog to a waiting page with a countdown; the lawyer answers in a dialog that appears anywhere in their portal, and accepting starts the consultation at once |
 | My bookings: upcoming and past, details, cancel, the lawyer's outcome | ✅ | `/consultations`, `/consultations/[slug]` (also in the account menu). Cancelling up to `cancelCutoffMinutes` before the start refunds in full; declined, expired and cancelled bookings show the refund. Reminders in the app and by email before the start — `phase2-data-model.md` §4, §7 |
-| Realtime chat within a consultation | ✅ | The chat room sits on the consultation page for both sides, plus an inbox (`/messages`, `/lawyer/messages`). Sending is only possible while the consultation is in progress; the history stays readable afterwards as dispute evidence |
-| 1-1 audio/video call within a consultation | ✅ | A call strip in the chat room of a consultation the client hired as a call, while it is in progress: ring, answer, refuse, mute, camera, hang up. Agora RTC; a refused camera leaves the call running on sound, and with `AGORA_ENABLED=false` the room says so instead of offering the button — `phase2-data-model.md` §4, "Gọi điện trong phiên" |
+| Realtime chat within a consultation | ✅ | A three-column messenger for both sides (`/messages`, `/lawyer/messages`): threads, the room, and what the conversation is about. The consultation page links to the thread rather than carrying the room itself, and a floating dock (`components/messenger/chat-dock.tsx`) puts the same list and room in the corner of every other page. Sending is only possible while the consultation is in progress; the history stays readable afterwards as dispute evidence |
+| 1-1 audio/video call within a consultation | ✅ | The call gets a window of its own (`/call/[slug]`, 960×640, no site frame) so the conversation stays on screen behind it, and closing the window hangs up. Only that window touches a microphone: the room keeps the call buttons and a strip that opens it or hangs up. An incoming call rings on **any** page (`components/consultation/call-ringer.tsx`, from `GET /conversations/current-call`), not only in the room. Agora RTC; a refused camera leaves the call running on sound, and with `AGORA_ENABLED=false` the room says so instead of offering the button — `phase2-data-model.md` §4, "Gọi điện trong phiên" |
 | Review / report a lawyer after a completed consultation | ✅ | On `/consultations/[slug]` once completed: 1–5 stars, optional comment, anonymous on the public page; editable. Updates the lawyer's rating and notifies them. Report the lawyer, or dispute a completed consultation while the earning is on hold (it stays frozen until an admin decides) — `phase2-data-model.md` §3.2, §6 |
 | Wallet: balance and transaction history | ✅ | `/wallet` for users, `/lawyer/wallet` in the lawyer portal, `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
 | Wallet top-up: PayOS (VietQR, real money) and MoMo (sandbox) | ✅ | `/wallet/topup` → gateway page → `/wallet/topups/:orderCode`; `topup` module, one class per gateway. Set the keys in `backend/.env` (see `.env.example`), check PayOS with `npm run payos:check`. Works on localhost without a webhook: the order is confirmed by asking the gateway — **the webhook is a deployment step, see below** |
@@ -107,7 +107,7 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
         │                             │  │  └─▶ MinIO (files, shared with ai)
         │                             │  └────▶ MongoDB (messages, logs)
         └──Agora Signaling (hints) ───┤
-        └──WebRTC P2P (🚧, via TURN)  │
+        └──Agora RTC (voice/video)    │
                                        └───────▶ PostgreSQL (accounts, profiles, money)
 ```
 
@@ -509,7 +509,7 @@ falls back to the same reconcile pass. PayOS has **no** webhook for payouts
   [Decisions](#decisions)).
 - Sensitive actions (withdrawals, bank-account changes) require OTP — **deferred**, see [Decisions](#decisions).
 
-### Realtime (chat: ✅, calls: 🚧)
+### Realtime (chat and calls: ✅)
 
 Agora Signaling replaced the Socket.IO plan. The full design is in
 `phase2-data-model.md` §4 ("Realtime: Agora Signaling chở hint"); the rules that
@@ -547,8 +547,13 @@ matter when touching this code:
   and would close a circle back through `ConsultationModule`. Publish the hint
   **after** the transaction commits (a hint means "ask the backend again") and
   treat a failure as nothing: the portal polls anyway.
-- Calls (step 8) reuse all of the above and add Agora RTC tokens per call
-  session.
+- **Calls (step 8) reuse all of the above** and add Agora RTC tokens per call
+  session — but audio has no fallback the way chat does, so `AGORA_ENABLED=false`
+  turns calling off rather than degrading it. A call runs in its own window
+  (`/call/[slug]`), which is the only place that touches a microphone; an
+  incoming one rings on any page from `GET /conversations/current-call`, and the
+  window tells the tabs behind it to resync over a `BroadcastChannel` — nobody
+  gets a hint about their own call.
 
 ### Frontend (Next.js)
 
@@ -579,22 +584,24 @@ Current routes — the client site sits under the shared site header (`app/(site
 (AI chat under the site header; old `/sessions/[slug]` links redirect there),
 `/profile`, `/consultations` and `/consultations/[slug]` (the client's bookings), `/documents/[slug]/view`,
 `/lawyers` (search), `/lawyers/[slug]` (public lawyer profile),
+`/messages` and `/messages/[slug]` (the messenger — an app screen one viewport
+tall, like `/assistant`); `/call/[slug]` stands outside every shell (`app/call`,
+no header, no footer, no dock): it is the window a call opens in, not a page of
+the site;
 the sign-in pages `app/(auth)`: `/login`, `/register` (clients only),
 `/forgot-password`, `/reset-password` — like `/lawyer/login`, `/lawyer/register` and
 `/admin/login` they use `components/auth/auth-shell.tsx` (a pitch panel beside
 the form, no site header or footer); the lawyer portal `app/lawyer`: `/lawyer/login`, `/lawyer/register`, `/lawyer/preview`
-(full-screen preview of the public page, opened from the services page) and `/lawyer/(protected)/{consultations,profile,services,schedule,wallet,account}`
+(full-screen preview of the public page, opened from the services page) and `/lawyer/(protected)/{consultations,messages,profile,services,schedule,earnings,wallet,withdraw,account}`
 (sidebar layout), `/admin/login`, `/admin/(protected)/{dashboard,users,lawyers,reports,reviews,finance,withdrawals,documents,ai-management,practice-areas,settings,account}`.
 Each role signs in on its own page and gets its own interface (`lib/portal.ts`);
 `/profile` is the clients' account page and sends lawyers/admins to theirs.
 
-Planned routes (🚧 proposed):
-
-| Area | Routes |
-|---|---|
-| User | chat + call inside `/consultations/[slug]` |
-| Lawyer portal | `/lawyer/earnings` under `app/lawyer/(protected)` (role `lawyer`; add them to `NAV_GROUPS` in its `layout.tsx`) |
-| Admin | `/admin/(protected)/{lawyers,lawyer-verifications,consultations,practice-areas}` |
+A new page goes in the area whose sign-in guards it: the client site under
+`app/(site)` (it gets the site header, the AI widget and the messages dock), the
+lawyer portal under `app/lawyer/(protected)` (add it to `NAV_GROUPS` in its
+`layout.tsx`), the admin area under `app/admin/(protected)`. Only something that
+is not a page of the site — the call window — sits outside them all.
 
 ## Git workflow & commits
 

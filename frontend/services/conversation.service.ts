@@ -48,14 +48,14 @@ export async function openChatRoom(slug: string): Promise<void> {
 // attached to nothing (phase2-data-model.md §3.2).
 export async function sendFileMessage(
   slug: string,
-  file: File,
+  files: File[],
   caption: string,
   clientMessageId: string,
 ): Promise<ChatMessage> {
   const form = new FormData();
   form.append("caption", caption);
   form.append("clientMessageId", clientMessageId);
-  form.append("file", file);
+  for (const file of files) form.append("files", file);
   const response = await apiClient.post<ApiEnvelope<ChatMessage>>(
     `/conversations/${slug}/messages/file`,
     form,

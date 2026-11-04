@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 
 import { ChatWidget } from "@/components/chat-widget";
+import { ChatDock } from "@/components/messenger/chat-dock";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 
@@ -12,9 +13,13 @@ import { SiteHeader } from "@/components/site/site-header";
 // it's the full version of that widget.
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const isAssistant = pathname.startsWith("/assistant");
+  // Screens that are an app, not a document: exactly one viewport tall,
+  // scrolling inside, no footer. /assistant is the full AI chat; /messages
+  // is the messenger.
+  const isAppScreen =
+    pathname.startsWith("/assistant") || pathname.startsWith("/messages");
 
-  if (isAssistant) {
+  if (isAppScreen) {
     return (
       <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
         <SiteHeader compact />
@@ -29,6 +34,9 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <main className="flex-1">{children}</main>
       <SiteFooter />
       <ChatWidget />
+      {/* Not on the app screens above: /messages is this dock full size,
+          and /assistant is the AI widget full size. */}
+      <ChatDock />
     </div>
   );
 }

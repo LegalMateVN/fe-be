@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { HeaderMenu } from "@/components/header-menu";
 import { IncomingInstantRequest } from "@/components/lawyer/incoming-instant-request";
+import { ChatDock } from "@/components/messenger/chat-dock";
 import { NotificationBell } from "@/components/notification-bell";
 import {
   AlertDialog,
@@ -97,6 +98,7 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
   };
 
   const userName = user.name || t("common.user");
+  const onMessages = pathname.startsWith("/lawyer/messages");
 
   return (
     <SidebarProvider style={{ "--sidebar-width": "17rem" } as React.CSSProperties}>
@@ -195,11 +197,20 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
             <HeaderMenu />
           </div>
         </header>
-        <div className="flex-1 p-4 sm:p-6">
-          <div className="mx-auto w-full max-w-5xl">{children}</div>
-        </div>
+        {/* The messenger is its own screen: full width, its own height,
+            and it scrolls inside instead of growing the page. */}
+        {onMessages ? (
+          <div className="min-h-0 flex-1">{children}</div>
+        ) : (
+          <div className="flex-1 p-4 sm:p-6">
+            <div className="mx-auto w-full max-w-5xl">{children}</div>
+          </div>
+        )}
       </SidebarInset>
       <IncomingInstantRequest />
+      {/* Everywhere but the messages screen, which is this dock full
+          size. */}
+      {onMessages ? null : <ChatDock />}
 
       <AlertDialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
         <AlertDialogContent>

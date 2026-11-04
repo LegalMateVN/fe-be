@@ -61,6 +61,69 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
   (xoá trong `AccountPurgeService.anonymize`) hay bản ghi cần giữ
   (`ON DELETE RESTRICT`) (§7).
 
+**Giao diện nhắn tin và gọi — nhánh `feat/messenger-ui`, đã xong.** Trang
+`/messages` ba cột, thẻ file, dán ảnh, gửi nhiều file đã làm; năm việc dưới đây
+cũng đã xong:
+
+- ✅ **Chấm đỏ chưa đọc tắt ngay.** Chạm vào phòng là đọc nó: focus ô nhập hoặc
+  cuộn tới tin mới nhất đều gọi `markRead` (`chat-panel.tsx`), và chấm ở danh
+  sách lẫn badge trên header **tắt ngay** chứ không chờ máy chủ trả lời. Trạng
+  thái lạc quan nằm ở `readThreads` trong `store/realtime-store.ts`: mỗi phòng
+  vừa đọc ghi lại số tin đang che, `selectUnreadMessages` trừ đi phần đó nên
+  một lượt `refreshUnread` đang bay về không bật lại badge. Che đến khi một lần
+  tải danh sách trả về **con số khác** với con số đang che
+  (`settleThreadRead`) — bằng 0 là máy chủ đã ghi nhận, khác 0 là tin mới đến
+  sau và xứng đáng có chấm; bằng đúng con số cũ nghĩa là câu trả lời còn trên
+  đường. Mỗi lần vuốt chỉ gửi một request nhờ nhớ đã đánh dấu tới tin nào.
+- ✅ **Dòng xem trước của tin có file** đọc theo loại và số lượng ("Đã gửi 1
+  ảnh", "Đã gửi 2 tệp") thay vì in tên file. Dựng ở backend
+  (`consultation-messages/message-preview.ts`) nên hộp thư, dock sau này và mọi
+  chỗ đọc cuộc trò chuyện đều dùng chung một câu; tin trộn ảnh với tài liệu thì
+  gọi là "tệp" cho khỏi nói sai.
+- ✅ **Nút ẩn/hiện cột thông tin bên phải** nằm ở cuối header phòng chat
+  (`ChatPanel` nhận `headerAction`, trang phiên tư vấn không truyền gì). Lựa
+  chọn nhớ trong localStorage (`messenger.details`), và vẫn ẩn sẵn dưới màn
+  `xl` — nút cũng chỉ hiện từ `xl` trở lên vì dưới đó không có cột để ẩn.
+- ✅ **Dock chat nổi ở mọi trang** (`components/messenger/chat-dock.tsx`): nút
+  tròn góc phải dưới kèm số tin chưa đọc, mở cửa sổ 340×460 đi đúng đường
+  danh sách → chọn người → nhắn, dùng lại nguyên `MessengerThreads` (prop
+  `onPick` mở phòng tại chỗ thay vì đổi URL) và `ChatPanel fill`, nên phòng
+  trong dock giống hệt phòng trang lớn. Ba nút ở thanh trên: mở trang lớn, thu
+  nhỏ (giữ phòng đang xem), đóng (lần mở sau quay về danh sách). Phòng đang xem
+  nằm ở `store/chat-dock-store.ts` chứ không nằm trong URL — vừa để dock không
+  kéo người đọc đi đâu, vừa để chuyển trang không mất chỗ. Mobile là sheet toàn
+  màn (nút mở trang lớn và thu nhỏ ẩn đi vì thừa). Gắn ở `SiteShell` và layout
+  khu luật sư, **trừ** chính trang `/messages` và `/lawyer/messages` (đó là bản
+  lớn của nó) và trừ `/assistant`. Chỗ ngồi với trợ lý AI: hai nút tròn xếp dọc
+  cùng góc phải dưới, chat nằm trên AI (luật sư không có nút AI nên dock hạ
+  xuống sát đáy); **ô chat mở ra bên trái cột nút chứ không đè lên trên**, căn
+  cùng mép dưới với nút — panel của trợ lý AI cũng dời về đúng chỗ ngồi đó
+  (`chat-widget.tsx`) nên hai ô trùng khít nhau. Hai ô dùng chung một chỗ nên
+  mở cái này thì cái kia thu lại (dock gọi `chatWidget.close()`, và dock tự thu
+  khi thấy widget mở).
+- ✅ **Cuộc gọi mở cửa sổ riêng** (`app/call/[slug]`, `lib/call-window.ts`):
+  route không header/footer, `window.open` 960×640 đặt tên theo cuộc trò
+  chuyện nên bấm gọi lần nữa là nâng đúng cửa sổ đang mở chứ không mở cái thứ
+  hai; popup bị chặn thì rơi về tab mới, chặn nốt thì đi thẳng trong trang
+  hiện tại. Video người kia chiếm cả khung, mình nằm góc dưới phải, người kia
+  không bật camera thì hiện avatar + tên + trạng thái. **Media chỉ còn ở cửa
+  sổ**: `use-call.ts` nay chỉ cửa sổ dùng, phòng chat không chạm micro nữa —
+  nút gọi mở cửa sổ, thanh cuộc gọi trong phòng chỉ còn "mở cửa sổ" và "cúp
+  máy / từ chối" (hai việc này không cần micro).
+  - **Chuông ở mọi trang** (`components/consultation/call-ringer.tsx`, gắn ở
+    root layout cạnh `RealtimeEffect`, trừ chính `/call/`): hỏi
+    `GET /conversations/current-call` — endpoint mới trả cuộc gọi đang mở của
+    *người* chứ không của *phòng*, vì chuông phải tới được người đang ở bất kỳ
+    trang nào. Nhận máy mở cửa sổ ngay trong cú bấm (mở sau một `await` là bị
+    chặn), chính cửa sổ mới là bên bắt máy; từ chối thì gọi thẳng `call/end`.
+  - **Đóng cửa sổ là cúp máy**: `pagehide` gửi `call/end` bằng `fetch` kèm
+    `keepalive` (trang đang đóng không kịp `await`). Cron dọn cuộc treo vẫn là
+    lưới cuối.
+  - **Cửa sổ báo ngược về trang** (`lib/call-broadcast.ts`, `BroadcastChannel`,
+    không mang dữ liệu y như hint của Agora): không ai gửi hint cho chính mình,
+    nên nếu không có cái này thì phòng vừa bấm gọi sẽ còn hiện nút gọi tới tận
+    vòng poll sau. Cửa sổ báo "hỏi lại", mọi tab đang mở `requestSync`.
+
 Theo đúng convention hiện có của `backend/`: bảng PascalCase số nhiều, `id`
 integer tự tăng, cột `slug` uuid cho những gì lộ ra URL, cột camelCase, enum là
 Postgres enum, migration SQL viết tay đánh số tiếp từ `1700000000029`, tin nhắn

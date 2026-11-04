@@ -5,13 +5,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import { CallStartError, VoiceCall } from "@/lib/realtime/agora-rtc";
-import { playRing } from "@/lib/ring";
 import * as callService from "@/services/call.service";
 import type { ActiveCall } from "@/types/conversation";
 
-// Everything a call needs, minus how it looks: the room header draws the
-// two buttons that start one, the bar below draws the call itself, and
-// (step 3) the call window will draw the same thing full size.
+// Everything a call needs, minus how it looks. Only the call window
+// (app/call/[slug]) uses it: that is where a call happens now, so it is
+// the one place that touches a microphone. The room shows the call and
+// opens the window, nothing more.
 //
 // The backend owns the call — who is calling, whether it was answered,
 // when it stops ringing all come from the room, which refetches after a
@@ -39,9 +39,6 @@ export function useCall({
   const [busy, setBusy] = useState<"connect" | "end" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  // Which call we have already made a sound for, so refetching the room
-  // every few seconds does not ring again.
-  const rungFor = useRef<number | null>(null);
 
   const voice = useCallback((): VoiceCall => {
     voiceRef.current ??= new VoiceCall({
@@ -83,14 +80,6 @@ export function useCall({
   useEffect(() => {
     if (!activeCall && joined) queueMicrotask(() => void leaveChannel());
   }, [activeCall, joined, leaveChannel]);
-
-  // One ring per incoming call, like the instant-request dialog.
-  useEffect(() => {
-    if (!activeCall || activeCall.mine || activeCall.answeredAt) return;
-    if (rungFor.current === activeCall.callId) return;
-    rungFor.current = activeCall.callId;
-    playRing();
-  }, [activeCall]);
 
   const ringing = activeCall !== null && activeCall.answeredAt === null;
   const talking = activeCall?.answeredAt ?? null;

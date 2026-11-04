@@ -37,6 +37,7 @@ test.describe.serial("calling inside a consultation", () => {
   let lawyer: ApprovedLawyer;
   let client: Session;
   let slug = "";
+  let conversationSlug = "";
   // Whether this deployment can place calls at all — the backend's own
   // answer, which the room renders from.
   let canCall = false;
@@ -119,8 +120,7 @@ test.describe.serial("calling inside a consultation", () => {
     const detail = await request.get(`${API_URL}/consultations/${slug}`, {
       headers: { Authorization: `Bearer ${client.token}` },
     });
-    const conversationSlug: string = (await detail.json()).data
-      .conversationSlug;
+    conversationSlug = (await detail.json()).data.conversationSlug;
     const room = await request.get(
       `${API_URL}/conversations/${conversationSlug}`,
       { headers: { Authorization: `Bearer ${client.token}` } },
@@ -141,7 +141,10 @@ test.describe.serial("calling inside a consultation", () => {
     page,
   }) => {
     await useSession(page, client);
+    // The consultation points at the thread; the room (and its call
+    // strip) lives in the messenger now.
     await page.goto(`/consultations/${slug}`);
+    await page.getByTestId("open-chat").click();
     await expect(page.getByTestId("chat-panel")).toBeVisible();
 
     if (canCall) {
@@ -170,13 +173,23 @@ test.describe.serial("calling inside a consultation", () => {
     });
   };
 
+  // Only the room itself: /conversations/current-call is a different
+  // answer altogether (it feeds the ringer), and patching a room over it
+  // would hand the ringer something that is not a call.
+  // One segment only, so sending and opening the room (which answer 204)
+  // are left alone.
+  const roomRoute = (url: URL) =>
+    /^\/conversations\/[^/]+$/.test(url.pathname) &&
+    !url.pathname.endsWith("/current-call");
+
   test("offers the call button once calling is available", async ({ page }) => {
     await useSession(page, client);
     await page.route(
-      `${API_URL}/conversations/*`,
+      roomRoute,
       patchRoom({ canCall: true, callBlockedReason: null }),
     );
     await page.goto(`/consultations/${slug}`);
+    await page.getByTestId("open-chat").click();
     await expect(page.getByTestId("call-start")).toBeVisible();
     await expect(page.getByTestId("call-unavailable")).toHaveCount(0);
   });
@@ -185,7 +198,7 @@ test.describe.serial("calling inside a consultation", () => {
     await useSession(page, client);
     const startedAt = new Date();
     await page.route(
-      `${API_URL}/conversations/*`,
+      roomRoute,
       patchRoom({
         canCall: true,
         callBlockedReason: null,
@@ -200,9 +213,100 @@ test.describe.serial("calling inside a consultation", () => {
       }),
     );
     await page.goto(`/consultations/${slug}`);
+    await page.getByTestId("open-chat").click();
     await expect(page.getByTestId("call-status")).toContainText(lawyerName);
     await expect(page.getByTestId("call-answer")).toBeVisible();
     // Hanging up on a call that is ringing for us reads as refusing it.
     await expect(page.getByTestId("call-hangup")).toContainText("Từ chối");
+  });
+
+  // A call gets a window of its own (§4): the room only opens it, so the
+  // conversation stays on screen behind the call.
+  test("pressing call opens the call's own window", async ({ page }) => {
+    await useSession(page, client);
+    await page.route(
+      roomRoute,
+      patchRoom({ canCall: true, callBlockedReason: null }),
+    );
+    await page.goto(`/consultations/${slug}`);
+    await page.getByTestId("open-chat").click();
+
+    const [called] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByTestId("call-start").click(),
+    ]);
+    await expect(called).toHaveURL(new RegExp(`/call/${conversationSlug}$`));
+    // The page behind it is untouched — that is the point of a window.
+    await expect(page.getByTestId("chat-input")).toBeVisible();
+    await called.close();
+    // The room behind it keeps polling; dropping the patch first stops a
+    // reply being handed to a handler while the context is closing.
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
+  // The window needs a real Agora account to carry sound, which the local
+  // stack has not got; what it must do either way is say so rather than
+  // sit there silent.
+  test("the call window says when calling is off", async ({ page }) => {
+    test.skip(canCall, "This deployment can really place calls.");
+    await useSession(page, client);
+    await page.goto(`/call/${conversationSlug}`);
+    await expect(page.getByTestId("call-window")).toContainText(
+      "chưa được bật",
+    );
+  });
+
+  // The ring has to reach the person wherever they are, not only in the
+  // room (§4). The call itself is fabricated here; that the backend
+  // reports it from the person's side is checked in
+  // consultation-call.e2e-spec.ts.
+  test("a call rings on any page, and answering opens the window", async ({
+    page,
+  }) => {
+    await useSession(page, client);
+    const startedAt = new Date();
+    await page.route(`${API_URL}/conversations/current-call`, (route) =>
+      route.fulfill({
+        json: {
+          statusCode: 200,
+          message: "OK",
+          data: {
+            conversationSlug,
+            consultationSlug: slug,
+            serviceName: "Tư vấn qua điện thoại",
+            otherParty: {
+              name: lawyerName,
+              avatarUrl: null,
+              isDeleted: false,
+              isActive: true,
+            },
+            call: {
+              callId: 4242,
+              startedAt: startedAt.toISOString(),
+              answeredAt: null,
+              mine: false,
+              ringingUntil: new Date(
+                startedAt.getTime() + 60_000,
+              ).toISOString(),
+            },
+          },
+        },
+      }),
+    );
+
+    // Any page at all: this one has nothing to do with the conversation.
+    await page.goto("/consultations");
+    const ringer = page.getByTestId("call-ringer");
+    await expect(ringer).toContainText(lawyerName);
+
+    const [called] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByTestId("call-ringer-answer").click(),
+    ]);
+    await expect(called).toHaveURL(new RegExp(`/call/${conversationSlug}$`));
+    // Answered: it stops taking over the screen.
+    await expect(ringer).toHaveCount(0);
+    await called.close();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 });

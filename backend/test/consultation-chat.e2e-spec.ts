@@ -537,7 +537,7 @@ describe('ConsultationMessagesService (database)', () => {
       const sent = await messages.sendFile(
         asClient(room),
         room.conversation.slug,
-        upload('Hợp đồng thuê nhà.png'),
+        [upload('Hợp đồng thuê nhà.png')],
         'Anh xem giúp em hợp đồng này',
         randomUUID(),
       );
@@ -580,18 +580,35 @@ describe('ConsultationMessagesService (database)', () => {
       });
     });
 
-    it('reads as the file name when no caption is typed', async () => {
+    // Nothing typed, nothing stored as text: the thread shows the file on
+    // its own, and the inbox builds its own line out of the attachments.
+    it('stores no text when no caption is typed, but the inbox still reads', async () => {
       const room = await openRoom();
 
       const sent = await messages.sendFile(
         asClient(room),
         room.conversation.slug,
-        upload('cmnd.png'),
+        [upload('cmnd.png')],
         '',
         randomUUID(),
       );
+      expect(sent.content).toBe('');
 
-      expect(sent.content).toBe('cmnd.png');
+      // The inbox reads the file by kind, not by the name the sender
+      // happened to give it.
+      const [thread] = await messages.inbox(asClient(room));
+      expect(thread.lastMessage?.content).toBe('Đã gửi 1 ảnh');
+
+      const twoFiles = await messages.sendFile(
+        asClient(room),
+        room.conversation.slug,
+        [upload('mat-truoc.png'), upload('mat-sau.png')],
+        '',
+        randomUUID(),
+      );
+      expect(twoFiles.content).toBe('');
+      const [withFiles] = await messages.inbox(asClient(room));
+      expect(withFiles.lastMessage?.content).toBe('Đã gửi 2 ảnh');
     });
 
     // The same rule as a text message, checked before the upload so a
@@ -613,7 +630,7 @@ describe('ConsultationMessagesService (database)', () => {
         messages.sendFile(
           asClient(room),
           room.conversation.slug,
-          upload('muon.png'),
+          [upload('muon.png')],
           '',
           randomUUID(),
         ),
@@ -638,7 +655,40 @@ describe('ConsultationMessagesService (database)', () => {
         messages.sendFile(
           asClient(room),
           room.conversation.slug,
-          upload('anh.png', Buffer.from('<html>not a png</html>')),
+          [upload('anh.png', Buffer.from('<html>not a png</html>'))],
+          '',
+          randomUUID(),
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('carries several files in one message', async () => {
+      const room = await openRoom();
+      const sent = await messages.sendFile(
+        asClient(room),
+        room.conversation.slug,
+        [upload('hop-dong.png'), upload('phu-luc.png')],
+        'Hai file anh xem giúp em',
+        randomUUID(),
+      );
+
+      expect(sent.attachments).toHaveLength(2);
+      expect(sent.attachments!.map((file) => file.fileName)).toEqual([
+        'hop-dong.png',
+        'phu-luc.png',
+      ]);
+      // Each one is served by its own short-lived link.
+      expect(new Set(sent.attachments!.map((file) => file.url)).size).toBe(2);
+      expect(sent.content).toBe('Hai file anh xem giúp em');
+    });
+
+    it('refuses more files than a message may carry', async () => {
+      const room = await openRoom();
+      await expect(
+        messages.sendFile(
+          asClient(room),
+          room.conversation.slug,
+          Array.from({ length: 6 }, (_, index) => upload(`file-${index}.png`)),
           '',
           randomUUID(),
         ),
@@ -654,14 +704,14 @@ describe('ConsultationMessagesService (database)', () => {
       const first = await messages.sendFile(
         asClient(room),
         room.conversation.slug,
-        upload('mot-lan.png'),
+        [upload('mot-lan.png')],
         '',
         clientMessageId,
       );
       const again = await messages.sendFile(
         asClient(room),
         room.conversation.slug,
-        upload('mot-lan.png'),
+        [upload('mot-lan.png')],
         '',
         clientMessageId,
       );
@@ -683,7 +733,7 @@ describe('ConsultationMessagesService (database)', () => {
       const sent = await messages.sendFile(
         asClient(room),
         room.conversation.slug,
-        upload('het-han.png'),
+        [upload('het-han.png')],
         '',
         randomUUID(),
       );

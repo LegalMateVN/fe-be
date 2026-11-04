@@ -104,6 +104,7 @@ Ngân hàng ngoài 15 mã trong `BANK_BINS` thì nút "Chi qua PayOS" không hi�
 | Dock chat nổi | Ở một trang bất kỳ (`/lawyers`, `/lawyer/earnings`…) bấm nút tròn tin nhắn góc phải dưới | Cửa sổ nhỏ mở **bên trái** cột nút, căn cùng mép dưới: danh sách → chọn người → nhắn. Chuyển sang trang khác (bấm link, không F5) thì cửa sổ vẫn mở đúng phòng cũ |
 | Dock và trợ lý AI | Mở dock rồi bấm nút trợ lý AI, và ngược lại | Hai ô dùng chung một chỗ nên mở cái này thì cái kia thu lại, không đè lên nhau |
 | Thu nhỏ và đóng dock | Bấm **thu nhỏ** (mũi tên xuống) rồi mở lại; sau đó bấm **đóng** (X) rồi mở lại | Thu nhỏ: quay lại đúng phòng đang xem. Đóng: lần mở sau bắt đầu từ danh sách |
+| Đọc ngược tin cũ | Nhắn qua lại cho quá 50 tin trong một đoạn chat, mở lại phòng rồi cuộn lên đầu | Tự nạp thêm 50 tin trước đó kèm vòng xoay, và **giữ nguyên dòng đang đọc** — không nhảy về tin cũ nhất |
 | Chấm đỏ chưa đọc | Để bên kia gửi tin, rồi mở phòng | Chấm ở danh sách và số trên nút dock tắt **ngay** khi chạm vào phòng (focus ô nhập hoặc cuộn tới tin mới nhất), không đợi vòng đồng bộ |
 
 ## 5. Kịch bản D — gọi điện và video

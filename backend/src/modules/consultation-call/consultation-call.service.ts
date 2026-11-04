@@ -66,6 +66,13 @@ export interface CallCredential extends ActiveCall {
   expiresAt: Date;
 }
 
+// An open call together with the consultation it belongs to, for callers
+// that started from the person rather than from a room.
+export interface CurrentCall {
+  consultation: Consultation & { lawyerProfile: LawyerProfile };
+  call: ActiveCall;
+}
+
 // What the chat room shows about calling.
 export interface CallRoomState {
   canCall: boolean;
@@ -119,6 +126,30 @@ export class ConsultationCallService {
       activeCall: consultation
         ? await this.activeCall(consultation.id, viewerUserId)
         : null,
+    };
+  }
+
+  // The one open call this person is in, or is being rung about, found
+  // without knowing which consultation it belongs to — what the ringer
+  // asks for, since a call has to reach them on whatever page they are
+  // on. At most one can be open per consultation (the partial unique
+  // index), and a person is in at most one consultation at a time
+  // (§4, "Luồng tư vấn ngay"), so the newest open call is the call.
+  async current(viewer: CallViewer): Promise<CurrentCall | null> {
+    const open = await this.calls.findOne({
+      where: {
+        endedAt: IsNull(),
+        consultation: viewer.isLawyer
+          ? { lawyerProfile: { userId: viewer.userId } }
+          : { userId: viewer.userId },
+      },
+      relations: { consultation: { lawyerProfile: true } },
+      order: { id: 'DESC' },
+    });
+    if (!open) return null;
+    return {
+      consultation: open.consultation,
+      call: toActiveCall(open, viewer.userId),
     };
   }
 

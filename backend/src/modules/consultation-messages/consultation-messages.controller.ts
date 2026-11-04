@@ -37,6 +37,7 @@ import {
   ChatRoom,
   ChatThread,
   ConsultationMessagesService,
+  CurrentCallView,
   MAX_ATTACHMENTS_PER_MESSAGE,
   MessageView,
   MessageViewer,
@@ -83,6 +84,18 @@ export class ConsultationMessagesController {
   ): Promise<ResponseData<{ count: number }>> {
     const count = await this.messages.unreadCount(user.id);
     return new ResponseData({ count }, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  // Declared above :slug so the word is not read as a conversation slug.
+  @Get('current-call')
+  @ApiOperation({
+    summary: 'The call I am in or being rung about right now, if any',
+  })
+  async currentCall(
+    @CurrentUser() user: User,
+  ): Promise<ResponseData<CurrentCallView | null>> {
+    const call = await this.messages.currentCall(viewer(user));
+    return new ResponseData(call, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Get(':slug')

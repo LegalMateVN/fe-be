@@ -2,21 +2,24 @@
 
 import {
   Loader2,
-  Mic,
-  MicOff,
+  Maximize2,
   Phone,
   PhoneIncoming,
   PhoneOff,
   Video,
-  VideoOff,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
-import type { CallBlockedReason } from "@/types/conversation";
-import type { Call } from "./use-call";
+import type { ActiveCall, CallBlockedReason } from "@/types/conversation";
+
+// The room's side of a call. The call itself happens in its own window
+// (lib/call-window.ts, app/call/[slug]), so nothing here touches a
+// microphone: this is the strip that says a call is going on and the
+// buttons that open — or end — it.
 
 function elapsed(from: string, now: number): string {
   const seconds = Math.max(
@@ -27,23 +30,41 @@ function elapsed(from: string, now: number): string {
   return `${minutes}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
+// A clock for the strip, which is the only thing here that changes by
+// itself.
+function useTicker(active: boolean): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [active]);
+  return now;
+}
+
 // The two ways to start a call, where a chat app puts them: at the right
 // end of the row with the other person's name. Voice and video are the
 // same call — the second one simply turns the camera on as it joins.
 export function CallHeaderButtons({
-  call,
   canCall,
   blockedReason,
+  activeCall,
+  busy,
+  onCall,
 }: {
-  call: Call;
   canCall: boolean;
   blockedReason: CallBlockedReason | null;
+  activeCall: ActiveCall | null;
+  busy: boolean;
+  // Opens the call window. Called straight from the click, because a
+  // popup opened any later is blocked.
+  onCall: (withVideo: boolean) => void;
 }) {
   const { t } = useTranslation();
 
-  // A call is already running: its controls live in the bar below, so the
-  // header stays out of the way.
-  if (call.activeCall) return null;
+  // A call is already running: its strip is below, so the header stays
+  // out of the way.
+  if (activeCall) return null;
   if (!canCall) {
     // The one case worth a word: this consultation could be called, the
     // deployment just has no Agora account.
@@ -63,24 +84,20 @@ export function CallHeaderButtons({
         type="button"
         size="icon"
         variant="ghost"
-        onClick={() => void call.connect(false)}
-        disabled={call.busy !== null}
+        onClick={() => onCall(false)}
+        disabled={busy}
         aria-label={t("call.start")}
         title={t("call.start")}
         data-testid="call-start"
       >
-        {call.busy === "connect" ? (
-          <Loader2 className="animate-spin" />
-        ) : (
-          <Phone />
-        )}
+        <Phone />
       </Button>
       <Button
         type="button"
         size="icon"
         variant="ghost"
-        onClick={() => void call.connect(true)}
-        disabled={call.busy !== null}
+        onClick={() => onCall(true)}
+        disabled={busy}
         aria-label={t("call.startVideo")}
         title={t("call.startVideo")}
         data-testid="call-start-video"
@@ -91,28 +108,40 @@ export function CallHeaderButtons({
   );
 }
 
-// The call itself: who is on it, how long for, and the handful of things
-// you can do while it runs. Nothing here when there is no call.
+// What the room says while a call is on: who it is with, how long it has
+// been going, and the way back into the window carrying it. Refusing and
+// hanging up need no microphone, so they stay here.
 export function CallBar({
-  call,
+  activeCall,
   partyName,
+  busy,
+  error,
+  onOpen,
+  onHangUp,
 }: {
-  call: Call;
+  activeCall: ActiveCall | null;
   partyName: string;
+  busy: boolean;
+  error: string | null;
+  onOpen: () => void;
+  onHangUp: () => void;
 }) {
   const { t } = useTranslation();
-  const { activeCall, ringing, talking, joined } = call;
+  const now = useTicker(activeCall !== null);
   if (!activeCall) {
-    return call.error ? (
+    return error ? (
       <p
         role="alert"
         data-testid="call-error"
         className="border-b px-4 py-2 text-sm text-destructive"
       >
-        {call.error}
+        {error}
       </p>
     ) : null;
   }
+
+  const ringing = activeCall.answeredAt === null;
+  const incoming = ringing && !activeCall.mine;
 
   return (
     <div
@@ -124,9 +153,7 @@ export function CallBar({
         className="flex min-w-0 flex-1 items-center gap-2 text-sm"
       >
         {ringing ? (
-          <PhoneIncoming
-            className={cn("size-4", !activeCall.mine && "animate-pulse")}
-          />
+          <PhoneIncoming className={cn("size-4", incoming && "animate-pulse")} />
         ) : (
           <Phone className="size-4" />
         )}
@@ -135,119 +162,57 @@ export function CallBar({
             ? activeCall.mine
               ? t("call.calling")
               : interpolate(t("call.incoming"), { name: partyName })
-            : joined
-              ? `${t("call.inCall")} · ${elapsed(talking!, call.now)}`
-              : t("call.rejoin")}
+            : `${t("call.inCall")} · ${elapsed(activeCall.answeredAt!, now)}`}
         </span>
-        {call.muted ? (
-          <span className="text-xs text-muted-foreground">
-            {t("call.muted")}
-          </span>
-        ) : null}
       </span>
 
-      {ringing && !activeCall.mine ? (
+      {incoming ? (
         <Button
           type="button"
           size="sm"
-          onClick={() => void call.connect(false)}
-          disabled={call.busy !== null}
+          onClick={onOpen}
+          disabled={busy}
           data-testid="call-answer"
         >
-          {call.busy === "connect" ? <Loader2 className="animate-spin" /> : <Phone />}
+          <Phone />
           {t("call.answer")}
         </Button>
-      ) : null}
-
-      {talking && !joined ? (
+      ) : (
+        // Our own ringing call, or one being talked in: either way the
+        // window is where it is happening.
         <Button
           type="button"
           size="sm"
-          onClick={() => void call.connect(false)}
-          disabled={call.busy !== null}
-          data-testid="call-rejoin"
+          variant="outline"
+          onClick={onOpen}
+          disabled={busy}
+          data-testid="call-open-window"
         >
-          {call.busy === "connect" ? <Loader2 className="animate-spin" /> : <Phone />}
-          {t("call.rejoin")}
+          <Maximize2 />
+          {t("call.openWindow")}
         </Button>
-      ) : null}
-
-      {joined ? (
-        <>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void call.toggleMute()}
-            aria-label={t(call.muted ? "call.unmute" : "call.mute")}
-            data-testid="call-mute"
-          >
-            {call.muted ? <MicOff /> : <Mic />}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => void call.toggleCamera()}
-            aria-label={t(call.cameraOn ? "call.cameraOff" : "call.cameraOn")}
-            data-testid="call-camera"
-          >
-            {call.cameraOn ? <Video /> : <VideoOff />}
-          </Button>
-        </>
-      ) : null}
+      )}
 
       <Button
         type="button"
         size="sm"
         variant="destructive"
-        onClick={() => void call.hangUp()}
-        disabled={call.busy !== null}
+        onClick={onHangUp}
+        disabled={busy}
         data-testid="call-hangup"
       >
-        {call.busy === "end" ? <Loader2 className="animate-spin" /> : <PhoneOff />}
-        {ringing && !activeCall.mine ? t("call.decline") : t("call.hangUp")}
+        {busy ? <Loader2 className="animate-spin" /> : <PhoneOff />}
+        {incoming ? t("call.decline") : t("call.hangUp")}
       </Button>
 
-      {call.error ? (
+      {error ? (
         <p
           role="alert"
           data-testid="call-error"
           className="w-full text-sm text-destructive"
         >
-          {call.error}
+          {error}
         </p>
-      ) : null}
-    </div>
-  );
-}
-
-// The pictures, drawn by the SDK into elements we hand it. Only mounted
-// when somebody actually has a camera on, so a voice call looks like a
-// voice call.
-export function CallVideo({ call }: { call: Call }) {
-  const { t } = useTranslation();
-  if (!call.joined || (!call.cameraOn && !call.remoteVideo)) return null;
-
-  return (
-    <div
-      data-testid="call-video"
-      className="relative border-b bg-black"
-    >
-      <div
-        ref={(element) => call.attachRemoteVideo(element)}
-        className="mx-auto aspect-video max-h-[46vh] w-full"
-      />
-      {!call.remoteVideo ? (
-        <p className="absolute inset-0 flex items-center justify-center text-xs text-white/70">
-          {t("call.cameraOtherOff")}
-        </p>
-      ) : null}
-      {call.cameraOn ? (
-        <div
-          ref={(element) => call.attachLocalVideo(element)}
-          className="absolute right-3 bottom-3 h-24 w-32 overflow-hidden rounded-lg border border-white/20 bg-black"
-        />
       ) : null}
     </div>
   );

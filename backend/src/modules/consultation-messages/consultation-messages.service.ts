@@ -441,6 +441,34 @@ export class ConsultationMessagesService {
     };
   }
 
+  // The call this person has open right now, wherever they are on the
+  // site (§4, "Gọi điện trong phiên"). The room answers this for the one
+  // thread it shows; a call has to reach them on every other page too,
+  // which is what this is for. Null almost always, so it is cheap to ask
+  // on every sync.
+  async currentCall(viewer: MessageViewer): Promise<CurrentCallView | null> {
+    const open = await this.calls.current(viewer);
+    if (!open) return null;
+    const conversation = await this.conversations.findForPair(
+      open.consultation.userId,
+      open.consultation.lawyerProfileId,
+    );
+    // A consultation always has a thread (it is made while booking), so
+    // this only guards against a hand-edited database.
+    if (!conversation) return null;
+    return {
+      conversationSlug: conversation.slug,
+      consultationSlug: open.consultation.slug,
+      serviceName: open.consultation.serviceName,
+      otherParty: await this.otherParty(
+        viewer.isLawyer
+          ? open.consultation.userId
+          : open.consultation.lawyerProfile.userId,
+      ),
+      call: open.call,
+    };
+  }
+
   // Every thread of this person, newest spoken first, with a preview.
   async inbox(viewer: MessageViewer): Promise<ChatThread[]> {
     const threads = await this.conversations.listWithOtherParty(
@@ -756,4 +784,14 @@ export interface ChatThread {
   otherParty: ChatParty;
   lastMessage: { content: string; mine: boolean; createdAt: Date } | null;
   unreadCount: number;
+}
+
+// An open call, told from the person's side rather than a room's, so the
+// frontend can ring on any page and know where to send them.
+export interface CurrentCallView {
+  conversationSlug: string;
+  consultationSlug: string;
+  serviceName: string;
+  otherParty: ChatParty;
+  call: ActiveCall;
 }

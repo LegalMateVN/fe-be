@@ -12,20 +12,17 @@ import {
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import {
-  CallBar,
-  CallHeaderButtons,
-  CallVideo,
-} from "@/components/consultation/call-panel";
-import { useCall } from "@/components/consultation/use-call";
+import { CallBar, CallHeaderButtons } from "@/components/consultation/call-panel";
 import { ChatAttachmentView } from "@/components/consultation/chat-attachment";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
+import { openCallWindow } from "@/lib/call-window";
 import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
+import * as callService from "@/services/call.service";
 import * as conversationService from "@/services/conversation.service";
 import { useRealtimeStore } from "@/store/realtime-store";
 import type { ChatMessage, ChatRoom, SendBlockedReason } from "@/types/conversation";
@@ -290,14 +287,38 @@ export function ChatPanel({
   );
   useEffect(() => () => observerRef.current?.disconnect(), []);
 
-  // The call of this consultation (§4, "Gọi điện trong phiên"). It reads
-  // the room's own state, so a call started by the other side shows up
-  // with the next refetch — which a hint makes immediate.
-  const call = useCall({
-    consultationSlug: room?.activeConsultation?.slug ?? null,
-    activeCall: room?.activeCall ?? null,
-    onChanged: () => void load(),
-  });
+  // The call of this consultation (§4, "Gọi điện trong phiên") happens in
+  // a window of its own, so the room only says one is going on and opens
+  // it. Whether there IS one comes from the room's own state, which a
+  // hint refetches at once.
+  const [callBusy, setCallBusy] = useState(false);
+  const [callError, setCallError] = useState<string | null>(null);
+
+  // Straight from the click, with nothing awaited first: a popup opened
+  // any later is blocked.
+  const openCall = (withVideo: boolean) => {
+    setCallError(null);
+    // The window is what places the call; it announces itself when it
+    // has (lib/call-broadcast.ts) and this room refetches then.
+    openCallWindow(conversationSlug, { video: withVideo });
+  };
+
+  // Refusing a call, and hanging one up from the room, need no
+  // microphone — so they stay here rather than in the window.
+  const hangUp = async () => {
+    const consultationSlug = room?.activeConsultation?.slug;
+    if (!consultationSlug) return;
+    setCallBusy(true);
+    try {
+      await callService.endCall(consultationSlug);
+    } catch (caught) {
+      logStoreError("call end", caught);
+      setCallError(t("call.failed"));
+    } finally {
+      setCallBusy(false);
+      await load();
+    }
+  };
 
   const send = async () => {
     const content = draft.trim();
@@ -451,15 +472,23 @@ export function ChatPanel({
           </span>
         ) : null}
         <CallHeaderButtons
-          call={call}
           canCall={room.canCall}
           blockedReason={room.callBlockedReason}
+          activeCall={room.activeCall}
+          busy={callBusy}
+          onCall={openCall}
         />
         {headerAction}
       </header>
 
-      <CallBar call={call} partyName={partyName} />
-      <CallVideo call={call} />
+      <CallBar
+        activeCall={room.activeCall}
+        partyName={partyName}
+        busy={callBusy}
+        error={callError}
+        onOpen={() => openCall(false)}
+        onHangUp={() => void hangUp()}
+      />
 
       <div
         ref={threadRef}

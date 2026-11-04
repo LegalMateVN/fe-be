@@ -95,9 +95,12 @@ vừa xong, còn việc cuối thì chưa:
   màn (nút mở trang lớn và thu nhỏ ẩn đi vì thừa). Gắn ở `SiteShell` và layout
   khu luật sư, **trừ** chính trang `/messages` và `/lawyer/messages` (đó là bản
   lớn của nó) và trừ `/assistant`. Chỗ ngồi với trợ lý AI: hai nút tròn xếp dọc
-  cùng góc, chat nằm trên AI; mở cái này thì cái kia thu lại (dock gọi
-  `chatWidget.close()`, và dock tự thu khi thấy widget mở) vì panel AI rộng hơn
-  sẽ che mất dock. Luật sư không có nút AI nên dock hạ xuống sát đáy.
+  cùng góc phải dưới, chat nằm trên AI (luật sư không có nút AI nên dock hạ
+  xuống sát đáy); **ô chat mở ra bên trái cột nút chứ không đè lên trên**, căn
+  cùng mép dưới với nút — panel của trợ lý AI cũng dời về đúng chỗ ngồi đó
+  (`chat-widget.tsx`) nên hai ô trùng khít nhau. Hai ô dùng chung một chỗ nên
+  mở cái này thì cái kia thu lại (dock gọi `chatWidget.close()`, và dock tự thu
+  khi thấy widget mở).
 - ⬜ **Cuộc gọi mở cửa sổ riêng** như Messenger: route `/call/[slug]` không
   header/footer, `window.open` ~960×640, video người kia chiếm khung lớn và
   mình ở góc; chuông cuộc gọi đến hiện ở **mọi trang** (không chỉ trong phòng

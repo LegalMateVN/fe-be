@@ -68,9 +68,12 @@ export function ChatDock() {
             // it is a sheet over the whole screen.
             "fixed inset-0 z-50 flex flex-col overflow-hidden bg-background",
             "animate-in fade-in slide-in-from-bottom-4 duration-200",
-            "sm:inset-auto sm:right-6 sm:h-[min(460px,calc(100dvh-12rem))] sm:w-[340px]",
+            // Beside the launchers rather than on top of them: they stay
+            // reachable while the window is open, and the window stands
+            // on the same bottom edge they do.
+            "sm:inset-auto sm:right-23 sm:bottom-6 sm:w-[340px]",
+            "sm:h-[min(460px,calc(100dvh-4rem))]",
             "sm:rounded-2xl sm:border sm:border-border sm:shadow-2xl",
-            aboveAssistant ? "sm:bottom-[9.75rem]" : "sm:bottom-24",
           )}
         >
           <div className="flex h-10 shrink-0 items-center gap-1 border-b px-1.5">

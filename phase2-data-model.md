@@ -61,9 +61,9 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
   (xoá trong `AccountPurgeService.anonymize`) hay bản ghi cần giữ
   (`ON DELETE RESTRICT`) (§7).
 
-**Giao diện nhắn tin và gọi — nhánh `feat/messenger-ui`, chưa xong.** Trang
-`/messages` ba cột, thẻ file, dán ảnh, gửi nhiều file đã làm; bốn việc dưới đây
-vừa xong, còn việc cuối thì chưa:
+**Giao diện nhắn tin và gọi — nhánh `feat/messenger-ui`, đã xong.** Trang
+`/messages` ba cột, thẻ file, dán ảnh, gửi nhiều file đã làm; năm việc dưới đây
+cũng đã xong:
 
 - ✅ **Chấm đỏ chưa đọc tắt ngay.** Chạm vào phòng là đọc nó: focus ô nhập hoặc
   cuộn tới tin mới nhất đều gọi `markRead` (`chat-panel.tsx`), và chấm ở danh
@@ -101,12 +101,28 @@ vừa xong, còn việc cuối thì chưa:
   (`chat-widget.tsx`) nên hai ô trùng khít nhau. Hai ô dùng chung một chỗ nên
   mở cái này thì cái kia thu lại (dock gọi `chatWidget.close()`, và dock tự thu
   khi thấy widget mở).
-- ⬜ **Cuộc gọi mở cửa sổ riêng** như Messenger: route `/call/[slug]` không
-  header/footer, `window.open` ~960×640, video người kia chiếm khung lớn và
-  mình ở góc; chuông cuộc gọi đến hiện ở **mọi trang** (không chỉ trong phòng
-  chat), đóng cửa sổ là cúp máy. Hook `components/consultation/use-call.ts` đã
-  tách sẵn để cửa sổ đó dùng lại nguyên vẹn; popup chỉ mở được từ một cú bấm
-  của người dùng, bị chặn thì rơi về mở tab mới.
+- ✅ **Cuộc gọi mở cửa sổ riêng** (`app/call/[slug]`, `lib/call-window.ts`):
+  route không header/footer, `window.open` 960×640 đặt tên theo cuộc trò
+  chuyện nên bấm gọi lần nữa là nâng đúng cửa sổ đang mở chứ không mở cái thứ
+  hai; popup bị chặn thì rơi về tab mới, chặn nốt thì đi thẳng trong trang
+  hiện tại. Video người kia chiếm cả khung, mình nằm góc dưới phải, người kia
+  không bật camera thì hiện avatar + tên + trạng thái. **Media chỉ còn ở cửa
+  sổ**: `use-call.ts` nay chỉ cửa sổ dùng, phòng chat không chạm micro nữa —
+  nút gọi mở cửa sổ, thanh cuộc gọi trong phòng chỉ còn "mở cửa sổ" và "cúp
+  máy / từ chối" (hai việc này không cần micro).
+  - **Chuông ở mọi trang** (`components/consultation/call-ringer.tsx`, gắn ở
+    root layout cạnh `RealtimeEffect`, trừ chính `/call/`): hỏi
+    `GET /conversations/current-call` — endpoint mới trả cuộc gọi đang mở của
+    *người* chứ không của *phòng*, vì chuông phải tới được người đang ở bất kỳ
+    trang nào. Nhận máy mở cửa sổ ngay trong cú bấm (mở sau một `await` là bị
+    chặn), chính cửa sổ mới là bên bắt máy; từ chối thì gọi thẳng `call/end`.
+  - **Đóng cửa sổ là cúp máy**: `pagehide` gửi `call/end` bằng `fetch` kèm
+    `keepalive` (trang đang đóng không kịp `await`). Cron dọn cuộc treo vẫn là
+    lưới cuối.
+  - **Cửa sổ báo ngược về trang** (`lib/call-broadcast.ts`, `BroadcastChannel`,
+    không mang dữ liệu y như hint của Agora): không ai gửi hint cho chính mình,
+    nên nếu không có cái này thì phòng vừa bấm gọi sẽ còn hiện nút gọi tới tận
+    vòng poll sau. Cửa sổ báo "hỏi lại", mọi tab đang mở `requestSync`.
 
 Theo đúng convention hiện có của `backend/`: bảng PascalCase số nhiều, `id`
 integer tự tăng, cột `slug` uuid cho những gì lộ ra URL, cột camelCase, enum là

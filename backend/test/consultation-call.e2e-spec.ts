@@ -190,6 +190,30 @@ describe('ConsultationCallService (database)', () => {
     ]);
   });
 
+  // The ring has to reach whoever is called wherever they are, not only
+  // in the room — so it is also findable from the person alone.
+  it('finds the open call from the person, not just from the room', async () => {
+    const room = await openRoom();
+    expect(await messages.currentCall(asLawyer(room))).toBeNull();
+
+    const calling = await calls.join(asClient(room), room.consultation.slug);
+    const ringing = await messages.currentCall(asLawyer(room));
+    expect(ringing).toMatchObject({
+      conversationSlug: room.conversation.slug,
+      consultationSlug: room.consultation.slug,
+      serviceName: room.consultation.serviceName,
+      call: { callId: calling.callId, mine: false, answeredAt: null },
+    });
+    expect(ringing?.otherParty.name).toBe(room.client.name);
+    // The caller's own side of the same call says it is theirs, so their
+    // screen does not ring at them.
+    expect((await messages.currentCall(asClient(room)))?.call.mine).toBe(true);
+
+    // A call that is over is not a call: nothing left to ring about.
+    await calls.end(asClient(room), room.consultation.slug);
+    expect(await messages.currentCall(asLawyer(room))).toBeNull();
+  });
+
   it('keeps one open call however many times either side joins', async () => {
     const room = await openRoom();
     const first = await calls.join(asClient(room), room.consultation.slug);

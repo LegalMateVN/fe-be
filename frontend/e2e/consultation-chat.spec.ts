@@ -371,6 +371,58 @@ test.describe.serial("chatting inside a consultation", () => {
     await dock.getByTestId("chat-dock-close").click();
   });
 
+  // A pair keeps one thread across every consultation they have together
+  // and messages are kept for three years (§3.2), so the room has to be
+  // able to read back past the page it opens on.
+  test("the thread reads back past the page it opens on", async ({
+    request,
+  }) => {
+    test.setTimeout(120_000);
+    const detail = await request.get(`${API_URL}/consultations/${slug}`, {
+      headers: { Authorization: `Bearer ${client.token}` },
+    });
+    const conversationSlug: string = (await detail.json()).data
+      .conversationSlug;
+
+    // Enough to push the opening page past the oldest message.
+    for (let number = 1; number <= 55; number += 1) {
+      const sent = await request.post(
+        `${API_URL}/conversations/${conversationSlug}/messages`,
+        {
+          headers: { Authorization: `Bearer ${client.token}` },
+          data: {
+            content: `Tin cũ số ${number}`,
+            clientMessageId: crypto.randomUUID(),
+          },
+        },
+      );
+      expect(sent.ok()).toBe(true);
+    }
+
+    await clientPage.goto(`/messages/${conversationSlug}`);
+    const panel = clientPage.getByTestId("chat-panel");
+    await expect(panel).toContainText("Tin cũ số 55");
+    // The first message of the run is older than the page the room opens
+    // on, so it cannot be there yet.
+    await expect(panel.getByText("Tin cũ số 1", { exact: true })).toHaveCount(0);
+
+    // Scrolling to the top is the ask for the page above.
+    await clientPage.getByTestId("chat-thread").evaluate((box) => {
+      box.scrollTop = 0;
+    });
+    await expect(panel.getByText("Tin cũ số 1", { exact: true })).toBeVisible();
+    // Reading back does not throw away what was already there.
+    await expect(panel).toContainText("Tin cũ số 55");
+    // Older messages go in ABOVE the line being read, so the view has to
+    // move down by exactly as much as the thread grew. Left alone it
+    // would stay at the top, which reads as a jump to the oldest message.
+    await expect
+      .poll(() =>
+        clientPage.getByTestId("chat-thread").evaluate((box) => box.scrollTop),
+      )
+      .toBeGreaterThan(0);
+  });
+
   test("the room opens before the start, and says it has not started yet", async () => {
     // Inside the 5-minute window of §1: the client may write ahead.
     await confirmConsultationStartingIn(slug, 3);
@@ -423,6 +475,11 @@ test.describe.serial("chatting inside a consultation", () => {
       "Chỉ nhắn tin được khi buổi tư vấn đang diễn ra",
     );
     // The history stays readable: it is the evidence in a dispute (§7).
+    // The thread is long by now, so the opening message is a page back —
+    // reading back has to keep working once the composer is shut.
+    await lawyerPage.getByTestId("chat-thread").evaluate((box) => {
+      box.scrollTop = 0;
+    });
     await expect(lawyerPage.getByTestId("chat-panel")).toContainText(
       "Chào luật sư, tôi cần tư vấn.",
     );

@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 
 import { ChatWidget } from "@/components/chat-widget";
+import { ChatDock } from "@/components/messenger/chat-dock";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
 
@@ -33,6 +34,9 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <main className="flex-1">{children}</main>
       <SiteFooter />
       <ChatWidget />
+      {/* Not on the app screens above: /messages is this dock full size,
+          and /assistant is the AI widget full size. */}
+      <ChatDock />
     </div>
   );
 }

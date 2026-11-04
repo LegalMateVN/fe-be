@@ -332,6 +332,45 @@ test.describe.serial("chatting inside a consultation", () => {
     await expect(details).toBeVisible();
   });
 
+  // The dock: the messenger in the corner of every other page. What
+  // matters is that it keeps its place while the reader moves around the
+  // site, because its state is in the store and not in the URL.
+  test("the dock writes from any page and keeps its thread while browsing", async () => {
+    await clientPage.goto("/lawyers");
+    await clientPage.getByTestId("chat-dock-launcher").click();
+    const dock = clientPage.getByTestId("chat-dock");
+    await expect(dock.getByTestId("messenger-threads")).toBeVisible();
+
+    await dock.getByTestId("conversation-row").first().click();
+    await expect(dock.getByTestId("chat-panel")).toContainText(lawyerName);
+    await dock.getByTestId("chat-input").fill("Gửi từ dock.");
+    await dock.getByTestId("chat-send").click();
+    await expect(dock.getByTestId("chat-panel")).toContainText("Gửi từ dock.");
+
+    // Another page, without a reload: the window is still open on the
+    // same thread.
+    await clientPage
+      .getByRole("banner")
+      .getByRole("link", { name: "LegalMateVN" })
+      .click();
+    await expect(clientPage).toHaveURL(/\/$/);
+    await expect(dock.getByTestId("chat-panel")).toContainText("Gửi từ dock.");
+
+    // Minimized it is out of the way, and the launcher brings back the
+    // same thread.
+    await dock.getByTestId("chat-dock-minimize").click();
+    await expect(dock).toHaveCount(0);
+    await clientPage.getByTestId("chat-dock-launcher").click();
+    await expect(dock.getByTestId("chat-panel")).toContainText("Gửi từ dock.");
+
+    // Closing is done with that conversation: the next open starts on the
+    // list again.
+    await dock.getByTestId("chat-dock-close").click();
+    await clientPage.getByTestId("chat-dock-launcher").click();
+    await expect(dock.getByTestId("messenger-threads")).toBeVisible();
+    await dock.getByTestId("chat-dock-close").click();
+  });
+
   test("the room opens before the start, and says it has not started yet", async () => {
     // Inside the 5-minute window of §1: the client may write ahead.
     await confirmConsultationStartingIn(slug, 3);

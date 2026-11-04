@@ -62,8 +62,8 @@ Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
   (`ON DELETE RESTRICT`) (§7).
 
 **Giao diện nhắn tin và gọi — nhánh `feat/messenger-ui`, chưa xong.** Trang
-`/messages` ba cột, thẻ file, dán ảnh, gửi nhiều file đã làm; ba việc dưới đây
-vừa xong, còn hai việc cuối thì chưa:
+`/messages` ba cột, thẻ file, dán ảnh, gửi nhiều file đã làm; bốn việc dưới đây
+vừa xong, còn việc cuối thì chưa:
 
 - ✅ **Chấm đỏ chưa đọc tắt ngay.** Chạm vào phòng là đọc nó: focus ô nhập hoặc
   cuộn tới tin mới nhất đều gọi `markRead` (`chat-panel.tsx`), và chấm ở danh
@@ -84,11 +84,20 @@ vừa xong, còn hai việc cuối thì chưa:
   (`ChatPanel` nhận `headerAction`, trang phiên tư vấn không truyền gì). Lựa
   chọn nhớ trong localStorage (`messenger.details`), và vẫn ẩn sẵn dưới màn
   `xl` — nút cũng chỉ hiện từ `xl` trở lên vì dưới đó không có cột để ẩn.
-- ⬜ **Dock chat nổi ở mọi trang** như Messenger: nút tròn góc phải dưới có
-  badge chưa đọc, mở cửa sổ nhỏ ~340×460 (danh sách → chọn người → nhắn), thu
-  nhỏ/đóng/mở trang lớn, trạng thái giữ trong store nên chuyển trang không mất;
-  mobile mở dạng sheet toàn màn. Phải sắp chỗ với nút trợ lý AI đang nổi sẵn ở
-  góc đó.
+- ✅ **Dock chat nổi ở mọi trang** (`components/messenger/chat-dock.tsx`): nút
+  tròn góc phải dưới kèm số tin chưa đọc, mở cửa sổ 340×460 đi đúng đường
+  danh sách → chọn người → nhắn, dùng lại nguyên `MessengerThreads` (prop
+  `onPick` mở phòng tại chỗ thay vì đổi URL) và `ChatPanel fill`, nên phòng
+  trong dock giống hệt phòng trang lớn. Ba nút ở thanh trên: mở trang lớn, thu
+  nhỏ (giữ phòng đang xem), đóng (lần mở sau quay về danh sách). Phòng đang xem
+  nằm ở `store/chat-dock-store.ts` chứ không nằm trong URL — vừa để dock không
+  kéo người đọc đi đâu, vừa để chuyển trang không mất chỗ. Mobile là sheet toàn
+  màn (nút mở trang lớn và thu nhỏ ẩn đi vì thừa). Gắn ở `SiteShell` và layout
+  khu luật sư, **trừ** chính trang `/messages` và `/lawyer/messages` (đó là bản
+  lớn của nó) và trừ `/assistant`. Chỗ ngồi với trợ lý AI: hai nút tròn xếp dọc
+  cùng góc, chat nằm trên AI; mở cái này thì cái kia thu lại (dock gọi
+  `chatWidget.close()`, và dock tự thu khi thấy widget mở) vì panel AI rộng hơn
+  sẽ che mất dock. Luật sư không có nút AI nên dock hạ xuống sát đáy.
 - ⬜ **Cuộc gọi mở cửa sổ riêng** như Messenger: route `/call/[slug]` không
   header/footer, `window.open` ~960×640, video người kia chiếm khung lớn và
   mình ở góc; chuông cuộc gọi đến hiện ở **mọi trang** (không chỉ trong phòng

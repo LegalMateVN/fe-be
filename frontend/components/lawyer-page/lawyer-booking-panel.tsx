@@ -122,8 +122,9 @@ export function LawyerBookingPanel({
   const [problem, setProblem] = useState(prefill?.problem ?? "");
   // What the client wants: writing only, or writing plus a call. Resolved
   // against the chosen service, so picking a chat-only service after
-  // asking for a call never books a call (§3.1).
-  const [wantsCall, setWantsCall] = useState(false);
+  // asking for a call never books a call (§3.1). A "book again" link
+  // (rebookHref) arrives with the channel of the finished consultation.
+  const [wantsCall, setWantsCall] = useState(prefill?.channel === "call");
   const [draft, setDraft] = useState<BookingDraft | null>(null);
   const [draftKey, setDraftKey] = useState(0);
   const day =
@@ -215,7 +216,13 @@ export function LawyerBookingPanel({
           <Notice tone="warning">{t("lawyerPage.notAccepting")}</Notice>
         )}
         {prefill && !preview && (
-          <Notice tone="muted">{t("aiSuggest.prefilled")}</Notice>
+          <Notice tone="muted">
+            {t(
+              prefill.origin === "rebook"
+                ? "lawyerPage.rebookPrefilled"
+                : "aiSuggest.prefilled",
+            )}
+          </Notice>
         )}
 
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">

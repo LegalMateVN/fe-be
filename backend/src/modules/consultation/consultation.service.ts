@@ -18,6 +18,12 @@ import {
   SelectQueryBuilder,
 } from 'typeorm';
 import { ConsultationMessage } from '../consultation-messages/schemas/consultation-message.schema';
+import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
+import { LawyerService as LawyerOffering } from '../lawyer/entities/lawyer-service.entity';
+import {
+  AvailabilityStatus,
+  VerificationStatus,
+} from '../lawyer/enums/lawyer.enums';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { ConsultationReport } from '../report/report.mapper';
 import { canDispute, canReport } from '../report/report.rules';
@@ -26,6 +32,12 @@ import { ConsultationReview } from '../review/review.mapper';
 import { canReview } from '../review/review.rules';
 import { ReviewService } from '../review/review.service';
 import { UserService } from '../user/user.service';
+import {
+  RebookLawyerState,
+  RebookOffer,
+  isRebookable,
+  rebookOffer,
+} from './consultation-booking.rules';
 import { canAdminReadTranscript } from './consultation-lifecycle.rules';
 import {
   AdminConsultation,
@@ -77,6 +89,9 @@ export type ScheduledBooking = Pick<
 export type ClientConsultationDetail = ClientConsultation & {
   review: ConsultationReview | null;
   canReview: boolean;
+  // Hiring this lawyer again once the consultation is over (isRebookable);
+  // null while it is still live, or disputed.
+  rebook: RebookOffer | null;
   // The client's own reports on it, and what they can still file.
   reports: ConsultationReport[];
   canReport: boolean;
@@ -161,6 +176,10 @@ export class ConsultationService {
     private readonly consultationRepository: Repository<Consultation>,
     @InjectRepository(ConsultationEvent)
     private readonly eventRepository: Repository<ConsultationEvent>,
+    // The lawyer's packages, for the "book again" card of a finished
+    // consultation (read through the entity, like the booking service).
+    @InjectRepository(LawyerOffering)
+    private readonly offeringRepository: Repository<LawyerOffering>,
     @InjectModel(ConsultationMessage.name)
     private readonly messageModel: Model<ConsultationMessage>,
     private readonly userService: UserService,
@@ -203,16 +222,18 @@ export class ConsultationService {
     if (!consultation) {
       throw new NotFoundException(t('consultation.notFound'));
     }
-    const [review, reports, rules] = await Promise.all([
+    const [review, reports, rules, rebook] = await Promise.all([
       this.reviewService.findForConsultation(consultation.id),
       this.reportService.findForReporter(consultation.id, clientId),
       this.mappingRules(),
+      this.rebookFor(consultation),
     ]);
     const disputable = canDispute(consultation, rules.now);
     return {
       ...this.toClient(consultation, rules),
       review,
       canReview: review === null && canReview(consultation.status),
+      rebook,
       reports,
       canReport: canReport(consultation.status),
       canDispute: disputable,
@@ -496,6 +517,52 @@ export class ConsultationService {
   private async mappingRules(): Promise<MappingRules> {
     const { cancelCutoffMinutes } = await this.platformSettingsService.get();
     return { now: new Date(), cancelCutoffMinutes };
+  }
+
+  // What the "book again" card needs: null while the consultation can still
+  // be continued in its own room, otherwise whether this lawyer can be
+  // hired again and on which package. Only a hint for the booking panel —
+  // POST /consultations checks everything again when the client books.
+  private async rebookFor(
+    consultation: Consultation,
+  ): Promise<RebookOffer | null> {
+    if (!isRebookable(consultation.status)) return null;
+    const lawyer = consultation.lawyerProfile;
+    const [offerings, busy] = await Promise.all([
+      this.offeringRepository.find({
+        where: { lawyerProfileId: lawyer.id, isActive: true },
+        select: { id: true, allowInstant: true },
+      }),
+      // `busy` is derived, never stored (LawyerPresenceService): a lawyer in
+      // a consultation cannot take an instant request, whatever their
+      // status says.
+      this.consultationRepository.existsBy({
+        lawyerProfileId: lawyer.id,
+        status: ConsultationStatus.IN_PROGRESS,
+      }),
+    ]);
+    const state: RebookLawyerState = {
+      isApproved: lawyer.verificationStatus === VerificationStatus.APPROVED,
+      isAcceptingRequests: lawyer.isAcceptingRequests,
+      isAccountOpen: this.isAccountOpen(lawyer),
+      activeServices: offerings.map((offering) => ({
+        id: offering.id,
+        allowsInstant: offering.allowInstant,
+      })),
+      isAvailableNow:
+        !busy && lawyer.availabilityStatus === AvailabilityStatus.AVAILABLE_NOW,
+    };
+    return rebookOffer(
+      { serviceId: consultation.serviceId, mode: consultation.mode },
+      state,
+    );
+  }
+
+  // The client's query reads with `withDeleted`, so a lawyer whose account
+  // is gone still joins — the detail page keeps working — and has to be
+  // ruled out here by hand.
+  private isAccountOpen(lawyer: LawyerProfile): boolean {
+    return lawyer.user.isActive && lawyer.user.deletedAt === null;
   }
 
   private toClient(

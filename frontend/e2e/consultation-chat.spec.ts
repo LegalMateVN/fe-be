@@ -375,6 +375,30 @@ test.describe.serial("chatting inside a consultation", () => {
     await dock.getByTestId("chat-dock-close").click();
   });
 
+  // The lawyer portal's sidebar carries the same count as the client
+  // header's menu, so a lawyer working on any page of the portal can see
+  // that something is waiting without the dock being open.
+  test("the lawyer's sidebar counts unread messages", async () => {
+    // Read everything first, so what the badge shows next is only what
+    // this test sends.
+    await openThread(lawyerPage, "lawyer");
+    await lawyerPage.getByTestId("chat-input").click();
+    await lawyerPage.goto("/lawyer/consultations");
+    const badge = lawyerPage.getByTestId("lawyer-nav-unread");
+    await expect(badge).toHaveCount(0);
+
+    await openThread(clientPage, "client");
+    await clientPage.getByTestId("chat-input").fill("Luật sư xem giúp em với.");
+    await clientPage.getByTestId("chat-send").click();
+    await expect(badge).toBeVisible({ timeout: SYNC_TIMEOUT_MS });
+
+    // Reading the thread puts it out at once, like the dot in the list.
+    await lawyerPage.getByRole("link", { name: "Tin nhắn" }).click();
+    await lawyerPage.getByTestId("conversation-row").first().click();
+    await lawyerPage.getByTestId("chat-input").click();
+    await expect(badge).toHaveCount(0);
+  });
+
   test("the room opens before the start, and says it has not started yet", async () => {
     // Inside the 5-minute window of §1: the client may write ahead.
     await confirmConsultationStartingIn(slug, 3);

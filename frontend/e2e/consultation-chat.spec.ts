@@ -181,14 +181,18 @@ test.describe.serial("chatting inside a consultation", () => {
 
   // The bell is for someone who is not looking at the room: the backend
   // sends one per thread while it is unread (notifyOnce), and it has to
-  // lead back to the consultation the message was written in.
+  // land in the room itself — the consultation page only links on to it,
+  // so stopping there would cost the reader a second click.
   test("the lawyer's message leaves a line in the client's bell", async () => {
     await clientPage.goto("/consultations");
     await clientPage.getByRole("button", { name: "Thông báo" }).click();
     const line = clientPage.getByText(`${lawyerName} đã nhắn cho bạn`);
     await expect(line).toBeVisible();
     await line.click();
-    await expect(clientPage).toHaveURL(new RegExp(`/consultations/${slug}$`));
+    await expect(clientPage).toHaveURL(/\/messages\/[0-9a-f-]{36}$/);
+    await expect(clientPage.getByTestId("chat-panel")).toContainText(
+      "Chào bạn, bạn gửi hợp đồng nhé.",
+    );
   });
 
   test("the client sends a file and the lawyer opens it", async () => {
@@ -421,6 +425,30 @@ test.describe.serial("chatting inside a consultation", () => {
         clientPage.getByTestId("chat-thread").evaluate((box) => box.scrollTop),
       )
       .toBeGreaterThan(0);
+  });
+
+  // The lawyer portal's sidebar carries the same count as the client
+  // header's menu, so a lawyer working on any page of the portal can see
+  // that something is waiting without the dock being open.
+  test("the lawyer's sidebar counts unread messages", async () => {
+    // Read everything first, so what the badge shows next is only what
+    // this test sends.
+    await openThread(lawyerPage, "lawyer");
+    await lawyerPage.getByTestId("chat-input").click();
+    await lawyerPage.goto("/lawyer/consultations");
+    const badge = lawyerPage.getByTestId("lawyer-nav-unread");
+    await expect(badge).toHaveCount(0);
+
+    await openThread(clientPage, "client");
+    await clientPage.getByTestId("chat-input").fill("Luật sư xem giúp em với.");
+    await clientPage.getByTestId("chat-send").click();
+    await expect(badge).toBeVisible({ timeout: SYNC_TIMEOUT_MS });
+
+    // Reading the thread puts it out at once, like the dot in the list.
+    await lawyerPage.getByRole("link", { name: "Tin nhắn" }).click();
+    await lawyerPage.getByTestId("conversation-row").first().click();
+    await lawyerPage.getByTestId("chat-input").click();
+    await expect(badge).toHaveCount(0);
   });
 
   test("the room opens before the start, and says it has not started yet", async () => {

@@ -271,6 +271,8 @@ describe('ConsultationCallService (database)', () => {
     const bells = await missedCalls(given.lawyer.user.id);
     expect(bells).toHaveLength(1);
     expect(bells[0].data).toMatchObject({
+      // Calling back lives in the room, so the bell goes straight there.
+      conversationSlug: given.conversation.slug,
       consultationSlug: given.consultation.slug,
       name: given.client.name,
     });
@@ -298,7 +300,12 @@ describe('ConsultationCallService (database)', () => {
     // Closed by the cron, so nobody is recorded as having ended it.
     expect(call.endedById).toBeNull();
     expect(call.durationSeconds).toBe(0);
-    expect(await missedCalls(room.client.id)).toHaveLength(1);
+    const bells = await missedCalls(room.client.id);
+    expect(bells).toHaveLength(1);
+    // The sweep loads the consultation without its thread, so the slug
+    // has to be read on the way out — otherwise this bell would be the
+    // one that leads nowhere.
+    expect(bells[0].data.conversationSlug).toBe(room.conversation.slug);
   });
 
   it('closes a call left open by a consultation that is over', async () => {

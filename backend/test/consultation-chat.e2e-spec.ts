@@ -270,6 +270,9 @@ describe('ConsultationMessagesService (database)', () => {
     // app, and will later be pushed to a device.
     expect(JSON.stringify(notification.data)).not.toContain(secret);
     expect(notification.data).toEqual({
+      // The bell opens the room itself, so it needs the thread's slug
+      // and not only the consultation's.
+      conversationSlug: room.conversation.slug,
       consultationSlug: room.consultation.slug,
       serviceName: room.consultation.serviceName,
       name: room.client.name,

@@ -146,3 +146,13 @@ export class ChatMessage extends Document {
 }
 
 export const ChatMessageSchema = SchemaFactory.createForClass(ChatMessage);
+
+// Reading one session's turns in order — the chat itself, and the
+// admin's question statistics pairing an answer with the question above
+// it (question-stats.rules.ts).
+ChatMessageSchema.index({ sessionId: 1, createdAt: 1 });
+// The statistics scan: questions of a date range, newest first, and the
+// answers of one range grouped by status or practice area.
+ChatMessageSchema.index({ role: 1, createdAt: -1 });
+// The answers the assistant could not give, newest first.
+ChatMessageSchema.index({ status: 1, createdAt: -1 });

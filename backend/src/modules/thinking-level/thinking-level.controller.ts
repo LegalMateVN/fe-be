@@ -24,9 +24,10 @@ export class ThinkingLevelController {
     ResponseData<(ThinkingLevel & { isMostUsed: boolean })[]>
   > {
     const levels = await this.thinkingLevelService.findAllActive();
-    const mostUsedId = await this.thinkingLevelService.getMostUsedThinkingLevelId(
-      levels.map((level) => level.id),
-    );
+    const mostUsedId =
+      await this.thinkingLevelService.getMostUsedThinkingLevelId(
+        levels.map((level) => level.id),
+      );
     const result = levels.map((level) => ({
       ...level,
       isMostUsed: mostUsedId !== null && level.id === mostUsedId,

@@ -1,8 +1,6 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class AddTokenUsageToChatSessions1700000000006
-  implements MigrationInterface
-{
+export class AddTokenUsageToChatSessions1700000000006 implements MigrationInterface {
   name = 'AddTokenUsageToChatSessions1700000000006';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

@@ -1,0 +1,202 @@
+import type { ConsultationChannel } from "@/types/lawyer";
+import type { ConsultationReport } from "@/types/report";
+
+// Mirrors backend/src/modules/consultation (consultation.enums.ts,
+// consultation.mapper.ts).
+
+export type ConsultationMode = "scheduled" | "instant";
+
+export type ConsultationStatus =
+  | "requested"
+  | "confirmed"
+  | "in_progress"
+  | "rejected"
+  | "expired"
+  | "cancelled"
+  | "completed"
+  | "disputed";
+
+// Where the money is (phase2-data-model.md §6).
+export type SettlementStatus =
+  | "held"
+  | "released"
+  | "settled"
+  | "refunded"
+  | "partially_refunded";
+
+// "admin" when a forced deletion of one side's account cancelled it.
+export type CancelledBy = "client" | "lawyer" | "admin";
+
+// The lawyer's "Kết quả tư vấn", required to complete a consultation.
+export interface ConsultationOutcome {
+  summary: string;
+  legalBasis: string;
+  recommendations: string;
+  submittedAt: string;
+}
+
+// The other side. name is null for a deleted account (shown as "Tài khoản
+// đã xoá").
+export interface ConsultationPerson {
+  name: string | null;
+  avatarUrl: string | null;
+}
+
+interface ConsultationBase {
+  slug: string;
+  // The chat room for this pair; null on a booking made before step 6.
+  conversationSlug: string | null;
+  mode: ConsultationMode;
+  channel: ConsultationChannel;
+  status: ConsultationStatus;
+  settlementStatus: SettlementStatus;
+  startAt: string;
+  endAt: string;
+  respondBy: string;
+  serviceName: string;
+  price: number;
+  problemDescription: string;
+  cancelledBy: CancelledBy | null;
+  // A cancellation's or a rejection's reason.
+  cancelReason: string | null;
+  outcome: ConsultationOutcome | null;
+  completedAt: string | null;
+  createdAt: string;
+}
+
+export interface ClientConsultation extends ConsultationBase {
+  lawyer: ConsultationPerson & { slug: string };
+  actions: { canCancel: boolean; cancelDeadline: string | null };
+}
+
+export interface LawyerConsultation extends ConsultationBase {
+  client: ConsultationPerson;
+  platformFee: number;
+  lawyerEarning: number;
+  // When a released earning becomes withdrawable.
+  settleAt: string | null;
+  actions: {
+    canRespond: boolean;
+    canCancel: boolean;
+    cancelDeadline: string | null;
+    canSubmitSummary: boolean;
+  };
+}
+
+// The client's review of a consultation, as the client and the lawyer see it.
+export interface ConsultationReview {
+  rating: number;
+  comment: string | null;
+  isAnonymous: boolean;
+  // Hidden by an admin: off the public profile and the rating.
+  isHidden: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ClientConsultationDetail extends ClientConsultation {
+  review: ConsultationReview | null;
+  canReview: boolean;
+  // The client's own reports on it, newest first.
+  reports: ConsultationReport[];
+  canReport: boolean;
+  canDispute: boolean;
+  disputeDeadline: string | null;
+}
+
+export interface LawyerConsultationDetail extends LawyerConsultation {
+  review: ConsultationReview | null;
+  dispute: ConsultationReport | null;
+}
+
+export interface ReviewPayload {
+  rating: number;
+  comment: string;
+  isAnonymous: boolean;
+}
+
+export type ClientConsultationTab = "upcoming" | "past";
+export type LawyerConsultationTab = "requests" | "upcoming" | "past";
+export type AdminConsultationTab = "all" | "overdue";
+
+// Who acted on a consultation: one of its two sides, an admin (a forced
+// deletion), or the cron.
+export type ConsultationActor = "client" | "lawyer" | "admin" | "system";
+
+// An account as an admin sees it: the real name, a deleted one's too.
+export interface AdminConsultationPerson {
+  id: number;
+  name: string;
+  email: string;
+  isDeleted: boolean;
+}
+
+export interface AdminConsultation extends Omit<ConsultationBase, "cancelledBy"> {
+  cancelledBy: ConsultationActor | null;
+  client: AdminConsultationPerson;
+  lawyer: AdminConsultationPerson & { slug: string };
+  platformFeePercent: number;
+  platformFee: number;
+  lawyerEarning: number;
+  settleAt: string | null;
+  // Set once the time is up and the outcome is still missing.
+  overdueSince: string | null;
+}
+
+// One line of ConsultationEvents (status_changed carries { from, to }).
+export interface AdminConsultationEvent {
+  type: string;
+  actor: ConsultationActor;
+  metadata: Record<string, string | number | null>;
+  createdAt: string;
+}
+
+export interface AdminConsultationDetail extends AdminConsultation {
+  // Oldest first.
+  events: AdminConsultationEvent[];
+  review: ConsultationReview | null;
+  reports: ConsultationReport[];
+  // Its messages can be read: past its time with no outcome, disputed or
+  // reported (the evidence for a decision).
+  transcriptAvailable: boolean;
+}
+
+// One message of the consultation, as an admin reads it.
+export interface AdminConsultationMessage {
+  id: string;
+  type: string;
+  sender: ConsultationActor;
+  content: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminConsultationFilters {
+  tab: AdminConsultationTab;
+  status?: ConsultationStatus;
+  settlementStatus?: SettlementStatus;
+  mode?: ConsultationMode;
+  search?: string;
+}
+
+export interface ConsultationOutcomePayload {
+  summary: string;
+  legalBasis: string;
+  recommendations: string;
+}
+
+// No time to pick: it starts when the lawyer accepts.
+export interface CreateInstantConsultationPayload {
+  serviceId: number;
+  // Left out means chat; "call" only works on a service that allows it.
+  channel?: ConsultationChannel;
+  problemDescription: string;
+}
+
+export interface CreateConsultationPayload {
+  serviceId: number;
+  // Left out means chat; "call" only works on a service that allows it.
+  channel?: ConsultationChannel;
+  startAt: string;
+  problemDescription: string;
+}

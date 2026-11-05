@@ -20,8 +20,11 @@ services:
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
+    # Host-side ports của db/mongo/minio đọc từ .env (biến *_HOST_PORT, xem
+    # .env.example) — mặc định giữ nguyên như cũ, chỉ set khi máy đã có
+    # service khác chiếm các cổng này.
     ports:
-      - "5433:5432"
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     networks:
@@ -35,14 +38,19 @@ services:
     container_name: legalai_mongo
     restart: always
     ports:
-      - "27018:27017"
+      - "${MONGO_HOST_PORT:-27018}:27017"
     volumes:
       - mongo_data:/data/db
     networks:
       - legalai_net
 
   minio:
-    image: minio/minio:latest
+    # minio/minio (Docker Hub) và quay.io/minio/minio không còn public nữa —
+    # pull báo "repository does not exist". pgsty/minio là bản fork cộng đồng
+    # build từ cùng source MinIO (cùng binary, lệnh `server`, biến
+    # MINIO_ROOT_*, định dạng dữ liệu), nên volume minio_data cũ dùng tiếp
+    # được. Ghim version cụ thể thay vì :latest.
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
     # MinIO's own S3 request validation rejects Host headers containing "_"
     # (RFC 1123 hostname rules) — hyphen, not underscore, so cross-repo
     # callers (see ../../ai/docker-compose.yml) that reach this container by
@@ -55,8 +63,8 @@ services:
       MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
       MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "${MINIO_HOST_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_HOST_PORT:-9001}:9001"
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"
@@ -79,6 +87,9 @@ services:
       DB_PORT: "5432"
       MONGODB_URI: mongodb://mongo:27017/legalai
       MINIO_ENDPOINT: minio
+      # Port bên trong legalai_net luôn là 9000 — .env có thể set MINIO_PORT
+      # theo MINIO_HOST_PORT cho lúc chạy backend ngoài Docker.
+      MINIO_PORT: "9000"
       # AI service lives in the sibling ../ai repo, reachable on the shared
       # legalai_net network by the container name it publishes itself under.
       AI_SERVICE_URL: http://legalai_ai_service:8000

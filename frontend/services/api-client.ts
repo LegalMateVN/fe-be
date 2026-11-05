@@ -1,4 +1,5 @@
 import axios from "axios";
+import { loginPathForPath } from "@/lib/portal";
 import { useAuthStore } from "@/store/auth-store";
 import { useLocaleStore } from "@/store/locale-store";
 import type { PageMeta } from "@/types/pagination";
@@ -26,15 +27,13 @@ apiClient.interceptors.request.use(
 );
 
 // 401 = the token expired/is invalid — clears the login session and
-// redirects to the login page.
+// redirects to the sign-in page of the area the browser is in.
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
     if (typeof window !== "undefined" && error.response?.status === 401) {
       useAuthStore.getState().logout();
-      const loginPath = window.location.pathname.startsWith("/admin")
-        ? "/admin/login"
-        : "/login";
+      const loginPath = loginPathForPath(window.location.pathname);
 
       if (window.location.pathname !== loginPath) {
         window.location.href = loginPath;

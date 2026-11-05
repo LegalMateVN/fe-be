@@ -17,6 +17,7 @@ import { CurrentUser } from 'src/decorators/current-user.decorator';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
+import { throttleLimit } from 'src/guards/throttler.guard';
 import { ChatAttachmentService } from './chat-attachment.service';
 
 // 10 times/minute/user — comfortable enough for real usage (a few
@@ -24,7 +25,10 @@ import { ChatAttachmentService } from './chat-attachment.service';
 // (JwtAuthGuard runs BEFORE ThrottlerGuard in the @UseGuards list, so
 // req.user is already set by the time getTracker runs — see
 // app.module.ts::ThrottlerModule.forRoot).
-const UPLOAD_RATE_LIMIT = { default: { limit: 10, ttl: 60_000 } };
+// Raised for the e2e suite the same way as the others (see throttleLimit).
+const UPLOAD_RATE_LIMIT = {
+  default: { limit: throttleLimit('UPLOAD_THROTTLE_LIMIT', 10), ttl: 60_000 },
+};
 
 // Doesn't require a session to exist — picking a file on the "new
 // conversation" screen (no session created yet) can still upload+resolve,
@@ -82,10 +86,7 @@ export class ChatAttachmentController {
     @CurrentUser() user: any,
     @Query('objectKey') objectKey: string,
   ) {
-    const url = await this.chatAttachmentService.getViewUrl(
-      user.id,
-      objectKey,
-    );
+    const url = await this.chatAttachmentService.getViewUrl(user.id, objectKey);
     return new ResponseData({ url }, HttpStatus.OK, HttpMessage.OK);
   }
 }

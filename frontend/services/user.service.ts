@@ -2,19 +2,22 @@ import { apiClient, type ApiEnvelope } from "./api-client";
 import type {
   ChangePasswordPayload,
   CreateUserPayload,
+  DeleteAccountPayload,
   UpdateProfilePayload,
   UpdateUserPayload,
   User,
 } from "@/types/user";
 import type { PaginatedResponse } from "@/types/pagination";
 
-export type UserStatusFilter = "active" | "locked";
+export type UserStatusFilter = "active" | "locked" | "deleted";
+export type UserRoleFilter = "user" | "lawyer";
 
 export interface GetUsersParams {
   page: number;
   limit: number;
   search?: string;
   status?: UserStatusFilter;
+  role?: UserRoleFilter;
   nameSortOrder?: "ASC" | "DESC";
 }
 
@@ -77,12 +80,51 @@ export async function uploadAvatar(file: File): Promise<User> {
 }
 
 export async function removeAvatar(): Promise<User> {
-  const response = await apiClient.delete<ApiEnvelope<User>>(
-    "/users/me/avatar",
+  const response =
+    await apiClient.delete<ApiEnvelope<User>>("/users/me/avatar");
+  return response.data.data;
+}
+
+// Soft delete — restorable by an admin until the grace period ends.
+export async function deleteUser(id: number | string): Promise<void> {
+  await apiClient.delete(`/users/${id}`);
+}
+
+// Deletes an account that still holds money: the balance is written out of
+// the system and the admin hands it over by other means (see §7).
+export interface ForcedDeletion {
+  deletedId: number;
+  refundedAmount: number;
+  cancelledConsultations: number;
+}
+
+export async function forceDeleteUser(
+  id: number | string,
+  note: string,
+): Promise<ForcedDeletion> {
+  const response = await apiClient.post<ApiEnvelope<ForcedDeletion>>(
+    `/users/${id}/force-delete`,
+    { note },
   );
   return response.data.data;
 }
 
-export async function deleteUser(id: number | string): Promise<void> {
-  await apiClient.delete(`/users/${id}`);
+export async function restoreUser(id: number | string): Promise<User> {
+  const response = await apiClient.post<ApiEnvelope<User>>(
+    `/users/${id}/restore`,
+  );
+  return response.data.data;
+}
+
+export async function deleteCurrentUser(
+  payload: DeleteAccountPayload,
+): Promise<void> {
+  await apiClient.delete("/users/me", { data: payload });
+}
+
+export async function getDeletionGraceDays(): Promise<number> {
+  const response = await apiClient.get<ApiEnvelope<{ graceDays: number }>>(
+    "/users/deletion-policy",
+  );
+  return response.data.data.graceDays;
 }

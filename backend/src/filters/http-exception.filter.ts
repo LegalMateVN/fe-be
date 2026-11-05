@@ -105,6 +105,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
     exceptionResponse: NestExceptionResponse,
     statusCode: number,
   ): string {
+    // Multer rejects an oversized upload with its own English "File too
+    // large" before any service code runs — replace it with a translated one.
+    if (statusCode === HttpStatus.PAYLOAD_TOO_LARGE) {
+      return t('common.payloadTooLarge');
+    }
+
     if (typeof exceptionResponse === 'string') {
       return t(exceptionResponse);
     }
@@ -121,9 +127,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
       return t(exceptionResponse.message);
     }
 
-    return t(
-      exceptionResponse.error ?? this.getDefaultMessage(statusCode),
-    );
+    return t(exceptionResponse.error ?? this.getDefaultMessage(statusCode));
   }
 
   private getDefaultMessage(statusCode: number): HttpMessage {

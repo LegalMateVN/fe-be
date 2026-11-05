@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -8,21 +9,30 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { InjectRepository } from '@nestjs/typeorm';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import { Role } from 'src/global/globalEnum';
 import { t } from 'src/i18n/messages';
-import { Repository } from 'typeorm';
+import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
 import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
+import { getDeletionGraceDays, getPurgeDate } from './account-deletion';
 import { ChangePasswordDto } from './dto/changePassword.dto';
+import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
+import { Wallet } from '../wallet/entities/wallet.entity';
+import { WalletTransactionType } from '../wallet/enums/wallet.enums';
+import { WalletService } from '../wallet/wallet.service';
+import { AccountDeletionCancellations } from './account-deletion.cancellations.service';
+import { AccountDeletionGuard } from './account-deletion.guard.service';
+import { DeleteAccountDto } from './dto/deleteAccount.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
 import { QueryUserDto, UserStatusFilter } from './dto/queryUser.dto';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
+import { DeletionReason } from './enums/deletion-reason.enum';
 
 export type ChangePasswordResult =
   | { type: 'SUCCESS' }
@@ -53,6 +63,11 @@ export class UserService {
     private userRepository: Repository<User>,
     private readonly minioService: MinioService,
     private readonly configService: ConfigService,
+    private readonly accountDeletionGuard: AccountDeletionGuard,
+    private readonly cancellations: AccountDeletionCancellations,
+    private readonly walletService: WalletService,
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
   ) {}
 
   // Attaches avatarUrl (built from avatarObjectKey) before returning a
@@ -77,27 +92,48 @@ export class UserService {
   }
 
   async create(createUserDto: CreateUserDto): Promise<User> {
-    this.logger.log(`Creating user email=${createUserDto.email}`);
+    return this.createWithRole(createUserDto, Role.USER);
+  }
 
-    const existingUser = await this.userRepository.findOneBy({
-      email: createUserDto.email,
+  // `manager` lets a caller create the user inside its own transaction —
+  // LawyerProfileService.registerLawyer creates the Users row and its
+  // LawyerProfiles row together.
+  async createWithRole(
+    createUserDto: CreateUserDto,
+    role: Role,
+    manager?: EntityManager,
+  ): Promise<User> {
+    this.logger.log(`Creating ${role} email=${createUserDto.email}`);
+    const repository = manager?.getRepository(User) ?? this.userRepository;
+
+    // withDeleted: a soft-deleted account still holds its email (the column
+    // is unique) until the purge job removes it.
+    const existingUser = await repository.findOne({
+      where: { email: createUserDto.email },
+      withDeleted: true,
     });
 
     if (existingUser) {
-      throw new ConflictException(t('user.emailInUse'));
+      throw new ConflictException(
+        t(
+          existingUser.deletedAt
+            ? 'user.emailPendingDeletion'
+            : 'user.emailInUse',
+        ),
+      );
     }
 
     const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
-    const newUser = this.userRepository.create({
+    const newUser = repository.create({
       email: createUserDto.email,
       name: createUserDto.name,
       phone: createUserDto.phone,
       dateOfBirth: createUserDto.dateOfBirth,
       password: hashedPassword,
-      role: Role.USER,
+      role,
     });
 
-    const savedUser = await this.userRepository.save(newUser);
+    const savedUser = await repository.save(newUser);
     return this.withAvatarUrl(this.withoutPassword(savedUser));
   }
 
@@ -121,7 +157,17 @@ export class UserService {
       );
     }
 
-    if (query.status === UserStatusFilter.ACTIVE) {
+    if (query.role) {
+      qb.andWhere('user.role = :role', { role: query.role });
+    }
+
+    const showDeleted = query.status === UserStatusFilter.DELETED;
+    if (showDeleted) {
+      // Anonymized accounts are gone as far as the admin is concerned.
+      qb.withDeleted().andWhere(
+        'user.deletedAt IS NOT NULL AND user.anonymizedAt IS NULL',
+      );
+    } else if (query.status === UserStatusFilter.ACTIVE) {
       qb.andWhere('user.isActive = :isActive', { isActive: true });
     } else if (query.status === UserStatusFilter.LOCKED) {
       qb.andWhere('user.isActive = :isActive', { isActive: false });
@@ -129,18 +175,33 @@ export class UserService {
 
     if (query.nameSortOrder) {
       qb.orderBy('user.name', query.nameSortOrder);
+    } else if (showDeleted) {
+      qb.orderBy('user.deletedAt', 'DESC');
     } else {
       qb.orderBy('user.created_At', 'DESC');
     }
 
     const result = await paginate(qb, query);
-    result.items = result.items.map((user) => this.withAvatarUrl(user));
+    result.items = result.items.map((user) =>
+      this.withPurgeDate(this.withAvatarUrl(user)),
+    );
+    // The deleted list is where an admin sorts out money left behind, so it
+    // carries each wallet's balance and whether it was already written out.
+    if (showDeleted && result.items.length > 0) {
+      await this.attachWalletState(result.items);
+    }
     return result;
   }
 
   async findOne(id: number): Promise<User | null> {
     const user = await this.userRepository.findOneBy({ id });
     return user ? this.withAvatarUrl(user) : null;
+  }
+
+  // Only for the JWT check, which has to tell a deleted account (soft-deleted
+  // or already anonymized) apart from a locked one — findOne skips both.
+  findOneIncludingDeleted(id: number): Promise<User | null> {
+    return this.userRepository.findOne({ where: { id }, withDeleted: true });
   }
 
   async update(id: number, updateUserDto: UpdateUserDto): Promise<User | null> {
@@ -259,18 +320,152 @@ export class UserService {
     return this.withAvatarUrl(user);
   }
 
-  async remove(id: number): Promise<boolean> {
-    const result = await this.userRepository.delete(id);
-    return result.affected ? result.affected > 0 : false;
+  // Shared by an admin's delete and a self-deletion: the account is blocked
+  // right away (login, the JWT check and every other read skip it, see
+  // User.deletedAt) and AccountPurgeService anonymizes it after the grace
+  // period. Only a live account matches, so deleting twice doesn't push the
+  // purge date back. Returns false when there is no such live account.
+  async softDelete(
+    id: number,
+    deletedById: number,
+    // Self-deletions only; an admin's delete carries no reason.
+    reason: Partial<Pick<DeleteAccountDto, 'reason' | 'note'>> = {},
+  ): Promise<boolean> {
+    const user = await this.userRepository.findOneBy({ id });
+    if (!user) {
+      return false;
+    }
+    if (user.role === Role.ADMIN) {
+      throw new ForbiddenException(t('user.adminCannotBeDeleted'));
+    }
+    // Money and unfinished consultations come first (§7): deleting blocks
+    // the account at once, so whatever is left in the wallet could never be
+    // withdrawn. The forced delete that refunds instead is step 5.4.
+    await this.accountDeletionGuard.assertDeletable(id);
+
+    const result = await this.userRepository
+      .createQueryBuilder()
+      .update(User)
+      .set({
+        deletedAt: () => 'CURRENT_TIMESTAMP',
+        deletedById,
+        deletionReason: reason.reason ?? null,
+        deletionNote:
+          reason.reason === DeletionReason.OTHER ? (reason.note ?? null) : null,
+      })
+      .where('id = :id AND "deletedAt" IS NULL', { id })
+      .execute();
+    if (result.affected) {
+      this.logger.log(`Soft-deleted user id=${id} by user id=${deletedById}`);
+    }
+    return !!result.affected;
+  }
+
+  // Forced delete (§7): the account goes even though its wallet still has
+  // money in it and consultations are still open. All of it happens in one
+  // transaction, in this order, so nothing can be spent in between:
+  //
+  //   block the account → cancel and refund its consultations → write out
+  //   whatever is left in the wallet
+  //
+  // The refunds have to land before the wallet is written out, or money
+  // that just came back from ESCROW would stay in a deleted account. The
+  // admin then transfers the amount by hand, the way a payout works.
+  //
+  // A consultation under dispute still blocks the deletion: that money has
+  // been released and is being argued over (step 7), so it isn't the
+  // deletion's to undo.
+  async forceDelete(
+    id: number,
+    adminId: number,
+    note: string,
+  ): Promise<ForcedDeletion | null> {
+    const user = await this.userRepository.findOneBy({ id });
+    if (!user) return null;
+    if (user.role === Role.ADMIN) {
+      throw new ForbiddenException(t('user.adminCannotBeDeleted'));
+    }
+    if ((await this.cancellations.countDisputes(id)) > 0) {
+      throw new BadRequestException(t('user.deletionBlockedByDispute'));
+    }
+
+    const outcome = await this.dataSource.transaction(async (manager) => {
+      const result = await manager
+        .createQueryBuilder()
+        .update(User)
+        .set({
+          deletedAt: () => 'CURRENT_TIMESTAMP',
+          deletedById: adminId,
+        })
+        .where('id = :id AND "deletedAt" IS NULL', { id })
+        .execute();
+      if (!result.affected) return null;
+      const cancelled = await this.cancellations.cancelAll(
+        manager,
+        id,
+        adminId,
+      );
+      const refunded = await this.walletService.refundOnAccountDeletion(
+        manager,
+        id,
+        adminId,
+        note,
+      );
+      return { cancelled, refunded };
+    });
+    if (outcome === null) return null;
+    this.logger.log(
+      `Force-deleted user id=${id} by admin id=${adminId}, cancelled ${outcome.cancelled} consultation(s), wrote out ${outcome.refunded}`,
+    );
+    return {
+      deletedId: id,
+      refundedAmount: outcome.refunded,
+      cancelledConsultations: outcome.cancelled,
+    };
+  }
+
+  async deleteOwnAccount(id: number, dto: DeleteAccountDto): Promise<void> {
+    const user = await this.findByIdWithPassword(id);
+    if (!user || !(await bcrypt.compare(dto.password, user.password))) {
+      throw new BadRequestException(t('user.passwordInvalid'));
+    }
+    await this.softDelete(id, id, dto);
+  }
+
+  // Only during the grace period — once the purge job has anonymized the
+  // account there is nothing left to restore.
+  async restore(id: number): Promise<User | null> {
+    const result = await this.userRepository
+      .createQueryBuilder()
+      .update(User)
+      .set({
+        deletedAt: null,
+        deletedById: null,
+        deletionReason: null,
+        deletionNote: null,
+      })
+      .where(
+        'id = :id AND "deletedAt" IS NOT NULL AND "anonymizedAt" IS NULL',
+        { id },
+      )
+      .execute();
+    if (!result.affected) {
+      return null;
+    }
+    this.logger.log(`Restored user id=${id}`);
+    return this.findOne(id);
   }
 
   async findByEmail(email: string): Promise<User | null> {
     return this.userRepository.findOneBy({ email });
   }
 
+  // withDeleted so login can tell a deleted account apart (see
+  // validateUser).
   async findByEmailWithPassword(email: string): Promise<User | null> {
     return this.userRepository
       .createQueryBuilder('user')
+      .withDeleted()
       .addSelect('user.password')
       .where('user.email = :email', { email })
       .getOne();
@@ -287,6 +482,12 @@ export class UserService {
 
     if (!isPasswordValid) {
       return null;
+    }
+
+    // Only after the password matched, so the message doesn't reveal to a
+    // stranger that the email has a (deleted) account.
+    if (user.deletedAt) {
+      throw new UnauthorizedException(t('auth.accountDeleted'));
     }
 
     if (!user.isActive) {
@@ -400,6 +601,44 @@ export class UserService {
       .execute();
   }
 
+  getDeletionGraceDays(): number {
+    return getDeletionGraceDays(this.configService);
+  }
+
+  // One query for the page, not one per row.
+  private async attachWalletState(users: User[]): Promise<void> {
+    const userIds = users.map((user) => user.id);
+    const wallets = await this.dataSource.manager.find(Wallet, {
+      where: { userId: In(userIds) },
+    });
+    const refunds = await this.dataSource.manager.find(WalletTransaction, {
+      where: {
+        type: WalletTransactionType.ACCOUNT_DELETION_REFUND,
+        refType: 'account_deletion',
+        refId: In(userIds),
+      },
+      select: { refId: true },
+    });
+    const balances = new Map(
+      wallets.map((wallet) => [
+        wallet.userId,
+        wallet.balance + wallet.pendingBalance,
+      ]),
+    );
+    const refunded = new Set(refunds.map((row) => row.refId));
+    for (const user of users) {
+      user.walletBalance = balances.get(user.id) ?? 0;
+      user.walletRefunded = refunded.has(user.id);
+    }
+  }
+
+  private withPurgeDate(user: User): User {
+    user.purgeAt = user.deletedAt
+      ? getPurgeDate(user.deletedAt, this.getDeletionGraceDays())
+      : null;
+    return user;
+  }
+
   private withoutPassword(user: User): User {
     const safeUser = { ...user } as Partial<User> & {
       password?: string;
@@ -408,4 +647,11 @@ export class UserService {
 
     return safeUser as User;
   }
+}
+
+// What a forced delete did, for the admin's confirmation message.
+export interface ForcedDeletion {
+  deletedId: number;
+  refundedAmount: number;
+  cancelledConsultations: number;
 }

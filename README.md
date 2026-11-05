@@ -1,6 +1,6 @@
-# LegalMate — fe-be (Frontend + Backend)
+# LegalMateVN — fe-be (Frontend + Backend)
 
-**LegalMate** is an online platform that connects people who need legal advice
+**LegalMateVN** is an online platform that connects people who need legal advice
 with verified lawyers, plus an **AI Legal Assistant** that answers questions
 from an admin-managed corpus of Vietnamese legal documents (laws, codes,
 decrees, circulars) with Điều/Khoản/Điểm citations.
@@ -40,12 +40,8 @@ HTTP; this repo contains no RAG logic itself.
 | Role | Who | Main capabilities |
 |---|---|---|
 | **User** (`user`) | Individuals/organisations needing legal help | AI assistant, search & hire lawyers, chat/call in a consultation, wallet (top-up, pay, withdraw), review/report lawyers |
-| **Lawyer** (`lawyer`) 🚧 | Licensed legal professionals | Register + submit credentials for verification, manage profile & service offerings, accept/reject requests, chat/call clients, track earnings, withdraw |
+| **Lawyer** (`lawyer`) | Licensed legal professionals | Register + submit credentials for verification, manage profile & service offerings, accept/reject requests, chat/call clients, track earnings, withdraw |
 | **Admin** (`admin`) | Platform operators | Manage users & lawyers, verify lawyer profiles, manage the legal corpus + AI settings, monitor consultations/disputes, oversee all financial transactions |
-
-Today the `Role` enum (`backend/src/global/globalEnum.ts`) only has `user` and
-`admin`; `lawyer` must be added on both sides (BE enum + FE `AuthUser.role`
-union in `frontend/types/auth.ts`).
 
 ## Feature map
 
@@ -54,47 +50,64 @@ union in `frontend/types/auth.ts`).
 | Feature | Status | Notes |
 |---|---|---|
 | Register / login / forgot & reset password / profile + avatar | ✅ | `auth`, `user` modules |
-| AI assistant chat (streaming, citations, attachments, history, rename/pin, export to DOCX) | ✅ | `chat-session` (Postgres), `chat-messages` (Mongo), `ai` client |
-| "Not found" fallback → suggest hiring a lawyer | 🚧 | AI returns `status: "no_context"`; FE should show a CTA to the lawyer search. Fallback wording must match the spec — see the `ai` README |
-| Search/filter lawyers, view profile (bio, practice areas, experience, fees, reviews) | 🚧 | Only `APPROVED` + active lawyers are visible |
-| Pick a service offering and send a hire request | 🚧 | |
-| Realtime chat + 1-1 audio/video call within a consultation | 🚧 | Socket.IO + WebRTC |
-| Review / report a lawyer after a completed consultation | 🚧 | |
-| Wallet: balance, top-up (PayOS QR), top-up & payment history, withdrawal request | 🚧 | |
+| Delete own account (re-enter password, pick a reason) | ✅ | Soft delete: blocked at once, an admin can restore it for `ACCOUNT_DELETION_GRACE_DAYS` (14), then `AccountPurgeService` anonymizes it — see `phase2-data-model.md` §7 |
+| Public home page (banner + 3 entry points, top-rated lawyers filterable by practice area, AI assistant, how it works, FAQ) | ✅ | `app/(site)`, shared red header/footer in `components/site/`. Lawyers come from the public `GET /lawyers` (filterable by area via `/?area=<slug>`; the header's "Lĩnh vực" menu goes to the search page instead). "Đặt lịch hẹn" opens the lawyer search (booking starts from a lawyer's page); "Tư vấn ngay" opens the search filtered to lawyers available now (`/lawyers?now=1`). Stock photos in `frontend/public/images` (sources in `SOURCES.md`) |
+| AI assistant chat (streaming, citations, attachments, history, rename/pin, export to DOCX) | ✅ | Full page at `/assistant`, plus a floating widget on public pages (`components/chat-widget.tsx`) sharing the same state. Suggested questions come from articles actually in the corpus (public `GET /legal-topics`, built from `document_chunks.metadata`), so they're always answerable; picking one sends it. `chat-session` (Postgres), `chat-messages` (Mongo), `ai` client |
+| "Not found" fallback → suggest hiring a lawyer | ✅ | The backend sends the active practice areas with each question; the AI's intent guard tags the question with one (`practice_area`). Under a `no_context` answer the chat shows the 3 best-rated lawyers in that area (or overall) and a link to the lawyer search (`components/lawyer-suggestions.tsx`). `status` and `practiceArea` are saved on the chat message so a reloaded session still shows them |
+| AI answers questions about lawyers ("who practises land law in Hà Nội", "who is available now", "is LS X free on Thursday") | ✅ | The AI service labels them `LAWYER` and answers with Gemini function calling over the public lawyer endpoints, read live; status `lawyer_info` plus the named lawyers' slugs, saved on the chat message as `lawyers`. The chat shows a card per lawyer, fetched fresh with `GET /lawyers?slugs=` (`AnswerLawyers` in `components/lawyer-suggestions.tsx`) |
+| AI pre-fills a booking ("book LS X on Thursday at 9") | ✅ | The AI's `prepare_booking` tool checks the service, the free time (or that the lawyer is available now) and the problem description it wrote from the conversation, and returns a draft saved as `bookingDraft`. The chat's "Form đặt lịch đã điền sẵn" card (`components/booking-draft-card.tsx`) links to `/lawyers/[slug]?mode=&service=&start=&problem=#booking` (`lib/booking-prefill.ts`), which opens the booking panel filled in; the user books it themselves — nothing is booked or charged by the AI |
+| AI explains how to use LegalMateVN ("how do I top up", "how do I become a lawyer") | ✅ | The AI service labels them `GUIDE` and answers from its hand-written guide (`ai/src/prompts/platform_guide/guide.md` — keep it in step with screen labels and flows); status `guide`. The guide's numbers come live from the public `GET /platform-settings` (the rules users and lawyers are told about, field by field — `PlatformSettingsService.getPublicRules`), not from the guide text. Links to pages of the site in an answer (`[Ví của tôi](/wallet)`) open in place, other links in a new tab (`markdownComponents.a` in `components/chat-interface.tsx`) |
+| View a lawyer's profile (bio, practice details, practice areas, services & fees, work/education, reviews, similar lawyers) | ✅ | `/lawyers/[slug]`, opened from any lawyer card. Public `GET /lawyers/:slug`, `GET /lawyers/:slug/reviews`, `GET /lawyers/:slug/availability`; only `APPROVED` + active lawyers (others are a 404). Reviewer names are masked ("Nguyễn V. A.") or anonymous |
+| Search/filter lawyers | ✅ | `/lawyers`: name, practice area, province, price range, minimum rating, sort; filters live in the URL so the header's "Lĩnh vực" menu links to `/lawyers?area=<slug>`. `GET /lawyers` + `GET /lawyers/provinces`. The home page lists them 8 at a time with left/right arrows (next page fetched on demand) |
+| Pick a service offering and send a hire request | ✅ | The profile's sticky booking panel works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`). A scheduled booking is confirmed in a dialog against the wallet balance and sent to `POST /consultations` (`ConsultationBookingService`): the price is held in `ESCROW` and the lawyer is notified. Guests sign in first (`/login?next=…`). An instant request (`POST /consultations/instant`, only while the lawyer is available now and free) goes through the same dialog to a waiting page with a countdown; the lawyer answers in a dialog that appears anywhere in their portal, and accepting starts the consultation at once |
+| My bookings: upcoming and past, details, cancel, the lawyer's outcome | ✅ | `/consultations`, `/consultations/[slug]` (also in the account menu). Cancelling up to `cancelCutoffMinutes` before the start refunds in full; declined, expired and cancelled bookings show the refund. Reminders in the app and by email before the start — `phase2-data-model.md` §4, §7 |
+| Realtime chat within a consultation | ✅ | A three-column messenger for both sides (`/messages`, `/lawyer/messages`): threads, the room, and what the conversation is about. The consultation page links to the thread rather than carrying the room itself, and a floating dock (`components/messenger/chat-dock.tsx`) puts the same list and room in the corner of every other page. Sending is only possible while the consultation is in progress; the history stays readable afterwards as dispute evidence |
+| 1-1 audio/video call within a consultation | ✅ | The call gets a window of its own (`/call/[slug]`, 960×640, no site frame) so the conversation stays on screen behind it, and closing the window hangs up. Only that window touches a microphone: the room keeps the call buttons and a strip that opens it or hangs up. An incoming call rings on **any** page (`components/consultation/call-ringer.tsx`, from `GET /conversations/current-call`), not only in the room. Agora RTC; a refused camera leaves the call running on sound, and with `AGORA_ENABLED=false` the room says so instead of offering the button — `phase2-data-model.md` §4, "Gọi điện trong phiên" |
+| Review / report a lawyer after a completed consultation | ✅ | On `/consultations/[slug]` once completed: 1–5 stars, optional comment, anonymous on the public page; editable. Updates the lawyer's rating and notifies them. Report the lawyer, or dispute a completed consultation while the earning is on hold (it stays frozen until an admin decides) — `phase2-data-model.md` §3.2, §6 |
+| Wallet: balance and transaction history | ✅ | `/wallet` for users, `/lawyer/wallet` in the lawyer portal, `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
+| Wallet top-up: PayOS (VietQR, real money) and MoMo (sandbox) | ✅ | `/wallet/topup` → gateway page → `/wallet/topups/:orderCode`; `topup` module, one class per gateway. Set the keys in `backend/.env` (see `.env.example`), check PayOS with `npm run payos:check`. Works on localhost without a webhook: the order is confirmed by asking the gateway — **the webhook is a deployment step, see below** |
+| Wallet: withdrawal request | ✅ | `/wallet/withdraw` (`/lawyer/withdraw` in the portal): save a bank account, ask to be paid out. The money moves to `ESCROW` at once and comes back if the request is refused or cancelled; an admin transfers it by hand — see `phase2-data-model.md` §3.3 / §6 |
 
-### Lawyer 🚧
+### Lawyer
 
-| Feature | Notes |
-|---|---|
-| Register with role Lawyer → fill profile → upload credentials → submit (`PENDING`) | Admin approves/rejects with a reason; rejected lawyers can edit and resubmit |
-| Account status vs verification status are **separate** | Account: active/locked (existing `User.isActive`). Verification: `PENDING` / `APPROVED` / `REJECTED` on the lawyer profile |
-| Edit profile; changes to license-related fields re-trigger verification | |
-| Service configuration: practice area, fee, duration | Fees must respect platform min/max limits |
-| Receive / view / accept / reject consultation requests | |
-| Chat + call the user inside a consultation | Communication only allowed while the consultation is active |
-| Consultation list & history with per-session payment info | |
-| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | |
+| Feature | Status | Notes |
+|---|---|---|
+| Own portal: sign-in/sign-up pages, sidebar layout, account page, preview of the public page (no links into the client site) | ✅ | `/lawyer/login`, `/lawyer/register`, `/lawyer/{profile,services,schedule,account}`, `/lawyer/preview`. `POST /auth/login` takes `portal` and refuses another role's account (403 + `accountRole`) — `phase2-data-model.md` §2 |
+| Register with role Lawyer → fill profile → upload credentials → submit (`PENDING`) | ✅ | `/lawyer/profile`. A current workplace needs its address, which the admin checks (and may call to confirm). Admin approves/rejects with a reason; rejected lawyers can edit and resubmit. Uploads are checked by content (magic bytes), not the client's MIME type |
+| Account status vs verification status are **separate** | ✅ | Account: active/locked (`User.isActive`). Verification: `draft` / `pending` / `approved` / `rejected` on the lawyer profile |
+| Edit profile after approval; license number, bar association, education/work entries and documents change through a credential update request | ✅ | The admin approves the request; replaced documents and removed entries are kept as `superseded` and shown as old vs new; the public profile only shows approved entries |
+| Service configuration: practice area, fee, duration, open hours | ✅ | `/lawyer/services` and `/lawyer/schedule` (`LawyerScheduleController`, `lawyers/me/services` + `lawyers/me/availabilities`). Fees within the platform min/max, durations on the slot step; booked services are switched off rather than deleted, a window with bookings is removed by taking them back (`force-delete`, full refunds, reason required) — rules in `phase2-data-model.md` §3.1 |
+| Receive / view / accept / reject consultation requests | ✅ | `/lawyer/consultations` (tabs: new requests, upcoming, past) and `/lawyer/consultations/[slug]`; `ConsultationLawyerController`. Unanswered requests expire at `respondBy` (refund); accepted bookings start by themselves (cron) |
+| Chat the user inside a consultation | ✅ | Only while the consultation is in progress; opening the room records `lawyer_joined`, which is what the no-show check looks for |
+| Call the user inside a consultation | ✅ | Same strip in the lawyer portal's room; either side may call, and a missed call rings the bell (`call_missed`) |
+| Consultation list & history with per-session payment info | ✅ | Price, platform fee and earning on every consultation; sending the outcome (summary, legal basis, recommendations) completes it and moves the earning to the pending balance until `earningHoldHours` have passed |
+| Earnings: total, per consultation, transaction history, pending vs withdrawable, withdrawal request | ✅ | `/lawyer/earnings`: withdrawable vs waiting out the dispute window (with the date the next one lands), earned and fee paid over all time, and a row per consultation filtered by where its money sits. The wallet and withdrawals are next to it (`/lawyer/wallet`, `/lawyer/withdraw`) |
 
 ### Admin
 
 | Feature | Status | Notes |
 |---|---|---|
 | Dashboard (users, sessions, token usage stats) | ✅ | `dashboard` module |
-| User management (list, lock/unlock) | ✅ | `user` module |
+| User management (list, lock/unlock, delete, restore within the grace period with the deletion reason) | ✅ | `user` module, "Đã xoá" filter. An account holding money can't be deleted; the admin may force it, which writes the balance out of the wallet against a note (`phase2-data-model.md` §7) |
 | Legal document management (upload/update/delete, ingestion progress, preview) | ✅ | `document` module → `ai` ingestion |
 | AI settings (thinking levels, Gemini provider/model) | ✅ | `thinking-level`, `gemini-provider`, `gemini-model` |
 | Popular-question statistics for the AI assistant | 🚧 | Source data is the AI chat messages in Mongo |
-| Lawyer management + verification queue (view credentials, approve/reject with reason, lock/unlock) | 🚧 | |
-| Consultation monitoring, history, dispute handling | 🚧 | |
-| Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | 🚧 | |
+| Lawyer management + verification queue (view credentials, approve/reject with reason, credential update requests, lock/unlock) | ✅ | `/admin/lawyers`, notifications to admins and lawyers |
+| Review moderation (every review with its real reviewer, hide/show) | ✅ | `/admin/reviews`: filter by visibility, stars, anonymity, with a comment; search by client or lawyer name or email; a hidden review leaves the public profile and the rating |
+| Reports and disputes queue: decide a dispute with a partial or full refund (90/10 from the lawyer's pending earning and the fee) or dismiss it | ✅ | `/admin/reports`, `/admin/reports/[id]`; `ReportService`, `WalletService.refundDisputedConsultation` |
+| Consultation monitoring, history | ✅ | `/admin/consultations`: every consultation filtered by status, money, booking type, start date, names/emails or id, and an overdue tab for the ones past their time with no outcome (the same rule as the warning on `/admin/finance`, which links to it); `/admin/consultations/[slug]` shows the money, the event log with who acted, the outcome, the review and the reports. An overdue consultation whose lawyer joined the room can be cancelled with a full refund and a required reason, after reading its messages (shown only for an overdue, disputed or reported consultation); one whose lawyer never joined is refunded by the no-show run |
+| Manual wallet adjustment (credit/debit with a reason shown to the user) | ✅ | Wallet button on the user list; for demos before top-ups exist |
+| Finance: top-ups, payments, refunds, lawyer earnings, user & lawyer withdrawal requests | ✅ | `/admin/finance`: where the money sits, what has flowed through, the whole ledger with a type filter, and §6's invariant checked on screen. The payout queue is `/admin/withdrawals` |
 
 ## Architecture & tech stack
 
 ```
 Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai (FastAPI RAG)
         │                             │  │  │
-        └──Socket.IO (🚧)────────────▶│  │  └─▶ MinIO (files, shared with ai)
-        └──WebRTC P2P (🚧, via TURN)   │  └────▶ MongoDB (messages, logs)
+        │                             │  │  └─▶ MinIO (files, shared with ai)
+        │                             │  └────▶ MongoDB (messages, logs)
+        └──Agora Signaling (hints) ───┤
+        └──Agora RTC (voice/video)    │
                                        └───────▶ PostgreSQL (accounts, profiles, money)
 ```
 
@@ -102,17 +115,26 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
 |---|---|---|
 | Frontend | Next.js (App Router), Tailwind CSS, shadcn/ui, Axios, Zustand | ✅ Next.js 16 / React 19 / Tailwind 4, shadcn `base-nova` style on `@base-ui/react` |
 | Backend | NestJS, Docker | ✅ NestJS 11 |
-| Structured DB | PostgreSQL | ✅ (pgvector image) via TypeORM — accounts, sessions, documents, settings; 🚧 lawyer profiles, consultations, wallet ledger |
-| Unstructured DB | MongoDB | ✅ via Mongoose — AI chat messages; 🚧 consultation chat messages |
-| File storage | MinIO | ✅ documents, avatars, chat attachments, exports; 🚧 lawyer credentials |
+| Structured DB | PostgreSQL | ✅ (pgvector image) via TypeORM — accounts, sessions, documents, settings, lawyer profiles/services/open hours, consultations and reviews (read-only so far), wallet ledger |
+| Unstructured DB | MongoDB | ✅ via Mongoose — AI chat messages and consultation chat messages (`consultation_messages`, which carry their own hint-delivery state) |
+| File storage | MinIO | ✅ documents, avatars, chat attachments, exports, lawyer credentials |
 | Auth | passport-local + JWT (spec also lists Keycloak) | ✅ passport-local + `@nestjs/jwt` (`auth` module). Keycloak is deferred — see [Decisions](#decisions) |
-| Phone OTP for sensitive actions | Firebase Phone OTP | 🚧 (withdrawals, bank-account changes) |
-| Realtime chat | NestJS WebSockets (Socket.IO) + Redis Pub/Sub adapter | 🚧 |
-| 1-1 video/audio call | WebRTC (`RTCPeerConnection`), Socket.IO signaling, Coturn/Metered STUN/TURN | 🚧 |
-| Background jobs | RabbitMQ | 🚧 (e.g. payment webhook processing, notifications, escrow release) |
-| Payments | PayOS (QR bank transfer + webhook) | 🚧 |
+| Phone OTP for sensitive actions | Firebase Phone OTP | ❌ deferred — see [Decisions](#decisions) |
+| Realtime chat | Agora Signaling (RTM 2.x) carrying signed, content-free hints; messages always fetched over REST | ✅ `realtime` + `consultation-messages` modules. Replaces the Socket.IO plan: no WebSocket to hold open, and chat still works with `AGORA_ENABLED=false` (the browser reconciles on a timer). See `phase2-data-model.md` §4, realtime |
+| 1-1 audio/video call | Agora RTC, on the same Agora project as the chat | ✅ `consultation-call` module: `ConsultationCallSessions`, RTC tokens for one call's channel, and a sweep cron for calls nobody closed. Unlike chat there is no fallback — media needs the server — so the button is off when Agora is |
+| Background jobs | RabbitMQ | 🚧 (e.g. payment webhook processing, notifications, escrow release). Scheduled jobs run on `@nestjs/schedule` (daily account purge) |
+| Payments | PayOS (QR bank transfer + webhook) | ✅ PayOS (`@payos/node`) + MoMo sandbox, one gateway class each; webhook/IPN plus reconciliation by querying the gateway |
 | Logging | NestJS Logger | ✅ `LoggingInterceptor`, `AllExceptionsFilter` |
 | AI assistant | Gemini + Elasticsearch (hybrid BM25 + vector search) | ✅ in the `ai` repo. The spec's Qdrant is dropped — see [Decisions](#decisions) |
+
+## Running it by hand
+
+[`TESTING.md`](./TESTING.md) walks the whole product through by hand: the
+business loop on MoMo's sandbox (free), one small real-money loop on PayOS
+including an automatic payout, the side branches worth checking (cancel,
+no-show, dispute, instant consultation) and what the books must say
+afterwards. Read its first section before paying anything: a wallet funded by
+the MoMo sandbox must never be paid out through PayOS.
 
 ## Decisions
 
@@ -125,6 +147,7 @@ change them as a side effect of another task.
 |---|---|---|
 | Vector DB (in `ai`) | **Keep Elasticsearch**, Qdrant from the spec is dropped | Elasticsearch already provides vector (KNN) + BM25 hybrid search with RRF fusion; a second vector store adds nothing |
 | Identity provider | **Keep passport-local + `@nestjs/jwt`** (users in Postgres `Users`). Keycloak is **deferred** — optional, only if time allows after the Phase 2 features ship | New features must use the existing `JwtAuthGuard` / `RolesGuard` / `@Roles`. A Keycloak migration would touch login/register/reset-password, `JwtStrategy` and the FE auth store, so it gets its own PR |
+| SMS OTP on withdrawals | **Deferred.** Withdrawals ship without it | Firebase Phone Auth has needed the Blaze plan (a billing card) since Sept 2024, bills every SMS sent — including codes nobody types — and only the first 10 a day are free. An admin reviews every payout by hand, so the risk is low. If a confirmation step is wanted later, an email OTP over the existing SMTP costs nothing |
 
 **Still open** — needed before building the related feature:
 
@@ -166,7 +189,11 @@ fe-be/
 Existing backend modules: `auth`, `user`, `chat-session`, `chat-messages`,
 `ai` (HTTP client to the `ai` service), `document`, `document_chunk`,
 `dashboard`, `thinking-level`, `gemini-provider`, `gemini-model`, `minio`,
-`mail`, `health`.
+`mail`, `health`, `practice-area`, `platform-settings`, `notification`,
+`lawyer` (also owns `LawyerServices` / `LawyerAvailabilities`), `wallet`,
+`consultation` (booking, the lifecycle after it and its every-minute cron;
+instant consultations come next) and the read-only beginnings
+of `review` (entity + the queries the public profile needs).
 
 ## Getting started
 
@@ -265,6 +292,12 @@ Full reference with comments: [`backend/.env.example`](backend/.env.example).
 | `BACKEND_PUBLIC_URL` | Browser-reachable backend URL used for signed file URLs — must be a public domain in production |
 | `NEXT_PUBLIC_API_URL` | Backend URL the browser calls — baked into the FE bundle at build time |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` | Outgoing email; empty `SMTP_HOST` logs the reset link to the console instead |
+| `PAYOS_PAYOUT_ENABLED`, `PAYOS_PAYOUT_CLIENT_ID/API_KEY/CHECKSUM_KEY` | Step 5.10, PayOS Chi hộ: an admin sends the transfer from the payout queue instead of making it by hand. Off by default; the keys come from "Kênh chuyển tiền" at my.payos.vn and fall back to the collecting channel's. The money comes from the payOS wallet balance |
+| `AGORA_ENABLED` | `false` by default — chat then runs entirely over REST (the browser polls `/realtime/chat-sync`) and no Agora account is needed |
+| `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` | From the Agora Console project (App Certificate must be enabled); both are 32 hex characters. Needed to issue Signaling tokens, and the RTC tokens calls join with |
+| `AGORA_CUSTOMER_ID`, `AGORA_CUSTOMER_SECRET` | Agora Console → RESTful API key. Only the backend uses them, to push hints |
+| `AGORA_HINT_SIGNING_KEY` | **Ours, not Agora's**: base64 PKCS8 RSA (≥2048-bit) key that signs the hints. Generate with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \| openssl pkcs8 -topk8 -nocrypt -outform DER \| base64 -w0`. The `pkcs8` step matters: `-outform DER` on its own writes PKCS#1 on some OpenSSL builds and the backend logs `wrong tag` and signs nothing. A good key starts with `MIIEv` |
+| `REALTIME_THROTTLE_LIMIT` | Signaling-token requests per minute per account (default 20); raised for the e2e suite |
 
 New integrations (PayOS, Redis, RabbitMQ, TURN, Firebase, ...) must add their
 variables to `backend/.env.example` **with placeholder values and a comment**
@@ -286,8 +319,34 @@ has no `ts-node`).
 Naming: `src/database/migrations/<timestamp>-<PascalCaseDescription>.ts`, class
 `<PascalCaseDescription><timestamp>`. The project uses a sequential fake
 timestamp — use the next number after the highest existing one (currently
-`1700000000028`, so the next is `1700000000029`). Every migration needs a
+`1700000000044`, so the next is `1700000000045`). Every migration needs a
 working `down()`, and a header comment explaining **why** the change exists.
+
+### Demo data
+
+The home page needs approved lawyers to look like anything. From `backend/`:
+
+```bash
+npm run seed:demo             # (re)create the demo data
+npm run seed:demo -- --clean  # remove it
+```
+
+It creates 12 approved demo lawyers (each with services and open hours for
+the next `scheduleHorizonDays`), 24 demo clients, past consultations with
+reviews, and a few upcoming bookings. Every consultation that ever held
+money goes through the real wallet ledger: each demo client gets an admin
+adjustment covering their consultations, each one holds its price in
+`ESCROW`, and a completed one is released to the lawyer and settled. So a
+demo lawyer's wallet balance equals their earnings, `/lawyer/earnings` and
+`/admin/finance` agree, and §6's invariant on a freshly migrated database is
+exactly 0. A rerun or `--clean` undoes all of it, including the demo
+transfers' side of `ESCROW` and `PLATFORM_REVENUE`, which outlive the
+accounts. The lawyers' `avgRating` /
+`reviewCount` / `completedCount` are recomputed from those rows. Every demo
+account has an email ending in `@demo.legalmate.vn` (password `Demo@123`) and a
+rerun replaces them (consultations and reviews included), so it never touches
+real accounts. Rerun it now and then: open hours start from the day it runs.
+Local and demo use only, never production.
 
 ## Default admin account
 
@@ -404,12 +463,14 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
 | `practice-area` | Catalog of legal fields, shared by lawyer profiles, services and search filters (admin CRUD) |
 | `lawyer` | `LawyerProfile` (1-1 with `User`, role `lawyer`): bio, experience, practice areas, credentials (MinIO), `verificationStatus` `PENDING`/`APPROVED`/`REJECTED`, `rejectionReason`; lawyer service offerings (area, fee, duration); public search; admin verification queue |
 | `consultation` | Hire request → session lifecycle (e.g. `PENDING` → `ACCEPTED`/`REJECTED`/`CANCELLED` → `IN_PROGRESS` → `COMPLETED`, plus `DISPUTED`/`REFUNDED`); state transitions validated in the service |
-| `consultation-chat` | Socket.IO gateway + Mongo message schema; room per consultation; only participants of an active consultation can join |
-| `call` | WebRTC signaling over Socket.IO (offer/answer/ICE), TURN credential issuing |
+| `conversation` + `consultation-messages` | ✅ A thread per (client, lawyer) pair in Postgres, its messages in Mongo, and the worker that announces them over Agora Signaling. Sending needs a consultation in progress; the history stays readable afterwards |
+| `realtime` | ✅ Agora Signaling: per-tab identities (`RealtimeDevices`), token issuing, hint signing and publishing |
+| `consultation-call` | ✅ Agora RTC: one open call per consultation (partial unique index), ringing TTL, the end reason derived on the server, and tokens whose channel and uid the backend decides (uid = the side, never an account id) |
 | `review`, `report` | Rating + comment once per completed consultation; reports about lawyers for admin handling |
 | `wallet` | `Wallet` per user/lawyer + immutable `WalletTransaction` ledger; balances: available / pending (held) |
 | `payment` | PayOS top-up: create payment link/QR, verify + process webhook |
-| `withdrawal` | Withdrawal requests (users and lawyers), OTP-confirmed, admin approve/reject |
+| `withdrawal` | ✅ Bank accounts + withdrawal requests (users and lawyers), admin approve/reject |
+| `finance` | ✅ Read-only views over the ledger for the admin finance screen |
 | `notification` | In-app notifications (request received, profile approved/rejected, payment done...) |
 
 ### Money & wallet rules (🚧 apply when building finance features)
@@ -424,19 +485,75 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
   reversal), never edits.
 - PayOS webhooks: verify the signature, and make processing **idempotent** on
   the PayOS order code — a webhook can arrive more than once.
+
+**The webhook is deliberately left for deployment.** It only makes a paid
+top-up land sooner; the money arrives either way, because the result page
+asks the gateway the moment the payer comes back and `TopupService` has an
+every-five-minutes reconcile pass. On a laptop the gateway cannot reach the
+backend at all, so a webhook needs a tunnel whose URL changes on every run
+and has to be re-registered with PayOS each time — more to go wrong during a
+demo than it is worth. Once the backend has a public URL:
+
+```bash
+PAYMENT_WEBHOOK_BASE_URL=https://<the backend's public URL>   # backend/.env
+npm run payos:webhook -- https://<the backend's public URL>/payments/payos/webhook
+```
+
+That is the whole job: the route (`POST /payments/payos/webhook`), the
+signature check and the idempotency are already in place and covered by
+`topup.e2e-spec.ts`. The same URL also gives MoMo its IPN, which otherwise
+falls back to the same reconcile pass. PayOS has **no** webhook for payouts
+(Chi hộ) at all — that side always polls (§3.3).
 - Paying for a consultation moves money into a held/pending state; it becomes
   withdrawable for the lawyer only after completion (rules TBD, see
   [Decisions](#decisions)).
-- Sensitive actions (withdrawals, bank-account changes) require OTP.
+- Sensitive actions (withdrawals, bank-account changes) require OTP — **deferred**, see [Decisions](#decisions).
 
-### Realtime (🚧)
+### Realtime (chat and calls: ✅)
 
-- One Socket.IO namespace per concern (e.g. `/consultations`, `/calls`);
-  authenticate the JWT in the handshake and reuse the same active-account check
-  as `JwtStrategy`.
-- Persist the message (Mongo) before broadcasting it; clients load history via
-  REST and receive new messages via socket.
-- Use the Redis adapter so multiple backend instances share rooms.
+Agora Signaling replaced the Socket.IO plan. The full design is in
+`phase2-data-model.md` §4 ("Realtime: Agora Signaling chở hint"); the rules that
+matter when touching this code:
+
+- **Agora never carries content.** The backend publishes a signed, content-free
+  hint (`realtime.sync_required`) to the recipient's Agora user channel; the
+  client verifies it and then fetches the real data from our REST API
+  (`GET /realtime/chat-sync`). Messages are only ever read from the backend.
+- **Files go in one request.** A file sent in the room uploads and becomes the
+  message in a single call (`POST /conversations/:slug/messages/file`), unlike
+  the AI chat's attachments, which stage first and commit on send. Both sides of
+  the thread can open it, so permission comes from the conversation, never from
+  a userId baked into the object key — see `ConsultationAttachmentService`.
+- **The message and the intent to announce it commit together.** Mongo runs as a
+  single node here (no multi-document transactions), so the hint's state lives
+  on the message document itself (`notify`) and goes in with one `insertOne` —
+  do not add a separate outbox collection.
+- **Verify every hint.** Anyone in the same Agora app can publish to a user
+  channel. The signature covers the recipient's identity, so a client must check
+  it (and the expiry, and the event id for duplicates) before syncing, with the
+  public key fetched from `GET /realtime/hint-verification-key` over HTTPS —
+  never a key that arrived with a hint.
+- **Identity is per browser tab** (`RealtimeDevices`), because Agora allows one
+  connection per identity; a tab registers itself and heartbeats, which is also
+  what keeps a lawyer `online`.
+- **It has to work with Agora off.** `AGORA_ENABLED=false` is the default: no
+  token is issued, no hint is sent, and the frontend reconciles on a timer
+  instead. Never make chat depend on the hint arriving — treat it as a nudge
+  that may be lost, which is why the client also reconciles on login, on
+  reconnect and periodically.
+- **Ringing somebody is not messaging them.** A module that only wants to nudge
+  a user (an instant request) imports `RealtimeHintModule`, not `RealtimeModule`
+  — the latter also carries the routes a tab calls, which need `LawyerModule`
+  and would close a circle back through `ConsultationModule`. Publish the hint
+  **after** the transaction commits (a hint means "ask the backend again") and
+  treat a failure as nothing: the portal polls anyway.
+- **Calls (step 8) reuse all of the above** and add Agora RTC tokens per call
+  session — but audio has no fallback the way chat does, so `AGORA_ENABLED=false`
+  turns calling off rather than degrading it. A call runs in its own window
+  (`/call/[slug]`), which is the only place that touches a microphone; an
+  incoming one rings on any page from `GET /conversations/current-call`, and the
+  window tells the tabs behind it to resync over a `BroadcastChannel` — nobody
+  gets a hint about their own call.
 
 ### Frontend (Next.js)
 
@@ -463,17 +580,28 @@ are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
 - **Route guards** are done in `(protected)` layouts using `useAuthStore`
   (`hasHydrated` + role check), like `app/admin/(protected)/layout.tsx`.
 
-Current routes: `/` and `/sessions/[slug]` (AI chat), `/login`, `/register`,
-`/forgot-password`, `/reset-password`, `/profile`, `/documents/[slug]/view`,
-`/admin/login`, `/admin/(protected)/{dashboard,users,documents,ai-management}`.
+Current routes — the client site sits under the shared site header (`app/(site)`, `components/site/site-shell.tsx`): `/` (public home page), `/assistant` and `/assistant/sessions/[slug]`
+(AI chat under the site header; old `/sessions/[slug]` links redirect there),
+`/profile`, `/consultations` and `/consultations/[slug]` (the client's bookings), `/documents/[slug]/view`,
+`/lawyers` (search), `/lawyers/[slug]` (public lawyer profile),
+`/messages` and `/messages/[slug]` (the messenger — an app screen one viewport
+tall, like `/assistant`); `/call/[slug]` stands outside every shell (`app/call`,
+no header, no footer, no dock): it is the window a call opens in, not a page of
+the site;
+the sign-in pages `app/(auth)`: `/login`, `/register` (clients only),
+`/forgot-password`, `/reset-password` — like `/lawyer/login`, `/lawyer/register` and
+`/admin/login` they use `components/auth/auth-shell.tsx` (a pitch panel beside
+the form, no site header or footer); the lawyer portal `app/lawyer`: `/lawyer/login`, `/lawyer/register`, `/lawyer/preview`
+(full-screen preview of the public page, opened from the services page) and `/lawyer/(protected)/{consultations,messages,profile,services,schedule,earnings,wallet,withdraw,account}`
+(sidebar layout), `/admin/login`, `/admin/(protected)/{dashboard,users,lawyers,reports,reviews,finance,withdrawals,documents,ai-management,practice-areas,settings,account}`.
+Each role signs in on its own page and gets its own interface (`lib/portal.ts`);
+`/profile` is the clients' account page and sends lawyers/admins to theirs.
 
-Planned routes (🚧 proposed):
-
-| Area | Routes |
-|---|---|
-| User | `/lawyers` (search), `/lawyers/[id]` (profile + hire), `/consultations`, `/consultations/[id]` (chat + call), `/wallet` |
-| Lawyer portal | `/lawyer/(protected)/{onboarding,dashboard,requests,consultations,services,earnings}` with a layout that requires role `lawyer` |
-| Admin | `/admin/(protected)/{lawyers,lawyer-verifications,consultations,finance,practice-areas}` |
+A new page goes in the area whose sign-in guards it: the client site under
+`app/(site)` (it gets the site header, the AI widget and the messages dock), the
+lawyer portal under `app/lawyer/(protected)` (add it to `NAV_GROUPS` in its
+`layout.tsx`), the admin area under `app/admin/(protected)`. Only something that
+is not a page of the site — the call window — sits outside them all.
 
 ## Git workflow & commits
 
@@ -499,7 +627,43 @@ npm run test:cov
 cd frontend
 npm run lint
 npm run build       # type-checks the whole app
+npm run test:e2e    # Playwright, browser flows against the running stack
 ```
+
+The backend E2E suites all talk to the **same database** and to shared rows
+(the `ESCROW` and `PLATFORM_REVENUE` wallets), so `test/jest-e2e.json` pins
+`maxWorkers: 1`. Running them in parallel makes any test that measures a
+balance before and after flaky.
+
+The frontend E2E tests (`frontend/e2e/`) drive a real browser against a
+running stack (`docker compose up -d` in `backend/`, migrations applied) and
+clean up the accounts they create. First run `npx playwright install
+chromium` once. Specs that need a consultation further in its life than the
+clock allows (e.g. a completed one to review) move it in time through
+`e2e/db.ts`, which connects with `backend/.env`'s database settings — so the
+database must be reachable from the machine running the tests. They default to ports 3001/3000; when the stack runs on other
+host ports, point them there:
+
+```bash
+E2E_BASE_URL=http://localhost:23001 E2E_API_URL=http://localhost:23000 npm run test:e2e
+```
+
+Three rate limits a minute stand in the suite's way: 100 requests per IP for
+any endpoint, 5 for the account ones (`register`, `register-lawyer`, `login`,
+forgot/reset password) and 10 for file uploads. One run makes far more of each,
+so set `THROTTLE_LIMIT=2000`, `AUTH_THROTTLE_LIMIT=100` and
+`UPLOAD_THROTTLE_LIMIT=200` in `backend/.env` and recreate the backend
+(`docker compose up -d --force-recreate backend`) before running the suite.
+Leave all three unset in production. Without them the suite fails with HTTP 429
+in whichever spec happens to cross a limit, which is rarely the one at fault. A new test should still avoid logging in where
+it can: the admin signs in once in `e2e/global-setup.ts`, and `userSession()`
+is a client account the whole suite shares.
+
+The backend E2E suites move money through the shared `ESCROW` and
+`PLATFORM_REVENUE` wallets. Each suite that does takes a snapshot of those
+wallets and puts them back when it finishes (`test/system-wallets.ts`), so a
+run leaves §6's invariant exactly as it found it instead of drifting a little
+further every time.
 
 Business rules with money or state transitions (wallet, consultation) must
 ship with unit tests for their service.
@@ -515,4 +679,6 @@ compose up -d --no-deps backend frontend`). Merging a PR does not deploy it.
 - [`architecture.md`](architecture.md), [`backend-architecture.md`](backend-architecture.md),
   [`ai-service-architecture.md`](ai-service-architecture.md) — diagrams of the
   **Phase 1** (chatbot) system; Phase 2 components aren't in them yet.
+- [`phase2-data-model.md`](phase2-data-model.md) — Phase 2 data model and
+  business rules: lawyers, scheduling and instant consultations, wallet, disputes.
 - [`../ai/README.md`](../ai/README.md) — AI service setup, RAG pipeline, API contract.

@@ -40,11 +40,14 @@ async function bootstrap() {
     }),
   );
   app.useGlobalFilters(new AllExceptionsFilter());
-  app.useGlobalInterceptors(new LoggingInterceptor(), new LocalizationInterceptor());
+  app.useGlobalInterceptors(
+    new LoggingInterceptor(),
+    new LocalizationInterceptor(),
+  );
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('AI Legal Chatbot API')
-    .setDescription('API documentation for the AI Legal Chatbot system')
+    .setTitle('LegalMateVN API')
+    .setDescription('API documentation for the LegalMateVN system')
     .setVersion('1.0')
     .addBearerAuth()
     .build();

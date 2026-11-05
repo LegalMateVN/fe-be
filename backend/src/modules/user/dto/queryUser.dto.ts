@@ -1,10 +1,14 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsIn, IsOptional, IsString } from 'class-validator';
 import { PageOptionsDto, SortOrder } from 'src/common/pagination';
+import { Role } from 'src/global/globalEnum';
 
 export enum UserStatusFilter {
   ACTIVE = 'active',
   LOCKED = 'locked',
+  // Soft-deleted accounts waiting for the purge — the other filters (and no
+  // filter) never include them.
+  DELETED = 'deleted',
 }
 
 export class QueryUserDto extends PageOptionsDto {
@@ -20,6 +24,12 @@ export class QueryUserDto extends PageOptionsDto {
   @IsOptional()
   @IsEnum(UserStatusFilter)
   status?: UserStatusFilter;
+
+  // The list excludes admins regardless, so only these two make sense.
+  @ApiPropertyOptional({ enum: [Role.USER, Role.LAWYER] })
+  @IsOptional()
+  @IsIn([Role.USER, Role.LAWYER])
+  role?: Role.USER | Role.LAWYER;
 
   @ApiPropertyOptional({
     enum: SortOrder,

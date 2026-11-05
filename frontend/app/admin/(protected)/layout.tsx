@@ -4,16 +4,27 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
+  BadgeCheck,
+  Banknote,
+  CalendarClock,
+  Flag,
   BrainCircuit,
   ChevronsUpDown,
   LayoutDashboard,
   Scale,
+  Settings,
+  Star,
+  Tags,
+  TrendingUp,
   Users as UsersIcon,
   FileText,
   LogOut,
   User as UserIcon,
 } from "lucide-react";
 
+import { NotificationBell } from "@/components/notification-bell";
+import { logStoreError } from "@/lib/api-error";
+import * as lawyerAdminService from "@/services/lawyer-admin.service";
 import { useAuthStore } from "@/store/auth-store";
 import {
   AlertDialog,
@@ -46,6 +57,7 @@ import {
   SidebarMenu,
   SidebarMenuItem,
   SidebarMenuButton,
+  SidebarMenuBadge,
   SidebarFooter,
   SidebarInset,
   SidebarTrigger,
@@ -66,6 +78,10 @@ export default function AdminLayout({
   // clicking "Log out" right in the dropdown menu (next to "Profile")
   // and instantly losing the current session.
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+  // Lawyer profiles waiting for review, shown on the "Lawyers" nav item.
+  // Refreshed on every navigation, so it drops right after an approval.
+  const [pendingLawyerCount, setPendingLawyerCount] = useState(0);
+  const isAdmin = user?.role === "admin";
 
   useEffect(() => {
     if (!hasHydrated) return;
@@ -77,6 +93,14 @@ export default function AdminLayout({
       router.push("/");
     }
   }, [hasHydrated, user, router]);
+
+  useEffect(() => {
+    if (!hasHydrated || !isAdmin) return;
+    lawyerAdminService
+      .getPendingCount()
+      .then(setPendingLawyerCount)
+      .catch((err) => logStoreError("Failed to load pending lawyer count", err));
+  }, [hasHydrated, isAdmin, pathname]);
 
   if (!hasHydrated || !user || user.role !== "admin") {
     return null;
@@ -137,6 +161,74 @@ export default function AdminLayout({
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton
+                    isActive={pathname.startsWith("/admin/lawyers")}
+                    render={<Link href="/admin/lawyers" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <BadgeCheck />
+                    <span>{t("adminLayout.navLawyers")}</span>
+                  </SidebarMenuButton>
+                  {pendingLawyerCount > 0 && (
+                    <SidebarMenuBadge
+                      data-testid="pending-lawyer-count"
+                      className="top-2.5 bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                    >
+                      {pendingLawyerCount}
+                    </SidebarMenuBadge>
+                  )}
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname.startsWith("/admin/consultations")}
+                    render={<Link href="/admin/consultations" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <CalendarClock />
+                    <span>{t("adminLayout.navConsultations")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname.startsWith("/admin/reports")}
+                    render={<Link href="/admin/reports" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <Flag />
+                    <span>{t("adminLayout.navReports")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/reviews"}
+                    render={<Link href="/admin/reviews" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <Star />
+                    <span>{t("adminLayout.navReviews")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/finance"}
+                    render={<Link href="/admin/finance" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <TrendingUp />
+                    <span>{t("adminLayout.navFinance")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/withdrawals"}
+                    render={<Link href="/admin/withdrawals" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <Banknote />
+                    <span>{t("adminLayout.navWithdrawals")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
                     isActive={pathname === "/admin/documents"}
                     render={<Link href="/admin/documents" />}
                     className="h-10 text-[15px] [&_svg]:size-4.5"
@@ -153,6 +245,26 @@ export default function AdminLayout({
                   >
                     <BrainCircuit />
                     <span>{t("adminLayout.navAiManagement")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/practice-areas"}
+                    render={<Link href="/admin/practice-areas" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <Tags />
+                    <span>{t("adminLayout.navPracticeAreas")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/settings"}
+                    render={<Link href="/admin/settings" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <Settings />
+                    <span>{t("adminLayout.navSettings")}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               </SidebarMenu>
@@ -189,7 +301,7 @@ export default function AdminLayout({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" side="top" className="min-w-56">
                   <DropdownMenuItem
-                    onClick={() => router.push("/profile")}
+                    onClick={() => router.push("/admin/account")}
                     className="h-9"
                   >
                     <UserIcon />
@@ -215,7 +327,8 @@ export default function AdminLayout({
           <span className="font-medium text-sm text-muted-foreground">
             Admin Dashboard
           </span>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <NotificationBell />
             <HeaderMenu />
           </div>
         </header>

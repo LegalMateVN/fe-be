@@ -3,7 +3,9 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
+import { CallRinger } from "@/components/consultation/call-ringer";
 import { LocaleEffect } from "@/components/locale-effect";
+import { RealtimeEffect } from "@/components/realtime-effect";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -27,9 +29,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="vi" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
-      <body className="min-h-full flex flex-col overflow-x-hidden">
+      <body className="min-h-full flex flex-col overflow-x-clip">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <LocaleEffect />
+          <RealtimeEffect />
+          {/* A call has to reach the person on whatever page they are on,
+              so the ring lives beside the connection, not in the room. */}
+          <CallRinger />
           <TooltipProvider>{children}</TooltipProvider>
         </ThemeProvider>
       </body>

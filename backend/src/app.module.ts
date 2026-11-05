@@ -2,24 +2,42 @@ import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { MongooseModule } from '@nestjs/mongoose';
+import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { AppThrottlerGuard } from './guards/throttler.guard';
+import { AppThrottlerGuard, throttleLimit } from './guards/throttler.guard';
 import { LocaleMiddleware } from './i18n/locale.middleware';
+import { AccountPurgeModule } from './modules/account-purge/account-purge.module';
 import { AiModule } from './modules/ai/ai.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatMessagesModule } from './modules/chat-messages/chat-messages.module';
 import { ChatSessionModule } from './modules/chat-session/chat-session.module';
+import { ConsultationModule } from './modules/consultation/consultation.module';
+import { ConsultationMessagesModule } from './modules/consultation-messages/consultation-messages.module';
+import { ConsultationCallModule } from './modules/consultation-call/consultation-call.module';
+import { ConversationModule } from './modules/conversation/conversation.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { DocumentModule } from './modules/document/document.module';
 import { DocumentChunkModule } from './modules/document_chunk/document-chunk.module';
 import { GeminiModelModule } from './modules/gemini-model/gemini-model.module';
 import { GeminiProviderModule } from './modules/gemini-provider/gemini-provider.module';
 import { HealthModule } from './modules/health/health.module';
+import { LawyerModule } from './modules/lawyer/lawyer.module';
+import { NotificationModule } from './modules/notification/notification.module';
+import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
+import { PracticeAreaModule } from './modules/practice-area/practice-area.module';
+import { ReportModule } from './modules/report/report.module';
+import { RealtimeModule } from './modules/realtime/realtime.module';
+import { ReviewModule } from './modules/review/review.module';
 import { ThinkingLevelModule } from './modules/thinking-level/thinking-level.module';
+import { EarningsModule } from './modules/earnings/earnings.module';
+import { FinanceModule } from './modules/finance/finance.module';
+import { TopupModule } from './modules/topup/topup.module';
+import { WithdrawalModule } from './modules/withdrawal/withdrawal.module';
 import { UserModule } from './modules/user/user.module';
+import { WalletModule } from './modules/wallet/wallet.module';
 
 @Module({
   imports: [
@@ -28,7 +46,7 @@ import { UserModule } from './modules/user/user.module';
         {
           name: 'default',
           ttl: 60000,
-          limit: 100,
+          limit: throttleLimit('THROTTLE_LIMIT', 100),
         },
       ],
     }),
@@ -64,8 +82,12 @@ import { UserModule } from './modules/user/user.module';
       }),
     }),
 
+    // Runs AccountPurgeService's daily @Cron.
+    ScheduleModule.forRoot(),
+
     HealthModule,
     UserModule,
+    AccountPurgeModule,
     AuthModule,
     ChatSessionModule,
     ChatMessagesModule,
@@ -76,6 +98,22 @@ import { UserModule } from './modules/user/user.module';
     ThinkingLevelModule,
     GeminiProviderModule,
     GeminiModelModule,
+    PracticeAreaModule,
+    PlatformSettingsModule,
+    NotificationModule,
+    LawyerModule,
+    ConsultationModule,
+    ReviewModule,
+    ReportModule,
+    WalletModule,
+    TopupModule,
+    WithdrawalModule,
+    EarningsModule,
+    FinanceModule,
+    ConversationModule,
+    RealtimeModule,
+    ConsultationMessagesModule,
+    ConsultationCallModule,
   ],
   controllers: [AppController],
   providers: [

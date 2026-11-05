@@ -15,9 +15,7 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 // "maxOutputTokens" < X condition ensures the value isn't lowered if the
 // admin already manually set it higher than the new number, preserving
 // migration 019's same spirit.
-export class RaiseThinkingLevelTokenCeilings1700000000022
-  implements MigrationInterface
-{
+export class RaiseThinkingLevelTokenCeilings1700000000022 implements MigrationInterface {
   name = 'RaiseThinkingLevelTokenCeilings1700000000022';
 
   public async up(queryRunner: QueryRunner): Promise<void> {

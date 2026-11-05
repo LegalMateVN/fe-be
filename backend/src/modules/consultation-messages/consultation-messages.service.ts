@@ -270,7 +270,12 @@ export class ConsultationMessagesService {
     await this.conversations.touch(party.conversation.id, now);
     // One in-app notification per thread while it is unread, so a burst
     // of messages does not bury the bell.
-    await this.notifyOnce(party.otherUserId, consultation, viewer.userId);
+    await this.notifyOnce(
+      party.otherUserId,
+      consultation,
+      conversationSlug,
+      viewer.userId,
+    );
     return this.toView(saved, viewer.userId, conversationSlug, consultation);
   }
 
@@ -692,6 +697,7 @@ export class ConsultationMessagesService {
   private async notifyOnce(
     recipientId: number,
     consultation: Consultation,
+    conversationSlug: string,
     senderId: number,
   ): Promise<void> {
     const unread = await this.messages.countDocuments({
@@ -705,6 +711,10 @@ export class ConsultationMessagesService {
       select: ['id', 'name'],
     });
     await this.notifications.create(recipientId, NotificationType.NEW_MESSAGE, {
+      // The bell opens the room itself, not the consultation page that
+      // only links to it; consultationSlug stays for the older rows and
+      // for the "about" line the text renders.
+      conversationSlug,
       consultationSlug: consultation.slug,
       serviceName: consultation.serviceName,
       name: sender?.name ?? null,

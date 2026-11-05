@@ -19,6 +19,7 @@ import {
   ConsultationEventType,
   ConsultationStatus,
 } from '../consultation/enums/consultation.enums';
+import { Conversation } from '../conversation/entities/conversation.entity';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
@@ -369,12 +370,32 @@ export class ConsultationCallService {
       calleeId,
       NotificationType.CALL_MISSED,
       {
+        // The bell opens the room, where calling back lives; read here
+        // rather than from a relation so every path into close() carries
+        // it (the controller's and the sweep's loads differ).
+        conversationSlug: await this.conversationSlug(manager, consultation),
         consultationSlug: consultation.slug,
         serviceName: consultation.serviceName,
         name: caller?.name ?? null,
       },
       manager,
     );
+  }
+
+  // Null only for a consultation that never got a thread, which cannot
+  // have had a call either — the notification then falls back to the
+  // consultation page like the rows written before this field.
+  private async conversationSlug(
+    manager: EntityManager,
+    consultation: Consultation,
+  ): Promise<string | null> {
+    if (consultation.conversation) return consultation.conversation.slug;
+    if (!consultation.conversationId) return null;
+    const conversation = await manager.getRepository(Conversation).findOne({
+      where: { id: consultation.conversationId },
+      select: ['id', 'slug'],
+    });
+    return conversation?.slug ?? null;
   }
 
   private async lawyerUserId(

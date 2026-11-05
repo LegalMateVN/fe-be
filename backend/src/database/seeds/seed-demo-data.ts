@@ -1,5 +1,6 @@
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
+import mongoose from 'mongoose';
 import { EntityManager } from 'typeorm';
 import { AppDataSource } from '../../data-source';
 import { User } from '../../modules/user/entities/user.entity';
@@ -905,7 +906,10 @@ function demoWalletService(): WalletService {
 // them (reviews go with the consultations, CASCADE), then the chat rooms,
 // which RESTRICT the same way, then the demo wallets with their history,
 // their bank accounts and top-up orders.
-async function removeDemoData(): Promise<number> {
+async function removeDemoData(): Promise<{
+  accounts: number;
+  chatSessionIds: number[];
+}> {
   return AppDataSource.transaction(async (manager) => {
     const pattern = `%@${DEMO_EMAIL_DOMAIN}`;
     const held: { id: number; userId: number; price: string }[] =
@@ -1040,12 +1044,21 @@ async function removeDemoData(): Promise<number> {
       `DELETE FROM "TopupOrders" WHERE "userId" IN (${demoUsers})`,
       [pattern],
     );
+    // Read before the accounts go: the sessions go with them (CASCADE),
+    // and what they hold in Mongo is found through their ids.
+    const sessions: { id: number }[] = await manager.query(
+      `SELECT "id" FROM "ChatSessions" WHERE "userId" IN (${demoUsers})`,
+      [pattern],
+    );
     // The postgres driver returns [rows, affectedCount] for a DELETE.
     const [, affected]: [unknown[], number] = await manager.query(
       `DELETE FROM "Users" WHERE "email" LIKE $1`,
       [pattern],
     );
-    return affected;
+    return {
+      accounts: affected,
+      chatSessionIds: sessions.map((session) => session.id),
+    };
   });
 }
 
@@ -1251,10 +1264,212 @@ function completedOutcome(template: AreaTemplate) {
   };
 }
 
-async function seedDemoData(): Promise<void> {
+// Questions for the AI assistant, so the admin's popular-question screen
+// has something to show at a demo. Written to look like a month of real
+// use: the same thing asked more than once, phrases that come back
+// across questions, and a handful the documents cannot answer — which is
+// the row that screen exists for.
+//
+// `status` is what the AI service reports (AskStatus): `answered` from
+// the documents, `no_context` when they hold nothing, `lawyer_info` and
+// `guide` for the two non-legal intents, `out_of_scope` for a question
+// that is not law at all.
+interface DemoQuestion {
+  question: string;
+  status: string;
+  area: string | null;
+}
+
+const DEMO_QUESTIONS: DemoQuestion[] = [
+  {
+    question: 'Hợp đồng thuê nhà có bắt buộc công chứng không?',
+    status: 'answered',
+    area: 'dan-su',
+  },
+  {
+    question: 'Hợp đồng thuê nhà có bắt buộc công chứng không?',
+    status: 'answered',
+    area: 'dan-su',
+  },
+  {
+    question: 'Hợp đồng thuê nhà viết tay có giá trị pháp lý không?',
+    status: 'answered',
+    area: 'dan-su',
+  },
+  {
+    question: 'Thủ tục ly hôn đơn phương mất bao lâu?',
+    status: 'answered',
+    area: 'hon-nhan-gia-dinh',
+  },
+  {
+    question: 'Thủ tục ly hôn đơn phương mất bao lâu',
+    status: 'answered',
+    area: 'hon-nhan-gia-dinh',
+  },
+  {
+    question: 'Ly hôn thì con dưới 3 tuổi ai được nuôi?',
+    status: 'answered',
+    area: 'hon-nhan-gia-dinh',
+  },
+  {
+    question: 'Tranh chấp đất đai giải quyết ở đâu?',
+    status: 'answered',
+    area: 'dat-dai',
+  },
+  {
+    question: 'Sổ đỏ đứng tên hai người thì bán cần những ai ký?',
+    status: 'no_context',
+    area: 'dat-dai',
+  },
+  {
+    question: 'Đất không có giấy tờ có được cấp sổ đỏ không?',
+    status: 'answered',
+    area: 'dat-dai',
+  },
+  {
+    question: 'Công ty nợ lương người lao động phải làm gì?',
+    status: 'answered',
+    area: 'lao-dong',
+  },
+  {
+    question: 'Hợp đồng lao động thử việc tối đa bao nhiêu tháng?',
+    status: 'answered',
+    area: 'lao-dong',
+  },
+  {
+    question: 'Công ty cho nghỉ việc không báo trước thì bồi thường thế nào?',
+    status: 'no_context',
+    area: 'lao-dong',
+  },
+  {
+    question: 'Chia thừa kế khi không có di chúc như thế nào?',
+    status: 'answered',
+    area: 'thua-ke',
+  },
+  {
+    question: 'Di chúc miệng có hợp pháp không?',
+    status: 'no_context',
+    area: 'thua-ke',
+  },
+  {
+    question: 'Thành lập công ty TNHH một thành viên cần giấy tờ gì?',
+    status: 'answered',
+    area: 'doanh-nghiep',
+  },
+  {
+    question: 'Mức phạt trốn thuế thu nhập cá nhân là bao nhiêu?',
+    status: 'answered',
+    area: 'thue',
+  },
+  {
+    question: 'Luật sư nào giỏi về đất đai và đang rảnh hôm nay?',
+    status: 'lawyer_info',
+    area: null,
+  },
+  {
+    question: 'Tôi muốn tìm luật sư lao động ở Hà Nội',
+    status: 'lawyer_info',
+    area: null,
+  },
+  { question: 'Nạp tiền vào ví bằng cách nào?', status: 'guide', area: null },
+  {
+    question: 'Huỷ lịch hẹn thì có được hoàn tiền không?',
+    status: 'guide',
+    area: null,
+  },
+  {
+    question: 'Hôm nay trời Hà Nội thế nào?',
+    status: 'out_of_scope',
+    area: null,
+  },
+];
+
+// One Mongo document as the AI chat stores it (chat-message.schema.ts).
+// Written straight into the collection — the seed is a script, not a
+// Nest app, so there are no models here.
+interface DemoChatMessage {
+  sessionId: number;
+  role: string;
+  content: string;
+  status: string | null;
+  practiceArea: string | null;
+  language: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// A conversation per question, spread over the last 45 days and shared
+// out among the demo clients. The ChatSessions row lives in Postgres and
+// is removed with its client; the messages are Mongo's, removed by
+// removeDemoChats.
+async function seedAiChats(
+  manager: EntityManager,
+  clientIds: number[],
+  random: () => number,
+): Promise<DemoChatMessage[]> {
+  const messages: DemoChatMessage[] = [];
+  for (const [index, demo] of DEMO_QUESTIONS.entries()) {
+    const userId = clientIds[index % clientIds.length];
+    const [{ id }]: { id: number }[] = await manager.query(
+      `INSERT INTO "ChatSessions" ("userId", "title") VALUES ($1, $2) RETURNING "id"`,
+      [userId, demo.question.slice(0, 60)],
+    );
+    const askedAt = new Date(
+      Date.now() - Math.floor(random() * 45 * 24 * 60 * 60 * 1000),
+    );
+    const answeredAt = new Date(askedAt.getTime() + 8_000);
+    messages.push(
+      {
+        sessionId: id,
+        role: 'user',
+        content: demo.question,
+        status: null,
+        practiceArea: null,
+        language: 'Vietnamese',
+        createdAt: askedAt,
+        updatedAt: askedAt,
+      },
+      {
+        sessionId: id,
+        role: 'assistant',
+        content: 'Nội dung trả lời mẫu cho dữ liệu demo.',
+        status: demo.status,
+        practiceArea: demo.area,
+        language: 'Vietnamese',
+        createdAt: answeredAt,
+        updatedAt: answeredAt,
+      },
+    );
+  }
+  return messages;
+}
+
+// Mongo has no foreign keys to Postgres, so the chat messages are found
+// through the sessions of the accounts being removed and deleted by hand
+// — the same reasoning as the consultation rooms above, except these are
+// the demo's own and have to go.
+async function withChatMessages(
+  run: (
+    collection: mongoose.mongo.Collection<DemoChatMessage>,
+  ) => Promise<void>,
+): Promise<void> {
+  const uri = process.env.MONGODB_URI;
+  if (!uri) {
+    console.warn('MONGODB_URI is not set — skipping the demo AI chats.');
+    return;
+  }
+  const connection = await mongoose.createConnection(uri).asPromise();
+  try {
+    await run(connection.collection<DemoChatMessage>('chatmessages'));
+  } finally {
+    await connection.close();
+  }
+}
+
+async function seedDemoData(): Promise<DemoChatMessage[]> {
   const passwordHash = await bcrypt.hash(DEMO_PASSWORD, 10);
 
-  await AppDataSource.transaction(async (manager) => {
+  return AppDataSource.transaction(async (manager) => {
     const areaRows: { id: number; name: string; slug: string }[] =
       await manager.query(`SELECT "id", "name", "slug" FROM "PracticeAreas"`);
     const areasBySlug = new Map(areaRows.map((area) => [area.slug, area]));
@@ -1588,6 +1803,8 @@ async function seedDemoData(): Promise<void> {
        WHERE p."id" = ANY($1)`,
       [profileIds],
     );
+
+    return seedAiChats(manager, clientIds, createRandom(99));
   });
 }
 
@@ -1596,13 +1813,27 @@ async function main(): Promise<void> {
   await AppDataSource.initialize();
   try {
     const removed = await removeDemoData();
-    console.log(`Removed ${removed} existing demo account(s).`);
+    console.log(`Removed ${removed.accounts} existing demo account(s).`);
+    if (removed.chatSessionIds.length > 0) {
+      await withChatMessages(async (collection) => {
+        const { deletedCount } = await collection.deleteMany({
+          sessionId: { $in: removed.chatSessionIds },
+        });
+        console.log(`Removed ${deletedCount} existing demo chat message(s).`);
+      });
+    }
     if (cleanOnly) return;
 
-    await seedDemoData();
+    const chats = await seedDemoData();
     console.log(
       `Created ${LAWYERS.length} approved demo lawyers and ${CLIENTS.length} demo clients (<name>@${DEMO_EMAIL_DOMAIN} / ${DEMO_PASSWORD}).`,
     );
+    await withChatMessages(async (collection) => {
+      await collection.insertMany(chats);
+      console.log(
+        `Created ${DEMO_QUESTIONS.length} demo AI chats for the question statistics.`,
+      );
+    });
   } finally {
     await AppDataSource.destroy();
   }

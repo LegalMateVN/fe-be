@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
-// Test setup that the API can't do: moving a consultation in time. Its
+// Test setup that the API can't do: moving a consultation in time (its
 // start belongs to the backend's every-minute cron, and waiting for it
-// would make a spec slow and flaky. Uses the backend's own pg driver and
-// backend/.env, so it needs the local stack's database reachable from this
-// machine (as when running natively or with the Docker ports published).
+// would make a spec slow and flaky) and writing AI chat messages (which
+// would otherwise need the AI service running). Uses the backend's own pg
+// and mongodb drivers and backend/.env, so it needs the local stack's
+// databases reachable from this machine (as when running natively or with
+// the Docker ports published).
 
 interface PgClient {
   connect(): Promise<void>;
@@ -16,14 +18,18 @@ interface PgClient {
 
 const backendDir = join(__dirname, "..", "..", "backend");
 
-function databaseConfig() {
-  const env = Object.fromEntries(
+function envFile(): Record<string, string> {
+  return Object.fromEntries(
     readFileSync(join(backendDir, ".env"), "utf8")
       .split("\n")
       .map((line) => line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/))
       .filter((match): match is RegExpMatchArray => match !== null)
       .map(([, key, value]) => [key, value.replace(/^["']|["']$/g, "")]),
   );
+}
+
+function databaseConfig() {
+  const env = envFile();
   return {
     host: env.DB_HOST,
     port: Number(env.DB_PORT),
@@ -31,6 +37,12 @@ function databaseConfig() {
     password: env.DB_PASSWORD,
     database: env.DB_NAME,
   };
+}
+
+function mongoUri(): string {
+  const uri = envFile().MONGODB_URI;
+  if (!uri) throw new Error("MONGODB_URI is missing from backend/.env");
+  return uri;
 }
 
 async function withDatabase<T>(run: (client: PgClient) => Promise<T>): Promise<T> {
@@ -114,5 +126,67 @@ export async function runOutConsultation(slug: string): Promise<void> {
       [slug],
     );
     if (rowCount !== 1) throw new Error(`Consultation ${slug} is not in progress`);
+  });
+}
+
+
+// One AI chat message as the collection holds it
+// (backend chat-message.schema.ts). `sessionId` is a number the spec
+// picks; the question statistics never join it to Postgres.
+export interface AiChatMessage {
+  sessionId: number;
+  role: "user" | "assistant";
+  content: string;
+  status?: string | null;
+  practiceArea?: string | null;
+  createdAt: Date;
+}
+
+interface ChatCollection {
+  insertMany(docs: Record<string, unknown>[]): Promise<unknown>;
+  deleteMany(filter: Record<string, unknown>): Promise<unknown>;
+}
+
+// Through mongoose, which is the backend's own dependency — the mongodb
+// driver underneath it is not installed at the top level.
+async function withChatMessages<T>(
+  run: (collection: ChatCollection) => Promise<T>,
+): Promise<T> {
+  const mongoose = createRequire(join(backendDir, "package.json"))(
+    "mongoose",
+  ) as {
+    createConnection(uri: string): {
+      asPromise(): Promise<{
+        collection(name: string): ChatCollection;
+        close(): Promise<void>;
+      }>;
+    };
+  };
+  const connection = await mongoose.createConnection(mongoUri()).asPromise();
+  try {
+    return await run(connection.collection("chatmessages"));
+  } finally {
+    await connection.close();
+  }
+}
+
+// Questions and answers as the AI chat would have stored them, for the
+// admin's popular-question screen.
+export async function seedAiChat(messages: AiChatMessage[]): Promise<void> {
+  await withChatMessages(async (collection) => {
+    await collection.insertMany(
+      messages.map((message) => ({
+        status: null,
+        practiceArea: null,
+        ...message,
+        updatedAt: message.createdAt,
+      })),
+    );
+  });
+}
+
+export async function removeAiChat(sessionIds: number[]): Promise<void> {
+  await withChatMessages(async (collection) => {
+    await collection.deleteMany({ sessionId: { $in: sessionIds } });
   });
 }

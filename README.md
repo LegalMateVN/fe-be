@@ -14,9 +14,13 @@ HTTP; this repo contains no RAG logic itself.
 > done and running. Phase 2 extends it into the full platform described in the
 > project spec (`IUH_LegalMateVN_TaiLieuMoTaDuAn_v1.0.pdf`): lawyer
 > onboarding/verification, hiring, realtime chat & calls, wallet, payments and
-> withdrawals. Sections below mark what exists (✅) vs what is planned (🚧).
-> When implementing a 🚧 item, follow [Development conventions](#development-conventions)
-> and update this README in the same PR.
+> withdrawals. **Both phases are done**: every row of the feature map below is
+> ✅, and the only thing waiting is registering the PayOS top-up webhook once
+> the backend has a public URL (see [Deployment note](#deployment-note)). A ❌ marks
+> something from the spec that was deliberately dropped, with the reasoning in
+> [Decisions](#decisions). Anything added from here follows
+> [Development conventions](#development-conventions) and updates this README
+> in the same PR.
 
 ## Table of contents
 
@@ -91,7 +95,7 @@ HTTP; this repo contains no RAG logic itself.
 | User management (list, lock/unlock, delete, restore within the grace period with the deletion reason) | ✅ | `user` module, "Đã xoá" filter. An account holding money can't be deleted; the admin may force it, which writes the balance out of the wallet against a note (`phase2-data-model.md` §7) |
 | Legal document management (upload/update/delete, ingestion progress, preview) | ✅ | `document` module → `ai` ingestion |
 | AI settings (thinking levels, Gemini provider/model) | ✅ | `thinking-level`, `gemini-provider`, `gemini-model` |
-| Popular-question statistics for the AI assistant | 🚧 | Source data is the AI chat messages in Mongo |
+| Popular-question statistics for the AI assistant | ✅ | `/admin/questions`, `question-stats` module (read-only): questions and conversations in a date range, the answers by status, the practice areas asked about with how many of each went unanswered, the phrases two or more conversations used, the questions asked more than once, and the newest questions the documents could not answer. Counted from the stored chat messages in Mongo — no Gemini call, so the same range always gives the same table |
 | Lawyer management + verification queue (view credentials, approve/reject with reason, credential update requests, lock/unlock) | ✅ | `/admin/lawyers`, notifications to admins and lawyers |
 | Review moderation (every review with its real reviewer, hide/show) | ✅ | `/admin/reviews`: filter by visibility, stars, anonymity, with a comment; search by client or lawyer name or email; a hidden review leaves the public profile and the rating |
 | Reports and disputes queue: decide a dispute with a partial or full refund (90/10 from the lawyer's pending earning and the fee) or dismiss it | ✅ | `/admin/reports`, `/admin/reports/[id]`; `ReportService`, `WalletService.refundDisputedConsultation` |
@@ -122,7 +126,7 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
 | Phone OTP for sensitive actions | Firebase Phone OTP | ❌ deferred — see [Decisions](#decisions) |
 | Realtime chat | Agora Signaling (RTM 2.x) carrying signed, content-free hints; messages always fetched over REST | ✅ `realtime` + `consultation-messages` modules. Replaces the Socket.IO plan: no WebSocket to hold open, and chat still works with `AGORA_ENABLED=false` (the browser reconciles on a timer). See `phase2-data-model.md` §4, realtime |
 | 1-1 audio/video call | Agora RTC, on the same Agora project as the chat | ✅ `consultation-call` module: `ConsultationCallSessions`, RTC tokens for one call's channel, and a sweep cron for calls nobody closed. Unlike chat there is no fallback — media needs the server — so the button is off when Agora is |
-| Background jobs | RabbitMQ | 🚧 (e.g. payment webhook processing, notifications, escrow release). Scheduled jobs run on `@nestjs/schedule` (daily account purge) |
+| Background jobs | RabbitMQ | ❌ not used — see [Decisions](#decisions). Everything that runs by itself is a `@nestjs/schedule` cron: the consultation lifecycle and reminders (every minute), instant requests (every 10 seconds), stale calls, top-up reconciliation (every 5 minutes), payout reconciliation, message retention and the daily account purge |
 | Payments | PayOS (QR bank transfer + webhook) | ✅ PayOS (`@payos/node`) + MoMo sandbox, one gateway class each; webhook/IPN plus reconciliation by querying the gateway |
 | Logging | NestJS Logger | ✅ `LoggingInterceptor`, `AllExceptionsFilter` |
 | AI assistant | Gemini + Elasticsearch (hybrid BM25 + vector search) | ✅ in the `ai` repo. The spec's Qdrant is dropped — see [Decisions](#decisions) |
@@ -147,14 +151,15 @@ change them as a side effect of another task.
 |---|---|---|
 | Vector DB (in `ai`) | **Keep Elasticsearch**, Qdrant from the spec is dropped | Elasticsearch already provides vector (KNN) + BM25 hybrid search with RRF fusion; a second vector store adds nothing |
 | Identity provider | **Keep passport-local + `@nestjs/jwt`** (users in Postgres `Users`). Keycloak is **deferred** — optional, only if time allows after the Phase 2 features ship | New features must use the existing `JwtAuthGuard` / `RolesGuard` / `@Roles`. A Keycloak migration would touch login/register/reset-password, `JwtStrategy` and the FE auth store, so it gets its own PR |
+| Background jobs | **No RabbitMQ.** Everything that runs by itself is a `@nestjs/schedule` cron in the module that owns it | The work is periodic (expire, start, remind, settle, reconcile, purge), not a queue of messages between services: one process, one database, and a cron that can be read next to the code it drives. A broker would add a service to run and keep alive for no behaviour this platform needs |
 | SMS OTP on withdrawals | **Deferred.** Withdrawals ship without it | Firebase Phone Auth has needed the Blaze plan (a billing card) since Sept 2024, bills every SMS sent — including codes nobody types — and only the first 10 a day are free. An admin reviews every payout by hand, so the risk is low. If a confirmation step is wanted later, an email OTP over the existing SMTP costs nothing |
 
-**Still open** — needed before building the related feature:
-
-| Topic | Spec | Notes |
-|---|---|---|
-| Platform commission, refund policy, when held funds are released to the lawyer | not specified | Needed before implementing the wallet/escrow flow |
-| Fee limits for lawyer services | "system-defined limits" | Probably an admin-editable setting table, like `GeminiProviderSettings` |
+Both of the questions the spec left open have been answered and are now
+admin-editable rows in `PlatformSettings`, written up in
+`phase2-data-model.md` §1: the platform fee (10% by default, frozen onto each
+consultation when it is booked), the refund and release rules (the cancel
+cutoff, the dispute window the earning waits out), and the minimum and maximum
+a lawyer may charge for a service.
 
 ## Repository layout
 
@@ -345,7 +350,10 @@ accounts. The lawyers' `avgRating` /
 `reviewCount` / `completedCount` are recomputed from those rows. Every demo
 account has an email ending in `@demo.legalmate.vn` (password `Demo@123`) and a
 rerun replaces them (consultations and reviews included), so it never touches
-real accounts. Rerun it now and then: open hours start from the day it runs.
+real accounts. It also writes ~21 AI chats into MongoDB — questions over the
+last 45 days, a few of them repeated and a few the documents cannot answer —
+so `/admin/questions` has something to show; a rerun or `--clean` deletes the
+chats of the accounts it removes. Rerun it now and then: open hours start from the day it runs.
 Local and demo use only, never production.
 
 ## Default admin account
@@ -453,27 +461,30 @@ only fields actually present (see `ThinkingLevelService.update`).
 interfaces mirror the Pydantic schemas in `ai/src/schemas/`; a contract change
 must update both repos (separate PRs, linked to each other).
 
-### Planned backend modules (🚧 proposed names)
+### Backend modules of phase 2
 
-Keep the two chat domains strictly apart: `chat-session` / `chat-messages`
-are the **AI assistant**; user ↔ lawyer messaging is a **new** domain.
+All of these exist; the table says what each one owns. Keep the two chat
+domains strictly apart: `chat-session` / `chat-messages` are the **AI
+assistant**; user ↔ lawyer messaging is its own domain.
 
 | Module | Responsibility |
 |---|---|
-| `practice-area` | Catalog of legal fields, shared by lawyer profiles, services and search filters (admin CRUD) |
-| `lawyer` | `LawyerProfile` (1-1 with `User`, role `lawyer`): bio, experience, practice areas, credentials (MinIO), `verificationStatus` `PENDING`/`APPROVED`/`REJECTED`, `rejectionReason`; lawyer service offerings (area, fee, duration); public search; admin verification queue |
-| `consultation` | Hire request → session lifecycle (e.g. `PENDING` → `ACCEPTED`/`REJECTED`/`CANCELLED` → `IN_PROGRESS` → `COMPLETED`, plus `DISPUTED`/`REFUNDED`); state transitions validated in the service |
+| `practice-area` | ✅ Catalog of legal fields, shared by lawyer profiles, services and search filters (admin CRUD) |
+| `lawyer` | ✅ `LawyerProfile` (1-1 with `User`, role `lawyer`): bio, experience, practice areas, credentials (MinIO), `verificationStatus` `PENDING`/`APPROVED`/`REJECTED`, `rejectionReason`; lawyer service offerings (area, fee, duration); public search; admin verification queue |
+| `consultation` | ✅ Hire request → session lifecycle (e.g. `PENDING` → `ACCEPTED`/`REJECTED`/`CANCELLED` → `IN_PROGRESS` → `COMPLETED`, plus `DISPUTED`/`REFUNDED`); state transitions validated in the service |
 | `conversation` + `consultation-messages` | ✅ A thread per (client, lawyer) pair in Postgres, its messages in Mongo, and the worker that announces them over Agora Signaling. Sending needs a consultation in progress; the history stays readable afterwards |
 | `realtime` | ✅ Agora Signaling: per-tab identities (`RealtimeDevices`), token issuing, hint signing and publishing |
 | `consultation-call` | ✅ Agora RTC: one open call per consultation (partial unique index), ringing TTL, the end reason derived on the server, and tokens whose channel and uid the backend decides (uid = the side, never an account id) |
-| `review`, `report` | Rating + comment once per completed consultation; reports about lawyers for admin handling |
-| `wallet` | `Wallet` per user/lawyer + immutable `WalletTransaction` ledger; balances: available / pending (held) |
-| `payment` | PayOS top-up: create payment link/QR, verify + process webhook |
+| `review`, `report` | ✅ Rating + comment once per completed consultation; reports about lawyers for admin handling |
+| `wallet` | ✅ `Wallet` per user/lawyer + immutable `WalletTransaction` ledger; balances: available / pending (held) |
+| `topup` | ✅ Wallet top-up (the spec's `payment`): PayOS and MoMo sandbox, one gateway class each, the `/payments/payos/webhook` + MoMo IPN routes, and a cron that reconciles by asking the gateway |
 | `withdrawal` | ✅ Bank accounts + withdrawal requests (users and lawyers), admin approve/reject |
 | `finance` | ✅ Read-only views over the ledger for the admin finance screen |
-| `notification` | In-app notifications (request received, profile approved/rejected, payment done...) |
+| `earnings` | ✅ Read-only view of a lawyer's own money: withdrawable, waiting out the dispute window, earned and fee paid |
+| `question-stats` | ✅ Read-only statistics over the AI chat messages for the admin's popular-question screen |
+| `notification` | ✅ In-app notifications (request received, profile approved/rejected, payment done...) |
 
-### Money & wallet rules (🚧 apply when building finance features)
+### Money & wallet rules (how the finance code works, and what to keep)
 
 - Amounts are **integer VND**. Never use JS floating point for money. If a
   column is `bigint`, note that TypeORM returns it as a **string** — use a
@@ -674,6 +685,11 @@ ship with unit tests for their service.
 No CI/CD: the production server has no git checkout; code is copied over and
 rebuilt manually via SSH (`docker compose build backend frontend && docker
 compose up -d --no-deps backend frontend`). Merging a PR does not deploy it.
+
+One step waits for that server: registering the PayOS top-up webhook, which
+needs a public URL. Money arrives without it — see
+[Money & wallet rules](#money--wallet-rules-how-the-finance-code-works-and-what-to-keep)
+for the command and why it is left until then.
 
 ## Further reading
 

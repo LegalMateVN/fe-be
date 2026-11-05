@@ -94,9 +94,27 @@ export interface ConsultationReview {
   updatedAt: string;
 }
 
+// Why hiring this lawyer again is not on offer: their profile is closed to
+// requests, or they have no bookable package left.
+export type RebookBlock = "lawyer_unavailable" | "no_service";
+
+// Hiring the same lawyer again from a consultation that is over: the package to
+// open the booking panel on (null when it is gone), and why the card cannot be
+// offered at all. Only a hint — the panel reads the live services and free
+// times, and POST /consultations checks everything again.
+export interface ConsultationRebook {
+  serviceId: number | null;
+  // Which half of the booking panel to open: instant only when a request
+  // would be taken right now, otherwise scheduling.
+  mode: ConsultationMode;
+  blockedReason: RebookBlock | null;
+}
+
 export interface ClientConsultationDetail extends ClientConsultation {
   review: ConsultationReview | null;
   canReview: boolean;
+  // null while the consultation is still live, and on a disputed one.
+  rebook: ConsultationRebook | null;
   // The client's own reports on it, newest first.
   reports: ConsultationReport[];
   canReport: boolean;

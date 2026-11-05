@@ -18,6 +18,7 @@ import { InstantCountdown } from "@/components/consultation/instant-countdown";
 import { ConsultationOutcomeView } from "@/components/consultation/consultation-outcome";
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
 import { ReasonDialog } from "@/components/consultation/reason-dialog";
+import { RebookCard } from "@/components/consultation/rebook-card";
 import { ReportCard } from "@/components/consultation/report-card";
 import { ReportDialog } from "@/components/consultation/report-dialog";
 import { ReviewCard } from "@/components/consultation/review-card";
@@ -161,6 +162,13 @@ function MyConsultation() {
             <OpenChatCard
               conversationSlug={consultation.conversationSlug}
               basePath="/messages"
+            />
+          )}
+          {consultation.rebook && (
+            <RebookCard
+              lawyerSlug={consultation.lawyer.slug}
+              rebook={consultation.rebook}
+              channel={consultation.channel}
             />
           )}
           {consultation.outcome && <ConsultationOutcomeView outcome={consultation.outcome} />}

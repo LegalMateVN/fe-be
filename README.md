@@ -646,6 +646,12 @@ The backend E2E suites all talk to the **same database** and to shared rows
 `maxWorkers: 1`. Running them in parallel makes any test that measures a
 balance before and after flaky.
 
+The same config maps `marked` to the package's UMD build. `marked` is
+ESM-only, Jest does not transform `node_modules`, and `app.e2e-spec.ts` is the
+one suite that imports the whole `AppModule` — so without the mapping it dies
+on `Unexpected token 'export'` inside `marked.esm.js`, reached through
+`chat-messages` → `chat-message-export.service.ts`.
+
 The frontend E2E tests (`frontend/e2e/`) drive a real browser against a
 running stack (`docker compose up -d` in `backend/`, migrations applied) and
 clean up the accounts they create. First run `npx playwright install

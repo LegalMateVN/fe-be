@@ -516,8 +516,11 @@ signature check and the idempotency are already in place and covered by
 falls back to the same reconcile pass. PayOS has **no** webhook for payouts
 (Chi hộ) at all — that side always polls (§3.3).
 - Paying for a consultation moves money into a held/pending state; it becomes
-  withdrawable for the lawyer only after completion (rules TBD, see
-  [Decisions](#decisions)).
+  withdrawable for the lawyer only after completion and after the earning has
+  waited out `earningHoldHours` (72 by default, the window a client has to open
+  a dispute). Those numbers, the cancel cutoff and the fee are
+  admin-editable rows in `PlatformSettings` — `phase2-data-model.md` §1 lists
+  them.
 - Sensitive actions (withdrawals, bank-account changes) require OTP — **deferred**, see [Decisions](#decisions).
 
 ### Realtime (chat and calls: ✅)
@@ -704,4 +707,7 @@ for the command and why it is left until then.
   **Phase 1** (chatbot) system; Phase 2 components aren't in them yet.
 - [`phase2-data-model.md`](phase2-data-model.md) — Phase 2 data model and
   business rules: lawyers, scheduling and instant consultations, wallet, disputes.
+- [`spec-coverage.md`](spec-coverage.md) — what the project spec asks for,
+  where each of those features lives, and what was deliberately dropped (in
+  Vietnamese, written to be read side by side with the spec PDF).
 - [`../ai/README.md`](../ai/README.md) — AI service setup, RAG pipeline, API contract.

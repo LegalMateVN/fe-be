@@ -9,6 +9,7 @@ import {
   CalendarClock,
   Flag,
   BrainCircuit,
+  HelpCircle,
   ChevronsUpDown,
   LayoutDashboard,
   Scale,
@@ -245,6 +246,16 @@ export default function AdminLayout({
                   >
                     <BrainCircuit />
                     <span>{t("adminLayout.navAiManagement")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/questions"}
+                    render={<Link href="/admin/questions" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <HelpCircle />
+                    <span>{t("adminLayout.navQuestions")}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>

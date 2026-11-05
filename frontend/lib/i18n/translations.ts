@@ -150,6 +150,62 @@ export const vi = {
 
   "adminLayout.navDocuments": "Tài liệu",
   "adminLayout.navAiManagement": "Quản lý AI",
+  "adminLayout.navQuestions": "Câu hỏi phổ biến",
+
+  // admin popular-question statistics page
+  "adminQuestions.title": "Câu hỏi phổ biến",
+  "adminQuestions.subtitle":
+    "Người dùng hỏi trợ lý AI những gì, lĩnh vực nào được hỏi nhiều và câu nào trợ lý chưa trả lời được.",
+  "adminQuestions.loading": "Đang tải thống kê câu hỏi...",
+  "adminQuestions.fetchError": "Không tải được thống kê câu hỏi.",
+  "adminQuestions.range7": "7 ngày",
+  "adminQuestions.range30": "30 ngày",
+  "adminQuestions.range90": "90 ngày",
+  "adminQuestions.rangeAll": "Tất cả",
+  "adminQuestions.statQuestions": "Câu hỏi",
+  "adminQuestions.statSessions": "Cuộc trò chuyện",
+  "adminQuestions.statUnanswered": "Chưa trả lời được",
+  "adminQuestions.statusTitle": "Trợ lý trả lời ra sao",
+  "adminQuestions.statusDescription":
+    "Mỗi câu trả lời được xếp theo kết quả trợ lý báo về.",
+  "adminQuestions.statusAnswered": "Trả lời từ tài liệu",
+  "adminQuestions.statusNoContext": "Không có trong tài liệu",
+  "adminQuestions.statusLawyerInfo": "Thông tin luật sư",
+  "adminQuestions.statusGuide": "Hướng dẫn sử dụng",
+  "adminQuestions.statusOutOfScope": "Ngoài phạm vi",
+  "adminQuestions.statusUnsafe": "Nội dung không phù hợp",
+  "adminQuestions.statusPromptInjection": "Nghi can thiệp câu lệnh",
+  "adminQuestions.statusError": "Lỗi",
+  "adminQuestions.statusServiceUnavailable": "Dịch vụ AI không sẵn sàng",
+  "adminQuestions.statusUnknown": "Chưa ghi nhận",
+  "adminQuestions.areasTitle": "Lĩnh vực được hỏi",
+  "adminQuestions.areasDescription":
+    "Trợ lý gắn lĩnh vực cho từng câu hỏi; phần màu cam là số câu trong lĩnh vực đó mà tài liệu chưa trả lời được.",
+  "adminQuestions.unansweredSeries": "Chưa trả lời được",
+  "adminQuestions.phrasesTitle": "Cụm từ hay gặp",
+  "adminQuestions.phrasesDescription":
+    "Cụm từ xuất hiện ở từ hai cuộc trò chuyện trở lên; một người hỏi đi hỏi lại chỉ tính một lần.",
+  "adminQuestions.phrasesCapped":
+    "Đếm trên {count} câu hỏi gần nhất của khoảng thời gian này.",
+  "adminQuestions.repeatedTitle": "Câu hỏi lặp lại",
+  "adminQuestions.repeatedDescription":
+    "Cùng một câu hỏi được hỏi nhiều lần (bỏ qua khác biệt hoa thường và dấu câu).",
+  "adminQuestions.unansweredTitle": "Câu hỏi trợ lý chưa trả lời được",
+  "adminQuestions.unansweredDescription":
+    "Mới nhất trước — đây là danh sách để bổ sung tài liệu.",
+  "adminQuestions.phraseColumn": "Cụm từ",
+  "adminQuestions.questionColumn": "Câu hỏi",
+  "adminQuestions.areaColumn": "Lĩnh vực",
+  "adminQuestions.statusColumn": "Kết quả",
+  "adminQuestions.askedAtColumn": "Lúc hỏi",
+  "adminQuestions.sessionsColumn": "Cuộc trò chuyện",
+  "adminQuestions.timesColumn": "Số lần",
+  "adminQuestions.noData": "Chưa có dữ liệu",
+  "adminQuestions.noAreas": "Chưa có câu hỏi nào được gắn lĩnh vực.",
+  "adminQuestions.noPhrases":
+    "Chưa có cụm từ nào xuất hiện ở từ hai cuộc trò chuyện trở lên.",
+  "adminQuestions.noRepeated": "Chưa có câu hỏi nào được hỏi lại.",
+  "adminQuestions.noUnanswered": "Trợ lý trả lời được mọi câu hỏi trong khoảng này.",
 
   // admin dashboard page
   "adminDashboard.title": "Tổng quan hệ thống",
@@ -1897,6 +1953,62 @@ export const en: Record<keyof typeof vi, string> = {
 
   "adminLayout.navDocuments": "Documents",
   "adminLayout.navAiManagement": "AI Management",
+  "adminLayout.navQuestions": "Popular questions",
+
+  // admin popular-question statistics page
+  "adminQuestions.title": "Popular questions",
+  "adminQuestions.subtitle":
+    "What people ask the AI assistant, which practice areas they ask about, and what it could not answer.",
+  "adminQuestions.loading": "Loading question statistics...",
+  "adminQuestions.fetchError": "Unable to load question statistics.",
+  "adminQuestions.range7": "7 days",
+  "adminQuestions.range30": "30 days",
+  "adminQuestions.range90": "90 days",
+  "adminQuestions.rangeAll": "All time",
+  "adminQuestions.statQuestions": "Questions",
+  "adminQuestions.statSessions": "Conversations",
+  "adminQuestions.statUnanswered": "Unanswered",
+  "adminQuestions.statusTitle": "How the assistant answered",
+  "adminQuestions.statusDescription":
+    "Every answer, grouped by the result the assistant reported.",
+  "adminQuestions.statusAnswered": "Answered from documents",
+  "adminQuestions.statusNoContext": "Not in the documents",
+  "adminQuestions.statusLawyerInfo": "Lawyer information",
+  "adminQuestions.statusGuide": "Platform guide",
+  "adminQuestions.statusOutOfScope": "Out of scope",
+  "adminQuestions.statusUnsafe": "Unsafe content",
+  "adminQuestions.statusPromptInjection": "Suspected prompt injection",
+  "adminQuestions.statusError": "Error",
+  "adminQuestions.statusServiceUnavailable": "AI service unavailable",
+  "adminQuestions.statusUnknown": "Not recorded",
+  "adminQuestions.areasTitle": "Practice areas asked about",
+  "adminQuestions.areasDescription":
+    "The assistant tags each question with an area; the amber part is what the documents could not answer.",
+  "adminQuestions.unansweredSeries": "Unanswered",
+  "adminQuestions.phrasesTitle": "Common phrases",
+  "adminQuestions.phrasesDescription":
+    "Phrases used in two or more conversations; one person asking repeatedly counts once.",
+  "adminQuestions.phrasesCapped":
+    "Counted over the {count} most recent questions of this range.",
+  "adminQuestions.repeatedTitle": "Repeated questions",
+  "adminQuestions.repeatedDescription":
+    "The same question asked more than once (case and punctuation ignored).",
+  "adminQuestions.unansweredTitle": "Questions the assistant could not answer",
+  "adminQuestions.unansweredDescription":
+    "Newest first — the list to grow the document library from.",
+  "adminQuestions.phraseColumn": "Phrase",
+  "adminQuestions.questionColumn": "Question",
+  "adminQuestions.areaColumn": "Practice area",
+  "adminQuestions.statusColumn": "Result",
+  "adminQuestions.askedAtColumn": "Asked",
+  "adminQuestions.sessionsColumn": "Conversations",
+  "adminQuestions.timesColumn": "Times",
+  "adminQuestions.noData": "No data yet",
+  "adminQuestions.noAreas": "No question has been tagged with an area yet.",
+  "adminQuestions.noPhrases":
+    "No phrase has come up in two or more conversations yet.",
+  "adminQuestions.noRepeated": "No question has been asked twice yet.",
+  "adminQuestions.noUnanswered": "The assistant answered everything in this range.",
 
   // admin dashboard page
   "adminDashboard.title": "System overview",

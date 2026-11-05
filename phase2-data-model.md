@@ -124,6 +124,22 @@ cũng đã xong:
     nên nếu không có cái này thì phòng vừa bấm gọi sẽ còn hiện nút gọi tới tận
     vòng poll sau. Cửa sổ báo "hỏi lại", mọi tab đang mở `requestSync`.
 
+**Dọn nốt sau nhánh `feat/messenger-ui` — nhánh
+`fix/messenger-followups`, đã xong.** Hai chỗ còn sót lại từ lúc tách
+phòng chat ra khỏi trang phiên tư vấn:
+
+- ✅ **Chuông dẫn thẳng vào phòng.** `new_message` và `call_missed` mang thêm
+  `conversationSlug`, nên bấm thông báo là mở `/messages/:slug` (hoặc
+  `/lawyer/messages/:slug`) chứ không dừng ở trang phiên — trang đó giờ chỉ còn
+  thẻ dẫn sang phòng, nên trước đây phải bấm hai lần. `consultationSlug` vẫn
+  giữ: thông báo cũ trong DB không có trường mới nên rơi về trang phiên như cũ.
+  Cuộc gọi nhỡ đọc slug ngay lúc đóng cuộc gọi (`conversationSlug` trong
+  `ConsultationCallService`) vì cron dọn cuộc treo nạp phiên không kèm cuộc
+  trò chuyện.
+- ✅ **Menu trái của luật sư đếm tin chưa đọc** như menu tài khoản bên khách:
+  mục "Tin nhắn" mang badge lấy từ `selectUnreadMessages`, cùng con số với dock
+  và tắt ngay khi đọc phòng (trạng thái lạc quan ở `readThreads`).
+
 Theo đúng convention hiện có của `backend/`: bảng PascalCase số nhiều, `id`
 integer tự tăng, cột `slug` uuid cho những gì lộ ra URL, cột camelCase, enum là
 Postgres enum, migration SQL viết tay đánh số tiếp từ `1700000000029`, tin nhắn
@@ -1502,3 +1518,8 @@ realtime để đổ chuông và theo dõi `lastSeenAt`).
 `consultation_cancelled`, `consultation_reminder`, `consultation_started`,
 `summary_required`, `consultation_completed`, `new_message`, `dispute_opened`,
 `dispute_resolved`, `dispute_dismissed`, `report_submitted` (gửi admin), `report_resolved`, `review_received`, `review_updated` (gửi luật sư), `topup_succeeded`, `withdrawal_paid`, `withdrawal_rejected`.
+
+`data` của thông báo chỉ là tham số để frontend dựng câu trong ngôn ngữ người
+đọc, không bao giờ chứa nội dung tin nhắn. Riêng `new_message` và `call_missed`
+mang thêm `conversationSlug` để chuông mở thẳng phòng chat (phòng là nơi giữ
+cuộc trò chuyện, trang phiên chỉ dẫn sang).

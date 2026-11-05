@@ -270,6 +270,9 @@ describe('ConsultationMessagesService (database)', () => {
     // app, and will later be pushed to a device.
     expect(JSON.stringify(notification.data)).not.toContain(secret);
     expect(notification.data).toEqual({
+      // The bell opens the room itself, so it needs the thread's slug
+      // and not only the consultation's.
+      conversationSlug: room.conversation.slug,
       consultationSlug: room.consultation.slug,
       serviceName: room.consultation.serviceName,
       name: room.client.name,
@@ -543,15 +546,14 @@ describe('ConsultationMessagesService (database)', () => {
       );
 
       expect(sent.type).toBe('file');
+      expect(sent.attachments).toHaveLength(1);
+      const [attachment] = sent.attachments!;
       // The name survives multer's latin1 decoding.
-      expect(sent.attachments).toEqual([
-        {
-          fileName: 'Hợp đồng thuê nhà.png',
-          mimeType: 'image/png',
-          size: PNG.length,
-          url: expect.stringContaining('/conversations/attachments/raw-file'),
-        },
-      ]);
+      expect(attachment.fileName).toBe('Hợp đồng thuê nhà.png');
+      expect(attachment.mimeType).toBe('image/png');
+      expect(attachment.size).toBe(PNG.length);
+      // Served by the backend behind a signed link, never a MinIO URL.
+      expect(attachment.url).toContain('/conversations/attachments/raw-file');
       // The caption is the message text, so the inbox has something to
       // preview.
       expect(sent.content).toBe('Anh xem giúp em hợp đồng này');

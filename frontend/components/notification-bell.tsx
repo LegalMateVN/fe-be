@@ -107,6 +107,16 @@ function getNotificationLink(
   if (role === "admin" && notification.data.reportId) {
     return `/admin/reports/${notification.data.reportId}`;
   }
+  // A message or a missed call belongs to the room, which owns the
+  // conversation (the consultation page only links to it). Rows written
+  // before the backend sent conversationSlug fall back to that page.
+  if (notification.type === "new_message" || notification.type === "call_missed") {
+    const { conversationSlug } = notification.data;
+    if (conversationSlug) {
+      const inbox = role === "lawyer" ? "/lawyer/messages" : "/messages";
+      return `${inbox}/${conversationSlug}`;
+    }
+  }
   if (
     notification.type.startsWith("consultation_") ||
     notification.type === "instant_request_incoming" ||

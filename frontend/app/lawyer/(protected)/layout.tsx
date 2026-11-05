@@ -37,6 +37,7 @@ import {
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
+  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
@@ -47,8 +48,17 @@ import { useTranslation } from "@/hooks/use-translation";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { loginPathFor } from "@/lib/portal";
 import { useAuthStore } from "@/store/auth-store";
+import { selectUnreadMessages, useRealtimeStore } from "@/store/realtime-store";
 
-type NavItem = { href: string; label: TranslationKey; icon: typeof UserRound };
+// `unread` marks the item that carries the messenger's unread count, so
+// the sidebar says the same thing as the client header's menu and the
+// floating dock (which this layout hides on the messenger itself).
+type NavItem = {
+  href: string;
+  label: TranslationKey;
+  icon: typeof UserRound;
+  unread?: true;
+};
 
 // Grouped so the next steps (earnings, withdrawals) slot in as new
 // groups/items.
@@ -57,7 +67,7 @@ const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
     label: "lawyerNav.groupConsultations",
     items: [
       { href: "/lawyer/consultations", label: "lawyerNav.consultations", icon: CalendarCheck },
-      { href: "/lawyer/messages", label: "chat.inboxTitle", icon: MessageSquare },
+      { href: "/lawyer/messages", label: "chat.inboxTitle", icon: MessageSquare, unread: true },
     ],
   },
   {
@@ -88,6 +98,9 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useTranslation();
+  // Kept current by the realtime store (hints, reconnects, its poll
+  // timer) — the same number the dock and the client header show.
+  const unreadMessages = useRealtimeStore(selectUnreadMessages);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   if (!user) return null;
@@ -123,7 +136,7 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
               <SidebarGroupLabel>{t(group.label)}</SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {group.items.map(({ href, label, icon: Icon }) => (
+                  {group.items.map(({ href, label, icon: Icon, unread }) => (
                     <SidebarMenuItem key={href}>
                       <SidebarMenuButton
                         isActive={pathname === href || pathname.startsWith(`${href}/`)}
@@ -133,6 +146,14 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
                         <Icon />
                         <span>{t(label)}</span>
                       </SidebarMenuButton>
+                      {unread && unreadMessages > 0 && (
+                        <SidebarMenuBadge
+                          data-testid="lawyer-nav-unread"
+                          className="top-2.5! rounded-full bg-primary px-1.5 font-semibold text-primary-foreground"
+                        >
+                          {unreadMessages > 9 ? "9+" : unreadMessages}
+                        </SidebarMenuBadge>
+                      )}
                     </SidebarMenuItem>
                   ))}
                 </SidebarMenu>

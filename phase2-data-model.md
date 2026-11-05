@@ -1038,6 +1038,21 @@ người vận hành xem, không tự gửi lại. Gửi lại dùng đúng `eve
 bỏ trùng được. `notify.state` chỉ nói "Agora đã nhận", không nói người kia đã
 đọc.
 
+**Đọc ngược lịch sử** (`GET /conversations/:slug/messages?before=&limit=`).
+Phòng chat mở ra ở 50 tin mới nhất và trả kèm `nextBefore`; cuộn tới đầu danh
+sách thì lấy tiếp trang phía trên. Cần có vì **một đoạn chat giữ chung cho mọi
+phiên của cùng cặp khách–luật sư** (§3.2) và tin nhắn lưu 3 năm (§7), nên trang
+mở đầu không bao giờ là toàn bộ. Hai điều phải giữ đúng: tin cũ chèn *phía
+trên* dòng đang đọc nên phải đẩy khung nhìn xuống đúng bằng phần vừa mọc thêm
+(đo trước khi chèn, trả lại trong `useLayoutEffect`), không thì màn hình nhảy
+về tin cũ nhất; và một lượt đồng bộ chỉ nạp lại trang mới nhất, nên phải giữ
+nguyên phần lịch sử người đọc đã kéo về thay vì ghi đè — trừ khi trang mới
+không còn chồng lấn phần đang giữ (vắng mặt lâu, tin về nhiều hơn một trang),
+lúc đó ghép vào sẽ thủng giữa nên quay về trang mới nhất.
+Riêng admin đọc bằng chứng tranh chấp thì
+`GET /admin/consultations/:slug/messages` trả **toàn bộ** tin của đúng phiên
+đó, không phân trang.
+
 **Đồng bộ** (`GET /realtime/chat-sync?cursor=&limit=`). Quét tin nhắn của chính
 mình, mới nhất trước, phân trang bằng cursor đặc (base64 của `ownerId` +
 `_id`): cursor chỉ để đi tiếp, quyền luôn lấy từ token, và cursor của người khác

@@ -10,7 +10,14 @@ import {
   X,
 } from "lucide-react";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { CallBar, CallHeaderButtons } from "@/components/consultation/call-panel";
 import { ChatAttachmentView } from "@/components/consultation/chat-attachment";
@@ -125,6 +132,18 @@ export function ChatPanel({
   // load's dependencies and make the effect below refetch on every
   // render.
   const [failure, setFailure] = useState<"load" | "send" | null>(null);
+  // Where the history continues above what is on screen: a cursor from
+  // the backend, null once the thread has been read to its start, and
+  // undefined until the first fetch answers. A pair keeps one thread
+  // across every consultation they ever have together (§3.2) and
+  // messages are kept for three years, so "the newest page" is nowhere
+  // near all of it.
+  const [olderCursor, setOlderCursor] = useState<string | null | undefined>();
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  // Set once the reader has pulled in a page above the newest one. From
+  // then on a sync must not touch the cursor: the newest page's cursor
+  // would wind the thread back down to where it started.
+  const pagedUpRef = useRef(false);
   // A rejected file explains itself (wrong type, too large), so unlike
   // `failure` this keeps the backend's own wording.
   const [fileError, setFileError] = useState<string | null>(null);
@@ -191,8 +210,21 @@ export function ChatPanel({
       // pictures flickered as they reloaded.
       setMessages((current) => {
         const seen = new Map(current.map((message) => [message.id, message]));
-        return fresh.map((message) => seen.get(message.id) ?? message);
+        const newest = fresh.map((message) => seen.get(message.id) ?? message);
+        // A sync only ever refetches the newest page, so anything the
+        // reader scrolled up for has to be carried over. If the page no
+        // longer overlaps what we hold — more than a page arrived while
+        // we were away — the older part would leave a hole in the
+        // thread, so it goes and the room starts from the newest page
+        // again.
+        const overlap = current.findIndex(
+          (message) => message.id === newest[0]?.id,
+        );
+        return overlap === -1
+          ? newest
+          : [...current.slice(0, overlap), ...newest];
       });
+      if (!pagedUpRef.current) setOlderCursor(page.nextBefore);
       setFailure(null);
       // Reading the room while sitting in it: a message that arrives now
       // must not stay unread (the badge in the list, and the other side's
@@ -260,6 +292,58 @@ export function ChatPanel({
     newestRef.current = newest;
     toBottom();
   }, [messages, toBottom]);
+
+  // Reading back: the page above the one on screen, fetched when the
+  // reader reaches the top. Putting older messages in front moves
+  // everything down by exactly how much the thread grew, so the line
+  // they were reading has to be put back under their eyes — measured
+  // before the messages change and restored in a layout effect, before
+  // the browser paints.
+  const anchorRef = useRef<{ height: number; top: number } | null>(null);
+  const loadOlder = useCallback(async () => {
+    if (!olderCursor || loadingOlder) return;
+    const thread = threadRef.current;
+    setLoadingOlder(true);
+    pagedUpRef.current = true;
+    anchorRef.current = thread
+      ? { height: thread.scrollHeight, top: thread.scrollTop }
+      : null;
+    try {
+      const page = await conversationService.getMessages(conversationSlug, {
+        limit: PAGE_SIZE,
+        before: olderCursor,
+      });
+      const older = [...page.messages].reverse();
+      setOlderCursor(older.length === 0 ? null : page.nextBefore);
+      if (older.length > 0) {
+        setMessages((current) => {
+          // The cursor is exclusive, but a message that somehow came
+          // back twice must not be drawn twice.
+          const have = new Set(current.map((message) => message.id));
+          return [
+            ...older.filter((message) => !have.has(message.id)),
+            ...current,
+          ];
+        });
+      }
+    } catch (caught) {
+      logStoreError("chat history", caught);
+      anchorRef.current = null;
+    } finally {
+      setLoadingOlder(false);
+    }
+  }, [conversationSlug, olderCursor, loadingOlder]);
+
+  useLayoutEffect(() => {
+    const thread = threadRef.current;
+    const anchor = anchorRef.current;
+    if (!thread || !anchor) return;
+    anchorRef.current = null;
+    thread.scrollTop = thread.scrollHeight - anchor.height + anchor.top;
+    // Our own scroll, so the handler below must not read it as the
+    // reader moving (see toBottom).
+    selfScrollUntilRef.current = Date.now() + 200;
+  }, [messages]);
 
   // Pictures and fonts arrive after the markup does, so the thread grows
   // under the reader: opening a room full of images used to land halfway
@@ -492,9 +576,14 @@ export function ChatPanel({
 
       <div
         ref={threadRef}
+        data-testid="chat-thread"
         onScroll={(event) => {
-          if (Date.now() < selfScrollUntilRef.current) return;
           const box = event.currentTarget;
+          // Reaching the top asks for the page above, even on a scroll
+          // we caused ourselves: putting older messages in leaves the
+          // reader at the top again when the page was short.
+          if (box.scrollTop < 120) void loadOlder();
+          if (Date.now() < selfScrollUntilRef.current) return;
           atBottomRef.current =
             box.scrollHeight - box.scrollTop - box.clientHeight < 80;
           // Reading down to the newest message is reading it.
@@ -508,6 +597,12 @@ export function ChatPanel({
         )}
       >
         <div ref={attachContent} className="flex flex-1 flex-col gap-2">
+        {loadingOlder ? (
+          <Loader2
+            data-testid="chat-loading-older"
+            className="mx-auto size-4 shrink-0 animate-spin text-muted-foreground"
+          />
+        ) : null}
         {messages.length === 0 ? (
           <p className="my-auto text-center text-sm text-muted-foreground">
             {t("chat.empty")}

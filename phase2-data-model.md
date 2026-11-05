@@ -29,6 +29,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, fe-be PR #22) |
 | 8 | Gọi điện | ✅ Gọi thoại trong phòng chat của phiên có `channel = call` đang diễn ra (§4 mục "Gọi điện trong phiên"): `ConsultationCallSessions` (migration 046, mỗi phiên tối đa một cuộc đang mở bằng unique index một phần), `POST /consultations/:slug/call` (gọi / bắt máy / vào lại, phát token Agora RTC, `uid` là vai chứ không phải id tài khoản) và `POST /consultations/:slug/call/end` (lý do do backend suy ra: `hung_up` / `declined` / `cancelled`); bên kia biết qua `activeCall` trong `GET /conversations/:slug` + hint của bước 6, kèm tiếng bíp; cuộc gọi nhỡ vào chuông `call_missed`; nhật ký `call_started` / `call_answered` / `call_ended`; cron mỗi phút dọn cuộc treo (`no_answer`, `session_ended`). Agora tắt thì phòng báo "chưa bật" thay vì đưa nút không bấm được. Có cả camera: bật/tắt trong cuộc gọi, camera bị từ chối vẫn gọi tiếng bình thường. **Sau nhánh `feat/messenger-ui`** cuộc gọi chuyển sang cửa sổ riêng `/call/[slug]` và chuông đổ ở mọi trang qua `GET /conversations/current-call` — xem §4 mục "Gọi điện trong phiên" |
 | 9 | AI gợi ý luật sư khi không trả lời được | ✅ 9a gợi ý khi không trả lời được: backend gửi danh sách `PracticeAreas` đang bật kèm mỗi câu hỏi, intent guard của AI gắn luôn lĩnh vực (`practice_area`, cùng một lượt gọi Gemini, chỉ nhận slug có trong danh sách); câu trả lời `no_context` dùng đúng câu của đặc tả; `chat_messages` lưu thêm `status` và `practiceArea` (Mongo, không thêm migration) nên tải lại phiên vẫn thấy gợi ý; dưới câu trả lời `no_context` hiện 3 luật sư đánh giá cao nhất cùng lĩnh vực (không có ai thì lấy 3 người cao nhất mọi lĩnh vực) và link sang `/lawyers?area=…`, ở cả `/assistant` lẫn widget nổi (nhánh `feat/ai-lawyer-suggestions` ở `fe-be` và `ai`). 9b hỏi về luật sư: guard thêm nhãn `LAWYER` (tìm luật sư theo lĩnh vực/tỉnh/giá/đánh giá, ai đang sẵn sàng tư vấn ngay, ai rảnh ngày nào; câu hỏi nội dung pháp luật vẫn là `LEGAL`), AI trả lời bằng function calling với 3 công cụ cố định đọc API công khai `GET /lawyers`, `/lawyers/:slug`, `/lawyers/:slug/availability` lúc hỏi (không nạp sẵn dữ liệu vào prompt; lĩnh vực và tỉnh là enum nên luôn lọc khớp; giờ trống tính đúng như khung đặt lịch), trạng thái `lawyer_info` kèm `lawyers` (slug các luật sư câu trả lời nhắc tới), `chat_messages.lawyers` lưu lại, frontend hiện thẻ từng luật sư lấy mới qua `GET /lawyers?slugs=` (không thêm migration). 9c điền sẵn form đặt lịch (tham khảo hệ thống tương tự: AI điền form rồi mở deeplink, người dùng tự bấm đặt): công cụ `prepare_booking` kiểm tra dịch vụ, giờ còn trống (hoặc luật sư đang sẵn sàng tư vấn ngay) và mô tả vấn đề AI viết từ cuộc trò chuyện, trả bản nháp `booking`; `chat_messages.bookingDraft` lưu lại; thẻ "Form đặt lịch đã điền sẵn" dẫn tới `/lawyers/[slug]?mode=&service=&start=&problem=#booking`, panel đặt lịch chọn sẵn chế độ, dịch vụ, giờ và điền mô tả, báo khi giờ AI chọn đã kín; AI không bao giờ tự đặt hay giữ tiền, `POST /consultations` vẫn kiểm tra lại mọi thứ khi người dùng xác nhận (không thêm migration). 9d hướng dẫn sử dụng (tham khảo route `policy` của hệ thống tương tự, nhưng không cần RAG vì tài liệu nhỏ): guard thêm nhãn `GUIDE` (cách dùng LegalMateVN: đăng ký, nạp ví, đặt lịch, huỷ, đánh giá, khiếu nại, rút tiền, xoá tài khoản, đăng ký làm luật sư...; thủ tục pháp lý ngoài đời vẫn là `LEGAL`), AI trả lời từ file hướng dẫn viết tay `ai/src/prompts/platform_guide/guide.md` nạp nguyên vào prompt, trạng thái `guide`; link tới trang trong site (`/wallet`...) mở ngay trong trang, link ngoài mở tab mới. Các con số trong hướng dẫn (hạn huỷ, hạn phản hồi, phí, giới hạn nạp/rút, thời hạn khiếu nại, xoá tài khoản...) không viết cứng: AI đọc `GET /platform-settings` (công khai, chỉ những quy định người dùng và luật sư được biết, liệt kê từng trường) mỗi lần trả lời, không đọc được thì không nêu con số. Sửa giao diện, nhãn nút hay luồng nghiệp vụ thì cập nhật file hướng dẫn trong cùng PR. Thống nhất tên hiển thị của AI là "LegalMateVN" (không thêm migration) |
+| 10 | Thống kê câu hỏi phổ biến cho trợ lý AI | ✅ Màn admin `/admin/questions` + module `question-stats` (chỉ đọc, §9): đếm thẳng trên `chat_messages` trong Mongo, không gọi Gemini nên cùng một khoảng thời gian luôn ra cùng một bảng. Có: số câu hỏi và số cuộc trò chuyện theo 7/30/90 ngày hoặc toàn bộ; phân bố câu trả lời theo `status`; lĩnh vực được hỏi kèm số câu tài liệu chưa trả lời được; cụm từ xuất hiện ở từ hai cuộc trò chuyện trở lên; câu hỏi lặp lại; danh sách câu `no_context`/`out_of_scope`/`error` mới nhất để biết cần bổ sung tài liệu gì. Thêm index Mongo cho `chat_messages`, và `npm run seed:demo` nay tạo sẵn ~21 cuộc chat AI để màn này có dữ liệu lúc demo (không thêm migration) |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
@@ -1517,3 +1518,33 @@ realtime để đổ chuông và theo dõi `lastSeenAt`).
 `consultation_cancelled`, `consultation_reminder`, `consultation_started`,
 `summary_required`, `consultation_completed`, `new_message`, `dispute_opened`,
 `dispute_resolved`, `dispute_dismissed`, `report_submitted` (gửi admin), `report_resolved`, `review_received`, `review_updated` (gửi luật sư), `topup_succeeded`, `withdrawal_paid`, `withdrawal_rejected`.
+
+## 9. Thống kê câu hỏi của trợ lý AI
+
+Màn admin `/admin/questions` trả lời một câu: người dùng đang hỏi trợ lý những
+gì, và chỗ nào kho tài liệu còn thiếu. Module `question-stats` chỉ đọc, không
+tạo bảng nào.
+
+Nguồn dữ liệu là `chat_messages` (Mongo): câu hỏi nằm ở message `role: "user"`,
+còn `status` (AskStatus của repo `ai`) và `practiceArea` nằm ở message
+`assistant` của cùng lượt, nên ghép hai thứ lại bằng `sessionId` + thời điểm
+(`pairQuestions`), không có khoá ngoại nào nối chúng.
+
+- **Không dùng LLM.** Gom cụm bằng Gemini thì mỗi lần chạy ra một kết quả khác
+  và tốn quota; ở đây chỉ đếm, nên con số tái lập được và màn hình không phụ
+  thuộc dịch vụ AI có sống hay không.
+- **Cụm từ** (`vn-text.ts`): tiếng Việt viết rời từng âm tiết nên đếm từ đơn
+  gần như vô nghĩa — đếm mọi đoạn 2–6 âm tiết, bỏ đoạn mở hoặc đóng bằng hư từ
+  (danh sách stopword), **đếm theo số cuộc trò chuyện** chứ không theo số lần
+  nhắc để một người hỏi đi hỏi lại không làm lệch bảng. Một câu nói ra nhiều
+  đoạn chồng nhau, nên hai bước dọn lại: các đoạn **xuất hiện ở đúng cùng một
+  tập cuộc trò chuyện** và nối tiếp nhau thì ghép thành cụm dài (chỉ cùng tập,
+  không phải cùng số lượng, để không dán nhầm hai cụm tình cờ phổ biến như
+  nhau), rồi bỏ cụm nằm trong một cụm dài hơn mà số đếm không lớn hơn. Cụm chỉ
+  một cuộc trò chuyện dùng thì không hiện: đó không phải "cụm hay gặp".
+- **Giới hạn đọc**: hai bảng cụm từ và câu lặp đọc nội dung 5000 câu hỏi mới
+  nhất của khoảng thời gian (`SCAN_LIMIT`), các con số còn lại đếm bằng
+  aggregate nên không giới hạn; màn hình nói rõ khi hai số này khác nhau.
+- Index Mongo thêm cho `chat_messages`: `{sessionId, createdAt}` (ghép lượt),
+  `{role, createdAt}` (quét theo khoảng), `{status, createdAt}` (danh sách chưa
+  trả lời được).

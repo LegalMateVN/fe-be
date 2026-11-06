@@ -174,8 +174,9 @@ export function ChatDock() {
             ? "bottom-[5.25rem] sm:bottom-[5.75rem]"
             : "bottom-4 sm:bottom-6",
           // The open sheet fills a phone's screen and has its own close
-          // button.
-          isOpen && "hidden sm:inline-flex",
+          // button. So does the AI assistant's, and this would sit on its
+          // send button.
+          (isOpen || assistantOpen) && "hidden sm:inline-flex",
         )}
       >
         <MessageSquare />

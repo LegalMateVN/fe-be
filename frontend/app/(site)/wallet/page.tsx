@@ -8,7 +8,7 @@ import { loginPathFor } from "@/lib/portal";
 import { useAuthStore } from "@/store/auth-store";
 
 // The client's wallet. Lawyers have theirs in the portal (/lawyer/wallet);
-// admins have none.
+// admins have none — SiteShell sends both there.
 export default function WalletPage() {
   const router = useRouter();
   const user = useAuthStore((state) => state.user);
@@ -16,16 +16,10 @@ export default function WalletPage() {
 
   useEffect(() => {
     if (!hasHydrated) return;
-    if (!user) {
-      router.push(loginPathFor("user"));
-    } else if (user.role === "lawyer") {
-      router.replace("/lawyer/wallet");
-    } else if (user.role === "admin") {
-      router.push("/admin/dashboard");
-    }
+    if (!user) router.push(loginPathFor("user"));
   }, [hasHydrated, user, router]);
 
-  if (!hasHydrated || user?.role !== "user") {
+  if (!hasHydrated || !user) {
     return null;
   }
   return (

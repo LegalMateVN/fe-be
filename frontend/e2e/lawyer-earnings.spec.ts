@@ -51,6 +51,7 @@ test.describe("lawyer earnings", () => {
   });
 
   test("is closed to clients", async ({ page, request }) => {
+    test.setTimeout(90_000); // apiLogin may wait out the login throttle
     const admin = adminSession();
     const email = `e2e-earnings-${Date.now()}@example.com`;
     const registered = await request.post(`${API_URL}/auth/register`, {

@@ -18,9 +18,8 @@ import { useChatWidgetStore } from "@/store/chat-widget-store";
 // state lives in chat-store, so nothing is lost, the same way
 // ChatInterface already remounts on every /assistant route change.
 //
-// Only for guests (who get a login prompt — the chat API needs a JWT) and
-// role "user": lawyers and admins don't use the AI chat (see
-// app/assistant/layout.tsx).
+// For guests (who get a login prompt — the chat API needs a JWT) and
+// clients: it lives in SiteShell, which lawyers and admins never see.
 const OPENED_FROM_CHAT_SELECTOR = [
   "[data-base-ui-inert]",
   '[data-slot="dropdown-menu-content"]',
@@ -67,7 +66,7 @@ export function ChatWidget() {
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [isOpen, close]);
 
-  if (!hasHydrated || (user && user.role !== "user")) return null;
+  if (!hasHydrated) return null;
 
   return (
     <>

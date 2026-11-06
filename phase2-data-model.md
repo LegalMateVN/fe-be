@@ -30,6 +30,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 8 | Gọi điện | ✅ Gọi thoại trong phòng chat của phiên có `channel = call` đang diễn ra (§4 mục "Gọi điện trong phiên"): `ConsultationCallSessions` (migration 046, mỗi phiên tối đa một cuộc đang mở bằng unique index một phần), `POST /consultations/:slug/call` (gọi / bắt máy / vào lại, phát token Agora RTC, `uid` là vai chứ không phải id tài khoản) và `POST /consultations/:slug/call/end` (lý do do backend suy ra: `hung_up` / `declined` / `cancelled`); bên kia biết qua `activeCall` trong `GET /conversations/:slug` + hint của bước 6, kèm tiếng bíp; cuộc gọi nhỡ vào chuông `call_missed`; nhật ký `call_started` / `call_answered` / `call_ended`; cron mỗi phút dọn cuộc treo (`no_answer`, `session_ended`). Agora tắt thì phòng báo "chưa bật" thay vì đưa nút không bấm được. Có cả camera: bật/tắt trong cuộc gọi, camera bị từ chối vẫn gọi tiếng bình thường. **Sau nhánh `feat/messenger-ui`** cuộc gọi chuyển sang cửa sổ riêng `/call/[slug]` và chuông đổ ở mọi trang qua `GET /conversations/current-call` — xem §4 mục "Gọi điện trong phiên" |
 | 9 | AI gợi ý luật sư khi không trả lời được | ✅ 9a gợi ý khi không trả lời được: backend gửi danh sách `PracticeAreas` đang bật kèm mỗi câu hỏi, intent guard của AI gắn luôn lĩnh vực (`practice_area`, cùng một lượt gọi Gemini, chỉ nhận slug có trong danh sách); câu trả lời `no_context` dùng đúng câu của đặc tả; `chat_messages` lưu thêm `status` và `practiceArea` (Mongo, không thêm migration) nên tải lại phiên vẫn thấy gợi ý; dưới câu trả lời `no_context` hiện 3 luật sư đánh giá cao nhất cùng lĩnh vực (không có ai thì lấy 3 người cao nhất mọi lĩnh vực) và link sang `/lawyers?area=…`, ở cả `/assistant` lẫn widget nổi (nhánh `feat/ai-lawyer-suggestions` ở `fe-be` và `ai`). 9b hỏi về luật sư: guard thêm nhãn `LAWYER` (tìm luật sư theo lĩnh vực/tỉnh/giá/đánh giá, ai đang sẵn sàng tư vấn ngay, ai rảnh ngày nào; câu hỏi nội dung pháp luật vẫn là `LEGAL`), AI trả lời bằng function calling với 3 công cụ cố định đọc API công khai `GET /lawyers`, `/lawyers/:slug`, `/lawyers/:slug/availability` lúc hỏi (không nạp sẵn dữ liệu vào prompt; lĩnh vực và tỉnh là enum nên luôn lọc khớp; giờ trống tính đúng như khung đặt lịch), trạng thái `lawyer_info` kèm `lawyers` (slug các luật sư câu trả lời nhắc tới), `chat_messages.lawyers` lưu lại, frontend hiện thẻ từng luật sư lấy mới qua `GET /lawyers?slugs=` (không thêm migration). 9c điền sẵn form đặt lịch (tham khảo amaz: AI điền form rồi mở deeplink, người dùng tự bấm đặt): công cụ `prepare_booking` kiểm tra dịch vụ, giờ còn trống (hoặc luật sư đang sẵn sàng tư vấn ngay) và mô tả vấn đề AI viết từ cuộc trò chuyện, trả bản nháp `booking`; `chat_messages.bookingDraft` lưu lại; thẻ "Form đặt lịch đã điền sẵn" dẫn tới `/lawyers/[slug]?mode=&service=&start=&problem=#booking`, panel đặt lịch chọn sẵn chế độ, dịch vụ, giờ và điền mô tả, báo khi giờ AI chọn đã kín; AI không bao giờ tự đặt hay giữ tiền, `POST /consultations` vẫn kiểm tra lại mọi thứ khi người dùng xác nhận (không thêm migration). 9d hướng dẫn sử dụng (tham khảo route `policy` của amaz, nhưng không cần RAG vì tài liệu nhỏ): guard thêm nhãn `GUIDE` (cách dùng LegalMateVN: đăng ký, nạp ví, đặt lịch, huỷ, đánh giá, khiếu nại, rút tiền, xoá tài khoản, đăng ký làm luật sư...; thủ tục pháp lý ngoài đời vẫn là `LEGAL`), AI trả lời từ file hướng dẫn viết tay `ai/src/prompts/platform_guide/guide.md` nạp nguyên vào prompt, trạng thái `guide`; link tới trang trong site (`/wallet`...) mở ngay trong trang, link ngoài mở tab mới. Các con số trong hướng dẫn (hạn huỷ, hạn phản hồi, phí, giới hạn nạp/rút, thời hạn khiếu nại, xoá tài khoản...) không viết cứng: AI đọc `GET /platform-settings` (công khai, chỉ những quy định người dùng và luật sư được biết, liệt kê từng trường) mỗi lần trả lời, không đọc được thì không nêu con số. Sửa giao diện, nhãn nút hay luồng nghiệp vụ thì cập nhật file hướng dẫn trong cùng PR. Thống nhất tên hiển thị của AI là "LegalMateVN" (không thêm migration) |
 | 10 | Thống kê câu hỏi phổ biến cho trợ lý AI | ✅ Màn admin `/admin/questions` + module `question-stats` (chỉ đọc, §9): đếm thẳng trên `chat_messages` trong Mongo, không gọi Gemini nên cùng một khoảng thời gian luôn ra cùng một bảng. Có: số câu hỏi và số cuộc trò chuyện theo 7/30/90 ngày hoặc toàn bộ; phân bố câu trả lời theo `status`; lĩnh vực được hỏi kèm số câu tài liệu chưa trả lời được; cụm từ xuất hiện ở từ hai cuộc trò chuyện trở lên; câu hỏi lặp lại; danh sách câu `no_context`/`out_of_scope`/`error` mới nhất để biết cần bổ sung tài liệu gì. Thêm index Mongo cho `chat_messages`, và `npm run seed:demo` nay tạo sẵn ~21 cuộc chat AI để màn này có dữ liệu lúc demo (không thêm migration) |
+| — | Tách cổng chặt hơn và làm lại giao diện trợ lý AI cho hợp khung site mới | ✅ Luật sư/admin đang đăng nhập mở trang của khách hàng (gõ địa chỉ, link cũ, mở lại trình duyệt khi token còn hạn) bị đưa về khu của mình, sang đúng trang tương ứng nếu có; trang đăng nhập/đăng ký cũng vậy (§2). `/assistant`: cột lịch sử như cột "Tin nhắn" (bỏ logo trùng header, mobile mở dưới header), thanh trên khung chat chỉ còn nút mở cột và cuộc trò chuyện mới, ô nhập viền trung tính, một nút đính kèm, nhãn mức trả lời luôn hiện, mobile/widget xếp nút xuống hàng dưới, giờ tin `HH:mm`, câu trả lời lỗi có màu cảnh báo và nút thử lại, bong bóng người dùng đọc được ở dark mode, nút chat nổi không đè nút gửi của widget AI trên mobile (nhánh `fix/role-redirect-and-assistant-ui` ở `fe-be` và `ai`, không thêm migration) |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
@@ -178,9 +179,16 @@ Tất cả nằm trong bảng `PlatformSettings` để admin chỉnh.
    bị từ chối 403 kèm `accountRole` để giao diện dẫn sang đúng trang (không
    gửi `portal` thì không kiểm tra, cho script API). Trang tài khoản
    (`/profile`) và ví (`/wallet`) chỉ cho khách hàng; luật sư có
-   `/lawyer/account`, `/lawyer/wallet`, admin có `/admin/account`. Khu luật sư không có lối nào sang trang công khai (đó là
-   giao diện của khách hàng); nếu luật sư tự gõ địa chỉ vào thì cũng không có
-   trợ lý AI, không đặt lịch được. Luật sư xem trang của mình bằng nút "Xem
+   `/lawyer/account`, `/lawyer/wallet`, admin có `/admin/account`. Trang công
+   khai là giao diện của khách hàng và khách vãng lai: luật sư hay admin đang
+   đăng nhập mà mở bất kỳ trang nào trong đó (gõ địa chỉ, link cũ, mở lại
+   trình duyệt khi token còn hạn) đều bị đẩy về khu của mình — sang đúng trang
+   tương ứng nếu khu đó có (`/wallet` → `/lawyer/wallet`, `/consultations/:slug`
+   → `/lawyer/consultations/:slug`, `/profile` → `/lawyer/account` hoặc
+   `/admin/account`…), còn lại về trang chủ của khu (`ownAreaPathFor` trong
+   `frontend/lib/portal.ts`, chặn ở `SiteShell`). Trang đăng nhập nào cũng vậy:
+   đã đăng nhập thì về khu của mình, muốn đổi tài khoản thì đăng xuất trước.
+   Luật sư xem trang của mình bằng nút "Xem
    trang công khai" ở trang Dịch vụ: `/lawyer/preview`
    (`GET /lawyers/me/preview`) dựng lại trang đúng như khách hàng thấy, ngoài
    khung menu, chỉ có nút thoát, được cả khi hồ sơ chưa duyệt.
@@ -791,9 +799,9 @@ erDiagram
   qua sổ cái lệnh rút còn `pending`. Mỗi bảng tiền mới trỏ tới `Users` phải
   được thêm vào `removeDemoData` cùng lúc với migration của nó.
 - **Luật sư không nạp tiền.** Ví của họ chỉ đầy lên từ thu nhập, và trang nạp
-  tiền nằm ở khu khách hàng mà cổng luật sư không có lối sang (§2), nên
-  `/lawyer/wallet` không có nút nạp và `RequireWalletOwner` đưa luật sư về
-  `/lawyer/wallet` nếu họ tự gõ địa chỉ trang nạp.
+  tiền nằm ở khu khách hàng mà luật sư không vào được (§2), nên
+  `/lawyer/wallet` không có nút nạp và luật sư tự gõ địa chỉ trang nạp thì
+  `SiteShell` đưa về `/lawyer/wallet`.
 - **Hạn mức ngày** tính theo ngày dương lịch giờ Việt Nam, cộng các lệnh
   `pending` + `paid` trong ngày; lệnh bị từ chối hoặc huỷ đã trả tiền về ví nên
   không tính. Tham khảo amaz: amaz không có hạn mức ngày và tự ghi `TODO` về

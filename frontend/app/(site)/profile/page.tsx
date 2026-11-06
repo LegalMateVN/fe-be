@@ -9,10 +9,6 @@ import { useTranslation } from "@/hooks/use-translation";
 import { loginPathFor } from "@/lib/portal";
 import { useAuthStore } from "@/store/auth-store";
 
-// Lawyers and admins manage their account inside their own area, without
-// the public site's header and footer.
-const ACCOUNT_PATH = { lawyer: "/lawyer/account", admin: "/admin/account" } as const;
-
 export default function ProfilePage() {
   const { t } = useTranslation();
   useDocumentTitle(`${t("profile.title")} · LegalMateVN`);
@@ -22,14 +18,10 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (!hasHydrated) return;
-    if (!user) {
-      router.replace(loginPathFor("user"));
-    } else if (user.role !== "user") {
-      router.replace(ACCOUNT_PATH[user.role]);
-    }
+    if (!user) router.replace(loginPathFor("user"));
   }, [hasHydrated, user, router]);
 
-  if (!hasHydrated || user?.role !== "user") return null;
+  if (!hasHydrated || !user) return null;
 
   return (
     <div className="bg-muted/40 text-foreground">

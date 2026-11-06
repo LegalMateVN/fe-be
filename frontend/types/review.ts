@@ -21,7 +21,7 @@ export interface AdminReview {
   isHidden: boolean;
   createdAt: string;
   reviewer: { id: number; name: string; email: string; isDeleted: boolean };
-  lawyer: { slug: string; name: string };
+  lawyer: { profileId: number; name: string };
   serviceName: string;
   consultationSlug: string;
 }

@@ -65,7 +65,9 @@ export function toAdminReview(review: Review) {
       isDeleted: review.user.deletedAt !== null,
     },
     lawyer: {
-      slug: review.lawyerProfile.slug,
+      // The admin's page of that lawyer (/admin/lawyers/:id), not the
+      // public one: admins don't use the public site.
+      profileId: review.lawyerProfile.id,
       name: review.lawyerProfile.user.name,
     },
     serviceName: review.consultation.serviceName,

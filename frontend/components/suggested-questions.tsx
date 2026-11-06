@@ -76,7 +76,7 @@ export function SuggestedQuestions({
         <p
           className={cn(
             "font-medium text-muted-foreground",
-            size === "lg" ? "text-sm font-semibold" : "text-xs",
+            size === "lg" ? "text-sm font-semibold" : "text-sm",
           )}
         >
           {title}

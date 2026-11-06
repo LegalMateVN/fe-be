@@ -6,10 +6,9 @@ import { useEffect } from "react";
 import { loginPathFor } from "@/lib/portal";
 import { useAuthStore } from "@/store/auth-store";
 
-// Guards the top-up pages, which are the client's: a lawyer's wallet fills
-// from their earnings and their portal has no way into the public site
-// (§2), so they go back to their own wallet. A guest goes to the login
-// page and an admin, who has no wallet at all, to the admin area.
+// Guards the top-up pages, which are the client's: a guest goes to the
+// login page. Lawyers (whose wallet fills from their earnings) and admins
+// (who have none) never get here — SiteShell sends them to their own area.
 export function RequireWalletOwner({
   children,
 }: {
@@ -21,16 +20,10 @@ export function RequireWalletOwner({
 
   useEffect(() => {
     if (!hasHydrated) return;
-    if (!user) {
-      router.push(loginPathFor("user"));
-    } else if (user.role === "admin") {
-      router.push("/admin/dashboard");
-    } else if (user.role === "lawyer") {
-      router.push("/lawyer/wallet");
-    }
+    if (!user) router.push(loginPathFor("user"));
   }, [hasHydrated, user, router]);
 
-  if (!hasHydrated || !user || user.role !== "user") {
+  if (!hasHydrated || !user) {
     return null;
   }
   return <>{children}</>;

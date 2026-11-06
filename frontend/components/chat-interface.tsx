@@ -27,16 +27,17 @@ import {
   MessageSquare,
   Mic,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   Paperclip,
   Pin,
-  Plus,
   RotateCcw,
   Scale,
   Search,
   Send,
   Square,
+  SquarePen,
   Trash2,
-  User,
   X,
   Zap,
 } from "lucide-react";
@@ -70,7 +71,9 @@ import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSub,
@@ -2254,11 +2257,9 @@ export default function ChatInterface({
   ) : null;
 
   const disclaimer = (
-    <div className="text-center mt-3">
-      <span className="text-[11px] sm:text-xs text-muted-foreground">
-        {t("chat.disclaimer")}
-      </span>
-    </div>
+    <p className="mt-2 text-center text-[11px] leading-snug text-muted-foreground sm:text-xs">
+      {t("chat.disclaimer")}
+    </p>
   );
 
   const composerWordCount = countWords(inputValue);
@@ -2266,7 +2267,7 @@ export default function ChatInterface({
   const composer = (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-1.5 bg-muted border border-border rounded-3xl p-1.5 sm:p-2 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary transition-all shadow-sm"
+      className="flex flex-col gap-1.5 bg-muted border border-border rounded-3xl p-1.5 sm:p-2 focus-within:bg-background focus-within:border-foreground/20 transition-all shadow-sm"
     >
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-2 px-2 pt-1">
@@ -2398,34 +2399,45 @@ export default function ChatInterface({
           this into two separate JSX branches would unmount/remount the
           Textarea every time it switches between single-line <-> multi-line,
           losing focus/the cursor mid-typing. */}
+      {/* Narrow frames (a phone, the widget) always take the two-row
+          layout: beside the buttons the text box had room for a few
+          letters of its placeholder. */}
       <div
         className={`flex items-center gap-1 sm:gap-2 ${
-          isComposerMultiline ? "flex-wrap justify-between" : ""
+          isComposerMultiline || isWidget
+            ? "flex-wrap justify-between"
+            : "max-sm:flex-wrap max-sm:justify-between"
         }`}
       >
         <div className="flex items-center gap-0.5 sm:gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => fileInputRef.current?.click()}
-            title={t("chat.attachFile")}
-            aria-label={t("chat.attachFile")}
-            className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
-          >
-            <Paperclip className="w-5 h-5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => imageInputRef.current?.click()}
-            title={t("chat.attachImage")}
-            aria-label={t("chat.attachImage")}
-            className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
-          >
-            <ImageIcon className="w-5 h-5" />
-          </Button>
+          {/* One button, two pickers (they accept different types): two
+              icons side by side left the text box no room on a phone. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  title={t("chat.attach")}
+                  aria-label={t("chat.attach")}
+                  className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
+                />
+              }
+            >
+              <Paperclip className="w-5 h-5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" side="top" className="w-52">
+              <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
+                <FileText className="w-4 h-4" />
+                {t("chat.attachFile")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => imageInputRef.current?.click()}>
+                <ImageIcon className="w-4 h-4" />
+                {t("chat.attachImage")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {thinkingLevelOptions.length > 0 &&
             (() => {
@@ -2455,13 +2467,18 @@ export default function ChatInterface({
                         className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent gap-1 h-10 px-2.5"
                       >
                         <SelectedIcon className="w-4 h-4" />
-                        <span className="hidden sm:inline text-xs font-medium">
+                        <span className="text-xs font-medium">
                           {labelFor(selected)}
                         </span>
                       </Button>
                     }
                   />
                   <DropdownMenuContent align="start" className="w-64">
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>
+                        {t("chat.thinkingLevelLabel")}
+                      </DropdownMenuLabel>
+                    </DropdownMenuGroup>
                     <DropdownMenuRadioGroup
                       value={String(selected.id)}
                       onValueChange={(value) =>
@@ -2517,7 +2534,9 @@ export default function ChatInterface({
           // 640px) which still triggered the zoom on phones; see further
           // explanation in the mirror-measuring effect below.
           className={`min-h-0 max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-1.5 text-base md:text-sm text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100 placeholder:truncate placeholder:overflow-hidden placeholder:whitespace-nowrap ${
-            isComposerMultiline ? "order-first basis-full" : "flex-1 min-w-0"
+            isComposerMultiline || isWidget
+              ? "order-first basis-full"
+              : "flex-1 min-w-0 max-sm:order-first max-sm:basis-full"
           }`}
           rows={1}
           disabled={isGenerating}
@@ -2576,7 +2595,7 @@ export default function ChatInterface({
               type="submit"
               disabled={!inputValue.trim() || hasBlockingAttachment}
               size="icon"
-              className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
+              className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors disabled:bg-muted-foreground/20 disabled:text-muted-foreground disabled:opacity-100"
             >
               <Send className="w-5 h-5" />
             </Button>
@@ -2610,16 +2629,17 @@ export default function ChatInterface({
     >
       {isSidebarOpen && (
         <div
-          className={`${isWidget ? "absolute" : "fixed md:hidden"} inset-0 bg-black/30 z-20 transition-opacity`}
+          className={`absolute inset-0 z-20 bg-black/30 transition-opacity ${isWidget ? "" : "md:hidden"}`}
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
 
       {/* In the widget the list always overlays the chat (the phone
-          behavior below md), positioned inside the panel, not the
-          viewport. */}
+          behavior below md). Both overlay inside this frame, not the
+          viewport, so on a phone the list opens under the site header
+          instead of behind it. Styled like the messenger's thread column. */}
       <aside
-        className={`${isWidget ? "absolute" : "fixed md:relative"} inset-y-0 left-0 z-30 flex flex-col bg-muted border-r border-border transition-[width,transform] duration-300 ease-in-out overflow-hidden ${
+        className={`${isWidget ? "absolute" : "absolute md:relative"} inset-y-0 left-0 z-30 flex flex-col bg-background border-r border-border transition-[width,transform] duration-300 ease-in-out overflow-hidden ${
           isSidebarOpen
             ? "w-72 translate-x-0"
             : isWidget
@@ -2628,50 +2648,65 @@ export default function ChatInterface({
         } flex-shrink-0`}
       >
         <div className="w-72 flex flex-col h-full">
-          <div className="flex items-center justify-between p-4 h-16">
-            <button
-              type="button"
-              onClick={handleNewConversation}
-              title={t("chat.newConversation")}
-              className="flex items-center gap-3 rounded-lg -m-1 p-1 transition-colors hover:bg-accent"
-            >
-              <div className="bg-primary p-1.5 rounded-lg">
-                <Scale className="text-primary-foreground w-5 h-5" />
-              </div>
-              <span className="font-bold text-lg text-foreground">
-                LegalMateVN AI
-              </span>
-            </button>
+          {/* The site header above already carries the brand, so the page
+              names the column like the messenger does ("Tin nhắn"); the
+              floating widget has no such header and keeps its own. */}
+          <div className="flex h-14 items-center justify-between gap-2 px-4">
+            {isWidget ? (
+              <button
+                type="button"
+                onClick={handleNewConversation}
+                title={t("chat.newConversation")}
+                className="flex items-center gap-3 rounded-lg -m-1 p-1 transition-colors hover:bg-accent"
+              >
+                <div className="bg-primary p-1.5 rounded-lg">
+                  <Scale className="text-primary-foreground w-5 h-5" />
+                </div>
+                <span className="font-bold text-lg text-foreground">
+                  LegalMateVN AI
+                </span>
+              </button>
+            ) : (
+              <h2 className="text-lg font-semibold text-foreground">
+                {t("site.navAssistant")}
+              </h2>
+            )}
             <Button
               variant="ghost"
               size="icon"
-              className={`${isWidget ? "" : "md:hidden"} h-8 w-8 text-muted-foreground hover:bg-muted-foreground/10`}
+              className="h-8 w-8 text-muted-foreground hover:bg-muted"
               onClick={() => setIsSidebarOpen(false)}
+              title={t("chat.closeSidebar")}
+              aria-label={t("chat.closeSidebar")}
             >
-              <X className="w-5 h-5" />
+              {isWidget ? (
+                <X className="w-5 h-5" />
+              ) : (
+                <PanelLeftClose className="w-5 h-5" />
+              )}
             </Button>
           </div>
 
-          <div className="px-4 pb-4 mt-2">
+          <div className="px-3 pb-2">
             <Button
               onClick={handleNewConversation}
               variant="outline"
-              className="w-full justify-start rounded-full bg-background border-border text-foreground hover:bg-muted shadow-sm font-medium h-11"
+              className="w-full justify-start h-10"
             >
-              <Plus className="w-5 h-5 mr-2 text-muted-foreground" />
+              <SquarePen className="w-4 h-4 mr-1 text-muted-foreground" />
               {t("chat.newConversation")}
             </Button>
           </div>
 
-          <div className="px-4 mb-4">
+          <div className="px-3 pb-3">
             <div className="relative flex items-center">
-              <Search className="absolute left-3 w-4 h-4 text-muted-foreground" />
+              <Search className="absolute left-2.5 w-4 h-4 text-muted-foreground" />
               <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t("chat.searchPlaceholder")}
-                className="pl-9 bg-muted-foreground/10 dark:bg-muted-foreground/10 border-transparent rounded-lg text-foreground h-10 focus-visible:ring-primary/50 focus-visible:ring-2"
+                className="pl-8"
               />
             </div>
           </div>
@@ -2797,36 +2832,64 @@ export default function ChatInterface({
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 h-full relative bg-background">
+        {/* On the page: only what the closed column would have offered
+            (open it, start a new conversation), ChatGPT-style, and nothing
+            at all on a wide screen while the column is open. The column
+            icon also keeps it apart from the site header's ☰ menu on a
+            phone. The widget keeps its title bar. */}
         <header
           style={{ width: `calc(100% - ${scrollbarWidth}px)` }}
-          className="bg-background/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center gap-3 z-10 absolute top-0"
+          className={`bg-background/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center gap-1 z-10 absolute top-0 ${
+            !isWidget && isSidebarOpen ? "md:hidden" : ""
+          }`}
         >
-          <Button
-            variant="ghost"
-            size="icon"
-            className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            title={
-              isSidebarOpen ? t("chat.closeSidebar") : t("chat.openSidebar")
-            }
-          >
-            <Menu className="w-6 h-6" />
-          </Button>
-          <button
-            type="button"
-            onClick={handleNewConversation}
-            title={t("chat.newConversation")}
-            className={`font-bold text-foreground text-lg flex items-center gap-2 rounded-lg transition-opacity duration-300 ${
-              isSidebarOpen && !isWidget
-                ? "opacity-0 md:hidden"
-                : "opacity-100 block"
-            }`}
-          >
-            <Scale
-              className={`text-primary w-5 h-5 ${isWidget ? "" : "hidden md:block"}`}
-            />
-            LegalMateVN AI
-          </button>
+          {isWidget ? (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
+                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                title={
+                  isSidebarOpen ? t("chat.closeSidebar") : t("chat.openSidebar")
+                }
+              >
+                <Menu className="w-6 h-6" />
+              </Button>
+              <button
+                type="button"
+                onClick={handleNewConversation}
+                title={t("chat.newConversation")}
+                className="font-bold text-foreground text-lg flex items-center gap-2 rounded-lg"
+              >
+                <Scale className="text-primary w-5 h-5" />
+                LegalMateVN AI
+              </button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
+                onClick={() => setIsSidebarOpen(true)}
+                title={t("chat.openSidebar")}
+                aria-label={t("chat.openSidebar")}
+              >
+                <PanelLeftOpen className="w-5 h-5" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
+                onClick={handleNewConversation}
+                title={t("chat.newConversation")}
+                aria-label={t("chat.newConversation")}
+              >
+                <SquarePen className="w-5 h-5" />
+              </Button>
+            </>
+          )}
           {isWidget && (
             <div className="ml-auto flex items-center gap-0.5">
               <Button
@@ -2936,12 +2999,13 @@ export default function ChatInterface({
                       key={msg.id}
                       className="flex gap-3 sm:gap-4 flex-row-reverse"
                     >
-                      <Avatar className="w-8 h-8 sm:w-10 sm:h-10 border border-border bg-primary">
+                      {/* The same picture or initial the site header shows. */}
+                      <Avatar className="size-8 shrink-0">
                         {avatarUrl && (
                           <AvatarImage src={avatarUrl} alt={userName} />
                         )}
-                        <AvatarFallback className="bg-primary">
-                          <User className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
+                        <AvatarFallback className="bg-primary text-sm font-semibold text-primary-foreground">
+                          {userName.charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
 
@@ -2987,7 +3051,7 @@ export default function ChatInterface({
                           </div>
                         )}
 
-                        <div className="px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
+                        <div className="px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm dark:bg-red-700">
                           <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
                             {msg.content}
                           </p>
@@ -3009,6 +3073,13 @@ export default function ChatInterface({
                           <span className="text-xs sm:text-sm text-muted-foreground font-medium">
                             {msg.content}
                           </span>
+                        </div>
+                      ) : msg.status === "error" ? (
+                        // The backend's "AI unavailable" reply: looks like
+                        // a failure, not like an answer.
+                        <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+                          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                          <span>{msg.content}</span>
                         </div>
                       ) : (
                         <ReactMarkdown
@@ -3048,7 +3119,13 @@ export default function ChatInterface({
                         <AnswerLawyers slugs={msg.lawyers} />
                       ) : null}
                       {msg.content.trim() && (
-                        <div className="mt-1.5 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
+                        <div
+                          className={`mt-1.5 flex items-center gap-1 transition-opacity ${
+                            msg.status === "error"
+                              ? ""
+                              : "sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"
+                          }`}
+                        >
                           <Button
                             type="button"
                             variant="ghost"

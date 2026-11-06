@@ -20,16 +20,10 @@ export default function WithdrawPage() {
 
   useEffect(() => {
     if (!hasHydrated) return;
-    if (!user) {
-      router.push(loginPathFor("user"));
-    } else if (user.role === "lawyer") {
-      router.replace("/lawyer/withdraw");
-    } else if (user.role === "admin") {
-      router.push("/admin/dashboard");
-    }
+    if (!user) router.push(loginPathFor("user"));
   }, [hasHydrated, user, router]);
 
-  if (!hasHydrated || user?.role !== "user") {
+  if (!hasHydrated || !user) {
     return null;
   }
   return (

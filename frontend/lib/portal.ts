@@ -25,6 +25,21 @@ export function homePathFor(role: Role): string {
   return HOME_PATH[role];
 }
 
+// The public site is the client's interface: a lawyer or an admin who opens
+// one of its pages (an old link, a typed address) is sent to the same page
+// in their own area when it has one, else to their home there.
+export function ownAreaPathFor(role: Exclude<Role, "user">, pathname: string): string {
+  if (pathname === "/profile") return role === "lawyer" ? "/lawyer/account" : "/admin/account";
+  if (role === "lawyer") {
+    const page = /^\/(consultations|messages)(\/[^/]+)?$/.exec(pathname);
+    if (page) return `/lawyer/${page[1]}${page[2] ?? ""}`;
+    if (pathname === "/wallet/withdraw") return "/lawyer/withdraw";
+    // The wallet and its top-up pages: a lawyer's wallet has no top-up.
+    if (/^\/wallet(\/|$)/.test(pathname)) return "/lawyer/wallet";
+  }
+  return homePathFor(role);
+}
+
 // The sign-in page for the area a path belongs to, e.g. where a 401 sends
 // the browser. "/lawyers" (the public search) is not the lawyer portal.
 export function loginPathForPath(pathname: string): string {

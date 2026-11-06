@@ -104,13 +104,17 @@ interface ChatState {
   stopGenerating: (sessionId: number) => void;
 }
 
-const now = () => new Date().toLocaleTimeString();
+// "11:40": hours and minutes, like every other time in the app (the
+// browser's default toLocaleTimeString() gave "11:40:12 AM").
+const formatTime = (date: Date) =>
+  date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+const now = () => formatTime(new Date());
 
 const toMessage = (dto: ChatMessageDto, index: number): Message => ({
   id: dto.id ?? dto._id ?? `msg-${index}-${Date.now()}`,
   role: dto.role,
   content: dto.content,
-  timestamp: dto.createdAt ? new Date(dto.createdAt).toLocaleTimeString() : now(),
+  timestamp: dto.createdAt ? formatTime(new Date(dto.createdAt)) : now(),
   citations: dto.citations ?? undefined,
   language: dto.language ?? undefined,
   attachments: dto.attachments ?? undefined,

@@ -150,13 +150,10 @@ export function LawyerBookingPanel({
   const rules = availability.status === "ready" ? availability.data.rules : null;
   const instantMinutes = rules ? Math.ceil(rules.instantResponseSeconds / 60) : null;
   const isInstantReady = lawyer.availabilityStatus === "available_now";
-  // Only clients book: a lawyer can't book themselves or a colleague.
-  const isWrongRole = !preview && user !== null && user.role !== "user";
 
   const canSubmit =
     !preview &&
     lawyer.isAcceptingRequests &&
-    !isWrongRole &&
     service !== null &&
     problem.trim().length > 0 &&
     (mode === "instant" ? isInstantReady : slot !== null);
@@ -482,7 +479,6 @@ export function LawyerBookingPanel({
           </dl>
         )}
 
-        {isWrongRole && <Notice tone="muted">{t("lawyerPage.onlyUsers")}</Notice>}
         {preview && <Notice tone="muted">{t("lawyerPreview.bookingNotice")}</Notice>}
 
         <Button

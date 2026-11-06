@@ -28,6 +28,7 @@ import {
   register as registerRequest,
   registerLawyer as registerLawyerRequest,
 } from "@/services/auth.service";
+import { useRedirectSignedIn } from "@/hooks/use-redirect-signed-in";
 import { useTranslation } from "@/hooks/use-translation";
 
 type FieldErrors = {
@@ -48,6 +49,7 @@ export function RegisterForm({
 }) {
   const router = useRouter();
   const { t } = useTranslation();
+  useRedirectSignedIn();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");

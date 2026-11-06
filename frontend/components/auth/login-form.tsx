@@ -3,10 +3,11 @@
 import { AlertCircle, ArrowRight, Loader2, Lock, Mail } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useRedirectSignedIn } from "@/hooks/use-redirect-signed-in";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { TranslationKey } from "@/lib/i18n/translations";
@@ -57,8 +58,6 @@ export function LoginForm({
 }) {
   const router = useRouter();
   const login = useAuthStore((state) => state.login);
-  const user = useAuthStore((state) => state.user);
-  const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const { t } = useTranslation();
 
   const [email, setEmail] = useState("");
@@ -69,13 +68,7 @@ export function LoginForm({
   const [emailError, setEmailError] = useState<string | undefined>();
   const [passwordError, setPasswordError] = useState<string | undefined>();
 
-  // Only on arrival: after a sign-in, onLoggedIn decides where to go.
-  useEffect(() => {
-    if (hasHydrated && user?.role === portal && !isLoading) {
-      router.replace(homePathFor(portal));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hasHydrated]);
+  useRedirectSignedIn();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

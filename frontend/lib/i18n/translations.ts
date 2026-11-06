@@ -1751,6 +1751,14 @@ export const vi = {
   "consultations.noticeInstantExpired": "Luật sư không nhận yêu cầu kịp thời gian.",
   "consultations.cancelInstantHint": "Bạn có thể rút lại yêu cầu trước khi luật sư nhận, tiền được hoàn 100%.",
   "consultations.findAnotherLawyer": "Tìm luật sư khác đang sẵn sàng",
+  "consultations.rebookTitle": "Tư vấn tiếp với luật sư này",
+  "consultations.rebookHint":
+    "Phiên đã kết thúc nên phòng chat chỉ còn để đọc lại. Muốn nhắn tin hay gọi điện tiếp thì đặt một lịch mới với luật sư này.",
+  "consultations.rebookCta": "Đặt lịch tiếp",
+  "consultations.rebookUnavailable":
+    "Luật sư này hiện không nhận yêu cầu tư vấn mới. Bạn có thể tìm luật sư khác cùng lĩnh vực.",
+  "consultations.rebookNoService":
+    "Luật sư này hiện chưa mở gói dịch vụ nào để đặt. Bạn có thể tìm luật sư khác cùng lĩnh vực.",
   "consultations.withdraw": "Rút lại yêu cầu",
   "lawyerConsultations.noticeInstantRequested": "Khách hàng đang chờ bạn nhận yêu cầu tư vấn ngay. Còn",
   "lawyerSearch.availableNow": "Sẵn sàng tư vấn ngay",
@@ -1798,6 +1806,8 @@ export const vi = {
   "aiSuggest.draftOpen": "Mở form đặt lịch",
   "aiSuggest.draftNote": "Bạn kiểm tra lại rồi tự bấm đặt — tiền trong ví chỉ được giữ khi bạn xác nhận.",
   "aiSuggest.prefilled": "Trợ lý AI đã điền sẵn form theo cuộc trò chuyện. Bạn kiểm tra lại rồi bấm đặt.",
+  "lawyerPage.rebookPrefilled":
+    "Đã chọn sẵn gói dịch vụ và hình thức của phiên trước. Bạn chỉ cần chọn giờ rồi bấm đặt.",
   "aiSuggest.prefillSlotGone": "Giờ trợ lý AI chọn không còn trống, bạn chọn giờ khác nhé.",
 } as const;
 
@@ -3540,6 +3550,14 @@ export const en: Record<keyof typeof vi, string> = {
   "consultations.noticeInstantExpired": "The lawyer didn't accept the request in time.",
   "consultations.cancelInstantHint": "You can withdraw the request until the lawyer accepts it, for a full refund.",
   "consultations.findAnotherLawyer": "Find another lawyer available now",
+  "consultations.rebookTitle": "Talk to this lawyer again",
+  "consultations.rebookHint":
+    "The consultation is over, so its room is only there to read back. To write or call again, book a new consultation with this lawyer.",
+  "consultations.rebookCta": "Book again",
+  "consultations.rebookUnavailable":
+    "This lawyer is not taking new requests at the moment. You can look for another lawyer in the same field.",
+  "consultations.rebookNoService":
+    "This lawyer has no package on offer at the moment. You can look for another lawyer in the same field.",
   "consultations.withdraw": "Withdraw request",
   "lawyerConsultations.noticeInstantRequested": "The client is waiting for you to accept an instant consultation. Time left:",
   "lawyerSearch.availableNow": "Available now",
@@ -3586,6 +3604,8 @@ export const en: Record<keyof typeof vi, string> = {
   "aiSuggest.draftOpen": "Open the booking form",
   "aiSuggest.draftNote": "Check it and book it yourself — your wallet is only charged once you confirm.",
   "aiSuggest.prefilled": "The AI assistant filled this in from your conversation. Check it, then book.",
+  "lawyerPage.rebookPrefilled":
+    "The package and the channel of your last consultation are already picked. Choose a time and book.",
   "aiSuggest.prefillSlotGone": "The time the AI assistant picked is no longer free — please pick another.",
 };
 

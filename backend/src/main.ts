@@ -1,3 +1,9 @@
+// First, before anything reads process.env: the rate limits are read
+// when their modules load (ThrottlerModule.forRoot, the @Throttle
+// decorators), which is before ConfigModule gets to load .env. Docker
+// passes .env in as the environment, but a backend started directly
+// (`npm run start:dev`) would otherwise run on the default limits.
+import 'dotenv/config';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';

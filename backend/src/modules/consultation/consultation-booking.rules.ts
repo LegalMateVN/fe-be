@@ -3,6 +3,11 @@
 // (consultation-booking.rules.spec.ts). The limits come from
 // PlatformSettings, which admins can change.
 
+import {
+  ConsultationMode,
+  ConsultationStatus,
+} from './enums/consultation.enums';
+
 const HOUR_MS = 3_600_000;
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
@@ -83,4 +88,94 @@ export function instantRespondBy(
   instantResponseSeconds: number,
 ): Date {
   return new Date(now.getTime() + instantResponseSeconds * 1000);
+}
+
+// ── Hiring the same lawyer again ───────────────────────────────────────────
+
+// The "book again" card on a finished consultation (§4): once the session is
+// over its room is only there to read back, so a client who still wants to
+// write or call books a new consultation with the same lawyer. Offered only
+// after the consultation has ended for good — while it is live the room
+// itself is the place — and never on a disputed one, which the two sides
+// settle with an admin first.
+const REBOOKABLE_STATUSES: readonly ConsultationStatus[] = [
+  ConsultationStatus.COMPLETED,
+  ConsultationStatus.CANCELLED,
+  ConsultationStatus.REJECTED,
+  ConsultationStatus.EXPIRED,
+];
+
+export function isRebookable(status: ConsultationStatus): boolean {
+  return REBOOKABLE_STATUSES.includes(status);
+}
+
+// Why this lawyer cannot be hired again at all: their profile is closed to
+// requests (not approved any more, account locked or deleted, or the
+// "accepting requests" switch off), or they have no bookable service left.
+export type RebookBlock = 'lawyer_unavailable' | 'no_service';
+
+export interface RebookLawyerState {
+  isApproved: boolean;
+  isAcceptingRequests: boolean;
+  // A locked or deleted account cannot be hired, the same way it drops out
+  // of ConsultationBookingService.findBookableServiceOrThrow.
+  isAccountOpen: boolean;
+  // The services a client can still book, and which of them take instant
+  // requests.
+  activeServices: { id: number; allowsInstant: boolean }[];
+  // Reachable for an instant request right now: `available_now` and nothing
+  // of theirs in progress — the same `busy` LawyerPresenceService derives.
+  isAvailableNow: boolean;
+}
+
+export interface RebookOffer {
+  // The package of the finished consultation when the lawyer still offers
+  // it, so the booking panel opens on the same one; null leaves the panel
+  // on its own first option (the package was retired or its price changed
+  // into a new row).
+  serviceId: number | null;
+  // Which half of the panel to open. Instant only when a request would go
+  // through right now, so the client never lands on a tab that can do
+  // nothing but say "not available"; otherwise scheduling, which always has
+  // times to pick.
+  mode: ConsultationMode;
+  blockedReason: RebookBlock | null;
+}
+
+// Mirrors what ConsultationBookingService refuses a booking for, so the
+// card never sends a client to a panel that cannot book anything. It is a
+// hint, not a permission: the panel re-reads the services and free times,
+// and POST /consultations checks all of it again.
+export function rebookOffer(
+  previous: { serviceId: number; mode: ConsultationMode },
+  lawyer: RebookLawyerState,
+): RebookOffer {
+  const blocked = (reason: RebookBlock): RebookOffer => ({
+    serviceId: null,
+    mode: ConsultationMode.SCHEDULED,
+    blockedReason: reason,
+  });
+  if (
+    !lawyer.isApproved ||
+    !lawyer.isAccountOpen ||
+    !lawyer.isAcceptingRequests
+  ) {
+    return blocked('lawyer_unavailable');
+  }
+  if (lawyer.activeServices.length === 0) return blocked('no_service');
+  const kept = lawyer.activeServices.find(
+    (service) => service.id === previous.serviceId,
+  );
+  // Another instant consultation is only worth offering if it would be
+  // taken now: the client asked for one last time, the lawyer is free, and
+  // the package still takes instant requests.
+  const instant =
+    previous.mode === ConsultationMode.INSTANT &&
+    lawyer.isAvailableNow &&
+    kept?.allowsInstant === true;
+  return {
+    serviceId: kept?.id ?? null,
+    mode: instant ? ConsultationMode.INSTANT : ConsultationMode.SCHEDULED,
+    blockedReason: null,
+  };
 }

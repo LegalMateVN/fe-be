@@ -133,6 +133,12 @@ test.describe.serial("calling inside a consultation", () => {
     await deleteUserByEmail(request, admin, clientEmail);
   });
 
+  // The room polls, so a patched request can still be in flight when a test
+  // has already passed; closing the page under it would fail that test.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   // Whether a call can be placed depends on the deployment's Agora keys, so
   // the room is checked against what the backend says rather than against
   // one assumed setup: with Agora the button is there, without it the room

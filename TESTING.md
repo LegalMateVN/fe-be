@@ -19,6 +19,8 @@ npm run seed:demo                           # dữ liệu demo: luật sư, dị
 | Luật sư | http://localhost:23001/lawyer/login |
 | Admin | http://localhost:23001/admin/login — `admin@gmail.com` / `admin` |
 | API (Swagger) | http://localhost:23000/api/docs |
+| Mailpit — hộp thư nhận email xác nhận đăng ký | http://localhost:28025 |
+| Keycloak admin console (realm `legalmate`) | http://localhost:28080/admin |
 
 `npm run seed:demo` tạo sẵn tài khoản, **mật khẩu chung `Demo@123`**:
 
@@ -26,6 +28,10 @@ npm run seed:demo                           # dữ liệu demo: luật sư, dị
 |---|---|
 | Khách | `client01@demo.legalmate.vn` … `client14@…` |
 | Luật sư | `nguyen.minh.tuan@demo.legalmate.vn`, `tran.thi.thu.ha@…`, `le.hoang.nam@…`, `pham.quynh.anh@…` |
+
+Tài khoản demo, admin và mọi tài khoản tạo trước Keycloak đăng nhập được ngay
+(lần đăng nhập đầu tự chuyển sang Keycloak, coi như đã xác nhận email). Tài
+khoản **đăng ký mới** phải mở link trong email trước — xem bước 0 của kịch bản A.
 
 Hai bên phải ngồi ở **hai cửa sổ trình duyệt khác nhau** (một thường, một ẩn
 danh): chung một cửa sổ thì phiên đăng nhập sau đá phiên trước.
@@ -61,6 +67,7 @@ Dùng cho hầu hết việc kiểm thử.
 
 | # | Làm gì | Kỳ vọng |
 |---|---|---|
+| 0 | Đăng ký tài khoản khách mới ở `/register` → đăng nhập ngay → mở Mailpit, bấm link trong email "Xác nhận email đăng ký LegalMateVN" → bấm **Xác nhận email** | Sau đăng ký là màn "Kiểm tra email của bạn" (nút gửi lại khoá 60 giây). Đăng nhập trước khi xác nhận bị chặn, có nút **Gửi lại email xác nhận**. Trang Keycloak tiếng Việt, xác nhận xong tự về `/login?verified=1` với thông báo xanh, rồi đăng nhập được. Luật sư (`/lawyer/register`) giống hệt, link về `/lawyer/login` |
 | 1 | Khách: `/wallet/topup` → **MoMo** → `500.000đ` → thẻ `9704 0000 0000 0018` / `NGUYEN VAN A` / `03/07` / OTP `OTP` | Quay về trang kết quả, ví cộng đủ; `/wallet` có dòng giao dịch `topup` |
 | 2 | Luật sư: `/lawyer/services` tạo một dịch vụ, bật công tắc **"Cho phép gọi điện"** | Giá phải nằm trong `minServicePrice`–`maxServicePrice`, ngoài khoảng là bị từ chối. Gói **không** chọn kênh nữa — nhắn tin luôn có, công tắc chỉ mở thêm đường gọi (§3.1) |
 | 3 | Luật sư: `/lawyer/schedule` mở khung giờ trong 14 ngày tới | Khung giờ hiện trên trang hồ sơ công khai |
@@ -71,7 +78,7 @@ Dùng cho hầu hết việc kiểm thử.
 | 8 | Gọi điện và video | Xem [kịch bản D](#5-kịch-bản-d--gọi-điện-và-video) |
 | 9 | Luật sư nộp **Kết quả tư vấn** | Phiên **Hoàn thành**; khách xem được kết quả; thu nhập luật sư vào *chờ về ví*, phí 10% vào `PLATFORM_REVENUE` |
 | 10 | Khách đánh giá phiên (1–5 sao) | Điểm trung bình của luật sư đổi theo; luật sư nhận thông báo |
-| 11 | Luật sư: `/lawyer/earnings` → `/lawyer/withdraw` rút ≥ `minWithdrawalAmount` | Lệnh rút **Chờ duyệt**, tiền chuyển sang ESCROW |
+| 11 | Luật sư: `/lawyer/earnings` → `/lawyer/withdraw` rút ≥ `minWithdrawalAmount` → mở Mailpit lấy mã trong mail "Mã xác nhận rút tiền" → nhập vào hộp thoại | Bấm gửi yêu cầu chỉ gửi mã, **chưa** trừ tiền; mã sai báo còn mấy lần thử; mã đúng thì lệnh rút **Chờ duyệt**, tiền chuyển sang ESCROW. Mail ghi đúng số tiền và 4 số cuối tài khoản |
 | 12 | Admin: `/admin/withdrawals` → **Đã chuyển** + nhập mã giao dịch | Lệnh **Đã chi**; luật sư nhận thông báo |
 
 ## 3. Kịch bản B — vòng tiền thật (PayOS), chạy một lần, số nhỏ
@@ -193,6 +200,10 @@ npx tsc --noEmit
 E2E_BASE_URL=http://localhost:23001 E2E_API_URL=http://localhost:23000 npx playwright test
 ```
 
+Playwright cần Keycloak và Mailpit đang chạy (`docker compose up -d keycloak
+mailpit`): tài khoản test mới được xác nhận email bằng cách mở link từ Mailpit
+(`E2E_MAILPIT_URL`, mặc định `http://localhost:8025`; port lệch thì đặt biến này).
+
 Trước khi chạy Playwright, đặt trong `backend/.env`: `THROTTLE_LIMIT=2000`,
 `AUTH_THROTTLE_LIMIT=100`, `UPLOAD_THROTTLE_LIMIT=200` rồi
 `docker compose up -d --force-recreate backend` — thiếu bước này thì suite báo
@@ -209,5 +220,10 @@ lệch bất biến §6.
   `PAYMENT_WEBHOOK_BASE_URL` và chạy
   `npm run payos:webhook -- <url>/payments/payos/webhook`. Chi hộ **không có**
   webhook, luôn đối soát bằng cron.
+- **Keycloak**: đặt `KEYCLOAK_PUBLIC_URL` là địa chỉ công khai của Keycloak
+  (link trong email và `iss` của token), `KEYCLOAK_SMTP_*` trỏ tới SMTP thật,
+  đổi `KEYCLOAK_ADMIN_PASSWORD`; nên chạy `start` + Postgres thay vì
+  `start-dev` (xem `keycloak-auth.md`). Không bao giờ xoá volume
+  `backend_keycloak_data`.
 - **Agora**: chat vẫn chạy khi `AGORA_ENABLED=false` (hỏi lại định kỳ), nhưng
   **gọi điện thì không** — phòng sẽ báo "chưa bật gọi điện".

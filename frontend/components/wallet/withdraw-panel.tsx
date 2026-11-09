@@ -15,6 +15,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Pagination } from "@/components/ui/pagination";
 import { BankAccountDialog } from "@/components/wallet/bank-account-dialog";
+import {
+  type PendingWithdrawal,
+  WithdrawalCodeDialog,
+} from "@/components/wallet/withdrawal-code-dialog";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
@@ -39,9 +43,9 @@ import type {
 } from "@/types/withdrawal";
 
 // Asking to be paid out (phase2-data-model.md §3.3): pick a saved bank
-// account and an amount, and the money leaves the balance at once — an
-// admin transfers it by hand and marks it paid, or refuses it and it comes
-// straight back. Drawn by /wallet/withdraw (clients) and /lawyer/withdraw
+// account and an amount, confirm with the code mailed for it, and the money
+// leaves the balance at once — an admin transfers it by hand and marks it
+// paid, or refuses it and it comes straight back. Drawn by /wallet/withdraw (clients) and /lawyer/withdraw
 // (the portal), which only differ in the frame around it.
 export function WithdrawPanel() {
   const { t, locale } = useTranslation();
@@ -55,6 +59,8 @@ export function WithdrawPanel() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  // Waiting for the emailed code (WithdrawalCodeDialog).
+  const [pending, setPending] = useState<PendingWithdrawal | null>(null);
 
   const {
     items: history,
@@ -111,29 +117,43 @@ export function WithdrawPanel() {
     parsedAmount >= options.minAmount &&
     parsedAmount <= Math.min(options.availableBalance, options.remainingToday);
 
+  // Step one: the backend checks the request and mails a code for it.
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!canSubmit || bankAccountId === null) return;
+    const account = accounts.find((item) => item.id === bankAccountId);
+    if (!canSubmit || !account) return;
     setError(null);
     setSuccess(null);
     setIsSubmitting(true);
     try {
-      const request = await withdrawalService.createWithdrawal(
-        bankAccountId,
+      const sent = await withdrawalService.sendWithdrawalCode(
+        account.id,
         parsedAmount,
       );
-      setAmount("");
-      setSuccess(
-        interpolate(t("withdrawal.created"), {
-          amount: formatVnd(request.amount, locale),
-        }),
-      );
-      await Promise.all([reload(), refetch()]);
+      setPending({
+        bankAccountId: account.id,
+        amount: parsedAmount,
+        amountLabel: formatVnd(parsedAmount, locale),
+        accountLabel: `${bankLabel(account.bankCode, account.bankName)} ${maskAccountNumber(account.accountNumber)}`,
+        sent,
+      });
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err) || t("withdrawal.createError"));
+      setError(getApiErrorMessage(err) || t("withdrawal.codeSendError"));
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  // Step two happened in the dialog: the request exists.
+  const handleConfirmed = async (request: Withdrawal) => {
+    setPending(null);
+    setAmount("");
+    setSuccess(
+      interpolate(t("withdrawal.created"), {
+        amount: formatVnd(request.amount, locale),
+      }),
+    );
+    await Promise.all([reload(), refetch()]);
   };
 
   const handleCancel = async (request: Withdrawal) => {
@@ -433,6 +453,15 @@ export function WithdrawPanel() {
           total={meta.total}
           limit={limit}
           onPageChange={setPage}
+        />
+      )}
+
+      {pending && (
+        <WithdrawalCodeDialog
+          key={pending.sent.expiresAt}
+          pending={pending}
+          onClose={() => setPending(null)}
+          onConfirmed={(request) => void handleConfirmed(request)}
         />
       )}
 

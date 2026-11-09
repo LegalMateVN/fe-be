@@ -4,6 +4,10 @@ import { join } from "node:path";
 
 export const API_URL = process.env.E2E_API_URL ?? "http://localhost:3000";
 
+// The local inbox Keycloak sends to (docker compose service "mailpit").
+export const MAILPIT_URL =
+  process.env.E2E_MAILPIT_URL ?? "http://localhost:8025";
+
 // Seeded by the SeedDefaultAdminUser migration (see the repo README).
 export const ADMIN = {
   email: process.env.E2E_ADMIN_EMAIL ?? "admin@gmail.com",
@@ -55,11 +59,84 @@ export async function apiLogin(
       data: { email, password },
     });
   }
+  // A new account can't sign in before its email is confirmed
+  // (keycloak-auth.md). Specs that register through the API only need a
+  // working account, so it is confirmed here the way a person would: the
+  // link from the mail. The flow itself is tested in email-verification.
+  if (response.status() === 403) {
+    const body = await response.json();
+    if (body.data?.reason === "emailNotVerified") {
+      await confirmEmail(request, email);
+      response = await request.post(`${API_URL}/auth/login`, {
+        data: { email, password },
+      });
+    }
+  }
   if (!response.ok()) {
     throw new Error(`Login failed for ${email}: HTTP ${response.status()}`);
   }
   const { access_token, user } = (await response.json()).data;
   return { token: access_token, user };
+}
+
+// The newest confirmation link Keycloak mailed to this address. Waits a
+// little: the mail leaves after the sign-up request has already answered.
+export async function verificationLink(
+  request: APIRequestContext,
+  email: string,
+): Promise<string> {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const search = await request.get(`${MAILPIT_URL}/api/v1/search`, {
+      params: { query: `to:"${email}"` },
+    });
+    const [newest] = (await search.json()).messages ?? [];
+    if (newest) {
+      const message = await request.get(
+        `${MAILPIT_URL}/api/v1/message/${newest.ID}`,
+      );
+      const html: string = (await message.json()).HTML;
+      const link = html.match(/href="([^"]*action-token[^"]*)"/)?.[1];
+      if (link) return link.replace(/&amp;/g, "&");
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`No confirmation email for ${email}`);
+}
+
+// The 6-digit code of the newest withdrawal-code mail to this address
+// (WithdrawalCodeService mails it through the backend's SMTP, Mailpit
+// locally). Waits a little, like verificationLink.
+export async function withdrawalCode(
+  request: APIRequestContext,
+  email: string,
+): Promise<string> {
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const search = await request.get(`${MAILPIT_URL}/api/v1/search`, {
+      params: { query: `to:"${email}" subject:"rút tiền"` },
+    });
+    const [newest] = (await search.json()).messages ?? [];
+    const code = (newest?.Subject as string | undefined)?.match(/\d{6}$/)?.[0];
+    if (code) return code;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`No withdrawal code mailed to ${email}`);
+}
+
+// Opens the link, then presses the confirm button on Keycloak's page — the
+// two steps a person takes. Same request context throughout: the second
+// step needs the cookie the first one set.
+export async function confirmEmail(
+  request: APIRequestContext,
+  email: string,
+): Promise<void> {
+  const page = await request.get(await verificationLink(request, email));
+  const info = (await page.text()).split('id="kc-info-message"')[1] ?? "";
+  const confirm = info.match(/href="([^"]+)"/)?.[1];
+  if (!confirm) throw new Error(`No confirm button for ${email}`);
+  const done = await request.get(confirm.replace(/&amp;/g, "&"));
+  if (!done.ok()) {
+    throw new Error(`Confirming ${email} failed: HTTP ${done.status()}`);
+  }
 }
 
 // Starts the page already logged in, the way the app persists the session
@@ -93,10 +170,13 @@ export async function deleteUserByEmail(
     headers,
     params: { search: email, limit: 10 },
   });
-  const users: { id: number; email: string }[] = (await response.json()).data ?? [];
+  const users: { id: number; email: string }[] =
+    (await response.json()).data ?? [];
   for (const user of users.filter((u) => u.email === email)) {
     await drainWallet(request, admin, user.id);
-    const deleted = await request.delete(`${API_URL}/users/${user.id}`, { headers });
+    const deleted = await request.delete(`${API_URL}/users/${user.id}`, {
+      headers,
+    });
     if (!deleted.ok()) {
       await request.post(`${API_URL}/users/${user.id}/force-delete`, {
         headers,
@@ -172,7 +252,8 @@ export async function createApprovedLawyer(
       dateOfBirth: "1988-04-12",
     },
   });
-  if (!register.ok()) throw new Error(`register-lawyer: HTTP ${register.status()}`);
+  if (!register.ok())
+    throw new Error(`register-lawyer: HTTP ${register.status()}`);
 
   const session = await apiLogin(request, lawyer.email, STRONG_PASSWORD);
   const headers = { Authorization: `Bearer ${session.token}` };
@@ -180,8 +261,14 @@ export async function createApprovedLawyer(
     await (await request.get(`${API_URL}/practice-areas`)).json()
   ).data;
 
-  const ok = async <T = unknown>(label: string, response: APIResponse): Promise<T> => {
-    if (!response.ok()) throw new Error(`${label}: HTTP ${response.status()} ${await response.text()}`);
+  const ok = async <T = unknown>(
+    label: string,
+    response: APIResponse,
+  ): Promise<T> => {
+    if (!response.ok())
+      throw new Error(
+        `${label}: HTTP ${response.status()} ${await response.text()}`,
+      );
     return ((await response.json()) as { data: T }).data;
   };
   await ok(

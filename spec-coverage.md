@@ -12,11 +12,11 @@ việc đó, và cái gì cố ý không làm.** Dùng để rà trước bảo 
   Kịch bản chạy tay từng luồng: [`TESTING.md`](./TESTING.md). Kiến trúc, lệnh
   chạy, các quyết định lệch đặc tả: [`README.md`](./README.md).
 
-**Kết luận:** mọi chức năng trong mục 3.1–3.4 đều có code chạy. Thứ duy nhất
-trong đặc tả không có là **xác thực SĐT (Firebase Phone OTP) cho giao dịch nhạy
-cảm** — bỏ có chủ ý, lý do ở [§ Cố ý không làm](#cố-ý-không-làm). Việc còn lại
-duy nhất không phải chức năng: đăng ký webhook nạp tiền PayOS, chỉ làm được khi
-backend có URL công khai.
+**Kết luận:** mọi chức năng trong mục 3.1–3.4 đều có code chạy. Đăng nhập đi
+qua **Keycloak** như mục 5 đề xuất; xác thực cho giao dịch nhạy cảm (rút tiền)
+làm bằng **mã OTP gửi email** thay cho SMS Firebase — lý do ở
+[§ Cố ý không làm](#cố-ý-không-làm). Việc còn lại duy nhất không phải chức
+năng: đăng ký webhook nạp tiền PayOS, chỉ làm được khi backend có URL công khai.
 
 ## 3.1. Người dùng
 
@@ -32,7 +32,7 @@ backend có URL công khai.
 | Ví: xem số dư | `/wallet` |
 | Ví: nạp tiền | `/wallet/topup` — PayOS (tiền thật) và MoMo sandbox |
 | Ví: lịch sử nạp tiền, lịch sử thanh toán | sổ cái `WalletTransactions` hiện ở `/wallet`, lọc theo loại giao dịch |
-| Ví: yêu cầu rút về tài khoản ngân hàng | `/wallet/withdraw` + `BankAccounts`, admin duyệt |
+| Ví: yêu cầu rút về tài khoản ngân hàng | `/wallet/withdraw` + `BankAccounts`, xác nhận bằng mã gửi email, admin duyệt |
 | Số dư dùng để thanh toán khi thuê luật sư | lúc đặt, tiền trừ ví và nằm ở ví hệ thống `ESCROW` cho tới khi phiên xong |
 
 ## 3.2. Trợ lý AI
@@ -89,21 +89,21 @@ rút gọn để trả lời nhanh.
 | Socket.IO + Redis làm broker | **Agora Signaling** | không phải tự dựng và giữ sống broker; Agora chỉ chở "hint" không mang nội dung, nên Agora chết thì chat vẫn chạy nhờ `GET /realtime/chat-sync` |
 | WebRTC P2P + Coturn/Metered (STUN/TURN) | **Agora RTC** | khỏi tự vận hành TURN — khoản hay vỡ nhất khi demo qua NAT; có luôn video |
 | Qdrant | **Elasticsearch** | ES đã cho hybrid KNN + BM25 hợp nhất RRF; thêm vector store thứ hai không đổi kết quả mà thêm một service phải chạy |
-| Keycloak | passport-local + `@nestjs/jwt` | hoãn: đổi sang Keycloak đụng login/register/reset-password, `JwtStrategy` và store auth của frontend, phải là PR riêng |
+| Keycloak | **Keycloak** (đúng đặc tả), sau trang đăng nhập của LegalMate | Keycloak giữ mật khẩu, phát token RS256 và gửi email xác nhận khi đăng ký; giữ trang đăng nhập riêng để giữ ba cổng và giao diện song ngữ. Thiết kế: [`keycloak-auth.md`](./keycloak-auth.md) |
 | RabbitMQ | cron `@nestjs/schedule` | việc chạy tự động ở đây là **định kỳ** (hết hạn, bắt đầu, nhắc, chốt, đối soát, dọn), không phải hàng đợi giữa các service: một tiến trình, một DB, cron đặt cạnh code nó điều khiển |
-| Firebase Phone OTP | **không làm** | xem dưới |
+| Firebase Phone OTP cho giao dịch nhạy cảm | **OTP qua email** khi rút tiền | mã 6 số tới email đã được Keycloak xác thực, không tốn tiền SMS — xem dưới |
 
 ## Cố ý không làm
 
-**Xác thực SĐT cho giao dịch nhạy cảm (Firebase Phone OTP).** Từ 9/2024
+**OTP qua SMS (Firebase Phone Auth) — thay bằng OTP qua email.** Từ 9/2024
 Firebase Phone Auth đòi gói Blaze (phải gắn thẻ thanh toán) và tính tiền từng
-SMS gửi đi, kể cả mã không ai nhập, chỉ miễn 10 tin đầu mỗi ngày. Mọi lệnh rút
-đều qua admin duyệt tay nên rủi ro thấp. Nếu cần một bước xác nhận, phương án
-sẵn sàng là **OTP qua email** trên SMTP hệ thống đang dùng để gửi nhắc lịch —
-không phát sinh chi phí.
+SMS gửi đi, kể cả mã không ai nhập, chỉ miễn 10 tin đầu mỗi ngày. Bước xác
+nhận cho giao dịch nhạy cảm vẫn có: **rút tiền cần mã 6 số gửi tới email** mà
+Keycloak đã xác thực lúc đăng ký, gửi qua SMTP sẵn có nên không tốn tiền
+(`phase2-data-model.md` §3.3, mục "Xác nhận rút tiền bằng email"). Mọi lệnh rút
+vẫn qua admin duyệt.
 
-Hai thứ nữa trong đặc tả mục 5 đã bỏ (Qdrant, RabbitMQ) và một thứ hoãn
-(Keycloak) nằm ở bảng trên.
+Hai thứ nữa trong đặc tả mục 5 đã bỏ (Qdrant, RabbitMQ) nằm ở bảng trên.
 
 ## Còn lại, không phải chức năng
 

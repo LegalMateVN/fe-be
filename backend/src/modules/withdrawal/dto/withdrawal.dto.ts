@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsPositive,
   IsString,
+  Matches,
   MaxLength,
 } from 'class-validator';
 import { PageOptionsDto } from 'src/common/pagination';
@@ -31,6 +32,20 @@ export class CreateWithdrawalDto {
   @IsInt({ message: () => t('withdrawal.amountInvalid') })
   @IsPositive({ message: () => t('withdrawal.amountInvalid') })
   amount: number;
+}
+
+// The request again, with the code mailed for it
+// (WithdrawalCodeService.confirm).
+export class ConfirmWithdrawalDto extends CreateWithdrawalDto {
+  @ApiProperty({
+    description:
+      'The 6-digit code from POST /wallets/me/withdrawals/code, sent for this same account and amount.',
+    example: '048213',
+  })
+  @trim
+  @IsString({ message: () => t('withdrawal.codeRequired') })
+  @Matches(/^\d{6}$/, { message: () => t('withdrawal.codeRequired') })
+  code: string;
 }
 
 export class PayWithdrawalDto {

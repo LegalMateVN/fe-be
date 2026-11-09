@@ -1,6 +1,16 @@
-import { expect, test, type Page } from "@playwright/test";
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+} from "@playwright/test";
 
-import { adminSession, userSession, useSession } from "./helpers";
+import {
+  adminSession,
+  userSession,
+  useSession,
+  withdrawalCode,
+} from "./helpers";
 
 // Withdrawals end to end: the shared user saves a bank account, asks to be
 // paid out, and an admin refuses one request and pays another. Other specs
@@ -14,6 +24,7 @@ const ACCOUNT_NUMBER = "1900123456";
 test.describe("wallet withdrawal", () => {
   test("a user asks to be paid out and an admin refuses, then pays", async ({
     browser,
+    request,
   }) => {
     test.setTimeout(120_000);
     const user = userSession();
@@ -64,6 +75,14 @@ test.describe("wallet withdrawal", () => {
 
     await amountBox.fill(String(AMOUNT));
     await submit.click();
+    // Nothing moves before the code mailed for this request is typed.
+    const codeDialog = userPage.getByRole("dialog");
+    await expect(codeDialog).toContainText(vnd(AMOUNT));
+    await expect(codeDialog).toContainText(ACCOUNT_NUMBER.slice(-4));
+    await codeDialog.getByLabel("Mã xác nhận").fill("000000");
+    await codeDialog.getByRole("button", { name: "Xác nhận rút tiền" }).click();
+    await expect(codeDialog.getByRole("alert")).toContainText("không đúng");
+    await confirmWithCode(userPage, request, user.user.email);
     await expect(userPage.getByRole("status")).toContainText(vnd(AMOUNT));
     // The money left the balance straight away.
     const history = userPage
@@ -92,6 +111,7 @@ test.describe("wallet withdrawal", () => {
     // Ask again, and this time the admin pays it.
     await amountBox.fill(String(AMOUNT));
     await submit.click();
+    await confirmWithCode(userPage, request, user.user.email);
     await expect(userPage.getByRole("status")).toContainText(vnd(AMOUNT));
 
     await adminPage.goto("/admin/withdrawals");
@@ -111,7 +131,9 @@ test.describe("wallet withdrawal", () => {
     await expect(history.first()).toContainText("FT-E2E-001");
 
     // The owner is told about both outcomes.
-    await userPage.getByRole("button", { name: /thông báo|notification/i }).click();
+    await userPage
+      .getByRole("button", { name: /thông báo|notification/i })
+      .click();
     await expect(userPage.getByRole("menu")).toContainText("FT-E2E-001");
 
     await adminPage.context().close();
@@ -120,6 +142,7 @@ test.describe("wallet withdrawal", () => {
 
   test("the owner can cancel a request that is still waiting", async ({
     browser,
+    request,
   }) => {
     test.setTimeout(120_000);
     const user = userSession();
@@ -138,6 +161,7 @@ test.describe("wallet withdrawal", () => {
     await userPage
       .getByRole("button", { name: "Gửi yêu cầu rút tiền" })
       .click();
+    await confirmWithCode(userPage, request, user.user.email);
     const history = userPage
       .getByTestId("withdrawal-history")
       .getByRole("listitem");
@@ -155,6 +179,22 @@ test.describe("wallet withdrawal", () => {
     await userPage.context().close();
   });
 });
+
+// The second step of a withdrawal: the code from the mail the backend just
+// sent (Mailpit), typed into the dialog.
+async function confirmWithCode(
+  page: Page,
+  request: APIRequestContext,
+  email: string,
+) {
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Mã xác nhận")).toBeVisible();
+  await dialog
+    .getByLabel("Mã xác nhận")
+    .fill(await withdrawalCode(request, email));
+  await dialog.getByRole("button", { name: "Xác nhận rút tiền" }).click();
+  await expect(dialog).toBeHidden();
+}
 
 // Both balances render as "—" until the API answers, so wait for a real
 // amount before reading it.

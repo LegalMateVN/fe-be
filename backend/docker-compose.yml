@@ -71,6 +71,61 @@ services:
     networks:
       - legalai_net
 
+  # Holds every password and issues the tokens the backend accepts
+  # (keycloak-auth.md). The realm is imported from keycloak/ on the FIRST
+  # start only; after that it lives in the keycloak_data volume together
+  # with the users — never delete that volume to "re-import": the passwords
+  # exist nowhere else.
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.4.2
+    container_name: legalai_keycloak
+    restart: always
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin}
+      # The URL browsers see: links in the verification email point here, and
+      # it is the "iss" of every token, wherever the backend reaches it from.
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:-http://localhost:8080}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # Read by the realm file at import time.
+      KC_BACKEND_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET}
+      KC_FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3001}
+      KC_SMTP_HOST: ${KEYCLOAK_SMTP_HOST:-mailpit}
+      KC_SMTP_PORT: ${KEYCLOAK_SMTP_PORT:-1025}
+      KC_SMTP_FROM: ${KEYCLOAK_SMTP_FROM:-no-reply@legalmate.local}
+      KC_SMTP_USER: ${KEYCLOAK_SMTP_USER:-}
+      KC_SMTP_PASSWORD: ${KEYCLOAK_SMTP_PASSWORD:-}
+      KC_SMTP_AUTH: ${KEYCLOAK_SMTP_AUTH:-false}
+      KC_SMTP_STARTTLS: ${KEYCLOAK_SMTP_STARTTLS:-false}
+    ports:
+      - "${KEYCLOAK_HOST_PORT:-8080}:8080"
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+      - ./keycloak/import:/opt/keycloak/data/import:ro
+      - ./keycloak/themes/legalmate:/opt/keycloak/themes/legalmate:ro
+    depends_on:
+      - mailpit
+    networks:
+      - legalai_net
+
+  # Local inbox for every mail the stack sends — Keycloak's verification
+  # links and the backend's own (withdrawal codes, password resets,
+  # reminders): open http://localhost:8025. The Playwright helpers read them
+  # through its API. SMTP on 1025: the backend reaches it as localhost:1025
+  # when it runs natively, mailpit:1025 in Docker. In production point
+  # KEYCLOAK_SMTP_* and SMTP_* at a real SMTP server instead.
+  mailpit:
+    image: axllent/mailpit:v1.27
+    container_name: legalai_mailpit
+    restart: always
+    ports:
+      - "${MAILPIT_HOST_PORT:-8025}:8025"
+      - "${MAILPIT_SMTP_HOST_PORT:-1025}:1025"
+    networks:
+      - legalai_net
+
   backend:
     build:
       context: .
@@ -93,6 +148,7 @@ services:
       # AI service lives in the sibling ../ai repo, reachable on the shared
       # legalai_net network by the container name it publishes itself under.
       AI_SERVICE_URL: http://legalai_ai_service:8000
+      KEYCLOAK_URL: http://keycloak:8080
     # Đọc từ .env (biến BACKEND_HOST_PORT) — mặc định 3000 khi chưa set, giữ
     # đúng hành vi dev cũ. Server thật đặt biến này khi port 3000 đã bị
     # service khác chiếm — KHÔNG dùng docker-compose.override.yml cho việc
@@ -104,6 +160,7 @@ services:
       - db
       - mongo
       - minio
+      - keycloak
     networks:
       - legalai_net
 
@@ -175,3 +232,5 @@ volumes:
     name: backend_mongo_data
   minio_data:
     name: backend_minio_data
+  keycloak_data:
+    name: backend_keycloak_data

@@ -19,7 +19,14 @@ import { HttpMessage, Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { User } from '../user/entities/user.entity';
-import { CreateWithdrawalDto } from './dto/withdrawal.dto';
+import {
+  ConfirmWithdrawalDto,
+  CreateWithdrawalDto,
+} from './dto/withdrawal.dto';
+import {
+  IssuedWithdrawalCode,
+  WithdrawalCodeService,
+} from './withdrawal-code.service';
 import { WithdrawalOptions, WithdrawalResponse } from './withdrawal.mapper';
 import { WithdrawalService } from './withdrawal.service';
 
@@ -30,7 +37,10 @@ import { WithdrawalService } from './withdrawal.service';
 @Roles(Role.USER, Role.LAWYER)
 @ApiBearerAuth()
 export class WithdrawalController {
-  constructor(private readonly withdrawalService: WithdrawalService) {}
+  constructor(
+    private readonly withdrawalService: WithdrawalService,
+    private readonly withdrawalCodeService: WithdrawalCodeService,
+  ) {}
 
   // Declared before GET :id, which would otherwise catch it.
   @Get('options')
@@ -44,17 +54,32 @@ export class WithdrawalController {
     return new ResponseData(options, HttpStatus.OK, HttpMessage.OK);
   }
 
+  @Post('code')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Email a code that approves this withdrawal',
+    description:
+      'Checks the request as POST /wallets/me/withdrawals would (account, limits, balance) without moving money, then mails a 6-digit code valid for 10 minutes, for this account and amount only. One code a minute; a new one retires the previous.',
+  })
+  async sendCode(
+    @CurrentUser() user: User,
+    @Body() dto: CreateWithdrawalDto,
+  ): Promise<ResponseData<IssuedWithdrawalCode>> {
+    const issued = await this.withdrawalCodeService.issue(user.id, dto);
+    return new ResponseData(issued, HttpStatus.OK, 'withdrawal.codeSent');
+  }
+
   @Post()
   @ApiOperation({
     summary: 'Ask to be paid out',
     description:
-      'The money leaves the balance into ESCROW right away and comes back if the request is rejected or cancelled.',
+      'Needs the code mailed by POST /wallets/me/withdrawals/code for the same account and amount (5 tries). The money leaves the balance into ESCROW right away and comes back if the request is rejected or cancelled.',
   })
   async create(
     @CurrentUser() user: User,
-    @Body() dto: CreateWithdrawalDto,
+    @Body() dto: ConfirmWithdrawalDto,
   ): Promise<ResponseData<WithdrawalResponse>> {
-    const request = await this.withdrawalService.create(user.id, dto);
+    const request = await this.withdrawalCodeService.confirm(user.id, dto);
     return new ResponseData(request, HttpStatus.CREATED, HttpMessage.CREATED);
   }
 

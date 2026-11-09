@@ -53,7 +53,7 @@ HTTP; this repo contains no RAG logic itself.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Register / login / forgot & reset password / profile + avatar | ✅ | `auth`, `user` modules |
+| Register (email confirmed through a Keycloak link) / login / forgot & reset password / profile + avatar | ✅ | `auth`, `user`, `keycloak` modules — see [`keycloak-auth.md`](./keycloak-auth.md) |
 | Delete own account (re-enter password, pick a reason) | ✅ | Soft delete: blocked at once, an admin can restore it for `ACCOUNT_DELETION_GRACE_DAYS` (14), then `AccountPurgeService` anonymizes it — see `phase2-data-model.md` §7 |
 | Public home page (banner + 3 entry points, top-rated lawyers filterable by practice area, AI assistant, how it works, FAQ) | ✅ | `app/(site)`, shared red header/footer in `components/site/`. Lawyers come from the public `GET /lawyers` (filterable by area via `/?area=<slug>`; the header's "Lĩnh vực" menu goes to the search page instead). "Đặt lịch hẹn" opens the lawyer search (booking starts from a lawyer's page); "Tư vấn ngay" opens the search filtered to lawyers available now (`/lawyers?now=1`). Stock photos in `frontend/public/images` (sources in `SOURCES.md`) |
 | AI assistant chat (streaming, citations, attachments, history, rename/pin, export to DOCX) | ✅ | Full page at `/assistant`, plus a floating widget on public pages (`components/chat-widget.tsx`) sharing the same state. Suggested questions come from articles actually in the corpus (public `GET /legal-topics`, built from `document_chunks.metadata`), so they're always answerable; picking one sends it. `chat-session` (Postgres), `chat-messages` (Mongo), `ai` client |
@@ -123,8 +123,8 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
 | Structured DB | PostgreSQL | ✅ (pgvector image) via TypeORM — accounts, sessions, documents, settings, lawyer profiles/services/open hours, consultations and reviews (read-only so far), wallet ledger |
 | Unstructured DB | MongoDB | ✅ via Mongoose — AI chat messages and consultation chat messages (`consultation_messages`, which carry their own hint-delivery state) |
 | File storage | MinIO | ✅ documents, avatars, chat attachments, exports, lawyer credentials |
-| Auth | passport-local + JWT (spec also lists Keycloak) | ✅ passport-local + `@nestjs/jwt` (`auth` module). Keycloak is deferred — see [Decisions](#decisions) |
-| Phone OTP for sensitive actions | Firebase Phone OTP | ❌ deferred — see [Decisions](#decisions) |
+| Auth | Keycloak | ✅ Keycloak 26 (realm `legalmate`) holds the passwords, issues the RS256 access tokens and sends the sign-up confirmation email; the backend checks tokens against the realm's JWKS (`passport-jwt` + `jwks-rsa`). LegalMate keeps its own sign-in pages — see [Decisions](#decisions) and [`keycloak-auth.md`](./keycloak-auth.md) |
+| OTP for sensitive actions | Firebase Phone OTP | ✅ by email instead of SMS: withdrawals need a code mailed to the verified address — see [Decisions](#decisions) |
 | Realtime chat | Agora Signaling (RTM 2.x) carrying signed, content-free hints; messages always fetched over REST | ✅ `realtime` + `consultation-messages` modules. Replaces the Socket.IO plan: no WebSocket to hold open, and chat still works with `AGORA_ENABLED=false` (the browser reconciles on a timer). See `phase2-data-model.md` §4, realtime |
 | 1-1 audio/video call | Agora RTC, on the same Agora project as the chat | ✅ `consultation-call` module: `ConsultationCallSessions`, RTC tokens for one call's channel, and a sweep cron for calls nobody closed. Unlike chat there is no fallback — media needs the server — so the button is off when Agora is |
 | Background jobs | RabbitMQ | ❌ not used — see [Decisions](#decisions). Everything that runs by itself is a `@nestjs/schedule` cron: the consultation lifecycle and reminders (every minute), instant requests (every 10 seconds), stale calls, top-up reconciliation (every 5 minutes), payout reconciliation, message retention and the daily account purge |
@@ -151,9 +151,9 @@ change them as a side effect of another task.
 | Topic | Decision | Notes |
 |---|---|---|
 | Vector DB (in `ai`) | **Keep Elasticsearch**, Qdrant from the spec is dropped | Elasticsearch already provides vector (KNN) + BM25 hybrid search with RRF fusion; a second vector store adds nothing |
-| Identity provider | **Keep passport-local + `@nestjs/jwt`** (users in Postgres `Users`). Keycloak is **deferred** — optional, only if time allows after the Phase 2 features ship | New features must use the existing `JwtAuthGuard` / `RolesGuard` / `@Roles`. A Keycloak migration would touch login/register/reset-password, `JwtStrategy` and the FE auth store, so it gets its own PR |
+| Identity provider | **Keycloak, behind LegalMate's own pages.** The backend signs in with Keycloak's password grant and creates users through its Admin API; Keycloak holds the passwords, issues the tokens (RS256, one day, no refresh token) and mails the sign-up confirmation link. The `Users` table still decides role, lock and deletion. An email can't be changed after sign-up | New features keep using `JwtAuthGuard` / `RolesGuard` / `@Roles` — nothing changes for them. Accounts from before Keycloak move over at their first sign-in. Full design: [`keycloak-auth.md`](./keycloak-auth.md) |
 | Background jobs | **No RabbitMQ.** Everything that runs by itself is a `@nestjs/schedule` cron in the module that owns it | The work is periodic (expire, start, remind, settle, reconcile, purge), not a queue of messages between services: one process, one database, and a cron that can be read next to the code it drives. A broker would add a service to run and keep alive for no behaviour this platform needs |
-| SMS OTP on withdrawals | **Deferred.** Withdrawals ship without it | Firebase Phone Auth has needed the Blaze plan (a billing card) since Sept 2024, bills every SMS sent — including codes nobody types — and only the first 10 a day are free. An admin reviews every payout by hand, so the risk is low. If a confirmation step is wanted later, an email OTP over the existing SMTP costs nothing |
+| OTP on withdrawals | **By email, not SMS.** A withdrawal needs a 6-digit code mailed to the address Keycloak verified at sign-up (`POST /wallets/me/withdrawals/code`, then the code with the request) | Firebase Phone Auth has needed the Blaze plan (a billing card) since Sept 2024 and bills every SMS sent, including codes nobody types. The code is tied to one account and amount, lives 10 minutes, allows 5 tries and is used once — `phase2-data-model.md` §3.3 |
 
 Both of the questions the spec left open have been answered and are now
 admin-editable rows in `PlatformSettings`, written up in
@@ -178,7 +178,7 @@ fe-be/
 │       ├── global/                ResponseData envelope, HttpMessage keys, Role enum
 │       ├── guards/                JwtAuthGuard, RolesGuard, throttler
 │       ├── i18n/                  locale middleware + vi/en message dictionary
-│       ├── passports/             local + jwt strategies
+│       ├── passports/             jwt strategy (Keycloak tokens via JWKS)
 │       └── modules/<feature>/     one folder per domain (see conventions)
 └── frontend/                      Next.js app
     ├── app/                       App Router: (chat) = AI chat, admin/ = admin dashboard
@@ -192,7 +192,7 @@ fe-be/
 ../ai/                             sibling repo — FastAPI RAG service
 ```
 
-Existing backend modules: `auth`, `user`, `chat-session`, `chat-messages`,
+Existing backend modules: `auth`, `user`, `keycloak` (REST client for the realm), `chat-session`, `chat-messages`,
 `ai` (HTTP client to the `ai` service), `document`, `document_chunk`,
 `dashboard`, `thinking-level`, `gemini-provider`, `gemini-model`, `minio`,
 `mail`, `health`, `practice-area`, `platform-settings`, `notification`,
@@ -229,6 +229,12 @@ docker compose run --rm migrate   # run DB migrations once db is healthy
 - Frontend: http://localhost:3001
 - Backend: http://localhost:3000 (Swagger UI: http://localhost:3000/api/docs)
 - MinIO console: http://localhost:9001 (`minioadmin` / `minioadmin123` by default)
+- Keycloak admin console: http://localhost:8080/admin (`admin` / `admin` by default, realm `legalmate`)
+- Mailpit (the mail Keycloak sends locally, e.g. confirmation links): http://localhost:8025
+
+Set `KEYCLOAK_CLIENT_SECRET` before the first `up`: Keycloak reads it when it
+imports the realm, once. **Never delete the `backend_keycloak_data` volume** —
+the passwords live nowhere else.
 
 Also start the [`ai`](../ai) service on the same `legalai_net` network — the
 backend reaches it at `http://legalai_ai_service:8000` in Docker mode. Without
@@ -249,7 +255,7 @@ Infra in Docker, apps natively:
 ```bash
 cd backend
 docker network create legalai_net    # first time only
-docker compose up -d db mongo minio
+docker compose up -d db mongo minio keycloak mailpit
 ```
 
 Backend:
@@ -286,7 +292,9 @@ Full reference with comments: [`backend/.env.example`](backend/.env.example).
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | PostgreSQL connection (also used by the `ai` service — same DB) |
 | `DB_SYNCHRONIZE` | Dev-only escape hatch to auto-sync schema — leave `false` |
-| `JWT_SECRET`, `JWT_EXPIRES_IN` | Auth token signing |
+| `JWT_SECRET` | Signs the short-lived file links (sign-in tokens come from Keycloak) |
+| `KEYCLOAK_URL`, `KEYCLOAK_PUBLIC_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | Keycloak as the backend reaches it / as browsers see it (the token issuer), and the backend's client |
+| `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_SMTP_*` | Keycloak's own admin console, and the SMTP server it mails confirmation links with (Mailpit when unset) |
 | `MONGODB_URI` | MongoDB connection (chat messages) |
 | `MINIO_BUCKET`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_REGION`, `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_USE_SSL` | Object storage (shared bucket with `ai`) |
 | `PORT` | Backend listen port inside the process/container |
@@ -297,7 +305,7 @@ Full reference with comments: [`backend/.env.example`](backend/.env.example).
 | `FRONTEND_URL` | Builds password-reset email links |
 | `BACKEND_PUBLIC_URL` | Browser-reachable backend URL used for signed file URLs — must be a public domain in production |
 | `NEXT_PUBLIC_API_URL` | Backend URL the browser calls — baked into the FE bundle at build time |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` | Outgoing email; empty `SMTP_HOST` logs the reset link to the console instead |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` | The backend's own mail (password reset, reminders, withdrawal codes). Locally Mailpit: `localhost:1025` (native) or `mailpit:1025` (Docker), no user/password; empty `SMTP_HOST` only logs the link or code to the console |
 | `PAYOS_PAYOUT_ENABLED`, `PAYOS_PAYOUT_CLIENT_ID/API_KEY/CHECKSUM_KEY` | Step 5.10, PayOS Chi hộ: an admin sends the transfer from the payout queue instead of making it by hand. Off by default; the keys come from "Kênh chuyển tiền" at my.payos.vn and fall back to the collecting channel's. The money comes from the payOS wallet balance |
 | `AGORA_ENABLED` | `false` by default — chat then runs entirely over REST (the browser polls `/realtime/chat-sync`) and no Agora account is needed |
 | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` | From the Agora Console project (App Certificate must be enabled); both are 32 hex characters. Needed to issue Signaling tokens, and the RTC tokens calls join with |
@@ -360,7 +368,8 @@ Local and demo use only, never production.
 ## Default admin account
 
 A migration seeds a bootstrap admin: `admin@gmail.com` / `admin`. **Change it
-immediately in any real deployment.**
+immediately in any real deployment.** Like every account from before Keycloak
+it moves to Keycloak, already confirmed, the first time it signs in.
 
 ## Development conventions
 
@@ -410,8 +419,9 @@ export class ThinkingLevelAdminController { ... }
 ```
 
 Get the caller with `@CurrentUser()` (`{ id, email, role }`). `JwtStrategy`
-re-checks `isActive` on every request, so locking an account takes effect
-immediately. Ownership checks ("this consultation belongs to this user/lawyer")
+checks the Keycloak token's signature, then looks the account up by
+`keycloakId` on every request — role, `isActive` and `deletedAt` come from the
+database, so locking an account takes effect immediately. Ownership checks ("this consultation belongs to this user/lawyer")
 live in the service, not the controller.
 
 **Response envelope** — every JSON endpoint returns `ResponseData`
@@ -660,7 +670,10 @@ on `Unexpected token 'export'` inside `marked.esm.js`, reached through
 The frontend E2E tests (`frontend/e2e/`) drive a real browser against a
 running stack (`docker compose up -d` in `backend/`, migrations applied) and
 clean up the accounts they create. First run `npx playwright install
-chromium` once. Specs that need a consultation further in its life than the
+chromium` once. Keycloak and Mailpit must be up: a new account confirms its
+email before it can sign in, and `apiLogin` (`e2e/helpers.ts`) does that by
+opening the link from Mailpit (`E2E_MAILPIT_URL`, default
+`http://localhost:8025`). Specs that need a consultation further in its life than the
 clock allows (e.g. a completed one to review) move it in time through
 `e2e/db.ts`, which connects with `backend/.env`'s database settings — so the
 database must be reachable from the machine running the tests. They default to ports 3001/3000; when the stack runs on other

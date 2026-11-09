@@ -55,7 +55,7 @@ export class UserController {
   @ApiOperation({
     summary: 'Create a regular user account',
     description:
-      'Admin-only endpoint. The server always stores new users with role USER.',
+      'Admin-only endpoint. The server always stores new users with role USER. Like a sign-up, the account must confirm its email (Keycloak sends the link) before it can sign in.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -66,6 +66,7 @@ export class UserController {
     @Body() createUserDto: CreateUserDto,
   ): Promise<ResponseData<User>> {
     const newUser = await this.userService.create(createUserDto);
+    await this.userService.sendVerificationEmail(newUser);
 
     return new ResponseData<User>(
       newUser,

@@ -36,6 +36,16 @@ export async function registerLawyer(
   return response.data.data;
 }
 
+// Always answers with the same message, whether or not the email is waiting
+// to be confirmed (the backend doesn't reveal which emails have accounts).
+export async function resendVerification(email: string): Promise<string> {
+  const response = await apiClient.post<ApiEnvelope<null>>(
+    "/auth/resend-verification",
+    { email },
+  );
+  return response.data.message;
+}
+
 export async function forgotPassword(
   payload: ForgotPasswordPayload,
 ): Promise<string> {

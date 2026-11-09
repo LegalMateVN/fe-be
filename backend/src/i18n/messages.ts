@@ -35,6 +35,16 @@ const vi = {
   'auth.useAdminPortal':
     'Đây là tài khoản quản trị, vui lòng đăng nhập ở trang quản trị',
   'auth.notAdmin': 'Tài khoản này không có quyền quản trị',
+  'auth.registerCheckEmail':
+    'Đăng ký thành công. Hãy mở email chúng tôi vừa gửi để xác nhận tài khoản',
+  'auth.emailNotVerified':
+    'Email này chưa được xác nhận. Hãy mở liên kết trong email chúng tôi đã gửi khi bạn đăng ký',
+  'auth.verificationEmailSent':
+    'Nếu email này đang chờ xác nhận, chúng tôi đã gửi lại liên kết. Hãy kiểm tra hộp thư, cả mục Spam',
+  'auth.verificationEmailCooldown':
+    'Bạn vừa yêu cầu gửi lại email xác nhận, vui lòng thử lại sau ít phút',
+  'auth.identityUnavailable':
+    'Hệ thống đăng nhập đang tạm gián đoạn, vui lòng thử lại sau ít phút',
 
   // validation — message dùng chung trong các DTO (class-validator)
   'validation.emailRequired': 'Email là bắt buộc',
@@ -108,6 +118,15 @@ const vi = {
   'withdrawal.amountInvalid': 'Số tiền rút không hợp lệ',
   'withdrawal.belowMinimum': 'Số tiền rút thấp hơn mức tối thiểu',
   'withdrawal.dailyLimitReached': 'Bạn đã đạt hạn mức rút tiền trong ngày',
+  'withdrawal.codeSent': 'Đã gửi mã xác nhận tới email của bạn',
+  'withdrawal.codeRequired': 'Vui lòng nhập mã xác nhận gồm 6 chữ số',
+  'withdrawal.codeCooldown':
+    'Bạn vừa yêu cầu mã xác nhận, vui lòng đợi {seconds} giây rồi thử lại',
+  'withdrawal.codeInvalid': 'Mã xác nhận không đúng, còn {left} lần thử',
+  'withdrawal.codeExpired':
+    'Mã xác nhận đã hết hạn hoặc không còn dùng được, hãy lấy mã mới',
+  'withdrawal.codeOtherRequest':
+    'Mã này được gửi cho một yêu cầu khác (số tiền hoặc tài khoản đã đổi), hãy lấy mã mới',
   'withdrawal.notPending': 'Lệnh rút tiền này đã được xử lý',
   'withdrawal.payoutReferenceRequired': 'Vui lòng nhập mã giao dịch ngân hàng',
   'withdrawal.adminNoteRequired': 'Vui lòng ghi lý do từ chối',
@@ -310,6 +329,13 @@ const vi = {
   'mail.consultationReminderBody':
     'Buổi tư vấn "{service}" với {counterpart} sẽ bắt đầu sau khoảng {minutes} phút, lúc {startAt}.',
   'mail.consultationReminderCta': 'Xem lịch hẹn',
+  'mail.withdrawalCodeSubject': 'Mã xác nhận rút tiền LegalMateVN: {code}',
+  'mail.withdrawalCodeIntro':
+    'Bạn đang yêu cầu rút {amount}đ về tài khoản {account}. Mã xác nhận của bạn:',
+  'mail.withdrawalCodeExpiry':
+    'Mã có hiệu lực trong {minutes} phút và chỉ dùng được cho đúng yêu cầu này.',
+  'mail.withdrawalCodeWarning':
+    'Nếu bạn không yêu cầu rút tiền, đừng đưa mã này cho ai và hãy đổi mật khẩu ngay.',
 
   // reviews
   'review.notFound': 'Không tìm thấy đánh giá',
@@ -402,6 +428,16 @@ const en: Record<keyof typeof vi, string> = {
   'auth.useAdminPortal':
     'This is an administrator account, please sign in on the admin page',
   'auth.notAdmin': 'This account does not have administrator access',
+  'auth.registerCheckEmail':
+    'Signed up. Open the email we just sent to confirm your account',
+  'auth.emailNotVerified':
+    'This email address is not confirmed yet. Open the link in the email we sent when you signed up',
+  'auth.verificationEmailSent':
+    'If this email is waiting to be confirmed, we have sent the link again. Check your inbox, including Spam',
+  'auth.verificationEmailCooldown':
+    'You just asked for a new confirmation email, please try again in a few minutes',
+  'auth.identityUnavailable':
+    'Sign-in is temporarily unavailable, please try again in a few minutes',
 
   'validation.emailRequired': 'Email is required',
   'validation.emailInvalidFormat': 'Invalid email format',
@@ -476,6 +512,15 @@ const en: Record<keyof typeof vi, string> = {
   'withdrawal.belowMinimum': 'The amount is below the withdrawal minimum',
   'withdrawal.dailyLimitReached':
     'You have reached your withdrawal limit for today',
+  'withdrawal.codeSent': 'A confirmation code was sent to your email',
+  'withdrawal.codeRequired': 'Please enter the 6-digit confirmation code',
+  'withdrawal.codeCooldown':
+    'You just asked for a code, please wait {seconds} seconds and try again',
+  'withdrawal.codeInvalid': 'Wrong confirmation code, {left} tries left',
+  'withdrawal.codeExpired':
+    'The confirmation code has expired or can no longer be used, ask for a new one',
+  'withdrawal.codeOtherRequest':
+    'This code was sent for another request (the amount or account changed), ask for a new one',
   'withdrawal.notPending': 'This withdrawal request has already been processed',
   'withdrawal.payoutReferenceRequired':
     'Please enter the bank transaction reference',
@@ -689,6 +734,13 @@ const en: Record<keyof typeof vi, string> = {
   'mail.consultationReminderBody':
     'Your consultation "{service}" with {counterpart} starts in about {minutes} minutes, at {startAt}.',
   'mail.consultationReminderCta': 'View the consultation',
+  'mail.withdrawalCodeSubject': 'Your LegalMateVN withdrawal code: {code}',
+  'mail.withdrawalCodeIntro':
+    'You are asking to withdraw {amount} VND to {account}. Your confirmation code:',
+  'mail.withdrawalCodeExpiry':
+    'The code is valid for {minutes} minutes and only for this request.',
+  'mail.withdrawalCodeWarning':
+    "If you didn't ask to withdraw, don't share this code with anyone and change your password now.",
 
   // reviews
   'review.notFound': 'Review not found',

@@ -1,0 +1,307 @@
+import { Injectable } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  KeycloakConflictError,
+  KeycloakLoginError,
+  KeycloakUnavailableError,
+} from './keycloak.errors';
+
+const REQUEST_TIMEOUT_MS = 10_000;
+// Renew the service-account token this long before Keycloak says it expires,
+// so a request never leaves with a token that dies on the way.
+const ADMIN_TOKEN_MARGIN_MS = 30_000;
+
+export interface KeycloakTokens {
+  accessToken: string;
+  refreshToken: string;
+  // Seconds, as Keycloak reports them.
+  expiresIn: number;
+  refreshExpiresIn: number;
+}
+
+export interface NewKeycloakUser {
+  email: string;
+  name: string;
+  password: string;
+  emailVerified: boolean;
+  // Language of the verification email ("vi" / "en").
+  locale: string;
+}
+
+export interface KeycloakUserSummary {
+  id: string;
+  // Epoch milliseconds.
+  createdTimestamp: number;
+}
+
+interface TokenResponse {
+  access_token: string;
+  refresh_token: string;
+  expires_in: number;
+  refresh_expires_in: number;
+}
+
+// Talks to the Keycloak realm over REST (keycloak-auth.md): the token
+// endpoint for passwords (and to end a session), the Admin API — as the
+// legalmate-backend service account — for users. The users table stays the
+// source of truth for role, lock and deletion; Keycloak holds the password
+// and whether the email is verified.
+@Injectable()
+export class KeycloakService {
+  private adminToken: { value: string; expiresAt: number } | null = null;
+
+  constructor(private readonly configService: ConfigService) {}
+
+  // The "iss" of every token: the URL browsers use, which is not
+  // necessarily the one the backend calls (http://keycloak:8080 in Docker).
+  issuer(): string {
+    return `${this.publicUrl()}/realms/${this.realm()}`;
+  }
+
+  // Fetched over the backend's own route to Keycloak.
+  jwksUri(): string {
+    return `${this.realmUrl()}/protocol/openid-connect/certs`;
+  }
+
+  clientId(): string {
+    return this.configService.getOrThrow<string>('KEYCLOAK_CLIENT_ID');
+  }
+
+  async passwordGrant(
+    email: string,
+    password: string,
+  ): Promise<KeycloakTokens> {
+    const response = await this.tokenRequest({
+      grant_type: 'password',
+      username: email,
+      password,
+    });
+    if (response.ok) return toTokens((await response.json()) as TokenResponse);
+    if (response.status === 400 || response.status === 401) {
+      const body = await readError(response);
+      if (body.error === 'invalid_grant') {
+        if (body.description === 'Account is not fully set up') {
+          throw new KeycloakLoginError('emailNotVerified');
+        }
+        if (body.description === 'Account disabled') {
+          throw new KeycloakLoginError('disabled');
+        }
+        throw new KeycloakLoginError('invalidCredentials');
+      }
+    }
+    throw new KeycloakUnavailableError(
+      `token endpoint HTTP ${response.status}`,
+    );
+  }
+
+  // Ends the Keycloak session behind the refresh token. A token Keycloak no
+  // longer knows is already as logged out as it gets.
+  async logout(refreshToken: string): Promise<void> {
+    const response = await this.send(
+      `${this.realmUrl()}/protocol/openid-connect/logout`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: this.clientForm({ refresh_token: refreshToken }),
+      },
+    );
+    if (response.ok || response.status === 400) return;
+    throw new KeycloakUnavailableError(`logout HTTP ${response.status}`);
+  }
+
+  // Returns the new user's id (the "sub" of their tokens).
+  async createUser(user: NewKeycloakUser): Promise<string> {
+    const response = await this.admin('POST', '/users', {
+      username: user.email,
+      email: user.email,
+      firstName: user.name,
+      enabled: true,
+      emailVerified: user.emailVerified,
+      attributes: { locale: [user.locale] },
+      credentials: [
+        { type: 'password', value: user.password, temporary: false },
+      ],
+    });
+    if (response.status === 409) throw new KeycloakConflictError();
+    expectStatus(response, 201, 'create user');
+    const id = response.headers.get('location')?.split('/').pop();
+    if (!id) throw new KeycloakUnavailableError('create user: no Location');
+    return id;
+  }
+
+  async findUserByEmail(email: string): Promise<KeycloakUserSummary | null> {
+    const response = await this.admin(
+      'GET',
+      `/users?exact=true&email=${encodeURIComponent(email)}`,
+    );
+    expectStatus(response, 200, 'find user');
+    const users = (await response.json()) as KeycloakUserSummary[];
+    const user = users[0];
+    return user
+      ? { id: user.id, createdTimestamp: user.createdTimestamp }
+      : null;
+  }
+
+  // Already gone counts as deleted.
+  async deleteUser(id: string): Promise<void> {
+    const response = await this.admin('DELETE', `/users/${id}`);
+    if (response.status === 404) return;
+    expectStatus(response, 204, 'delete user');
+  }
+
+  // Keycloak's own "Verify email" mail. The link opens Keycloak's confirm
+  // page, then redirectUri (LegalMateVN's sign-in page) once confirmed.
+  async sendVerifyEmail(id: string, redirectUri: string): Promise<void> {
+    const query = new URLSearchParams({
+      client_id: this.clientId(),
+      redirect_uri: redirectUri,
+    });
+    const response = await this.admin(
+      'PUT',
+      `/users/${id}/send-verify-email?${query.toString()}`,
+    );
+    expectStatus(response, 204, 'send verify email');
+  }
+
+  async isEmailVerified(id: string): Promise<boolean> {
+    const response = await this.admin('GET', `/users/${id}`);
+    expectStatus(response, 200, 'get user');
+    const user = (await response.json()) as { emailVerified?: boolean };
+    return user.emailVerified === true;
+  }
+
+  async markEmailVerified(id: string): Promise<void> {
+    await this.updateUser(id, { emailVerified: true });
+  }
+
+  async setPassword(id: string, password: string): Promise<void> {
+    const response = await this.admin('PUT', `/users/${id}/reset-password`, {
+      type: 'password',
+      value: password,
+      temporary: false,
+    });
+    expectStatus(response, 204, 'set password');
+  }
+
+  private async updateUser(
+    id: string,
+    changes: Record<string, unknown>,
+  ): Promise<void> {
+    const response = await this.admin('PUT', `/users/${id}`, changes);
+    expectStatus(response, 204, 'update user');
+  }
+
+  private async admin(
+    method: string,
+    path: string,
+    body?: unknown,
+  ): Promise<Response> {
+    const token = await this.serviceAccountToken();
+    return this.send(`${this.baseUrl()}/admin/realms/${this.realm()}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  }
+
+  private async serviceAccountToken(): Promise<string> {
+    if (this.adminToken && this.adminToken.expiresAt > Date.now()) {
+      return this.adminToken.value;
+    }
+    const response = await this.tokenRequest({
+      grant_type: 'client_credentials',
+    });
+    expectStatus(response, 200, 'service account token');
+    const body = (await response.json()) as TokenResponse;
+    this.adminToken = {
+      value: body.access_token,
+      expiresAt: Date.now() + body.expires_in * 1000 - ADMIN_TOKEN_MARGIN_MS,
+    };
+    return body.access_token;
+  }
+
+  private tokenRequest(fields: Record<string, string>): Promise<Response> {
+    return this.send(`${this.realmUrl()}/protocol/openid-connect/token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: this.clientForm(fields),
+    });
+  }
+
+  private clientForm(fields: Record<string, string>): URLSearchParams {
+    return new URLSearchParams({
+      client_id: this.clientId(),
+      client_secret: this.configService.getOrThrow<string>(
+        'KEYCLOAK_CLIENT_SECRET',
+      ),
+      ...fields,
+    });
+  }
+
+  private async send(url: string, init: RequestInit): Promise<Response> {
+    try {
+      return await fetch(url, {
+        ...init,
+        // Never follow a redirect: it would carry the client secret or the
+        // service-account token to wherever it points.
+        redirect: 'manual',
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      throw new KeycloakUnavailableError(
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+  }
+
+  private realmUrl(): string {
+    return `${this.baseUrl()}/realms/${this.realm()}`;
+  }
+
+  private baseUrl(): string {
+    return trimSlash(this.configService.getOrThrow<string>('KEYCLOAK_URL'));
+  }
+
+  private publicUrl(): string {
+    return trimSlash(
+      this.configService.get<string>('KEYCLOAK_PUBLIC_URL') ||
+        this.configService.getOrThrow<string>('KEYCLOAK_URL'),
+    );
+  }
+
+  private realm(): string {
+    return this.configService.get<string>('KEYCLOAK_REALM') || 'legalmate';
+  }
+}
+
+function toTokens(body: TokenResponse): KeycloakTokens {
+  return {
+    accessToken: body.access_token,
+    refreshToken: body.refresh_token,
+    expiresIn: body.expires_in,
+    refreshExpiresIn: body.refresh_expires_in,
+  };
+}
+
+async function readError(
+  response: Response,
+): Promise<{ error?: string; description?: string }> {
+  const body = (await response.json().catch(() => null)) as {
+    error?: string;
+    error_description?: string;
+  } | null;
+  return { error: body?.error, description: body?.error_description };
+}
+
+function expectStatus(response: Response, status: number, what: string): void {
+  if (response.status !== status) {
+    throw new KeycloakUnavailableError(`${what}: HTTP ${response.status}`);
+  }
+}
+
+function trimSlash(url: string): string {
+  return url.replace(/\/+$/, '');
+}

@@ -5,6 +5,7 @@ import type {
   BankAccount,
   BankAccountPayload,
   Withdrawal,
+  WithdrawalCodeSent,
   WithdrawalOptions,
   WithdrawalStatus,
 } from "@/types/withdrawal";
@@ -48,15 +49,30 @@ export async function getWithdrawalOptions(): Promise<WithdrawalOptions> {
   return response.data.data;
 }
 
-// The money leaves the balance right away and comes back if the request is
-// rejected or cancelled.
+// Mails the owner a 6-digit code for this account and amount — after the
+// backend checked the request would go through. One a minute.
+export async function sendWithdrawalCode(
+  bankAccountId: number,
+  amount: number,
+): Promise<WithdrawalCodeSent> {
+  const response = await apiClient.post<ApiEnvelope<WithdrawalCodeSent>>(
+    "/wallets/me/withdrawals/code",
+    { bankAccountId, amount },
+  );
+  return response.data.data;
+}
+
+// Needs the code mailed for the same account and amount. The money leaves
+// the balance right away and comes back if the request is rejected or
+// cancelled.
 export async function createWithdrawal(
   bankAccountId: number,
   amount: number,
+  code: string,
 ): Promise<Withdrawal> {
   const response = await apiClient.post<ApiEnvelope<Withdrawal>>(
     "/wallets/me/withdrawals",
-    { bankAccountId, amount },
+    { bankAccountId, amount, code },
   );
   return response.data.data;
 }

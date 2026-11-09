@@ -38,6 +38,13 @@ export interface BankSnapshot {
   accountHolderName: string;
 }
 
+// POST /wallets/me/withdrawals/code: where the code went (masked) and
+// until when it works.
+export interface WithdrawalCodeSent {
+  sentTo: string;
+  expiresAt: string;
+}
+
 export interface Withdrawal {
   id: number;
   amount: number;

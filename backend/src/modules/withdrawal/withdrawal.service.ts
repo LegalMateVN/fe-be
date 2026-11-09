@@ -22,6 +22,7 @@ import {
   RejectWithdrawalDto,
   WithdrawalQueryDto,
 } from './dto/withdrawal.dto';
+import { BankAccount } from './entities/bank-account.entity';
 import { WithdrawalRequest } from './entities/withdrawal-request.entity';
 import { WithdrawalStatus } from './enums/withdrawal.enums';
 import { bankBin } from './gateways/bank-bin';
@@ -98,28 +99,38 @@ export class WithdrawalService {
     };
   }
 
+  // The same rules create() applies, without moving any money: whether the
+  // request would go through right now. WithdrawalCodeService asks before
+  // mailing a code, so nobody waits for a code that can only be refused.
+  // create() still decides — the balance can change in between.
+  async assertCanRequest(
+    userId: number,
+    dto: CreateWithdrawalDto,
+  ): Promise<BankAccount> {
+    const limits = await this.getLimits();
+    const account = await this.checkRequest(
+      this.dataSource.manager,
+      userId,
+      dto,
+      limits,
+    );
+    const { balance } = await this.walletService.getSummary(userId);
+    if (balance < dto.amount + WITHDRAWAL_FEE) {
+      throw new BadRequestException(t('wallet.insufficientBalance'));
+    }
+    return account;
+  }
+
   // The request and its hold commit together, so a hold that doesn't fit
-  // the balance leaves no request behind.
+  // the balance leaves no request behind. Reached over HTTP only through
+  // WithdrawalCodeService.confirm, once the emailed code matched.
   async create(
     userId: number,
     dto: CreateWithdrawalDto,
   ): Promise<WithdrawalResponse> {
     const limits = await this.getLimits();
     const request = await this.dataSource.transaction(async (manager) => {
-      const account = await this.bankAccountService.findOwnedOrThrow(
-        manager,
-        userId,
-        dto.bankAccountId,
-      );
-      // The day's total only concerns this owner's own rows; the
-      // balance itself is checked by the hold below, under a wallet lock.
-      const requestedToday = await this.requestedToday(manager, userId);
-      const violation = findWithdrawalAmountViolation(
-        dto.amount,
-        requestedToday,
-        limits,
-      );
-      if (violation) throw new BadRequestException(amountMessage(violation));
+      const account = await this.checkRequest(manager, userId, dto, limits);
 
       const saved = await manager.save(
         manager.create(WithdrawalRequest, {
@@ -153,6 +164,30 @@ export class WithdrawalService {
       `Withdrawal ${request.id} requested: user id=${userId}, ${request.amount}`,
     );
     return toWithdrawalResponse(request);
+  }
+
+  // The owner's account, and the amount against the limits. The day's total
+  // only concerns this owner's own rows; the balance itself is checked by
+  // the hold, under a wallet lock.
+  private async checkRequest(
+    manager: EntityManager,
+    userId: number,
+    dto: CreateWithdrawalDto,
+    limits: WithdrawalLimits,
+  ): Promise<BankAccount> {
+    const account = await this.bankAccountService.findOwnedOrThrow(
+      manager,
+      userId,
+      dto.bankAccountId,
+    );
+    const requestedToday = await this.requestedToday(manager, userId);
+    const violation = findWithdrawalAmountViolation(
+      dto.amount,
+      requestedToday,
+      limits,
+    );
+    if (violation) throw new BadRequestException(amountMessage(violation));
+    return account;
   }
 
   async findAllForUser(

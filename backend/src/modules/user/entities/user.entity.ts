@@ -26,9 +26,17 @@ export class User {
   @Column()
   phone: string;
 
+  // The "sub" of the account's Keycloak tokens (keycloak-auth.md). null
+  // until the account exists in Keycloak: an account from before Keycloak
+  // gets it at its first sign-in, an anonymized one loses it.
+  @Column({ type: 'uuid', nullable: true, unique: true })
+  keycloakId: string | null;
+
+  // bcrypt hash of an account not carried over to Keycloak yet; null once
+  // it is (Keycloak holds the password from then on).
   @Exclude()
-  @Column({ select: false })
-  password: string;
+  @Column({ type: 'varchar', select: false, nullable: true })
+  password: string | null;
 
   // null only on an anonymized account (see anonymizedAt).
   @Column({ type: 'date', nullable: true })

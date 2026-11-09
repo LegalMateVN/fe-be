@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
 import { Consultation } from '../consultation/entities/consultation.entity';
+import { KeycloakModule } from '../keycloak/keycloak.module';
 import { MinioModule } from '../minio/minio.module';
 import { NotificationModule } from '../notification/notification.module';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
@@ -26,6 +27,7 @@ import { UserService } from './user.service';
       ConsultationEvent,
     ]),
     MinioModule,
+    KeycloakModule,
     WalletModule,
     NotificationModule,
   ],

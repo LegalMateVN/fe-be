@@ -9,6 +9,7 @@ import {
   uniqueSuffix,
   useSession,
   userSession,
+  verificationLink,
   type Session,
 } from "./helpers";
 
@@ -41,7 +42,9 @@ test.describe.serial("lawyer verification", () => {
     await adminPage.context().close();
   });
 
-  test("registers and signs in on the lawyer pages", async () => {
+  test("registers, confirms the email and signs in on the lawyer pages", async ({
+    request,
+  }) => {
     const page = lawyerPage;
     await page.goto("/lawyer/register");
     await page.locator('input[type="text"]').fill("Luật sư Kiểm Thử");
@@ -52,8 +55,15 @@ test.describe.serial("lawyer verification", () => {
     await page.locator('input[type="password"]').nth(1).fill(STRONG_PASSWORD);
     await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
 
-    await expect(page.getByText("Hãy đăng nhập để hoàn thiện hồ sơ luật sư")).toBeVisible();
-    await page.waitForURL("**/lawyer/login");
+    // No sign-in before the email is confirmed (keycloak-auth.md).
+    await expect(page.getByTestId("verification-email-sent")).toContainText(
+      lawyerEmail,
+    );
+    await page.goto(await verificationLink(request, lawyerEmail));
+    await page.locator("#kc-info-message a").click();
+    // Keycloak's page sends the lawyer back to their own sign-in page.
+    await page.waitForURL("**/lawyer/login?verified=1");
+    await expect(page.getByRole("status")).toContainText("Email đã được xác nhận");
 
     await page.locator('input[type="email"]').fill(lawyerEmail);
     await page.locator('input[type="password"]').fill(STRONG_PASSWORD);

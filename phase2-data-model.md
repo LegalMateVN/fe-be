@@ -31,6 +31,8 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | 9 | AI gợi ý luật sư khi không trả lời được | ✅ 9a gợi ý khi không trả lời được: backend gửi danh sách `PracticeAreas` đang bật kèm mỗi câu hỏi, intent guard của AI gắn luôn lĩnh vực (`practice_area`, cùng một lượt gọi Gemini, chỉ nhận slug có trong danh sách); câu trả lời `no_context` dùng đúng câu của đặc tả; `chat_messages` lưu thêm `status` và `practiceArea` (Mongo, không thêm migration) nên tải lại phiên vẫn thấy gợi ý; dưới câu trả lời `no_context` hiện 3 luật sư đánh giá cao nhất cùng lĩnh vực (không có ai thì lấy 3 người cao nhất mọi lĩnh vực) và link sang `/lawyers?area=…`, ở cả `/assistant` lẫn widget nổi (nhánh `feat/ai-lawyer-suggestions` ở `fe-be` và `ai`). 9b hỏi về luật sư: guard thêm nhãn `LAWYER` (tìm luật sư theo lĩnh vực/tỉnh/giá/đánh giá, ai đang sẵn sàng tư vấn ngay, ai rảnh ngày nào; câu hỏi nội dung pháp luật vẫn là `LEGAL`), AI trả lời bằng function calling với 3 công cụ cố định đọc API công khai `GET /lawyers`, `/lawyers/:slug`, `/lawyers/:slug/availability` lúc hỏi (không nạp sẵn dữ liệu vào prompt; lĩnh vực và tỉnh là enum nên luôn lọc khớp; giờ trống tính đúng như khung đặt lịch), trạng thái `lawyer_info` kèm `lawyers` (slug các luật sư câu trả lời nhắc tới), `chat_messages.lawyers` lưu lại, frontend hiện thẻ từng luật sư lấy mới qua `GET /lawyers?slugs=` (không thêm migration). 9c điền sẵn form đặt lịch (tham khảo hệ thống tương tự: AI điền form rồi mở deeplink, người dùng tự bấm đặt): công cụ `prepare_booking` kiểm tra dịch vụ, giờ còn trống (hoặc luật sư đang sẵn sàng tư vấn ngay) và mô tả vấn đề AI viết từ cuộc trò chuyện, trả bản nháp `booking`; `chat_messages.bookingDraft` lưu lại; thẻ "Form đặt lịch đã điền sẵn" dẫn tới `/lawyers/[slug]?mode=&service=&start=&problem=#booking`, panel đặt lịch chọn sẵn chế độ, dịch vụ, giờ và điền mô tả, báo khi giờ AI chọn đã kín; AI không bao giờ tự đặt hay giữ tiền, `POST /consultations` vẫn kiểm tra lại mọi thứ khi người dùng xác nhận (không thêm migration). 9d hướng dẫn sử dụng (tham khảo route `policy` của hệ thống tương tự, nhưng không cần RAG vì tài liệu nhỏ): guard thêm nhãn `GUIDE` (cách dùng LegalMateVN: đăng ký, nạp ví, đặt lịch, huỷ, đánh giá, khiếu nại, rút tiền, xoá tài khoản, đăng ký làm luật sư...; thủ tục pháp lý ngoài đời vẫn là `LEGAL`), AI trả lời từ file hướng dẫn viết tay `ai/src/prompts/platform_guide/guide.md` nạp nguyên vào prompt, trạng thái `guide`; link tới trang trong site (`/wallet`...) mở ngay trong trang, link ngoài mở tab mới. Các con số trong hướng dẫn (hạn huỷ, hạn phản hồi, phí, giới hạn nạp/rút, thời hạn khiếu nại, xoá tài khoản...) không viết cứng: AI đọc `GET /platform-settings` (công khai, chỉ những quy định người dùng và luật sư được biết, liệt kê từng trường) mỗi lần trả lời, không đọc được thì không nêu con số. Sửa giao diện, nhãn nút hay luồng nghiệp vụ thì cập nhật file hướng dẫn trong cùng PR. Thống nhất tên hiển thị của AI là "LegalMateVN" (không thêm migration) |
 | 10 | Thống kê câu hỏi phổ biến cho trợ lý AI | ✅ Màn admin `/admin/questions` + module `question-stats` (chỉ đọc, §9): đếm thẳng trên `chat_messages` trong Mongo, không gọi Gemini nên cùng một khoảng thời gian luôn ra cùng một bảng. Có: số câu hỏi và số cuộc trò chuyện theo 7/30/90 ngày hoặc toàn bộ; phân bố câu trả lời theo `status`; lĩnh vực được hỏi kèm số câu tài liệu chưa trả lời được; cụm từ xuất hiện ở từ hai cuộc trò chuyện trở lên; câu hỏi lặp lại; danh sách câu `no_context`/`out_of_scope`/`error` mới nhất để biết cần bổ sung tài liệu gì. Thêm index Mongo cho `chat_messages`, và `npm run seed:demo` nay tạo sẵn ~21 cuộc chat AI để màn này có dữ liệu lúc demo (không thêm migration) |
 | — | Tách cổng chặt hơn và làm lại giao diện trợ lý AI cho hợp khung site mới | ✅ Luật sư/admin đang đăng nhập mở trang của khách hàng (gõ địa chỉ, link cũ, mở lại trình duyệt khi token còn hạn) bị đưa về khu của mình, sang đúng trang tương ứng nếu có; trang đăng nhập/đăng ký cũng vậy (§2). `/assistant`: cột lịch sử như cột "Tin nhắn" (bỏ logo trùng header, mobile mở dưới header), thanh trên khung chat chỉ còn nút mở cột và cuộc trò chuyện mới, ô nhập viền trung tính, một nút đính kèm, nhãn mức trả lời luôn hiện, mobile/widget xếp nút xuống hàng dưới, giờ tin `HH:mm`, câu trả lời lỗi có màu cảnh báo và nút thử lại, bong bóng người dùng đọc được ở dark mode, nút chat nổi không đè nút gửi của widget AI trên mobile (nhánh `fix/role-redirect-and-assistant-ui` ở `fe-be` và `ai`, không thêm migration) |
+| — | Xác nhận rút tiền bằng mã gửi email | ✅ Nhánh `feat/keycloak-auth`: §3.3 mục "Xác nhận rút tiền bằng email" — thay OTP SMS của đặc tả bằng mã 6 số gửi tới email đã được Keycloak xác thực; `POST /wallets/me/withdrawals/code` kiểm tra rồi gửi mã, `POST /wallets/me/withdrawals` cần mã đúng tài khoản + số tiền (10 phút, 5 lần thử, dùng một lần); hộp thoại nhập mã ở trang rút tiền của khách và luật sư; SMTP local là Mailpit (migration 051) |
+| — | Keycloak + xác thực email khi đăng ký | ✅ Nhánh `feat/keycloak-auth`, thiết kế và kiểm chứng ở [`keycloak-auth.md`](./keycloak-auth.md). Keycloak 26 (realm `legalmate`, chạy trong `docker compose` cùng Mailpit) giữ mật khẩu, phát access token RS256 sống 1 ngày (frontend vẫn gửi Bearer như cũ, không refresh token) và tự gửi email xác nhận khi đăng ký (theme tiếng Việt/Anh, trang xác nhận tự về `/login?verified=1` đúng cổng). Giữ trang đăng nhập của LegalMate; chưa xác nhận email thì đăng nhập trả 403 `emailNotVerified` kèm nút gửi lại (`POST /auth/resend-verification`). Bảng `Users` vẫn quyết định vai trò, khoá, xoá; email không đổi được sau khi đăng ký. Tài khoản cũ tự chuyển sang Keycloak lần đăng nhập đầu, coi như đã xác nhận (migration 050: `Users.keycloakId`, `password` cho phép null) |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
@@ -733,6 +735,32 @@ erDiagram
   lệnh khi admin chưa xử lý, đối xứng với nút huỷ đơn nạp). Giá trị enum khai
   báo theo đúng thứ tự đó nên `ORDER BY status` cho ra hàng đợi admin (chờ
   duyệt lên đầu) mà không cần cột phụ.
+- **Xác nhận rút tiền bằng email.** Đặc tả muốn OTP cho giao dịch nhạy cảm;
+  thay SMS (Firebase tính tiền từng tin) bằng mã gửi tới email đã được
+  Keycloak xác thực lúc đăng ký (`keycloak-auth.md`). Mã do **backend** gửi qua
+  SMTP (`MailService`), không phải Keycloak: Keycloak chỉ gửi mail cho việc của
+  tài khoản (xác thực email, đặt lại mật khẩu), không có API gửi mã cho một
+  giao dịch của ứng dụng. Hai bước, giống inquiry → confirm của hệ thống tương tự:
+  1. `POST /wallets/me/withdrawals/code { bankAccountId, amount }` kiểm tra
+     yêu cầu y như lúc tạo thật (tài khoản của chính mình, tối thiểu, hạn mức
+     ngày, số dư) mà **không** động tới tiền, rồi gửi mã 6 số. Yêu cầu chắc
+     chắn bị từ chối thì không gửi mã.
+  2. `POST /wallets/me/withdrawals { bankAccountId, amount, code }` mới tạo
+     lệnh và giữ tiền như trước.
+  - Mã gắn với **đúng tài khoản và số tiền** đã xin (đổi một trong hai là mã
+    không dùng được), hiệu lực 10 phút (dài hơn 2 phút SMS của hệ thống tương tự vì mail
+    có thể tới chậm), sai 5 lần là mã chết, dùng một lần, mã mới vô hiệu mã
+    cũ. Mã đang chờ nhập thì phải đợi 60 giây mới xin mã mới (chống spam
+    mail); mã đã dùng để rút thì xin mã mới ngay được.
+  - Bảng `WithdrawalCodes` (migration 051) chỉ lưu sha256 của `id:mã`. Lấy mã
+    bằng `UPDATE … WHERE "usedAt" IS NULL AND attempts < 5 AND "expiresAt" >
+    now()` có điều kiện nên hai lần bấm cùng một mã chỉ một lần qua; tạo lệnh
+    thất bại (số dư đổi ngay giữa hai bước) thì trả mã lại để thử tiếp.
+  - Mail ghi số tiền và 4 số cuối tài khoản nhận, để một mã không ai xin trông
+    ra ngay là có người đang thử rút tiền, kèm lời dặn đổi mật khẩu.
+  - Mã là dữ liệu cá nhân: ẩn danh hoá xoá `WithdrawalCodes` của tài khoản (§7).
+  - `WithdrawalService.create` giữ nguyên chữ ký (test e2e gọi thẳng); qua HTTP
+    chỉ tới được nó bằng `WithdrawalCodeService.confirm`.
 - **Chi hộ tự động qua PayOS (bước 5.10).** Admin vẫn là người duyệt — nút
   "Chi qua PayOS" chỉ thay việc mở app ngân hàng gõ tay, chứ tiền không tự đi
   khi người dùng bấm rút. Chi tay vẫn còn nguyên, dùng khi chưa cấu hình kênh
@@ -1416,7 +1444,7 @@ dùng, danh sách duyệt luật sư) và chỉ admin khôi phục được. M�
 
 | Giữ lại | Xoá |
 |---|---|
-| Hàng `Users` (id, role, ngày tạo, `deletedAt`, `anonymizedAt`, `deletionReason` để thống kê) | Ghi chú lý do khác (`deletionNote`), tên, email (đổi thành `deleted-<id>@deleted.invalid` để email thật đăng ký lại được), SĐT, mật khẩu, ngày sinh, ảnh đại diện, `BankAccounts` |
+| Hàng `Users` (id, role, ngày tạo, `deletedAt`, `anonymizedAt`, `deletionReason` để thống kê) | Ghi chú lý do khác (`deletionNote`), tên, email (đổi thành `deleted-<id>@deleted.invalid` để email thật đăng ký lại được), SĐT, mật khẩu, ngày sinh, ảnh đại diện, `BankAccounts`, `WithdrawalCodes`, **user Keycloak** (giữ email và mật khẩu; xoá sau transaction ẩn danh hoá, lỗi thì cron lượt sau xoá tiếp — `keycloak-auth.md`) |
 | Hàng `LawyerProfiles` (id, slug, điểm đánh giá, số phiên, lĩnh vực); `LawyerServices` (tắt `isActive`) | Giới thiệu, số chứng chỉ, đoàn luật sư, công ty, tỉnh; `LawyerExperiences`, `LawyerDocuments` (kèm file), `LawyerVerificationRequests`, `LawyerAvailabilities` |
 | Các bản ghi phải giữ ở bước 4–5: phiên tư vấn, đánh giá, giao dịch ví | `ChatSessions` + tin nhắn Mongo + file đính kèm, `Notifications`, `PasswordResetTokens` |
 
@@ -1567,7 +1595,7 @@ di chuyển từ màn ví, nạp tiền và rút tiền.
 | 2. Luật sư và kiểm duyệt | `Role.lawyer`, `LawyerProfiles`, `LawyerExperiences`, `LawyerDocuments`, `LawyerVerificationRequests`, `PracticeAreas`, `LawyerPracticeAreas`, `PlatformSettings`, `Notifications` |
 | 3. Dịch vụ và lịch | `LawyerServices`, `LawyerAvailabilities` (✅ migration 036) |
 | 4. Phiên tư vấn | `Consultations` kèm 2 ràng buộc `EXCLUDE` (✅ migration 037), `settlementStatus` / `settleAt` và `ConsultationEvents` (✅ migration 040), `Conversations`, cron |
-| 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions` (✅ migration 039), `TopupOrders` (✅ migration 041), `BankAccounts` và `WithdrawalRequests` (✅ migration 042), loại `account_deletion_refund` (✅ migration 043) |
+| 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions` (✅ migration 039), `TopupOrders` (✅ migration 041), `BankAccounts` và `WithdrawalRequests` (✅ migration 042), loại `account_deletion_refund` (✅ migration 043), `WithdrawalCodes` (✅ migration 051) |
 | 6. Chat realtime | `Conversations`, `RealtimeDevices`, `consultation_messages` (MongoDB, mang luôn trạng thái gửi hint), Agora Signaling thay cho Socket.IO (§4 phần realtime), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
 | 7. Đánh giá, báo cáo | `Reviews` (✅ migration 038), `Reports` (✅ migration 044), xử lý tranh chấp |
 | 8. Gọi điện | `ConsultationCallSessions` (migration 046; Agora RTC trên nền signaling của bước 6) |

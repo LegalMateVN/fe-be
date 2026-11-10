@@ -4,14 +4,20 @@ import 'package:go_router/go_router.dart';
 
 import '../../config/env.dart';
 import '../../l10n/generated/app_localizations.dart';
-import '../../router/app_router.dart';
-import '../../services/api_exception.dart';
+import '../../l10n/validation_messages.dart';
+import '../../router/routes.dart';
+import '../../services/core/api_exception.dart';
 import '../../state/auth_state.dart';
-import '../../widgets/auth_scaffold.dart';
-import '../../widgets/form_message.dart';
-import '../../widgets/password_field.dart';
-import '../../widgets/resend_verification_button.dart';
-import '../../widgets/validation_messages.dart';
+import '../../theme/tokens/dimens.dart';
+import '../../widgets/auth/auth_card.dart';
+import '../../widgets/auth/auth_hero.dart';
+import '../../widgets/auth/resend_verification_button.dart';
+import '../../widgets/layout/hero_scaffold.dart';
+import '../../widgets/ui/app_button.dart';
+import '../../widgets/ui/app_text_field.dart';
+import '../../widgets/ui/circle_icon_button.dart';
+import '../../widgets/ui/form_banner.dart';
+import '../../widgets/ui/password_field.dart';
 
 // One sign-in screen for clients and lawyers; the router then opens the
 // area of the account's role. Admins are turned away with a pointer to the
@@ -74,77 +80,96 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AuthScaffold(
-      title: l10n.loginTitle,
-      subtitle: l10n.loginSubtitle,
-      showBack: context.canPop(),
-      child: Form(
-        key: _formKey,
-        child: AutofillGroup(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextFormField(
-                key: const Key('login.email'),
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.email],
-                decoration: InputDecoration(
-                  labelText: l10n.email,
-                  hintText: 'email@example.com',
-                ),
-                validator: l10n.emailError,
-              ),
-              const SizedBox(height: 16),
-              PasswordField(
-                key: const Key('login.password'),
-                controller: _password,
-                label: l10n.password,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
-                validator: (value) => (value ?? '').isEmpty
-                    ? l10n.validationPasswordRequired
-                    : null,
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () => context.push(Routes.forgotPassword),
-                  child: Text(l10n.forgotPassword),
-                ),
-              ),
-              if (_error != null) ...[
-                FormMessage.error(
-                  _error!,
-                  action: _emailNotVerified
-                      ? ResendVerificationButton(email: _email.text)
-                      : null,
-                ),
-                const SizedBox(height: 16),
-              ],
-              FilledButton(
-                key: const Key('login.submit'),
-                onPressed: _submitting ? null : _submit,
-                child: Text(_submitting ? l10n.signingIn : l10n.signIn),
-              ),
-              const SizedBox(height: 20),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
+    return HeroScaffold(
+      gradientHeight: 420,
+      children: [
+        if (context.canPop())
+          Align(
+            alignment: Alignment.centerLeft,
+            child: CircleIconButton(
+              icon: Icons.chevron_left_rounded,
+              tone: CircleIconTone.light,
+              size: 36,
+              onPressed: () => context.pop(),
+            ),
+          ),
+        AuthHero(greeting: l10n.authHello),
+        AuthCard(
+          heading: l10n.authGreeting,
+          child: Form(
+            key: _formKey,
+            child: AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(l10n.noAccount),
-                  TextButton(
-                    key: const Key('login.register'),
-                    onPressed: () => context.push(Routes.register),
-                    child: Text(l10n.register),
+                  AppTextField(
+                    controller: _email,
+                    fieldKey: const Key('login.email'),
+                    label: l10n.email,
+                    hint: 'email@example.com',
+                    required: true,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    validator: l10n.emailError,
+                  ),
+                  const SizedBox(height: Space.sm),
+                  PasswordField(
+                    controller: _password,
+                    fieldKey: const Key('login.password'),
+                    label: l10n.password,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _submit(),
+                    validator: (value) => (value ?? '').isEmpty
+                        ? l10n.validationPasswordRequired
+                        : null,
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => context.push(Routes.forgotPassword),
+                      child: Text(l10n.forgotPassword),
+                    ),
+                  ),
+                  if (_error != null) ...[
+                    FormBanner.error(
+                      _error!,
+                      action: _emailNotVerified
+                          ? ResendVerificationButton(email: _email.text)
+                          : null,
+                    ),
+                    const SizedBox(height: Space.md),
+                  ],
+                  AppButton(
+                    key: const Key('login.submit'),
+                    label: l10n.signIn,
+                    loading: _submitting,
+                    onPressed: _submit,
                   ),
                 ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: Space.md),
+        AuthCard(
+          child: Column(
+            children: [
+              Text(
+                l10n.noAccount,
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              const SizedBox(height: Space.sm),
+              AppButton(
+                key: const Key('login.register'),
+                label: l10n.createAccount,
+                variant: AppButtonVariant.outline,
+                icon: Icons.person_add_alt_1_outlined,
+                onPressed: () => context.push(Routes.register),
               ),
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 }

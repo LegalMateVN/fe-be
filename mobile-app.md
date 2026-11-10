@@ -1,364 +1,349 @@
-# App mobile (Flutter) — thiết kế và kế hoạch
+# App mobile LegalMateVN (Flutter, Android + iOS): yêu cầu, quy tắc và kế hoạch
 
-Tài liệu giao việc cho phần mở rộng LegalMateVN sang app Android. Viết ngày
-**2026-11-09**, sau khi `develop` đã có Keycloak (xem [`keycloak-auth.md`](./keycloak-auth.md)).
+**Đọc hết file này trước khi đụng vào `fe-be/mobile/`.** Đây là nguồn sự thật
+duy nhất cho app: các quyết định đã chốt, quy tắc thiết kế và code bắt buộc,
+và lộ trình làm cho tới khi app có đủ mọi việc của web cho hai vai. Phiên nào
+làm xong một bước thì đánh dấu ở §10 và ghi vào mục Tiến độ của
+[`phase2-data-model.md`](./phase2-data-model.md) trong cùng PR.
 
-Đọc hết file này trước khi làm. Nó tự chứa đủ ngữ cảnh: quyết định đã chốt, lý
-do, môi trường local của Hùng, và thứ tự việc. Nguồn sự thật về nghiệp vụ vẫn là
-[`phase2-data-model.md`](./phase2-data-model.md).
+Nguồn sự thật về nghiệp vụ vẫn là `phase2-data-model.md`. Auth đọc
+[`keycloak-auth.md`](./keycloak-auth.md) mục "Phiên đăng nhập". Cách chạy app
+ở [`mobile/README.md`](./mobile/README.md).
 
-## 1. Quyết định đã chốt (Hùng, 2026-11-09)
+Lịch sử: viết 2026-11-09; viết lại 2026-11-10 theo yêu cầu của Hùng (giao
+diện theo Viettel Tammi, chia component như frontend, đủ chức năng như web,
+chạy ổn định trên cả Android và iOS).
 
-| Câu hỏi | Chốt | Vì sao |
+---
+
+## 1. Quyết định đã chốt (không hỏi lại)
+
+| Câu hỏi | Chốt |
+|---|---|
+| Framework | **Flutter**, một codebase cho **Android và iOS** |
+| Chỗ đặt code | `fe-be/mobile/`, cạnh `backend/` và `frontend/` |
+| Vai trò | **Một app, điều hướng theo vai**: khu khách và khu luật sư tách hẳn, không trộn menu. **Admin không có trên app**: đăng nhập admin thì kết thúc phiên ngay và báo dùng web |
+| Phạm vi | **Đủ mọi việc web làm được cho khách và luật sư** (danh mục ở §8). Thiếu gì phải ghi rõ ở §10 |
+| Giao diện | **Theo Viettel Tammi** (cấu trúc, bố cục, cách dùng màu, thanh tab, nút, thẻ). Màu thương hiệu vẫn là đỏ LegalMateVN. Chi tiết ở §4 |
+| Cấu trúc code | **Soi theo `frontend/`**: component UI dùng chung tách riêng, component theo tính năng, màn hình chỉ ghép component. Không viết "một trang một file". Chi tiết ở §5 |
+| Auth | Refresh token (đã có ở backend, PR #48). App không gửi `Origin`, nhận refresh token trong body, lưu ở secure storage |
+| Thư viện | `dio`, `flutter_secure_storage`, `flutter_riverpod` 3, `go_router`, `intl` + `gen-l10n`, `flutter_markdown_plus`, `url_launcher`. Thêm thư viện mới phải ghi lý do ở §6 |
+| Ngôn ngữ | Tiếng Việt (mặc định) và tiếng Anh, theo ngôn ngữ máy; gửi `Accept-Language` để backend trả thông báo cùng ngôn ngữ |
+
+## 2. Cách làm việc (từ `../CLAUDE.md`, nhắc lại vì hay quên)
+
+- Trả lời Hùng bằng tiếng Việt; code, comment, commit bằng tiếng Anh.
+- Nhánh feature tách từ `develop`, PR vào `develop`. Commit theo Conventional
+  Commits, chỉ commit việc đã xong và đã test. **Không** có `Co-Authored-By`
+  hay ghi công Claude trong commit/PR.
+- Tạo PR: tài khoản `gh` mặc định không thấy repo, dùng
+  `GH_TOKEN=$(gh auth token --user nguyenduchung-ss)`.
+- Nghiệp vụ khó (ví, đặt lịch, rút tiền, tranh chấp, push, gọi): tham khảo
+  các ứng dụng tương tự, chỉ lấy ý tưởng.
+- Mỗi PR: chạy `flutter analyze`, `flutter test`, và `flutter drive` trên
+  emulator với backend thật; chụp ảnh màn hình để tự soát giao diện (cả màn
+  hẹp). Gửi ảnh cho Hùng khi báo xong.
+
+## 3. Môi trường (máy Hùng)
+
+| Thứ | Ở đâu |
+|---|---|
+| Flutter 3.47.9 (Dart 3.13) | `~/development/flutter` |
+| JDK 21 cho Gradle (Java hệ thống là 25, quá mới cho AGP) | `~/development/jdk-21.0.13+9` |
+| Android SDK 36, emulator `legalmate_api35` | `~/Android/Sdk`, `~/.android/avd` |
+| Nạp `PATH` | `source ~/development/env.sh` (đã có trong `~/.bashrc`) |
+| Backend / web / AI | `http://localhost:23000` / `23001` / `28000` |
+| Keycloak / Mailpit | `28080` / `28025` |
+
+- **RAM chỉ ~15 GB** và Docker của backend chiếm phần lớn. Gradle để heap 3 GB
+  (`android/gradle.properties`); bản mặc định 8 GB đã làm treo máy hai lần.
+  Build và `flutter drive` chạy nền với `timeout`; emulator chạy
+  `-no-window -memory 2048`; xong thì `adb emu kill`.
+- Emulator Android thấy máy host là `10.0.2.2`; iOS Simulator thấy
+  `localhost`. Máy thật dùng IP LAN qua `--dart-define=API_BASE_URL=...`.
+- **iOS không build được trên máy Hùng (Linux).** Muốn chạy iOS cần macOS +
+  Xcode (máy Mac, hoặc runner macOS của GitHub Actions). Xem §7.
+- Tài khoản demo: khách `client01@demo.legalmate.vn`, luật sư
+  `nguyen.minh.tuan@demo.legalmate.vn`, mật khẩu `Demo@123`. Admin
+  `admin@gmail.com` / `admin`.
+- Không xoá volume `backend_keycloak_data`. Throttle khi test: đặt
+  `THROTTLE_LIMIT=2000`, `AUTH_THROTTLE_LIMIT=100`, `UPLOAD_THROTTLE_LIMIT=200`
+  trong `backend/.env` (máy Hùng đã đặt).
+
+## 4. Thiết kế giao diện: phong cách Viettel Tammi
+
+Ảnh tham khảo Hùng gửi 2026-11-10 (trang chủ dịch vụ, tin nhắn, cuộc gọi, hồ sơ
+cá nhân, đăng nhập, thiết lập mật khẩu). Học **cấu trúc và cách dùng**, không
+chép logo, mascot hay hình minh hoạ của Viettel.
+
+### 4.1 Đặc trưng phải có
+
+1. **Header gradient đỏ** ở các màn "mặt tiền": đăng nhập/đăng ký, trang chủ
+   khách, trang chủ luật sư, tài khoản. Gradient đỏ đậm phía trên, nhạt dần
+   xuống nền xám nhạt; nội dung đặt trên **thẻ trắng bo góc lớn** nổi lên khỏi
+   gradient (như thẻ "Xin chào Quý khách" và thẻ hồ sơ).
+2. **Thanh tab nổi**: một khối bo tròn (radius ~32) cách mép màn hình, nền
+   trắng mờ có bóng nhẹ, mỗi mục là icon + nhãn; mục đang chọn tô đỏ (icon đặc
+   + chữ đỏ); có **badge đỏ** đếm số (tin nhắn chưa đọc, lịch hẹn chờ).
+3. **Tiêu đề lớn bên trái** cho các tab danh sách ("Cuộc gọi"): chữ đậm cỡ
+   ~28, bên phải là các **nút tròn nền xám** (thêm, lọc...). Ngay dưới là **ô
+   tìm kiếm bo tròn hoàn toàn** (viền mảnh, icon kính lúp).
+4. **Chip lọc dạng viên thuốc** chạy ngang: chip chọn có viền đỏ + chữ đỏ, có
+   thể kèm badge số ("Chưa đọc 20").
+5. **Màn chi tiết / form**: nút back là **hình tròn đen icon trắng**, tiêu đề
+   đậm bên cạnh; nền xám nhạt; tiêu đề nội dung cỡ lớn ("Thiết lập mật khẩu
+   mới").
+6. **Nút chính màu đen, bo tròn hoàn toàn, rộng hết** ("Hoàn thành", "Đăng
+   nhập với OTP"), ghim đáy màn ở form. Nút nhấn mạnh thương hiệu (CTA quảng bá,
+   nút tròn phụ) màu đỏ. Nút phụ là viền mảnh bo tròn.
+7. **Ô nhập**: khối bo lớn (radius ~20), nền trắng/xám rất nhạt, nhãn nhỏ phía
+   trên trong khối, dấu `*` đỏ cho trường bắt buộc, nút xoá (x trong vòng tròn
+   xám) và nút ẩn/hiện mật khẩu ở cuối.
+8. **Danh sách kiểm tra mật khẩu** từng điều kiện với vòng tròn xanh có dấu
+   tích khi đạt (xám khi chưa đạt).
+9. **Thẻ trắng bo góc lớn** (radius ~20) trên nền xám nhạt; mục menu là từng
+   thẻ riêng: icon trái, tiêu đề, dòng phụ (màu xanh/đỏ cho trạng thái), mũi
+   tên phải.
+10. **Thẻ chỉ số 2 cột** (như "Điểm Viettel++ / Xu của tôi"): icon màu lớn,
+    nhãn, con số to đậm có màu, nút tròn mũi tên chéo ở góc.
+11. **Hàng danh sách kiểu tin nhắn**: avatar tròn lớn, tên đậm + huy hiệu xác
+    minh xanh, dòng xem trước một dòng, giờ bên phải, badge đỏ số chưa đọc,
+    đường kẻ mảnh thụt vào.
+12. **Lưới / băng chuyền dịch vụ** dạng icon + nhãn, kèm "Xem tất cả >" chữ đỏ.
+13. **Empty state**: hình minh hoạ (dùng icon lớn hoặc ảnh minh hoạ tự vẽ, có
+    bản quyền rõ ràng), tiêu đề đậm, dòng phụ xám.
+14. **Nút nổi tròn đỏ** cho hành động chính của tab (ví dụ hỏi Trợ lý AI).
+15. **Avatar chữ cái** hình tròn màu khi không có ảnh.
+
+### 4.2 Token (đặt ở `lib/theme/tokens/`, không viết số lẻ trong màn hình)
+
+| Nhóm | Giá trị |
+|---|---|
+| Màu thương hiệu | `brand` #DC2626 (đỏ LegalMateVN, như `--primary` của web), `brandDark` #B91C1C, `brandSoft` #FDECEC |
+| Gradient header | #C8102E → #E5383B → #F7A1A6 → nền |
+| Nền / bề mặt | `background` #F4F4F6, `surface` #FFFFFF, `surfaceMuted` #F0F0F3 |
+| Chữ | `textPrimary` #1C1C1E, `textSecondary` #6B6B70, `textOnBrand` #FFFFFF |
+| Viền | `border` #E6E6EA |
+| Trạng thái | `success` #1E9E50, `warning` #D97706, `info` #2563EB, `danger` = brand |
+| Nút chính | `ink` #1C1C1E (nền), chữ trắng |
+| Bo góc | `xs` 8, `sm` 12, `md` 16, `lg` 20, `xl` 28, `pill` 999 |
+| Khoảng cách | bậc 4: 4, 8, 12, 16, 20, 24, 32 |
+| Chiều cao | nút 52, ô nhập 60, ô tìm kiếm 48, thanh tab 68 |
+| Chữ | **Be Vietnam Pro** (OFL, đóng gói trong `assets/fonts/`, không tải lúc chạy): tiêu đề lớn 28/700, tiêu đề 22/700, tiêu đề mục 17/700, thân 15/400, phụ 13/400, nhãn 12/500 |
+| Dark mode | Có token tối tương ứng; gradient header đổi sang đỏ sẫm |
+
+### 4.3 Khuôn màn hình (dùng đúng một trong các khuôn)
+
+- **HeroScaffold**: header gradient + nội dung là các thẻ trắng nổi. Dùng cho
+  đăng nhập, trang chủ, tài khoản.
+- **ListPageScaffold**: tiêu đề lớn trái + nút tròn phải + ô tìm kiếm + chip
+  lọc + danh sách. Dùng cho tab luật sư, lịch hẹn, tin nhắn, ví/lịch sử.
+- **DetailScaffold**: nút back tròn đen + tiêu đề, nền xám, nội dung là thẻ;
+  có thể ghim thanh hành động ở đáy. Dùng cho hồ sơ luật sư, chi tiết lịch
+  hẹn, form.
+- **FormScaffold**: DetailScaffold + tiêu đề lớn trong nội dung + nút đen ghim
+  đáy, tự né bàn phím.
+- **ChatScaffold**: thanh trên kiểu chat, danh sách tin, ô nhập ghim đáy.
+
+## 5. Cấu trúc code (bắt buộc)
+
+### 5.1 Cây thư mục `lib/` (soi theo `frontend/`)
+
+```
+lib/
+├── main.dart, app.dart
+├── config/                 env.dart (API_BASE_URL theo nền tảng)
+├── l10n/                   app_vi.arb, app_en.arb, generated/
+├── models/                 = frontend/types       (một file mỗi miền)
+├── services/               = frontend/services    (một file mỗi tài nguyên backend)
+│   └── core/               api_client, api_exception, auth_session, session_store, sse
+├── state/                  = frontend/store       (Riverpod: provider + Notifier)
+├── router/                 routes.dart, redirect.dart, app_router.dart
+├── utils/                  = frontend/lib         (format, validation, không có widget)
+├── theme/
+│   ├── tokens/             colors, spacing, radii, typography, shadows, gradients
+│   └── app_theme.dart      ThemeData sáng/tối dựng từ token
+├── widgets/
+│   ├── ui/                 = frontend/components/ui: nguyên liệu dùng chung
+│   │                         (AppButton, AppTextField, PasswordField,
+│   │                         PasswordRules, AppSearchBar, AppChip, AppCard,
+│   │                         MenuTile, CircleIconButton, AppAvatar, CountBadge,
+│   │                         StatCard, StatusPill, RatingStars, SectionHeader,
+│   │                         EmptyState, ErrorState, LoadingView, AppSheet,
+│   │                         ConfirmDialog, AppToast, VerifiedBadge...)
+│   ├── layout/             = frontend/components/site: các Scaffold ở §4.3,
+│   │                         GradientHeader, LargeTitleHeader, BackCircleButton,
+│   │                         FloatingNavBar, ClientShell, LawyerShell
+│   └── <tính năng>/        = frontend/components/<feature>: auth/, home/,
+│                             lawyer_page/, lawyers/, assistant/, consultation/,
+│                             messenger/, call/, wallet/, account/, lawyer/ (khu
+│                             luật sư), notifications/
+└── screens/                = frontend/app/<route>: màn hình mỏng
+    ├── auth/  client/  lawyers/  assistant/  consultations/  messages/
+    ├── wallet/  account/  notifications/
+    └── lawyer/             (khu luật sư: consultations, messages, services,
+                             schedule, earnings, withdraw, profile, account)
+```
+
+### 5.2 Quy tắc
+
+1. **Màn hình mỏng**: một file trong `screens/` chỉ đọc state, ghép widget và
+   điều hướng. Mục tiêu dưới ~150 dòng. Phần giao diện có tên gọi được (thẻ dịch
+   vụ, hàng đánh giá, bảng lọc...) phải là widget public trong `widgets/<tính
+   năng>/`, **một widget chính mỗi file**, không viết class private dài trong
+   file màn hình.
+2. **Không style lẻ**: màu, cỡ chữ, bo góc, khoảng cách lấy từ token / theme.
+   Không `Color(0x...)` hay `TextStyle(fontSize: ...)` trong `screens/` và
+   `widgets/<tính năng>/`.
+3. **Dùng lại trước khi viết mới**: cần nút, ô nhập, thẻ, trạng thái
+   rỗng/lỗi/đang tải thì dùng `widgets/ui/`. Thiếu thì thêm vào `ui/` cho mọi
+   nơi dùng, không viết bản riêng trong tính năng.
+4. **Dữ liệu**: gọi API chỉ trong `services/`; màn hình và widget đọc qua
+   provider ở `state/`. Model parse JSON ở `models/`. Lỗi là `ApiException`,
+   hiển thị bằng `ErrorState` (thông báo đã dịch của backend, hoặc "không kết
+   nối được").
+5. **Điều hướng** khai báo ở `router/routes.dart`; quy tắc theo vai ở
+   `router/redirect.dart` (có unit test). Không gọi đường dẫn bằng chuỗi rời.
+6. **Chữ** chỉ qua `AppLocalizations` (vi + en). Thêm khoá vào cả hai ARB.
+7. **Test**: mỗi service/state có unit test với backend giả (`test/support/`);
+   mỗi màn có widget test chạy luồng chính; mỗi lớp có `integration_test/` chạy
+   emulator với backend thật và chụp ảnh. Widget mới trong `ui/` có widget test.
+8. **Khoá test** (`Key('...')`) đặt cho mọi nút và ô nhập mà test bấm vào.
+
+## 6. Chạy ổn định trên Android và iOS
+
+| Việc | Cách làm |
+|---|---|
+| Có thư mục `ios/` | `flutter create --platforms=ios,android .`, bundle id `vn.legalmate.legalmate`, iOS tối thiểu 15 (mặc định của Flutter 3.47) |
+| Địa chỉ backend mặc định | Android emulator `10.0.2.2`, iOS Simulator `localhost` (`config/env.dart` chọn theo `Platform`), ghi đè bằng `--dart-define` |
+| HTTP local | Android: `usesCleartextTraffic` chỉ ở bản debug. iOS: `NSAppTransportSecurity` chỉ cho mạng local (`NSAllowsLocalNetworking`); bản release giữ HTTPS |
+| Lưu token | `flutter_secure_storage`: Android Keystore (`encryptedSharedPreferences`), iOS Keychain `first_unlock`. Keychain còn sau khi gỡ app: lần mở đầu sau khi cài lại thì xoá token cũ (cờ trong `shared_preferences` nếu cần) |
+| Font | Đóng gói Be Vietnam Pro, không dùng font hệ thống để hai nền tảng giống nhau |
+| Tai thỏ / thanh home | Mọi khuôn dùng `SafeArea`; thanh tab nổi cộng `MediaQuery.padding.bottom` |
+| Cử chỉ | Back vuốt của iOS và nút back Android đều đi qua `go_router` (`context.pop`); không chặn `PopScope` trừ form chưa lưu |
+| Bàn phím | Form dùng `FormScaffold` (cuộn được, nút đáy né bàn phím); `TextInputAction` đúng thứ tự |
+| Quyền | Camera/micro (gọi), thông báo (push), ảnh/tệp (đính kèm): khai báo `Info.plist` (`NS...UsageDescription`) và `AndroidManifest`, xin quyền lúc cần, xử lý từ chối |
+| Mở link ngoài, cổng nạp tiền | `url_launcher` / in-app browser; quay về app bằng deep link (Android App Links, iOS Universal Links hoặc custom scheme `legalmate://`) |
+| Push | FCM cho cả hai; iOS cần APNs key trong Firebase và quyền Push Notifications |
+| Kiểm tra iOS | Máy Linux không build được iOS. Mỗi PR: (1) code không dùng API riêng Android; (2) widget test chạy với `TargetPlatform.iOS` cho các khuôn chính; (3) trước khi demo/bàn giao, build trên macOS (`flutter build ios --no-codesign` và chạy Simulator). Đề xuất workflow GitHub Actions `macos-latest` chạy việc (3) khi Hùng đồng ý (tốn phút macOS) |
+
+## 7. Những thứ phải xử lý riêng (giữ từ bản cũ)
+
+- **Push (FCM) là việc lớn nhất sau auth.** App ở nền chỉ push mới gọi dậy
+  được (yêu cầu tư vấn ngay, cuộc gọi đến, tin nhắn). Backend phải thêm bảng
+  thiết bị FCM (soi `RealtimeDevices`) và đường gửi. **Cần Hùng chốt**: tư vấn
+  ngay có hạn `instantResponseSeconds`, push có thể đến chậm; chọn giữ nguyên
+  "hết hạn thì hoàn 100%" hay thêm cách khác.
+- **Agora**: `agora_rtm` 2.2.x (cùng dòng RTM 2.x của backend) và
+  `agora_rtc_engine` 6.x, đọc FAQ ghép Signaling + RTC trước khi gài. Đường lui
+  khi `AGORA_ENABLED=false`: chat hỏi lại `GET /realtime/chat-sync`, nên làm chat
+  bằng polling trước, RTM sau. Throttle 100 request/phút/IP: canh nhịp polling.
+- **Xác nhận email** mở trang Keycloak rồi về `FRONTEND_URL`. Muốn quay thẳng
+  vào app thì thêm App Links / Universal Links.
+- **Nạp tiền PayOS/MoMo** là trang của cổng: mở in-app browser, URL quay về
+  hiện trỏ `FRONTEND_URL`, phải thêm đường quay về cho app (sửa backend).
+- **File** phục vụ qua link ký ngắn hạn trên tên miền backend.
+
+## 8. Danh mục chức năng web → app
+
+Cột "API" là endpoint backend app dùng (đã có, trừ chỗ ghi **mới**).
+
+### 8.1 Chung
+
+| Chức năng | Màn app | API |
 |---|---|---|
-| Framework | **Flutter**, build Android trước | Hùng chọn. iOS để sau, `flutter create --platforms=android` rồi thêm sau cũng được |
-| Chỗ đặt code | **`fe-be/mobile/`**, ngang hàng `backend/` và `frontend/` | Một PR sửa được cả backend lẫn app trong cùng một lượt (ví dụ thêm `/auth/refresh` và app dùng nó); tài liệu thiết kế nằm cạnh code; repo không có CI workflow nào nên thêm thư mục không vỡ gì |
-| Phục vụ vai nào | **Một app, điều hướng theo vai**: đăng nhập xong vào khu khách hàng hay khu luật sư tuỳ `role` | Rẻ hơn hai app, nhưng phải làm cả nghiệp vụ luật sư (dịch vụ, lịch rảnh, nộp kết quả, thu nhập, rút tiền). Admin **không** có trên mobile, tiếp tục dùng web |
-| Thứ tự làm | **Refresh token trước**, rồi mới dựng app | Làm app trước thì sau phải sửa lại toàn bộ tầng auth của app. Chi tiết ở §5 |
+| Đăng nhập (khách + luật sư), chặn admin | Đăng nhập (HeroScaffold) | `POST /auth/login`, `/auth/refresh`, `/auth/logout` |
+| Đăng ký khách / luật sư, kiểm tra email, gửi lại | Đăng ký (chọn vai), Kiểm tra email | `POST /auth/register`, `/auth/register-lawyer`, `/auth/resend-verification` |
+| Quên / đặt lại mật khẩu | Quên mật khẩu; đặt lại qua link (deep link vào app, hoặc web) | `POST /auth/forgot-password`, `/auth/reset-password` |
+| Hồ sơ cá nhân: tên, SĐT, ngày sinh, ảnh đại diện | Tài khoản → Thông tin cá nhân | `GET/PATCH /users/me`, `PATCH/DELETE /users/me/avatar` |
+| Đổi mật khẩu (có danh sách điều kiện) | Tài khoản → Đổi mật khẩu (FormScaffold) | `PATCH /users/me/password` |
+| Xoá tài khoản (lý do, chặn khi ví còn tiền) | Tài khoản → Xoá tài khoản | `GET /users/deletion-policy`, `DELETE /users/me` |
+| Thông báo trong app | Chuông + danh sách thông báo | `GET /notifications`, `/notifications/unread-count`, `PATCH .../read`, `/read-all` |
+| Ngôn ngữ, giao diện sáng/tối | Tài khoản → Cài đặt | (cục bộ) |
+| Push | Toàn app | **mới**: đăng ký thiết bị FCM |
 
-Hai thứ này **không** chốt lại nữa, đừng hỏi lại Hùng: Flutter, và một app điều
-hướng theo vai.
+### 8.2 Khách hàng
 
-## 2. Hệ thống đang có gì
+| Chức năng | Màn app | API |
+|---|---|---|
+| Trang chủ: tư vấn ngay, đặt lịch, hỏi AI, luật sư nổi bật theo lĩnh vực | Trang chủ (HeroScaffold) | `GET /lawyers`, `/practice-areas` |
+| Tìm luật sư: tên, lĩnh vực, khu vực, giá, đánh giá, sẵn sàng, sắp xếp | Tab Luật sư (ListPageScaffold) | `GET /lawyers`, `/lawyers/provinces` |
+| Hồ sơ luật sư: giới thiệu, dịch vụ, kinh nghiệm, đánh giá, luật sư cùng lĩnh vực | Hồ sơ luật sư (DetailScaffold) | `GET /lawyers/:slug`, `/reviews` |
+| Đặt lịch: chọn dịch vụ, hình thức (chat / chat + gọi), ngày giờ trống, mô tả, xác nhận, giữ tiền | Đặt lịch (từng bước) | `GET /lawyers/:slug/availability`, `POST /consultations` |
+| Tư vấn ngay: gửi yêu cầu, đếm ngược chờ, rút lại | Tư vấn ngay | `POST /consultations/instant`, `POST /consultations/:slug/cancel` |
+| Đặt lịch tiếp với luật sư cũ (rebook) | Chi tiết lịch hẹn | `GET /consultations/:slug` (`rebook`) |
+| Lịch hẹn của tôi: lọc trạng thái, chi tiết, huỷ, kết quả tư vấn | Tab Lịch hẹn, Chi tiết | `GET /consultations`, `/consultations/:slug`, `POST .../cancel` |
+| Đánh giá (sửa được, ẩn danh) | Chi tiết lịch hẹn | `POST/PATCH /consultations/:slug/review` |
+| Báo cáo luật sư / khiếu nại phiên | Chi tiết lịch hẹn | `POST /consultations/:slug/reports` |
+| Tin nhắn: hộp thư, phòng chat, gửi file, chưa đọc | Tab Tin nhắn, Phòng chat | `GET /conversations`, `/unread-count`, `/:slug`, `/:slug/messages`, `POST .../messages`, `.../messages/file`, `/open`, `GET /realtime/chat-sync` |
+| Gọi thoại / video, chuông cuộc gọi đến | Màn cuộc gọi | `GET /conversations/current-call`, `POST /consultations/:slug/call`, `/call/end`, Agora RTC |
+| Ví: số dư, lịch sử giao dịch | Ví | `GET /wallets/me`, `/transactions` |
+| Nạp tiền PayOS/MoMo, kết quả, huỷ lệnh chờ | Nạp tiền, Kết quả | `GET /wallets/me/topups/options`, `POST /wallets/me/topups`, `GET /topups/:orderCode`, `POST .../cancel` |
+| Rút tiền: tài khoản ngân hàng, mã xác nhận email, huỷ | Rút tiền | `GET/POST/PATCH/DELETE /bank-accounts`, `GET /wallets/me/withdrawals/options`, `POST .../withdrawals/code`, `POST /wallets/me/withdrawals`, `.../cancel` |
+| Trợ lý AI: cuộc trò chuyện, stream, nguồn, gợi ý luật sư, form đặt lịch điền sẵn | Tab Trợ lý AI | `/chats/sessions*`, `.../messages/stream`, `/legal-topics` |
+| Trợ lý AI nâng cao: đính kèm tệp/ảnh, ghim/đổi tên, mức suy nghĩ, tải Word, xem tài liệu nguồn | Trợ lý AI | `POST /chats/attachments`, `PATCH /chats/sessions/:id`, `/reorder`, `GET /thinking-levels`, `.../export-url`, `/documents/:slug/view` |
 
-LegalMateVN là khoá luận IUH của Hùng (cùng Hoàng): mở rộng chatbot AI pháp luật
-thành nền tảng kết nối người dùng với luật sư đã kiểm duyệt — đặt lịch / tư vấn
-ngay, chat, gọi thoại-video, ví PayOS + MoMo, đánh giá, báo cáo, tranh chấp.
+### 8.3 Luật sư
 
-Hai repo, trong `~/Projects/legalmatevn/`:
+| Chức năng | Màn app | API |
+|---|---|---|
+| Trang chủ luật sư: trạng thái hồ sơ, bật/tắt sẵn sàng tư vấn ngay, việc cần làm, thu nhập tóm tắt | Trang chủ luật sư (HeroScaffold) | `GET /lawyers/me`, `PATCH /lawyers/me/availability`, `/lawyer/earnings/summary` |
+| Nhận yêu cầu tư vấn ngay (hộp thoại + chuông, mọi màn) | Lớp phủ toàn khu | hint Agora / push, `POST /lawyer/consultations/:slug/accept`, `/reject` |
+| Lịch hẹn: lọc, chi tiết, nhận/từ chối, huỷ, nộp kết quả tư vấn | Tab Lịch hẹn, Chi tiết, Nộp kết quả | `GET /lawyer/consultations*`, `POST .../accept`, `/reject`, `/cancel`, `/summary` |
+| Tin nhắn, gọi | như khách | như khách |
+| Dịch vụ: thêm, sửa, bật/tắt, xoá | Dịch vụ | `GET/POST/PATCH/DELETE /lawyers/me/services` |
+| Lịch rảnh: thêm khung giờ, xoá, huỷ cưỡng bức khi còn lịch hẹn | Lịch rảnh | `GET/POST/DELETE /lawyers/me/availabilities`, `POST .../:id/force-delete` |
+| Hồ sơ hành nghề: thông tin, lĩnh vực, học vấn/công tác, giấy tờ, gửi duyệt, cập nhật chứng chỉ sau duyệt, xem trước trang công khai | Hồ sơ hành nghề, Xem trước | `GET/PATCH /lawyers/me`, `/experiences*`, `/documents*`, `POST /lawyers/me/submit`, `/credential-update*`, `GET /lawyers/me/preview*` |
+| Thu nhập: rút được, đang chờ, đã nhận, phí; danh sách theo phiên | Thu nhập | `GET /lawyer/earnings`, `/summary` |
+| Ví và rút tiền | như khách (không có nạp) | như khách |
+| Tài khoản | như khách | như khách |
 
-- **`fe-be`** — `backend/` (NestJS + TypeORM + Postgres/Mongo/MinIO) và
-  `frontend/` (Next.js App Router). Tài liệu ở gốc repo.
-- **`ai`** — dịch vụ RAG (FastAPI + LangGraph + Elasticsearch) mà backend gọi qua HTTP.
+### 8.4 Thanh tab
 
-Đọc trước khi thiết kế gì mới:
+- Khách: **Trang chủ · Luật sư · Trợ lý AI · Lịch hẹn · Tài khoản**. Tin nhắn
+  mở từ chuông/biểu tượng trên header và từ lịch hẹn; khi có chat thì đổi
+  "Trợ lý AI" thành nút nổi đỏ và đưa **Tin nhắn** vào thanh tab (quyết định ở
+  lớp chat, ghi lại tại đây).
+- Luật sư: **Tổng quan · Lịch hẹn · Tin nhắn · Thu nhập · Tài khoản**. Dịch
+  vụ, lịch rảnh, hồ sơ hành nghề, ví nằm trong Tài khoản (thẻ menu kiểu Tammi).
 
-1. **`phase2-data-model.md`** — nguồn sự thật về dữ liệu và nghiệp vụ. Mục
-   **"Tiến độ"** ở đầu file cho biết cái gì đã xong. Phase 2 đã xong toàn bộ.
-2. `README.md` — kiến trúc, convention, lệnh chạy, bảng biến môi trường.
-3. **`keycloak-auth.md`** — tầng xác thực hiện tại. **Bắt buộc đọc** trước khi
-   làm §5.
-4. `TESTING.md` — kịch bản kiểm thử tay và lệnh chạy test.
-5. `../CLAUDE.md` — cách làm việc với Hùng.
+## 9. Lộ trình (mỗi bước một PR vào `develop`)
 
-Những điểm của hệ thống ảnh hưởng trực tiếp tới app:
+| # | Bước | Nội dung chính | Sửa backend? |
+|---|---|---|---|
+| 0 | Khung + auth | Đăng nhập/đăng ký, refresh token, điều hướng theo vai | Không |
+| 1 | Màn chỉ đọc của khách | Trang chủ, tìm luật sư, hồ sơ, trợ lý AI | Không |
+| 2 | **Design system Tammi + tái cấu trúc + iOS** | Token, font, `widgets/ui`, `widgets/layout`, làm lại mọi màn đã có theo §4–§5, thêm `ios/`, env theo nền tảng | Không |
+| 3 | Tài khoản | Thông tin cá nhân + ảnh, đổi mật khẩu (checklist điều kiện), xoá tài khoản, cài đặt ngôn ngữ/giao diện, thông báo trong app | Không |
+| 4 | Đặt lịch + lịch hẹn của khách | Đặt lịch, tư vấn ngay, lịch hẹn, chi tiết, huỷ, rebook, đánh giá, báo cáo/khiếu nại | Không |
+| 5 | Ví | Số dư, giao dịch, nạp PayOS/MoMo (in-app browser + deep link), rút tiền, tài khoản ngân hàng | **Có**: URL quay về cho app |
+| 6 | Chat | Hộp thư, phòng chat, gửi file, chưa đọc, polling `chat-sync`; sau đó Agora RTM | Không |
+| 7 | Gọi | Agora RTC thoại/video, chuông khi app mở, quyền camera/micro | Không |
+| 8 | Khu luật sư | Tổng quan, sẵn sàng, yêu cầu tư vấn ngay, lịch hẹn + nộp kết quả, dịch vụ, lịch rảnh, hồ sơ hành nghề + giấy tờ, thu nhập, rút tiền | Không |
+| 9 | Push | FCM Android + APNs iOS, đăng ký thiết bị, mở đúng màn khi bấm thông báo | **Có**: bảng thiết bị + gửi |
+| 10 | Hoàn thiện | Deep link (xác nhận email, đặt lại mật khẩu, nạp tiền), trợ lý AI nâng cao, icon + splash LegalMateVN, kiểm tra iOS trên macOS, APK release | Có thể |
 
-- **Auth**: Keycloak 26 (realm `legalmate`) giữ mật khẩu và phát access token
-  RS256. `POST /auth/login` trả `{ access_token, expires_in, refresh_token,
-  refresh_expires_in, user }`, client gửi `Authorization: Bearer`. Access token
-  sống **15 phút**; app gọi `POST /auth/refresh { refresh_token }` để lấy cặp
-  mới (phiên sống 30 ngày không dùng, tối đa 90 ngày) và
-  `POST /auth/logout { refresh_token }` khi đăng xuất. App **không** gửi header
-  `Origin` nên nhận refresh token trong body (web nhận trong cookie). Xong ở
-  §5.
-  Tài khoản mới phải xác nhận email (link Keycloak gửi) mới đăng nhập được;
-  chưa xác nhận thì login trả `403` với `data.reason = "emailNotVerified"`.
-- **Realtime chat**: Agora Signaling (RTM 2.x) chỉ chở *hint* đã ký, không chở
-  nội dung; tin nhắn luôn lấy qua REST. Chạy được khi `AGORA_ENABLED=false` —
-  lúc đó client hỏi lại `GET /realtime/chat-sync` định kỳ. Đây là đường lui
-  quan trọng cho app (xem §7).
-- **Gọi điện**: Agora RTC, module `consultation-call`. Chuông đổ nhờ
-  `GET /conversations/current-call` — endpoint trả cuộc gọi đang mở của *người*,
-  không của *phòng*.
-- **Envelope**: mọi endpoint JSON trả `{ data, statusCode, message }`.
-- **Throttler toàn cục**: 100 request/phút/IP; endpoint tài khoản (register,
-  login, quên/đặt lại mật khẩu) chỉ **5**; upload file **10**.
-- **File tải lên** kiểm bằng magic bytes, phục vụ qua link ký ngắn hạn trên tên
-  miền backend.
+Bước nào cũng: theo §4–§5, có test như §5.2 mục 7, chụp ảnh, cập nhật §10 và
+mục Tiến độ của `phase2-data-model.md`.
 
-## 3. Môi trường local của Hùng
+## 10. Tiến độ
 
-Port lệch để chạy song song các dự án khác trên máy (thường dùng 3000/3001/5433/8000/9000/9001/9200).
-Đặt trong `backend/.env` (không commit).
+| # | Trạng thái | Ghi chú |
+|---|---|---|
+| 0 | ✅ PR #49 | Riverpod 3, go_router, Dio interceptor single-flight refresh |
+| 1 | ✅ PR #50 (chờ merge) | Viết trước khi có §4–§5, giao diện được làm lại ở bước 2 |
+| 2 | ✅ nhánh `feat/mobile-tammi-design` | Token + font Be Vietnam Pro, `widgets/ui` (20 component), `widgets/layout` (Hero/ListPage/Detail/Form scaffold, thanh tab nổi, `BottomInset`), mọi màn làm lại theo §4–§5, tab khách thêm Trợ lý AI, khu luật sư thêm Tổng quan (trạng thái duyệt hồ sơ, số dư ví, thông báo), tài khoản kiểu Tammi. iOS: `ios/`, ATS mạng local, khoá dọc, địa chỉ backend theo nền tảng, widget test giao diện iOS. **Chưa chạy trên iOS thật** (cần Mac) |
+| 3–10 | ⏳ | |
 
-| Dịch vụ | Địa chỉ |
-|---|---|
-| Frontend | http://localhost:23001 (admin `/admin/login`: `admin@gmail.com` / `admin`) |
-| Backend | http://localhost:23000 (Swagger `/api/docs`) |
-| AI service | 28000 |
-| Postgres / Mongo | 25433 / 27018 |
-| MinIO / console | 29000 / 29001 |
-| Elasticsearch | 29200 |
-| **Keycloak** | http://localhost:28080 (console `/admin`, `admin` / `admin`) |
-| **Mailpit** (hộp thư local) | http://localhost:28025, SMTP 21025 |
+## 11. Ngoài phạm vi
 
-```bash
-cd fe-be/backend
-docker compose up -d --build backend frontend    # build lại sau khi sửa code
-docker compose run --rm --build migrate          # --build để image có migration mới
-npm run seed:demo                                # dữ liệu demo, mật khẩu chung Demo@123
-```
+- App cho admin (admin dùng web).
+- Đăng nhập Google/Facebook, SSO, 2FA, đăng nhập bằng OTP/sinh trắc học.
+- Đưa lên Play Store / App Store (khoá luận cần APK và demo; iOS chạy trên
+  Simulator hoặc máy thật qua Xcode).
 
-Tài khoản demo: khách `client01@demo.legalmate.vn` … `client24@…`, luật sư
-`nguyen.minh.tuan@demo.legalmate.vn` và 11 người nữa. Mọi tài khoản tạo trước
-Keycloak (gồm admin và demo) tự chuyển sang Keycloak ở lần đăng nhập đầu, coi
-như đã xác nhận email.
+## 12. Việc treo không liên quan tới app (đừng tự sửa)
 
-Node cài qua nvm, shell không tự nạp thì
-`export PATH=~/.nvm/versions/node/v22.23.3/bin:$PATH`.
-
-Test:
-
-```bash
-cd fe-be/backend  && npx jest                                  # 34 suite / 326 test
-cd fe-be/backend  && npx jest --config ./test/jest-e2e.json    # 23 suite / 204 test
-cd fe-be/frontend && npx tsc --noEmit && npx eslint <files>
-cd fe-be/frontend && E2E_BASE_URL=http://localhost:23001 E2E_API_URL=http://localhost:23000 \
-  E2E_MAILPIT_URL=http://localhost:28025 npx playwright test   # 102 pass, 3 skip
-```
-
-3 spec skip là do cấu hình máy, không phải lỗi: 2 spec MoMo cần `E2E_MOMO=1`, và
-spec "Agora tắt thì phòng báo chưa bật" skip vì máy Hùng đặt `AGORA_ENABLED=true`.
-
-**Bẫy đã gặp, đọc kỹ:**
-
-- Test chạy trên **host**, không trong container, nên `node_modules` ở host và
-  trong image là hai bản cài khác nhau. Pull về mà `package.json` đổi thì phải
-  `npm ci` ở host nữa — build lại image không chạm tới nó. Triệu chứng: một
-  suite jest chết vì `Cannot find module` trong khi các suite khác vẫn xanh.
-- **Không bao giờ xoá volume `backend_keycloak_data`** — mật khẩu chỉ còn ở đó
-  (hash bcrypt bị xoá sau khi tài khoản chuyển sang Keycloak).
-- Realm Keycloak **chỉ import lần đầu** (`IGNORE_EXISTING`). Sửa
-  `backend/keycloak/import/realm-legalmate.json` **không** tự áp dụng lên máy
-  đang chạy: phải sửa file (cho máy mới) **và** áp bằng Admin API/console.
-- Migration viết tay ở `backend/src/database/migrations/17000000000NN-*.ts`, số
-  cuối hiện là **051**. Sửa migration chưa commit thì revert trên DB local
-  trước, sửa, rồi chạy lại.
-- Trước khi chạy Playwright phải đặt `THROTTLE_LIMIT=2000`,
-  `AUTH_THROTTLE_LIMIT=100`, `UPLOAD_THROTTLE_LIMIT=200` trong `backend/.env`
-  rồi `docker compose up -d --force-recreate backend` (máy Hùng đã đặt sẵn).
-
-## 4. Cách làm việc với Hùng
-
-- **Trả lời và hỏi lại bằng tiếng Việt.** Code, comment, commit message bằng
-  tiếng Anh theo codebase.
-- **Claude tự chạy commit và push.** Không commit WIP — chỉ commit việc đã xong
-  và đã test, message theo Conventional Commits. Làm trên nhánh feature tách từ
-  `develop`, PR vào `develop` (**không phải** `main`).
-- **Không để dòng `Co-Authored-By: Claude …`** hay bất kỳ attribution nào của
-  Claude trong commit message và PR description — Hùng muốn history chỉ hiện
-  mình anh. Quy tắc này thắng cả hướng dẫn của harness.
-- Làm việc trực tiếp với Hùng; không soạn tài liệu hay trang gửi Hoàng.
-- Code phải theo đúng phong cách sẵn có, sạch, có test (unit, e2e, Playwright)
-  và **tự chạy test trước khi báo xong**. Sửa UI thì chụp ảnh màn hình (cả
-  mobile) để tự kiểm.
-- Xong một bước hoặc chốt quy tắc mới thì cập nhật mục **Tiến độ** và mục liên
-  quan trong `phase2-data-model.md` **trong cùng PR**, và cập nhật file này.
-- **Vấn đề nghiệp vụ khó thì tham khảo hệ thống tương tự** (các ứng dụng tương tự
-  của Hùng): đọc cách các ứng dụng tương tự giải quyết, so sánh, rồi đề xuất. **Chỉ lấy ý tưởng
-  và quy tắc nghiệp vụ, không bao giờ port code** — implementation luôn viết
-  theo codebase LegalMate.
-
-## 5. Bước 1 — refresh token (làm trước, ở `fe-be`) ✅
-
-**Đã xong** ở nhánh `feat/auth-refresh-token` (2026-11-10). Thiết kế cuối cùng
-và các quyết định của Hùng nằm ở [`keycloak-auth.md`](./keycloak-auth.md) mục
-"Phiên đăng nhập". Khác với đề xuất ban đầu dưới đây: web giữ refresh token
-trong cookie `HttpOnly` (không phải localStorage); đặt lại mật khẩu đăng xuất
-mọi thiết bị, đổi mật khẩu đăng xuất các thiết bị khác.
-
-Điều app cần biết khi làm tầng auth (bước 2):
-
-- Lưu `refresh_token` trong `flutter_secure_storage`, access token trong bộ nhớ.
-- Interceptor `dio`: gặp `401` thì gọi `/auth/refresh` **một lần cho mọi
-  request đang chờ** (khoá kiểu single-flight), rồi gửi lại request. Refresh
-  trả `401` (`auth.sessionExpired`, `auth.accountLocked`, `auth.accountDeleted`)
-  thì xoá token và về màn đăng nhập; `503` thì giữ phiên, báo lỗi mạng.
-- `/auth/refresh` trả kèm `user` đọc mới từ DB, dùng luôn lúc mở app.
-- Refresh token không xoay vòng: gửi trùng hai lần cũng không sao.
-
-Phần dưới là kế hoạch lúc viết file, giữ lại để biết lý do.
-
-### Vì sao phải làm trước
-
-`keycloak-auth.md` chốt access token sống **1 ngày, không refresh token**, và
-ghi refresh token vào mục "Ngoài phạm vi" với lý do "làm khi cần token ngắn
-hạn". App mobile chính là lúc cần: người dùng cài app trên máy mà **bị đăng
-xuất mỗi 24 giờ** là không dùng được.
-
-Các app Android thường làm đúng chuẩn này (một interceptor gắn token)
-bắt `401` kèm mã JWT hết hạn → gọi refresh → thử lại request, và phát
-`TokenRefreshEvent` để WebView bên trong app cũng nhận token mới.
-
-### Tin tốt: gần như đã có sẵn
-
-`KeycloakService.passwordGrant` **đã** trả về `refreshToken` và
-`refreshExpiresIn` (`src/modules/keycloak/keycloak.service.ts`), chỉ là
-`AuthService.login` bỏ đi, dùng nó duy nhất để `endSession` khi login bị từ
-chối ở bước kiểm `portal`. `KeycloakService.logout(refreshToken)` cũng đã có.
-
-### Việc phải làm
-
-1. **`KeycloakService`**: thêm `refreshGrant(refreshToken)` (chưa có) —
-   `grant_type=refresh_token` tới `${realmUrl}/protocol/openid-connect/token`,
-   lỗi có kiểu như `passwordGrant` (refresh token hết hạn / bị thu hồi phải ra
-   `401`, Keycloak sập phải ra `503 auth.identityUnavailable`).
-2. **`AuthService.login`** trả thêm `refresh_token` và thời hạn của nó.
-3. **`POST /auth/refresh`** (`auth.controller.ts`, hiện chỉ có `register`,
-   `register-lawyer`, `login`, `resend-verification`, `forgot-password`,
-   `reset-password`): nhận refresh token, trả cặp token mới. Vẫn phải kiểm
-   `deletedAt` / `isActive` / `role` từ bảng `Users` như `JwtStrategy` làm —
-   khoá tài khoản phải có tác dụng ngay, không chờ token hết hạn.
-4. **`POST /auth/logout`**: gọi `AuthService.endSession` sẵn có để thu hồi phiên
-   Keycloak. Hiện **chưa có endpoint logout nào** — frontend chỉ xoá token ở
-   client (`frontend/store/auth-store.ts`: `logout: () => set({ token: null, user: null })`).
-   Thêm xong thì cho web gọi luôn.
-5. **Thời hạn phiên trên realm**: realm đang đặt `accessTokenLifespan`,
-   `ssoSessionIdleTimeout`, `ssoSessionMaxLifespan` = **86400** (1 ngày). Nghĩa
-   là dù có refresh token thì phiên vẫn chết sau 1 ngày. Muốn app giữ đăng nhập
-   vài tuần thì phải nâng `ssoSessionIdleTimeout` / `ssoSessionMaxLifespan`
-   (hoặc dùng offline token). **Nhớ cái bẫy ở §3**: sửa file realm JSON không
-   tự áp dụng, phải áp bằng Admin API/console trên máy đang chạy và ghi lệnh vào
-   README. Đề xuất: access token ngắn lại (15 phút) + refresh token dài (30
-   ngày) — đúng tinh thần "token ngắn hạn" mà tài liệu đã hẹn.
-6. **Test**: unit cho `refreshGrant` và `/auth/refresh` (gồm đường tài khoản bị
-   khoá/xoá giữa hai lần gọi), e2e đi hết đăng nhập → refresh → logout → refresh
-   lại phải thất bại.
-7. **Tài liệu**: cập nhật `keycloak-auth.md` (bảng quyết định và mục "Ngoài phạm
-   vi"), `README.md` (bảng biến môi trường và mục Decisions), và mục Tiến độ
-   trong `phase2-data-model.md`.
-
-Làm trên nhánh `feat/auth-refresh-token`, PR vào `develop`.
-
-## 6. Bước 2 — dựng app Flutter
-
-**Lớp 1 xong** ở nhánh `feat/mobile-app-shell` (2026-11-10): toolchain cài
-trong thư mục người dùng (Flutter 3.47 ở `~/development/flutter`, JDK 21 cho
-Gradle, Android SDK 36, emulator `legalmate_api35`; `source
-~/development/env.sh` để có `PATH`), khung `fe-be/mobile/`, đăng nhập/đăng ký,
-refresh token, điều hướng theo vai. Cách chạy, bố cục và chi tiết phiên đăng
-nhập ở [`mobile/README.md`](./mobile/README.md). Đã chốt thêm khi làm:
-
-- Khu khách **công khai** như web (xem được trang chủ, tab nào cần tài khoản
-  thì hiện nút đăng nhập); khu luật sư chỉ cho luật sư.
-- Thư viện: `dio`, `flutter_secure_storage`, `flutter_riverpod` 3,
-  `go_router`, `intl` + `gen-l10n` (ARB vi/en, theo ngôn ngữ máy, mặc định vi).
-- Gradle để heap 3 GB (`android/gradle.properties`): mặc định 8 GB của
-  template cộng Docker của backend làm máy hết RAM.
-
-**Lớp 2 xong** ở nhánh `feat/mobile-client-browse`: màn chỉ đọc của khách
-(trang chủ, tìm luật sư, hồ sơ luật sư, trợ lý AI), chi tiết ở dòng app mobile
-trong mục Tiến độ của `phase2-data-model.md`. Khu khách nay có 5 tab: Trang
-chủ, Luật sư, Trợ lý AI, Lịch hẹn, Tài khoản. Lớp tiếp theo là đặt lịch + ví.
-
-Phần dưới là kế hoạch lúc viết file.
-
-### Chưa có toolchain trên máy
-
-`flutter` **chưa cài**, chưa có Android SDK. Java trên máy là **OpenJDK 25**,
-mới hơn mức Android Gradle Plugin thường chịu được — rất có thể phải cài thêm
-JDK 17 hoặc 21 và trỏ `org.gradle.java.home` / `JAVA_HOME` cho Gradle. Bước đầu
-tiên là cài Flutter SDK + Android SDK (hoặc Android Studio) rồi `flutter doctor`
-cho sạch, trước khi `flutter create`.
-
-### Bố cục
-
-Tạo bằng `flutter create --org vn.legalmate --platforms=android mobile` trong
-`fe-be/`. Đặt tên thư mục trong `lib/` **soi theo `frontend/`** để hai codebase
-đọc giống nhau:
-
-| `frontend/` (Next.js) | `mobile/lib/` (Flutter) |
-|---|---|
-| `services/*.service.ts` | `services/*_service.dart` |
-| `store/*-store.ts` | `state/*_state.dart` |
-| `types/*.ts` | `models/*.dart` |
-| `components/` | `widgets/` |
-| `app/<route>/page.tsx` | `screens/<feature>/` |
-| `lib/i18n/translations.ts` | `l10n/` |
-
-Đề xuất thư viện (không bắt buộc, nhưng chọn rồi thì nhất quán): `dio` cho HTTP
-+ interceptor (đúng chỗ đặt logic refresh, tương đương `AuthInterceptor` của
-Hệ thống tương tự), `flutter_secure_storage` cho token, `riverpod` cho state,
-`go_router` cho điều hướng theo vai, `agora_rtc_engine` + `agora_rtm` cho gọi
-và realtime, `firebase_messaging` cho push.
-
-### Cấu hình theo môi trường
-
-Cách thường gặp là `productFlavors` + `buildConfigField('String', 'API_BASE_URL', …)`
-cho staging và production (`build.gradle`). Phía
-Flutter làm tương đương bằng `--dart-define` (hoặc `--dart-define-from-file`):
-
-```bash
-flutter run --dart-define=API_BASE_URL=http://10.0.2.2:23000
-```
-
-**Emulator Android không thấy `localhost` của máy** — backend là
-`http://10.0.2.2:23000`. Máy thật trong cùng LAN thì dùng IP LAN. Và Android
-**chặn HTTP thường** từ API 28: bản debug phải bật `usesCleartextTraffic` hoặc
-có `network_security_config` cho host dev; bản release giữ HTTPS.
-
-### Điều hướng theo vai
-
-Web tách ba cổng rất chặt (`phase2-data-model.md` §2): khách ở trang công khai,
-luật sư ở `/lawyer/*`, admin ở `/admin/*`, và PR #45 còn đẩy người đăng nhập sai
-khu về đúng khu của mình. App phải giữ đúng tinh thần đó: đăng nhập xong đọc
-`user.role` rồi vào một trong hai shell (khách / luật sư), **không trộn menu**.
-Admin không có trên app — gặp `role = admin` thì báo "hãy dùng web" chứ không
-cho vào.
-
-### Phạm vi màn hình
-
-Khách hàng: trang chủ, tìm luật sư (lọc lĩnh vực / khu vực / giá / đánh giá /
-đang sẵn sàng tư vấn ngay), hồ sơ luật sư công khai, đặt lịch, tư vấn ngay,
-"Lịch hẹn của tôi", phòng chat, cuộc gọi, ví (nạp / rút / lịch sử), đánh giá,
-báo cáo và khiếu nại, trợ lý AI, tài khoản.
-
-Luật sư: lịch hẹn, hộp thoại nhận yêu cầu tư vấn ngay, phòng chat, cuộc gọi,
-dịch vụ, lịch rảnh, nộp kết quả tư vấn, thu nhập, rút tiền, bật/tắt "sẵn sàng
-tư vấn ngay", tài khoản.
-
-Nên làm theo lớp, mỗi lớp một PR: (1) khung app + đăng nhập/đăng ký + điều
-hướng theo vai, (2) các màn chỉ đọc của khách (tìm, hồ sơ, trợ lý AI), (3) đặt
-lịch + ví, (4) chat, (5) gọi, (6) khu luật sư, (7) push.
-
-## 7. Những thứ phải xử lý riêng
-
-- **Push notification (FCM) — việc lớn nhất sau auth.** Web đổ chuông "có yêu
-  cầu tư vấn ngay" và cuộc gọi đến bằng hint Agora ở mọi trang. App bị tắt hoặc
-  chạy nền thì **chỉ push mới gọi dậy được**; app thường có `google-services.json`
-  chính vì vậy. Module `notification` của backend hiện chỉ in-app + email, nên
-  phải thêm bảng thiết bị FCM (soi `RealtimeDevices` sẵn có) và đường gửi. Quyết
-  định trước: tư vấn ngay có `instantResponseSeconds` để luật sư trả lời, mà
-  push đi qua FCM có thể chậm — cân nhắc giữ app ở foreground service hay chấp
-  nhận hết hạn và hoàn 100% như hiện tại.
-- **Agora trên Flutter dùng được**: `agora_rtm` **2.2.6** (đúng dòng RTM 2.x mà
-  backend đang dùng) và `agora_rtc_engine` **6.6.3**. Tài liệu Agora lưu ý ghép
-  Signaling ≥ 2.2.1 với RTC ≥ 4.3.0 cần vài bước tích hợp thêm — đọc FAQ của họ
-  trước khi gài cả hai. **Đường lui**: `AGORA_ENABLED=false` thì chat chạy bằng
-  hỏi lại `GET /realtime/chat-sync`, nên làm chat trước, RTM sau.
-- **Xác nhận email** mở trang của Keycloak rồi chuyển về `FRONTEND_URL`. Người
-  đăng ký trong app sẽ bị đẩy sang web rồi phải tự quay lại app. Chấp nhận
-  được; muốn mượt thì thêm Android App Links để link quay thẳng vào app.
-- **Nạp tiền PayOS / MoMo** là trang web của cổng: mở in-app browser rồi quay về
-  app bằng deep link. URL quay về hiện trỏ `FRONTEND_URL`, phải thêm đường cho
-  app.
-- **Throttler** 100 request/phút/IP: nếu app polling `chat-sync` thì phải canh
-  nhịp, nhất là lúc chạy nhiều emulator trên cùng một IP.
-- **Link file** là link ký ngắn hạn trên tên miền backend — app tải trực tiếp
-  được, nhưng nhớ gắn `Authorization` đúng chỗ cần.
-
-## 8. Ngoài phạm vi
-
-- iOS (thêm platform sau khi Android chạy).
-- App cho admin — admin dùng web.
-- Đăng nhập Google/Facebook, SSO, 2FA.
-- Đẩy app lên Play Store (khoá luận chỉ cần APK và demo).
-
-## 9. Trạng thái repo lúc viết file này
-
-> Cập nhật 2026-11-10: §5 xong ở nhánh `feat/auth-refresh-token`; mục Tiến độ
-> của `phase2-data-model.md` đã có dòng cho app mobile.
-
-- `fe-be` và `ai` đều đang ở `develop`, cây làm việc sạch: `fe-be` ở `b81a99d`
-  (PR #47, Keycloak), `ai` ở `2068bc9` (PR #10).
-- Migration đã chạy tới **051** (`Users.keycloakId`, bảng `WithdrawalCodes`).
-- Toàn bộ test xanh trên máy Hùng (số liệu ở §3).
-- Mục Tiến độ của `phase2-data-model.md` không còn ô trống nào; app mobile là
-  việc mới, chưa có dòng nào trong bảng đó — **thêm dòng cho nó khi làm PR đầu**.
-- Hai việc dọn dẹp còn treo chờ Hùng quyết, **không liên quan tới app, đừng tự
-  sửa**: 913 tin nhắn mồ côi trong Mongo (`consultation_messages` của các cuộc
-  trò chuyện đã xoá), và bất biến §6 ở `/admin/finance` lệch 100.000đ do 4
-  `withdrawal_hold` + 2 `withdrawal_refund` mất nửa đối ứng từ các lượt e2e
-  ngày 02–03/11. Số dư từng ví vẫn khớp sổ cái của chính nó.
-- Bản sao DB trước lần dọn gần nhất:
-  `~/Projects/legalmatevn/legalmate-db-20261109-before-cleanup.sql.gz`.
+- 913 tin nhắn mồ côi trong Mongo (`consultation_messages` của các cuộc trò
+  chuyện đã xoá).
+- Bất biến §6 ở `/admin/finance` lệch 100.000đ do các lượt e2e ngày 02–03/11.

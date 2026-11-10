@@ -79,7 +79,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get registering => 'Đang tạo tài khoản...';
 
   @override
-  String get loginTitle => 'Đăng nhập LegalMateVN';
+  String get loginTitle => 'Đăng nhập';
 
   @override
   String get loginSubtitle => 'Dùng chung cho khách hàng và luật sư';
@@ -586,4 +586,154 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get draftOpenProfile => 'Xem hồ sơ luật sư';
+
+  @override
+  String get accountSignInTitle => 'Tài khoản của bạn';
+
+  @override
+  String get assistantSignInTitle => 'Trợ lý AI pháp luật';
+
+  @override
+  String get authHello => 'Xin chào!';
+
+  @override
+  String get authGreeting => 'Chào mừng\nbạn quay lại,';
+
+  @override
+  String get createAccount => 'Tạo tài khoản mới';
+
+  @override
+  String get changePassword => 'Đổi mật khẩu';
+
+  @override
+  String get chatHistory => 'Lịch sử trò chuyện';
+
+  @override
+  String get comingSoonShort => 'Sắp có';
+
+  @override
+  String get comingSoonTitle => 'Đang được xây dựng';
+
+  @override
+  String get consultationsDone => 'Phiên đã tư vấn';
+
+  @override
+  String get draftService => 'Dịch vụ';
+
+  @override
+  String get draftDuration => 'Thời lượng';
+
+  @override
+  String get draftPrice => 'Chi phí';
+
+  @override
+  String get draftTime => 'Thời gian';
+
+  @override
+  String get editProfile => 'Chỉnh sửa thông tin';
+
+  @override
+  String get emailVerified => 'Email đã xác thực';
+
+  @override
+  String get forgotPasswordHeading => 'Lấy lại mật khẩu';
+
+  @override
+  String get homePromoTitle => 'Tư vấn pháp lý\ngọn trong 1 chạm';
+
+  @override
+  String get homeSearchHint => 'Tìm luật sư, lĩnh vực...';
+
+  @override
+  String lawyerHello(String name) {
+    return 'Chào LS. $name';
+  }
+
+  @override
+  String get lawyerProfileTitle => 'Hồ sơ luật sư';
+
+  @override
+  String get lawyerSchedule => 'Lịch rảnh';
+
+  @override
+  String get lawyerServices => 'Dịch vụ';
+
+  @override
+  String get lawyersEmptyHint => 'Thử bỏ bớt bộ lọc hoặc tìm theo tên khác.';
+
+  @override
+  String get notAcceptingShort => 'Tạm ngưng nhận yêu cầu';
+
+  @override
+  String get notifications => 'Thông báo';
+
+  @override
+  String get personalInfo => 'Thông tin cá nhân';
+
+  @override
+  String get profileApproved => 'Hồ sơ đã được duyệt';
+
+  @override
+  String get profileApprovedHint =>
+      'Khách hàng đang thấy hồ sơ và đặt lịch với bạn.';
+
+  @override
+  String get profilePending => 'Hồ sơ đang chờ duyệt';
+
+  @override
+  String get profilePendingHint =>
+      'LegalMateVN đang kiểm tra chứng chỉ và giấy tờ của bạn.';
+
+  @override
+  String get profileRejected => 'Hồ sơ bị từ chối';
+
+  @override
+  String get profileRejectedHint =>
+      'Hãy cập nhật hồ sơ theo góp ý rồi gửi duyệt lại.';
+
+  @override
+  String get profileDraft => 'Hoàn thiện hồ sơ hành nghề';
+
+  @override
+  String get profileDraftHint =>
+      'Điền thông tin, tải giấy tờ rồi gửi duyệt để nhận khách.';
+
+  @override
+  String get reviewsEmptyTitle => 'Chưa có đánh giá';
+
+  @override
+  String get ruleLength => 'Mật khẩu ít nhất 8 ký tự';
+
+  @override
+  String get ruleLowercase => 'Có chứa chữ thường';
+
+  @override
+  String get ruleUppercase => 'Có chứa chữ hoa';
+
+  @override
+  String get ruleDigit => 'Có chứa chữ số';
+
+  @override
+  String get ruleSpecial => 'Có chứa ký tự đặc biệt';
+
+  @override
+  String get settings => 'Cài đặt';
+
+  @override
+  String get signInPromptTitle => 'Bạn chưa đăng nhập';
+
+  @override
+  String get sortBy => 'Sắp xếp theo';
+
+  @override
+  String get tabAssistantShort => 'Trợ lý AI';
+
+  @override
+  String get tabOverview => 'Tổng quan';
+
+  @override
+  String get walletBalance => 'Số dư ví';
+
+  @override
+  String get tabConsultationsShort => 'Lịch hẹn';
 }

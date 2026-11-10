@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../l10n/validation_messages.dart';
 import '../../models/auth.dart';
 import '../../models/auth_user.dart';
-import '../../router/app_router.dart';
-import '../../services/api_exception.dart';
+import '../../services/core/api_exception.dart';
 import '../../state/auth_state.dart';
-import '../../widgets/auth_scaffold.dart';
-import '../../widgets/form_message.dart';
-import '../../widgets/password_field.dart';
-import '../../widgets/resend_verification_button.dart';
-import '../../widgets/validation_messages.dart';
+import '../../theme/tokens/dimens.dart';
+import '../../widgets/auth/verification_sent_view.dart';
+import '../../widgets/layout/form_scaffold.dart';
+import '../../widgets/ui/app_button.dart';
+import '../../widgets/ui/app_segmented.dart';
+import '../../widgets/ui/app_text_field.dart';
+import '../../widgets/ui/form_banner.dart';
+import '../../widgets/ui/password_field.dart';
+import '../../widgets/ui/password_rules.dart';
 
 // Client or lawyer account (the web has /register and /lawyer/register).
 // The account works once the email link is opened, so success shows "check
@@ -38,6 +41,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _submitting = false;
   String? _error;
   String? _registeredEmail;
+
+  @override
+  void initState() {
+    super.initState();
+    _password.addListener(() => setState(() {}));
+  }
 
   @override
   void dispose() {
@@ -104,193 +113,133 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final l10n = AppLocalizations.of(context);
     final registeredEmail = _registeredEmail;
     if (registeredEmail != null) {
-      return _VerificationSent(email: registeredEmail);
+      return VerificationSentView(email: registeredEmail);
     }
-    return AuthScaffold(
-      title: l10n.registerTitle,
-      subtitle: l10n.registerSubtitle,
-      showBack: true,
-      child: Form(
-        key: _formKey,
-        child: AutofillGroup(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SegmentedButton<UserRole>(
-                segments: [
-                  ButtonSegment(
-                    value: UserRole.user,
-                    label: Text(l10n.registerAsClient),
-                    icon: const Icon(Icons.person_outline),
-                  ),
-                  ButtonSegment(
-                    value: UserRole.lawyer,
-                    label: Text(l10n.registerAsLawyer),
-                    icon: const Icon(Icons.gavel_outlined),
-                  ),
+    const gap = SizedBox(height: Space.sm);
+    return FormScaffold(
+      title: l10n.register,
+      heading: l10n.registerTitle,
+      subheading: l10n.registerSubtitle,
+      submit: AppButton(
+        key: const Key('register.submit'),
+        label: l10n.register,
+        loading: _submitting,
+        onPressed: _submit,
+      ),
+      children: [
+        Form(
+          key: _formKey,
+          child: AutofillGroup(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppSegmented<UserRole>(
+                  value: _role,
+                  onChanged: (role) => setState(() => _role = role),
+                  options: [
+                    SegmentOption(
+                      UserRole.user,
+                      l10n.registerAsClient,
+                      icon: Icons.person_outline_rounded,
+                    ),
+                    SegmentOption(
+                      UserRole.lawyer,
+                      l10n.registerAsLawyer,
+                      icon: Icons.gavel_rounded,
+                    ),
+                  ],
+                ),
+                if (_role == UserRole.lawyer) ...[
+                  gap,
+                  FormBanner.success(l10n.lawyerRegisterHint),
                 ],
-                selected: {_role},
-                onSelectionChanged: (selection) =>
-                    setState(() => _role = selection.first),
-              ),
-              if (_role == UserRole.lawyer) ...[
-                const SizedBox(height: 12),
-                Text(
-                  l10n.lawyerRegisterHint,
-                  style: Theme.of(context).textTheme.bodySmall,
+                const SizedBox(height: Space.lg),
+                AppTextField(
+                  controller: _name,
+                  fieldKey: const Key('register.name'),
+                  label: l10n.fullName,
+                  hint: l10n.namePlaceholder,
+                  required: true,
+                  textCapitalization: TextCapitalization.words,
+                  autofillHints: const [AutofillHints.name],
+                  validator: l10n.nameError,
                 ),
-              ],
-              const SizedBox(height: 20),
-              TextFormField(
-                key: const Key('register.name'),
-                controller: _name,
-                textInputAction: TextInputAction.next,
-                textCapitalization: TextCapitalization.words,
-                autofillHints: const [AutofillHints.name],
-                decoration: InputDecoration(
-                  labelText: l10n.fullName,
-                  hintText: l10n.namePlaceholder,
+                gap,
+                AppTextField(
+                  controller: _email,
+                  fieldKey: const Key('register.email'),
+                  label: l10n.email,
+                  hint: 'email@example.com',
+                  required: true,
+                  keyboardType: TextInputType.emailAddress,
+                  autofillHints: const [AutofillHints.email],
+                  validator: l10n.emailError,
                 ),
-                validator: l10n.nameError,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                key: const Key('register.email'),
-                controller: _email,
-                keyboardType: TextInputType.emailAddress,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.email],
-                decoration: InputDecoration(
-                  labelText: l10n.email,
-                  hintText: 'email@example.com',
+                gap,
+                AppTextField(
+                  controller: _phone,
+                  fieldKey: const Key('register.phone'),
+                  label: l10n.phone,
+                  hint: '0912345678',
+                  required: true,
+                  keyboardType: TextInputType.phone,
+                  autofillHints: const [AutofillHints.telephoneNumber],
+                  validator: l10n.phoneError,
                 ),
-                validator: l10n.emailError,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                key: const Key('register.phone'),
-                controller: _phone,
-                keyboardType: TextInputType.phone,
-                textInputAction: TextInputAction.next,
-                autofillHints: const [AutofillHints.telephoneNumber],
-                decoration: InputDecoration(
-                  labelText: l10n.phone,
-                  hintText: '0912345678',
-                ),
-                validator: l10n.phoneError,
-              ),
-              const SizedBox(height: 16),
-              TextFormField(
-                key: const Key('register.dateOfBirth'),
-                controller: _dateOfBirthText,
-                readOnly: true,
-                onTap: _pickDateOfBirth,
-                decoration: InputDecoration(
-                  labelText: l10n.dateOfBirth,
-                  hintText: 'dd/mm/yyyy',
-                  suffixIcon: const Icon(Icons.calendar_today_outlined),
-                ),
-                validator: (_) => l10n.dateOfBirthError(_dateOfBirth),
-              ),
-              const SizedBox(height: 16),
-              PasswordField(
-                key: const Key('register.password'),
-                controller: _password,
-                label: l10n.password,
-                hint: l10n.minPasswordPlaceholder,
-                autofillHints: const [AutofillHints.newPassword],
-                validator: l10n.passwordError,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
-                child: Text(
-                  l10n.passwordHint,
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ),
-              const SizedBox(height: 16),
-              PasswordField(
-                key: const Key('register.confirmPassword'),
-                controller: _confirmPassword,
-                label: l10n.confirmPassword,
-                hint: l10n.confirmPasswordPlaceholder,
-                autofillHints: const [AutofillHints.newPassword],
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
-                validator: (value) {
-                  if ((value ?? '').isEmpty) {
-                    return l10n.validationConfirmPasswordRequired;
-                  }
-                  return value != _password.text
-                      ? l10n.validationPasswordMismatch
-                      : null;
-                },
-              ),
-              const SizedBox(height: 20),
-              if (_error != null) ...[
-                FormMessage.error(_error!),
-                const SizedBox(height: 16),
-              ],
-              FilledButton(
-                key: const Key('register.submit'),
-                onPressed: _submitting ? null : _submit,
-                child: Text(_submitting ? l10n.registering : l10n.register),
-              ),
-              const SizedBox(height: 20),
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(l10n.hasAccount),
-                  TextButton(
-                    onPressed: () => context.go(Routes.login),
-                    child: Text(l10n.signIn),
+                gap,
+                AppTextField(
+                  key: const Key('register.dateOfBirth'),
+                  controller: _dateOfBirthText,
+                  label: l10n.dateOfBirth,
+                  hint: 'dd/mm/yyyy',
+                  required: true,
+                  readOnly: true,
+                  clearable: false,
+                  onTap: _pickDateOfBirth,
+                  validator: (_) => l10n.dateOfBirthError(_dateOfBirth),
+                  trailing: const Padding(
+                    padding: EdgeInsets.all(Space.sm),
+                    child: Icon(Icons.calendar_today_outlined),
                   ),
+                ),
+                gap,
+                PasswordField(
+                  controller: _password,
+                  fieldKey: const Key('register.password'),
+                  label: l10n.password,
+                  hint: l10n.minPasswordPlaceholder,
+                  autofillHints: const [AutofillHints.newPassword],
+                  validator: l10n.passwordError,
+                ),
+                const SizedBox(height: Space.xs),
+                PasswordRules(password: _password.text),
+                gap,
+                PasswordField(
+                  controller: _confirmPassword,
+                  fieldKey: const Key('register.confirmPassword'),
+                  label: l10n.confirmPassword,
+                  hint: l10n.confirmPasswordPlaceholder,
+                  autofillHints: const [AutofillHints.newPassword],
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submit(),
+                  validator: (value) {
+                    if ((value ?? '').isEmpty) {
+                      return l10n.validationConfirmPasswordRequired;
+                    }
+                    return value != _password.text
+                        ? l10n.validationPasswordMismatch
+                        : null;
+                  },
+                ),
+                if (_error != null) ...[
+                  const SizedBox(height: Space.md),
+                  FormBanner.error(_error!),
                 ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _VerificationSent extends StatelessWidget {
-  const _VerificationSent({required this.email});
-
-  final String email;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return AuthScaffold(
-      title: l10n.verifySentTitle,
-      subtitle: l10n.verifySentBody(email),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Icon(
-            Icons.mark_email_unread_outlined,
-            size: 56,
-            color: theme.colorScheme.primary,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            l10n.verifySentHint,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 20),
-          ResendVerificationButton(email: email, startCoolingDown: true),
-          const SizedBox(height: 12),
-          FilledButton(
-            onPressed: () => context.go(Routes.login),
-            child: Text(l10n.backToLogin),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }

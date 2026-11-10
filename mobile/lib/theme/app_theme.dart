@@ -1,48 +1,95 @@
 import 'package:flutter/material.dart';
 
-// The web's palette (frontend/app/globals.css): --primary is red-600 in the
-// light theme and red-400 in the dark one.
+import 'tokens/colors.dart';
+import 'tokens/dimens.dart';
+import 'tokens/typography.dart';
+
+// ThemeData built from the tokens, light and dark. Material widgets left
+// as they are (dialogs, sheets, pickers) pick the brand look up from here.
 abstract final class AppTheme {
-  static const _primaryLight = Color(0xFFDC2626);
-  static const _primaryDark = Color(0xFFF87171);
+  static ThemeData light() => _build(AppPalette.light, Brightness.light);
+  static ThemeData dark() => _build(AppPalette.dark, Brightness.dark);
 
-  static ThemeData light() => _build(
-    ColorScheme.fromSeed(
-      seedColor: _primaryLight,
-      primary: _primaryLight,
-      onPrimary: Colors.white,
-      surface: Colors.white,
-    ),
-  );
-
-  static ThemeData dark() => _build(
-    ColorScheme.fromSeed(
-      seedColor: _primaryLight,
-      brightness: Brightness.dark,
-      primary: _primaryDark,
-      onPrimary: const Color(0xFF1F1F1F),
-      surface: const Color(0xFF171717),
-    ),
-  );
-
-  static ThemeData _build(ColorScheme scheme) => ThemeData(
-    colorScheme: scheme,
-    scaffoldBackgroundColor: scheme.surface,
-    inputDecorationTheme: InputDecorationTheme(
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-    ),
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+  static ThemeData _build(AppPalette p, Brightness brightness) {
+    final scheme = ColorScheme.fromSeed(
+      seedColor: p.brand,
+      brightness: brightness,
+      primary: p.brand,
+      onPrimary: p.onBrand,
+      surface: p.surface,
+      onSurface: p.textPrimary,
+      onSurfaceVariant: p.textSecondary,
+      outline: p.border,
+      outlineVariant: p.border,
+      error: p.brand,
+    );
+    final text = buildTextTheme(p.textPrimary, p.textSecondary);
+    return ThemeData(
+      useMaterial3: true,
+      brightness: brightness,
+      colorScheme: scheme,
+      fontFamily: AppFonts.family,
+      textTheme: text,
+      scaffoldBackgroundColor: p.background,
+      dividerColor: p.border,
+      extensions: [p],
+      splashFactory: InkSparkle.splashFactory,
+      appBarTheme: AppBarTheme(
+        backgroundColor: p.background,
+        foregroundColor: p.textPrimary,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleTextStyle: text.headlineSmall,
       ),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      dividerTheme: DividerThemeData(color: p.border, thickness: 1, space: 1),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
+        showDragHandle: true,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.xl)),
+        ),
       ),
-    ),
-  );
+      dialogTheme: DialogThemeData(
+        backgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: Radii.card),
+        titleTextStyle: text.titleLarge,
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: p.ink,
+        contentTextStyle: text.bodyMedium?.copyWith(color: p.onInk),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: p.brand),
+      switchTheme: SwitchThemeData(
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? p.success : p.surfaceMuted,
+        ),
+        thumbColor: const WidgetStatePropertyAll(Colors.white),
+        trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: p.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(borderRadius: Radii.card),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: p.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(Radii.md),
+        ),
+      ),
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: p.brand,
+        selectionColor: p.brand.withValues(alpha: 0.25),
+        selectionHandleColor: p.brand,
+      ),
+    );
+  }
 }

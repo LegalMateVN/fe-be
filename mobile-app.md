@@ -236,6 +236,11 @@ nhập ở [`mobile/README.md`](./mobile/README.md). Đã chốt thêm khi làm:
 - Gradle để heap 3 GB (`android/gradle.properties`): mặc định 8 GB của
   template cộng Docker của backend làm máy hết RAM.
 
+**Lớp 2 xong** ở nhánh `feat/mobile-client-browse`: màn chỉ đọc của khách
+(trang chủ, tìm luật sư, hồ sơ luật sư, trợ lý AI), chi tiết ở dòng app mobile
+trong mục Tiến độ của `phase2-data-model.md`. Khu khách nay có 5 tab: Trang
+chủ, Luật sư, Trợ lý AI, Lịch hẹn, Tài khoản. Lớp tiếp theo là đặt lịch + ví.
+
 Phần dưới là kế hoạch lúc viết file.
 
 ### Chưa có toolchain trên máy

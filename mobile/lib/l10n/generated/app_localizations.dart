@@ -523,6 +523,618 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Thử lại'**
   String get retry;
+
+  /// No description provided for @tabAssistant.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trợ lý AI'**
+  String get tabAssistant;
+
+  /// No description provided for @loadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được dữ liệu.'**
+  String get loadError;
+
+  /// No description provided for @seeAll.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem tất cả'**
+  String get seeAll;
+
+  /// No description provided for @allAreas.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả lĩnh vực'**
+  String get allAreas;
+
+  /// No description provided for @allProvinces.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả khu vực'**
+  String get allProvinces;
+
+  /// No description provided for @homeHeroBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hỏi Trợ lý AI để tra cứu quy định kèm trích dẫn, hoặc chọn luật sư phù hợp để được tư vấn.'**
+  String get homeHeroBody;
+
+  /// No description provided for @homeInstantTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tư vấn ngay'**
+  String get homeInstantTitle;
+
+  /// No description provided for @homeInstantBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư đang trực tuyến'**
+  String get homeInstantBody;
+
+  /// No description provided for @homeBookTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lịch hẹn'**
+  String get homeBookTitle;
+
+  /// No description provided for @homeBookBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn luật sư và khung giờ'**
+  String get homeBookBody;
+
+  /// No description provided for @homeAiTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hỏi Trợ lý AI'**
+  String get homeAiTitle;
+
+  /// No description provided for @homeAiBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trả lời ngay, có trích dẫn luật'**
+  String get homeAiBody;
+
+  /// No description provided for @homeLawyersTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư được đánh giá cao'**
+  String get homeLawyersTitle;
+
+  /// No description provided for @lawyersEmptyArea.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có luật sư nào trong lĩnh vực này.'**
+  String get lawyersEmptyArea;
+
+  /// No description provided for @lawyersError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được danh sách luật sư.'**
+  String get lawyersError;
+
+  /// No description provided for @lawyersEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có luật sư phù hợp với bộ lọc.'**
+  String get lawyersEmpty;
+
+  /// No description provided for @lawyerSearchTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm luật sư'**
+  String get lawyerSearchTitle;
+
+  /// No description provided for @lawyerSearchPlaceholder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm theo tên luật sư...'**
+  String get lawyerSearchPlaceholder;
+
+  /// No description provided for @lawyerResultCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} luật sư'**
+  String lawyerResultCount(int count);
+
+  /// No description provided for @filters.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bộ lọc'**
+  String get filters;
+
+  /// No description provided for @filterArea.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lĩnh vực'**
+  String get filterArea;
+
+  /// No description provided for @filterProvince.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khu vực'**
+  String get filterProvince;
+
+  /// No description provided for @filterPrice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chi phí'**
+  String get filterPrice;
+
+  /// No description provided for @filterRating.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh giá'**
+  String get filterRating;
+
+  /// No description provided for @clearFilters.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá bộ lọc'**
+  String get clearFilters;
+
+  /// No description provided for @applyFilters.
+  ///
+  /// In vi, this message translates to:
+  /// **'Áp dụng'**
+  String get applyFilters;
+
+  /// No description provided for @priceUnder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dưới {amount}'**
+  String priceUnder(String amount);
+
+  /// No description provided for @priceOver.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ {amount} trở lên'**
+  String priceOver(String amount);
+
+  /// No description provided for @priceBetween.
+  ///
+  /// In vi, this message translates to:
+  /// **'{min} – {max}'**
+  String priceBetween(String min, String max);
+
+  /// No description provided for @ratingAtLeast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ {n} sao'**
+  String ratingAtLeast(String n);
+
+  /// No description provided for @sortRating.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh giá cao nhất'**
+  String get sortRating;
+
+  /// No description provided for @sortReviews.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhiều đánh giá nhất'**
+  String get sortReviews;
+
+  /// No description provided for @sortExperience.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhiều kinh nghiệm nhất'**
+  String get sortExperience;
+
+  /// No description provided for @sortPriceAsc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giá thấp đến cao'**
+  String get sortPriceAsc;
+
+  /// No description provided for @sortPriceDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giá cao đến thấp'**
+  String get sortPriceDesc;
+
+  /// No description provided for @statusAvailableNow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sẵn sàng tư vấn ngay'**
+  String get statusAvailableNow;
+
+  /// No description provided for @statusOnline.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang trực tuyến'**
+  String get statusOnline;
+
+  /// No description provided for @statusBusy.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang trong phiên tư vấn'**
+  String get statusBusy;
+
+  /// No description provided for @statusOffline.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngoại tuyến'**
+  String get statusOffline;
+
+  /// No description provided for @lawyerPrefix.
+  ///
+  /// In vi, this message translates to:
+  /// **'LS.'**
+  String get lawyerPrefix;
+
+  /// No description provided for @lawyerYears.
+  ///
+  /// In vi, this message translates to:
+  /// **'{n} năm kinh nghiệm'**
+  String lawyerYears(int n);
+
+  /// No description provided for @lawyerReviewCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'({count} đánh giá)'**
+  String lawyerReviewCount(int count);
+
+  /// No description provided for @lawyerNoReviews.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có đánh giá'**
+  String get lawyerNoReviews;
+
+  /// No description provided for @lawyerPriceFrom.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ {price}'**
+  String lawyerPriceFrom(String price);
+
+  /// No description provided for @lawyerNotFound.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ này không tồn tại hoặc luật sư đang tạm ngưng hoạt động.'**
+  String get lawyerNotFound;
+
+  /// No description provided for @completedSessions.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} phiên tư vấn đã hoàn thành'**
+  String completedSessions(int count);
+
+  /// No description provided for @notAccepting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư đang tạm ngưng nhận yêu cầu mới.'**
+  String get notAccepting;
+
+  /// No description provided for @about.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giới thiệu'**
+  String get about;
+
+  /// No description provided for @practiceInfo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin hành nghề'**
+  String get practiceInfo;
+
+  /// No description provided for @barAssociation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đoàn luật sư'**
+  String get barAssociation;
+
+  /// No description provided for @lawFirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổ chức hành nghề'**
+  String get lawFirm;
+
+  /// No description provided for @province.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khu vực'**
+  String get province;
+
+  /// No description provided for @experience.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kinh nghiệm'**
+  String get experience;
+
+  /// No description provided for @yearsValue.
+  ///
+  /// In vi, this message translates to:
+  /// **'{n} năm'**
+  String yearsValue(int n);
+
+  /// No description provided for @memberSince.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tham gia từ'**
+  String get memberSince;
+
+  /// No description provided for @verifiedNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chứng chỉ hành nghề và thẻ luật sư đã được LegalMateVN kiểm tra trước khi hồ sơ được hiển thị.'**
+  String get verifiedNote;
+
+  /// No description provided for @practiceAreas.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lĩnh vực chuyên môn'**
+  String get practiceAreas;
+
+  /// No description provided for @services.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ tư vấn & chi phí'**
+  String get services;
+
+  /// No description provided for @servicesEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư chưa mở dịch vụ tư vấn nào.'**
+  String get servicesEmpty;
+
+  /// No description provided for @minutes.
+  ///
+  /// In vi, this message translates to:
+  /// **'{n} phút'**
+  String minutes(int n);
+
+  /// No description provided for @channelChatOnly.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ nhắn tin'**
+  String get channelChatOnly;
+
+  /// No description provided for @channelChatAndCall.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhắn tin + gọi điện'**
+  String get channelChatAndCall;
+
+  /// No description provided for @instantBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có tư vấn ngay'**
+  String get instantBadge;
+
+  /// No description provided for @work.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quá trình công tác'**
+  String get work;
+
+  /// No description provided for @education.
+  ///
+  /// In vi, this message translates to:
+  /// **'Học vấn'**
+  String get education;
+
+  /// No description provided for @present.
+  ///
+  /// In vi, this message translates to:
+  /// **'nay'**
+  String get present;
+
+  /// No description provided for @reviewsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh giá của khách hàng'**
+  String get reviewsTitle;
+
+  /// No description provided for @reviewsEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có đánh giá nào. Đánh giá chỉ được gửi sau khi phiên tư vấn hoàn thành.'**
+  String get reviewsEmpty;
+
+  /// No description provided for @reviewsMore.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem thêm đánh giá'**
+  String get reviewsMore;
+
+  /// No description provided for @anonymousReviewer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Người dùng ẩn danh'**
+  String get anonymousReviewer;
+
+  /// No description provided for @priceFromLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ từ'**
+  String get priceFromLabel;
+
+  /// No description provided for @bookConsultation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lịch tư vấn'**
+  String get bookConsultation;
+
+  /// No description provided for @bookingComingSoon.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lịch trên app sẽ có ở bản cập nhật sau. Hiện bạn có thể đặt trên web.'**
+  String get bookingComingSoon;
+
+  /// No description provided for @assistantSignIn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng nhập để hỏi Trợ lý AI và xem lại các cuộc trò chuyện.'**
+  String get assistantSignIn;
+
+  /// No description provided for @assistantGreeting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xin chào {name}'**
+  String assistantGreeting(String name);
+
+  /// No description provided for @assistantWelcome.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tôi có thể giúp gì cho bạn về các vấn đề pháp lý hôm nay?'**
+  String get assistantWelcome;
+
+  /// No description provided for @tryAsking.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử hỏi'**
+  String get tryAsking;
+
+  /// No description provided for @suggestionQuestion.
+  ///
+  /// In vi, this message translates to:
+  /// **'Pháp luật quy định thế nào về {title}?'**
+  String suggestionQuestion(String title);
+
+  /// No description provided for @suggestionCrimeQuestion.
+  ///
+  /// In vi, this message translates to:
+  /// **'{title} bị xử lý thế nào?'**
+  String suggestionCrimeQuestion(String title);
+
+  /// No description provided for @assistantPlaceholder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hỏi tôi bất cứ điều gì...'**
+  String get assistantPlaceholder;
+
+  /// No description provided for @aiDisclaimer.
+  ///
+  /// In vi, this message translates to:
+  /// **'AI có thể tạo ra thông tin không chính xác. Hãy xác minh các thông tin quan trọng.'**
+  String get aiDisclaimer;
+
+  /// No description provided for @send.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi'**
+  String get send;
+
+  /// No description provided for @stopAnswer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dừng trả lời'**
+  String get stopAnswer;
+
+  /// No description provided for @newChat.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cuộc trò chuyện mới'**
+  String get newChat;
+
+  /// No description provided for @noChats.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có cuộc trò chuyện nào.'**
+  String get noChats;
+
+  /// No description provided for @pinnedChats.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã ghim'**
+  String get pinnedChats;
+
+  /// No description provided for @recentChats.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gần đây'**
+  String get recentChats;
+
+  /// No description provided for @untitledChat.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cuộc trò chuyện mới'**
+  String get untitledChat;
+
+  /// No description provided for @deleteChatHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhấn giữ một cuộc trò chuyện để xoá.'**
+  String get deleteChatHint;
+
+  /// No description provided for @deleteChatTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá cuộc trò chuyện?'**
+  String get deleteChatTitle;
+
+  /// No description provided for @deleteChatBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'\"{title}\" sẽ bị xoá vĩnh viễn.'**
+  String deleteChatBody(String title);
+
+  /// No description provided for @delete.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá'**
+  String get delete;
+
+  /// No description provided for @thinking.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang suy nghĩ...'**
+  String get thinking;
+
+  /// No description provided for @answerError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không nhận được câu trả lời. Vui lòng thử lại.'**
+  String get answerError;
+
+  /// No description provided for @sources.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nguồn'**
+  String get sources;
+
+  /// No description provided for @suggestAreaTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư {area} có thể giúp bạn'**
+  String suggestAreaTitle(String area);
+
+  /// No description provided for @suggestTopTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư được đánh giá cao có thể giúp bạn'**
+  String get suggestTopTitle;
+
+  /// No description provided for @suggestSeeArea.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem tất cả luật sư {area}'**
+  String suggestSeeArea(String area);
+
+  /// No description provided for @suggestSeeAll.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm luật sư'**
+  String get suggestSeeAll;
+
+  /// No description provided for @draftTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Form đặt lịch đã điền sẵn'**
+  String get draftTitle;
+
+  /// No description provided for @draftInstant.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tư vấn ngay, khi luật sư nhận'**
+  String get draftInstant;
+
+  /// No description provided for @draftOpenProfile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem hồ sơ luật sư'**
+  String get draftOpenProfile;
 }
 
 class _AppLocalizationsDelegate

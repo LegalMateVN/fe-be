@@ -238,4 +238,352 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get retry => 'Thử lại';
+
+  @override
+  String get tabAssistant => 'Trợ lý AI';
+
+  @override
+  String get loadError => 'Không tải được dữ liệu.';
+
+  @override
+  String get seeAll => 'Xem tất cả';
+
+  @override
+  String get allAreas => 'Tất cả lĩnh vực';
+
+  @override
+  String get allProvinces => 'Tất cả khu vực';
+
+  @override
+  String get homeHeroBody =>
+      'Hỏi Trợ lý AI để tra cứu quy định kèm trích dẫn, hoặc chọn luật sư phù hợp để được tư vấn.';
+
+  @override
+  String get homeInstantTitle => 'Tư vấn ngay';
+
+  @override
+  String get homeInstantBody => 'Luật sư đang trực tuyến';
+
+  @override
+  String get homeBookTitle => 'Đặt lịch hẹn';
+
+  @override
+  String get homeBookBody => 'Chọn luật sư và khung giờ';
+
+  @override
+  String get homeAiTitle => 'Hỏi Trợ lý AI';
+
+  @override
+  String get homeAiBody => 'Trả lời ngay, có trích dẫn luật';
+
+  @override
+  String get homeLawyersTitle => 'Luật sư được đánh giá cao';
+
+  @override
+  String get lawyersEmptyArea => 'Chưa có luật sư nào trong lĩnh vực này.';
+
+  @override
+  String get lawyersError => 'Không tải được danh sách luật sư.';
+
+  @override
+  String get lawyersEmpty => 'Không có luật sư phù hợp với bộ lọc.';
+
+  @override
+  String get lawyerSearchTitle => 'Tìm luật sư';
+
+  @override
+  String get lawyerSearchPlaceholder => 'Tìm theo tên luật sư...';
+
+  @override
+  String lawyerResultCount(int count) {
+    return '$count luật sư';
+  }
+
+  @override
+  String get filters => 'Bộ lọc';
+
+  @override
+  String get filterArea => 'Lĩnh vực';
+
+  @override
+  String get filterProvince => 'Khu vực';
+
+  @override
+  String get filterPrice => 'Chi phí';
+
+  @override
+  String get filterRating => 'Đánh giá';
+
+  @override
+  String get clearFilters => 'Xoá bộ lọc';
+
+  @override
+  String get applyFilters => 'Áp dụng';
+
+  @override
+  String priceUnder(String amount) {
+    return 'Dưới $amount';
+  }
+
+  @override
+  String priceOver(String amount) {
+    return 'Từ $amount trở lên';
+  }
+
+  @override
+  String priceBetween(String min, String max) {
+    return '$min – $max';
+  }
+
+  @override
+  String ratingAtLeast(String n) {
+    return 'Từ $n sao';
+  }
+
+  @override
+  String get sortRating => 'Đánh giá cao nhất';
+
+  @override
+  String get sortReviews => 'Nhiều đánh giá nhất';
+
+  @override
+  String get sortExperience => 'Nhiều kinh nghiệm nhất';
+
+  @override
+  String get sortPriceAsc => 'Giá thấp đến cao';
+
+  @override
+  String get sortPriceDesc => 'Giá cao đến thấp';
+
+  @override
+  String get statusAvailableNow => 'Sẵn sàng tư vấn ngay';
+
+  @override
+  String get statusOnline => 'Đang trực tuyến';
+
+  @override
+  String get statusBusy => 'Đang trong phiên tư vấn';
+
+  @override
+  String get statusOffline => 'Ngoại tuyến';
+
+  @override
+  String get lawyerPrefix => 'LS.';
+
+  @override
+  String lawyerYears(int n) {
+    return '$n năm kinh nghiệm';
+  }
+
+  @override
+  String lawyerReviewCount(int count) {
+    return '($count đánh giá)';
+  }
+
+  @override
+  String get lawyerNoReviews => 'Chưa có đánh giá';
+
+  @override
+  String lawyerPriceFrom(String price) {
+    return 'Từ $price';
+  }
+
+  @override
+  String get lawyerNotFound =>
+      'Hồ sơ này không tồn tại hoặc luật sư đang tạm ngưng hoạt động.';
+
+  @override
+  String completedSessions(int count) {
+    return '$count phiên tư vấn đã hoàn thành';
+  }
+
+  @override
+  String get notAccepting => 'Luật sư đang tạm ngưng nhận yêu cầu mới.';
+
+  @override
+  String get about => 'Giới thiệu';
+
+  @override
+  String get practiceInfo => 'Thông tin hành nghề';
+
+  @override
+  String get barAssociation => 'Đoàn luật sư';
+
+  @override
+  String get lawFirm => 'Tổ chức hành nghề';
+
+  @override
+  String get province => 'Khu vực';
+
+  @override
+  String get experience => 'Kinh nghiệm';
+
+  @override
+  String yearsValue(int n) {
+    return '$n năm';
+  }
+
+  @override
+  String get memberSince => 'Tham gia từ';
+
+  @override
+  String get verifiedNote =>
+      'Chứng chỉ hành nghề và thẻ luật sư đã được LegalMateVN kiểm tra trước khi hồ sơ được hiển thị.';
+
+  @override
+  String get practiceAreas => 'Lĩnh vực chuyên môn';
+
+  @override
+  String get services => 'Dịch vụ tư vấn & chi phí';
+
+  @override
+  String get servicesEmpty => 'Luật sư chưa mở dịch vụ tư vấn nào.';
+
+  @override
+  String minutes(int n) {
+    return '$n phút';
+  }
+
+  @override
+  String get channelChatOnly => 'Chỉ nhắn tin';
+
+  @override
+  String get channelChatAndCall => 'Nhắn tin + gọi điện';
+
+  @override
+  String get instantBadge => 'Có tư vấn ngay';
+
+  @override
+  String get work => 'Quá trình công tác';
+
+  @override
+  String get education => 'Học vấn';
+
+  @override
+  String get present => 'nay';
+
+  @override
+  String get reviewsTitle => 'Đánh giá của khách hàng';
+
+  @override
+  String get reviewsEmpty =>
+      'Chưa có đánh giá nào. Đánh giá chỉ được gửi sau khi phiên tư vấn hoàn thành.';
+
+  @override
+  String get reviewsMore => 'Xem thêm đánh giá';
+
+  @override
+  String get anonymousReviewer => 'Người dùng ẩn danh';
+
+  @override
+  String get priceFromLabel => 'Chỉ từ';
+
+  @override
+  String get bookConsultation => 'Đặt lịch tư vấn';
+
+  @override
+  String get bookingComingSoon =>
+      'Đặt lịch trên app sẽ có ở bản cập nhật sau. Hiện bạn có thể đặt trên web.';
+
+  @override
+  String get assistantSignIn =>
+      'Đăng nhập để hỏi Trợ lý AI và xem lại các cuộc trò chuyện.';
+
+  @override
+  String assistantGreeting(String name) {
+    return 'Xin chào $name';
+  }
+
+  @override
+  String get assistantWelcome =>
+      'Tôi có thể giúp gì cho bạn về các vấn đề pháp lý hôm nay?';
+
+  @override
+  String get tryAsking => 'Thử hỏi';
+
+  @override
+  String suggestionQuestion(String title) {
+    return 'Pháp luật quy định thế nào về $title?';
+  }
+
+  @override
+  String suggestionCrimeQuestion(String title) {
+    return '$title bị xử lý thế nào?';
+  }
+
+  @override
+  String get assistantPlaceholder => 'Hỏi tôi bất cứ điều gì...';
+
+  @override
+  String get aiDisclaimer =>
+      'AI có thể tạo ra thông tin không chính xác. Hãy xác minh các thông tin quan trọng.';
+
+  @override
+  String get send => 'Gửi';
+
+  @override
+  String get stopAnswer => 'Dừng trả lời';
+
+  @override
+  String get newChat => 'Cuộc trò chuyện mới';
+
+  @override
+  String get noChats => 'Chưa có cuộc trò chuyện nào.';
+
+  @override
+  String get pinnedChats => 'Đã ghim';
+
+  @override
+  String get recentChats => 'Gần đây';
+
+  @override
+  String get untitledChat => 'Cuộc trò chuyện mới';
+
+  @override
+  String get deleteChatHint => 'Nhấn giữ một cuộc trò chuyện để xoá.';
+
+  @override
+  String get deleteChatTitle => 'Xoá cuộc trò chuyện?';
+
+  @override
+  String deleteChatBody(String title) {
+    return '\"$title\" sẽ bị xoá vĩnh viễn.';
+  }
+
+  @override
+  String get delete => 'Xoá';
+
+  @override
+  String get thinking => 'Đang suy nghĩ...';
+
+  @override
+  String get answerError => 'Không nhận được câu trả lời. Vui lòng thử lại.';
+
+  @override
+  String get sources => 'Nguồn';
+
+  @override
+  String suggestAreaTitle(String area) {
+    return 'Luật sư $area có thể giúp bạn';
+  }
+
+  @override
+  String get suggestTopTitle => 'Luật sư được đánh giá cao có thể giúp bạn';
+
+  @override
+  String suggestSeeArea(String area) {
+    return 'Xem tất cả luật sư $area';
+  }
+
+  @override
+  String get suggestSeeAll => 'Tìm luật sư';
+
+  @override
+  String get draftTitle => 'Form đặt lịch đã điền sẵn';
+
+  @override
+  String get draftInstant => 'Tư vấn ngay, khi luật sư nhận';
+
+  @override
+  String get draftOpenProfile => 'Xem hồ sơ luật sư';
 }

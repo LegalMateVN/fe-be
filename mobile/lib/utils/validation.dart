@@ -1,0 +1,54 @@
+// Form checks shown right under each field. They match
+// frontend/lib/validation.ts, which in turn matches the backend DTOs
+// (CreateUserDto): the backend still checks everything again.
+
+final _lowercase = RegExp('[a-z]');
+final _uppercase = RegExp('[A-Z]');
+final _digit = RegExp(r'\d');
+final _specialChar = RegExp('[^A-Za-z0-9]');
+final _vnPhone = RegExp(r'^(\+84|0)(3|5|7|8|9)\d{8}$');
+final _email = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
+
+const minAgeYears = 14;
+const minNameLength = 4;
+const minPasswordLength = 8;
+
+enum EmailError { required, invalid }
+
+enum PhoneError { required, invalid }
+
+enum PasswordError { required, tooShort, weak }
+
+enum DateOfBirthError { required, tooYoung }
+
+EmailError? validateEmail(String email) {
+  final trimmed = email.trim();
+  if (trimmed.isEmpty) return EmailError.required;
+  if (!_email.hasMatch(trimmed)) return EmailError.invalid;
+  return null;
+}
+
+PhoneError? validatePhone(String phone) {
+  final trimmed = phone.trim();
+  if (trimmed.isEmpty) return PhoneError.required;
+  if (!_vnPhone.hasMatch(trimmed)) return PhoneError.invalid;
+  return null;
+}
+
+PasswordError? validatePassword(String password) {
+  if (password.isEmpty) return PasswordError.required;
+  if (password.length < minPasswordLength) return PasswordError.tooShort;
+  final strong =
+      _lowercase.hasMatch(password) &&
+      _uppercase.hasMatch(password) &&
+      _digit.hasMatch(password) &&
+      _specialChar.hasMatch(password);
+  return strong ? null : PasswordError.weak;
+}
+
+// By birth year only, like IsMinAge on the backend.
+DateOfBirthError? validateDateOfBirth(DateTime? dateOfBirth, {DateTime? now}) {
+  if (dateOfBirth == null) return DateOfBirthError.required;
+  final age = (now ?? DateTime.now()).year - dateOfBirth.year;
+  return age >= minAgeYears ? null : DateOfBirthError.tooYoung;
+}

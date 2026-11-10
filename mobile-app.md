@@ -222,6 +222,22 @@ Làm trên nhánh `feat/auth-refresh-token`, PR vào `develop`.
 
 ## 6. Bước 2 — dựng app Flutter
 
+**Lớp 1 xong** ở nhánh `feat/mobile-app-shell` (2026-11-10): toolchain cài
+trong thư mục người dùng (Flutter 3.47 ở `~/development/flutter`, JDK 21 cho
+Gradle, Android SDK 36, emulator `legalmate_api35`; `source
+~/development/env.sh` để có `PATH`), khung `fe-be/mobile/`, đăng nhập/đăng ký,
+refresh token, điều hướng theo vai. Cách chạy, bố cục và chi tiết phiên đăng
+nhập ở [`mobile/README.md`](./mobile/README.md). Đã chốt thêm khi làm:
+
+- Khu khách **công khai** như web (xem được trang chủ, tab nào cần tài khoản
+  thì hiện nút đăng nhập); khu luật sư chỉ cho luật sư.
+- Thư viện: `dio`, `flutter_secure_storage`, `flutter_riverpod` 3,
+  `go_router`, `intl` + `gen-l10n` (ARB vi/en, theo ngôn ngữ máy, mặc định vi).
+- Gradle để heap 3 GB (`android/gradle.properties`): mặc định 8 GB của
+  template cộng Docker của backend làm máy hết RAM.
+
+Phần dưới là kế hoạch lúc viết file.
+
 ### Chưa có toolchain trên máy
 
 `flutter` **chưa cài**, chưa có Android SDK. Java trên máy là **OpenJDK 25**,

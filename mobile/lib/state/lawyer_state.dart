@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/lawyer.dart';
 import '../models/lawyer_query.dart';
 import '../models/practice_area.dart';
-import '../services/api_exception.dart';
+import '../services/core/api_exception.dart';
 import '../services/lawyer_directory_service.dart';
 import 'auth_state.dart';
 

@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import '../models/chat.dart';
-import 'api_exception.dart';
-import 'sse.dart';
+import 'core/api_exception.dart';
+import 'core/sse.dart';
 
 // One event of POST .../messages/stream (see dispatchStreamEvent in
 // frontend/services/chat.service.ts).

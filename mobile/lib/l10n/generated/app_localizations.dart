@@ -233,7 +233,7 @@ abstract class AppLocalizations {
   /// No description provided for @loginTitle.
   ///
   /// In vi, this message translates to:
-  /// **'Đăng nhập LegalMateVN'**
+  /// **'Đăng nhập'**
   String get loginTitle;
 
   /// No description provided for @loginSubtitle.
@@ -1135,6 +1135,294 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Xem hồ sơ luật sư'**
   String get draftOpenProfile;
+
+  /// No description provided for @accountSignInTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản của bạn'**
+  String get accountSignInTitle;
+
+  /// No description provided for @assistantSignInTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trợ lý AI pháp luật'**
+  String get assistantSignInTitle;
+
+  /// No description provided for @authHello.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xin chào!'**
+  String get authHello;
+
+  /// No description provided for @authGreeting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chào mừng\nbạn quay lại,'**
+  String get authGreeting;
+
+  /// No description provided for @createAccount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo tài khoản mới'**
+  String get createAccount;
+
+  /// No description provided for @changePassword.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi mật khẩu'**
+  String get changePassword;
+
+  /// No description provided for @chatHistory.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch sử trò chuyện'**
+  String get chatHistory;
+
+  /// No description provided for @comingSoonShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sắp có'**
+  String get comingSoonShort;
+
+  /// No description provided for @comingSoonTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang được xây dựng'**
+  String get comingSoonTitle;
+
+  /// No description provided for @consultationsDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên đã tư vấn'**
+  String get consultationsDone;
+
+  /// No description provided for @draftService.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ'**
+  String get draftService;
+
+  /// No description provided for @draftDuration.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thời lượng'**
+  String get draftDuration;
+
+  /// No description provided for @draftPrice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chi phí'**
+  String get draftPrice;
+
+  /// No description provided for @draftTime.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thời gian'**
+  String get draftTime;
+
+  /// No description provided for @editProfile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉnh sửa thông tin'**
+  String get editProfile;
+
+  /// No description provided for @emailVerified.
+  ///
+  /// In vi, this message translates to:
+  /// **'Email đã xác thực'**
+  String get emailVerified;
+
+  /// No description provided for @forgotPasswordHeading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lấy lại mật khẩu'**
+  String get forgotPasswordHeading;
+
+  /// No description provided for @homePromoTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tư vấn pháp lý\ngọn trong 1 chạm'**
+  String get homePromoTitle;
+
+  /// No description provided for @homeSearchHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm luật sư, lĩnh vực...'**
+  String get homeSearchHint;
+
+  /// No description provided for @lawyerHello.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chào LS. {name}'**
+  String lawyerHello(String name);
+
+  /// No description provided for @lawyerProfileTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ luật sư'**
+  String get lawyerProfileTitle;
+
+  /// No description provided for @lawyerSchedule.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch rảnh'**
+  String get lawyerSchedule;
+
+  /// No description provided for @lawyerServices.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ'**
+  String get lawyerServices;
+
+  /// No description provided for @lawyersEmptyHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử bỏ bớt bộ lọc hoặc tìm theo tên khác.'**
+  String get lawyersEmptyHint;
+
+  /// No description provided for @notAcceptingShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạm ngưng nhận yêu cầu'**
+  String get notAcceptingShort;
+
+  /// No description provided for @notifications.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông báo'**
+  String get notifications;
+
+  /// No description provided for @personalInfo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin cá nhân'**
+  String get personalInfo;
+
+  /// No description provided for @profileApproved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ đã được duyệt'**
+  String get profileApproved;
+
+  /// No description provided for @profileApprovedHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách hàng đang thấy hồ sơ và đặt lịch với bạn.'**
+  String get profileApprovedHint;
+
+  /// No description provided for @profilePending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ đang chờ duyệt'**
+  String get profilePending;
+
+  /// No description provided for @profilePendingHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'LegalMateVN đang kiểm tra chứng chỉ và giấy tờ của bạn.'**
+  String get profilePendingHint;
+
+  /// No description provided for @profileRejected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ bị từ chối'**
+  String get profileRejected;
+
+  /// No description provided for @profileRejectedHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hãy cập nhật hồ sơ theo góp ý rồi gửi duyệt lại.'**
+  String get profileRejectedHint;
+
+  /// No description provided for @profileDraft.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn thiện hồ sơ hành nghề'**
+  String get profileDraft;
+
+  /// No description provided for @profileDraftHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điền thông tin, tải giấy tờ rồi gửi duyệt để nhận khách.'**
+  String get profileDraftHint;
+
+  /// No description provided for @reviewsEmptyTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có đánh giá'**
+  String get reviewsEmptyTitle;
+
+  /// No description provided for @ruleLength.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu ít nhất 8 ký tự'**
+  String get ruleLength;
+
+  /// No description provided for @ruleLowercase.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có chứa chữ thường'**
+  String get ruleLowercase;
+
+  /// No description provided for @ruleUppercase.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có chứa chữ hoa'**
+  String get ruleUppercase;
+
+  /// No description provided for @ruleDigit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có chứa chữ số'**
+  String get ruleDigit;
+
+  /// No description provided for @ruleSpecial.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có chứa ký tự đặc biệt'**
+  String get ruleSpecial;
+
+  /// No description provided for @settings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cài đặt'**
+  String get settings;
+
+  /// No description provided for @signInPromptTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa đăng nhập'**
+  String get signInPromptTitle;
+
+  /// No description provided for @sortBy.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sắp xếp theo'**
+  String get sortBy;
+
+  /// No description provided for @tabAssistantShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trợ lý AI'**
+  String get tabAssistantShort;
+
+  /// No description provided for @tabOverview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng quan'**
+  String get tabOverview;
+
+  /// No description provided for @walletBalance.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số dư ví'**
+  String get walletBalance;
+
+  /// No description provided for @tabConsultationsShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch hẹn'**
+  String get tabConsultationsShort;
 }
 
 class _AppLocalizationsDelegate

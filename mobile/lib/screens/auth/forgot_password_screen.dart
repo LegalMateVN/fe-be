@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import '../../router/app_router.dart';
-import '../../services/api_exception.dart';
+import '../../l10n/validation_messages.dart';
+import '../../services/core/api_exception.dart';
 import '../../state/auth_state.dart';
-import '../../widgets/auth_scaffold.dart';
-import '../../widgets/form_message.dart';
-import '../../widgets/validation_messages.dart';
+import '../../theme/tokens/dimens.dart';
+import '../../widgets/layout/form_scaffold.dart';
+import '../../widgets/ui/app_button.dart';
+import '../../widgets/ui/app_text_field.dart';
+import '../../widgets/ui/form_banner.dart';
 
 // Asks for the reset email; the link in it opens the web page, where the
 // new password is set.
@@ -55,48 +56,41 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AuthScaffold(
+    return FormScaffold(
       title: l10n.forgotPasswordTitle,
-      subtitle: l10n.forgotPasswordSubtitle,
-      showBack: true,
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextFormField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.done,
-              autofillHints: const [AutofillHints.email],
-              onFieldSubmitted: (_) => _submit(),
-              decoration: InputDecoration(
-                labelText: l10n.email,
-                hintText: 'email@example.com',
-              ),
-              validator: l10n.emailError,
-            ),
-            const SizedBox(height: 20),
-            if (_error != null) ...[
-              FormMessage.error(_error!),
-              const SizedBox(height: 16),
-            ],
-            if (_sent != null) ...[
-              FormMessage.success(_sent!),
-              const SizedBox(height: 16),
-            ],
-            FilledButton(
-              onPressed: _submitting ? null : _submit,
-              child: Text(l10n.forgotPasswordSubmit),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => context.go(Routes.login),
-              child: Text(l10n.backToLogin),
-            ),
-          ],
-        ),
+      heading: l10n.forgotPasswordHeading,
+      subheading: l10n.forgotPasswordSubtitle,
+      submit: AppButton(
+        key: const Key('forgot.submit'),
+        label: l10n.forgotPasswordSubmit,
+        loading: _submitting,
+        onPressed: _submit,
       ),
+      children: [
+        Form(
+          key: _formKey,
+          child: AppTextField(
+            controller: _email,
+            fieldKey: const Key('forgot.email'),
+            label: l10n.email,
+            hint: 'email@example.com',
+            required: true,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.done,
+            autofillHints: const [AutofillHints.email],
+            onSubmitted: (_) => _submit(),
+            validator: l10n.emailError,
+          ),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: Space.md),
+          FormBanner.error(_error!),
+        ],
+        if (_sent != null) ...[
+          const SizedBox(height: Space.md),
+          FormBanner.success(_sent!),
+        ],
+      ],
     );
   }
 }

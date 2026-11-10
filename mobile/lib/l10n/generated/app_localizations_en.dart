@@ -78,7 +78,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get registering => 'Creating account...';
 
   @override
-  String get loginTitle => 'Sign in to LegalMateVN';
+  String get loginTitle => 'Sign in';
 
   @override
   String get loginSubtitle => 'For clients and lawyers alike';
@@ -619,4 +619,154 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get draftOpenProfile => 'See the lawyer\'s profile';
+
+  @override
+  String get accountSignInTitle => 'Your account';
+
+  @override
+  String get assistantSignInTitle => 'AI legal assistant';
+
+  @override
+  String get authHello => 'Hello!';
+
+  @override
+  String get authGreeting => 'Welcome\nback,';
+
+  @override
+  String get createAccount => 'Create an account';
+
+  @override
+  String get changePassword => 'Change password';
+
+  @override
+  String get chatHistory => 'Conversations';
+
+  @override
+  String get comingSoonShort => 'Coming soon';
+
+  @override
+  String get comingSoonTitle => 'On its way';
+
+  @override
+  String get consultationsDone => 'Consultations done';
+
+  @override
+  String get draftService => 'Service';
+
+  @override
+  String get draftDuration => 'Length';
+
+  @override
+  String get draftPrice => 'Price';
+
+  @override
+  String get draftTime => 'Time';
+
+  @override
+  String get editProfile => 'Edit details';
+
+  @override
+  String get emailVerified => 'Email verified';
+
+  @override
+  String get forgotPasswordHeading => 'Reset your password';
+
+  @override
+  String get homePromoTitle => 'Legal advice\nin one tap';
+
+  @override
+  String get homeSearchHint => 'Find a lawyer, an area...';
+
+  @override
+  String lawyerHello(String name) {
+    return 'Hello, $name';
+  }
+
+  @override
+  String get lawyerProfileTitle => 'Lawyer profile';
+
+  @override
+  String get lawyerSchedule => 'Schedule';
+
+  @override
+  String get lawyerServices => 'Services';
+
+  @override
+  String get lawyersEmptyHint => 'Try fewer filters or another name.';
+
+  @override
+  String get notAcceptingShort => 'Not taking requests';
+
+  @override
+  String get notifications => 'Notifications';
+
+  @override
+  String get personalInfo => 'Personal details';
+
+  @override
+  String get profileApproved => 'Profile approved';
+
+  @override
+  String get profileApprovedHint =>
+      'Clients can see your profile and book you.';
+
+  @override
+  String get profilePending => 'Profile under review';
+
+  @override
+  String get profilePendingHint =>
+      'LegalMateVN is checking your certificate and documents.';
+
+  @override
+  String get profileRejected => 'Profile rejected';
+
+  @override
+  String get profileRejectedHint =>
+      'Update your profile as advised and submit it again.';
+
+  @override
+  String get profileDraft => 'Complete your profile';
+
+  @override
+  String get profileDraftHint =>
+      'Fill it in, upload your documents and submit it to take clients.';
+
+  @override
+  String get reviewsEmptyTitle => 'No reviews yet';
+
+  @override
+  String get ruleLength => 'At least 8 characters';
+
+  @override
+  String get ruleLowercase => 'A lowercase letter';
+
+  @override
+  String get ruleUppercase => 'An uppercase letter';
+
+  @override
+  String get ruleDigit => 'A number';
+
+  @override
+  String get ruleSpecial => 'A special character';
+
+  @override
+  String get settings => 'Settings';
+
+  @override
+  String get signInPromptTitle => 'You\'re not signed in';
+
+  @override
+  String get sortBy => 'Sort by';
+
+  @override
+  String get tabAssistantShort => 'AI';
+
+  @override
+  String get tabOverview => 'Overview';
+
+  @override
+  String get walletBalance => 'Wallet balance';
+
+  @override
+  String get tabConsultationsShort => 'Bookings';
 }

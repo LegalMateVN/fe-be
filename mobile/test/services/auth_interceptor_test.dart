@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legalmate/models/auth.dart';
-import 'package:legalmate/services/api_client.dart';
-import 'package:legalmate/services/api_exception.dart';
+import 'package:legalmate/services/core/api_client.dart';
+import 'package:legalmate/services/core/api_exception.dart';
 import 'package:legalmate/services/auth_service.dart';
-import 'package:legalmate/services/auth_session.dart';
+import 'package:legalmate/services/core/auth_session.dart';
 
 import '../support/fakes.dart';
 

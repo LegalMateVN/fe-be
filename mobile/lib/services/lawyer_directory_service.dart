@@ -4,7 +4,7 @@ import '../models/lawyer.dart';
 import '../models/lawyer_query.dart';
 import '../models/paged.dart';
 import '../models/practice_area.dart';
-import 'api_exception.dart';
+import 'core/api_exception.dart';
 
 // The public lawyer endpoints, no sign-in needed, as
 // frontend/services/lawyer-directory.service.ts and

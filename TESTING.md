@@ -107,6 +107,10 @@ Ngân hàng ngoài 15 mã trong `BANK_BINS` thì nút "Chi qua PayOS" không hi�
 | Tư vấn ngay | Luật sư bật "Sẵn sàng tư vấn ngay" → khách vào `/lawyers?now=1` → gửi yêu cầu | Luật sư thấy hộp thoại + tiếng bíp; quá 2 phút không nhận thì tự huỷ và hoàn tiền |
 | Khiếu nại | Khách khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ | Phiên **Tranh chấp**, cron ngừng chốt thu nhập; admin xử ở `/admin/reports` (bác hoặc hoàn một phần/toàn bộ) |
 | Phiên quá giờ chưa có kết quả | Để phiên hết giờ mà luật sư không nộp kết quả | Hiện ở tab "Quá giờ chưa có kết quả" của `/admin/consultations`; admin đọc được tin nhắn và huỷ-hoàn kèm lý do |
+| Giữ đăng nhập | Đăng nhập, mở DevTools → Application: localStorage `auth-storage` chỉ có `user`, cookie `legalmate_refresh` của backend có cờ HttpOnly. Tải lại trang, mở tab mới | Vẫn đăng nhập (trang gọi `/auth/refresh`); `document.cookie` không thấy refresh token |
+| Đăng xuất nhiều tab | Mở hai tab cùng tài khoản, đăng xuất ở một tab | Tab kia tự thoát về trang đăng nhập; đăng nhập lại ở một tab thì tab kia cũng vào lại không cần tải lại |
+| Đăng xuất từng thiết bị | Đăng nhập trên hai trình duyệt (hoặc một cửa sổ ẩn danh), đăng xuất ở một bên | Bên kia vẫn dùng bình thường, kể cả sau 15 phút (token tự gia hạn) |
+| Đổi / quên mật khẩu | Đăng nhập hai trình duyệt; đổi mật khẩu ở `/profile` của trình duyệt A. Lần sau: quên mật khẩu → đặt lại qua link Mailpit | Đổi: A vẫn đăng nhập, B bị đẩy ra trong tối đa 15 phút. Đặt lại: cả hai bị đẩy ra |
 | Xoá tài khoản | `/profile` → xoá tài khoản | Xoá mềm, nằm mục "Đã xoá" của admin, khôi phục được trong 14 ngày; còn tiền trong ví thì bị chặn |
 | Dock chat nổi | Ở một trang bất kỳ (`/lawyers`, `/lawyer/earnings`…) bấm nút tròn tin nhắn góc phải dưới | Cửa sổ nhỏ mở **bên trái** cột nút, căn cùng mép dưới: danh sách → chọn người → nhắn. Chuyển sang trang khác (bấm link, không F5) thì cửa sổ vẫn mở đúng phòng cũ |
 | Dock và trợ lý AI | Mở dock rồi bấm nút trợ lý AI, và ngược lại | Hai ô dùng chung một chỗ nên mở cái này thì cái kia thu lại, không đè lên nhau |
@@ -220,6 +224,10 @@ lệch bất biến §6.
   `PAYMENT_WEBHOOK_BASE_URL` và chạy
   `npm run payos:webhook -- <url>/payments/payos/webhook`. Chi hộ **không có**
   webhook, luôn đối soát bằng cron.
+- **Cookie đăng nhập**: site và API phải chung tên miền gốc (vd `legalmate.vn`
+  + `api.legalmate.vn`), chạy HTTPS, origin của site có trong `CORS_ORIGINS`.
+  Áp thời hạn token lên Keycloak đang chạy (lệnh trong README, mục Quick
+  start); mọi người đăng nhập lại một lần.
 - **Keycloak**: đặt `KEYCLOAK_PUBLIC_URL` là địa chỉ công khai của Keycloak
   (link trong email và `iss` của token), `KEYCLOAK_SMTP_*` trỏ tới SMTP thật,
   đổi `KEYCLOAK_ADMIN_PASSWORD`; nên chạy `start` + Postgres thay vì

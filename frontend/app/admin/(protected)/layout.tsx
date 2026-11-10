@@ -25,6 +25,7 @@ import {
 
 import { NotificationBell } from "@/components/notification-bell";
 import { logStoreError } from "@/lib/api-error";
+import { signOut } from "@/lib/auth-session";
 import * as lawyerAdminService from "@/services/lawyer-admin.service";
 import { useAuthStore } from "@/store/auth-store";
 import {
@@ -71,7 +72,6 @@ export default function AdminLayout({
 }) {
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
-  const logout = useAuthStore((state) => state.logout);
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useTranslation();
@@ -107,8 +107,8 @@ export default function AdminLayout({
     return null;
   }
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await signOut();
     router.push("/admin/login");
   };
 

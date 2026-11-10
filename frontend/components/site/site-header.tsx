@@ -34,6 +34,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useTranslation } from "@/hooks/use-translation";
+import { signOut } from "@/lib/auth-session";
 import { loginPathFor } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
@@ -63,7 +64,6 @@ const BAR_ICON_BUTTON =
 export function SiteHeader({ compact = false }: { compact?: boolean }) {
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
-  const logout = useAuthStore((state) => state.logout);
   // Kept current by the realtime store: a hint, a reconnect or its poll
   // timer refreshes it (phase2-data-model.md §4, realtime).
   const unreadMessages = useRealtimeStore(selectUnreadMessages);
@@ -92,8 +92,8 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
     }
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await signOut();
     setShowLogoutConfirm(false);
     router.push("/");
   };

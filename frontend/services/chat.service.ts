@@ -1,5 +1,5 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
-import { useAuthStore } from "@/store/auth-store";
+import { getAccessToken } from "@/lib/auth-session";
 import type {
   AttachmentPayload,
   ChatBookingDraft,
@@ -165,7 +165,8 @@ export async function sendMessageStream(
   signal?: AbortSignal,
   attachments?: AttachmentPayload[],
 ): Promise<void> {
-  const token = useAuthStore.getState().token;
+  // A plain fetch skips apiClient's interceptors, so refresh here.
+  const token = await getAccessToken();
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
   const response = await fetch(

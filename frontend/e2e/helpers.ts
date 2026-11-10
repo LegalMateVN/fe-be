@@ -1,5 +1,6 @@
 import type { APIRequestContext, APIResponse, Page } from "@playwright/test";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const API_URL = process.env.E2E_API_URL ?? "http://localhost:3000";
@@ -18,7 +19,7 @@ export const ADMIN = {
 export const ADMIN_SESSION_FILE = join(__dirname, ".auth", "admin.json");
 
 export function adminSession(): Session {
-  return JSON.parse(readFileSync(ADMIN_SESSION_FILE, "utf8")) as Session;
+  return freshSession(ADMIN_SESSION_FILE);
 }
 
 // A regular user registered and logged in once per run by global-setup.ts
@@ -27,13 +28,59 @@ export function adminSession(): Session {
 export const USER_SESSION_FILE = join(__dirname, ".auth", "user.json");
 
 export function userSession(): Session {
-  return JSON.parse(readFileSync(USER_SESSION_FILE, "utf8")) as Session;
+  return freshSession(USER_SESSION_FILE);
+}
+
+// The shared sessions outlive their access token (15 minutes, a run takes
+// longer): one about to expire is refreshed and written back. Kept
+// synchronous — dozens of call sites read `adminSession().token` inline —
+// by refreshing in a child process.
+function freshSession(file: string): Session {
+  const session = JSON.parse(readFileSync(file, "utf8")) as Session;
+  if (!expiresWithin(session.token, 120_000)) return session;
+  const refreshed = JSON.parse(
+    execFileSync(
+      process.execPath,
+      [
+        "-e",
+        `fetch(process.argv[1] + "/auth/refresh", {
+           method: "POST",
+           headers: { "Content-Type": "application/json" },
+           body: JSON.stringify({ refresh_token: process.argv[2] }),
+         })
+           .then((r) => r.json())
+           .then((body) => process.stdout.write(JSON.stringify(body.data)));`,
+        API_URL,
+        session.refreshToken,
+      ],
+      { encoding: "utf8" },
+    ),
+  ) as { access_token: string; refresh_token: string } | null;
+  if (!refreshed) throw new Error(`Refreshing the session in ${file} failed`);
+  const next = {
+    ...session,
+    token: refreshed.access_token,
+    refreshToken: refreshed.refresh_token,
+  };
+  writeFileSync(file, JSON.stringify(next));
+  return next;
+}
+
+function expiresWithin(token: string, ms: number): boolean {
+  const payload = JSON.parse(
+    Buffer.from(token.split(".")[1], "base64url").toString("utf8"),
+  ) as { exp: number };
+  return payload.exp * 1000 - ms <= Date.now();
 }
 
 export const STRONG_PASSWORD = "StrongPassword123@";
 
 export interface Session {
+  // The access token, valid 15 minutes.
   token: string;
+  // API calls carry no Origin, so the backend answers them with the refresh
+  // token in the body (a browser gets it as a cookie instead).
+  refreshToken: string;
   user: { id: number; role: string; name: string; email: string };
 }
 
@@ -75,8 +122,8 @@ export async function apiLogin(
   if (!response.ok()) {
     throw new Error(`Login failed for ${email}: HTTP ${response.status()}`);
   }
-  const { access_token, user } = (await response.json()).data;
-  return { token: access_token, user };
+  const { access_token, refresh_token, user } = (await response.json()).data;
+  return { token: access_token, refreshToken: refresh_token, user };
 }
 
 // The newest confirmation link Keycloak mailed to this address. Waits a
@@ -139,20 +186,36 @@ export async function confirmEmail(
   }
 }
 
-// Starts the page already logged in, the way the app persists the session
-// (zustand persist in store/auth-store.ts), so a spec doesn't have to go
-// through the login form when that isn't what it tests.
+// Starts the page already logged in, the way a browser keeps the session
+// (keycloak-auth.md, "Phiên đăng nhập"): the refresh token as the backend's
+// HttpOnly cookie, and the user in localStorage (store/auth-store.ts). The
+// page then fetches its access token from /auth/refresh like after a
+// reload. Spares a spec the login form when that isn't what it tests.
 export async function useSession(page: Page, session: Session): Promise<void> {
+  await page.context().addCookies([
+    {
+      name: REFRESH_COOKIE,
+      value: session.refreshToken,
+      domain: new URL(API_URL).hostname,
+      path: "/auth",
+      httpOnly: true,
+      secure: true,
+      sameSite: "Strict",
+    },
+  ]);
   await page.addInitScript(
-    ({ token, user }) => {
+    ({ user }) => {
       window.localStorage.setItem(
         "auth-storage",
-        JSON.stringify({ state: { token, user }, version: 0 }),
+        JSON.stringify({ state: { user }, version: 0 }),
       );
     },
-    { token: session.token, user: session.user },
+    { user: session.user },
   );
 }
+
+// backend/src/modules/auth/auth-cookie.ts
+export const REFRESH_COOKIE = "legalmate_refresh";
 
 // A soft delete like any other — the account stays in the admin's Deleted
 // list until the purge job removes it after the grace period. An account a

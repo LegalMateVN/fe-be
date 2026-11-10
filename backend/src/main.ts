@@ -8,18 +8,14 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { corsOrigins } from './common/cors-origins';
 import { AllExceptionsFilter } from './filters/http-exception.filter';
 import { LocalizationInterceptor } from './interceptors/localization.interceptor';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  const allowedOrigins = (
-    process.env.CORS_ORIGINS ?? 'http://localhost:3000,http://localhost:3001'
-  )
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  const allowedOrigins = corsOrigins();
 
   app.enableCors({
     origin: (origin, callback) => {

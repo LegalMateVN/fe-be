@@ -2,9 +2,10 @@ import { ConfigService } from '@nestjs/config';
 import {
   KeycloakConflictError,
   KeycloakLoginError,
+  KeycloakSessionError,
   KeycloakUnavailableError,
 } from './keycloak.errors';
-import { KeycloakService } from './keycloak.service';
+import { KeycloakService, readTokenClaims } from './keycloak.service';
 
 const CONFIG: Record<string, string> = {
   KEYCLOAK_URL: 'http://keycloak:8080/',
@@ -133,6 +134,91 @@ describe('KeycloakService', () => {
       await expect(
         service().passwordGrant('a@example.com', 'x'),
       ).rejects.toBeInstanceOf(KeycloakUnavailableError);
+    });
+  });
+
+  describe('refreshGrant', () => {
+    it('trades the refresh token for new tokens of the same session', async () => {
+      fetchMock.mockResolvedValueOnce(json(200, TOKENS));
+
+      await expect(service().refreshGrant('old-refresh')).resolves.toEqual({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+        expiresIn: 900,
+        refreshExpiresIn: 86400,
+      });
+      const { url, init } = call(0);
+      expect(url).toBe(TOKEN_URL);
+      const form = init.body as URLSearchParams;
+      expect(form.get('grant_type')).toBe('refresh_token');
+      expect(form.get('refresh_token')).toBe('old-refresh');
+      expect(form.get('client_secret')).toBe('secret');
+    });
+
+    it.each(['Session not active', 'Token is not active', 'Invalid refresh token'])(
+      'reports invalid_grant "%s" as a session that has ended',
+      async (description) => {
+        fetchMock.mockResolvedValueOnce(
+          json(400, { error: 'invalid_grant', error_description: description }),
+        );
+
+        await expect(service().refreshGrant('x')).rejects.toBeInstanceOf(
+          KeycloakSessionError,
+        );
+      },
+    );
+
+    it('reports a server error as Keycloak being unavailable', async () => {
+      fetchMock.mockResolvedValueOnce(empty(502));
+
+      await expect(service().refreshGrant('x')).rejects.toBeInstanceOf(
+        KeycloakUnavailableError,
+      );
+    });
+  });
+
+  describe('sessions', () => {
+    it('ends every session of a user', async () => {
+      fetchMock
+        .mockResolvedValueOnce(serviceToken())
+        .mockResolvedValueOnce(empty(204));
+
+      await service().endAllSessions('abc');
+
+      expect(call(1).url).toBe(`${ADMIN_URL}/users/abc/logout`);
+      expect(call(1).init.method).toBe('POST');
+    });
+
+    it('ends every session but the one to keep, tolerating one already gone', async () => {
+      fetchMock
+        .mockResolvedValueOnce(serviceToken())
+        .mockResolvedValueOnce(
+          json(200, [{ id: 'keep' }, { id: 'phone' }, { id: 'gone' }]),
+        )
+        .mockResolvedValueOnce(empty(204))
+        .mockResolvedValueOnce(empty(404));
+
+      await service().endOtherSessions('abc', 'keep');
+
+      expect(call(1).url).toBe(`${ADMIN_URL}/users/abc/sessions`);
+      const deleted = fetchMock.mock.calls
+        .slice(2)
+        .map(([url, init]) => [url, (init as RequestInit).method]);
+      expect(deleted).toEqual([
+        [`${ADMIN_URL}/sessions/phone`, 'DELETE'],
+        [`${ADMIN_URL}/sessions/gone`, 'DELETE'],
+      ]);
+    });
+  });
+
+  it('reads the subject and session of a token Keycloak handed over', () => {
+    const payload = Buffer.from(
+      JSON.stringify({ sub: 'kc-7', sid: 'session-1' }),
+    ).toString('base64url');
+
+    expect(readTokenClaims(`header.${payload}.signature`)).toEqual({
+      sub: 'kc-7',
+      sid: 'session-1',
     });
   });
 

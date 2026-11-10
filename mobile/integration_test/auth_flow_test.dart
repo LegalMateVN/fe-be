@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:legalmate/app.dart';
 import 'package:legalmate/router/app_router.dart';
+import 'package:legalmate/router/routes.dart';
 import 'package:legalmate/state/auth_state.dart';
 
 // Runs on an emulator or phone against the real local backend (Keycloak
@@ -84,24 +85,24 @@ void main() {
     String email,
     String password,
   ) async {
-    await tester.tap(find.byKey(const Key('home.signIn')));
+    container.read(routerProvider).push(Routes.login);
     await settle(tester);
     await tester.enterText(find.byKey(const Key('login.email')), email);
-    await tester.enterText(
-      find.descendant(
-        of: find.byKey(const Key('login.password')),
-        matching: find.byType(EditableText),
-      ),
-      password,
-    );
+    await tester.enterText(find.byKey(const Key('login.password')), password);
     await tester.testTextInput.receiveAction(TextInputAction.done);
     // Signed in, or the error shown.
     await pumpUntil(
       tester,
       () =>
           container.read(authControllerProvider) is SignedIn ||
-          find.byIcon(Icons.error_outline).evaluate().isNotEmpty,
+          find.byKey(const Key('form.error')).evaluate().isNotEmpty,
     );
+  }
+
+  // To the end of a page, clear of the floating tab bar.
+  Future<void> scrollToEnd(WidgetTester tester) async {
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1200));
+    await settle(tester);
   }
 
   testWidgets('a client signs in, refreshes, and logs out for real', (
@@ -119,14 +120,15 @@ void main() {
     final session = container.read(authSessionProvider);
     expect(await session.refresh(), isNotNull);
 
-    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.tap(find.byKey(const Key('nav.Account')));
     await settle(tester);
     expect(find.text(client), findsOneWidget);
     await screenshot(tester, '03-client-account');
 
+    await scrollToEnd(tester);
     await tester.tap(find.byKey(const Key('account.logout')));
     await settle(tester);
-    await tester.tap(find.byKey(const Key('account.confirmLogout')));
+    await tester.tap(find.byKey(const Key('dialog.confirm')));
     await settle(tester);
     expect(container.read(authControllerProvider), isA<SignedOut>());
   });
@@ -153,11 +155,15 @@ void main() {
     await startApp(tester);
     await signIn(tester, lawyer, demoPassword);
 
-    expect(find.byIcon(Icons.account_balance_wallet_outlined), findsOneWidget);
-    expect(find.byKey(const Key('home.greeting')), findsNothing);
+    expect(find.byKey(const Key('nav.Overview')), findsOneWidget);
+    expect(find.byKey(const Key('nav.Home')), findsNothing);
+    await pumpUntil(
+      tester,
+      () => find.byKey(const Key('lawyer.verification')).evaluate().isNotEmpty,
+    );
     await screenshot(tester, '04-lawyer-area');
 
-    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.tap(find.byKey(const Key('nav.Account')));
     await settle(tester);
     expect(find.text(lawyer), findsOneWidget);
     await screenshot(tester, '05-lawyer-account');
@@ -177,17 +183,15 @@ void main() {
     await signIn(tester, client, 'Wrong@123');
 
     expect(container.read(authControllerProvider), isA<SignedOut>());
-    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(find.byKey(const Key('form.error')), findsOneWidget);
     await screenshot(tester, '07-wrong-password');
   });
 
   testWidgets('the register form', (tester) async {
     await startApp(tester);
-    await tester.tap(find.byKey(const Key('home.signIn')));
+    container.read(routerProvider).push(Routes.register);
     await settle(tester);
-    await tester.tap(find.byKey(const Key('login.register')));
-    await settle(tester);
-    await tester.ensureVisible(find.byKey(const Key('register.submit')));
+    await tester.enterText(find.byKey(const Key('register.password')), 'abc1');
     await tester.tap(find.byKey(const Key('register.submit')));
     await settle(tester);
     await screenshot(tester, '08-register-validation');

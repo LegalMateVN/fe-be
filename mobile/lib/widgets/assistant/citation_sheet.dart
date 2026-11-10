@@ -1,0 +1,56 @@
+import 'package:flutter/material.dart';
+
+import '../../models/chat.dart';
+import '../../theme/tokens/dimens.dart';
+import '../ui/status_pill.dart';
+
+// The quoted source of an answer: document, article / clause / point, text.
+class CitationSheet extends StatelessWidget {
+  const CitationSheet({super.key, required this.citation});
+
+  final Citation citation;
+
+  static Future<void> show(BuildContext context, Citation citation) =>
+      showModalBottomSheet<void>(
+        context: context,
+        // Over the floating tab bar, not under it.
+        useRootNavigator: true,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => CitationSheet(citation: citation),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final where = [
+      citation.article,
+      citation.clause,
+      citation.point,
+    ].whereType<String>().where((s) => s.isNotEmpty).join(', ');
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.6,
+      maxChildSize: 0.95,
+      builder: (context, scroll) => ListView(
+        controller: scroll,
+        padding: const EdgeInsets.fromLTRB(Space.page, 0, Space.page, Space.xl),
+        children: [
+          Text(
+            '[${citation.index}] ${citation.documentTitle ?? ''}',
+            style: theme.textTheme.titleLarge,
+          ),
+          if (where.isNotEmpty) ...[
+            const SizedBox(height: Space.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: StatusPill(label: where, tone: StatusTone.brand),
+            ),
+          ],
+          const SizedBox(height: Space.md),
+          SelectableText(citation.content, style: theme.textTheme.bodyMedium),
+        ],
+      ),
+    );
+  }
+}

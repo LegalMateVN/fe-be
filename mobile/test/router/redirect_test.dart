@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legalmate/models/auth_user.dart';
-import 'package:legalmate/router/app_router.dart';
+import 'package:legalmate/router/redirect.dart';
+import 'package:legalmate/router/routes.dart';
 import 'package:legalmate/state/auth_state.dart';
 
 import '../support/fakes.dart';
@@ -20,7 +21,7 @@ void main() {
     expect(redirectFor(signedOut, Routes.home), isNull);
     expect(redirectFor(signedOut, Routes.account), isNull);
     expect(redirectFor(signedOut, Routes.login), isNull);
-    expect(redirectFor(signedOut, Routes.lawyerConsultations), Routes.login);
+    expect(redirectFor(signedOut, Routes.lawyerHome), Routes.login);
   });
 
   test('a client stays in the client area', () {
@@ -32,12 +33,13 @@ void main() {
   });
 
   test('a lawyer stays in the lawyer area', () {
-    expect(redirectFor(lawyer, Routes.splash), Routes.lawyerConsultations);
-    expect(redirectFor(lawyer, Routes.login), Routes.lawyerConsultations);
-    expect(redirectFor(lawyer, Routes.home), Routes.lawyerConsultations);
-    expect(redirectFor(lawyer, Routes.lawyers), Routes.lawyerConsultations);
-    expect(redirectFor(lawyer, Routes.lawyerArea), Routes.lawyerConsultations);
+    expect(redirectFor(lawyer, Routes.splash), Routes.lawyerHome);
+    expect(redirectFor(lawyer, Routes.login), Routes.lawyerHome);
+    expect(redirectFor(lawyer, Routes.home), Routes.lawyerHome);
+    expect(redirectFor(lawyer, Routes.lawyers), Routes.lawyerHome);
+    expect(redirectFor(lawyer, Routes.lawyerArea), Routes.lawyerHome);
     expect(redirectFor(lawyer, Routes.lawyerAccount), isNull);
+    expect(redirectFor(lawyer, Routes.lawyerConsultations), isNull);
   });
 
   test('"/lawyers" (client search) is not mistaken for the lawyer area', () {

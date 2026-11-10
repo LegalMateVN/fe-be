@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
-import 'package:legalmate/services/session_store.dart';
+import 'package:legalmate/services/core/session_store.dart';
 
 class MemorySessionStore implements SessionStore {
   MemorySessionStore([this.session]);

@@ -21,7 +21,13 @@ class MemorySessionStore implements SessionStore {
 }
 
 class FakeResponse {
-  const FakeResponse(this.statusCode, [this.body]);
+  const FakeResponse(this.statusCode, [this.body]) : sse = null;
+
+  // A text/event-stream answer, one `data:` event per item.
+  const FakeResponse.sse(List<Map<String, dynamic>> events)
+    : statusCode = 200,
+      body = null,
+      sse = events;
 
   // Envelope `{ data, statusCode, message }`, as every backend endpoint.
   factory FakeResponse.ok(Object? data, {String message = 'OK'}) =>
@@ -36,6 +42,7 @@ class FakeResponse {
 
   final int statusCode;
   final Object? body;
+  final List<Map<String, dynamic>>? sse;
 }
 
 typedef FakeHandler = FutureOr<FakeResponse> Function(RequestOptions request);
@@ -73,6 +80,16 @@ class FakeBackend implements HttpClientAdapter {
       throw DioException.connectionError(
         requestOptions: options,
         reason: 'Fake backend is down',
+      );
+    }
+    final events = response.sse;
+    if (events != null) {
+      return ResponseBody.fromString(
+        events.map((event) => 'data: ${jsonEncode(event)}\n\n').join(),
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['text/event-stream'],
+        },
       );
     }
     return ResponseBody.fromString(
@@ -115,4 +132,64 @@ Map<String, dynamic> sessionJson({
   'refresh_token': refreshToken,
   'refresh_expires_in': 2592000,
   'user': user ?? userJson(),
+};
+
+// A paged list answer: `{ data, meta }`.
+FakeResponse pagedResponse(
+  List<Object?> items, {
+  int page = 1,
+  int? total,
+  int limit = 12,
+}) => FakeResponse(200, {
+  'data': items,
+  'statusCode': 200,
+  'message': 'OK',
+  'meta': {
+    'page': page,
+    'limit': limit,
+    'total': total ?? items.length,
+    'totalPages': total == null ? 1 : (total / limit).ceil(),
+  },
+});
+
+// The public lists the client screens read on start, empty unless a test
+// answers them itself.
+void stubCatalog(
+  FakeBackend backend, {
+  List<Map<String, dynamic>> lawyers = const [],
+  List<Map<String, dynamic>> areas = const [],
+}) => backend
+  ..on('GET /lawyers', (_) => pagedResponse(lawyers))
+  ..on('GET /practice-areas', (_) => FakeResponse.ok(areas))
+  ..on('GET /lawyers/provinces', (_) => FakeResponse.ok(const []));
+
+Map<String, dynamic> areaJson(int id, String name, String slug) => {
+  'id': id,
+  'name': name,
+  'nameEn': name,
+  'slug': slug,
+};
+
+Map<String, dynamic> lawyerJson({
+  String slug = 'lawyer-a',
+  String name = 'Le Hoang Nam',
+  double rating = 4.9,
+  int reviews = 12,
+  String status = 'offline',
+  int? priceFrom = 300000,
+  List<Map<String, dynamic>>? areas,
+}) => {
+  'slug': slug,
+  'name': name,
+  'avatarUrl': null,
+  'bio': 'Criminal defence lawyer.',
+  'yearsOfExperience': 20,
+  'lawFirm': 'Hoang Nam Law',
+  'province': 'Ho Chi Minh City',
+  'practiceAreas': areas ?? [areaJson(2, 'Criminal law', 'hinh-su')],
+  'avgRating': rating,
+  'reviewCount': reviews,
+  'completedCount': 40,
+  'availabilityStatus': status,
+  'priceFrom': priceFrom,
 };

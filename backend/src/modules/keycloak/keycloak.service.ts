@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import {
   KeycloakConflictError,
   KeycloakLoginError,
+  KeycloakSessionError,
   KeycloakUnavailableError,
 } from './keycloak.errors';
 
@@ -17,6 +18,13 @@ export interface KeycloakTokens {
   // Seconds, as Keycloak reports them.
   expiresIn: number;
   refreshExpiresIn: number;
+}
+
+// The claims of a Keycloak access token the backend reads outside the
+// JwtStrategy: who it was issued to and which session it belongs to.
+export interface KeycloakTokenClaims {
+  sub: string;
+  sid?: string;
 }
 
 export interface NewKeycloakUser {
@@ -87,6 +95,27 @@ export class KeycloakService {
           throw new KeycloakLoginError('disabled');
         }
         throw new KeycloakLoginError('invalidCredentials');
+      }
+    }
+    throw new KeycloakUnavailableError(
+      `token endpoint HTTP ${response.status}`,
+    );
+  }
+
+  // A new access token for the session behind the refresh token. No
+  // rotation (keycloak-auth.md): Keycloak hands back a refresh token of the
+  // same session, and the one sent stays usable until the session ends, so
+  // two tabs or devices refreshing at once never lock each other out.
+  async refreshGrant(refreshToken: string): Promise<KeycloakTokens> {
+    const response = await this.tokenRequest({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+    });
+    if (response.ok) return toTokens((await response.json()) as TokenResponse);
+    if (response.status === 400 || response.status === 401) {
+      const body = await readError(response);
+      if (body.error === 'invalid_grant') {
+        throw new KeycloakSessionError(body.description);
       }
     }
     throw new KeycloakUnavailableError(
@@ -183,6 +212,30 @@ export class KeycloakService {
     expectStatus(response, 204, 'set password');
   }
 
+  // Every session of the user, on every device (the end of a password
+  // reset). Their refresh tokens stop working at once; access tokens already
+  // out run until they expire (15 minutes).
+  async endAllSessions(id: string): Promise<void> {
+    const response = await this.admin('POST', `/users/${id}/logout`);
+    if (response.status === 404) return;
+    expectStatus(response, 204, 'end sessions');
+  }
+
+  // Every session but one (a password change keeps the device it was made
+  // on signed in). `keepSessionId` is the "sid" of that device's token.
+  async endOtherSessions(id: string, keepSessionId: string): Promise<void> {
+    const response = await this.admin('GET', `/users/${id}/sessions`);
+    if (response.status === 404) return;
+    expectStatus(response, 200, 'list sessions');
+    const sessions = (await response.json()) as { id: string }[];
+    for (const session of sessions) {
+      if (session.id === keepSessionId) continue;
+      const ended = await this.admin('DELETE', `/sessions/${session.id}`);
+      // Gone in the meantime (logged out, expired) is as good as ended.
+      if (ended.status !== 404) expectStatus(ended, 204, 'end session');
+    }
+  }
+
   private async updateUser(
     id: string,
     changes: Record<string, unknown>,
@@ -275,6 +328,16 @@ export class KeycloakService {
   private realm(): string {
     return this.configService.get<string>('KEYCLOAK_REALM') || 'legalmate';
   }
+}
+
+// Reads the payload of a token that came straight from Keycloak over the
+// backend's own connection — nothing to verify there. Tokens from a client
+// go through the JwtStrategy instead.
+export function readTokenClaims(token: string): KeycloakTokenClaims {
+  const payload = token.split('.')[1] ?? '';
+  return JSON.parse(
+    Buffer.from(payload, 'base64url').toString('utf8'),
+  ) as KeycloakTokenClaims;
 }
 
 function toTokens(body: TokenResponse): KeycloakTokens {

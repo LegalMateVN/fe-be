@@ -11,6 +11,7 @@ import { UserService } from '../modules/user/user.service';
 interface KeycloakAccessToken {
   sub: string;
   azp?: string;
+  sid?: string;
 }
 
 // What every guarded handler gets as req.user / @CurrentUser().
@@ -18,6 +19,8 @@ export interface AuthenticatedUser {
   id: number;
   email: string;
   role: Role;
+  // The Keycloak session the token belongs to — one per signed-in device.
+  sessionId?: string;
 }
 
 // Access tokens come from Keycloak (keycloak-auth.md): RS256, checked against
@@ -65,6 +68,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException(t('auth.accountLocked'));
     }
 
-    return { id: user.id, email: user.email, role: user.role };
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      sessionId: payload.sid,
+    };
   }
 }

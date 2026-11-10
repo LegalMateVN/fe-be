@@ -35,3 +35,26 @@ String formatDate(DateTime date) =>
 
 String formatDateTime(DateTime date) =>
     DateFormat('HH:mm dd/MM/yyyy').format(date.toLocal());
+
+const _accents = {
+  'a': 'àáạảãâầấậẩẫăằắặẳẵ',
+  'e': 'èéẹẻẽêềếệểễ',
+  'i': 'ìíịỉĩ',
+  'o': 'òóọỏõôồốộổỗơờớợởỡ',
+  'u': 'ùúụủũưừứựửữ',
+  'y': 'ỳýỵỷỹ',
+  'd': 'đ',
+};
+
+// Vietnamese text without accents ("luật" → "luat"), for searches that
+// ignore them. Expects lower case.
+String stripDiacritics(String text) {
+  final buffer = StringBuffer();
+  for (final char in text.characters) {
+    buffer.write(
+      _accents.entries.where((e) => e.value.contains(char)).firstOrNull?.key ??
+          char,
+    );
+  }
+  return buffer.toString();
+}

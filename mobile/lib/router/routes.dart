@@ -23,6 +23,22 @@ abstract final class Routes {
 
   static const authPages = {login, register, forgotPassword};
 
+  // The signed-in user's own pages, for both roles (pushed over either
+  // area).
+  static const me = '/me';
+  static const profile = '/me/profile';
+  static const changePassword = '/me/password';
+  static const deleteAccount = '/me/delete';
+  static const settings = '/me/settings';
+  static const notifications = '/me/notifications';
+
+  // The source document of a citation, as a PDF opened at `page`.
+  static const documentViewer = '/documents/:id';
+  static String document(int id, {int? page, String? title}) => Uri(
+    path: '/documents/$id',
+    queryParameters: {if (page != null) 'page': '$page', 'title': ?title},
+  ).toString();
+
   // A lawyer's public profile, full screen over the client tabs.
   static String lawyerProfile(String slug) =>
       '$lawyers/${Uri.encodeComponent(slug)}';

@@ -51,13 +51,14 @@ class AccountScreen extends ConsumerWidget {
       onRefresh: () async {
         ref.invalidate(walletSummaryProvider);
         ref.invalidate(unreadNotificationsProvider);
+        ref.invalidate(myLawyerOverviewProvider);
       },
       children: [
         HeroTopBar(title: l10n.tabAccount),
         const SizedBox(height: Space.md),
         ProfileCard(
           user: user,
-          onEdit: soon,
+          onEdit: () => context.push(Routes.profile),
           actionLabel: user.role == UserRole.user ? l10n.homeAiTitle : null,
           actionIcon: Icons.auto_awesome_rounded,
           onAction: () => context.go(Routes.assistant),
@@ -83,7 +84,7 @@ class AccountScreen extends ConsumerWidget {
                 label: l10n.notifications,
                 value: unread == null ? '—' : '$unread',
                 color: p.warning,
-                onTap: soon,
+                onTap: () => context.push(Routes.notifications),
               ),
             ),
           ],
@@ -94,24 +95,31 @@ class AccountScreen extends ConsumerWidget {
           title: l10n.personalInfo,
           subtitle: l10n.emailVerified,
           subtitleColor: p.info,
-          onTap: soon,
+          onTap: () => context.push(Routes.profile),
         ),
         gap,
         MenuTile(
           icon: Icons.lock_outline_rounded,
           title: l10n.changePassword,
-          subtitle: l10n.comingSoonShort,
-          onTap: soon,
+          onTap: () => context.push(Routes.changePassword),
         ),
         gap,
         MenuTile(
           icon: Icons.settings_outlined,
           title: l10n.settings,
-          subtitle: l10n.comingSoonShort,
-          onTap: soon,
+          subtitle: l10n.settingsHint,
+          onTap: () => context.push(Routes.settings),
         ),
         gap,
         const LogoutTile(),
+        gap,
+        MenuTile(
+          key: const Key('account.delete'),
+          icon: Icons.delete_outline_rounded,
+          title: l10n.deleteAccount,
+          destructive: true,
+          onTap: () => context.push(Routes.deleteAccount),
+        ),
       ],
     );
   }

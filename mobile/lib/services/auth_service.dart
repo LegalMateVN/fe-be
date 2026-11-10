@@ -2,7 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../models/auth.dart';
 import '../models/auth_user.dart';
-import 'api_exception.dart';
+import 'core/api_exception.dart';
 
 // The /auth endpoints, as frontend/services/auth.service.ts. Every method
 // throws ApiException on failure. The /auth requests go out without the

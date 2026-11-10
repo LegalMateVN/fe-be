@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/chat.dart';
-import '../services/api_exception.dart';
+import '../services/core/api_exception.dart';
 import '../services/chat_service.dart';
 import 'auth_state.dart';
 

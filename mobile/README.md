@@ -14,6 +14,7 @@ Installed in the user's home, no sudo:
 | JDK 21 (Temurin) for Gradle | `~/development/jdk-21.0.13+9` (`flutter config --jdk-dir`) |
 | Android SDK 36, build-tools 36.1, emulator | `~/Android/Sdk` |
 | Emulator `legalmate_api35` (Pixel 6, API 35) | `~/.android/avd` |
+| iOS | needs macOS + Xcode; not buildable on the Linux dev machine |
 
 The system Java (OpenJDK 25) is too new for the Android Gradle Plugin, which
 is why Flutter points at JDK 21. To get the tools on the `PATH`:
@@ -23,15 +24,17 @@ source ~/development/env.sh   # or add that line to ~/.bashrc
 flutter doctor
 ```
 
-`android/gradle.properties` keeps Gradle at 3 GB: the template's 8 GB plus
-the backend's Docker stack ran the machine out of memory.
+`android/gradle.properties` keeps Gradle at 3 GB and lets its daemons go
+after 10 idle minutes: the template's 8 GB, idle daemons and the backend's
+Docker stack ran the machine out of memory.
 
 ## Run
 
-The emulator reaches the host's `localhost` as `10.0.2.2`, which is the
-default `API_BASE_URL`. A phone on the same Wi-Fi needs the machine's LAN
-address. Debug builds allow plain HTTP (`android/app/src/debug`), release
-builds HTTPS only.
+The Android emulator reaches the host's `localhost` as `10.0.2.2` and the iOS
+Simulator as `localhost`; those are the defaults of `API_BASE_URL`
+(`config/env.dart`). A phone on the same Wi-Fi needs the machine's LAN
+address. Debug builds allow plain HTTP (Android: `android/app/src/debug`; iOS:
+`NSAllowsLocalNetworking` in `Info.plist`), release builds HTTPS only.
 
 ```bash
 emulator -avd legalmate_api35 &
@@ -42,30 +45,32 @@ flutter run --dart-define=API_BASE_URL=http://192.168.1.10:23000   # phone
 `WEB_BASE_URL` (default `http://localhost:23001`) is only shown to admins,
 who are told to sign in on the web.
 
-## Layout
+## Layout and design
 
-Named after `../frontend` so both read alike:
+The rules (Viettel Tammi look, folder structure, shared components, Android +
+iOS) are in [`../mobile-app.md`](../mobile-app.md) §4–§6; read them before
+adding a screen. In short, `lib/` mirrors `../frontend`:
 
 | `frontend/` | `lib/` |
 |---|---|
-| `services/*.service.ts` | `services/*_service.dart`, `api_client.dart` |
-| `lib/auth-session.ts` | `services/auth_session.dart` |
-| `store/*-store.ts` | `state/*_state.dart` (Riverpod) |
-| `types/*.ts` | `models/*.dart` |
-| `components/` | `widgets/` |
-| `app/<route>/page.tsx` | `screens/<area>/`, routes in `router/app_router.dart` |
-| `lib/i18n/translations.ts` | `l10n/app_vi.arb`, `app_en.arb` (`flutter gen-l10n`) |
+| `types/*.ts` | `models/` |
+| `services/*.service.ts`, `lib/auth-session.ts` | `services/`, `services/core/` (Dio, session, SSE) |
+| `store/*-store.ts` | `state/` (Riverpod) |
+| `lib/` | `utils/`, `l10n/` (vi/en ARB) |
+| `components/ui/` | `widgets/ui/` (buttons, fields, cards, chips, states...) |
+| `components/site/` | `widgets/layout/` (hero / list / detail / form scaffolds, floating tab bar, shells) |
+| `components/<feature>/` | `widgets/<feature>/` |
+| `app/<route>/page.tsx` | `screens/<area>/` (thin: state + widgets), paths in `router/routes.dart` |
 
-The app follows the phone's language (English, else Vietnamese) and sends it
-as `Accept-Language`, so the backend's messages match.
+Colors, spacing, radii and type are tokens in `theme/tokens/`; the font is Be
+Vietnam Pro, bundled in `assets/fonts/` (OFL).
 
 ## Screens
 
-Client area (public, sign-in where an account is needed): Home, Lawyers
-(search, filters, profile at `/lawyers/:slug`), AI assistant (signed in,
-answers streamed over SSE by `services/sse.dart`), Appointments, Account.
-Lawyer area: Appointments, Messages, Earnings, Account. Tabs not built yet
-show "coming in a later update".
+Client tabs: Home, Lawyers (search, filters, profile at `/lawyers/:slug`),
+AI (signed in, answers streamed over SSE), Bookings, Account. Lawyer tabs:
+Overview, Bookings, Messages, Earnings, Account. Tabs not built yet say so
+(see the roadmap in `../mobile-app.md` §9).
 
 ## Sign-in session
 

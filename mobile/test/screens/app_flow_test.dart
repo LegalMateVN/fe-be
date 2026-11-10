@@ -1,15 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legalmate/app.dart';
 import 'package:legalmate/models/auth_user.dart';
-import 'package:legalmate/services/session_store.dart';
+import 'package:legalmate/services/core/session_store.dart';
 
 import '../support/app_harness.dart';
 import '../support/fakes.dart';
 
-// The whole app on a fake backend. The test device speaks English, so the
-// app does too.
+// Sign-in, sign-up and the role areas on a fake backend. The test device
+// speaks English, so the app does too.
 void main() {
   late FakeBackend backend;
   late MemorySessionStore store;
@@ -21,34 +19,28 @@ void main() {
     store = MemorySessionStore();
   });
 
-  Future<void> pumpApp(WidgetTester tester) async {
-    // A Pixel 6 sized screen.
-    tester.view
-      ..physicalSize = const Size(1080, 2400)
-      ..devicePixelRatio = 2.625;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: testOverrides(backend, store),
-        child: const LegalMateApp(),
-      ),
-    );
+  Future<void> pumpApp(WidgetTester tester) =>
+      pumpTestApp(tester, backend, store);
+
+  // Through the Account tab's sign-in prompt.
+  Future<void> openLogin(WidgetTester tester) async {
+    await tester.tap(find.byKey(const Key('nav.Account')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('prompt.signIn')));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> submitLogin(WidgetTester tester) async {
+    await tester.ensureVisible(find.byKey(const Key('login.submit')));
+    await tester.tap(find.byKey(const Key('login.submit')));
     await tester.pumpAndSettle();
   }
 
   Future<void> signIn(WidgetTester tester, String email) async {
-    await tester.tap(find.byKey(const Key('home.signIn')));
-    await tester.pumpAndSettle();
+    await openLogin(tester);
     await tester.enterText(find.byKey(const Key('login.email')), email);
-    await tester.enterText(
-      find.descendant(
-        of: find.byKey(const Key('login.password')),
-        matching: find.byType(EditableText),
-      ),
-      'Demo@123',
-    );
-    await tester.tap(find.byKey(const Key('login.submit')));
-    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('login.password')), 'Demo@123');
+    await submitLogin(tester);
   }
 
   void loginAnswers(Map<String, dynamic> user) => backend.on(
@@ -61,28 +53,26 @@ void main() {
   ) async {
     await pumpApp(tester);
 
-    expect(find.text('Legal advice from verified lawyers'), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Earnings'), findsNothing);
+    expect(find.text('Legal advice\nin one tap'), findsOneWidget);
+    expect(find.byKey(const Key('nav.Home')), findsOneWidget);
+    expect(find.byKey(const Key('nav.Earnings')), findsNothing);
 
-    await tester.tap(find.text('Appointments'));
+    await tester.tap(find.byKey(const Key('nav.Bookings')));
     await tester.pumpAndSettle();
-    expect(find.text('Sign in to see this section.'), findsOneWidget);
+    expect(find.byKey(const Key('prompt.signIn')), findsOneWidget);
   });
 
   testWidgets('the sign-in form checks its fields before calling the backend', (
     tester,
   ) async {
     await pumpApp(tester);
-    await tester.tap(find.byKey(const Key('home.signIn')));
-    await tester.pumpAndSettle();
+    await openLogin(tester);
 
     await tester.enterText(
       find.byKey(const Key('login.email')),
       'not-an-email',
     );
-    await tester.tap(find.byKey(const Key('login.submit')));
-    await tester.pumpAndSettle();
+    await submitLogin(tester);
 
     expect(find.text('Invalid email format'), findsOneWidget);
     expect(find.text('Password is required'), findsOneWidget);
@@ -100,18 +90,22 @@ void main() {
     expect(find.byKey(const Key('home.greeting')), findsOneWidget);
     expect(find.text('Hello, Nguyen Van A'), findsOneWidget);
 
-    await tester.tap(find.text('Account'));
+    await tester.tap(find.byKey(const Key('nav.Account')));
     await tester.pumpAndSettle();
     expect(find.text('client@example.com'), findsOneWidget);
+    expect(find.text('NGUYEN VAN A'), findsOneWidget);
 
+    // To the end of the page, clear of the floating tab bar.
+    await tester.drag(find.byType(ListView).first, const Offset(0, -800));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('account.logout')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('account.confirmLogout')));
+    await tester.tap(find.byKey(const Key('dialog.confirm')));
     await tester.pumpAndSettle();
 
     expect(backend.requestsTo('POST /auth/logout'), hasLength(1));
     expect(store.session, isNull);
-    expect(find.text('Sign in to see this section.'), findsOneWidget);
+    expect(find.byKey(const Key('prompt.signIn')), findsOneWidget);
   });
 
   testWidgets('a lawyer signs in to the lawyer area only', (tester) async {
@@ -120,14 +114,14 @@ void main() {
 
     await signIn(tester, 'nguyen.minh.tuan@demo.legalmate.vn');
 
-    expect(find.text('Earnings'), findsOneWidget);
-    expect(find.text('Messages'), findsOneWidget);
-    expect(find.text('Home'), findsNothing);
+    expect(find.byKey(const Key('nav.Overview')), findsOneWidget);
+    expect(find.byKey(const Key('nav.Earnings')), findsOneWidget);
+    expect(find.byKey(const Key('nav.Home')), findsNothing);
+    expect(find.text('Hello, Luat Su B'), findsOneWidget);
 
-    await tester.tap(find.text('Account'));
+    await tester.tap(find.byKey(const Key('nav.Account')));
     await tester.pumpAndSettle();
-    expect(find.text('Lawyer area'), findsOneWidget);
-    expect(find.text('Luat Su B'), findsOneWidget);
+    expect(find.text('LUAT SU B'), findsOneWidget);
   });
 
   testWidgets('an admin is told to use the web and gets no session', (
@@ -165,8 +159,8 @@ void main() {
     await signIn(tester, 'new@example.com');
 
     expect(find.text('Please confirm your email first'), findsOneWidget);
-    await tester.ensureVisible(find.text('Send the confirmation email again'));
-    await tester.tap(find.text('Send the confirmation email again'));
+    await tester.ensureVisible(find.byKey(const Key('verify.resend')));
+    await tester.tap(find.byKey(const Key('verify.resend')));
     for (var i = 0; i < 5; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -194,11 +188,11 @@ void main() {
 
     await pumpApp(tester);
 
-    expect(find.text('Earnings'), findsOneWidget);
+    expect(find.byKey(const Key('nav.Overview')), findsOneWidget);
     expect(backend.requestsTo('POST /auth/refresh'), hasLength(1));
   });
 
-  testWidgets('a client registers and is asked to check the email', (
+  testWidgets('a lawyer registers, the password checklist fills in', (
     tester,
   ) async {
     backend.on(
@@ -206,12 +200,12 @@ void main() {
       (request) => FakeResponse.ok(userJson(role: 'lawyer')),
     );
     await pumpApp(tester);
-    await tester.tap(find.byKey(const Key('home.signIn')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Register'));
+    await openLogin(tester);
+    await tester.ensureVisible(find.byKey(const Key('login.register')));
+    await tester.tap(find.byKey(const Key('login.register')));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Lawyer'));
+    await tester.tap(find.byKey(const Key('segment.UserRole.lawyer')));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.byKey(const Key('register.name')),
@@ -231,16 +225,28 @@ void main() {
     await tester.tap(find.text('15'));
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    for (final key in ['register.password', 'register.confirmPassword']) {
-      await tester.enterText(
-        find.descendant(
-          of: find.byKey(Key(key)),
-          matching: find.byType(EditableText),
-        ),
-        'Demo@123',
-      );
+
+    expect(find.byKey(const Key('rule.length.false')), findsOneWidget);
+    await tester.enterText(
+      find.byKey(const Key('register.password')),
+      'Demo@123',
+    );
+    await tester.enterText(
+      find.byKey(const Key('register.confirmPassword')),
+      'Demo@123',
+    );
+    await tester.pump();
+    // The five rules of the checklist are met.
+    for (final rule in [
+      'length',
+      'lowercase',
+      'uppercase',
+      'digit',
+      'special',
+    ]) {
+      expect(find.byKey(Key('rule.$rule.true')), findsOneWidget);
     }
-    await tester.ensureVisible(find.byKey(const Key('register.submit')));
+
     await tester.tap(find.byKey(const Key('register.submit')));
     await tester.pumpAndSettle();
 

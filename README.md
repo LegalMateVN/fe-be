@@ -189,6 +189,10 @@ fe-be/
     ├── services/                  one file per backend resource, all calls go through api-client.ts
     ├── store/                     Zustand stores
     └── types/                     shared TS types mirroring backend payloads
+└── mobile/                        Flutter app (Android) for clients and lawyers, see mobile/README.md
+    ├── lib/services/              Dio client, auth_session.dart (refresh token), one file per resource
+    ├── lib/state/ router/         Riverpod state; go_router keeps each role in its own area
+    └── lib/screens/ widgets/ l10n/  screens per area, shared widgets, vi/en ARB files
 
 ../ai/                             sibling repo — FastAPI RAG service
 ```

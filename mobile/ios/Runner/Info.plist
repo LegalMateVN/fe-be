@@ -32,6 +32,14 @@
 		<key>NSAllowsLocalNetworking</key>
 		<true/>
 	</dict>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>LegalMateVN dùng micro để bạn hỏi Trợ lý AI bằng giọng nói.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>LegalMateVN chuyển giọng nói của bạn thành câu hỏi cho Trợ lý AI.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>LegalMateVN dùng camera để bạn chụp giấy tờ gửi Trợ lý AI.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>LegalMateVN mở thư viện ảnh để bạn gửi ảnh cho Trợ lý AI.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

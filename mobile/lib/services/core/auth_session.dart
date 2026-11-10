@@ -117,6 +117,16 @@ class AuthSession {
     }
   }
 
+  // The user changed their profile (name, avatar...): keep the saved copy
+  // in step so the next start-up opens with it.
+  Future<void> replaceUser(AuthUser user) async {
+    final refreshToken = _refreshToken;
+    if (refreshToken == null) return;
+    _user = user;
+    await store.write(StoredSession(refreshToken: refreshToken, user: user));
+    if (!_userChanges.isClosed) _userChanges.add(user);
+  }
+
   // Ends this device's Keycloak session and forgets the tokens. The tokens
   // are forgotten even when the backend can't be reached: the session then
   // simply expires on its own.

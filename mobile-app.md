@@ -27,7 +27,7 @@ chạy ổn định trên cả Android và iOS).
 | Giao diện | **Theo Viettel Tammi** (cấu trúc, bố cục, cách dùng màu, thanh tab, nút, thẻ). Màu thương hiệu vẫn là đỏ LegalMateVN. Chi tiết ở §4 |
 | Cấu trúc code | **Soi theo `frontend/`**: component UI dùng chung tách riêng, component theo tính năng, màn hình chỉ ghép component. Không viết "một trang một file". Chi tiết ở §5 |
 | Auth | Refresh token (đã có ở backend, PR #48). App không gửi `Origin`, nhận refresh token trong body, lưu ở secure storage |
-| Thư viện | `dio`, `flutter_secure_storage`, `flutter_riverpod` 3, `go_router`, `intl` + `gen-l10n`, `flutter_markdown_plus`, `url_launcher`. Thêm thư viện mới phải ghi lý do ở §6 |
+| Thư viện | `dio`, `flutter_secure_storage`, `flutter_riverpod` 3, `go_router`, `intl` + `gen-l10n`, `flutter_markdown_plus`, `url_launcher`; bước 3 thêm `file_picker`, `image_picker` (tệp/ảnh/chụp ảnh), `speech_to_text` (giọng nói), `flutter_pdfview` + `path_provider` (PDF nguồn; `pdfrx` cần trình biên dịch C nên bỏ), `shared_preferences` (cài đặt, mức suy nghĩ). Thêm thư viện mới phải ghi lý do ở đây |
 | Ngôn ngữ | Tiếng Việt (mặc định) và tiếng Anh, theo ngôn ngữ máy; gửi `Accept-Language` để backend trả thông báo cùng ngôn ngữ |
 
 ## 2. Cách làm việc (từ `../CLAUDE.md`, nhắc lại vì hay quên)
@@ -333,8 +333,9 @@ mục Tiến độ của `phase2-data-model.md`.
 |---|---|---|
 | 0 | ✅ PR #49 | Riverpod 3, go_router, Dio interceptor single-flight refresh |
 | 1 | ✅ PR #50 | Viết trước khi có §4–§5, giao diện làm lại ở bước 2. **Trợ lý AI còn thiếu** mức suy nghĩ, tệp/ảnh, giọng nói, ghim/đổi tên, Word, xem nguồn: bù ở bước 3 |
-| 2 | ✅ nhánh `feat/mobile-tammi-design` | Token + font Be Vietnam Pro, `widgets/ui` (20 component), `widgets/layout` (Hero/ListPage/Detail/Form scaffold, thanh tab nổi, `BottomInset`), mọi màn làm lại theo §4–§5, tab khách thêm Trợ lý AI, khu luật sư thêm Tổng quan (trạng thái duyệt hồ sơ, số dư ví, thông báo), tài khoản kiểu Tammi. iOS: `ios/`, ATS mạng local, khoá dọc, địa chỉ backend theo nền tảng, widget test giao diện iOS. **Chưa chạy trên iOS thật** (cần Mac) |
-| 3–10 | ⏳ | |
+| 2 | ✅ PR #51 | Token + font Be Vietnam Pro, `widgets/ui` (20 component), `widgets/layout` (Hero/ListPage/Detail/Form scaffold, thanh tab nổi, `BottomInset`), mọi màn làm lại theo §4–§5, tab khách thêm Trợ lý AI, khu luật sư thêm Tổng quan (trạng thái duyệt hồ sơ, số dư ví, thông báo), tài khoản kiểu Tammi. iOS: `ios/`, ATS mạng local, khoá dọc, địa chỉ backend theo nền tảng, widget test giao diện iOS. **Chưa chạy trên iOS thật** (cần Mac) |
+| 3 | ✅ nhánh `feat/mobile-assistant-account` | Trợ lý AI đủ như web: mức suy nghĩ (nhớ trên máy, mặc định theo admin), đính kèm tệp/ảnh/chụp ảnh (tối đa 5, tải lên ngay, thử lại/bỏ), nhập giọng nói (`speech_to_text`, vi/en), giới hạn 2000 từ có bộ đếm, ảnh/tệp đã gửi, sao chép, hỏi lại, tải/xem Word, nhãn "Nguồn" theo ngôn ngữ câu trả lời, mở PDF nguồn đúng trang (`flutter_pdfview`), tìm không dấu/ghim/đổi tên/kéo sắp xếp/tải thêm cuộc trò chuyện. Tài khoản (`/me/*`, cho cả hai vai): thông tin cá nhân + ảnh đại diện (JPEG/PNG/WEBP ≤ 3 MB), đổi mật khẩu với checklist, xoá tài khoản (lý do, ghi chú, mật khẩu, báo lý do bị chặn), cài đặt ngôn ngữ + sáng/tối (`shared_preferences`), thông báo đủ 30 loại như web, đánh dấu đã đọc. Quyền micro/camera/thư viện ảnh cho Android và iOS. Bấm thông báo chưa mở được trang đích (lịch hẹn, ví, chat chưa có): làm ở bước 4–6 |
+| 4–10 | ⏳ | |
 
 ## 11. Ngoài phạm vi
 

@@ -16,6 +16,8 @@ class AssistantState {
   const AssistantState({
     this.sessions = const [],
     this.sessionsLoading = false,
+    this.sessionsCursor,
+    this.loadingMoreSessions = false,
     this.session,
     this.messages = const [],
     this.olderCursor,
@@ -28,6 +30,9 @@ class AssistantState {
   // Pinned first, then the latest.
   final List<ChatSession> sessions;
   final bool sessionsLoading;
+  // More, older unpinned sessions to load.
+  final String? sessionsCursor;
+  final bool loadingMoreSessions;
   // The open conversation; null = a new one, created on the first question.
   final ChatSession? session;
   // Oldest first.
@@ -44,6 +49,8 @@ class AssistantState {
   AssistantState copyWith({
     List<ChatSession>? sessions,
     bool? sessionsLoading,
+    String? Function()? sessionsCursor,
+    bool? loadingMoreSessions,
     ChatSession? Function()? session,
     List<ChatMessage>? messages,
     String? Function()? olderCursor,
@@ -54,6 +61,10 @@ class AssistantState {
   }) => AssistantState(
     sessions: sessions ?? this.sessions,
     sessionsLoading: sessionsLoading ?? this.sessionsLoading,
+    sessionsCursor: sessionsCursor != null
+        ? sessionsCursor()
+        : this.sessionsCursor,
+    loadingMoreSessions: loadingMoreSessions ?? this.loadingMoreSessions,
     session: session != null ? session() : this.session,
     messages: messages ?? this.messages,
     olderCursor: olderCursor != null ? olderCursor() : this.olderCursor,
@@ -96,12 +107,101 @@ class AssistantController extends Notifier<AssistantState> {
       final page = await _service.sessions();
       state = state.copyWith(
         sessions: [...page.pinned, ...page.recent],
+        sessionsCursor: () => page.nextCursor,
         sessionsLoading: false,
       );
     } on ApiException {
       // The list is a convenience; the conversation still works.
       state = state.copyWith(sessionsLoading: false);
     }
+  }
+
+  // The next page of older unpinned conversations.
+  Future<void> loadMoreSessions() async {
+    final cursor = state.sessionsCursor;
+    if (cursor == null || state.loadingMoreSessions) return;
+    state = state.copyWith(loadingMoreSessions: true);
+    try {
+      final page = await _service.sessions(cursor: cursor);
+      final known = {for (final s in state.sessions) s.id};
+      state = state.copyWith(
+        sessions: [
+          ...state.sessions,
+          for (final s in page.recent)
+            if (!known.contains(s.id)) s,
+        ],
+        sessionsCursor: () => page.nextCursor,
+        loadingMoreSessions: false,
+      );
+    } on ApiException {
+      state = state.copyWith(loadingMoreSessions: false);
+    }
+  }
+
+  // Throws ApiException; the list is only changed once the backend agrees.
+  Future<void> renameSession(ChatSession session, String title) async {
+    final updated = await _service.renameSession(session.id, title.trim());
+    _replaceSession(updated.copyWith(isPinned: session.isPinned));
+  }
+
+  // Pinned conversations come first, newest pin on top, like the web.
+  Future<void> togglePin(ChatSession session) async {
+    final updated = await _service.pinSession(
+      session.id,
+      pinned: !session.isPinned,
+    );
+    final others = [
+      for (final s in state.sessions)
+        if (s.id != session.id) s,
+    ];
+    state = state.copyWith(
+      sessions: [
+        if (updated.isPinned) updated,
+        ...others.where((s) => s.isPinned),
+        if (!updated.isPinned) updated,
+        ...others.where((s) => !s.isPinned),
+      ],
+      session: () => state.session?.id == session.id ? updated : state.session,
+    );
+  }
+
+  // Moves a conversation within its section (pinned or recent) to `index`
+  // of that section, then tells the backend its new neighbours. Put back
+  // if the backend refuses.
+  Future<void> moveSession(ChatSession session, int index) async {
+    final before = state.sessions;
+    final section = [
+      for (final s in before)
+        if (s.isPinned == session.isPinned && s.id != session.id) s,
+    ];
+    final target = index.clamp(0, section.length);
+    section.insert(target, session);
+    final previous = target > 0 ? section[target - 1].id : null;
+    final next = target < section.length - 1 ? section[target + 1].id : null;
+    state = state.copyWith(
+      sessions: session.isPinned
+          ? [...section, ...before.where((s) => !s.isPinned)]
+          : [...before.where((s) => s.isPinned), ...section],
+    );
+    try {
+      await _service.reorderSession(
+        session.id,
+        previousId: previous,
+        nextId: next,
+      );
+    } on ApiException {
+      state = state.copyWith(sessions: before);
+      rethrow;
+    }
+  }
+
+  void _replaceSession(ChatSession updated) {
+    state = state.copyWith(
+      sessions: [
+        for (final s in state.sessions) s.id == updated.id ? updated : s,
+      ],
+      session: () => state.session?.id == updated.id ? updated : state.session,
+    );
   }
 
   void newChat() {
@@ -170,14 +270,20 @@ class AssistantController extends Notifier<AssistantState> {
 
   // Sends the question, creating the conversation on the first one, and
   // writes the answer in as it streams.
-  Future<void> send(String text) async {
+  Future<void> send(
+    String text, {
+    int? thinkingLevelId,
+    List<ChatAttachment> attachments = const [],
+  }) async {
     final content = text.trim();
     if (content.isEmpty || state.sending) return;
+    final questionId = 'local-${_localIds++}';
     final question = ChatMessage(
-      id: 'local-${_localIds++}',
+      id: questionId,
       role: ChatRole.user,
       content: content,
       createdAt: DateTime.now(),
+      attachments: attachments,
     );
     // Becomes the saved message's id once the backend sends it.
     var answerId = 'local-${_localIds++}';
@@ -216,9 +322,18 @@ class AssistantController extends Notifier<AssistantState> {
       await for (final event in _service.sendMessage(
         sessionId,
         content,
+        thinkingLevelId: thinkingLevelId,
+        attachments: attachments,
         cancelToken: token,
       )) {
         if (token.isCancelled) return;
+        if (event is StreamAttachments) {
+          _updateAnswer(
+            questionId,
+            (q) => q.copyWith(attachments: event.attachments),
+          );
+          continue;
+        }
         answerId = _apply(answerId, sessionId, event);
       }
     } on ApiException catch (error) {
@@ -238,6 +353,21 @@ class AssistantController extends Notifier<AssistantState> {
         state = state.copyWith(sending: false);
       }
     }
+  }
+
+  // Asks the last question again (the answer's "try again"), with its
+  // attachments.
+  Future<void> retryLast({int? thinkingLevelId}) async {
+    final question = state.messages.lastWhere(
+      (m) => m.isUser,
+      orElse: () => const ChatMessage(id: '', role: ChatRole.user, content: ''),
+    );
+    if (question.content.isEmpty) return;
+    await send(
+      question.content,
+      thinkingLevelId: thinkingLevelId,
+      attachments: question.attachments,
+    );
   }
 
   // Stops reading the answer; the backend keeps what was written.
@@ -284,6 +414,7 @@ class AssistantController extends Notifier<AssistantState> {
           (a) => a.copyWith(
             id: savedId,
             status: () => event.status,
+            language: () => event.language,
             practiceArea: () => event.practiceArea,
             lawyers: event.lawyers,
             bookingDraft: () => event.bookingDraft,
@@ -300,6 +431,9 @@ class AssistantController extends Notifier<AssistantState> {
               ? state.session!.copyWith(title: title)
               : state.session,
         );
+      case StreamAttachments():
+        // Handled by send(): it belongs to the question.
+        break;
       case StreamError(:final message):
         _updateAnswer(
           answerId,

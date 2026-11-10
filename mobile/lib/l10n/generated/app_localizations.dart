@@ -1423,6 +1423,504 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Lịch hẹn'**
   String get tabConsultationsShort;
+
+  /// No description provided for @attach.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đính kèm'**
+  String get attach;
+
+  /// No description provided for @attachFile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đính kèm tệp'**
+  String get attachFile;
+
+  /// No description provided for @attachFileHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'PDF, Word (.docx), TXT, tối đa 10 MB'**
+  String get attachFileHint;
+
+  /// No description provided for @attachImage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đính kèm hình ảnh'**
+  String get attachImage;
+
+  /// No description provided for @attachImageHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'JPG, PNG, WEBP, GIF, tối đa 10 MB'**
+  String get attachImageHint;
+
+  /// No description provided for @takePhoto.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chụp ảnh'**
+  String get takePhoto;
+
+  /// No description provided for @attachmentLimitHit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ được đính kèm tối đa {max} tệp mỗi tin nhắn.'**
+  String attachmentLimitHit(int max);
+
+  /// No description provided for @attachmentOpenError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không mở được tệp đính kèm này.'**
+  String get attachmentOpenError;
+
+  /// No description provided for @attachmentPickError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không lấy được tệp. Hãy cấp quyền truy cập rồi thử lại.'**
+  String get attachmentPickError;
+
+  /// No description provided for @attachmentReady.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã sẵn sàng'**
+  String get attachmentReady;
+
+  /// No description provided for @attachmentUploadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được tệp lên'**
+  String get attachmentUploadError;
+
+  /// No description provided for @attachmentUploading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tải lên...'**
+  String get attachmentUploading;
+
+  /// No description provided for @removeAttachment.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ đính kèm'**
+  String get removeAttachment;
+
+  /// No description provided for @chatTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên cuộc trò chuyện'**
+  String get chatTitle;
+
+  /// No description provided for @copy.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sao chép'**
+  String get copy;
+
+  /// No description provided for @exportDownload.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải về file Word'**
+  String get exportDownload;
+
+  /// No description provided for @exportView.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem trên Microsoft Office'**
+  String get exportView;
+
+  /// No description provided for @exportError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tạo được file Word. Vui lòng thử lại.'**
+  String get exportError;
+
+  /// No description provided for @moreOptions.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tuỳ chọn khác'**
+  String get moreOptions;
+
+  /// No description provided for @noChatResults.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy cuộc trò chuyện nào.'**
+  String get noChatResults;
+
+  /// No description provided for @openSourceDocument.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở văn bản gốc'**
+  String get openSourceDocument;
+
+  /// No description provided for @sourceDocument.
+  ///
+  /// In vi, this message translates to:
+  /// **'Văn bản nguồn'**
+  String get sourceDocument;
+
+  /// No description provided for @pin.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghim'**
+  String get pin;
+
+  /// No description provided for @unpin.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ ghim'**
+  String get unpin;
+
+  /// No description provided for @rename.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi tên'**
+  String get rename;
+
+  /// No description provided for @save.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu'**
+  String get save;
+
+  /// No description provided for @searchChats.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm cuộc trò chuyện...'**
+  String get searchChats;
+
+  /// No description provided for @sessionsHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhấn giữ rồi kéo để sắp xếp. Bấm ⋯ để đổi tên, ghim hoặc xoá.'**
+  String get sessionsHint;
+
+  /// No description provided for @thinkingLevel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mức độ suy nghĩ'**
+  String get thinkingLevel;
+
+  /// No description provided for @thinkingLevelMostUsed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Được nhiều người tin dùng'**
+  String get thinkingLevelMostUsed;
+
+  /// No description provided for @voiceStart.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập bằng giọng nói'**
+  String get voiceStart;
+
+  /// No description provided for @voiceStop.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dừng ghi âm'**
+  String get voiceStop;
+
+  /// No description provided for @voiceListening.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang nghe...'**
+  String get voiceListening;
+
+  /// No description provided for @voiceUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điện thoại này chưa hỗ trợ nhận dạng giọng nói.'**
+  String get voiceUnavailable;
+
+  /// No description provided for @voicePermissionDenied.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có quyền dùng micro. Hãy cấp quyền micro cho LegalMateVN rồi thử lại.'**
+  String get voicePermissionDenied;
+
+  /// No description provided for @voiceError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không nhận diện được giọng nói. Vui lòng thử lại.'**
+  String get voiceError;
+
+  /// No description provided for @accountInfo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin tài khoản'**
+  String get accountInfo;
+
+  /// No description provided for @accountStatus.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trạng thái'**
+  String get accountStatus;
+
+  /// No description provided for @accountCreatedAt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày tạo tài khoản'**
+  String get accountCreatedAt;
+
+  /// No description provided for @statusActive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang hoạt động'**
+  String get statusActive;
+
+  /// No description provided for @statusLocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã khoá'**
+  String get statusLocked;
+
+  /// No description provided for @appearance.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giao diện'**
+  String get appearance;
+
+  /// No description provided for @language.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngôn ngữ'**
+  String get language;
+
+  /// No description provided for @followPhone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Theo máy'**
+  String get followPhone;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sáng'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tối'**
+  String get themeDark;
+
+  /// No description provided for @avatarHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'JPEG, PNG hoặc WEBP, tối đa 3 MB'**
+  String get avatarHint;
+
+  /// No description provided for @avatarInvalidType.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ chấp nhận ảnh JPEG, PNG, hoặc WEBP.'**
+  String get avatarInvalidType;
+
+  /// No description provided for @avatarTooLarge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh đại diện tối đa 3MB.'**
+  String get avatarTooLarge;
+
+  /// No description provided for @changeAvatar.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi ảnh đại diện'**
+  String get changeAvatar;
+
+  /// No description provided for @removeAvatar.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá ảnh đại diện'**
+  String get removeAvatar;
+
+  /// No description provided for @chooseFromGallery.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn từ thư viện ảnh'**
+  String get chooseFromGallery;
+
+  /// No description provided for @saveChanges.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu thay đổi'**
+  String get saveChanges;
+
+  /// No description provided for @profileSaved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cập nhật thông tin thành công.'**
+  String get profileSaved;
+
+  /// No description provided for @changePasswordHeading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thiết lập mật khẩu mới'**
+  String get changePasswordHeading;
+
+  /// No description provided for @changePasswordHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sau khi đổi, các thiết bị khác sẽ bị đăng xuất.'**
+  String get changePasswordHint;
+
+  /// No description provided for @currentPassword.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu hiện tại'**
+  String get currentPassword;
+
+  /// No description provided for @newPassword.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu mới'**
+  String get newPassword;
+
+  /// No description provided for @passwordChanged.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi mật khẩu thành công.'**
+  String get passwordChanged;
+
+  /// No description provided for @done.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn thành'**
+  String get done;
+
+  /// No description provided for @deleteAccount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá tài khoản'**
+  String get deleteAccount;
+
+  /// No description provided for @deleteAccountHeading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn muốn xoá tài khoản?'**
+  String get deleteAccountHeading;
+
+  /// No description provided for @deleteAccountWarning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản sẽ bị khoá ngay và bị xoá vĩnh viễn sau {days} ngày, kèm toàn bộ lịch sử trò chuyện và hồ sơ luật sư (nếu có). Trong thời gian đó, chỉ quản trị viên mới khôi phục được.'**
+  String deleteAccountWarning(int days);
+
+  /// No description provided for @deleteAccountConfirmTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chắc chắn muốn xoá tài khoản?'**
+  String get deleteAccountConfirmTitle;
+
+  /// No description provided for @deleteAccountConfirmBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn sẽ bị đăng xuất ngay sau khi xoá.'**
+  String get deleteAccountConfirmBody;
+
+  /// No description provided for @deleteAccountError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể xoá tài khoản.'**
+  String get deleteAccountError;
+
+  /// No description provided for @deleteReasonLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vì sao bạn muốn xoá tài khoản?'**
+  String get deleteReasonLabel;
+
+  /// No description provided for @deleteReasonRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng chọn lý do xoá tài khoản.'**
+  String get deleteReasonRequired;
+
+  /// No description provided for @deleteNoteLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lý do khác'**
+  String get deleteNoteLabel;
+
+  /// No description provided for @deleteNotePlaceholder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho chúng tôi biết lý do của bạn...'**
+  String get deleteNotePlaceholder;
+
+  /// No description provided for @deleteNoteRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng ghi rõ lý do khác.'**
+  String get deleteNoteRequired;
+
+  /// No description provided for @deletePasswordHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập mật khẩu để xác nhận'**
+  String get deletePasswordHint;
+
+  /// No description provided for @reasonNoLongerNeeded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không còn nhu cầu sử dụng'**
+  String get reasonNoLongerNeeded;
+
+  /// No description provided for @reasonFoundAlternative.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã dùng dịch vụ khác'**
+  String get reasonFoundAlternative;
+
+  /// No description provided for @reasonPoorExperience.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trải nghiệm chưa tốt'**
+  String get reasonPoorExperience;
+
+  /// No description provided for @reasonPrivacyConcern.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lo ngại về quyền riêng tư'**
+  String get reasonPrivacyConcern;
+
+  /// No description provided for @reasonOther.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lý do khác'**
+  String get reasonOther;
+
+  /// No description provided for @blockerWalletBalance.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ví vẫn còn tiền.'**
+  String get blockerWalletBalance;
+
+  /// No description provided for @blockerPendingWithdrawal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn lệnh rút tiền đang chờ duyệt.'**
+  String get blockerPendingWithdrawal;
+
+  /// No description provided for @blockerActiveConsultation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn phiên tư vấn chưa kết thúc.'**
+  String get blockerActiveConsultation;
+
+  /// No description provided for @markAllRead.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh dấu đã đọc'**
+  String get markAllRead;
+
+  /// No description provided for @notificationsEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có thông báo nào'**
+  String get notificationsEmpty;
+
+  /// No description provided for @settingsHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngôn ngữ, giao diện sáng/tối'**
+  String get settingsHint;
 }
 
 class _AppLocalizationsDelegate

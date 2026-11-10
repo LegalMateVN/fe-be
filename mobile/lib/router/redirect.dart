@@ -14,6 +14,9 @@ String? redirectFor(AuthState auth, String location) {
       location == Routes.lawyerArea ||
       location.startsWith('${Routes.lawyerArea}/');
   final onAuthPage = Routes.authPages.contains(location);
+  final onOwnPage =
+      location == Routes.me || location.startsWith('${Routes.me}/');
+  if (onOwnPage) return auth is SignedIn ? null : Routes.login;
 
   switch (auth) {
     case SignedIn(user: AuthUser(role: UserRole.lawyer)):

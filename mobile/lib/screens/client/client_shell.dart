@@ -30,6 +30,11 @@ class ClientShell extends StatelessWidget {
             label: l10n.tabLawyers,
           ),
           NavigationDestination(
+            icon: const Icon(Icons.auto_awesome_outlined),
+            selectedIcon: const Icon(Icons.auto_awesome),
+            label: l10n.tabAssistant,
+          ),
+          NavigationDestination(
             icon: const Icon(Icons.event_note_outlined),
             selectedIcon: const Icon(Icons.event_note),
             label: l10n.tabConsultations,

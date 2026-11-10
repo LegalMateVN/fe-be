@@ -14,8 +14,15 @@ import { ResponseData } from 'src/global/globalClass';
 import { Role } from 'src/global/globalEnum';
 import { IsNull, Repository } from 'typeorm';
 import { MessageKey, t } from '../../i18n/messages';
-import { KeycloakLoginError } from '../keycloak/keycloak.errors';
-import { KeycloakService, KeycloakTokens } from '../keycloak/keycloak.service';
+import {
+  KeycloakLoginError,
+  KeycloakSessionError,
+} from '../keycloak/keycloak.errors';
+import {
+  KeycloakService,
+  KeycloakTokens,
+  readTokenClaims,
+} from '../keycloak/keycloak.service';
 import { MailService } from '../mail/mail.service';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
@@ -29,24 +36,31 @@ const RESET_TOKEN_TTL_MINUTES = 15;
 // limit applies to asking for the verification email again.
 const MAIL_COOLDOWN_MS = 60 * 1000;
 
-// Same shape as before Keycloak: the access token is now Keycloak's (RS256,
-// one day like the old JWT_EXPIRES_IN, no refresh token — keycloak-auth.md),
-// sent as the same Bearer header.
+export type SessionUser = Pick<
+  User,
+  | 'id'
+  | 'name'
+  | 'email'
+  | 'phone'
+  | 'dateOfBirth'
+  | 'isActive'
+  | 'avatarUrl'
+  | 'created_At'
+  | 'updated_At'
+  | 'role'
+>;
+
+// What sign-in and refresh hand out (keycloak-auth.md, "Phiên đăng nhập"):
+// Keycloak's access token (RS256, 15 minutes) sent as a Bearer header, and
+// the refresh token of the Keycloak session behind it. Lifetimes are in
+// seconds, as Keycloak reports them. The controller moves refresh_token into
+// an HttpOnly cookie for the web app.
 export interface LoginResult {
   access_token: string;
-  user: Pick<
-    User,
-    | 'id'
-    | 'name'
-    | 'email'
-    | 'phone'
-    | 'dateOfBirth'
-    | 'isActive'
-    | 'avatarUrl'
-    | 'created_At'
-    | 'updated_At'
-    | 'role'
-  >;
+  expires_in: number;
+  refresh_token: string;
+  refresh_expires_in: number;
+  user: SessionUser;
 }
 
 @Injectable()
@@ -127,24 +141,43 @@ export class AuthService {
       throw error;
     }
 
-    // findByEmailWithPassword doesn't go through findOne(), so avatarUrl
-    // isn't set yet.
-    const { avatarUrl } = this.userService.withAvatarUrl(user);
-    return {
-      access_token: tokens.accessToken,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        dateOfBirth: user.dateOfBirth,
-        isActive: user.isActive,
-        avatarUrl,
-        created_At: user.created_At,
-        updated_At: user.updated_At,
-        role: user.role,
-      },
-    };
+    return this.toLoginResult(tokens, user);
+  }
+
+  // A new access token for a signed-in device. The users table is asked
+  // again, like the JwtStrategy does on every request: a locked or deleted
+  // account can't keep its session alive by refreshing, and its Keycloak
+  // session is ended on the way out.
+  async refresh(refreshToken: string): Promise<LoginResult> {
+    let tokens: KeycloakTokens;
+    try {
+      tokens = await this.keycloakService.refreshGrant(refreshToken);
+    } catch (error) {
+      if (error instanceof KeycloakSessionError) {
+        throw new UnauthorizedException(t('auth.sessionExpired'));
+      }
+      throw error;
+    }
+
+    const user = await this.userService.findByKeycloakIdIncludingDeleted(
+      readTokenClaims(tokens.accessToken).sub,
+    );
+    try {
+      if (!user) throw new UnauthorizedException(t('auth.accountDeleted'));
+      this.assertMaySignIn(user);
+    } catch (error) {
+      await this.endSession(tokens.refreshToken);
+      throw error;
+    }
+    return this.toLoginResult(tokens, user);
+  }
+
+  // Signs one device out: its Keycloak session ends, and with it the
+  // refresh token. Other devices keep their own sessions. The access token
+  // already out keeps working until it expires (up to 15 minutes) — the
+  // JwtStrategy checks signatures, not sessions.
+  async logout(refreshToken: string): Promise<void> {
+    await this.endSession(refreshToken);
   }
 
   // Always "succeeds", like forgotPassword: whether an email has an account,
@@ -220,6 +253,9 @@ export class AuthService {
 
     resetToken.usedAt = new Date();
     await this.resetTokenRepository.save(resetToken);
+
+    // Whoever knew the old password is signed out everywhere.
+    await this.userService.endSessions(resetToken.userId);
   }
 
   private checkCooldown(
@@ -253,6 +289,29 @@ export class AuthService {
     await this.keycloakService.logout(refreshToken).catch((error) => {
       this.logger.warn(`Failed to end a Keycloak session: ${error}`);
     });
+  }
+
+  private toLoginResult(tokens: KeycloakTokens, user: User): LoginResult {
+    // Neither lookup goes through findOne(), so avatarUrl isn't set yet.
+    const { avatarUrl } = this.userService.withAvatarUrl(user);
+    return {
+      access_token: tokens.accessToken,
+      expires_in: tokens.expiresIn,
+      refresh_token: tokens.refreshToken,
+      refresh_expires_in: tokens.refreshExpiresIn,
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        phone: user.phone,
+        dateOfBirth: user.dateOfBirth,
+        isActive: user.isActive,
+        avatarUrl,
+        created_At: user.created_At,
+        updated_At: user.updated_At,
+        role: user.role,
+      },
+    };
   }
 
   private hashToken(token: string): string {

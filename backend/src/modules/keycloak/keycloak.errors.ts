@@ -13,6 +13,16 @@ export class KeycloakLoginError extends Error {
   }
 }
 
+// The refresh token no longer opens a session: it expired, its session was
+// ended (logout, a password change) or it was never a token of this client.
+// Keycloak answers all of them with invalid_grant ("Session not active",
+// "Token is not active", "Invalid refresh token").
+export class KeycloakSessionError extends Error {
+  constructor(readonly description?: string) {
+    super(`Keycloak refused the refresh token: ${description ?? 'invalid'}`);
+  }
+}
+
 // The email already has a Keycloak user.
 export class KeycloakConflictError extends Error {
   constructor() {

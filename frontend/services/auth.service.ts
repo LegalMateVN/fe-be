@@ -8,10 +8,14 @@ import type {
   ResetPasswordPayload,
 } from "@/types/auth";
 
+// The backend answers the browser with the refresh token as an HttpOnly
+// cookie (withCredentials lets it be stored), and only the access token in
+// the body. Hand the result to startSession (lib/auth-session.ts).
 export async function login(payload: LoginPayload): Promise<LoginResult> {
   const response = await apiClient.post<ApiEnvelope<LoginResult>>(
     "/auth/login",
     payload,
+    { withCredentials: true },
   );
   return response.data.data;
 }

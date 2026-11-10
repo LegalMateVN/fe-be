@@ -31,6 +31,7 @@ const SIX_MINUTES_AGO = () => Date.now() - 6 * 60 * 1000;
 describe('UserService and Keycloak', () => {
   let repository: {
     findOne: jest.Mock;
+    findOneBy: jest.Mock;
     create: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
@@ -48,6 +49,8 @@ describe('UserService and Keycloak', () => {
       | 'passwordGrant'
       | 'logout'
       | 'sendVerifyEmail'
+      | 'endAllSessions'
+      | 'endOtherSessions'
     >
   >;
   let service: UserService;
@@ -57,6 +60,8 @@ describe('UserService and Keycloak', () => {
     storedUser = null;
     repository = {
       findOne: jest.fn().mockResolvedValue(null),
+      // endSessions
+      findOneBy: jest.fn(() => Promise.resolve(storedUser)),
       create: jest.fn((fields: Partial<User>) => ({ ...fields })),
       save: jest.fn((user: User) => Promise.resolve({ ...user, id: 7 })),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
@@ -77,6 +82,8 @@ describe('UserService and Keycloak', () => {
       passwordGrant: jest.fn(),
       logout: jest.fn().mockResolvedValue(undefined),
       sendVerifyEmail: jest.fn().mockResolvedValue(undefined),
+      endAllSessions: jest.fn().mockResolvedValue(undefined),
+      endOtherSessions: jest.fn().mockResolvedValue(undefined),
     };
     service = new UserService(
       repository as unknown as Repository<User>,
@@ -263,6 +270,34 @@ describe('UserService and Keycloak', () => {
       );
     });
 
+    it('signs the other devices out and keeps the one making the change', async () => {
+      keycloak.passwordGrant.mockResolvedValue({
+        accessToken: 'a',
+        refreshToken: 'r',
+        expiresIn: 1,
+        refreshExpiresIn: 1,
+      });
+
+      await service.changePassword(
+        7,
+        { currentPassword: 'Password123@', newPassword: 'NewPassword1@' },
+        'sid-current',
+      );
+
+      expect(keycloak.endOtherSessions).toHaveBeenCalledWith(
+        'kc-7',
+        'sid-current',
+      );
+      expect(keycloak.endAllSessions).not.toHaveBeenCalled();
+    });
+
+    it('keeps the new password when Keycloak fails to end the sessions', async () => {
+      keycloak.endAllSessions.mockRejectedValue(new Error('down'));
+
+      await expect(service.endSessions(7)).resolves.toBeUndefined();
+      expect(keycloak.endAllSessions).toHaveBeenCalledWith('kc-7');
+    });
+
     it('refuses a wrong current password', async () => {
       keycloak.passwordGrant.mockRejectedValue(
         new KeycloakLoginError('invalidCredentials'),
@@ -275,6 +310,7 @@ describe('UserService and Keycloak', () => {
         }),
       ).resolves.toEqual({ type: 'INVALID_CURRENT_PASSWORD' });
       expect(keycloak.setPassword).not.toHaveBeenCalled();
+      expect(keycloak.endOtherSessions).not.toHaveBeenCalled();
     });
 
     it('treats a reset as proof of owning the email', async () => {

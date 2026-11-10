@@ -7,6 +7,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:legalmate/app.dart';
 import 'package:legalmate/models/chat.dart';
 import 'package:legalmate/router/app_router.dart';
+import 'package:legalmate/router/routes.dart';
 import 'package:legalmate/state/assistant_state.dart';
 import 'package:legalmate/state/auth_state.dart';
 import 'package:legalmate/state/lawyer_state.dart';
@@ -104,6 +105,13 @@ void main() {
       tester,
       () => container.read(practiceAreasProvider).hasValue,
     );
+    // Past the region chips, further down the sheet.
+    await tester.dragUntilVisible(
+      find.text('4.5 stars and up'),
+      find.byKey(const Key('filters.list')),
+      const Offset(0, -200),
+    );
+    await settle(tester);
     await tester.tap(find.text('4.5 stars and up'));
     await settle(tester);
     await screenshot(tester, '12-lawyer-filters');
@@ -131,7 +139,7 @@ void main() {
 
   testWidgets('the assistant answers a question for real', (tester) async {
     await startApp(tester, signedIn: true);
-    await tester.tap(find.byIcon(Icons.auto_awesome_outlined));
+    await tester.tap(find.byKey(const Key('nav.AI')));
     await settle(tester);
     await screenshot(tester, '15-assistant-welcome');
 

@@ -38,13 +38,20 @@ PhoneError? validatePhone(String phone) {
 PasswordError? validatePassword(String password) {
   if (password.isEmpty) return PasswordError.required;
   if (password.length < minPasswordLength) return PasswordError.tooShort;
-  final strong =
-      _lowercase.hasMatch(password) &&
-      _uppercase.hasMatch(password) &&
-      _digit.hasMatch(password) &&
-      _specialChar.hasMatch(password);
+  final strong = passwordRuleResults(password).values.every((met) => met);
   return strong ? null : PasswordError.weak;
 }
+
+// The rules of a strong password, shown one by one under the field.
+enum PasswordRule { length, lowercase, uppercase, digit, special }
+
+Map<PasswordRule, bool> passwordRuleResults(String password) => {
+  PasswordRule.length: password.length >= minPasswordLength,
+  PasswordRule.lowercase: _lowercase.hasMatch(password),
+  PasswordRule.uppercase: _uppercase.hasMatch(password),
+  PasswordRule.digit: _digit.hasMatch(password),
+  PasswordRule.special: _specialChar.hasMatch(password),
+};
 
 // By birth year only, like IsMinAge on the backend.
 DateOfBirthError? validateDateOfBirth(DateTime? dateOfBirth, {DateTime? now}) {

@@ -22,6 +22,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { DELETION_REASON_LABEL, DELETION_REASONS } from "@/lib/account-deletion";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { interpolate } from "@/lib/i18n/translations";
+import { signOut } from "@/lib/auth-session";
 import { loginPathFor } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 import * as userService from "@/services/user.service";
@@ -37,7 +38,6 @@ export function DeleteAccountSection() {
   const router = useRouter();
   const { t } = useTranslation();
   const role = useAuthStore((state) => state.user?.role ?? "user");
-  const logout = useAuthStore((state) => state.logout);
   const graceDays = useDeletionGraceDays();
 
   const [isOpen, setIsOpen] = useState(false);
@@ -82,7 +82,9 @@ export function DeleteAccountSection() {
         reason,
         note: reason === "other" ? note.trim() : undefined,
       });
-      logout();
+      // The account is gone; this ends the Keycloak session of this device
+      // too (the others can't refresh a deleted account anyway).
+      await signOut();
       router.replace(loginPathFor(role));
     } catch (err: unknown) {
       setError(getApiErrorMessage(err) || t("profile.deleteAccountError"));

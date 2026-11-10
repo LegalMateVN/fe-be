@@ -2,6 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../models/chat.dart';
 import '../../theme/tokens/dimens.dart';
+
+import 'package:go_router/go_router.dart';
+
+import '../../l10n/generated/app_localizations.dart';
+import '../../router/routes.dart';
+import '../ui/app_button.dart';
 import '../ui/status_pill.dart';
 
 // The quoted source of an answer: document, article / clause / point, text.
@@ -49,6 +55,26 @@ class CitationSheet extends StatelessWidget {
           ],
           const SizedBox(height: Space.md),
           SelectableText(citation.content, style: theme.textTheme.bodyMedium),
+          if (citation.documentId != null) ...[
+            const SizedBox(height: Space.lg),
+            AppButton(
+              key: const Key('citation.openDocument'),
+              label: AppLocalizations.of(context).openSourceDocument,
+              icon: Icons.picture_as_pdf_outlined,
+              variant: AppButtonVariant.outline,
+              onPressed: () {
+                final router = GoRouter.of(context);
+                Navigator.pop(context);
+                router.push(
+                  Routes.document(
+                    citation.documentId!,
+                    page: citation.page,
+                    title: citation.documentTitle,
+                  ),
+                );
+              },
+            ),
+          ],
         ],
       ),
     );

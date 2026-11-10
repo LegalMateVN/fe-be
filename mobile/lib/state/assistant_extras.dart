@@ -39,3 +39,10 @@ final answerLawyersProvider = FutureProvider.autoDispose
 final legalTopicsProvider = FutureProvider.autoDispose<List<LegalTopic>>(
   (ref) => ref.watch(chatServiceProvider).legalTopics(3),
 );
+
+// A short-lived link to an attachment already sent (5 minutes on the
+// backend): kept only while something shows it.
+final attachmentUrlProvider = FutureProvider.autoDispose.family<String, String>(
+  (ref, objectKey) =>
+      ref.watch(chatServiceProvider).attachmentViewUrl(objectKey),
+);

@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../state/assistant_state.dart';
 import '../../state/auth_state.dart';
+import '../../state/composer_state.dart';
+import '../../state/thinking_level_state.dart';
 import '../../widgets/assistant/assistant_welcome.dart';
 import '../../widgets/assistant/chat_composer.dart';
 import '../../widgets/assistant/chat_message_view.dart';
@@ -45,11 +47,23 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     super.dispose();
   }
 
-  void _send([String? text]) {
-    final content = text ?? _input.text;
+  // The question with the attachments uploaded so far and the chosen
+  // thinking level; a suggested question goes without the composer's files.
+  void _send([String? suggested]) {
+    final content = suggested ?? _input.text;
     if (content.trim().isEmpty) return;
-    ref.read(assistantProvider.notifier).send(content);
-    _input.clear();
+    final composer = ref.read(composerProvider.notifier);
+    ref
+        .read(assistantProvider.notifier)
+        .send(
+          content,
+          thinkingLevelId: ref.read(thinkingLevelProvider).selectedId,
+          attachments: suggested == null ? composer.ready : const [],
+        );
+    if (suggested == null) {
+      composer.clear();
+      _input.clear();
+    }
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 
@@ -92,7 +106,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         itemCount: messages.length + (state.loadingOlder ? 1 : 0),
         itemBuilder: (context, index) => index < messages.length
-            ? ChatMessageView(message: messages[index])
+            ? ChatMessageView(message: messages[index], isLast: index == 0)
             : const LoadingView(compact: true),
       );
     }

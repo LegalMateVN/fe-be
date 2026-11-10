@@ -9,6 +9,7 @@ import '../../models/chat.dart';
 import '../../router/routes.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
+import 'answer_actions.dart';
 import 'answer_extras.dart';
 import 'citation_sheet.dart';
 
@@ -24,9 +25,11 @@ String markdownWithCitationLinks(String content) => content.replaceAllMapped(
 // The assistant's answer: markdown in a white card, the sources under it,
 // then lawyer suggestions, lawyer cards or the pre-filled booking.
 class AnswerBubble extends StatelessWidget {
-  const AnswerBubble({super.key, required this.message});
+  const AnswerBubble({super.key, required this.message, this.isLast = false});
 
   final ChatMessage message;
+  // The last answer can be asked again.
+  final bool isLast;
 
   void _showCitation(BuildContext context, int index) {
     final citation = message.citations
@@ -131,7 +134,15 @@ class AnswerBubble extends StatelessWidget {
                 runSpacing: 6,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(l10n.sources, style: theme.textTheme.labelSmall),
+                  // In the answer's language, not the app's (the web's
+                  // localeForAnswerLanguage).
+                  Text(
+                    message.language?.toLowerCase().startsWith('vietnamese') ??
+                            l10n.localeName == 'vi'
+                        ? 'Nguồn'
+                        : 'Sources',
+                    style: theme.textTheme.labelSmall,
+                  ),
                   for (final citation in message.citations)
                     ActionChip(
                       key: Key('citation.${citation.index}'),
@@ -146,6 +157,8 @@ class AnswerBubble extends StatelessWidget {
                 ],
               ),
             ),
+          if (!message.pending && message.content.trim().isNotEmpty)
+            AnswerActions(message: message, isLast: isLast),
           if (!message.pending) AnswerExtras(message: message),
         ],
       ),

@@ -769,4 +769,264 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tabConsultationsShort => 'Bookings';
+
+  @override
+  String get attach => 'Attach';
+
+  @override
+  String get attachFile => 'Attach file';
+
+  @override
+  String get attachFileHint => 'PDF, Word (.docx), TXT, up to 10 MB';
+
+  @override
+  String get attachImage => 'Attach image';
+
+  @override
+  String get attachImageHint => 'JPG, PNG, WEBP, GIF, up to 10 MB';
+
+  @override
+  String get takePhoto => 'Take a photo';
+
+  @override
+  String attachmentLimitHit(int max) {
+    return 'You can attach at most $max files per message.';
+  }
+
+  @override
+  String get attachmentOpenError => 'Couldn\'t open this attachment.';
+
+  @override
+  String get attachmentPickError =>
+      'Couldn\'t get the file. Allow access and try again.';
+
+  @override
+  String get attachmentReady => 'Ready';
+
+  @override
+  String get attachmentUploadError => 'Upload failed';
+
+  @override
+  String get attachmentUploading => 'Uploading...';
+
+  @override
+  String get removeAttachment => 'Remove attachment';
+
+  @override
+  String get chatTitle => 'Conversation name';
+
+  @override
+  String get copy => 'Copy';
+
+  @override
+  String get exportDownload => 'Download as Word';
+
+  @override
+  String get exportView => 'View on Microsoft Office';
+
+  @override
+  String get exportError => 'Couldn\'t make the Word file. Please try again.';
+
+  @override
+  String get moreOptions => 'More options';
+
+  @override
+  String get noChatResults => 'No conversations found.';
+
+  @override
+  String get openSourceDocument => 'Open the source document';
+
+  @override
+  String get sourceDocument => 'Source document';
+
+  @override
+  String get pin => 'Pin';
+
+  @override
+  String get unpin => 'Unpin';
+
+  @override
+  String get rename => 'Rename';
+
+  @override
+  String get save => 'Save';
+
+  @override
+  String get searchChats => 'Search conversations...';
+
+  @override
+  String get sessionsHint =>
+      'Hold and drag to reorder. Tap ⋯ to rename, pin or delete.';
+
+  @override
+  String get thinkingLevel => 'Thinking level';
+
+  @override
+  String get thinkingLevelMostUsed => 'Trusted by most users';
+
+  @override
+  String get voiceStart => 'Voice input';
+
+  @override
+  String get voiceStop => 'Stop recording';
+
+  @override
+  String get voiceListening => 'Listening...';
+
+  @override
+  String get voiceUnavailable =>
+      'Speech recognition isn\'t available on this phone.';
+
+  @override
+  String get voicePermissionDenied =>
+      'Microphone access denied. Allow it for LegalMateVN and try again.';
+
+  @override
+  String get voiceError => 'Couldn\'t recognize speech. Please try again.';
+
+  @override
+  String get accountInfo => 'Account';
+
+  @override
+  String get accountStatus => 'Status';
+
+  @override
+  String get accountCreatedAt => 'Account created on';
+
+  @override
+  String get statusActive => 'Active';
+
+  @override
+  String get statusLocked => 'Locked';
+
+  @override
+  String get appearance => 'Appearance';
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get followPhone => 'Phone default';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
+  String get avatarHint => 'JPEG, PNG or WEBP, up to 3 MB';
+
+  @override
+  String get avatarInvalidType => 'Only JPEG, PNG, or WEBP images are allowed.';
+
+  @override
+  String get avatarTooLarge => 'Avatar must be at most 3MB.';
+
+  @override
+  String get changeAvatar => 'Change avatar';
+
+  @override
+  String get removeAvatar => 'Remove avatar';
+
+  @override
+  String get chooseFromGallery => 'Choose from gallery';
+
+  @override
+  String get saveChanges => 'Save changes';
+
+  @override
+  String get profileSaved => 'Information updated successfully.';
+
+  @override
+  String get changePasswordHeading => 'Set a new password';
+
+  @override
+  String get changePasswordHint => 'Your other devices will be signed out.';
+
+  @override
+  String get currentPassword => 'Current password';
+
+  @override
+  String get newPassword => 'New password';
+
+  @override
+  String get passwordChanged => 'Password changed successfully.';
+
+  @override
+  String get done => 'Done';
+
+  @override
+  String get deleteAccount => 'Delete account';
+
+  @override
+  String get deleteAccountHeading => 'Delete your account?';
+
+  @override
+  String deleteAccountWarning(int days) {
+    return 'Your account is locked right away and permanently deleted after $days days, along with your chat history and lawyer profile (if any). Until then, only an administrator can restore it.';
+  }
+
+  @override
+  String get deleteAccountConfirmTitle => 'Delete your account?';
+
+  @override
+  String get deleteAccountConfirmBody => 'You will be signed out right after.';
+
+  @override
+  String get deleteAccountError => 'Unable to delete the account.';
+
+  @override
+  String get deleteReasonLabel => 'Why are you deleting your account?';
+
+  @override
+  String get deleteReasonRequired =>
+      'Please choose why you are deleting your account.';
+
+  @override
+  String get deleteNoteLabel => 'Other reason';
+
+  @override
+  String get deleteNotePlaceholder => 'Tell us your reason...';
+
+  @override
+  String get deleteNoteRequired => 'Please describe your other reason.';
+
+  @override
+  String get deletePasswordHint => 'Enter your password to confirm';
+
+  @override
+  String get reasonNoLongerNeeded => 'I no longer need it';
+
+  @override
+  String get reasonFoundAlternative => 'I use another service';
+
+  @override
+  String get reasonPoorExperience => 'Poor experience';
+
+  @override
+  String get reasonPrivacyConcern => 'Privacy concerns';
+
+  @override
+  String get reasonOther => 'Other reason';
+
+  @override
+  String get blockerWalletBalance => 'The wallet still holds money.';
+
+  @override
+  String get blockerPendingWithdrawal =>
+      'A withdrawal is still waiting for review.';
+
+  @override
+  String get blockerActiveConsultation =>
+      'A consultation has not finished yet.';
+
+  @override
+  String get markAllRead => 'Mark all as read';
+
+  @override
+  String get notificationsEmpty => 'No notifications yet';
+
+  @override
+  String get settingsHint => 'Language, light/dark look';
 }

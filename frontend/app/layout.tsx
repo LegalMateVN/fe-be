@@ -4,6 +4,7 @@ import "./globals.css";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { CallRinger } from "@/components/consultation/call-ringer";
+import { AuthSessionEffect } from "@/components/auth-session-effect";
 import { LocaleEffect } from "@/components/locale-effect";
 import { RealtimeEffect } from "@/components/realtime-effect";
 
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="vi" className={`${inter.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="min-h-full flex flex-col overflow-x-clip">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <AuthSessionEffect />
           <LocaleEffect />
           <RealtimeEffect />
           {/* A call has to reach the person on whatever page they are on,

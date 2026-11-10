@@ -18,11 +18,11 @@ import { Input } from "@/components/ui/input";
 import { useRedirectSignedIn } from "@/hooks/use-redirect-signed-in";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { startSession } from "@/lib/auth-session";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { homePathFor, loginPathFor, type Role } from "@/lib/portal";
 import { getEmailError, getRequiredError } from "@/lib/validation";
 import { login as loginRequest } from "@/services/auth.service";
-import { useAuthStore } from "@/store/auth-store";
 import type { AuthUser } from "@/types/auth";
 
 const GO_TO_PORTAL: Record<Role, TranslationKey> = {
@@ -78,7 +78,6 @@ export function LoginForm({
   onLoggedIn?: (user: AuthUser) => void;
 }) {
   const router = useRouter();
-  const login = useAuthStore((state) => state.login);
   const { t } = useTranslation();
 
   const [email, setEmail] = useState("");
@@ -119,7 +118,7 @@ export function LoginForm({
         password,
         portal,
       });
-      login(access_token, loggedInUser);
+      startSession(access_token, loggedInUser);
       if (onLoggedIn) {
         onLoggedIn(loggedInUser);
       } else {

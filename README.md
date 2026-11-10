@@ -151,8 +151,9 @@ change them as a side effect of another task.
 | Topic | Decision | Notes |
 |---|---|---|
 | Vector DB (in `ai`) | **Keep Elasticsearch**, Qdrant from the spec is dropped | Elasticsearch already provides vector (KNN) + BM25 hybrid search with RRF fusion; a second vector store adds nothing |
-| Identity provider | **Keycloak, behind LegalMate's own pages.** The backend signs in with Keycloak's password grant and creates users through its Admin API; Keycloak holds the passwords, issues the tokens (RS256, one day, no refresh token) and mails the sign-up confirmation link. The `Users` table still decides role, lock and deletion. An email can't be changed after sign-up | New features keep using `JwtAuthGuard` / `RolesGuard` / `@Roles` — nothing changes for them. Accounts from before Keycloak move over at their first sign-in. Full design: [`keycloak-auth.md`](./keycloak-auth.md) |
+| Identity provider | **Keycloak, behind LegalMate's own pages.** The backend signs in with Keycloak's password grant and creates users through its Admin API; Keycloak holds the passwords, issues the tokens (RS256 access token for 15 minutes, renewed with a refresh token; a session lasts 30 days idle, 90 at most) and mails the sign-up confirmation link. The `Users` table still decides role, lock and deletion. An email can't be changed after sign-up | New features keep using `JwtAuthGuard` / `RolesGuard` / `@Roles` — nothing changes for them. Accounts from before Keycloak move over at their first sign-in. Full design: [`keycloak-auth.md`](./keycloak-auth.md) |
 | Background jobs | **No RabbitMQ.** Everything that runs by itself is a `@nestjs/schedule` cron in the module that owns it | The work is periodic (expire, start, remind, settle, reconcile, purge), not a queue of messages between services: one process, one database, and a cron that can be read next to the code it drives. A broker would add a service to run and keep alive for no behaviour this platform needs |
+| Sign-in sessions | **Short access token, refresh token kept out of JavaScript.** `POST /auth/login` and `POST /auth/refresh` hand out a 15-minute access token and the Keycloak refresh token; `POST /auth/logout` ends the session. The web app (requests whose `Origin` is in `CORS_ORIGINS`) gets the refresh token as an `HttpOnly; Secure; SameSite=Strict; Path=/auth` cookie and keeps the access token in memory only; the mobile app sends no `Origin` and gets it in the body. One session per device, no rotation. A password reset signs every device out, a password change every device but the current one | XSS can't steal a 30-day credential, and logout means something. CSRF: `SameSite=Strict` plus the `Origin` check. The frontend and backend must share a registrable domain (e.g. `legalmate.vn` + `api.legalmate.vn`) or browsers drop the cookie. An access token already handed out still passes for up to 15 minutes after logout. Full design: [`keycloak-auth.md`](./keycloak-auth.md) |
 | OTP on withdrawals | **By email, not SMS.** A withdrawal needs a 6-digit code mailed to the address Keycloak verified at sign-up (`POST /wallets/me/withdrawals/code`, then the code with the request) | Firebase Phone Auth has needed the Blaze plan (a billing card) since Sept 2024 and bills every SMS sent, including codes nobody types. The code is tied to one account and amount, lives 10 minutes, allows 5 tries and is used once — `phase2-data-model.md` §3.3 |
 
 Both of the questions the spec left open have been answered and are now
@@ -236,6 +237,21 @@ Set `KEYCLOAK_CLIENT_SECRET` before the first `up`: Keycloak reads it when it
 imports the realm, once. **Never delete the `backend_keycloak_data` volume** —
 the passwords live nowhere else.
 
+The realm file is only imported into an empty Keycloak, so a change to
+`backend/keycloak/import/realm-legalmate.json` also has to be applied to a
+running one. Token lifetimes (`feat/auth-refresh-token`: access token 15
+minutes, session 30 days idle / 90 days at most):
+
+```bash
+KC=http://localhost:8080   # KEYCLOAK_HOST_PORT
+ADMIN_TOKEN=$(curl -s -X POST "$KC/realms/master/protocol/openid-connect/token" \
+  -d client_id=admin-cli -d grant_type=password \
+  -d username=admin -d password=admin | jq -r .access_token)
+curl -s -X PUT "$KC/admin/realms/legalmate" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"accessTokenLifespan":900,"ssoSessionIdleTimeout":2592000,"ssoSessionMaxLifespan":7776000}'
+```
+
 Also start the [`ai`](../ai) service on the same `legalai_net` network — the
 backend reaches it at `http://legalai_ai_service:8000` in Docker mode. Without
 it the app comes up but AI chat and document ingestion fail.
@@ -298,7 +314,8 @@ Full reference with comments: [`backend/.env.example`](backend/.env.example).
 | `MONGODB_URI` | MongoDB connection (chat messages) |
 | `MINIO_BUCKET`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_REGION`, `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_USE_SSL` | Object storage (shared bucket with `ai`) |
 | `PORT` | Backend listen port inside the process/container |
-| `CORS_ORIGINS` | Comma-separated allowed frontend origins |
+| `CORS_ORIGINS` | Comma-separated allowed frontend origins. Also decides who gets the refresh token as a cookie: a request from one of these origins is the web app |
+| `AUTH_COOKIE_SECURE` | `false` drops `Secure` from the refresh cookie — only for a dev backend reached over plain HTTP on a host other than `localhost` (a LAN IP). Leave unset otherwise |
 | `BACKEND_HOST_PORT`, `FRONTEND_HOST_PORT` | Host-side Docker ports, only if 3000/3001 are taken |
 | `AI_SERVICE_URL` | Base URL of the `ai` service |
 | `TOKEN_QUOTA_MAX_TOKENS`, `TOKEN_QUOTA_WINDOW_HOURS` | Per-user AI token quota (anti-abuse) |
@@ -418,7 +435,8 @@ mirroring the admin pattern.
 export class ThinkingLevelAdminController { ... }
 ```
 
-Get the caller with `@CurrentUser()` (`{ id, email, role }`). `JwtStrategy`
+Get the caller with `@CurrentUser()` (`{ id, email, role, sessionId }`,
+`sessionId` being the Keycloak session of the device). `JwtStrategy`
 checks the Keycloak token's signature, then looks the account up by
 `keycloakId` on every request — role, `isActive` and `deletedAt` come from the
 database, so locking an account takes effect immediately. Ownership checks ("this consultation belongs to this user/lawyer")
@@ -708,6 +726,12 @@ ship with unit tests for their service.
 No CI/CD: the production server has no git checkout; code is copied over and
 rebuilt manually via SSH (`docker compose build backend frontend && docker
 compose up -d --no-deps backend frontend`). Merging a PR does not deploy it.
+
+The refresh cookie needs the site and the API on the same registrable domain
+(`legalmate.vn` and `api.legalmate.vn`), served over HTTPS, with the site's
+origin in `CORS_ORIGINS`. After deploying `feat/auth-refresh-token`, apply the
+token lifetimes to the running Keycloak (command under
+[Quick start](#quick-start--docker-recommended)); everyone signs in once more.
 
 One step waits for that server: registering the PayOS top-up webhook, which
 needs a public URL. Money arrives without it — see

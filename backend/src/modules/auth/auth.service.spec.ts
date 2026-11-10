@@ -7,7 +7,10 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
 import { Role } from '../../global/globalEnum';
-import { KeycloakLoginError } from '../keycloak/keycloak.errors';
+import {
+  KeycloakLoginError,
+  KeycloakSessionError,
+} from '../keycloak/keycloak.errors';
 import { KeycloakService } from '../keycloak/keycloak.service';
 import { MailService } from '../mail/mail.service';
 import { User } from '../user/entities/user.entity';
@@ -18,8 +21,22 @@ import { PasswordResetToken } from './entities/password-reset-token.entity';
 const TOKENS = {
   accessToken: 'access',
   refreshToken: 'refresh',
-  expiresIn: 86400,
-  refreshExpiresIn: 86400,
+  expiresIn: 900,
+  refreshExpiresIn: 2592000,
+};
+
+// What Keycloak hands back on a refresh: the backend reads "sub" out of it.
+function accessTokenFor(sub: string): string {
+  const payload = Buffer.from(JSON.stringify({ sub, sid: 's-1' })).toString(
+    'base64url',
+  );
+  return `header.${payload}.signature`;
+}
+
+const REFRESHED = {
+  ...TOKENS,
+  accessToken: accessTokenFor('kc-7'),
+  refreshToken: 'refresh-2',
 };
 
 function account(overrides: Partial<User> = {}): User {
@@ -47,9 +64,15 @@ describe('AuthService', () => {
       | 'findByEmail'
       | 'isEmailVerified'
       | 'sendVerificationEmail'
+      | 'findByKeycloakIdIncludingDeleted'
+      | 'setPassword'
+      | 'endSessions'
     >
   >;
-  let keycloak: jest.Mocked<Pick<KeycloakService, 'passwordGrant' | 'logout'>>;
+  let keycloak: jest.Mocked<
+    Pick<KeycloakService, 'passwordGrant' | 'refreshGrant' | 'logout'>
+  >;
+  let resetTokens: { findOneBy: jest.Mock; save: jest.Mock };
   let auth: AuthService;
 
   beforeEach(() => {
@@ -60,17 +83,25 @@ describe('AuthService', () => {
       findByEmail: jest.fn(),
       isEmailVerified: jest.fn(),
       sendVerificationEmail: jest.fn(),
+      findByKeycloakIdIncludingDeleted: jest.fn(),
+      setPassword: jest.fn().mockResolvedValue(undefined),
+      endSessions: jest.fn().mockResolvedValue(undefined),
     };
     keycloak = {
       passwordGrant: jest.fn().mockResolvedValue(TOKENS),
+      refreshGrant: jest.fn().mockResolvedValue(REFRESHED),
       logout: jest.fn().mockResolvedValue(undefined),
+    };
+    resetTokens = {
+      findOneBy: jest.fn(),
+      save: jest.fn((token: PasswordResetToken) => Promise.resolve(token)),
     };
     auth = new AuthService(
       {} as ConfigService,
       users as unknown as UserService,
       keycloak as unknown as KeycloakService,
       {} as MailService,
-      {} as Repository<PasswordResetToken>,
+      resetTokens as unknown as Repository<PasswordResetToken>,
     );
   });
 
@@ -90,7 +121,12 @@ describe('AuthService', () => {
         'a@example.com',
         'Password123@',
       );
-      expect(result.access_token).toBe('access');
+      expect(result).toMatchObject({
+        access_token: 'access',
+        expires_in: 900,
+        refresh_token: 'refresh',
+        refresh_expires_in: 2592000,
+      });
       expect(result.user).toMatchObject({ id: 7, role: Role.USER });
       expect(result.user).not.toHaveProperty('password');
       expect(keycloak.logout).not.toHaveBeenCalled();
@@ -191,6 +227,98 @@ describe('AuthService', () => {
         data: { accountRole: Role.LAWYER },
       });
       expect(keycloak.logout).toHaveBeenCalledWith('refresh');
+    });
+  });
+
+  describe('refresh', () => {
+    async function refreshError(): Promise<HttpException> {
+      return (await auth
+        .refresh('refresh-1')
+        .catch((error: unknown) => error)) as HttpException;
+    }
+
+    it('returns new tokens and the account, looked up again', async () => {
+      users.findByKeycloakIdIncludingDeleted.mockResolvedValue(account());
+
+      const result = await auth.refresh('refresh-1');
+
+      expect(keycloak.refreshGrant).toHaveBeenCalledWith('refresh-1');
+      expect(users.findByKeycloakIdIncludingDeleted).toHaveBeenCalledWith(
+        'kc-7',
+      );
+      expect(result).toMatchObject({
+        access_token: REFRESHED.accessToken,
+        refresh_token: 'refresh-2',
+        expires_in: 900,
+        user: { id: 7, role: Role.USER },
+      });
+      expect(keycloak.logout).not.toHaveBeenCalled();
+    });
+
+    it('asks to sign in again once the session has ended', async () => {
+      keycloak.refreshGrant.mockRejectedValue(
+        new KeycloakSessionError('Session not active'),
+      );
+
+      const error = await refreshError();
+      expect(error).toBeInstanceOf(UnauthorizedException);
+      expect(error.message).toContain('hết hạn');
+      expect(users.findByKeycloakIdIncludingDeleted).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['locked', { isActive: false }, 'khóa'],
+      ['deleted', { deletedAt: new Date() }, 'xoá'],
+    ])(
+      'refuses an account %s since sign-in and ends its session',
+      async (_, overrides, words) => {
+        users.findByKeycloakIdIncludingDeleted.mockResolvedValue(
+          account(overrides),
+        );
+
+        const error = await refreshError();
+        expect(error).toBeInstanceOf(UnauthorizedException);
+        expect(error.message).toContain(words);
+        expect(keycloak.logout).toHaveBeenCalledWith('refresh-2');
+      },
+    );
+
+    it('refuses a token whose account is gone from the table', async () => {
+      users.findByKeycloakIdIncludingDeleted.mockResolvedValue(null);
+
+      expect(await refreshError()).toBeInstanceOf(UnauthorizedException);
+      expect(keycloak.logout).toHaveBeenCalledWith('refresh-2');
+    });
+  });
+
+  describe('logout', () => {
+    it('ends the Keycloak session of the refresh token', async () => {
+      await auth.logout('refresh-1');
+
+      expect(keycloak.logout).toHaveBeenCalledWith('refresh-1');
+    });
+
+    it('still succeeds when Keycloak cannot be reached', async () => {
+      keycloak.logout.mockRejectedValue(new Error('down'));
+
+      await expect(auth.logout('refresh-1')).resolves.toBeUndefined();
+    });
+  });
+
+  describe('resetPassword', () => {
+    it('signs the account out on every device', async () => {
+      resetTokens.findOneBy.mockResolvedValue(
+        Object.assign(new PasswordResetToken(), {
+          userId: 7,
+          usedAt: null,
+          expiresAt: new Date(Date.now() + 60_000),
+        }),
+      );
+
+      await auth.resetPassword('raw-token', 'NewPassword1@');
+
+      expect(users.setPassword).toHaveBeenCalledWith(7, 'NewPassword1@');
+      expect(users.endSessions).toHaveBeenCalledWith(7);
     });
   });
 

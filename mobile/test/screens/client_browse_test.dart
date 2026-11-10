@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legalmate/app.dart';
 import 'package:legalmate/models/auth_user.dart';
-import 'package:legalmate/services/session_store.dart';
+import 'package:legalmate/services/core/session_store.dart';
 
 import '../support/app_harness.dart';
 import '../support/fakes.dart';
@@ -78,20 +76,9 @@ void main() {
     store = MemorySessionStore();
   });
 
-  Future<void> pumpApp(WidgetTester tester) async {
-    // A phone width, tall enough to show whole screens without scrolling.
-    tester.view
-      ..physicalSize = const Size(1080, 7000)
-      ..devicePixelRatio = 2.625;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: testOverrides(backend, store),
-        child: const LegalMateApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
-  }
+  // Tall enough to show whole pages without scrolling.
+  Future<void> pumpApp(WidgetTester tester) =>
+      pumpTestApp(tester, backend, store, height: 2667);
 
   Map<String, dynamic> lastLawyersQuery() =>
       backend.requestsTo('GET /lawyers').last.queryParameters;
@@ -103,14 +90,10 @@ void main() {
     expect(find.text('Available now'), findsOneWidget);
     expect(find.text('From ₫300,000'), findsNWidgets(2));
 
-    // Past the screen edge in the chips row.
-    final landLaw = find.ancestor(
-      of: find.text('Land law', skipOffstage: false),
-      matching: find.byType(ChoiceChip, skipOffstage: false),
-    );
-    await tester.ensureVisible(landLaw);
+    // Further along the sideways chip row.
+    await tester.ensureVisible(find.byKey(const Key('home.area.dat-dai')));
     await tester.pumpAndSettle();
-    await tester.tap(landLaw);
+    await tester.tap(find.byKey(const Key('home.area.dat-dai')));
     await tester.pumpAndSettle();
     expect(lastLawyersQuery(), containsPair('practiceArea', 'dat-dai'));
     expect(lastLawyersQuery(), containsPair('limit', 6));
@@ -125,13 +108,15 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Find a lawyer'), findsOneWidget);
+    // The quick chip shows the filter is on.
+    expect(find.byKey(const Key('lawyers.chip.now')), findsOneWidget);
     expect(lastLawyersQuery(), containsPair('availableNow', true));
-    expect(find.text('2 lawyers'), findsOneWidget);
+    expect(find.textContaining('2 lawyers'), findsOneWidget);
   });
 
   testWidgets('filters and sort go to the backend', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('Lawyers').last);
+    await tester.tap(find.byKey(const Key('nav.Lawyers')));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('lawyers.filters')));
@@ -148,7 +133,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('lawyers.sort')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Price: low to high').last);
+    await tester.tap(find.byKey(const Key('sort.price_asc')));
     await tester.pumpAndSettle();
     expect(lastLawyersQuery(), containsPair('sort', 'price_asc'));
     expect(lastLawyersQuery(), containsPair('minRating', 4.5));
@@ -187,6 +172,9 @@ void main() {
     expect(find.text('Defence lawyer'), findsOneWidget);
 
     expect(find.textContaining('review 1'), findsNWidgets(5));
+    await tester.ensureVisible(find.byKey(const Key('profile.moreReviews')));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('profile.moreReviews')));
     await tester.pumpAndSettle();
     expect(find.textContaining('review 2'), findsNWidgets(2));
@@ -199,7 +187,7 @@ void main() {
 
   testWidgets('the assistant asks to sign in first', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.text('AI assistant').last);
+    await tester.tap(find.byKey(const Key('nav.AI')));
     await tester.pumpAndSettle();
 
     expect(
@@ -252,7 +240,7 @@ void main() {
         ]),
       );
     await pumpApp(tester);
-    await tester.tap(find.text('AI assistant').last);
+    await tester.tap(find.byKey(const Key('nav.AI')));
     await tester.pumpAndSettle();
 
     await tester.enterText(
@@ -273,7 +261,7 @@ void main() {
       containsPair('practiceArea', 'hinh-su'),
     );
 
-    await tester.tap(find.widgetWithText(ActionChip, '[1]'));
+    await tester.tap(find.byKey(const Key('citation.1')));
     await tester.pumpAndSettle();
     expect(find.text('Article 173. Theft of property...'), findsOneWidget);
   });

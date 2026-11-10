@@ -5,11 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/env.dart';
 import '../models/auth_user.dart';
-import '../services/api_client.dart';
-import '../services/api_exception.dart';
+import '../services/core/api_client.dart';
+import '../services/core/api_exception.dart';
 import '../services/auth_service.dart';
-import '../services/auth_session.dart';
-import '../services/session_store.dart';
+import '../services/core/auth_session.dart';
+import '../services/core/session_store.dart';
 
 sealed class AuthState {
   const AuthState();

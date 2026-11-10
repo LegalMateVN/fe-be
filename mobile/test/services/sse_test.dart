@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legalmate/services/sse.dart';
+import 'package:legalmate/services/core/sse.dart';
 
 void main() {
   Stream<List<int>> chunks(List<List<int>> parts) => Stream.fromIterable(parts);

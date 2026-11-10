@@ -1,8 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legalmate/models/auth_user.dart';
-import 'package:legalmate/services/api_exception.dart';
-import 'package:legalmate/services/session_store.dart';
+import 'package:legalmate/services/core/api_exception.dart';
+import 'package:legalmate/services/core/session_store.dart';
 import 'package:legalmate/state/auth_state.dart';
 
 import '../support/app_harness.dart';

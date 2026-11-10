@@ -17,6 +17,7 @@ void main() {
   setUp(() {
     backend = FakeBackend()
       ..on('POST /auth/logout', (_) => FakeResponse.ok(null));
+    stubCatalog(backend);
     store = MemorySessionStore();
   });
 
@@ -85,7 +86,7 @@ void main() {
 
     expect(find.text('Invalid email format'), findsOneWidget);
     expect(find.text('Password is required'), findsOneWidget);
-    expect(backend.requests, isEmpty);
+    expect(backend.requestsTo('POST /auth/login'), isEmpty);
   });
 
   testWidgets('a client signs in to the client area, then logs out', (

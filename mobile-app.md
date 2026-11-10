@@ -23,7 +23,7 @@ chạy ổn định trên cả Android và iOS).
 | Framework | **Flutter**, một codebase cho **Android và iOS** |
 | Chỗ đặt code | `fe-be/mobile/`, cạnh `backend/` và `frontend/` |
 | Vai trò | **Một app, điều hướng theo vai**: khu khách và khu luật sư tách hẳn, không trộn menu. **Admin không có trên app**: đăng nhập admin thì kết thúc phiên ngay và báo dùng web |
-| Phạm vi | **Đủ mọi việc web làm được cho khách và luật sư** (danh mục ở §8). Thiếu gì phải ghi rõ ở §10 |
+| Phạm vi | **100% chức năng web cho khách và luật sư** (danh mục ở §8). Hùng nhắc 2026-11-10: **mỗi màn làm xong phải có đủ mọi thứ màn web tương ứng có** (ví dụ trợ lý AI: chọn mức suy nghĩ, gửi tệp/ảnh, nhập bằng giọng nói, ghim/đổi tên/xoá cuộc trò chuyện, tải Word, xem tài liệu nguồn). Không để "bản nâng cao" cho sau. Trước khi làm một màn, mở file web tương ứng (`frontend/app/...`, `components/...`) và liệt kê từng nút, từng trạng thái để làm đủ |
 | Giao diện | **Theo Viettel Tammi** (cấu trúc, bố cục, cách dùng màu, thanh tab, nút, thẻ). Màu thương hiệu vẫn là đỏ LegalMateVN. Chi tiết ở §4 |
 | Cấu trúc code | **Soi theo `frontend/`**: component UI dùng chung tách riêng, component theo tính năng, màn hình chỉ ghép component. Không viết "một trang một file". Chi tiết ở §5 |
 | Auth | Refresh token (đã có ở backend, PR #48). App không gửi `Origin`, nhận refresh token trong body, lưu ở secure storage |
@@ -281,7 +281,7 @@ Cột "API" là endpoint backend app dùng (đã có, trừ chỗ ghi **mới**)
 | Nạp tiền PayOS/MoMo, kết quả, huỷ lệnh chờ | Nạp tiền, Kết quả | `GET /wallets/me/topups/options`, `POST /wallets/me/topups`, `GET /topups/:orderCode`, `POST .../cancel` |
 | Rút tiền: tài khoản ngân hàng, mã xác nhận email, huỷ | Rút tiền | `GET/POST/PATCH/DELETE /bank-accounts`, `GET /wallets/me/withdrawals/options`, `POST .../withdrawals/code`, `POST /wallets/me/withdrawals`, `.../cancel` |
 | Trợ lý AI: cuộc trò chuyện, stream, nguồn, gợi ý luật sư, form đặt lịch điền sẵn | Tab Trợ lý AI | `/chats/sessions*`, `.../messages/stream`, `/legal-topics` |
-| Trợ lý AI nâng cao: đính kèm tệp/ảnh, ghim/đổi tên, mức suy nghĩ, tải Word, xem tài liệu nguồn | Trợ lý AI | `POST /chats/attachments`, `PATCH /chats/sessions/:id`, `/reorder`, `GET /thinking-levels`, `.../export-url`, `/documents/:slug/view` |
+| Trợ lý AI, phần còn thiếu so với web: chọn mức suy nghĩ, đính kèm tệp/ảnh (kể cả chụp ảnh), nhập bằng giọng nói, ghim/đổi tên/kéo sắp xếp cuộc trò chuyện, tìm cuộc trò chuyện, tải câu trả lời ra Word, xem tài liệu nguồn của trích dẫn, câu hỏi gợi ý | Trợ lý AI | `POST /chats/attachments`, `GET /chats/attachments/view-url`, `PATCH /chats/sessions/:id`, `/reorder`, `GET /thinking-levels`, `.../export-url`, `/documents/:slug/view`; giọng nói dùng nhận dạng giọng nói của máy (`speech_to_text`, quyền micro) |
 
 ### 8.3 Luật sư
 
@@ -314,16 +314,17 @@ Cột "API" là endpoint backend app dùng (đã có, trừ chỗ ghi **mới**)
 | 0 | Khung + auth | Đăng nhập/đăng ký, refresh token, điều hướng theo vai | Không |
 | 1 | Màn chỉ đọc của khách | Trang chủ, tìm luật sư, hồ sơ, trợ lý AI | Không |
 | 2 | **Design system Tammi + tái cấu trúc + iOS** | Token, font, `widgets/ui`, `widgets/layout`, làm lại mọi màn đã có theo §4–§5, thêm `ios/`, env theo nền tảng | Không |
-| 3 | Tài khoản | Thông tin cá nhân + ảnh, đổi mật khẩu (checklist điều kiện), xoá tài khoản, cài đặt ngôn ngữ/giao diện, thông báo trong app | Không |
+| 3 | **Bù đủ trợ lý AI** + tài khoản | Trợ lý AI: mọi mục còn thiếu ở dòng "Trợ lý AI, phần còn thiếu" của §8.2. Tài khoản: thông tin cá nhân + ảnh, đổi mật khẩu (checklist điều kiện), xoá tài khoản, cài đặt ngôn ngữ/giao diện, thông báo trong app | Không |
 | 4 | Đặt lịch + lịch hẹn của khách | Đặt lịch, tư vấn ngay, lịch hẹn, chi tiết, huỷ, rebook, đánh giá, báo cáo/khiếu nại | Không |
 | 5 | Ví | Số dư, giao dịch, nạp PayOS/MoMo (in-app browser + deep link), rút tiền, tài khoản ngân hàng | **Có**: URL quay về cho app |
 | 6 | Chat | Hộp thư, phòng chat, gửi file, chưa đọc, polling `chat-sync`; sau đó Agora RTM | Không |
 | 7 | Gọi | Agora RTC thoại/video, chuông khi app mở, quyền camera/micro | Không |
 | 8 | Khu luật sư | Tổng quan, sẵn sàng, yêu cầu tư vấn ngay, lịch hẹn + nộp kết quả, dịch vụ, lịch rảnh, hồ sơ hành nghề + giấy tờ, thu nhập, rút tiền | Không |
 | 9 | Push | FCM Android + APNs iOS, đăng ký thiết bị, mở đúng màn khi bấm thông báo | **Có**: bảng thiết bị + gửi |
-| 10 | Hoàn thiện | Deep link (xác nhận email, đặt lại mật khẩu, nạp tiền), trợ lý AI nâng cao, icon + splash LegalMateVN, kiểm tra iOS trên macOS, APK release | Có thể |
+| 10 | Hoàn thiện | Deep link (xác nhận email, đặt lại mật khẩu, nạp tiền), icon + splash LegalMateVN, kiểm tra iOS trên macOS, APK release | Có thể |
 
-Bước nào cũng: theo §4–§5, có test như §5.2 mục 7, chụp ảnh, cập nhật §10 và
+Bước nào cũng: **đối chiếu từng màn với web cho đủ 100%** (§1, dòng Phạm
+vi), theo §4–§5, có test như §5.2 mục 7, chụp ảnh, cập nhật §10 và
 mục Tiến độ của `phase2-data-model.md`.
 
 ## 10. Tiến độ
@@ -331,7 +332,7 @@ mục Tiến độ của `phase2-data-model.md`.
 | # | Trạng thái | Ghi chú |
 |---|---|---|
 | 0 | ✅ PR #49 | Riverpod 3, go_router, Dio interceptor single-flight refresh |
-| 1 | ✅ PR #50 (chờ merge) | Viết trước khi có §4–§5, giao diện được làm lại ở bước 2 |
+| 1 | ✅ PR #50 | Viết trước khi có §4–§5, giao diện làm lại ở bước 2. **Trợ lý AI còn thiếu** mức suy nghĩ, tệp/ảnh, giọng nói, ghim/đổi tên, Word, xem nguồn: bù ở bước 3 |
 | 2 | ✅ nhánh `feat/mobile-tammi-design` | Token + font Be Vietnam Pro, `widgets/ui` (20 component), `widgets/layout` (Hero/ListPage/Detail/Form scaffold, thanh tab nổi, `BottomInset`), mọi màn làm lại theo §4–§5, tab khách thêm Trợ lý AI, khu luật sư thêm Tổng quan (trạng thái duyệt hồ sơ, số dư ví, thông báo), tài khoản kiểu Tammi. iOS: `ios/`, ATS mạng local, khoá dọc, địa chỉ backend theo nền tảng, widget test giao diện iOS. **Chưa chạy trên iOS thật** (cần Mac) |
 | 3–10 | ⏳ | |
 

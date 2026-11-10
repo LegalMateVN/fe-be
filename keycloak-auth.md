@@ -11,7 +11,7 @@ buộc **xác thực email** trước khi đăng nhập lần đầu. Nhánh `fe
 |---|---|---|
 | Màn đăng nhập/đăng ký ở đâu | **Giữ trang của LegalMate** (`/login`, `/lawyer/login`, `/admin/login`, `/register`, `/lawyer/register`) | Giữ ba cổng riêng, kiểm tra `portal`, giao diện song ngữ và bộ Playwright; không phải viết theme FreeMarker cho cả form đăng nhập |
 | Ai giữ mật khẩu, ai phát token | **Keycloak** (realm `legalmate`) | Backend không còn băm/so mật khẩu; token ký RS256, backend kiểm qua JWKS |
-| Token phía client | **Giữ như cũ**: `POST /auth/login` trả `{ access_token, user }`, frontend gửi `Authorization: Bearer`, token sống **1 ngày** như `JWT_EXPIRES_IN` cũ, **không có refresh token** | Chốt ngày 2026-11-09 (phương án B'): đúng tinh thần đặc tả mà frontend gần như không đổi; refresh token để sau nếu cần |
+| Token phía client | ~~Access token 1 ngày, không refresh token~~ (phương án B', 2026-11-09). **Thay bằng** (Hùng, 2026-11-10, nhánh `feat/auth-refresh-token`): access token **15 phút** + refresh token; phiên hết sau **30 ngày** không dùng, tối đa **90 ngày**. Web giữ refresh token trong cookie `HttpOnly`, access token chỉ trong bộ nhớ. Chi tiết ở mục "Phiên đăng nhập" | App mobile cần giữ đăng nhập nhiều tuần; access token ngắn để token lọt ra ngoài hay token còn lại sau khi đăng xuất chỉ dùng được tối đa 15 phút |
 | Ai gửi email xác thực | **Keycloak** (`send-verify-email`, SMTP cấu hình trong realm) | Đúng việc của Keycloak; link trong mail là action token của Keycloak, hết hạn 12 giờ |
 | Đổi email sau khi đăng ký | **Không cho đổi** — giữ như hiện tại | Email là định danh đăng nhập và là nơi đã xác thực; `UpdateProfileDto` không có trường email, không thêm |
 | Nguồn sự thật của vai trò, khoá, xoá | **Vẫn là bảng `Users`** | Role guard, `isActive`, `deletedAt` giữ nguyên. **Không** tắt (`enabled=false`) user trên Keycloak khi khoá/xoá: Keycloak báo "Account disabled" *trước* khi xét mật khẩu, nên người gõ sai mật khẩu cũng biết tài khoản bị khoá — trái quy tắc "chỉ báo xoá/khoá sau khi mật khẩu đúng" |
@@ -83,8 +83,8 @@ Chạy thử container thật trước khi viết kế hoạch:
 `Users` theo `keycloakId = sub` (gồm cả đã xoá để báo đúng lỗi), giữ nguyên kiểm
 tra `deletedAt` / `isActive`; `role` lấy từ DB chứ không từ token. Token ký
 bằng `JWT_SECRET` cũ không còn được nhận (đăng nhập lại một lần sau khi
-deploy). `JWT_SECRET` chỉ còn ký link file ngắn hạn của MinIO. Access token và
-phiên Keycloak cùng sống 1 ngày.
+deploy). `JWT_SECRET` chỉ còn ký link file ngắn hạn của MinIO. Access token
+sống 15 phút, gia hạn bằng refresh token (mục "Phiên đăng nhập").
 
 **Gửi lại email xác thực**: `POST /auth/resend-verification { email, portal? }`,
 giới hạn như các endpoint auth + 60 giây mỗi email, luôn trả thành công chung
@@ -112,6 +112,67 @@ hàng `Users` thì xoá luôn; còn lại (vd giao dịch tạo hồ sơ luật 
 đăng ký sau với cùng email thấy Keycloak báo trùng mà không hàng nào trỏ tới —
 user đó tạo cách đây ít nhất 5 phút thì xoá và tạo lại, trẻ hơn thì coi như một
 lượt đăng ký khác đang chạy và báo email đã dùng.
+
+## Phiên đăng nhập (refresh token, đăng xuất)
+
+Chốt ngày 2026-11-10 (Hùng), nhánh `feat/auth-refresh-token`, làm trước app
+mobile ([`mobile-app.md`](./mobile-app.md) §5).
+
+| Câu hỏi | Chốt | Vì sao |
+|---|---|---|
+| Thời hạn | Access token **15 phút** (`accessTokenLifespan` 900); phiên Keycloak hết sau **30 ngày** không dùng (`ssoSessionIdleTimeout` 2592000), tối đa **90 ngày** (`ssoSessionMaxLifespan` 7776000) rồi phải đăng nhập lại | Hệ thống tương tự dùng 30 phút / 90 ngày. `JwtStrategy` chỉ kiểm chữ ký, nên token ngắn là cách duy nhất để access token đã phát (lọt ra ngoài, hoặc còn lại sau đăng xuất) hết hiệu lực sớm |
+| Web giữ token ở đâu | Refresh token trong cookie `legalmate_refresh`: `HttpOnly; Secure; SameSite=Strict; Path=/auth`, `Max-Age` = `refresh_expires_in`. Access token **chỉ trong bộ nhớ** của tab, localStorage chỉ còn `user` | Script (kể cả XSS) không đọc được refresh token; thứ duy nhất JS cầm là access token 15 phút |
+| Web hay mobile | Request có `Origin` thuộc `CORS_ORIGINS` là web: refresh token vào cookie, **không** có trong body. Không có `Origin` (app mobile, script, Swagger) thì refresh token nằm trong body | Một API cho cả hai; app native không có cookie jar an toàn bằng secure storage |
+| Chống CSRF | `SameSite=Strict` (trình duyệt không gửi cookie từ trang khác site) **và** backend chỉ đọc cookie khi `Origin` thuộc `CORS_ORIGINS` | Hai lớp độc lập; endpoint đọc cookie chỉ có `/auth/refresh` và `/auth/logout`, không cần token CSRF riêng |
+| Xoay vòng refresh token | **Không** (`revokeRefreshToken` false, mặc định) | Bật thì hai tab hoặc app mạng chập chờn refresh cùng lúc sẽ tự đăng xuất nhau |
+| Nhiều thiết bị | Mỗi lần đăng nhập là một phiên Keycloak riêng; đăng xuất chỉ kết thúc phiên đó | Đăng xuất trên web không đá app mobile và ngược lại |
+| Đổi / đặt lại mật khẩu | Quên → đặt lại: kết thúc **mọi** phiên (`POST /users/{id}/logout`). Đổi khi đang đăng nhập: kết thúc mọi phiên **trừ** phiên hiện tại (claim `sid` của access token, `DELETE /sessions/{id}`) | Ai biết mật khẩu cũ mất quyền ngay ở lần refresh kế tiếp. Làm kiểu "cố gắng hết sức": Keycloak lỗi lúc này chỉ ghi log, vì mật khẩu đã đổi xong |
+| Khoá / xoá tài khoản | `/auth/refresh` hỏi lại bảng `Users` như `JwtStrategy`: bị khoá/xoá thì `401` (`auth.accountLocked` / `auth.accountDeleted`) và kết thúc luôn phiên Keycloak | Khoá có tác dụng ngay, không chờ phiên hết hạn |
+| Giới hạn tần suất | `/auth/refresh`, `/auth/logout` theo giới hạn chung (100/phút/IP), **không** theo giới hạn 5/phút của endpoint tài khoản | Mỗi tab, mỗi thiết bị tự refresh; không có mật khẩu nào để dò |
+
+**API**
+
+- `POST /auth/login` → `{ access_token, expires_in, refresh_token, refresh_expires_in, user }`
+  (web: không có `refresh_token`, có `Set-Cookie`). Thời hạn tính bằng giây.
+- `POST /auth/refresh { refresh_token? }` → cùng dạng với login, `user` đọc mới
+  từ DB. Web không gửi body, cookie đi kèm. Phiên đã hết → `401 auth.sessionExpired`
+  (web: xoá cookie). Keycloak không trả lời → `503 auth.identityUnavailable`.
+- `POST /auth/logout { refresh_token? }` → kết thúc phiên Keycloak của refresh
+  token đó, web xoá cookie. Luôn `200`, gọi lại lần nữa cũng được.
+
+**Giới hạn đã biết**: access token đã phát vẫn qua được `JwtStrategy` tới khi
+hết hạn (tối đa 15 phút sau khi đăng xuất hoặc đổi mật khẩu), vì backend kiểm
+chữ ký offline chứ không hỏi phiên. Khoá/xoá thì không bị giới hạn này vì
+`JwtStrategy` hỏi bảng `Users` mỗi request.
+
+**Phía web** (`frontend/lib/auth-session.ts`):
+
+- Mở tab / tải lại: còn `user` trong localStorage thì gọi `/auth/refresh` lấy
+  access token rồi mới bật `hasHydrated` (các guard chờ cờ này như cũ). Khách
+  chưa đăng nhập không tốn request nào.
+- `apiClient` gắn token, tự refresh khi token còn dưới 30 giây; gặp `401` thì
+  refresh rồi gửi lại request một lần; phiên đã hết thì xoá phiên và về trang
+  đăng nhập của khu đang đứng như trước.
+- Nhiều tab: `BroadcastChannel("legalmate-auth")` chuyển token mới, đăng nhập
+  và đăng xuất sang các tab khác; Web Lock `legalmate-auth-refresh` cho các tab
+  refresh lần lượt, tab chờ lấy luôn token tab kia vừa chia sẻ. Trong một tab,
+  nhiều request cùng hỏng chỉ gây một lần refresh.
+- Đăng xuất (menu khách, khu luật sư, khu admin, tự xoá tài khoản) gọi
+  `/auth/logout` rồi mới xoá phiên ở mọi tab.
+- Deploy: site và API phải chung tên miền gốc (vd `legalmate.vn` +
+  `api.legalmate.vn`) và chạy HTTPS, không thì trình duyệt bỏ cookie.
+  Localhost khác cổng vẫn là cùng site. Sau khi deploy mọi người đăng nhập lại
+  một lần (localStorage cũ không có cookie đi kèm).
+
+**Kiểm tra**: unit `keycloak.service.spec` (refresh, kết thúc phiên),
+`auth.service.spec` (refresh, khoá/xoá giữa hai lần gọi, logout, đặt lại mật
+khẩu), `auth-cookie.spec`, `user.service.keycloak.spec` (đổi mật khẩu giữ phiên
+hiện tại); Playwright `auth-session.spec.ts` chạy trên Keycloak thật: đăng nhập
+→ refresh → đăng xuất → refresh lại `401`, hai thiết bị độc lập, khoá tài
+khoản, đổi và đặt lại mật khẩu, cookie `HttpOnly` và không có JWT trong
+localStorage, tự refresh rồi gửi lại khi bị `401`, đăng xuất / đăng nhập lan
+sang tab khác. Phiên dùng chung của bộ Playwright (`adminSession()`,
+`userSession()`) tự refresh khi token sắp hết hạn.
 
 ## Hạ tầng
 
@@ -169,7 +230,10 @@ trước đây).
 
 ## Ngoài phạm vi
 
-- Refresh token và đăng xuất thu hồi phiên phía server — làm khi cần token ngắn hạn.
+- ~~Refresh token và đăng xuất thu hồi phiên phía server~~ — đã làm ở nhánh
+  `feat/auth-refresh-token` (mục "Phiên đăng nhập").
+- Thu hồi access token ngay khi đăng xuất (kiểm phiên ở mỗi request) — không
+  làm: tốn một lượt hỏi Keycloak mỗi request, trong khi token chỉ sống 15 phút.
 - Đăng nhập Google/Facebook, SSO, 2FA — Keycloak làm được nhưng không trong đặc tả.
 - Chuyển quên mật khẩu sang trang của Keycloak — giữ trang của LegalMate.
 - Bỏ hẳn cột `Users.password` — làm sau khi chắc mọi tài khoản đã chuyển.

@@ -59,6 +59,14 @@ Named after `../frontend` so both read alike:
 The app follows the phone's language (English, else Vietnamese) and sends it
 as `Accept-Language`, so the backend's messages match.
 
+## Screens
+
+Client area (public, sign-in where an account is needed): Home, Lawyers
+(search, filters, profile at `/lawyers/:slug`), AI assistant (signed in,
+answers streamed over SSE by `services/sse.dart`), Appointments, Account.
+Lawyer area: Appointments, Messages, Earnings, Account. Tabs not built yet
+show "coming in a later update".
+
 ## Sign-in session
 
 See `../keycloak-auth.md`, "Phiên đăng nhập". The app sends no `Origin`
@@ -92,6 +100,8 @@ On the emulator, against the real local backend and the demo data
 ```bash
 flutter drive --driver=test_driver/integration_test.dart \
   --target=integration_test/auth_flow_test.dart
+flutter drive --driver=test_driver/integration_test.dart \
+  --target=integration_test/client_browse_test.dart   # asks the real AI
 ```
 
 Screenshots of each step are written to `build/screenshots/`.

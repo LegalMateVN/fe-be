@@ -14,6 +14,9 @@ import '../screens/common/placeholder_screen.dart';
 import '../screens/common/splash_screen.dart';
 import '../screens/lawyer/lawyer_account_screen.dart';
 import '../screens/lawyer/lawyer_shell.dart';
+import '../screens/lawyers/lawyer_profile_screen.dart';
+import '../screens/lawyers/lawyer_search_screen.dart';
+import '../screens/assistant/assistant_screen.dart';
 import '../state/auth_state.dart';
 
 abstract final class Routes {
@@ -26,6 +29,7 @@ abstract final class Routes {
   // account is needed.
   static const home = '/';
   static const lawyers = '/lawyers';
+  static const assistant = '/assistant';
   static const consultations = '/consultations';
   static const account = '/account';
 
@@ -37,6 +41,10 @@ abstract final class Routes {
   static const lawyerAccount = '/lawyer/account';
 
   static const authPages = {login, register, forgotPassword};
+
+  // A lawyer's public profile, full screen over the client tabs.
+  static String lawyerProfile(String slug) =>
+      '$lawyers/${Uri.encodeComponent(slug)}';
 }
 
 // Keeps each role in its own area, as the web's portals do
@@ -87,14 +95,17 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: Routes.forgotPassword,
         builder: (_, _) => const ForgotPasswordScreen(),
       ),
+      GoRoute(
+        path: '${Routes.lawyers}/:slug',
+        builder: (_, state) =>
+            LawyerProfileScreen(slug: state.pathParameters['slug']!),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => ClientShell(shell: shell),
         branches: [
           _branch(Routes.home, (_) => const ClientHomeScreen()),
-          _branch(
-            Routes.lawyers,
-            (l10n) => PlaceholderScreen(title: l10n.tabLawyers),
-          ),
+          _branch(Routes.lawyers, (_) => const LawyerSearchScreen()),
+          _branch(Routes.assistant, (_) => const AssistantScreen()),
           _branch(
             Routes.consultations,
             (l10n) => PlaceholderScreen(

@@ -97,5 +97,229 @@
   "lawyerArea": "Khu vực luật sư",
   "roleClient": "Khách hàng",
   "roleLawyer": "Luật sư",
-  "retry": "Thử lại"
+  "retry": "Thử lại",
+  "tabAssistant": "Trợ lý AI",
+  "loadError": "Không tải được dữ liệu.",
+  "seeAll": "Xem tất cả",
+  "allAreas": "Tất cả lĩnh vực",
+  "allProvinces": "Tất cả khu vực",
+  "homeHeroBody": "Hỏi Trợ lý AI để tra cứu quy định kèm trích dẫn, hoặc chọn luật sư phù hợp để được tư vấn.",
+  "homeInstantTitle": "Tư vấn ngay",
+  "homeInstantBody": "Luật sư đang trực tuyến",
+  "homeBookTitle": "Đặt lịch hẹn",
+  "homeBookBody": "Chọn luật sư và khung giờ",
+  "homeAiTitle": "Hỏi Trợ lý AI",
+  "homeAiBody": "Trả lời ngay, có trích dẫn luật",
+  "homeLawyersTitle": "Luật sư được đánh giá cao",
+  "lawyersEmptyArea": "Chưa có luật sư nào trong lĩnh vực này.",
+  "lawyersError": "Không tải được danh sách luật sư.",
+  "lawyersEmpty": "Không có luật sư phù hợp với bộ lọc.",
+  "lawyerSearchTitle": "Tìm luật sư",
+  "lawyerSearchPlaceholder": "Tìm theo tên luật sư...",
+  "lawyerResultCount": "{count} luật sư",
+  "@lawyerResultCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filters": "Bộ lọc",
+  "filterArea": "Lĩnh vực",
+  "filterProvince": "Khu vực",
+  "filterPrice": "Chi phí",
+  "filterRating": "Đánh giá",
+  "clearFilters": "Xoá bộ lọc",
+  "applyFilters": "Áp dụng",
+  "priceUnder": "Dưới {amount}",
+  "@priceUnder": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "priceOver": "Từ {amount} trở lên",
+  "@priceOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "priceBetween": "{min} – {max}",
+  "@priceBetween": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "ratingAtLeast": "Từ {n} sao",
+  "@ratingAtLeast": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "sortRating": "Đánh giá cao nhất",
+  "sortReviews": "Nhiều đánh giá nhất",
+  "sortExperience": "Nhiều kinh nghiệm nhất",
+  "sortPriceAsc": "Giá thấp đến cao",
+  "sortPriceDesc": "Giá cao đến thấp",
+  "statusAvailableNow": "Sẵn sàng tư vấn ngay",
+  "statusOnline": "Đang trực tuyến",
+  "statusBusy": "Đang trong phiên tư vấn",
+  "statusOffline": "Ngoại tuyến",
+  "lawyerPrefix": "LS.",
+  "lawyerYears": "{n} năm kinh nghiệm",
+  "@lawyerYears": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerReviewCount": "({count} đánh giá)",
+  "@lawyerReviewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerNoReviews": "Chưa có đánh giá",
+  "lawyerPriceFrom": "Từ {price}",
+  "@lawyerPriceFrom": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNotFound": "Hồ sơ này không tồn tại hoặc luật sư đang tạm ngưng hoạt động.",
+  "completedSessions": "{count} phiên tư vấn đã hoàn thành",
+  "@completedSessions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notAccepting": "Luật sư đang tạm ngưng nhận yêu cầu mới.",
+  "about": "Giới thiệu",
+  "practiceInfo": "Thông tin hành nghề",
+  "barAssociation": "Đoàn luật sư",
+  "lawFirm": "Tổ chức hành nghề",
+  "province": "Khu vực",
+  "experience": "Kinh nghiệm",
+  "yearsValue": "{n} năm",
+  "@yearsValue": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "memberSince": "Tham gia từ",
+  "verifiedNote": "Chứng chỉ hành nghề và thẻ luật sư đã được LegalMateVN kiểm tra trước khi hồ sơ được hiển thị.",
+  "practiceAreas": "Lĩnh vực chuyên môn",
+  "services": "Dịch vụ tư vấn & chi phí",
+  "servicesEmpty": "Luật sư chưa mở dịch vụ tư vấn nào.",
+  "minutes": "{n} phút",
+  "@minutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "channelChatOnly": "Chỉ nhắn tin",
+  "channelChatAndCall": "Nhắn tin + gọi điện",
+  "instantBadge": "Có tư vấn ngay",
+  "work": "Quá trình công tác",
+  "education": "Học vấn",
+  "present": "nay",
+  "reviewsTitle": "Đánh giá của khách hàng",
+  "reviewsEmpty": "Chưa có đánh giá nào. Đánh giá chỉ được gửi sau khi phiên tư vấn hoàn thành.",
+  "reviewsMore": "Xem thêm đánh giá",
+  "anonymousReviewer": "Người dùng ẩn danh",
+  "priceFromLabel": "Chỉ từ",
+  "bookConsultation": "Đặt lịch tư vấn",
+  "bookingComingSoon": "Đặt lịch trên app sẽ có ở bản cập nhật sau. Hiện bạn có thể đặt trên web.",
+  "assistantSignIn": "Đăng nhập để hỏi Trợ lý AI và xem lại các cuộc trò chuyện.",
+  "assistantGreeting": "Xin chào {name}",
+  "@assistantGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantWelcome": "Tôi có thể giúp gì cho bạn về các vấn đề pháp lý hôm nay?",
+  "tryAsking": "Thử hỏi",
+  "suggestionQuestion": "Pháp luật quy định thế nào về {title}?",
+  "@suggestionQuestion": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionCrimeQuestion": "{title} bị xử lý thế nào?",
+  "@suggestionCrimeQuestion": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantPlaceholder": "Hỏi tôi bất cứ điều gì...",
+  "aiDisclaimer": "AI có thể tạo ra thông tin không chính xác. Hãy xác minh các thông tin quan trọng.",
+  "send": "Gửi",
+  "stopAnswer": "Dừng trả lời",
+  "newChat": "Cuộc trò chuyện mới",
+  "noChats": "Chưa có cuộc trò chuyện nào.",
+  "pinnedChats": "Đã ghim",
+  "recentChats": "Gần đây",
+  "untitledChat": "Cuộc trò chuyện mới",
+  "deleteChatHint": "Nhấn giữ một cuộc trò chuyện để xoá.",
+  "deleteChatTitle": "Xoá cuộc trò chuyện?",
+  "deleteChatBody": "\"{title}\" sẽ bị xoá vĩnh viễn.",
+  "@deleteChatBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "delete": "Xoá",
+  "thinking": "Đang suy nghĩ...",
+  "answerError": "Không nhận được câu trả lời. Vui lòng thử lại.",
+  "sources": "Nguồn",
+  "suggestAreaTitle": "Luật sư {area} có thể giúp bạn",
+  "@suggestAreaTitle": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestTopTitle": "Luật sư được đánh giá cao có thể giúp bạn",
+  "suggestSeeArea": "Xem tất cả luật sư {area}",
+  "@suggestSeeArea": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestSeeAll": "Tìm luật sư",
+  "draftTitle": "Form đặt lịch đã điền sẵn",
+  "draftInstant": "Tư vấn ngay, khi luật sư nhận",
+  "draftOpenProfile": "Xem hồ sơ luật sư"
 }

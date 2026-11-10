@@ -46,8 +46,8 @@ import {
 import { useLawyerGuard } from "@/hooks/use-lawyer-guard";
 import { useTranslation } from "@/hooks/use-translation";
 import type { TranslationKey } from "@/lib/i18n/translations";
+import { signOut } from "@/lib/auth-session";
 import { loginPathFor } from "@/lib/portal";
-import { useAuthStore } from "@/store/auth-store";
 import { selectUnreadMessages, useRealtimeStore } from "@/store/realtime-store";
 
 // `unread` marks the item that carries the messenger's unread count, so
@@ -94,7 +94,6 @@ const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
 // (/lawyer/preview, opened from the services page).
 export default function LawyerLayout({ children }: { children: React.ReactNode }) {
   const user = useLawyerGuard();
-  const logout = useAuthStore((state) => state.logout);
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useTranslation();
@@ -105,8 +104,8 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
 
   if (!user) return null;
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await signOut();
     router.push(loginPathFor("lawyer"));
   };
 

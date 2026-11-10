@@ -27,8 +27,12 @@ export interface RegisterPayload {
   dateOfBirth: string;
 }
 
+// The refresh token is not here: the browser gets it as an HttpOnly cookie.
 export interface LoginResult {
   access_token: string;
+  // Seconds.
+  expires_in: number;
+  refresh_expires_in: number;
   user: AuthUser;
 }
 

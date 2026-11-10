@@ -631,9 +631,12 @@ export class UserService {
       .getOne();
   }
 
+  // `currentSessionId` is the Keycloak session ("sid") of the device making
+  // the change: it stays signed in, every other device is signed out.
   async changePassword(
     userId: number,
     changePasswordDto: ChangePasswordDto,
+    currentSessionId?: string,
   ): Promise<ChangePasswordResult> {
     const user = await this.findByIdWithPassword(userId);
 
@@ -648,7 +651,32 @@ export class UserService {
     }
 
     await this.setPassword(userId, changePasswordDto.newPassword);
+    await this.endSessions(userId, currentSessionId);
     return { type: 'SUCCESS' };
+  }
+
+  // Signs the account out of its Keycloak sessions after a password change:
+  // all of them, or all but `keepSessionId`. Best effort — the password is
+  // already changed, and failing the request now would leave the caller
+  // retrying with a password that no longer works. Access tokens already
+  // out still run until they expire (15 minutes).
+  async endSessions(userId: number, keepSessionId?: string): Promise<void> {
+    const user = await this.userRepository.findOneBy({ id: userId });
+    if (!user?.keycloakId) return;
+    try {
+      if (keepSessionId) {
+        await this.keycloakService.endOtherSessions(
+          user.keycloakId,
+          keepSessionId,
+        );
+      } else {
+        await this.keycloakService.endAllSessions(user.keycloakId);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Failed to end the Keycloak sessions of user ${userId}: ${error}`,
+      );
+    }
   }
 
   // Also the end of the forgot-password flow, whose link proved the user

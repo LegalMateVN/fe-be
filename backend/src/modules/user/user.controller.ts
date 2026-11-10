@@ -32,6 +32,7 @@ import { CurrentUser } from 'src/decorators/current-user.decorator';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage, Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
+import type { AuthenticatedUser } from 'src/passports/jwt.strategy';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { ChangePasswordDto } from './dto/changePassword.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
@@ -223,12 +224,13 @@ export class UserController {
     description: 'Password changed successfully.',
   })
   async changePassword(
-    @CurrentUser() currentUser: User,
+    @CurrentUser() currentUser: AuthenticatedUser,
     @Body() changePasswordDto: ChangePasswordDto,
   ): Promise<ResponseData<null>> {
     const result = await this.userService.changePassword(
       currentUser.id,
       changePasswordDto,
+      currentUser.sessionId,
     );
 
     if (result.type === 'NOT_FOUND') {

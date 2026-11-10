@@ -45,6 +45,8 @@ const vi = {
     'Bạn vừa yêu cầu gửi lại email xác nhận, vui lòng thử lại sau ít phút',
   'auth.identityUnavailable':
     'Hệ thống đăng nhập đang tạm gián đoạn, vui lòng thử lại sau ít phút',
+  'auth.sessionExpired': 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại',
+  'auth.loggedOut': 'Đã đăng xuất',
 
   // validation — message dùng chung trong các DTO (class-validator)
   'validation.emailRequired': 'Email là bắt buộc',
@@ -438,6 +440,8 @@ const en: Record<keyof typeof vi, string> = {
     'You just asked for a new confirmation email, please try again in a few minutes',
   'auth.identityUnavailable':
     'Sign-in is temporarily unavailable, please try again in a few minutes',
+  'auth.sessionExpired': 'Your session has expired, please sign in again',
+  'auth.loggedOut': 'Signed out',
 
   'validation.emailRequired': 'Email is required',
   'validation.emailInvalidFormat': 'Invalid email format',

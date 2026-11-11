@@ -80,8 +80,17 @@ abstract final class Routes {
   static const wallet = '/me/wallet';
   static const walletTopup = '/me/wallet/topup';
   static const topupResultPattern = '/me/wallet/topups/:orderCode';
-  static String topupResult(String orderCode) =>
-      '$wallet/topups/${Uri.encodeComponent(orderCode)}';
+  // `gatewayQuery`: what the gateway put on the return URL (resultCode,
+  // cancel...), passed through as the web's result page gets it.
+  static String topupResult(
+    String orderCode, {
+    Map<String, String>? gatewayQuery,
+  }) => Uri(
+    path: '$wallet/topups/${Uri.encodeComponent(orderCode)}',
+    queryParameters: gatewayQuery == null || gatewayQuery.isEmpty
+        ? null
+        : gatewayQuery,
+  ).toString();
   static const withdraw = '/me/wallet/withdraw';
   static const bankAccounts = '/me/wallet/bank-accounts';
 

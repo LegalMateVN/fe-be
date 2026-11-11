@@ -92,6 +92,7 @@ const vi = {
   'wallet.adjustmentNoteRequired': 'Vui lòng ghi lý do điều chỉnh',
   'wallet.adjustSuccess': 'Đã điều chỉnh số dư ví',
   'topup.providerInvalid': 'Cổng thanh toán không hợp lệ',
+  'topup.clientInvalid': 'Nơi bắt đầu nạp tiền không hợp lệ',
   'topup.providerUnavailable': 'Cổng thanh toán này hiện chưa sẵn sàng',
   'topup.amountInvalid':
     'Số tiền nạp phải là số nguyên từ 10.000đ đến 50.000.000đ',
@@ -487,6 +488,7 @@ const en: Record<keyof typeof vi, string> = {
   'wallet.adjustmentNoteRequired': 'Please give a reason for the adjustment',
   'wallet.adjustSuccess': 'Wallet balance adjusted',
   'topup.providerInvalid': 'Invalid payment gateway',
+  'topup.clientInvalid': 'Invalid top-up client',
   'topup.providerUnavailable':
     'This payment gateway is not available right now',
   'topup.amountInvalid':

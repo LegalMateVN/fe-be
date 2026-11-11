@@ -8,6 +8,7 @@ import '../../router/routes.dart';
 import '../../state/account_state.dart';
 import '../../state/auth_state.dart';
 import '../../state/lawyer_state.dart';
+import '../../state/messaging_state.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../widgets/home/home_promo_card.dart';
 import '../../widgets/home/home_top_bar.dart';
@@ -39,6 +40,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     final auth = ref.watch(authControllerProvider);
     final user = auth is SignedIn ? auth.user : null;
     final unread = ref.watch(unreadNotificationsProvider).value ?? 0;
+    final unreadMessages = ref.watch(unreadMessagesProvider).value ?? 0;
 
     return HeroScaffold(
       gradientHeight: 360,
@@ -59,6 +61,8 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
           onBell: user == null
               ? null
               : () => context.push(Routes.notifications),
+          unreadMessages: unreadMessages,
+          onMessages: user == null ? null : () => context.push(Routes.messages),
         ),
         const SizedBox(height: Space.lg),
         if (user != null)

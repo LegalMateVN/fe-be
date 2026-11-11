@@ -1,0 +1,287 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../models/conversation.dart';
+import '../services/conversation_service.dart';
+import '../services/core/api_exception.dart';
+import '../services/device_input_service.dart';
+import '../utils/uuid.dart';
+import 'auth_state.dart';
+import 'realtime_state.dart';
+
+// Hùng (mobile-app.md §11): the inbox and the chat rooms (step 6). Every
+// provider here refetches on realtimeProvider's syncTick.
+
+final conversationServiceProvider = Provider(
+  (ref) => ConversationService(ref.watch(apiClientProvider)),
+);
+
+// The unread badge: messages, not threads (GET /conversations/unread-count).
+final unreadMessagesProvider = FutureProvider.autoDispose<int>((ref) async {
+  if (ref.watch(chatUserIdProvider) == null) return 0;
+  ref.watch(syncTickProvider);
+  return ref.watch(conversationServiceProvider).unreadCount();
+});
+
+final inboxProvider = FutureProvider.autoDispose<List<ChatThread>>((ref) async {
+  if (ref.watch(chatUserIdProvider) == null) return const [];
+  ref.watch(syncTickProvider);
+  return ref.watch(conversationServiceProvider).inbox();
+});
+
+// The newest 100 messages of a room, for its details sheet (files and
+// links), as the web's details column reads them.
+final conversationMediaProvider = FutureProvider.autoDispose
+    .family<List<ConversationMessage>, String>((ref, slug) async {
+      ref.watch(syncTickProvider);
+      final page = await ref
+          .watch(conversationServiceProvider)
+          .messages(slug, limit: 100);
+      return page.messages;
+    });
+
+// The files a message can carry (backend MAX_ATTACHMENTS_PER_MESSAGE and
+// MAX_CONSULTATION_ATTACHMENT_SIZE).
+const maxMessageFiles = 5;
+const maxMessageFileBytes = 10 * 1024 * 1024;
+const maxMessageLength = 4000;
+
+// Why a picked file was not added.
+enum DraftFileError { tooLarge, tooMany, unsupported }
+
+class ConversationState {
+  const ConversationState({
+    this.room,
+    this.messages = const [],
+    this.olderCursor,
+    this.loading = true,
+    this.loadingOlder = false,
+    this.sending = false,
+    this.drafts = const [],
+    this.loadError,
+    this.sendError,
+    this.draftError,
+  });
+
+  final ChatRoom? room;
+  // Oldest first, as the thread reads.
+  final List<ConversationMessage> messages;
+  // Where the history continues above; null at the start of the thread.
+  final String? olderCursor;
+  final bool loading;
+  final bool loadingOlder;
+  final bool sending;
+  // Picked, not sent yet. They go with the next send, the text as caption.
+  final List<PickedFile> drafts;
+  final ApiException? loadError;
+  final ApiException? sendError;
+  final DraftFileError? draftError;
+
+  // The errors are this update's only: copyWith clears them unless given.
+  ConversationState copyWith({
+    ChatRoom? room,
+    List<ConversationMessage>? messages,
+    String? Function()? olderCursor,
+    bool? loading,
+    bool? loadingOlder,
+    bool? sending,
+    List<PickedFile>? drafts,
+    ApiException? loadError,
+    ApiException? sendError,
+    DraftFileError? draftError,
+  }) => ConversationState(
+    room: room ?? this.room,
+    messages: messages ?? this.messages,
+    olderCursor: olderCursor == null ? this.olderCursor : olderCursor(),
+    loading: loading ?? this.loading,
+    loadingOlder: loadingOlder ?? this.loadingOlder,
+    sending: sending ?? this.sending,
+    drafts: drafts ?? this.drafts,
+    loadError: loadError,
+    sendError: sendError,
+    draftError: draftError,
+  );
+}
+
+// The newest page, fetched again, put after what the reader already has:
+// messages already on screen keep their object (each read mints new file
+// links, and replacing them made the pictures reload), and anything
+// scrolled up for stays above. When the page no longer overlaps what is
+// held (more than a page arrived meanwhile) the room starts again from it,
+// rather than leave a hole (the web's ChatPanel.load).
+List<ConversationMessage> mergeNewestPage(
+  List<ConversationMessage> current,
+  List<ConversationMessage> newest,
+) {
+  final seen = {for (final message in current) message.id: message};
+  final fresh = [for (final message in newest) seen[message.id] ?? message];
+  if (fresh.isEmpty) return current.isEmpty ? fresh : current;
+  final overlap = current.indexWhere((message) => message.id == fresh.first.id);
+  return overlap == -1 ? fresh : [...current.take(overlap), ...fresh];
+}
+
+final conversationProvider = NotifierProvider.autoDispose
+    .family<ConversationController, ConversationState, String>(
+      ConversationController.new,
+    );
+
+// One open room: loads it and the newest page, again on every sync, reads
+// back a page at a time, sends text or files, and marks the other side's
+// messages read while the room is open.
+class ConversationController extends Notifier<ConversationState> {
+  ConversationController(this.slug);
+
+  final String slug;
+
+  // Set once an older page is in: from then on a sync must not touch the
+  // cursor, or the newest page's cursor would wind the thread back down.
+  bool _pagedUp = false;
+
+  ConversationService get _service => ref.read(conversationServiceProvider);
+
+  @override
+  ConversationState build() {
+    ref.listen(syncTickProvider, (_, _) => _load());
+    Future.microtask(() {
+      // Entering the room records that we turned up (the no-show check)
+      // even before anything is unread.
+      _markRead();
+      _load();
+    });
+    return const ConversationState();
+  }
+
+  Future<void> reload() => _load();
+
+  Future<void> _load() async {
+    try {
+      final results = await Future.wait<Object>([
+        _service.room(slug),
+        _service.messages(slug),
+      ]);
+      if (!ref.mounted) return;
+      final room = results[0] as ChatRoom;
+      final page = results[1] as MessagePage;
+      state = state.copyWith(
+        room: room,
+        messages: mergeNewestPage(
+          state.messages,
+          page.messages.reversed.toList(),
+        ),
+        olderCursor: _pagedUp ? null : () => page.nextBefore,
+        loading: false,
+        // A sync must not wipe what the composer is showing.
+        sendError: state.sendError,
+        draftError: state.draftError,
+      );
+      // Reading the room while sitting in it.
+      if (room.unreadCount > 0) _markRead();
+    } on ApiException catch (error) {
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        loading: false,
+        loadError: error,
+        sendError: state.sendError,
+        draftError: state.draftError,
+      );
+    }
+  }
+
+  Future<void> _markRead() async {
+    try {
+      await _service.open(slug);
+    } on ApiException {
+      // The next sync tries again.
+      return;
+    }
+    if (!ref.mounted) return;
+    ref.invalidate(unreadMessagesProvider);
+    ref.invalidate(inboxProvider);
+  }
+
+  // The page above the oldest message shown, when the reader reaches it.
+  Future<void> loadOlder() async {
+    final cursor = state.olderCursor;
+    if (cursor == null || state.loadingOlder || state.loading) return;
+    _pagedUp = true;
+    state = state.copyWith(loadingOlder: true);
+    try {
+      final page = await _service.messages(slug, before: cursor);
+      if (!ref.mounted) return;
+      final have = {for (final message in state.messages) message.id};
+      final older = [
+        for (final message in page.messages.reversed)
+          if (!have.contains(message.id)) message,
+      ];
+      state = state.copyWith(
+        messages: [...older, ...state.messages],
+        olderCursor: () => page.messages.isEmpty ? null : page.nextBefore,
+        loadingOlder: false,
+      );
+    } on ApiException {
+      if (!ref.mounted) return;
+      state = state.copyWith(loadingOlder: false);
+    }
+  }
+
+  // Adds picked files to the next message: PDF or pictures, 10 MB each,
+  // five at most (the web's addFiles).
+  void addFiles(List<PickedFile> picked) {
+    if (picked.isEmpty) return;
+    if (picked.any((file) => file.bytes.length > maxMessageFileBytes)) {
+      state = state.copyWith(draftError: DraftFileError.tooLarge);
+      return;
+    }
+    final allowed = [
+      for (final file in picked)
+        if (messageFileExtensions.contains(
+          file.name.split('.').last.toLowerCase(),
+        ))
+          file,
+    ];
+    final room = maxMessageFiles - state.drafts.length;
+    state = state.copyWith(
+      drafts: [...state.drafts, ...allowed.take(room < 0 ? 0 : room)],
+      draftError: allowed.length < picked.length
+          ? DraftFileError.unsupported
+          : allowed.length > room
+          ? DraftFileError.tooMany
+          : null,
+    );
+  }
+
+  void removeDraft(int index) =>
+      state = state.copyWith(drafts: [...state.drafts]..removeAt(index));
+
+  // Sends the picked files with `text` as their caption, or the text on
+  // its own. True when it went, so the composer can clear.
+  Future<bool> send(String text) async {
+    final content = text.trim();
+    if (state.sending) return false;
+    final files = state.drafts;
+    if (files.isEmpty && content.isEmpty) return false;
+    state = state.copyWith(sending: true);
+    // Made here, so a retry after a lost answer can't store it twice.
+    final clientMessageId = uuidV4();
+    try {
+      final sent = files.isEmpty
+          ? await _service.send(slug, content, clientMessageId)
+          : await _service.sendFiles(slug, files, content, clientMessageId);
+      if (!ref.mounted) return true;
+      state = state.copyWith(
+        messages: state.messages.any((message) => message.id == sent.id)
+            ? state.messages
+            : [...state.messages, sent],
+        drafts: const [],
+        sending: false,
+      );
+      // Nobody hints us about our own message: refresh the inbox preview.
+      ref.invalidate(inboxProvider);
+      return true;
+    } on ApiException catch (error) {
+      if (!ref.mounted) return false;
+      state = state.copyWith(sending: false, sendError: error);
+      await _load();
+      return false;
+    }
+  }
+}

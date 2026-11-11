@@ -7,6 +7,7 @@ import '../../models/auth_user.dart';
 import '../../router/routes.dart';
 import '../../state/account_state.dart';
 import '../../state/auth_state.dart';
+import '../../state/messaging_state.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../utils/format.dart';
@@ -16,6 +17,7 @@ import '../../widgets/auth/sign_in_prompt.dart';
 import '../../widgets/layout/hero_scaffold.dart';
 import '../../widgets/layout/hero_top_bar.dart';
 import '../../widgets/layout/list_page_scaffold.dart';
+import '../../widgets/ui/count_badge.dart';
 import '../../widgets/ui/menu_tile.dart';
 import '../../widgets/ui/stat_card.dart';
 
@@ -43,6 +45,7 @@ class AccountScreen extends ConsumerWidget {
     final p = context.palette;
     final wallet = ref.watch(walletSummaryProvider).value;
     final unread = ref.watch(unreadNotificationsProvider).value;
+    final unreadMessages = ref.watch(unreadMessagesProvider).value ?? 0;
     const gap = SizedBox(height: Space.sm);
 
     return HeroScaffold(
@@ -124,6 +127,7 @@ class AccountScreen extends ConsumerWidget {
             key: const Key('account.messages'),
             icon: Icons.chat_bubble_outline_rounded,
             title: l10n.tabMessages,
+            trailing: unreadMessages > 0 ? CountBadge(unreadMessages) : null,
             onTap: () => context.push(Routes.messages),
           ),
           gap,

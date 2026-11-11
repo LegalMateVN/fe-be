@@ -1769,5 +1769,121 @@ class AppLocalizationsVi extends AppLocalizations {
   String get withdrawBankHolderRequired => 'Vui lòng nhập tên chủ tài khoản.';
 
   @override
+  String get chatSearchPeople => 'Tìm người nhắn...';
+
+  @override
+  String get chatInboxEmpty =>
+      'Chưa có cuộc trò chuyện nào. Tin nhắn mở khi bạn có phiên tư vấn.';
+
+  @override
+  String get chatNoSearchResults => 'Không tìm thấy cuộc trò chuyện nào.';
+
+  @override
+  String get chatLoadError => 'Không tải được cuộc trò chuyện.';
+
+  @override
+  String get chatNoMessagesYet => 'Chưa có tin nhắn';
+
+  @override
+  String chatYouSaid(String text) {
+    return 'Bạn: $text';
+  }
+
+  @override
+  String get chatJustNow => 'vừa xong';
+
+  @override
+  String chatMinutesAgo(int count) {
+    return '$count phút';
+  }
+
+  @override
+  String chatHoursAgo(int count) {
+    return '$count giờ';
+  }
+
+  @override
+  String chatDaysAgo(int count) {
+    return '$count ngày';
+  }
+
+  @override
+  String get chatDeletedAccount => 'Tài khoản đã xoá';
+
+  @override
+  String get chatEmpty => 'Chưa có tin nhắn nào. Hãy mở lời nhé.';
+
+  @override
+  String get chatPlaceholder => 'Nhập tin nhắn…';
+
+  @override
+  String get chatSendError => 'Không gửi được tin nhắn. Vui lòng thử lại.';
+
+  @override
+  String get chatNoActiveConsultation => 'Không có phiên nào đang diễn ra';
+
+  @override
+  String chatNotStartedYet(String service) {
+    return '$service · chưa tới giờ, bạn gửi trước được';
+  }
+
+  @override
+  String chatBlockedNoConsultation(int minutes) {
+    return 'Chỉ nhắn tin được khi buổi tư vấn đang diễn ra. Phòng mở trước giờ hẹn $minutes phút.';
+  }
+
+  @override
+  String get chatBlockedDeleted => 'Bạn không thể nhắn cho tài khoản này nữa.';
+
+  @override
+  String get chatBlockedInactive => 'Tài khoản tạm thời không hoạt động.';
+
+  @override
+  String get chatFileTooLarge => 'Mỗi tệp tối đa 10 MB.';
+
+  @override
+  String chatTooManyFiles(int max) {
+    return 'Mỗi tin nhắn chỉ gửi tối đa $max tệp.';
+  }
+
+  @override
+  String get chatFileUnsupported => 'Chỉ gửi được PDF và ảnh JPG, PNG, WEBP.';
+
+  @override
+  String get chatAttachDocumentHint => 'PDF, tối đa 10 MB';
+
+  @override
+  String get chatFileOpenError => 'Không mở được tệp này.';
+
+  @override
+  String get chatDetails => 'Thông tin cuộc trò chuyện';
+
+  @override
+  String get chatDetailsConsultation => 'Phiên tư vấn';
+
+  @override
+  String chatDetailsFiles(int count) {
+    return 'File đã gửi ($count)';
+  }
+
+  @override
+  String get chatDetailsNoFiles => 'Chưa có file nào trong đoạn chat này.';
+
+  @override
+  String chatDetailsLinks(int count) {
+    return 'Liên kết ($count)';
+  }
+
+  @override
+  String get chatDetailsNoLinks => 'Chưa có liên kết nào được gửi.';
+
+  @override
+  String get chatDetailsNoConsultation =>
+      'Hiện không có phiên tư vấn nào đang diễn ra giữa hai bên.';
+
+  @override
+  String get chatOpenConsultation => 'Mở phiên tư vấn';
+
+  @override
   String get zzBlockHungEnd => '';
 }

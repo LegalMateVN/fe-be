@@ -8,18 +8,23 @@ enum AttachSource { documents, images, camera }
 
 // Where to attach from: documents (PDF, DOCX, TXT), photos, the camera.
 class AttachSheet extends StatelessWidget {
-  const AttachSheet({super.key, this.imagesOnly = false});
+  const AttachSheet({super.key, this.imagesOnly = false, this.documentsHint});
 
   // Photos and the camera only (the avatar).
   final bool imagesOnly;
+  // What documents may be picked, when not the assistant's PDF/DOCX/TXT
+  // (chat takes PDF only).
+  final String? documentsHint;
 
   static Future<AttachSource?> show(
     BuildContext context, {
     bool imagesOnly = false,
+    String? documentsHint,
   }) => showModalBottomSheet<AttachSource>(
     context: context,
     useRootNavigator: true,
-    builder: (_) => AttachSheet(imagesOnly: imagesOnly),
+    builder: (_) =>
+        AttachSheet(imagesOnly: imagesOnly, documentsHint: documentsHint),
   );
 
   @override
@@ -68,7 +73,7 @@ class AttachSheet extends StatelessWidget {
               AttachSource.documents,
               Icons.description_outlined,
               l10n.attachFile,
-              l10n.attachFileHint,
+              documentsHint ?? l10n.attachFileHint,
             ),
           option(
             AttachSource.images,

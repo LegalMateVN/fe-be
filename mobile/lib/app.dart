@@ -6,6 +6,7 @@ import 'l10n/generated/app_localizations.dart';
 import 'router/app_router.dart';
 import 'state/preferences_state.dart';
 import 'theme/app_theme.dart';
+import 'widgets/messenger/realtime_scope.dart';
 
 class LegalMateApp extends ConsumerWidget {
   const LegalMateApp({super.key});
@@ -20,6 +21,8 @@ class LegalMateApp extends ConsumerWidget {
       darkTheme: AppTheme.dark(),
       themeMode: settings.themeMode,
       routerConfig: ref.watch(routerProvider),
+      // Chat's realtime connection lives as long as the app does.
+      builder: (_, child) => RealtimeScope(child: child!),
       // The language chosen in Settings, else the phone's: English if it is
       // English, else Vietnamese (the web's default). Requests carry the
       // same language, so the backend's messages match.

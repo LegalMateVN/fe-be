@@ -13,11 +13,11 @@ class ChatSession {
   final String title;
   final bool isPinned;
 
-  ChatSession copyWith({String? title}) => ChatSession(
+  ChatSession copyWith({String? title, bool? isPinned}) => ChatSession(
     id: id,
     slug: slug,
     title: title ?? this.title,
-    isPinned: isPinned,
+    isPinned: isPinned ?? this.isPinned,
   );
 
   factory ChatSession.fromJson(Map<String, dynamic> json) => ChatSession(
@@ -60,6 +60,8 @@ class Citation {
     this.article,
     this.clause,
     this.point,
+    this.documentId,
+    this.page,
   });
 
   final int index;
@@ -68,6 +70,10 @@ class Citation {
   final String? article;
   final String? clause;
   final String? point;
+  // The source document, to open it at the quoted spot.
+  final int? documentId;
+  // 1-based page the chunk starts on; null for old or non-PDF documents.
+  final int? page;
 
   factory Citation.fromJson(Map<String, dynamic> json) => Citation(
     index: (json['index'] as num?)?.toInt() ?? 0,
@@ -76,6 +82,8 @@ class Citation {
     article: json['article'] as String?,
     clause: json['clause'] as String?,
     point: json['point'] as String?,
+    documentId: (json['document_id'] as num?)?.toInt(),
+    page: (json['page'] as num?)?.toInt(),
   );
 }
 
@@ -116,6 +124,81 @@ class BookingDraft {
   }
 }
 
+// A file or image sent with a question (a reference to MinIO, not the
+// file itself).
+class ChatAttachment {
+  const ChatAttachment({
+    required this.objectKey,
+    required this.fileName,
+    required this.mimeType,
+    required this.size,
+    this.extractedText,
+  });
+
+  final String objectKey;
+  final String fileName;
+  final String mimeType;
+  final int size;
+  // Read when it was attached, sent back with the question so the AI
+  // service doesn't read it again.
+  final String? extractedText;
+
+  bool get isImage => mimeType.startsWith('image/');
+
+  factory ChatAttachment.fromJson(Map<String, dynamic> json) => ChatAttachment(
+    objectKey: json['objectKey'] as String? ?? '',
+    fileName: json['fileName'] as String? ?? '',
+    mimeType: json['mimeType'] as String? ?? '',
+    size: (json['size'] as num?)?.toInt() ?? 0,
+    extractedText: json['extractedText'] as String?,
+  );
+
+  // Exactly the fields the backend's AttachmentDto accepts.
+  Map<String, dynamic> toPayload() => {
+    'objectKey': objectKey,
+    'fileName': fileName,
+    'mimeType': mimeType,
+    'size': size,
+    'extractedText': ?extractedText,
+  };
+}
+
+List<ChatAttachment> attachmentsFromJson(Object? json) =>
+    (json as List? ?? const [])
+        .map((a) => ChatAttachment.fromJson(a as Map<String, dynamic>))
+        .toList();
+
+// A level of GET /thinking-levels (admin-managed: how long and deep the
+// answer is).
+class ThinkingLevel {
+  const ThinkingLevel({
+    required this.id,
+    required this.labelVi,
+    required this.labelEn,
+    required this.targetWords,
+    this.isDefault = false,
+    this.isMostUsed = false,
+  });
+
+  final int id;
+  final String labelVi;
+  final String labelEn;
+  final int targetWords;
+  final bool isDefault;
+  final bool isMostUsed;
+
+  String label(String languageCode) => languageCode == 'en' ? labelEn : labelVi;
+
+  factory ThinkingLevel.fromJson(Map<String, dynamic> json) => ThinkingLevel(
+    id: (json['id'] as num).toInt(),
+    labelVi: json['labelVi'] as String? ?? '',
+    labelEn: json['labelEn'] as String? ?? json['labelVi'] as String? ?? '',
+    targetWords: (json['targetWords'] as num?)?.toInt() ?? 0,
+    isDefault: json['isDefault'] as bool? ?? false,
+    isMostUsed: json['isMostUsed'] as bool? ?? false,
+  );
+}
+
 enum ChatRole { user, assistant }
 
 // The answer statuses that change what is shown under it (backend
@@ -139,6 +222,8 @@ class ChatMessage {
     this.practiceArea,
     this.lawyers = const [],
     this.bookingDraft,
+    this.attachments = const [],
+    this.language,
     this.pending = false,
     this.placeholder = false,
   });
@@ -154,6 +239,11 @@ class ChatMessage {
   // Slugs of the lawyers a lawyer_info answer names, in order.
   final List<String> lawyers;
   final BookingDraft? bookingDraft;
+  // Files and images sent with a question.
+  final List<ChatAttachment> attachments;
+  // The language the AI answered in ("Vietnamese", "English"): the
+  // "Sources" label follows it, not the app's language.
+  final String? language;
   // An answer still streaming in.
   final bool pending;
   // `content` is a progress note ("Reading the attachment..."), not the
@@ -170,6 +260,8 @@ class ChatMessage {
     String? Function()? practiceArea,
     List<String>? lawyers,
     BookingDraft? Function()? bookingDraft,
+    List<ChatAttachment>? attachments,
+    String? Function()? language,
     bool? pending,
     bool? placeholder,
   }) => ChatMessage(
@@ -182,6 +274,8 @@ class ChatMessage {
     practiceArea: practiceArea != null ? practiceArea() : this.practiceArea,
     lawyers: lawyers ?? this.lawyers,
     bookingDraft: bookingDraft != null ? bookingDraft() : this.bookingDraft,
+    attachments: attachments ?? this.attachments,
+    language: language != null ? language() : this.language,
     pending: pending ?? this.pending,
     placeholder: placeholder ?? this.placeholder,
   );
@@ -196,6 +290,8 @@ class ChatMessage {
     practiceArea: json['practiceArea'] as String?,
     lawyers: [...(json['lawyers'] as List? ?? const []).cast<String>()],
     bookingDraft: BookingDraft.fromJson(json['bookingDraft']),
+    attachments: attachmentsFromJson(json['attachments']),
+    language: json['language'] as String?,
   );
 }
 

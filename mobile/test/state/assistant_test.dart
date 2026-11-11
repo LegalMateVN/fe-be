@@ -171,4 +171,123 @@ void main() {
 
     expect(state().sessions, isEmpty);
   });
+
+  test(
+    'sends the thinking level and attachments; keeps their final keys',
+    () async {
+      backend.on(
+        'POST /chats/sessions/9/messages/stream',
+        (_) => const FakeResponse.sse([
+          {
+            'type': 'attachments',
+            'attachments': [
+              {
+                'objectKey': 'chats/9/a.pdf',
+                'fileName': 'a.pdf',
+                'mimeType': 'application/pdf',
+                'size': 3,
+              },
+            ],
+          },
+          {'type': 'chunk', 'text': 'OK'},
+          {'type': 'message_saved', 'messageId': 'm2', 'language': 'English'},
+        ]),
+      );
+      await started();
+
+      await controller().send(
+        'Read this',
+        thinkingLevelId: 2,
+        attachments: const [
+          ChatAttachment(
+            objectKey: 'staging/a.pdf',
+            fileName: 'a.pdf',
+            mimeType: 'application/pdf',
+            size: 3,
+            extractedText: 'contract text',
+          ),
+        ],
+      );
+
+      final body =
+          backend
+                  .requestsTo('POST /chats/sessions/9/messages/stream')
+                  .single
+                  .data
+              as Map<String, dynamic>;
+      expect(body['thinkingLevelId'], 2);
+      expect(body['attachments'], [
+        {
+          'objectKey': 'staging/a.pdf',
+          'fileName': 'a.pdf',
+          'mimeType': 'application/pdf',
+          'size': 3,
+          'extractedText': 'contract text',
+        },
+      ]);
+      expect(
+        state().messages.first.attachments.single.objectKey,
+        'chats/9/a.pdf',
+      );
+      expect(state().messages.last.language, 'English');
+
+      // "Try again" asks the same question with the same files.
+      await controller().retryLast(thinkingLevelId: 2);
+      final again =
+          backend.requestsTo('POST /chats/sessions/9/messages/stream').last.data
+              as Map<String, dynamic>;
+      expect(again['content'], 'Read this');
+      expect(
+        (again['attachments'] as List).single['objectKey'],
+        'chats/9/a.pdf',
+      );
+    },
+  );
+
+  test('renames, pins, reorders and loads more conversations', () async {
+    backend
+      ..on(
+        'PATCH /chats/sessions/2',
+        (request) => FakeResponse.ok({
+          'id': 2,
+          'slug': 's2',
+          'title': (request.data as Map)['title'] ?? 'Older',
+          'isPinned': (request.data as Map)['isPinned'] ?? false,
+        }),
+      )
+      ..on('PATCH /chats/sessions/2/reorder', (_) => FakeResponse.ok(null));
+    await started();
+
+    await controller().renameSession(state().sessions[1], 'Renamed');
+    expect(state().sessions[1].title, 'Renamed');
+
+    await controller().togglePin(state().sessions[1]);
+    expect(state().sessions.map((s) => '${s.id}:${s.isPinned}'), [
+      '2:true',
+      '1:true',
+    ]);
+
+    await controller().moveSession(state().sessions[0], 1);
+    expect(state().sessions.map((s) => s.id), [1, 2]);
+    expect(backend.requestsTo('PATCH /chats/sessions/2/reorder').single.data, {
+      'prevSessionId': 1,
+      'nextSessionId': null,
+    });
+  });
+
+  test('a refused reorder puts the list back', () async {
+    backend.on(
+      'PATCH /chats/sessions/2/reorder',
+      (_) => FakeResponse.error(400, 'Không sắp xếp được'),
+    );
+    await started();
+    // Both unpinned for this one.
+    final older = state().sessions[1];
+
+    await expectLater(
+      controller().moveSession(older, 0),
+      throwsA(isA<Object>()),
+    );
+    expect(state().sessions.map((s) => s.id), [1, 2]);
+  });
 }

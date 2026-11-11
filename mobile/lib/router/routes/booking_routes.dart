@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../models/account.dart';
 import '../../models/auth_user.dart';
+import '../../models/booking.dart';
 import '../../screens/booking/booking_screen.dart';
 import '../../screens/consultations/consultation_detail_screen.dart';
 import '../routes.dart';
@@ -12,7 +13,10 @@ import '../routes.dart';
 final bookingRoutes = <RouteBase>[
   GoRoute(
     path: Routes.bookingPattern,
-    builder: (_, state) => BookingScreen(slug: state.pathParameters['slug']!),
+    builder: (_, state) => BookingScreen(
+      slug: state.pathParameters['slug']!,
+      prefill: BookingPrefill.fromQuery(state.uri.queryParameters),
+    ),
   ),
   GoRoute(
     path: Routes.consultationPattern,

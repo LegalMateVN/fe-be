@@ -203,8 +203,9 @@ function MyConsultation() {
   );
 }
 
-// Reporting the lawyer and disputing the consultation, with what the
-// client already filed and how it ended.
+// Disputing the consultation (money back) and reporting the lawyer (to the
+// admins only), each in its own block with what the client already filed
+// there, so the two never read as one list.
 function ReportsSection({
   consultation,
   onFiled,
@@ -214,42 +215,59 @@ function ReportsSection({
 }) {
   const { t, locale } = useTranslation();
   const [dialog, setDialog] = useState<"report" | "dispute" | null>(null);
+  const disputes = consultation.reports.filter((report) => report.category === "dispute_refund");
+  const reports = consultation.reports.filter((report) => report.category !== "dispute_refund");
+  // A completed consultation says so when its dispute window is over.
+  const showDisputes =
+    consultation.canDispute || disputes.length > 0 || consultation.status === "completed";
+  const showReports = consultation.canReport || reports.length > 0;
   return (
     <section className="rounded-lg border bg-card p-5 shadow-sm" data-testid="reports-section">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <Flag className="size-5 text-primary" />
-        {t("report.sectionTitle")}
-      </h2>
-      {consultation.canDispute && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          {interpolate(t("report.disputeHint"), {
-            time: formatDateTime(consultation.disputeDeadline, locale),
-          })}
-        </p>
-      )}
-      {consultation.reports.length > 0 && (
-        <div className="mt-4 space-y-3">
-          {consultation.reports.map((report) => (
-            <ReportCard key={report.id} report={report} />
-          ))}
-        </div>
-      )}
-      {(consultation.canDispute || consultation.canReport) && (
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          {consultation.canReport && (
-            <Button variant="outline" onClick={() => setDialog("report")}>
-              <Flag />
-              {t("report.reportOpen")}
-            </Button>
-          )}
-          {consultation.canDispute && (
-            <Button variant="destructive" onClick={() => setDialog("dispute")}>
-              <Scale />
-              {t("report.disputeOpen")}
-            </Button>
-          )}
-        </div>
-      )}
+      <h2 className="text-lg font-semibold">{t("report.sectionTitle")}</h2>
+      <div className="mt-4 divide-y">
+        {showDisputes && (
+          <ReportBlock
+            testId="disputes-block"
+            icon={<Scale className="size-5 text-destructive" />}
+            title={t("report.disputeSectionTitle")}
+            hint={
+              consultation.canDispute
+                ? interpolate(t("report.disputeHint"), {
+                    time: formatDateTime(consultation.disputeDeadline, locale),
+                  })
+                : disputes.length === 0
+                  ? t("report.disputeClosed")
+                  : null
+            }
+            filed={disputes}
+            action={
+              consultation.canDispute && (
+                <Button variant="destructive" onClick={() => setDialog("dispute")}>
+                  <Scale />
+                  {t("report.disputeOpen")}
+                </Button>
+              )
+            }
+          />
+        )}
+        {showReports && (
+          <ReportBlock
+            testId="lawyer-reports-block"
+            icon={<Flag className="size-5 text-muted-foreground" />}
+            title={t("report.reportTitle")}
+            hint={t("report.reportHint")}
+            filed={reports}
+            action={
+              consultation.canReport && (
+                <Button variant="outline" onClick={() => setDialog("report")}>
+                  <Flag />
+                  {t("report.reportOpen")}
+                </Button>
+              )
+            }
+          />
+        )}
+      </div>
       {dialog && (
         <ReportDialog
           kind={dialog}
@@ -269,6 +287,39 @@ function ReportsSection({
         />
       )}
     </section>
+  );
+}
+
+// One kind of filing: what it is for, what was filed, the button.
+function ReportBlock({
+  testId,
+  icon,
+  title,
+  hint,
+  filed,
+  action,
+}: {
+  testId: string;
+  icon: React.ReactNode;
+  title: string;
+  hint: string | null;
+  filed: ClientConsultationDetail["reports"];
+  action: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-3 py-4 first:pt-0 last:pb-0" data-testid={testId}>
+      <div>
+        <h3 className="flex items-center gap-2 font-medium">
+          {icon}
+          {title}
+        </h3>
+        {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
+      </div>
+      {filed.map((report) => (
+        <ReportCard key={report.id} report={report} />
+      ))}
+      {action && <div className="flex sm:justify-end">{action}</div>}
+    </div>
   );
 }
 

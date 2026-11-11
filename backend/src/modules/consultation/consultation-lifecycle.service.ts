@@ -598,7 +598,7 @@ export class ConsultationLifecycleService {
     const query = manager
       .createQueryBuilder()
       .update(Consultation)
-      .set({ ...set, status: to })
+      .set({ ...set, status: to, statusChangedAt: () => 'now()' })
       .where('id = :id', { id: consultation.id })
       .andWhere('status = :from', { from: consultation.status });
     if (extra) query.andWhere(extra.sql, extra.params);

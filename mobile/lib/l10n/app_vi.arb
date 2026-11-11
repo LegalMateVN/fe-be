@@ -230,6 +230,15 @@
   "practiceAreas": "Lĩnh vực chuyên môn",
   "services": "Dịch vụ tư vấn & chi phí",
   "servicesEmpty": "Luật sư chưa mở dịch vụ tư vấn nào.",
+  "consultationDetailTitle": "Chi tiết lịch hẹn",
+  "lawyerServicesTitle": "Dịch vụ tư vấn",
+  "lawyerScheduleTitle": "Lịch rảnh",
+  "lawyerPracticeTitle": "Hồ sơ hành nghề",
+  "lawyerPreviewTitle": "Xem trước trang công khai",
+  "zzBlockHoangEnd": "",
+  "@zzBlockHoangEnd": {
+    "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."
+  },
   "minutes": "{n} phút",
   "@minutes": {
     "placeholders": {
@@ -473,5 +482,15 @@
   "blockerActiveConsultation": "Còn phiên tư vấn chưa kết thúc.",
   "markAllRead": "Đánh dấu đã đọc",
   "notificationsEmpty": "Chưa có thông báo nào",
-  "settingsHint": "Ngôn ngữ, giao diện sáng/tối"
+  "settingsHint": "Ngôn ngữ, giao diện sáng/tối",
+  "walletTitle": "Ví của tôi",
+  "walletTopupTitle": "Nạp tiền",
+  "topupResultTitle": "Kết quả nạp tiền",
+  "withdrawTitle": "Rút tiền",
+  "bankAccountsTitle": "Tài khoản ngân hàng",
+  "callTitle": "Cuộc gọi",
+  "zzBlockHungEnd": "",
+  "@zzBlockHungEnd": {
+    "description": "Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line."
+  }
 }

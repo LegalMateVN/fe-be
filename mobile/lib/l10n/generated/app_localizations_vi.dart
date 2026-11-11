@@ -440,6 +440,24 @@ class AppLocalizationsVi extends AppLocalizations {
   String get servicesEmpty => 'Luật sư chưa mở dịch vụ tư vấn nào.';
 
   @override
+  String get consultationDetailTitle => 'Chi tiết lịch hẹn';
+
+  @override
+  String get lawyerServicesTitle => 'Dịch vụ tư vấn';
+
+  @override
+  String get lawyerScheduleTitle => 'Lịch rảnh';
+
+  @override
+  String get lawyerPracticeTitle => 'Hồ sơ hành nghề';
+
+  @override
+  String get lawyerPreviewTitle => 'Xem trước trang công khai';
+
+  @override
+  String get zzBlockHoangEnd => '';
+
+  @override
   String minutes(int n) {
     return '$n phút';
   }
@@ -995,4 +1013,25 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get settingsHint => 'Ngôn ngữ, giao diện sáng/tối';
+
+  @override
+  String get walletTitle => 'Ví của tôi';
+
+  @override
+  String get walletTopupTitle => 'Nạp tiền';
+
+  @override
+  String get topupResultTitle => 'Kết quả nạp tiền';
+
+  @override
+  String get withdrawTitle => 'Rút tiền';
+
+  @override
+  String get bankAccountsTitle => 'Tài khoản ngân hàng';
+
+  @override
+  String get callTitle => 'Cuộc gọi';
+
+  @override
+  String get zzBlockHungEnd => '';
 }

@@ -1,4 +1,8 @@
 // Every path of the app, so no screen builds one from loose strings.
+//
+// Steps 4-10 of mobile-app.md are split between two people (§11): add a
+// new path only at the end of your own block below, never in the other
+// one, so two branches never touch the same lines.
 abstract final class Routes {
   static const splash = '/splash';
   static const login = '/login';
@@ -42,4 +46,55 @@ abstract final class Routes {
   // A lawyer's public profile, full screen over the client tabs.
   static String lawyerProfile(String slug) =>
       '$lawyers/${Uri.encodeComponent(slug)}';
+
+  // ---------------------------------------------------------------------
+  // Hoàng: booking, consultations, the lawyer area (steps 4 and 8).
+  // Screens in router/routes/booking_routes.dart and lawyer_area_routes.dart.
+
+  // Booking a lawyer (service, mode, slot, description, confirmation).
+  static const bookingPattern = '/lawyers/:slug/book';
+  static String booking(String slug) => '${lawyerProfile(slug)}/book';
+
+  // A client's consultation: details, the instant countdown, review, report.
+  static const consultationPattern = '/consultations/:slug';
+  static String consultation(String slug) =>
+      '$consultations/${Uri.encodeComponent(slug)}';
+
+  // A lawyer's consultation: accept, reject, cancel, submit the summary.
+  static const lawyerConsultationPattern = '/lawyer/consultations/:slug';
+  static String lawyerConsultation(String slug) =>
+      '$lawyerConsultations/${Uri.encodeComponent(slug)}';
+
+  static const lawyerServices = '/lawyer/services';
+  static const lawyerSchedule = '/lawyer/schedule';
+  static const lawyerPractice = '/lawyer/practice';
+  static const lawyerPreview = '/lawyer/preview';
+
+  // (Hoàng: new paths above this line.)
+
+  // ---------------------------------------------------------------------
+  // Hùng: wallet, messages, calls (steps 5-7). Under /me/ because both
+  // roles open them (lawyers have no top-up, the screen hides it).
+  // Screens in router/routes/wallet_routes.dart and messaging_routes.dart.
+
+  static const wallet = '/me/wallet';
+  static const walletTopup = '/me/wallet/topup';
+  static const topupResultPattern = '/me/wallet/topups/:orderCode';
+  static String topupResult(String orderCode) =>
+      '$wallet/topups/${Uri.encodeComponent(orderCode)}';
+  static const withdraw = '/me/wallet/withdraw';
+  static const bankAccounts = '/me/wallet/bank-accounts';
+
+  // The client's inbox (the lawyer's is the lawyerMessages tab) and one
+  // conversation, for both roles.
+  static const messages = '/me/messages';
+  static const conversationPattern = '/me/messages/:slug';
+  static String conversation(String slug) =>
+      '$messages/${Uri.encodeComponent(slug)}';
+
+  static const callPattern = '/me/call/:slug';
+  static String call(String conversationSlug) =>
+      '/me/call/${Uri.encodeComponent(conversationSlug)}';
+
+  // (Hùng: new paths above this line.)
 }

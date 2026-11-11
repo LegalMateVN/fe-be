@@ -474,6 +474,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get servicesEmpty => 'This lawyer has no services yet.';
 
   @override
+  String get consultationDetailTitle => 'Consultation details';
+
+  @override
+  String get lawyerServicesTitle => 'Services';
+
+  @override
+  String get lawyerScheduleTitle => 'Open hours';
+
+  @override
+  String get lawyerPracticeTitle => 'Practice profile';
+
+  @override
+  String get lawyerPreviewTitle => 'Public page preview';
+
+  @override
+  String get zzBlockHoangEnd => '';
+
+  @override
   String minutes(int n) {
     return '$n min';
   }
@@ -1029,4 +1047,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsHint => 'Language, light/dark look';
+
+  @override
+  String get walletTitle => 'My wallet';
+
+  @override
+  String get walletTopupTitle => 'Top up';
+
+  @override
+  String get topupResultTitle => 'Top-up result';
+
+  @override
+  String get withdrawTitle => 'Withdraw';
+
+  @override
+  String get bankAccountsTitle => 'Bank accounts';
+
+  @override
+  String get callTitle => 'Call';
+
+  @override
+  String get zzBlockHungEnd => '';
 }

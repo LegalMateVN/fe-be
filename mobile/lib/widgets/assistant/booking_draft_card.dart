@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../models/booking.dart';
 import '../../models/chat.dart';
 import '../../router/routes.dart';
 import '../../theme/tokens/colors.dart';
@@ -11,8 +12,8 @@ import '../ui/app_button.dart';
 import '../ui/app_card.dart';
 import '../ui/info_row.dart';
 
-// The booking the assistant filled in. Booking itself comes with step 4 of
-// the plan, so the card opens the lawyer's profile for now.
+// The booking the assistant filled in: opens the booking page prefilled
+// with it, or the lawyer's profile when the draft names no service.
 class BookingDraftCard extends StatelessWidget {
   const BookingDraftCard({super.key, required this.draft});
 
@@ -22,6 +23,7 @@ class BookingDraftCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
+    final prefill = BookingPrefill.fromDraft(draft);
     final when = draft.instant
         ? l10n.draftInstant
         : draft.startAt == null
@@ -56,12 +58,23 @@ class BookingDraftCard extends StatelessWidget {
             value: formatVnd(draft.price, l10n.localeName),
           ),
           InfoRow(label: l10n.draftTime, value: when),
+          const SizedBox(height: Space.xs),
+          Text(
+            l10n.bookingDraftNote,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           const SizedBox(height: Space.sm),
           AppButton(
-            label: l10n.draftOpenProfile,
+            key: const Key('answer.bookingDraft.open'),
+            label: prefill == null
+                ? l10n.draftOpenProfile
+                : l10n.bookingDraftOpen,
             compact: true,
-            onPressed: () =>
-                context.push(Routes.lawyerProfile(draft.lawyerSlug)),
+            onPressed: () => context.push(
+              prefill == null
+                  ? Routes.lawyerProfile(draft.lawyerSlug)
+                  : Routes.booking(draft.lawyerSlug, query: prefill.toQuery()),
+            ),
           ),
         ],
       ),

@@ -61,7 +61,7 @@ export class TopupController {
   @ApiOperation({
     summary: 'Start a top-up',
     description:
-      'Creates the order and the payment link; send the user to checkoutUrl. The gateway brings them back to /wallet/topups/:orderCode.',
+      'Creates the order and the payment link; send the user to checkoutUrl. The gateway brings them back to /wallet/topups/:orderCode, or with client=app to the mobile app (APP_TOPUP_RETURN_URL/:orderCode).',
   })
   async create(
     @CurrentUser() user: User,

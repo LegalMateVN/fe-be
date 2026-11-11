@@ -1067,5 +1067,420 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callTitle => 'Call';
 
   @override
+  String get walletAvailable => 'Available balance';
+
+  @override
+  String get walletAvailableHint =>
+      'Used to pay for consultations and to withdraw to your bank account.';
+
+  @override
+  String get walletPending => 'Pending settlement';
+
+  @override
+  String get walletPendingHint =>
+      'Earnings from completed consultations; they become available once the dispute window ends.';
+
+  @override
+  String get walletPendingBadge => 'Pending';
+
+  @override
+  String get walletHistoryTitle => 'Transaction history';
+
+  @override
+  String get walletEmpty => 'No transactions yet';
+
+  @override
+  String get walletLoadError => 'Unable to load your wallet.';
+
+  @override
+  String walletBalanceAfter(String amount) {
+    return 'Balance: $amount';
+  }
+
+  @override
+  String walletPendingAfter(String amount) {
+    return 'Pending: $amount';
+  }
+
+  @override
+  String get walletTypeTopup => 'Top-up';
+
+  @override
+  String get walletTypeConsultationHold => 'Consultation payment';
+
+  @override
+  String get walletTypeConsultationRefund => 'Consultation refund';
+
+  @override
+  String get walletTypeConsultationRelease => 'Consultation earning';
+
+  @override
+  String get walletTypePlatformFee => 'Platform fee';
+
+  @override
+  String get walletTypeEarningSettle => 'Earning settled';
+
+  @override
+  String get walletTypeWithdrawalHold => 'Withdrawal request';
+
+  @override
+  String get walletTypeWithdrawalRefund => 'Withdrawal refund';
+
+  @override
+  String get walletTypeWithdrawalPayout => 'Withdrawal paid out';
+
+  @override
+  String get walletTypeAccountDeletionRefund =>
+      'Balance written out on deletion';
+
+  @override
+  String get walletTypeAdjustment => 'Adjusted by an admin';
+
+  @override
+  String get walletTypeOther => 'Other transaction';
+
+  @override
+  String get walletTopupCta => 'Top up';
+
+  @override
+  String get walletWithdrawCta => 'Withdraw';
+
+  @override
+  String get topupHeading => 'Top up your wallet';
+
+  @override
+  String get topupSubtitle =>
+      'Pick how to pay and how much; the money reaches your wallet as soon as the payment succeeds.';
+
+  @override
+  String get topupMethodLabel => 'Method';
+
+  @override
+  String get topupProviderPayos => 'Bank transfer (PayOS)';
+
+  @override
+  String get topupProviderMomo => 'MoMo';
+
+  @override
+  String get topupPayosHint => 'Scan the VietQR code with any banking app.';
+
+  @override
+  String get topupMomoHint => 'MoMo wallet, domestic ATM card or Visa/Master.';
+
+  @override
+  String get topupProviderOff => 'Not configured on this server.';
+
+  @override
+  String get topupSandboxBadge => 'Test';
+
+  @override
+  String get topupSandboxHint =>
+      'MoMo\'s test environment, no real money is charged. Choose “Thanh toán bằng thẻ ATM” and use the test card: 9704 0000 0000 0018, NGUYEN VAN A, issue date 03/07, OTP: OTP.';
+
+  @override
+  String get topupAmountLabel => 'Amount';
+
+  @override
+  String topupAmountRange(String min, String max) {
+    return 'From $min to $max.';
+  }
+
+  @override
+  String get topupSubmit => 'Continue to payment';
+
+  @override
+  String get topupCreateError =>
+      'Could not create the payment, please try again.';
+
+  @override
+  String get topupLoadError => 'Unable to load top-up information.';
+
+  @override
+  String get topupRecentTitle => 'Recent top-ups';
+
+  @override
+  String get topupStatusPending => 'Awaiting payment';
+
+  @override
+  String get topupStatusPaid => 'Succeeded';
+
+  @override
+  String get topupStatusCancelled => 'Cancelled';
+
+  @override
+  String get topupStatusExpired => 'Expired';
+
+  @override
+  String get topupStatusFailed => 'Failed';
+
+  @override
+  String get topupPaidTitle => 'Top-up successful';
+
+  @override
+  String get topupPaidHint =>
+      'The amount has been added to your available balance.';
+
+  @override
+  String get topupPendingTitle => 'Confirming your payment';
+
+  @override
+  String get topupPendingHint => 'Please wait a moment.';
+
+  @override
+  String get topupPendingSlowHint =>
+      'No confirmation yet. If you have paid, your wallet is credited as soon as the gateway confirms it.';
+
+  @override
+  String get topupReopenCheckout => 'Reopen the payment page';
+
+  @override
+  String get topupCancelOrder => 'Cancel top-up';
+
+  @override
+  String get topupKeepOrder => 'Keep it';
+
+  @override
+  String get topupCancelDialogTitle => 'Cancel this top-up?';
+
+  @override
+  String get topupCancelDialogDesc =>
+      'The order will be marked as cancelled. If you already finished paying on the gateway\'s page, the money is still added to your wallet.';
+
+  @override
+  String get topupCancelError =>
+      'Could not cancel the top-up, please try again.';
+
+  @override
+  String topupPendingBanner(String amount, String provider) {
+    return 'You have a $amount top-up via $provider that hasn\'t been paid yet.';
+  }
+
+  @override
+  String get topupAttemptFailedTitle => 'The payment didn\'t go through';
+
+  @override
+  String get topupAttemptFailedHint =>
+      'The gateway declined this attempt, so your wallet is unchanged. You can try again with another card or account on the same payment page.';
+
+  @override
+  String get topupRefresh => 'Check again';
+
+  @override
+  String get topupCancelledTitle => 'The payment was cancelled';
+
+  @override
+  String get topupExpiredTitle => 'The payment expired';
+
+  @override
+  String get topupFailedTitle => 'The payment did not go through';
+
+  @override
+  String get topupNotChargedHint =>
+      'Your wallet is unchanged. If your account was charged, contact support with the order code below.';
+
+  @override
+  String get topupTryAgain => 'Top up again';
+
+  @override
+  String get topupOrderCode => 'Order code';
+
+  @override
+  String get topupCreatedAt => 'Created';
+
+  @override
+  String get topupLawyerOnly =>
+      'A lawyer\'s wallet fills from consultation earnings; it can\'t be topped up.';
+
+  @override
+  String get withdrawSubtitle =>
+      'The money reaches your bank account once an admin has reviewed the request.';
+
+  @override
+  String get withdrawAvailable => 'Available';
+
+  @override
+  String get withdrawRemainingToday => 'Left today';
+
+  @override
+  String get withdrawAmountLabel => 'Amount';
+
+  @override
+  String withdrawLimitsHint(String min, String daily) {
+    return 'At least $min per request, at most $daily a day. No fee.';
+  }
+
+  @override
+  String withdrawAmountMin(String min) {
+    return 'The minimum is $min.';
+  }
+
+  @override
+  String withdrawAmountMax(String max) {
+    return 'You can withdraw at most $max right now.';
+  }
+
+  @override
+  String get withdrawSubmit => 'Request withdrawal';
+
+  @override
+  String withdrawCreated(String amount) {
+    return 'Requested $amount. It is held until an admin handles it.';
+  }
+
+  @override
+  String get withdrawHistoryTitle => 'My withdrawals';
+
+  @override
+  String get withdrawEmpty => 'You have no withdrawal requests yet.';
+
+  @override
+  String get withdrawCancelButton => 'Cancel';
+
+  @override
+  String get withdrawCancelTitle => 'Cancel this withdrawal?';
+
+  @override
+  String get withdrawCancelDesc =>
+      'The money goes straight back to your available balance.';
+
+  @override
+  String get withdrawKeep => 'Keep it';
+
+  @override
+  String get withdrawStatusPending => 'Waiting';
+
+  @override
+  String get withdrawStatusProcessing => 'Paying out';
+
+  @override
+  String get withdrawStatusPaid => 'Paid';
+
+  @override
+  String get withdrawStatusRejected => 'Refused';
+
+  @override
+  String get withdrawStatusCancelled => 'Cancelled';
+
+  @override
+  String get withdrawLoadError => 'Could not load your withdrawal details.';
+
+  @override
+  String get withdrawCreateError => 'Could not request the withdrawal.';
+
+  @override
+  String get withdrawCodeTitle => 'Confirm the withdrawal';
+
+  @override
+  String withdrawCodeSummary(String amount, String account) {
+    return 'Withdraw $amount to $account.';
+  }
+
+  @override
+  String withdrawCodeSentTo(String email, String time) {
+    return 'A 6-digit code was sent to $email; it works until $time.';
+  }
+
+  @override
+  String get withdrawCodeLabel => 'Confirmation code';
+
+  @override
+  String get withdrawCodeConfirm => 'Confirm withdrawal';
+
+  @override
+  String get withdrawCodeResend => 'Send the code again';
+
+  @override
+  String withdrawCodeResendIn(int seconds) {
+    return 'Send again in ${seconds}s';
+  }
+
+  @override
+  String get withdrawCodeSendError => 'Could not send the confirmation code.';
+
+  @override
+  String get withdrawCancelError => 'Could not cancel the withdrawal.';
+
+  @override
+  String get withdrawToAccount => 'Pay out to';
+
+  @override
+  String get withdrawChooseAccount => 'Choose where to be paid';
+
+  @override
+  String get withdrawChangeAccount => 'Change';
+
+  @override
+  String get withdrawManageAccounts => 'Manage bank accounts';
+
+  @override
+  String get withdrawBankAdd => 'Add account';
+
+  @override
+  String get withdrawBankAddTitle => 'Add a bank account';
+
+  @override
+  String get withdrawBankEditTitle => 'Edit bank account';
+
+  @override
+  String get withdrawBankNameHint =>
+      'The holder\'s name has to match the bank\'s records, or the transfer bounces back.';
+
+  @override
+  String get withdrawBankLabel => 'Bank';
+
+  @override
+  String get withdrawBankPlaceholder => 'Choose a bank';
+
+  @override
+  String get withdrawBankNumberLabel => 'Account number';
+
+  @override
+  String get withdrawBankHolderLabel => 'Account holder';
+
+  @override
+  String get withdrawBankSave => 'Save account';
+
+  @override
+  String get withdrawBankSaved => 'Bank account saved.';
+
+  @override
+  String get withdrawBankDefault => 'Default';
+
+  @override
+  String get withdrawBankMakeDefault => 'Make default';
+
+  @override
+  String get withdrawBankEdit => 'Edit';
+
+  @override
+  String get withdrawBankRemove => 'Remove account';
+
+  @override
+  String get withdrawBankRemoveTitle => 'Remove this account?';
+
+  @override
+  String get withdrawBankRemoveDesc =>
+      'Requests already made keep the details they were sent with.';
+
+  @override
+  String get withdrawBankEmpty => 'No bank account yet. Add one to withdraw.';
+
+  @override
+  String get withdrawBankSaveError => 'Could not save the bank account.';
+
+  @override
+  String get withdrawBankRemoveError => 'Could not remove the bank account.';
+
+  @override
+  String get withdrawBankRequired => 'Please choose a bank.';
+
+  @override
+  String get withdrawBankNumberInvalid =>
+      'The account number has 6 to 32 digits.';
+
+  @override
+  String get withdrawBankHolderRequired => 'Please enter the holder\'s name.';
+
+  @override
   String get zzBlockHungEnd => '';
 }

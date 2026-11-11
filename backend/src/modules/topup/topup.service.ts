@@ -21,6 +21,7 @@ import { TopupOrder } from './entities/topup-order.entity';
 import {
   PaymentProvider,
   PROVIDER_LABEL,
+  TopupClient,
   TopupStatus,
 } from './enums/topup.enums';
 import {
@@ -40,6 +41,8 @@ const MINUTE_MS = 60_000;
 // user is most likely still on the gateway's page.
 const RECONCILE_AFTER_MS = 2 * MINUTE_MS;
 const RECONCILE_BATCH = 100;
+// Matches the scheme the mobile app registers (mobile/android, mobile/ios).
+const DEFAULT_APP_RETURN_URL = 'legalmate://topup-result';
 
 // Wallet top-ups through a payment gateway (phase2-data-model.md §3.3, §6).
 //
@@ -100,7 +103,7 @@ export class TopupService {
       const payment = await gateway.createPayment({
         orderCode: order.orderCode,
         amount: order.amount,
-        returnUrl: this.resultUrl(order.orderCode),
+        returnUrl: this.resultUrl(order.orderCode, dto.client),
         expiresAt: order.expiresAt,
       });
       order.checkoutUrl = payment.checkoutUrl;
@@ -307,7 +310,17 @@ export class TopupService {
     return order;
   }
 
-  private resultUrl(orderCode: number): string {
+  // The web's result page, or for the app its own scheme
+  // (legalmate://topup-result/:orderCode by default): the app's in-app
+  // browser closes on that URL and the app shows the same result.
+  private resultUrl(orderCode: number, client?: TopupClient): string {
+    if (client === TopupClient.APP) {
+      const app = (
+        this.configService.get<string>('APP_TOPUP_RETURN_URL')?.trim() ||
+        DEFAULT_APP_RETURN_URL
+      ).replace(/\/$/, '');
+      return `${app}/${orderCode}`;
+    }
     const frontend = this.configService
       .getOrThrow<string>('FRONTEND_URL')
       .replace(/\/$/, '');

@@ -53,3 +53,89 @@ class MyLawyerOverview {
         rejectionReason: json['rejectionReason'] as String?,
       );
 }
+
+// GET /users/me: the signed-in user's editable profile.
+class UserProfile {
+  const UserProfile({
+    required this.id,
+    required this.name,
+    required this.email,
+    this.phone,
+    this.dateOfBirth,
+    this.avatarUrl,
+    this.isActive = true,
+    this.createdAt,
+  });
+
+  final String id;
+  final String name;
+  final String email;
+  final String? phone;
+  // yyyy-MM-dd.
+  final String? dateOfBirth;
+  final String? avatarUrl;
+  final bool isActive;
+  final DateTime? createdAt;
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
+    id: '${json['id']}',
+    name: json['name'] as String? ?? '',
+    email: json['email'] as String? ?? '',
+    phone: json['phone'] as String?,
+    dateOfBirth: json['dateOfBirth'] as String?,
+    avatarUrl: json['avatarUrl'] as String?,
+    isActive: json['isActive'] as bool? ?? true,
+    createdAt: DateTime.tryParse(json['created_At'] as String? ?? ''),
+  );
+}
+
+// Why the user deletes their account (backend DeletionReason), in the
+// order the web lists them; "other" needs a note.
+enum DeletionReason {
+  noLongerNeeded('no_longer_needed'),
+  foundAlternative('found_alternative'),
+  poorExperience('poor_experience'),
+  privacyConcern('privacy_concern'),
+  other('other');
+
+  const DeletionReason(this.value);
+
+  final String value;
+}
+
+// An in-app notification (GET /notifications): its text is built on the
+// device from `type` and `data`, like the web's notification bell.
+class AppNotification {
+  const AppNotification({
+    required this.id,
+    required this.type,
+    required this.data,
+    required this.createdAt,
+    this.readAt,
+  });
+
+  final int id;
+  final String type;
+  final Map<String, dynamic> data;
+  final DateTime createdAt;
+  final DateTime? readAt;
+
+  bool get isRead => readAt != null;
+
+  AppNotification markedRead() => AppNotification(
+    id: id,
+    type: type,
+    data: data,
+    createdAt: createdAt,
+    readAt: readAt ?? DateTime.now(),
+  );
+
+  factory AppNotification.fromJson(Map<String, dynamic> json) =>
+      AppNotification(
+        id: (json['id'] as num).toInt(),
+        type: json['type'] as String? ?? '',
+        data: (json['data'] as Map?)?.cast<String, dynamic>() ?? const {},
+        createdAt: DateTime.parse(json['createdAt'] as String),
+        readAt: DateTime.tryParse(json['readAt'] as String? ?? ''),
+      );
+}

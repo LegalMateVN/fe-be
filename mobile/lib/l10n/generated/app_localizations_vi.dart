@@ -736,4 +736,263 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get tabConsultationsShort => 'Lịch hẹn';
+
+  @override
+  String get attach => 'Đính kèm';
+
+  @override
+  String get attachFile => 'Đính kèm tệp';
+
+  @override
+  String get attachFileHint => 'PDF, Word (.docx), TXT, tối đa 10 MB';
+
+  @override
+  String get attachImage => 'Đính kèm hình ảnh';
+
+  @override
+  String get attachImageHint => 'JPG, PNG, WEBP, GIF, tối đa 10 MB';
+
+  @override
+  String get takePhoto => 'Chụp ảnh';
+
+  @override
+  String attachmentLimitHit(int max) {
+    return 'Chỉ được đính kèm tối đa $max tệp mỗi tin nhắn.';
+  }
+
+  @override
+  String get attachmentOpenError => 'Không mở được tệp đính kèm này.';
+
+  @override
+  String get attachmentPickError =>
+      'Không lấy được tệp. Hãy cấp quyền truy cập rồi thử lại.';
+
+  @override
+  String get attachmentReady => 'Đã sẵn sàng';
+
+  @override
+  String get attachmentUploadError => 'Không tải được tệp lên';
+
+  @override
+  String get attachmentUploading => 'Đang tải lên...';
+
+  @override
+  String get removeAttachment => 'Bỏ đính kèm';
+
+  @override
+  String get chatTitle => 'Tên cuộc trò chuyện';
+
+  @override
+  String get copy => 'Sao chép';
+
+  @override
+  String get exportDownload => 'Tải về file Word';
+
+  @override
+  String get exportView => 'Xem trên Microsoft Office';
+
+  @override
+  String get exportError => 'Không tạo được file Word. Vui lòng thử lại.';
+
+  @override
+  String get moreOptions => 'Tuỳ chọn khác';
+
+  @override
+  String get noChatResults => 'Không tìm thấy cuộc trò chuyện nào.';
+
+  @override
+  String get openSourceDocument => 'Mở văn bản gốc';
+
+  @override
+  String get sourceDocument => 'Văn bản nguồn';
+
+  @override
+  String get pin => 'Ghim';
+
+  @override
+  String get unpin => 'Bỏ ghim';
+
+  @override
+  String get rename => 'Đổi tên';
+
+  @override
+  String get save => 'Lưu';
+
+  @override
+  String get searchChats => 'Tìm cuộc trò chuyện...';
+
+  @override
+  String get sessionsHint =>
+      'Nhấn giữ rồi kéo để sắp xếp. Bấm ⋯ để đổi tên, ghim hoặc xoá.';
+
+  @override
+  String get thinkingLevel => 'Mức độ suy nghĩ';
+
+  @override
+  String get thinkingLevelMostUsed => 'Được nhiều người tin dùng';
+
+  @override
+  String get voiceStart => 'Nhập bằng giọng nói';
+
+  @override
+  String get voiceStop => 'Dừng ghi âm';
+
+  @override
+  String get voiceListening => 'Đang nghe...';
+
+  @override
+  String get voiceUnavailable =>
+      'Điện thoại này chưa hỗ trợ nhận dạng giọng nói.';
+
+  @override
+  String get voicePermissionDenied =>
+      'Không có quyền dùng micro. Hãy cấp quyền micro cho LegalMateVN rồi thử lại.';
+
+  @override
+  String get voiceError => 'Không nhận diện được giọng nói. Vui lòng thử lại.';
+
+  @override
+  String get accountInfo => 'Thông tin tài khoản';
+
+  @override
+  String get accountStatus => 'Trạng thái';
+
+  @override
+  String get accountCreatedAt => 'Ngày tạo tài khoản';
+
+  @override
+  String get statusActive => 'Đang hoạt động';
+
+  @override
+  String get statusLocked => 'Đã khoá';
+
+  @override
+  String get appearance => 'Giao diện';
+
+  @override
+  String get language => 'Ngôn ngữ';
+
+  @override
+  String get followPhone => 'Theo máy';
+
+  @override
+  String get themeLight => 'Sáng';
+
+  @override
+  String get themeDark => 'Tối';
+
+  @override
+  String get avatarHint => 'JPEG, PNG hoặc WEBP, tối đa 3 MB';
+
+  @override
+  String get avatarInvalidType => 'Chỉ chấp nhận ảnh JPEG, PNG, hoặc WEBP.';
+
+  @override
+  String get avatarTooLarge => 'Ảnh đại diện tối đa 3MB.';
+
+  @override
+  String get changeAvatar => 'Đổi ảnh đại diện';
+
+  @override
+  String get removeAvatar => 'Xoá ảnh đại diện';
+
+  @override
+  String get chooseFromGallery => 'Chọn từ thư viện ảnh';
+
+  @override
+  String get saveChanges => 'Lưu thay đổi';
+
+  @override
+  String get profileSaved => 'Cập nhật thông tin thành công.';
+
+  @override
+  String get changePasswordHeading => 'Thiết lập mật khẩu mới';
+
+  @override
+  String get changePasswordHint =>
+      'Sau khi đổi, các thiết bị khác sẽ bị đăng xuất.';
+
+  @override
+  String get currentPassword => 'Mật khẩu hiện tại';
+
+  @override
+  String get newPassword => 'Mật khẩu mới';
+
+  @override
+  String get passwordChanged => 'Đổi mật khẩu thành công.';
+
+  @override
+  String get done => 'Hoàn thành';
+
+  @override
+  String get deleteAccount => 'Xoá tài khoản';
+
+  @override
+  String get deleteAccountHeading => 'Bạn muốn xoá tài khoản?';
+
+  @override
+  String deleteAccountWarning(int days) {
+    return 'Tài khoản sẽ bị khoá ngay và bị xoá vĩnh viễn sau $days ngày, kèm toàn bộ lịch sử trò chuyện và hồ sơ luật sư (nếu có). Trong thời gian đó, chỉ quản trị viên mới khôi phục được.';
+  }
+
+  @override
+  String get deleteAccountConfirmTitle => 'Bạn chắc chắn muốn xoá tài khoản?';
+
+  @override
+  String get deleteAccountConfirmBody =>
+      'Bạn sẽ bị đăng xuất ngay sau khi xoá.';
+
+  @override
+  String get deleteAccountError => 'Không thể xoá tài khoản.';
+
+  @override
+  String get deleteReasonLabel => 'Vì sao bạn muốn xoá tài khoản?';
+
+  @override
+  String get deleteReasonRequired => 'Vui lòng chọn lý do xoá tài khoản.';
+
+  @override
+  String get deleteNoteLabel => 'Lý do khác';
+
+  @override
+  String get deleteNotePlaceholder => 'Cho chúng tôi biết lý do của bạn...';
+
+  @override
+  String get deleteNoteRequired => 'Vui lòng ghi rõ lý do khác.';
+
+  @override
+  String get deletePasswordHint => 'Nhập mật khẩu để xác nhận';
+
+  @override
+  String get reasonNoLongerNeeded => 'Không còn nhu cầu sử dụng';
+
+  @override
+  String get reasonFoundAlternative => 'Đã dùng dịch vụ khác';
+
+  @override
+  String get reasonPoorExperience => 'Trải nghiệm chưa tốt';
+
+  @override
+  String get reasonPrivacyConcern => 'Lo ngại về quyền riêng tư';
+
+  @override
+  String get reasonOther => 'Lý do khác';
+
+  @override
+  String get blockerWalletBalance => 'Ví vẫn còn tiền.';
+
+  @override
+  String get blockerPendingWithdrawal => 'Còn lệnh rút tiền đang chờ duyệt.';
+
+  @override
+  String get blockerActiveConsultation => 'Còn phiên tư vấn chưa kết thúc.';
+
+  @override
+  String get markAllRead => 'Đánh dấu đã đọc';
+
+  @override
+  String get notificationsEmpty => 'Chưa có thông báo nào';
+
+  @override
+  String get settingsHint => 'Ngôn ngữ, giao diện sáng/tối';
 }

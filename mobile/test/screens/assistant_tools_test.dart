@@ -10,7 +10,9 @@ import '../support/fakes.dart';
 
 class _FakePicker implements AttachmentPicker {
   @override
-  Future<List<PickedFile>> pickDocuments() async => [
+  Future<List<PickedFile>> pickDocuments({
+    List<String> extensions = assistantDocumentExtensions,
+  }) async => [
     (name: 'hop-dong.pdf', bytes: Uint8List.fromList([37, 80, 68, 70])),
   ];
 

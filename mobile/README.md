@@ -112,6 +112,8 @@ flutter drive --driver=test_driver/integration_test.dart \
   --target=integration_test/client_browse_test.dart   # asks the real AI
 flutter drive --driver=test_driver/integration_test.dart \
   --target=integration_test/account_test.dart
+flutter drive --driver=test_driver/integration_test.dart \
+  --target=integration_test/messaging_test.dart   # as client02
 ```
 
 Voice input and the file pickers need a real phone (the emulator has no

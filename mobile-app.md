@@ -337,8 +337,8 @@ mục Tiến độ của `phase2-data-model.md`.
 | 1 | ✅ PR #50 | Viết trước khi có §4–§5, giao diện làm lại ở bước 2. **Trợ lý AI còn thiếu** mức suy nghĩ, tệp/ảnh, giọng nói, ghim/đổi tên, Word, xem nguồn: bù ở bước 3 |
 | 2 | ✅ PR #51 | Token + font Be Vietnam Pro, `widgets/ui` (20 component), `widgets/layout` (Hero/ListPage/Detail/Form scaffold, thanh tab nổi, `BottomInset`), mọi màn làm lại theo §4–§5, tab khách thêm Trợ lý AI, khu luật sư thêm Tổng quan (trạng thái duyệt hồ sơ, số dư ví, thông báo), tài khoản kiểu Tammi. iOS: `ios/`, ATS mạng local, khoá dọc, địa chỉ backend theo nền tảng, widget test giao diện iOS. **Chưa chạy trên iOS thật** (cần Mac) |
 | 3 | ✅ PR #52 | Trợ lý AI đủ như web: mức suy nghĩ (nhớ trên máy, mặc định theo admin), đính kèm tệp/ảnh/chụp ảnh (tối đa 5, tải lên ngay, thử lại/bỏ), nhập giọng nói (`speech_to_text`, vi/en), giới hạn 2000 từ có bộ đếm, ảnh/tệp đã gửi, sao chép, hỏi lại, tải/xem Word, nhãn "Nguồn" theo ngôn ngữ câu trả lời, mở PDF nguồn đúng trang (`flutter_pdfview`), tìm không dấu/ghim/đổi tên/kéo sắp xếp/tải thêm cuộc trò chuyện. Tài khoản (`/me/*`, cho cả hai vai): thông tin cá nhân + ảnh đại diện (JPEG/PNG/WEBP ≤ 3 MB), đổi mật khẩu với checklist, xoá tài khoản (lý do, ghi chú, mật khẩu, báo lý do bị chặn), cài đặt ngôn ngữ + sáng/tối (`shared_preferences`), thông báo đủ 30 loại như web, đánh dấu đã đọc. Quyền micro/camera/thư viện ảnh cho Android và iOS. Bấm thông báo chưa mở được trang đích (lịch hẹn, ví, chat chưa có): làm ở bước 4–6 |
-| B0 | ✅ nhánh `claude/project-thread-jxyshh` | Khung chung cho hai luồng (§11.2): router tách theo người, route + màn giữ chỗ cho bước 4–10, menu Tài khoản, điểm gắn tư vấn ngay, bấm thông báo theo file route, mốc ARB, fake test theo miền |
-| 4–10 | ⏳ | Chia cho hai người từ 2026-11-11, xem §11 |
+| B0 | ✅ PR #54 | Khung chung cho hai luồng (§11.2): router tách theo người, route + màn giữ chỗ cho bước 4–10, menu Tài khoản, điểm gắn tư vấn ngay, bấm thông báo theo file route, mốc ARB, fake test theo miền |
+| 4–10 | ⏳ | Chia cho hai người từ 2026-11-11, xem §11. **Từ 2026-11-11 (sau PR #54) cả hai bắt đầu được**: Hoàng làm H1 (bước 4a), Hùng làm B1 (bước 5), mỗi người tách nhánh từ `develop` |
 
 ## 11. Chia việc: Hùng và Hoàng làm song song (từ 2026-11-11)
 
@@ -359,20 +359,20 @@ khung chung (§11.2) để sau đó không ai phải sửa file của người k
 | | H4 = bước 8b | Dịch vụ (thêm/sửa/bật tắt/xoá, giá trong khoảng min/max), lịch rảnh (thêm, xoá, huỷ cưỡng bức) | Không |
 | | H5 = bước 8c | Hồ sơ hành nghề: thông tin, lĩnh vực, học vấn/công tác, giấy tờ, gửi duyệt, cập nhật chứng chỉ sau duyệt, xem trước trang công khai | Không |
 | | H6 = bước 8d | Tab Thu nhập của luật sư (rút được, đang chờ, đã nhận, phí, theo phiên); nút Rút tiền `push` sang màn rút tiền của Hùng | Không |
-| **Hùng** | B0 | **PR khung chung (§11.2)**, merge trước khi Hoàng tách nhánh. ✅ | Không |
+| **Hùng** | B0 | **PR khung chung (§11.2)**, merge trước khi Hoàng tách nhánh. ✅ PR #54 | Không |
 | | B1 = bước 5 | Ví (số dư, giao dịch), nạp PayOS/MoMo qua in-app browser + deep link, kết quả, huỷ lệnh chờ, rút tiền + tài khoản ngân hàng + mã xác nhận email, dùng chung cho luật sư | **Có**: URL quay về cho app |
 | | B2 = bước 6 | Hộp thư, phòng chat, gửi file, chưa đọc, polling `chat-sync` rồi Agora RTM; quyết định đổi thanh tab khách khi có chat (§8.4) | Không |
 | | B3 = bước 7 | Gọi thoại/video Agora RTC, chuông khi app mở, quyền camera/micro | Không |
 | | B4 = bước 9 | Push FCM + APNs, đăng ký thiết bị, bấm thông báo mở đúng màn | **Có**: bảng thiết bị + gửi |
 | | B5 = bước 10 | Deep link (xác nhận email, đặt lại mật khẩu, nạp tiền), icon + splash, kiểm tra iOS trên macOS (workflow `macos-latest` nếu Hùng đồng ý), APK release | Có thể |
 
-Thứ tự trong mỗi luồng như bảng, mỗi dòng một PR vào `develop`. Khối lượng
+Thứ tự trong mỗi luồng như bảng, mỗi dòng một PR vào `develop`. **Xong dòng nào thì trong cùng PR đánh dấu ✅ kèm số PR ở bảng này và §10**, và ghi vào mục Tiến độ của `phase2-data-model.md`, để lần sau đọc là biết đang ở đâu. Khối lượng
 hai bên gần bằng nhau: luồng Hoàng nhiều màn nhưng không đụng native/backend;
 luồng Hùng ít màn hơn nhưng có backend, SDK Agora/Firebase và cấu hình native.
 Ai xong trước thì lấy bước kế tiếp của người kia **sau khi hỏi**, không làm
 chồng.
 
-### 11.2 PR khung chung (B0, đã làm)
+### 11.2 PR khung chung (B0, xong ở PR #54)
 
 Dựng sẵn mọi chỗ hai luồng cùng phải sửa, để sau PR này mỗi người chỉ sửa
 file trong phần của mình. Cụ thể:

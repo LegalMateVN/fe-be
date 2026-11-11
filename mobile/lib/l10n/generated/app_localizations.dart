@@ -908,6 +908,546 @@ abstract class AppLocalizations {
   /// **'Xem trước trang công khai'**
   String get lawyerPreviewTitle;
 
+  /// No description provided for @bookingModeScheduled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lịch hẹn'**
+  String get bookingModeScheduled;
+
+  /// No description provided for @bookingModeInstant.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tư vấn ngay'**
+  String get bookingModeInstant;
+
+  /// No description provided for @bookingStepService.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn dịch vụ'**
+  String get bookingStepService;
+
+  /// No description provided for @bookingStepTime.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ngày và giờ'**
+  String get bookingStepTime;
+
+  /// No description provided for @bookingStepProblem.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mô tả vấn đề của bạn'**
+  String get bookingStepProblem;
+
+  /// No description provided for @bookingProblemLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vấn đề cần tư vấn'**
+  String get bookingProblemLabel;
+
+  /// No description provided for @bookingProblemHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tóm tắt sự việc, câu hỏi chính và giấy tờ bạn đang có để luật sư chuẩn bị trước.'**
+  String get bookingProblemHint;
+
+  /// No description provided for @bookingNoSlots.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư chưa còn giờ trống trong {days} ngày tới cho dịch vụ này.'**
+  String bookingNoSlots(int days);
+
+  /// No description provided for @bookingAvailabilityError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được lịch trống.'**
+  String get bookingAvailabilityError;
+
+  /// No description provided for @bookingNoScheduledServices.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư chưa có dịch vụ nhận đặt lịch.'**
+  String get bookingNoScheduledServices;
+
+  /// No description provided for @bookingNoInstantServices.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư chưa mở dịch vụ tư vấn ngay.'**
+  String get bookingNoInstantServices;
+
+  /// No description provided for @bookingInstantReady.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư đang sẵn sàng và sẽ phản hồi trong vòng {minutes} phút.'**
+  String bookingInstantReady(int minutes);
+
+  /// No description provided for @bookingInstantUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư hiện không sẵn sàng tư vấn ngay. Bạn có thể đặt lịch hẹn.'**
+  String get bookingInstantUnavailable;
+
+  /// No description provided for @bookingNotAccepting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư đang tạm ngưng nhận yêu cầu mới.'**
+  String get bookingNotAccepting;
+
+  /// No description provided for @bookingPrefilledAssistant.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trợ lý AI đã điền sẵn form theo cuộc trò chuyện. Bạn kiểm tra lại rồi bấm đặt.'**
+  String get bookingPrefilledAssistant;
+
+  /// No description provided for @bookingPrefilledRebook.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã chọn sẵn gói dịch vụ và hình thức của phiên trước. Bạn chỉ cần chọn giờ rồi bấm đặt.'**
+  String get bookingPrefilledRebook;
+
+  /// No description provided for @bookingPrefillSlotGone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giờ trợ lý AI chọn không còn trống, bạn chọn giờ khác nhé.'**
+  String get bookingPrefillSlotGone;
+
+  /// No description provided for @bookingSummaryService.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ'**
+  String get bookingSummaryService;
+
+  /// No description provided for @bookingSummaryTime.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thời gian'**
+  String get bookingSummaryTime;
+
+  /// No description provided for @bookingSummaryTimeNow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngay khi luật sư nhận'**
+  String get bookingSummaryTimeNow;
+
+  /// No description provided for @bookingSummaryChannel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hình thức'**
+  String get bookingSummaryChannel;
+
+  /// No description provided for @bookingSummaryTotal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng thanh toán'**
+  String get bookingSummaryTotal;
+
+  /// No description provided for @bookingChannelChat.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhắn tin'**
+  String get bookingChannelChat;
+
+  /// No description provided for @bookingSubmitScheduled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi yêu cầu đặt lịch'**
+  String get bookingSubmitScheduled;
+
+  /// No description provided for @bookingSubmitInstant.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi yêu cầu tư vấn ngay'**
+  String get bookingSubmitInstant;
+
+  /// No description provided for @bookingRulesTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu ý khi đặt lịch'**
+  String get bookingRulesTitle;
+
+  /// No description provided for @bookingRuleWallet.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thanh toán bằng ví LegalMateVN. Tiền được nền tảng giữ trung gian và chỉ chuyển cho luật sư khi phiên tư vấn hoàn thành.'**
+  String get bookingRuleWallet;
+
+  /// No description provided for @bookingRuleRespond.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư phản hồi trong {hours} giờ (tư vấn ngay: {minutes} phút). Bị từ chối hoặc quá hạn được hoàn 100%.'**
+  String bookingRuleRespond(int hours, int minutes);
+
+  /// No description provided for @bookingRuleCancel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ trước giờ hẹn ít nhất {minutes} phút được hoàn 100%.'**
+  String bookingRuleCancel(int minutes);
+
+  /// No description provided for @bookingRuleSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sau buổi tư vấn, luật sư gửi bạn bản tóm tắt, căn cứ pháp lý và khuyến nghị.'**
+  String get bookingRuleSummary;
+
+  /// No description provided for @bookingSignIn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng nhập để đặt lịch tư vấn với luật sư.'**
+  String get bookingSignIn;
+
+  /// No description provided for @bookingConfirmTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận đặt lịch'**
+  String get bookingConfirmTitle;
+
+  /// No description provided for @bookingConfirmInstantTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận yêu cầu tư vấn ngay'**
+  String get bookingConfirmInstantTitle;
+
+  /// No description provided for @bookingConfirmDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kiểm tra lại thông tin trước khi gửi yêu cầu cho luật sư.'**
+  String get bookingConfirmDescription;
+
+  /// No description provided for @bookingLawyer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư'**
+  String get bookingLawyer;
+
+  /// No description provided for @bookingBalance.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số dư ví'**
+  String get bookingBalance;
+
+  /// No description provided for @bookingBalanceAfter.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số dư sau khi đặt'**
+  String get bookingBalanceAfter;
+
+  /// No description provided for @bookingWalletError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được số dư ví.'**
+  String get bookingWalletError;
+
+  /// No description provided for @bookingInsufficient.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số dư ví chưa đủ, bạn cần thêm {amount}.'**
+  String bookingInsufficient(String amount);
+
+  /// No description provided for @bookingTopUp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nạp tiền'**
+  String get bookingTopUp;
+
+  /// No description provided for @bookingHoldNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tiền được nền tảng giữ trung gian và hoàn 100% nếu luật sư từ chối hoặc không phản hồi kịp.'**
+  String get bookingHoldNotice;
+
+  /// No description provided for @bookingInstantHoldNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tiền sẽ được giữ lại cho tới khi buổi tư vấn kết thúc. Luật sư có {minutes} phút để nhận; nếu luật sư từ chối hoặc không nhận kịp, bạn được hoàn 100%.'**
+  String bookingInstantHoldNotice(int minutes);
+
+  /// No description provided for @bookingConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận và thanh toán'**
+  String get bookingConfirm;
+
+  /// No description provided for @bookingConfirmInstant.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi yêu cầu'**
+  String get bookingConfirmInstant;
+
+  /// No description provided for @bookingBack.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quay lại'**
+  String get bookingBack;
+
+  /// No description provided for @bookingError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không gửi được yêu cầu, vui lòng thử lại.'**
+  String get bookingError;
+
+  /// No description provided for @bookingSuccessTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã gửi yêu cầu đặt lịch'**
+  String get bookingSuccessTitle;
+
+  /// No description provided for @bookingSuccessBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư {lawyerName} sẽ xác nhận trước {respondBy}. {amount} đang được giữ trong ví và được hoàn 100% nếu yêu cầu bị từ chối hoặc quá hạn.'**
+  String bookingSuccessBody(String lawyerName, String respondBy, String amount);
+
+  /// No description provided for @bookingClose.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đóng'**
+  String get bookingClose;
+
+  /// No description provided for @bookingViewConsultation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem lịch hẹn'**
+  String get bookingViewConsultation;
+
+  /// No description provided for @bookingDraftOpen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở form đặt lịch'**
+  String get bookingDraftOpen;
+
+  /// No description provided for @bookingDraftNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn kiểm tra lại rồi tự bấm đặt — tiền trong ví chỉ được giữ khi bạn xác nhận.'**
+  String get bookingDraftNote;
+
+  /// No description provided for @consultationStatusRequested.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ xác nhận'**
+  String get consultationStatusRequested;
+
+  /// No description provided for @consultationStatusConfirmed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xác nhận'**
+  String get consultationStatusConfirmed;
+
+  /// No description provided for @consultationStatusInProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang diễn ra'**
+  String get consultationStatusInProgress;
+
+  /// No description provided for @consultationStatusRejected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bị từ chối'**
+  String get consultationStatusRejected;
+
+  /// No description provided for @consultationStatusExpired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quá hạn'**
+  String get consultationStatusExpired;
+
+  /// No description provided for @consultationStatusCancelled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã huỷ'**
+  String get consultationStatusCancelled;
+
+  /// No description provided for @consultationStatusCompleted.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn thành'**
+  String get consultationStatusCompleted;
+
+  /// No description provided for @consultationStatusDisputed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang khiếu nại'**
+  String get consultationStatusDisputed;
+
+  /// No description provided for @consultationDeletedAccount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản đã xoá'**
+  String get consultationDeletedAccount;
+
+  /// No description provided for @consultationPaid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã thanh toán'**
+  String get consultationPaid;
+
+  /// No description provided for @consultationProblemTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vấn đề cần tư vấn'**
+  String get consultationProblemTitle;
+
+  /// No description provided for @consultationSignIn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng nhập để xem lịch hẹn của bạn.'**
+  String get consultationSignIn;
+
+  /// No description provided for @consultationCancelUntil.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ được đến {time}, hoàn 100%.'**
+  String consultationCancelUntil(String time);
+
+  /// No description provided for @consultationCancelInstantHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn có thể rút lại yêu cầu trước khi luật sư nhận, tiền được hoàn 100%.'**
+  String get consultationCancelInstantHint;
+
+  /// No description provided for @consultationCancel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ lịch hẹn'**
+  String get consultationCancel;
+
+  /// No description provided for @consultationWithdraw.
+  ///
+  /// In vi, this message translates to:
+  /// **'Rút lại yêu cầu'**
+  String get consultationWithdraw;
+
+  /// No description provided for @consultationCancelTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ lịch hẹn này?'**
+  String get consultationCancelTitle;
+
+  /// No description provided for @consultationWithdrawTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Rút lại yêu cầu tư vấn ngay?'**
+  String get consultationWithdrawTitle;
+
+  /// No description provided for @consultationCancelDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'{amount} sẽ được hoàn vào ví của bạn ngay.'**
+  String consultationCancelDescription(String amount);
+
+  /// No description provided for @consultationReasonLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lý do (không bắt buộc, luật sư sẽ thấy)'**
+  String get consultationReasonLabel;
+
+  /// No description provided for @consultationCancelError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thực hiện được, vui lòng thử lại.'**
+  String get consultationCancelError;
+
+  /// No description provided for @consultationRefunded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hoàn {amount} vào ví của bạn.'**
+  String consultationRefunded(String amount);
+
+  /// No description provided for @consultationReason.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lý do: {reason}'**
+  String consultationReason(String reason);
+
+  /// No description provided for @consultationNoticeRequested.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ luật sư xác nhận trước {time}. Nếu luật sư từ chối hoặc không phản hồi kịp, bạn được hoàn 100%.'**
+  String consultationNoticeRequested(String time);
+
+  /// No description provided for @consultationNoticeInstantRequested.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ luật sư nhận yêu cầu tư vấn ngay. Còn'**
+  String get consultationNoticeInstantRequested;
+
+  /// No description provided for @consultationNoticeInstantRunningOut.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư chưa nhận kịp, hệ thống đang hoàn tiền cho bạn…'**
+  String get consultationNoticeInstantRunningOut;
+
+  /// No description provided for @consultationNoticeConfirmed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư đã xác nhận. Bạn sẽ nhận thông báo nhắc lịch trước giờ hẹn.'**
+  String get consultationNoticeConfirmed;
+
+  /// No description provided for @consultationNoticeInProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Buổi tư vấn đang diễn ra. Sau buổi tư vấn, luật sư sẽ gửi bạn kết quả tư vấn.'**
+  String get consultationNoticeInProgress;
+
+  /// No description provided for @consultationNoticeCompleted.
+  ///
+  /// In vi, this message translates to:
+  /// **'Buổi tư vấn đã hoàn thành lúc {time}.'**
+  String consultationNoticeCompleted(String time);
+
+  /// No description provided for @consultationNoticeDisputeRefunded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khiếu nại của bạn đã được chấp nhận, xem số tiền hoàn ở mục Báo cáo và khiếu nại.'**
+  String get consultationNoticeDisputeRefunded;
+
+  /// No description provided for @consultationNoticeRejected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư đã từ chối yêu cầu này.'**
+  String get consultationNoticeRejected;
+
+  /// No description provided for @consultationNoticeExpired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư không phản hồi kịp nên yêu cầu đã tự huỷ.'**
+  String get consultationNoticeExpired;
+
+  /// No description provided for @consultationNoticeInstantExpired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư không nhận yêu cầu kịp thời gian.'**
+  String get consultationNoticeInstantExpired;
+
+  /// No description provided for @consultationNoticeCancelledByYou.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã huỷ lịch hẹn này.'**
+  String get consultationNoticeCancelledByYou;
+
+  /// No description provided for @consultationNoticeCancelledByLawyer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư đã huỷ lịch hẹn này.'**
+  String get consultationNoticeCancelledByLawyer;
+
+  /// No description provided for @consultationNoticeCancelledByAdmin.
+  ///
+  /// In vi, this message translates to:
+  /// **'LegalMateVN đã huỷ lịch hẹn này.'**
+  String get consultationNoticeCancelledByAdmin;
+
+  /// No description provided for @consultationNoticeDisputed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch hẹn đang được xử lý khiếu nại.'**
+  String get consultationNoticeDisputed;
+
+  /// No description provided for @consultationFindAnother.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm luật sư khác đang sẵn sàng'**
+  String get consultationFindAnother;
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

@@ -455,6 +455,330 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lawyerPreviewTitle => 'Xem trước trang công khai';
 
   @override
+  String get bookingModeScheduled => 'Đặt lịch hẹn';
+
+  @override
+  String get bookingModeInstant => 'Tư vấn ngay';
+
+  @override
+  String get bookingStepService => 'Chọn dịch vụ';
+
+  @override
+  String get bookingStepTime => 'Chọn ngày và giờ';
+
+  @override
+  String get bookingStepProblem => 'Mô tả vấn đề của bạn';
+
+  @override
+  String get bookingProblemLabel => 'Vấn đề cần tư vấn';
+
+  @override
+  String get bookingProblemHint =>
+      'Tóm tắt sự việc, câu hỏi chính và giấy tờ bạn đang có để luật sư chuẩn bị trước.';
+
+  @override
+  String bookingNoSlots(int days) {
+    return 'Luật sư chưa còn giờ trống trong $days ngày tới cho dịch vụ này.';
+  }
+
+  @override
+  String get bookingAvailabilityError => 'Không tải được lịch trống.';
+
+  @override
+  String get bookingNoScheduledServices =>
+      'Luật sư chưa có dịch vụ nhận đặt lịch.';
+
+  @override
+  String get bookingNoInstantServices => 'Luật sư chưa mở dịch vụ tư vấn ngay.';
+
+  @override
+  String bookingInstantReady(int minutes) {
+    return 'Luật sư đang sẵn sàng và sẽ phản hồi trong vòng $minutes phút.';
+  }
+
+  @override
+  String get bookingInstantUnavailable =>
+      'Luật sư hiện không sẵn sàng tư vấn ngay. Bạn có thể đặt lịch hẹn.';
+
+  @override
+  String get bookingNotAccepting => 'Luật sư đang tạm ngưng nhận yêu cầu mới.';
+
+  @override
+  String get bookingPrefilledAssistant =>
+      'Trợ lý AI đã điền sẵn form theo cuộc trò chuyện. Bạn kiểm tra lại rồi bấm đặt.';
+
+  @override
+  String get bookingPrefilledRebook =>
+      'Đã chọn sẵn gói dịch vụ và hình thức của phiên trước. Bạn chỉ cần chọn giờ rồi bấm đặt.';
+
+  @override
+  String get bookingPrefillSlotGone =>
+      'Giờ trợ lý AI chọn không còn trống, bạn chọn giờ khác nhé.';
+
+  @override
+  String get bookingSummaryService => 'Dịch vụ';
+
+  @override
+  String get bookingSummaryTime => 'Thời gian';
+
+  @override
+  String get bookingSummaryTimeNow => 'Ngay khi luật sư nhận';
+
+  @override
+  String get bookingSummaryChannel => 'Hình thức';
+
+  @override
+  String get bookingSummaryTotal => 'Tổng thanh toán';
+
+  @override
+  String get bookingChannelChat => 'Nhắn tin';
+
+  @override
+  String get bookingSubmitScheduled => 'Gửi yêu cầu đặt lịch';
+
+  @override
+  String get bookingSubmitInstant => 'Gửi yêu cầu tư vấn ngay';
+
+  @override
+  String get bookingRulesTitle => 'Lưu ý khi đặt lịch';
+
+  @override
+  String get bookingRuleWallet =>
+      'Thanh toán bằng ví LegalMateVN. Tiền được nền tảng giữ trung gian và chỉ chuyển cho luật sư khi phiên tư vấn hoàn thành.';
+
+  @override
+  String bookingRuleRespond(int hours, int minutes) {
+    return 'Luật sư phản hồi trong $hours giờ (tư vấn ngay: $minutes phút). Bị từ chối hoặc quá hạn được hoàn 100%.';
+  }
+
+  @override
+  String bookingRuleCancel(int minutes) {
+    return 'Huỷ trước giờ hẹn ít nhất $minutes phút được hoàn 100%.';
+  }
+
+  @override
+  String get bookingRuleSummary =>
+      'Sau buổi tư vấn, luật sư gửi bạn bản tóm tắt, căn cứ pháp lý và khuyến nghị.';
+
+  @override
+  String get bookingSignIn => 'Đăng nhập để đặt lịch tư vấn với luật sư.';
+
+  @override
+  String get bookingConfirmTitle => 'Xác nhận đặt lịch';
+
+  @override
+  String get bookingConfirmInstantTitle => 'Xác nhận yêu cầu tư vấn ngay';
+
+  @override
+  String get bookingConfirmDescription =>
+      'Kiểm tra lại thông tin trước khi gửi yêu cầu cho luật sư.';
+
+  @override
+  String get bookingLawyer => 'Luật sư';
+
+  @override
+  String get bookingBalance => 'Số dư ví';
+
+  @override
+  String get bookingBalanceAfter => 'Số dư sau khi đặt';
+
+  @override
+  String get bookingWalletError => 'Không tải được số dư ví.';
+
+  @override
+  String bookingInsufficient(String amount) {
+    return 'Số dư ví chưa đủ, bạn cần thêm $amount.';
+  }
+
+  @override
+  String get bookingTopUp => 'Nạp tiền';
+
+  @override
+  String get bookingHoldNotice =>
+      'Số tiền được nền tảng giữ trung gian và hoàn 100% nếu luật sư từ chối hoặc không phản hồi kịp.';
+
+  @override
+  String bookingInstantHoldNotice(int minutes) {
+    return 'Số tiền sẽ được giữ lại cho tới khi buổi tư vấn kết thúc. Luật sư có $minutes phút để nhận; nếu luật sư từ chối hoặc không nhận kịp, bạn được hoàn 100%.';
+  }
+
+  @override
+  String get bookingConfirm => 'Xác nhận và thanh toán';
+
+  @override
+  String get bookingConfirmInstant => 'Gửi yêu cầu';
+
+  @override
+  String get bookingBack => 'Quay lại';
+
+  @override
+  String get bookingError => 'Không gửi được yêu cầu, vui lòng thử lại.';
+
+  @override
+  String get bookingSuccessTitle => 'Đã gửi yêu cầu đặt lịch';
+
+  @override
+  String bookingSuccessBody(
+    String lawyerName,
+    String respondBy,
+    String amount,
+  ) {
+    return 'Luật sư $lawyerName sẽ xác nhận trước $respondBy. $amount đang được giữ trong ví và được hoàn 100% nếu yêu cầu bị từ chối hoặc quá hạn.';
+  }
+
+  @override
+  String get bookingClose => 'Đóng';
+
+  @override
+  String get bookingViewConsultation => 'Xem lịch hẹn';
+
+  @override
+  String get bookingDraftOpen => 'Mở form đặt lịch';
+
+  @override
+  String get bookingDraftNote =>
+      'Bạn kiểm tra lại rồi tự bấm đặt — tiền trong ví chỉ được giữ khi bạn xác nhận.';
+
+  @override
+  String get consultationStatusRequested => 'Chờ xác nhận';
+
+  @override
+  String get consultationStatusConfirmed => 'Đã xác nhận';
+
+  @override
+  String get consultationStatusInProgress => 'Đang diễn ra';
+
+  @override
+  String get consultationStatusRejected => 'Bị từ chối';
+
+  @override
+  String get consultationStatusExpired => 'Quá hạn';
+
+  @override
+  String get consultationStatusCancelled => 'Đã huỷ';
+
+  @override
+  String get consultationStatusCompleted => 'Hoàn thành';
+
+  @override
+  String get consultationStatusDisputed => 'Đang khiếu nại';
+
+  @override
+  String get consultationDeletedAccount => 'Tài khoản đã xoá';
+
+  @override
+  String get consultationPaid => 'Đã thanh toán';
+
+  @override
+  String get consultationProblemTitle => 'Vấn đề cần tư vấn';
+
+  @override
+  String get consultationSignIn => 'Đăng nhập để xem lịch hẹn của bạn.';
+
+  @override
+  String consultationCancelUntil(String time) {
+    return 'Huỷ được đến $time, hoàn 100%.';
+  }
+
+  @override
+  String get consultationCancelInstantHint =>
+      'Bạn có thể rút lại yêu cầu trước khi luật sư nhận, tiền được hoàn 100%.';
+
+  @override
+  String get consultationCancel => 'Huỷ lịch hẹn';
+
+  @override
+  String get consultationWithdraw => 'Rút lại yêu cầu';
+
+  @override
+  String get consultationCancelTitle => 'Huỷ lịch hẹn này?';
+
+  @override
+  String get consultationWithdrawTitle => 'Rút lại yêu cầu tư vấn ngay?';
+
+  @override
+  String consultationCancelDescription(String amount) {
+    return '$amount sẽ được hoàn vào ví của bạn ngay.';
+  }
+
+  @override
+  String get consultationReasonLabel =>
+      'Lý do (không bắt buộc, luật sư sẽ thấy)';
+
+  @override
+  String get consultationCancelError =>
+      'Không thực hiện được, vui lòng thử lại.';
+
+  @override
+  String consultationRefunded(String amount) {
+    return 'Đã hoàn $amount vào ví của bạn.';
+  }
+
+  @override
+  String consultationReason(String reason) {
+    return 'Lý do: $reason';
+  }
+
+  @override
+  String consultationNoticeRequested(String time) {
+    return 'Đang chờ luật sư xác nhận trước $time. Nếu luật sư từ chối hoặc không phản hồi kịp, bạn được hoàn 100%.';
+  }
+
+  @override
+  String get consultationNoticeInstantRequested =>
+      'Đang chờ luật sư nhận yêu cầu tư vấn ngay. Còn';
+
+  @override
+  String get consultationNoticeInstantRunningOut =>
+      'Luật sư chưa nhận kịp, hệ thống đang hoàn tiền cho bạn…';
+
+  @override
+  String get consultationNoticeConfirmed =>
+      'Luật sư đã xác nhận. Bạn sẽ nhận thông báo nhắc lịch trước giờ hẹn.';
+
+  @override
+  String get consultationNoticeInProgress =>
+      'Buổi tư vấn đang diễn ra. Sau buổi tư vấn, luật sư sẽ gửi bạn kết quả tư vấn.';
+
+  @override
+  String consultationNoticeCompleted(String time) {
+    return 'Buổi tư vấn đã hoàn thành lúc $time.';
+  }
+
+  @override
+  String get consultationNoticeDisputeRefunded =>
+      'Khiếu nại của bạn đã được chấp nhận, xem số tiền hoàn ở mục Báo cáo và khiếu nại.';
+
+  @override
+  String get consultationNoticeRejected => 'Luật sư đã từ chối yêu cầu này.';
+
+  @override
+  String get consultationNoticeExpired =>
+      'Luật sư không phản hồi kịp nên yêu cầu đã tự huỷ.';
+
+  @override
+  String get consultationNoticeInstantExpired =>
+      'Luật sư không nhận yêu cầu kịp thời gian.';
+
+  @override
+  String get consultationNoticeCancelledByYou => 'Bạn đã huỷ lịch hẹn này.';
+
+  @override
+  String get consultationNoticeCancelledByLawyer =>
+      'Luật sư đã huỷ lịch hẹn này.';
+
+  @override
+  String get consultationNoticeCancelledByAdmin =>
+      'LegalMateVN đã huỷ lịch hẹn này.';
+
+  @override
+  String get consultationNoticeDisputed =>
+      'Lịch hẹn đang được xử lý khiếu nại.';
+
+  @override
+  String get consultationFindAnother => 'Tìm luật sư khác đang sẵn sàng';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

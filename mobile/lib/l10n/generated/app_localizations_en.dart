@@ -489,6 +489,330 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lawyerPreviewTitle => 'Public page preview';
 
   @override
+  String get bookingModeScheduled => 'Schedule';
+
+  @override
+  String get bookingModeInstant => 'Consult now';
+
+  @override
+  String get bookingStepService => 'Choose a service';
+
+  @override
+  String get bookingStepTime => 'Choose a day and time';
+
+  @override
+  String get bookingStepProblem => 'Describe your issue';
+
+  @override
+  String get bookingProblemLabel => 'Your issue';
+
+  @override
+  String get bookingProblemHint =>
+      'Summarize what happened, your main question and the documents you have, so the lawyer can prepare.';
+
+  @override
+  String bookingNoSlots(int days) {
+    return 'No open times for this service in the next $days days.';
+  }
+
+  @override
+  String get bookingAvailabilityError => 'Couldn\'t load open times.';
+
+  @override
+  String get bookingNoScheduledServices =>
+      'This lawyer has no bookable services yet.';
+
+  @override
+  String get bookingNoInstantServices =>
+      'This lawyer doesn\'t offer instant consultations.';
+
+  @override
+  String bookingInstantReady(int minutes) {
+    return 'The lawyer is available and will respond within $minutes min.';
+  }
+
+  @override
+  String get bookingInstantUnavailable =>
+      'The lawyer isn\'t available right now. You can schedule instead.';
+
+  @override
+  String get bookingNotAccepting =>
+      'This lawyer isn\'t taking new requests right now.';
+
+  @override
+  String get bookingPrefilledAssistant =>
+      'The AI assistant filled this in from your conversation. Check it, then book.';
+
+  @override
+  String get bookingPrefilledRebook =>
+      'The package and the channel of your last consultation are already picked. Choose a time and book.';
+
+  @override
+  String get bookingPrefillSlotGone =>
+      'The time the AI assistant picked is no longer free — please pick another.';
+
+  @override
+  String get bookingSummaryService => 'Service';
+
+  @override
+  String get bookingSummaryTime => 'Time';
+
+  @override
+  String get bookingSummaryTimeNow => 'As soon as the lawyer accepts';
+
+  @override
+  String get bookingSummaryChannel => 'Channel';
+
+  @override
+  String get bookingSummaryTotal => 'Total';
+
+  @override
+  String get bookingChannelChat => 'Chat';
+
+  @override
+  String get bookingSubmitScheduled => 'Send booking request';
+
+  @override
+  String get bookingSubmitInstant => 'Request a consultation now';
+
+  @override
+  String get bookingRulesTitle => 'Good to know';
+
+  @override
+  String get bookingRuleWallet =>
+      'Paid from your LegalMateVN wallet. The platform holds the money and only releases it to the lawyer once the consultation is completed.';
+
+  @override
+  String bookingRuleRespond(int hours, int minutes) {
+    return 'The lawyer responds within $hours hours ($minutes min for instant requests). Declined or unanswered requests are fully refunded.';
+  }
+
+  @override
+  String bookingRuleCancel(int minutes) {
+    return 'Cancel at least $minutes minutes before the start for a full refund.';
+  }
+
+  @override
+  String get bookingRuleSummary =>
+      'After the session, the lawyer sends you a written summary, the legal basis and recommendations.';
+
+  @override
+  String get bookingSignIn => 'Sign in to book a consultation with a lawyer.';
+
+  @override
+  String get bookingConfirmTitle => 'Confirm your booking';
+
+  @override
+  String get bookingConfirmInstantTitle => 'Confirm your instant request';
+
+  @override
+  String get bookingConfirmDescription =>
+      'Check the details before the request goes to the lawyer.';
+
+  @override
+  String get bookingLawyer => 'Lawyer';
+
+  @override
+  String get bookingBalance => 'Wallet balance';
+
+  @override
+  String get bookingBalanceAfter => 'Balance after booking';
+
+  @override
+  String get bookingWalletError => 'Could not load your wallet balance.';
+
+  @override
+  String bookingInsufficient(String amount) {
+    return 'Your wallet is short by $amount.';
+  }
+
+  @override
+  String get bookingTopUp => 'Top up';
+
+  @override
+  String get bookingHoldNotice =>
+      'The platform holds the money and refunds it in full if the lawyer declines or does not answer in time.';
+
+  @override
+  String bookingInstantHoldNotice(int minutes) {
+    return 'The amount is held until the consultation ends. The lawyer has $minutes minutes to accept; if they decline or don\'t make it in time, you get a full refund.';
+  }
+
+  @override
+  String get bookingConfirm => 'Confirm and pay';
+
+  @override
+  String get bookingConfirmInstant => 'Send request';
+
+  @override
+  String get bookingBack => 'Back';
+
+  @override
+  String get bookingError => 'Could not send the request, please try again.';
+
+  @override
+  String get bookingSuccessTitle => 'Booking request sent';
+
+  @override
+  String bookingSuccessBody(
+    String lawyerName,
+    String respondBy,
+    String amount,
+  ) {
+    return '$lawyerName will confirm by $respondBy. $amount is held from your wallet and refunded in full if the request is declined or expires.';
+  }
+
+  @override
+  String get bookingClose => 'Close';
+
+  @override
+  String get bookingViewConsultation => 'View booking';
+
+  @override
+  String get bookingDraftOpen => 'Open the booking form';
+
+  @override
+  String get bookingDraftNote =>
+      'Check it and book it yourself — your wallet is only charged once you confirm.';
+
+  @override
+  String get consultationStatusRequested => 'Awaiting confirmation';
+
+  @override
+  String get consultationStatusConfirmed => 'Confirmed';
+
+  @override
+  String get consultationStatusInProgress => 'In progress';
+
+  @override
+  String get consultationStatusRejected => 'Declined';
+
+  @override
+  String get consultationStatusExpired => 'Expired';
+
+  @override
+  String get consultationStatusCancelled => 'Cancelled';
+
+  @override
+  String get consultationStatusCompleted => 'Completed';
+
+  @override
+  String get consultationStatusDisputed => 'Disputed';
+
+  @override
+  String get consultationDeletedAccount => 'Deleted account';
+
+  @override
+  String get consultationPaid => 'Paid';
+
+  @override
+  String get consultationProblemTitle => 'Your issue';
+
+  @override
+  String get consultationSignIn => 'Sign in to see your bookings.';
+
+  @override
+  String consultationCancelUntil(String time) {
+    return 'Can be cancelled until $time, fully refunded.';
+  }
+
+  @override
+  String get consultationCancelInstantHint =>
+      'You can withdraw the request until the lawyer accepts it, for a full refund.';
+
+  @override
+  String get consultationCancel => 'Cancel booking';
+
+  @override
+  String get consultationWithdraw => 'Withdraw request';
+
+  @override
+  String get consultationCancelTitle => 'Cancel this booking?';
+
+  @override
+  String get consultationWithdrawTitle => 'Withdraw this instant request?';
+
+  @override
+  String consultationCancelDescription(String amount) {
+    return '$amount goes back to your wallet right away.';
+  }
+
+  @override
+  String get consultationReasonLabel =>
+      'Reason (optional, the lawyer will see it)';
+
+  @override
+  String get consultationCancelError => 'That didn\'t work, please try again.';
+
+  @override
+  String consultationRefunded(String amount) {
+    return '$amount was refunded to your wallet.';
+  }
+
+  @override
+  String consultationReason(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String consultationNoticeRequested(String time) {
+    return 'Waiting for the lawyer to confirm by $time. If they decline or don\'t answer in time, you get a full refund.';
+  }
+
+  @override
+  String get consultationNoticeInstantRequested =>
+      'Waiting for the lawyer to accept your instant request. Time left:';
+
+  @override
+  String get consultationNoticeInstantRunningOut =>
+      'The lawyer didn\'t accept in time, refunding you…';
+
+  @override
+  String get consultationNoticeConfirmed =>
+      'The lawyer confirmed. You\'ll get a reminder before the start.';
+
+  @override
+  String get consultationNoticeInProgress =>
+      'The consultation is in progress. Afterwards the lawyer sends you the outcome.';
+
+  @override
+  String consultationNoticeCompleted(String time) {
+    return 'Completed at $time.';
+  }
+
+  @override
+  String get consultationNoticeDisputeRefunded =>
+      'Your dispute was upheld; see the refund under Reports and disputes.';
+
+  @override
+  String get consultationNoticeRejected => 'The lawyer declined this request.';
+
+  @override
+  String get consultationNoticeExpired =>
+      'The lawyer did not answer in time, so the request was cancelled.';
+
+  @override
+  String get consultationNoticeInstantExpired =>
+      'The lawyer didn\'t accept the request in time.';
+
+  @override
+  String get consultationNoticeCancelledByYou => 'You cancelled this booking.';
+
+  @override
+  String get consultationNoticeCancelledByLawyer =>
+      'The lawyer cancelled this booking.';
+
+  @override
+  String get consultationNoticeCancelledByAdmin =>
+      'LegalMateVN cancelled this booking.';
+
+  @override
+  String get consultationNoticeDisputed => 'This booking is under dispute.';
+
+  @override
+  String get consultationFindAnother => 'Find another lawyer available now';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

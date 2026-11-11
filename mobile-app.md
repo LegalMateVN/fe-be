@@ -28,7 +28,7 @@ chia các bước còn lại cho Hùng và Hoàng làm song song (§11).
 | Giao diện | **Theo Viettel Tammi** (cấu trúc, bố cục, cách dùng màu, thanh tab, nút, thẻ). Màu thương hiệu vẫn là đỏ LegalMateVN. Chi tiết ở §4 |
 | Cấu trúc code | **Soi theo `frontend/`**: component UI dùng chung tách riêng, component theo tính năng, màn hình chỉ ghép component. Không viết "một trang một file". Chi tiết ở §5 |
 | Auth | Refresh token (đã có ở backend, PR #48). App không gửi `Origin`, nhận refresh token trong body, lưu ở secure storage |
-| Thư viện | `dio`, `flutter_secure_storage`, `flutter_riverpod` 3, `go_router`, `intl` + `gen-l10n`, `flutter_markdown_plus`, `url_launcher`; bước 3 thêm `file_picker`, `image_picker` (tệp/ảnh/chụp ảnh), `speech_to_text` (giọng nói), `flutter_pdfview` + `path_provider` (PDF nguồn; `pdfrx` cần trình biên dịch C nên bỏ), `shared_preferences` (cài đặt, mức suy nghĩ). Thêm thư viện mới phải ghi lý do ở đây |
+| Thư viện | `dio`, `flutter_secure_storage`, `flutter_riverpod` 3, `go_router`, `intl` + `gen-l10n`, `flutter_markdown_plus`, `url_launcher`; bước 3 thêm `file_picker`, `image_picker` (tệp/ảnh/chụp ảnh), `speech_to_text` (giọng nói), `flutter_pdfview` + `path_provider` (PDF nguồn; `pdfrx` cần trình biên dịch C nên bỏ), `shared_preferences` (cài đặt, mức suy nghĩ); bước 5 thêm `flutter_web_auth_2` (trang thanh toán PayOS/MoMo trong in-app browser tự đóng khi cổng trả về `legalmate://topup-result/...`: Chrome Auth Tab trên Android, ASWebAuthenticationSession trên iOS; `url_launcher` không biết lúc nào cổng trả về nên không tự đóng được). Thêm thư viện mới phải ghi lý do ở đây |
 | Ngôn ngữ | Tiếng Việt (mặc định) và tiếng Anh, theo ngôn ngữ máy; gửi `Accept-Language` để backend trả thông báo cùng ngôn ngữ |
 
 ## 2. Cách làm việc (từ `../CLAUDE.md`, nhắc lại vì hay quên)
@@ -242,8 +242,14 @@ lib/
   bằng polling trước, RTM sau. Throttle 100 request/phút/IP: canh nhịp polling.
 - **Xác nhận email** mở trang Keycloak rồi về `FRONTEND_URL`. Muốn quay thẳng
   vào app thì thêm App Links / Universal Links.
-- **Nạp tiền PayOS/MoMo** là trang của cổng: mở in-app browser, URL quay về
-  hiện trỏ `FRONTEND_URL`, phải thêm đường quay về cho app (sửa backend).
+- **Nạp tiền PayOS/MoMo** là trang của cổng: mở in-app browser. Xong ở bước 5
+  (PR #56): app gửi `client: app` khi tạo lệnh, backend cho cổng quay về
+  `APP_TOPUP_RETURN_URL/:orderCode` (mặc định `legalmate://topup-result`),
+  in-app browser bắt URL đó và tự đóng, app mở màn kết quả (hỏi lại backend
+  như web). Người dùng đóng trình duyệt trước thì màn kết quả vẫn hỏi lại.
+  **Còn phải thử trên máy thật / emulator** với PayOS thật và MoMo sandbox:
+  nếu cổng từ chối URL không phải `https`, đặt `APP_TOPUP_RETURN_URL` sang một
+  trang `https` chuyển tiếp về `legalmate://`.
 - **File** phục vụ qua link ký ngắn hạn trên tên miền backend.
 
 ## 8. Danh mục chức năng web → app
@@ -338,7 +344,8 @@ mục Tiến độ của `phase2-data-model.md`.
 | 2 | ✅ PR #51 | Token + font Be Vietnam Pro, `widgets/ui` (20 component), `widgets/layout` (Hero/ListPage/Detail/Form scaffold, thanh tab nổi, `BottomInset`), mọi màn làm lại theo §4–§5, tab khách thêm Trợ lý AI, khu luật sư thêm Tổng quan (trạng thái duyệt hồ sơ, số dư ví, thông báo), tài khoản kiểu Tammi. iOS: `ios/`, ATS mạng local, khoá dọc, địa chỉ backend theo nền tảng, widget test giao diện iOS. **Chưa chạy trên iOS thật** (cần Mac) |
 | 3 | ✅ PR #52 | Trợ lý AI đủ như web: mức suy nghĩ (nhớ trên máy, mặc định theo admin), đính kèm tệp/ảnh/chụp ảnh (tối đa 5, tải lên ngay, thử lại/bỏ), nhập giọng nói (`speech_to_text`, vi/en), giới hạn 2000 từ có bộ đếm, ảnh/tệp đã gửi, sao chép, hỏi lại, tải/xem Word, nhãn "Nguồn" theo ngôn ngữ câu trả lời, mở PDF nguồn đúng trang (`flutter_pdfview`), tìm không dấu/ghim/đổi tên/kéo sắp xếp/tải thêm cuộc trò chuyện. Tài khoản (`/me/*`, cho cả hai vai): thông tin cá nhân + ảnh đại diện (JPEG/PNG/WEBP ≤ 3 MB), đổi mật khẩu với checklist, xoá tài khoản (lý do, ghi chú, mật khẩu, báo lý do bị chặn), cài đặt ngôn ngữ + sáng/tối (`shared_preferences`), thông báo đủ 30 loại như web, đánh dấu đã đọc. Quyền micro/camera/thư viện ảnh cho Android và iOS. Bấm thông báo chưa mở được trang đích (lịch hẹn, ví, chat chưa có): làm ở bước 4–6 |
 | B0 | ✅ PR #54 | Khung chung cho hai luồng (§11.2): router tách theo người, route + màn giữ chỗ cho bước 4–10, menu Tài khoản, điểm gắn tư vấn ngay, bấm thông báo theo file route, mốc ARB, fake test theo miền |
-| 4–10 | ⏳ | Chia cho hai người từ 2026-11-11, xem §11. **Từ 2026-11-11 (sau PR #54) cả hai bắt đầu được**: Hoàng làm H1 (bước 4a), Hùng làm B1 (bước 5), mỗi người tách nhánh từ `develop` |
+| 5 | ✅ PR #56 | B1 của Hùng. Ví cho hai vai (số dư khả dụng, đang chờ đối soát cho luật sư, sổ giao dịch cuộn tải thêm), nạp PayOS/MoMo qua in-app browser tự đóng (`flutter_web_auth_2`, backend thêm `client: app` + `APP_TOPUP_RETURN_URL`), màn kết quả hỏi lại như web (3 giây × 20, 3 lần nếu cổng báo từ chối), mở lại trang thanh toán, huỷ lệnh, dải nhắc lệnh chưa trả, 5 lệnh gần đây; rút tiền (chọn tài khoản, hạn mức, mã email 6 số có đếm ngược gửi lại, huỷ lệnh chờ), trang tài khoản ngân hàng (thêm/sửa/mặc định/xoá, logo VietQR); bấm thông báo nạp/rút mở đúng màn. **Chưa chạy `flutter drive` trên emulator và chưa nạp thật từ app** (làm trên máy Hùng) |
+| 4, 6–10 | ⏳ | Chia cho hai người từ 2026-11-11, xem §11. Hoàng làm H1 (bước 4a); Hùng xong B1, tiếp theo B2 (bước 6, chat) |
 
 ## 11. Chia việc: Hùng và Hoàng làm song song (từ 2026-11-11)
 
@@ -360,7 +367,7 @@ khung chung (§11.2) để sau đó không ai phải sửa file của người k
 | | H5 = bước 8c | Hồ sơ hành nghề: thông tin, lĩnh vực, học vấn/công tác, giấy tờ, gửi duyệt, cập nhật chứng chỉ sau duyệt, xem trước trang công khai | Không |
 | | H6 = bước 8d | Tab Thu nhập của luật sư (rút được, đang chờ, đã nhận, phí, theo phiên); nút Rút tiền `push` sang màn rút tiền của Hùng | Không |
 | **Hùng** | B0 | **PR khung chung (§11.2)**, merge trước khi Hoàng tách nhánh. ✅ PR #54 | Không |
-| | B1 = bước 5 | Ví (số dư, giao dịch), nạp PayOS/MoMo qua in-app browser + deep link, kết quả, huỷ lệnh chờ, rút tiền + tài khoản ngân hàng + mã xác nhận email, dùng chung cho luật sư | **Có**: URL quay về cho app |
+| | B1 = bước 5 | Ví (số dư, giao dịch), nạp PayOS/MoMo qua in-app browser + deep link, kết quả, huỷ lệnh chờ, rút tiền + tài khoản ngân hàng + mã xác nhận email, dùng chung cho luật sư. ✅ PR #56 | **Có**: URL quay về cho app |
 | | B2 = bước 6 | Hộp thư, phòng chat, gửi file, chưa đọc, polling `chat-sync` rồi Agora RTM; quyết định đổi thanh tab khách khi có chat (§8.4) | Không |
 | | B3 = bước 7 | Gọi thoại/video Agora RTC, chuông khi app mở, quyền camera/micro | Không |
 | | B4 = bước 9 | Push FCM + APNs, đăng ký thiết bị, bấm thông báo mở đúng màn | **Có**: bảng thiết bị + gửi |

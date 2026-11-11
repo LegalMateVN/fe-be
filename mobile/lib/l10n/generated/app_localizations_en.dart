@@ -1806,5 +1806,122 @@ class AppLocalizationsEn extends AppLocalizations {
   String get withdrawBankHolderRequired => 'Please enter the holder\'s name.';
 
   @override
+  String get chatSearchPeople => 'Search people…';
+
+  @override
+  String get chatInboxEmpty =>
+      'No conversations yet. Messages open with a consultation.';
+
+  @override
+  String get chatNoSearchResults => 'No conversations found.';
+
+  @override
+  String get chatLoadError => 'Could not load the conversation.';
+
+  @override
+  String get chatNoMessagesYet => 'No messages yet';
+
+  @override
+  String chatYouSaid(String text) {
+    return 'You: $text';
+  }
+
+  @override
+  String get chatJustNow => 'just now';
+
+  @override
+  String chatMinutesAgo(int count) {
+    return '$count min';
+  }
+
+  @override
+  String chatHoursAgo(int count) {
+    return '$count h';
+  }
+
+  @override
+  String chatDaysAgo(int count) {
+    return '$count d';
+  }
+
+  @override
+  String get chatDeletedAccount => 'Deleted account';
+
+  @override
+  String get chatEmpty => 'No messages yet. Say hello.';
+
+  @override
+  String get chatPlaceholder => 'Type a message…';
+
+  @override
+  String get chatSendError => 'Could not send the message. Please try again.';
+
+  @override
+  String get chatNoActiveConsultation => 'No consultation in progress';
+
+  @override
+  String chatNotStartedYet(String service) {
+    return '$service · not started yet, you can write ahead';
+  }
+
+  @override
+  String chatBlockedNoConsultation(int minutes) {
+    return 'You can only send messages while the consultation is in progress. The room opens $minutes minutes before the start.';
+  }
+
+  @override
+  String get chatBlockedDeleted => 'You can no longer message this account.';
+
+  @override
+  String get chatBlockedInactive => 'This account is temporarily inactive.';
+
+  @override
+  String get chatFileTooLarge => 'A file can be at most 10 MB.';
+
+  @override
+  String chatTooManyFiles(int max) {
+    return 'A message carries at most $max files.';
+  }
+
+  @override
+  String get chatFileUnsupported =>
+      'Only PDF and JPG, PNG, WEBP pictures can be sent.';
+
+  @override
+  String get chatAttachDocumentHint => 'PDF, up to 10 MB';
+
+  @override
+  String get chatFileOpenError => 'Could not open this file.';
+
+  @override
+  String get chatDetails => 'Conversation details';
+
+  @override
+  String get chatDetailsConsultation => 'Consultation';
+
+  @override
+  String chatDetailsFiles(int count) {
+    return 'Files ($count)';
+  }
+
+  @override
+  String get chatDetailsNoFiles => 'No files have been sent here yet.';
+
+  @override
+  String chatDetailsLinks(int count) {
+    return 'Links ($count)';
+  }
+
+  @override
+  String get chatDetailsNoLinks => 'No links have been shared yet.';
+
+  @override
+  String get chatDetailsNoConsultation =>
+      'No consultation is running between you two right now.';
+
+  @override
+  String get chatOpenConsultation => 'Open the consultation';
+
+  @override
   String get zzBlockHungEnd => '';
 }

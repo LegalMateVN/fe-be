@@ -1,0 +1,300 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:legalmate/config/env.dart';
+import 'package:legalmate/models/account.dart';
+import 'package:legalmate/models/auth_user.dart';
+import 'package:legalmate/models/conversation.dart';
+import 'package:legalmate/router/routes.dart';
+import 'package:legalmate/router/routes/messaging_routes.dart';
+import 'package:legalmate/services/conversation_service.dart';
+import 'package:legalmate/state/messaging_state.dart';
+import 'package:legalmate/utils/links.dart';
+import 'package:legalmate/utils/uuid.dart';
+
+import '../support/app_harness.dart';
+import '../support/fakes_messaging.dart';
+
+ConversationMessage _message(String id) =>
+    ConversationMessage.fromJson(messageJson(id));
+
+void main() {
+  late FakeBackend backend;
+  late ProviderContainer container;
+  const path = '/conversations/$conversationSlug';
+
+  setUp(() async {
+    await resetTestPreferences();
+    backend = FakeBackend();
+    container = testContainer(backend, MemorySessionStore());
+    addTearDown(container.dispose);
+  });
+
+  // Keeps the room alive (it is autoDispose) and lets it load.
+  Future<ConversationController> openRoom() async {
+    container.listen(conversationProvider(conversationSlug), (_, _) {});
+    await pumpEventQueue();
+    return container.read(conversationProvider(conversationSlug).notifier);
+  }
+
+  ConversationState room() =>
+      container.read(conversationProvider(conversationSlug));
+
+  group('models', () {
+    test('reads a room, a thread and a message', () {
+      final room = ChatRoom.fromJson(
+        roomJson(canSend: false, blockedReason: 'recipient_deleted'),
+      );
+      expect(room.canSend, isFalse);
+      expect(room.blockedReason, SendBlockedReason.recipientDeleted);
+      expect(room.activeConsultation!.serviceName, 'Tư vấn hợp đồng');
+      expect(
+        SendBlockedReason.parse('something_new'),
+        SendBlockedReason.noActiveConsultation,
+      );
+      expect(SendBlockedReason.parse(null), isNull);
+
+      final thread = ChatThread.fromJson(threadJson(unread: 2, mine: true));
+      expect(thread.unreadCount, 2);
+      expect(thread.lastMessage!.mine, isTrue);
+
+      final file = ConversationMessage.fromJson(
+        messageJson(
+          'm1',
+          type: 'file',
+          content: '2 tệp đính kèm',
+          attachments: [attachmentJson(), attachmentJson()],
+        ),
+      );
+      expect(file.type, MessageType.file);
+      expect(file.attachments.first.isPdf, isTrue);
+      // The generated line of an old file message is not a caption.
+      expect(file.caption, '');
+      expect(
+        ConversationMessage.fromJson(
+          messageJson(
+            'm2',
+            content: 'hop-dong.pdf',
+            attachments: [attachmentJson()],
+          ),
+        ).caption,
+        '',
+      );
+      expect(_message('m3').caption, 'Xin chào');
+    });
+
+    test('the realtime session falls back to the backend defaults', () {
+      final session = RealtimeSession.fromJson({
+        'realtimeEnabled': true,
+        'pollIntervalMs': 5000,
+      });
+      expect(session.realtimeEnabled, isTrue);
+      expect(session.pollInterval, const Duration(seconds: 5));
+      expect(session.heartbeatInterval, const Duration(seconds: 60));
+    });
+  });
+
+  group('helpers', () {
+    test('finds links in a message', () {
+      final pieces = splitLinks('Xem https://a.vn/x và http://b.vn nhé');
+      expect(
+        [for (final p in pieces) p.isLink],
+        [false, true, false, true, false],
+      );
+      expect(pieces[1].text, 'https://a.vn/x');
+      expect(findLinks('không có link'), isEmpty);
+      expect(splitLinks(''), isEmpty);
+    });
+
+    test('makes version 4 UUIDs', () {
+      final id = uuidV4();
+      expect(
+        RegExp(
+          r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$',
+        ).hasMatch(id),
+        isTrue,
+      );
+      expect(uuidV4(), isNot(id));
+    });
+
+    test('points a localhost link at the backend the app talks to', () {
+      final url = Env.reachable('http://localhost:23000/raw-file?token=t');
+      expect(url, '${Env.apiBaseUrl}/raw-file?token=t');
+      expect(
+        Env.reachable('https://cdn.example/a.png'),
+        'https://cdn.example/a.png',
+      );
+    });
+
+    test('labels files by extension', () {
+      expect(messageFileMimeType('A.PDF'), 'application/pdf');
+      expect(messageFileMimeType('x.jpeg'), 'image/jpeg');
+      expect(messageFileMimeType('x.webp'), 'image/webp');
+    });
+
+    test('a sync keeps what was read back and never leaves a hole', () {
+      final current = [_message('a'), _message('b'), _message('c')];
+      final merged = mergeNewestPage(current, [
+        _message('b'),
+        _message('c'),
+        _message('d'),
+      ]);
+      expect([for (final m in merged) m.id], ['a', 'b', 'c', 'd']);
+      // The message already shown keeps its object (its file links).
+      expect(identical(merged[1], current[1]), isTrue);
+      // No overlap: start again from the newest page.
+      expect(
+        [
+          for (final m in mergeNewestPage(current, [_message('x')])) m.id,
+        ],
+        ['x'],
+      );
+    });
+
+    test('a message or missed call opens the room', () {
+      AppNotification note(String type, Map<String, dynamic> data) =>
+          AppNotification(
+            id: 1,
+            type: type,
+            data: data,
+            createdAt: DateTime(2026),
+          );
+      expect(
+        messagingNotificationTarget(
+          note('new_message', {'conversationSlug': 'c1'}),
+          UserRole.user,
+        ),
+        Routes.conversation('c1'),
+      );
+      // Older rows only knew the consultation.
+      expect(
+        messagingNotificationTarget(
+          note('call_missed', {'consultationSlug': 's1'}),
+          UserRole.lawyer,
+        ),
+        Routes.lawyerConsultation('s1'),
+      );
+      expect(
+        messagingNotificationTarget(
+          note('new_message', {'consultationSlug': 's1'}),
+          UserRole.user,
+        ),
+        Routes.consultation('s1'),
+      );
+      expect(
+        messagingNotificationTarget(note('topup_succeeded', {}), UserRole.user),
+        isNull,
+      );
+    });
+  });
+
+  group('room', () {
+    test('opens the room, reads it oldest first and marks it read', () async {
+      stubRoom(
+        backend,
+        room: roomJson(unread: 1),
+        messages: [messageJson('m2'), messageJson('m1', mine: true)],
+      );
+      await openRoom();
+      expect([for (final m in room().messages) m.id], ['m1', 'm2']);
+      expect(room().room!.unreadCount, 1);
+      // Once on entering, once more for the unread message.
+      expect(backend.requestsTo('POST $path/open'), hasLength(2));
+    });
+
+    test('reads back a page at a time', () async {
+      stubRoom(backend);
+      backend.on('GET $path/messages', (request) {
+        return request.queryParameters['before'] == 'c1'
+            ? messagePage([messageJson('m1')], nextBefore: null)
+            : messagePage([messageJson('m2')], nextBefore: 'c1');
+      });
+      final controller = await openRoom();
+      expect(room().olderCursor, 'c1');
+      await controller.loadOlder();
+      expect([for (final m in room().messages) m.id], ['m1', 'm2']);
+      expect(room().olderCursor, isNull);
+      // A sync after reading back keeps the older page.
+      await controller.reload();
+      expect([for (final m in room().messages) m.id], ['m1', 'm2']);
+    });
+
+    test('sends a text with a client message id', () async {
+      stubRoom(backend);
+      backend.on('POST $path/messages', (request) {
+        final body = request.data as Map<String, dynamic>;
+        return FakeResponse.ok(
+          messageJson('m9', content: body['content'] as String, mine: true),
+        );
+      });
+      final controller = await openRoom();
+      expect(await controller.send('  Chào luật sư  '), isTrue);
+      final sent = backend.requestsTo('POST $path/messages').single.data as Map;
+      expect(sent['content'], 'Chào luật sư');
+      expect(sent['clientMessageId'], hasLength(36));
+      expect(room().messages.last.content, 'Chào luật sư');
+      expect(await controller.send('   '), isFalse);
+    });
+
+    test('a refused send keeps the text and says why', () async {
+      stubRoom(backend);
+      backend.on(
+        'POST $path/messages',
+        (_) => FakeResponse.error(403, 'Phiên tư vấn đã kết thúc.'),
+      );
+      final controller = await openRoom();
+      expect(await controller.send('Chào'), isFalse);
+      expect(room().sendError!.message, 'Phiên tư vấn đã kết thúc.');
+      expect(room().sending, isFalse);
+    });
+
+    test('checks picked files, then sends them with the caption', () async {
+      stubRoom(backend);
+      backend.on(
+        'POST $path/messages/file',
+        (_) => FakeResponse.ok(
+          messageJson('m9', mine: true, attachments: [attachmentJson()]),
+        ),
+      );
+      final controller = await openRoom();
+
+      controller.addFiles([pickedFile('big.pdf', maxMessageFileBytes + 1)]);
+      expect(room().draftError, DraftFileError.tooLarge);
+      expect(room().drafts, isEmpty);
+
+      controller.addFiles([pickedFile('a.pdf'), pickedFile('b.docx')]);
+      expect(room().draftError, DraftFileError.unsupported);
+      expect([for (final f in room().drafts) f.name], ['a.pdf']);
+
+      controller.addFiles([for (var i = 0; i < 5; i++) pickedFile('p$i.jpg')]);
+      expect(room().draftError, DraftFileError.tooMany);
+      expect(room().drafts, hasLength(maxMessageFiles));
+      controller.removeDraft(0);
+      expect(room().drafts, hasLength(4));
+
+      expect(await controller.send('Hợp đồng đây'), isTrue);
+      final form =
+          backend.requestsTo('POST $path/messages/file').single.data
+              as FormData;
+      expect(form.files, hasLength(4));
+      expect(form.files.first.value.contentType.toString(), 'image/jpeg');
+      expect(Map.fromEntries(form.fields)['caption'], 'Hợp đồng đây');
+      expect(room().drafts, isEmpty);
+    });
+  });
+
+  test('the inbox and the unread count come from the backend', () async {
+    backend
+      ..on(
+        'GET /conversations',
+        (_) => FakeResponse.ok([threadJson(unread: 3)]),
+      )
+      ..on(
+        'GET /conversations/unread-count',
+        (_) => FakeResponse.ok({'count': 3}),
+      );
+    final service = container.read(conversationServiceProvider);
+    expect((await service.inbox()).single.unreadCount, 3);
+    expect(await service.unreadCount(), 3);
+  });
+}

@@ -324,6 +324,104 @@
   "consultationNoticeCancelledByAdmin": "LegalMateVN cancelled this booking.",
   "consultationNoticeDisputed": "This booking is under dispute.",
   "consultationFindAnother": "Find another lawyer available now",
+  "consultationsTitle": "My bookings",
+  "consultationsTabUpcoming": "Upcoming",
+  "consultationsTabPast": "Past",
+  "consultationsEmptyUpcoming": "You have no upcoming bookings.",
+  "consultationsEmptyPast": "No past bookings yet.",
+  "consultationsBookCta": "Book a lawyer",
+  "consultationsLoadError": "Could not load the bookings.",
+  "consultationsWaitingUntil": "Lawyer confirms by {time}",
+  "@consultationsWaitingUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationChatHint": "The messages of this consultation live in your inbox; open them to talk.",
+  "consultationChatOpen": "Open messages",
+  "consultationCallOpen": "Call the lawyer",
+  "consultationOutcomeTitle": "Consultation outcome",
+  "consultationOutcomeSummary": "Summary",
+  "consultationOutcomeLegalBasis": "Legal basis",
+  "consultationOutcomeRecommendations": "Recommendations",
+  "consultationRebookTitle": "Talk to this lawyer again",
+  "consultationRebookHint": "The consultation is over, so its room is only there to read back. To write or call again, book a new consultation with this lawyer.",
+  "consultationRebookCta": "Book again",
+  "consultationRebookUnavailable": "This lawyer is not taking new requests at the moment. You can look for another lawyer in the same field.",
+  "consultationRebookNoService": "This lawyer has no package on offer at the moment. You can look for another lawyer in the same field.",
+  "consultationReviewTitle": "Rate the consultation",
+  "consultationReviewPrompt": "Your review helps others pick the right lawyer.",
+  "consultationReviewYours": "Your review",
+  "consultationReviewRatingRequired": "Please pick a number of stars",
+  "consultationReviewCommentLabel": "Comment (optional)",
+  "consultationReviewCommentHint": "Was the advice clear and to the point?",
+  "consultationReviewAnonymous": "Review anonymously",
+  "consultationReviewAnonymousHint": "Your name isn't shown on the lawyer's page. The lawyer still knows which consultation it is about.",
+  "consultationReviewAnonymousBadge": "Anonymous",
+  "consultationReviewHidden": "An admin hid this review from the lawyer's page.",
+  "consultationReviewSubmit": "Send review",
+  "consultationReviewSave": "Save changes",
+  "consultationReviewEdit": "Edit",
+  "consultationReportsTitle": "Reports and disputes",
+  "consultationDisputeHint": "If the consultation wasn't what was promised, you can dispute it until {time}. The lawyer's earning is held until an admin decides.",
+  "@consultationDisputeHint": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReportOpen": "Report the lawyer",
+  "consultationDisputeOpen": "Dispute, ask for a refund",
+  "consultationReportTitle": "Report the lawyer",
+  "consultationReportDescription": "An admin will look into it and get back to you. The lawyer doesn't see this report.",
+  "consultationDisputeTitle": "Dispute the consultation",
+  "consultationDisputeDescription": "An admin will look into it and may refund part or all of {amount}. The lawyer will see what you write.",
+  "@consultationDisputeDescription": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReportCategoryLabel": "What is it about",
+  "consultationReportCategoryRequired": "Please pick what it is about",
+  "consultationReportDetailsLabel": "Details",
+  "consultationDisputeLabel": "What fell short in the consultation?",
+  "consultationReportTooShort": "Please write at least {min} characters",
+  "@consultationReportTooShort": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "consultationReportSubmit": "Send report",
+  "consultationDisputeSubmit": "Send dispute",
+  "consultationReportAdminAnswer": "Admin's answer",
+  "consultationReportRefunded": "{amount} refunded to you",
+  "@consultationReportRefunded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReportCategoryMisconduct": "Misconduct, attitude",
+  "consultationReportCategoryQuality": "Quality of advice",
+  "consultationReportCategoryDispute": "Dispute, refund request",
+  "consultationReportCategoryOther": "Other",
+  "consultationReportStatusOpen": "Waiting",
+  "consultationReportStatusReviewing": "Under review",
+  "consultationReportStatusResolved": "Handled",
+  "consultationReportStatusDismissed": "Dismissed",
+  "consultationDisputeSectionTitle": "Refund dispute",
+  "consultationDisputeClosed": "The dispute window for this consultation is over.",
+  "consultationReportHint": "Report misconduct, attitude or the quality of the advice. An admin looks into it; the lawyer doesn't see it.",
+  "consultationsTabInProgress": "In progress",
+  "consultationsEmptyInProgress": "No consultation is in progress right now.",
   "zzBlockHoangEnd": "",
   "minutes": "{n} min",
   "channelChatOnly": "Chat only",

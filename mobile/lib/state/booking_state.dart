@@ -7,6 +7,7 @@ import '../services/consultation_service.dart';
 import '../services/core/api_exception.dart';
 import '../utils/booking_slots.dart';
 import 'auth_state.dart';
+import 'consultation_state.dart';
 import 'lawyer_state.dart';
 
 final consultationServiceProvider = Provider(
@@ -293,6 +294,8 @@ class BookingController extends Notifier<BookingState> {
         pickedSlot: () => null,
         problem: '',
       );
+      // The "Lịch hẹn" tab, if it was open, has a new row.
+      ref.invalidate(clientConsultationsProvider);
       return booked;
     } on ApiException catch (error) {
       if (ref.mounted) {

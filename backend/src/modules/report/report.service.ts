@@ -393,7 +393,7 @@ export class ReportService {
     const query = manager
       .createQueryBuilder()
       .update(Consultation)
-      .set({ ...set, status: to })
+      .set({ ...set, status: to, statusChangedAt: () => 'now()' })
       .where('id = :id', { id: consultation.id })
       .andWhere('status = :from', { from: consultation.status })
       .andWhere('"settlementStatus" = :released', {

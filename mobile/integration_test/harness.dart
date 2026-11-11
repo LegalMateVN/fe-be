@@ -13,6 +13,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const demoClient = 'client01@demo.legalmate.vn';
 const demoLawyer = 'nguyen.minh.tuan@demo.legalmate.vn';
+// Hùng's workstream (wallet, messages, calls) books and pays as another
+// client so emulator runs of the two workstreams on one backend never
+// share bookings or a wallet (mobile-app.md §11.5). Its lawyer is picked by
+// that workstream's tests; Hoàng's keep demoClient and demoLawyer.
+const demoClientB = 'client02@demo.legalmate.vn';
 const demoPassword = 'Demo@123';
 
 // Shared steps of the emulator tests: start the real app, sign in, wait

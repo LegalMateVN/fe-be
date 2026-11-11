@@ -79,6 +79,7 @@ export class AccountDeletionCancellations {
           settlementStatus: SettlementStatus.REFUNDED,
           cancelledById: adminId,
           cancelReason: reason,
+          statusChangedAt: () => 'now()',
         })
         .where('id = :id AND status = :from', {
           id: consultation.id,

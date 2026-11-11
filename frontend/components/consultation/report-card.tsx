@@ -13,7 +13,14 @@ import type { ConsultationReport } from "@/types/report";
 export function ReportCard({ report }: { report: ConsultationReport }) {
   const { t, locale } = useTranslation();
   return (
-    <div className="space-y-2 rounded-lg border p-4" data-testid="consultation-report">
+    <div
+      className={cn(
+        "space-y-2 rounded-lg border p-4",
+        // A dispute is about money back: tinted, so it never reads as a report.
+        report.category === "dispute_refund" && "border-destructive/20 bg-destructive/5",
+      )}
+      data-testid="consultation-report"
+    >
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm font-medium">{t(REPORT_CATEGORY_LABEL[report.category])}</span>
         <span

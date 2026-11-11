@@ -2,15 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:legalmate/models/consultation.dart';
 import 'package:legalmate/models/lawyer_query.dart';
+import 'package:legalmate/router/app_router.dart';
 import 'package:legalmate/router/routes.dart';
 import 'package:legalmate/state/account_state.dart';
 import 'package:legalmate/state/booking_state.dart';
+import 'package:legalmate/state/consultation_state.dart';
 import 'package:legalmate/state/lawyer_state.dart';
 
 import 'harness.dart';
 
-// Step 4a on the emulator against the real backend, as demoClient with
+// Steps 4a-4b on the emulator against the real backend, as demoClient with
 // demoLawyer (mobile-app.md §11.5): book the first free time, look at the
 // booking, then cancel it, so the wallet gets the full price back and the
 // lawyer's time is free again.
@@ -117,5 +120,21 @@ void main() {
       () => container.read(walletSummaryProvider).hasValue,
     );
     expect(container.read(walletSummaryProvider).value!.balance, balance);
+
+    // Step 4b: the cancelled booking is under "Đã qua" in the bookings tab.
+    container.read(routerProvider).go(Routes.consultations);
+    await harness.settle(tester);
+    await tester.tap(find.byKey(const Key('consultations.tab.past')));
+    await harness.pumpUntil(
+      tester,
+      () => !container
+          .read(clientConsultationsProvider(ClientConsultationTab.past))
+          .loading,
+    );
+    final past = container
+        .read(clientConsultationsProvider(ClientConsultationTab.past))
+        .items;
+    expect(past.first.status, ConsultationStatus.cancelled);
+    await harness.screenshot(tester, '36-consultations-past');
   });
 }

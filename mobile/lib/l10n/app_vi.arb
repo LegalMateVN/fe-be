@@ -235,6 +235,196 @@
   "lawyerScheduleTitle": "Lịch rảnh",
   "lawyerPracticeTitle": "Hồ sơ hành nghề",
   "lawyerPreviewTitle": "Xem trước trang công khai",
+  "bookingModeScheduled": "Đặt lịch hẹn",
+  "bookingModeInstant": "Tư vấn ngay",
+  "bookingStepService": "Chọn dịch vụ",
+  "bookingStepTime": "Chọn ngày và giờ",
+  "bookingStepProblem": "Mô tả vấn đề của bạn",
+  "bookingProblemLabel": "Vấn đề cần tư vấn",
+  "bookingProblemHint": "Tóm tắt sự việc, câu hỏi chính và giấy tờ bạn đang có để luật sư chuẩn bị trước.",
+  "bookingNoSlots": "Luật sư chưa còn giờ trống trong {days} ngày tới cho dịch vụ này.",
+  "@bookingNoSlots": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingAvailabilityError": "Không tải được lịch trống.",
+  "bookingNoScheduledServices": "Luật sư chưa có dịch vụ nhận đặt lịch.",
+  "bookingNoInstantServices": "Luật sư chưa mở dịch vụ tư vấn ngay.",
+  "bookingInstantReady": "Luật sư đang sẵn sàng và sẽ phản hồi trong vòng {minutes} phút.",
+  "@bookingInstantReady": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingInstantUnavailable": "Luật sư hiện không sẵn sàng tư vấn ngay. Bạn có thể đặt lịch hẹn.",
+  "bookingNotAccepting": "Luật sư đang tạm ngưng nhận yêu cầu mới.",
+  "bookingPrefilledAssistant": "Trợ lý AI đã điền sẵn form theo cuộc trò chuyện. Bạn kiểm tra lại rồi bấm đặt.",
+  "bookingPrefilledRebook": "Đã chọn sẵn gói dịch vụ và hình thức của phiên trước. Bạn chỉ cần chọn giờ rồi bấm đặt.",
+  "bookingPrefillSlotGone": "Giờ trợ lý AI chọn không còn trống, bạn chọn giờ khác nhé.",
+  "bookingSummaryService": "Dịch vụ",
+  "bookingSummaryTime": "Thời gian",
+  "bookingSummaryTimeNow": "Ngay khi luật sư nhận",
+  "bookingSummaryChannel": "Hình thức",
+  "bookingSummaryTotal": "Tổng thanh toán",
+  "bookingChannelChat": "Nhắn tin",
+  "bookingSubmitScheduled": "Gửi yêu cầu đặt lịch",
+  "bookingSubmitInstant": "Gửi yêu cầu tư vấn ngay",
+  "bookingRulesTitle": "Lưu ý khi đặt lịch",
+  "bookingRuleWallet": "Thanh toán bằng ví LegalMateVN. Tiền được nền tảng giữ trung gian và chỉ chuyển cho luật sư khi phiên tư vấn hoàn thành.",
+  "bookingRuleRespond": "Luật sư phản hồi trong {hours} giờ (tư vấn ngay: {minutes} phút). Bị từ chối hoặc quá hạn được hoàn 100%.",
+  "@bookingRuleRespond": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingRuleCancel": "Huỷ trước giờ hẹn ít nhất {minutes} phút được hoàn 100%.",
+  "@bookingRuleCancel": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingRuleSummary": "Sau buổi tư vấn, luật sư gửi bạn bản tóm tắt, căn cứ pháp lý và khuyến nghị.",
+  "bookingSignIn": "Đăng nhập để đặt lịch tư vấn với luật sư.",
+  "bookingConfirmTitle": "Xác nhận đặt lịch",
+  "bookingConfirmInstantTitle": "Xác nhận yêu cầu tư vấn ngay",
+  "bookingConfirmDescription": "Kiểm tra lại thông tin trước khi gửi yêu cầu cho luật sư.",
+  "bookingLawyer": "Luật sư",
+  "bookingBalance": "Số dư ví",
+  "bookingBalanceAfter": "Số dư sau khi đặt",
+  "bookingWalletError": "Không tải được số dư ví.",
+  "bookingInsufficient": "Số dư ví chưa đủ, bạn cần thêm {amount}.",
+  "@bookingInsufficient": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingTopUp": "Nạp tiền",
+  "bookingHoldNotice": "Số tiền được nền tảng giữ trung gian và hoàn 100% nếu luật sư từ chối hoặc không phản hồi kịp.",
+  "bookingInstantHoldNotice": "Số tiền sẽ được giữ lại cho tới khi buổi tư vấn kết thúc. Luật sư có {minutes} phút để nhận; nếu luật sư từ chối hoặc không nhận kịp, bạn được hoàn 100%.",
+  "@bookingInstantHoldNotice": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingConfirm": "Xác nhận và thanh toán",
+  "bookingConfirmInstant": "Gửi yêu cầu",
+  "bookingBack": "Quay lại",
+  "bookingError": "Không gửi được yêu cầu, vui lòng thử lại.",
+  "bookingSuccessTitle": "Đã gửi yêu cầu đặt lịch",
+  "bookingSuccessBody": "Luật sư {lawyerName} sẽ xác nhận trước {respondBy}. {amount} đang được giữ trong ví và được hoàn 100% nếu yêu cầu bị từ chối hoặc quá hạn.",
+  "@bookingSuccessBody": {
+    "placeholders": {
+      "lawyerName": {
+        "type": "String"
+      },
+      "respondBy": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingClose": "Đóng",
+  "bookingViewConsultation": "Xem lịch hẹn",
+  "bookingDraftOpen": "Mở form đặt lịch",
+  "bookingDraftNote": "Bạn kiểm tra lại rồi tự bấm đặt — tiền trong ví chỉ được giữ khi bạn xác nhận.",
+  "consultationStatusRequested": "Chờ xác nhận",
+  "consultationStatusConfirmed": "Đã xác nhận",
+  "consultationStatusInProgress": "Đang diễn ra",
+  "consultationStatusRejected": "Bị từ chối",
+  "consultationStatusExpired": "Quá hạn",
+  "consultationStatusCancelled": "Đã huỷ",
+  "consultationStatusCompleted": "Hoàn thành",
+  "consultationStatusDisputed": "Đang khiếu nại",
+  "consultationDeletedAccount": "Tài khoản đã xoá",
+  "consultationPaid": "Đã thanh toán",
+  "consultationProblemTitle": "Vấn đề cần tư vấn",
+  "consultationSignIn": "Đăng nhập để xem lịch hẹn của bạn.",
+  "consultationCancelUntil": "Huỷ được đến {time}, hoàn 100%.",
+  "@consultationCancelUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationCancelInstantHint": "Bạn có thể rút lại yêu cầu trước khi luật sư nhận, tiền được hoàn 100%.",
+  "consultationCancel": "Huỷ lịch hẹn",
+  "consultationWithdraw": "Rút lại yêu cầu",
+  "consultationCancelTitle": "Huỷ lịch hẹn này?",
+  "consultationWithdrawTitle": "Rút lại yêu cầu tư vấn ngay?",
+  "consultationCancelDescription": "{amount} sẽ được hoàn vào ví của bạn ngay.",
+  "@consultationCancelDescription": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReasonLabel": "Lý do (không bắt buộc, luật sư sẽ thấy)",
+  "consultationCancelError": "Không thực hiện được, vui lòng thử lại.",
+  "consultationRefunded": "Đã hoàn {amount} vào ví của bạn.",
+  "@consultationRefunded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReason": "Lý do: {reason}",
+  "@consultationReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationNoticeRequested": "Đang chờ luật sư xác nhận trước {time}. Nếu luật sư từ chối hoặc không phản hồi kịp, bạn được hoàn 100%.",
+  "@consultationNoticeRequested": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationNoticeInstantRequested": "Đang chờ luật sư nhận yêu cầu tư vấn ngay. Còn",
+  "consultationNoticeInstantRunningOut": "Luật sư chưa nhận kịp, hệ thống đang hoàn tiền cho bạn…",
+  "consultationNoticeConfirmed": "Luật sư đã xác nhận. Bạn sẽ nhận thông báo nhắc lịch trước giờ hẹn.",
+  "consultationNoticeInProgress": "Buổi tư vấn đang diễn ra. Sau buổi tư vấn, luật sư sẽ gửi bạn kết quả tư vấn.",
+  "consultationNoticeCompleted": "Buổi tư vấn đã hoàn thành lúc {time}.",
+  "@consultationNoticeCompleted": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationNoticeDisputeRefunded": "Khiếu nại của bạn đã được chấp nhận, xem số tiền hoàn ở mục Báo cáo và khiếu nại.",
+  "consultationNoticeRejected": "Luật sư đã từ chối yêu cầu này.",
+  "consultationNoticeExpired": "Luật sư không phản hồi kịp nên yêu cầu đã tự huỷ.",
+  "consultationNoticeInstantExpired": "Luật sư không nhận yêu cầu kịp thời gian.",
+  "consultationNoticeCancelledByYou": "Bạn đã huỷ lịch hẹn này.",
+  "consultationNoticeCancelledByLawyer": "Luật sư đã huỷ lịch hẹn này.",
+  "consultationNoticeCancelledByAdmin": "LegalMateVN đã huỷ lịch hẹn này.",
+  "consultationNoticeDisputed": "Lịch hẹn đang được xử lý khiếu nại.",
+  "consultationFindAnother": "Tìm luật sư khác đang sẵn sàng",
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

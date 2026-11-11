@@ -180,9 +180,13 @@ void main() {
     expect(find.textContaining('review 2'), findsNWidgets(2));
     expect(find.byKey(const Key('profile.moreReviews')), findsNothing);
 
+    // A guest is asked to sign in on the booking page.
     await tester.tap(find.byKey(const Key('profile.book')));
-    await tester.pump();
-    expect(find.textContaining('Booking in the app is coming'), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Sign in to book a consultation with a lawyer.'),
+      findsOneWidget,
+    );
   });
 
   testWidgets('the assistant asks to sign in first', (tester) async {

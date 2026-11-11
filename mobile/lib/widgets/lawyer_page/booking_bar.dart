@@ -1,16 +1,17 @@
 import 'package:flutter/material.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/lawyer.dart';
+import '../../router/routes.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../utils/format.dart';
 import '../ui/app_button.dart';
-import '../ui/dialogs.dart';
 
-// The profile's pinned bar: the lowest price and "Book". Booking in the app
-// comes with the next step of the plan (mobile-app.md §9, step 4); until
-// then the button says so.
+// The profile's pinned bar: the lowest price and "Book", which opens the
+// booking page.
 class BookingBar extends StatelessWidget {
   const BookingBar({super.key, required this.lawyer});
 
@@ -44,7 +45,7 @@ class BookingBar extends StatelessWidget {
             label: l10n.bookConsultation,
             icon: Icons.event_available_rounded,
             variant: AppButtonVariant.brand,
-            onPressed: () => showToast(context, l10n.bookingComingSoon),
+            onPressed: () => context.push(Routes.booking(lawyer.slug)),
           ),
         ),
       ],

@@ -6,15 +6,21 @@ import '../../state/auth_state.dart';
 import '../../state/consultation_state.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../widgets/auth/sign_in_prompt.dart';
+import '../../models/consultation.dart';
 import '../../widgets/consultation/consultation_overview_card.dart';
+import '../../widgets/consultation/open_chat_card.dart';
+import '../../widgets/consultation/outcome_card.dart';
+import '../../widgets/consultation/rebook_card.dart';
+import '../../widgets/consultation/reports_section.dart';
+import '../../widgets/consultation/review_section.dart';
 import '../../widgets/layout/detail_scaffold.dart';
 import '../../widgets/ui/state_views.dart';
 import '../../widgets/ui/titled_card.dart';
 
 // One consultation of the client (mobile-app.md §8.2), the web's
-// /consultations/[slug]. Step 4a: status with the instant countdown, what
-// was booked, cancel / withdraw, the issue. Step 4b adds the chat entry,
-// outcome, review, rebook and reports below.
+// /consultations/[slug]: status (with the instant countdown), what was
+// booked, cancel / withdraw, the way to the chat, "book again", the
+// lawyer's outcome, the review, reports and disputes, the issue.
 class ConsultationDetailScreen extends ConsumerWidget {
   const ConsultationDetailScreen({super.key, required this.slug});
 
@@ -59,6 +65,10 @@ class ConsultationDetailScreen extends ConsumerWidget {
           ),
           children: [
             ConsultationOverviewCard(consultation: consultation),
+            for (final section in _sections(consultation)) ...[
+              const SizedBox(height: Space.md),
+              section,
+            ],
             const SizedBox(height: Space.md),
             TitledCard(
               title: l10n.consultationProblemTitle,
@@ -74,3 +84,20 @@ class ConsultationDetailScreen extends ConsumerWidget {
     );
   }
 }
+
+// The cards under the overview, each only when it applies (as on the web).
+List<Widget> _sections(ClientConsultationDetail c) => [
+  if (c.conversationSlug case final room?)
+    OpenChatCard(
+      conversationSlug: room,
+      canCall:
+          c.channel == ConsultationChannel.call &&
+          c.status == ConsultationStatus.inProgress,
+    ),
+  if (c.rebook case final rebook?)
+    RebookCard(lawyerSlug: c.lawyer.slug, rebook: rebook, channel: c.channel),
+  if (c.outcome case final outcome?) OutcomeCard(outcome: outcome),
+  if (c.canReview || c.review != null) ReviewSection(consultation: c),
+  if (c.canReport || c.canDispute || c.reports.isNotEmpty)
+    ReportsSection(consultation: c),
+];

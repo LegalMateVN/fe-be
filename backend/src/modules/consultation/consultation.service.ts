@@ -137,13 +137,19 @@ const CLIENT_TABS: Record<
   { statuses: ConsultationStatus[]; orderBy: string; order: 'ASC' | 'DESC' }
 > = {
   [ClientConsultationTab.UPCOMING]: {
-    statuses: LIVE_CONSULTATION_STATUSES,
+    statuses: [ConsultationStatus.REQUESTED, ConsultationStatus.CONFIRMED],
     orderBy: 'consultation.startAt',
     order: 'ASC',
   },
+  [ClientConsultationTab.IN_PROGRESS]: {
+    statuses: [ConsultationStatus.IN_PROGRESS],
+    orderBy: 'consultation.startAt',
+    order: 'ASC',
+  },
+  // What just ended (cancelled, completed, disputed...) first.
   [ClientConsultationTab.PAST]: {
     statuses: PAST_CONSULTATION_STATUSES,
-    orderBy: 'consultation.startAt',
+    orderBy: 'consultation.statusChangedAt',
     order: 'DESC',
   },
 };

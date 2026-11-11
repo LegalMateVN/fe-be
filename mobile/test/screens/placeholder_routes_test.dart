@@ -6,7 +6,7 @@ import '../support/fakes.dart';
 
 // The pages of steps 4-10 are wired before they exist (mobile-app.md
 // §11.2): every account menu entry and tab opens its placeholder, or its
-// page once built (the wallet, step 5).
+// page once built (the wallet, step 5; messages, step 6).
 void main() {
   late FakeBackend backend;
   late MemorySessionStore store;
@@ -22,7 +22,8 @@ void main() {
         'GET /notifications/unread-count',
         (_) => FakeResponse.ok({'count': 0}),
       )
-      ..on('GET /wallets/me/transactions', (_) => pagedResponse(const []));
+      ..on('GET /wallets/me/transactions', (_) => pagedResponse(const []))
+      ..on('GET /conversations', (_) => FakeResponse.ok(const []));
     stubCatalog(backend);
     store = MemorySessionStore();
   });
@@ -49,8 +50,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('account.messages')));
     await tester.pumpAndSettle();
+    // The inbox is built (step 6).
     expect(find.text('Messages'), findsOneWidget);
-    expect(find.text('On its way'), findsOneWidget);
+    expect(find.byKey(const Key('inbox.search')), findsOneWidget);
   });
 
   testWidgets('a lawyer opens the practice, services and schedule pages', (
@@ -77,10 +79,13 @@ void main() {
     await tester.tap(find.byKey(const Key('page.back')));
     await tester.pumpAndSettle();
 
-    for (final tab in ['Bookings', 'Messages', 'Earnings']) {
+    for (final tab in ['Bookings', 'Earnings']) {
       await tester.tap(find.byKey(Key('nav.$tab')));
       await tester.pumpAndSettle();
       expect(find.text('On its way'), findsOneWidget);
     }
+    await tester.tap(find.byKey(const Key('nav.Messages')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('inbox.search')), findsOneWidget);
   });
 }

@@ -896,6 +896,101 @@
   "withdrawBankRequired": "Vui lòng chọn ngân hàng.",
   "withdrawBankNumberInvalid": "Số tài khoản gồm 6 đến 32 chữ số.",
   "withdrawBankHolderRequired": "Vui lòng nhập tên chủ tài khoản.",
+  "chatSearchPeople": "Tìm người nhắn...",
+  "chatInboxEmpty": "Chưa có cuộc trò chuyện nào. Tin nhắn mở khi bạn có phiên tư vấn.",
+  "chatNoSearchResults": "Không tìm thấy cuộc trò chuyện nào.",
+  "chatLoadError": "Không tải được cuộc trò chuyện.",
+  "chatNoMessagesYet": "Chưa có tin nhắn",
+  "chatYouSaid": "Bạn: {text}",
+  "@chatYouSaid": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "chatJustNow": "vừa xong",
+  "chatMinutesAgo": "{count} phút",
+  "@chatMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatHoursAgo": "{count} giờ",
+  "@chatHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatDaysAgo": "{count} ngày",
+  "@chatDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatDeletedAccount": "Tài khoản đã xoá",
+  "chatEmpty": "Chưa có tin nhắn nào. Hãy mở lời nhé.",
+  "chatPlaceholder": "Nhập tin nhắn…",
+  "chatSendError": "Không gửi được tin nhắn. Vui lòng thử lại.",
+  "chatNoActiveConsultation": "Không có phiên nào đang diễn ra",
+  "chatNotStartedYet": "{service} · chưa tới giờ, bạn gửi trước được",
+  "@chatNotStartedYet": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "chatBlockedNoConsultation": "Chỉ nhắn tin được khi buổi tư vấn đang diễn ra. Phòng mở trước giờ hẹn {minutes} phút.",
+  "@chatBlockedNoConsultation": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "chatBlockedDeleted": "Bạn không thể nhắn cho tài khoản này nữa.",
+  "chatBlockedInactive": "Tài khoản tạm thời không hoạt động.",
+  "chatFileTooLarge": "Mỗi tệp tối đa 10 MB.",
+  "chatTooManyFiles": "Mỗi tin nhắn chỉ gửi tối đa {max} tệp.",
+  "@chatTooManyFiles": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "chatFileUnsupported": "Chỉ gửi được PDF và ảnh JPG, PNG, WEBP.",
+  "chatAttachDocumentHint": "PDF, tối đa 10 MB",
+  "chatFileOpenError": "Không mở được tệp này.",
+  "chatDetails": "Thông tin cuộc trò chuyện",
+  "chatDetailsConsultation": "Phiên tư vấn",
+  "chatDetailsFiles": "File đã gửi ({count})",
+  "@chatDetailsFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatDetailsNoFiles": "Chưa có file nào trong đoạn chat này.",
+  "chatDetailsLinks": "Liên kết ({count})",
+  "@chatDetailsLinks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatDetailsNoLinks": "Chưa có liên kết nào được gửi.",
+  "chatDetailsNoConsultation": "Hiện không có phiên tư vấn nào đang diễn ra giữa hai bên.",
+  "chatOpenConsultation": "Mở phiên tư vấn",
   "zzBlockHungEnd": "",
   "@zzBlockHungEnd": {
     "description": "Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line."

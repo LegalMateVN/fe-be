@@ -13,9 +13,12 @@ class DetailScaffold extends StatelessWidget {
     required this.body,
     this.actions = const [],
     this.bottomBar,
+    this.titleWidget,
   });
 
   final String title;
+  // Shown instead of `title` (a chat room's avatar and name).
+  final Widget? titleWidget;
   final Widget body;
   final List<Widget> actions;
   final Widget? bottomBar;
@@ -37,7 +40,9 @@ class DetailScaffold extends StatelessWidget {
           padding: EdgeInsets.only(
             left: Navigator.canPop(context) ? 0 : Space.page,
           ),
-          child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
+          child:
+              titleWidget ??
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
         actions: [
           for (final action in actions) ...[

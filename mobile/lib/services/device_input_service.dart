@@ -9,20 +9,28 @@ typedef PickedFile = ({String name, Uint8List bytes});
 // What the composer takes from the phone: documents, gallery images, a
 // photo. An interface so tests can hand in files without a picker.
 abstract interface class AttachmentPicker {
-  Future<List<PickedFile>> pickDocuments();
+  // `extensions`: what may be picked (the assistant's PDF, DOCX and TXT
+  // unless given).
+  Future<List<PickedFile>> pickDocuments({
+    List<String> extensions = assistantDocumentExtensions,
+  });
   Future<List<PickedFile>> pickImages();
   Future<PickedFile?> takePhoto();
 }
+
+// What POST /chats/attachments accepts (no legacy .doc).
+const assistantDocumentExtensions = ['pdf', 'docx', 'txt'];
 
 class DeviceAttachmentPicker implements AttachmentPicker {
   final _images = ImagePicker();
 
   @override
-  Future<List<PickedFile>> pickDocuments() async {
+  Future<List<PickedFile>> pickDocuments({
+    List<String> extensions = assistantDocumentExtensions,
+  }) async {
     final files = await FilePicker.pickFiles(
       type: FileType.custom,
-      // What POST /chats/attachments accepts (no legacy .doc).
-      allowedExtensions: const ['pdf', 'docx', 'txt'],
+      allowedExtensions: extensions,
     );
     return [
       for (final file in files)

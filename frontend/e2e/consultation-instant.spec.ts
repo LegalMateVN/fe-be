@@ -163,6 +163,14 @@ test.describe.serial("instant consultations", () => {
     // And from there the thread is one click away, open for writing.
     await clientPage.getByTestId("open-chat").click();
     await expect(clientPage.getByTestId("chat-input")).toBeEnabled();
+
+    // "Lịch hẹn của tôi" keeps it under its own tab while it is on.
+    await clientPage.goto("/consultations");
+    const rows = clientPage.getByTestId("consultation-row");
+    await expect(rows).toHaveCount(0);
+    await clientPage.getByRole("tab", { name: "Đang diễn ra" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("Đang diễn ra");
   });
 
   test("the lawyer shows as busy until the consultation is over", async ({ request }) => {

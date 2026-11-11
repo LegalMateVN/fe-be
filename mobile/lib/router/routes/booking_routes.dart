@@ -26,8 +26,17 @@ final bookingRoutes = <RouteBase>[
 ];
 
 // Where tapping a booking / consultation / review / report notification
-// goes for a client, or null to stay on the list (only mark it read).
-String? bookingNotificationTarget(
-  AppNotification notification,
-  UserRole role,
-) => null;
+// goes for a client, or null to stay on the list (only mark it read): the
+// consultation's page, as the web's notification bell links them. Messages
+// and missed calls are Hùng's (messaging_routes.dart).
+String? bookingNotificationTarget(AppNotification notification, UserRole role) {
+  final type = notification.type;
+  final slug = notification.data['consultationSlug'];
+  final aboutConsultation =
+      type.startsWith('consultation_') ||
+      type.startsWith('dispute_') ||
+      type == 'report_resolved';
+  return aboutConsultation && slug is String && slug.isNotEmpty
+      ? Routes.consultation(slug)
+      : null;
+}

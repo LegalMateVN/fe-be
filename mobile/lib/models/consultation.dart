@@ -79,12 +79,17 @@ enum CancelledBy {
   };
 }
 
-// The tabs of GET /consultations.
+// The tabs of GET /consultations: booked but not started (soonest first),
+// on right now, and ended (the one that ended last first).
 enum ClientConsultationTab {
   upcoming,
+  inProgress,
   past;
 
-  String get value => name;
+  String get value => switch (this) {
+    inProgress => 'in_progress',
+    _ => name,
+  };
 }
 
 DateTime? _date(Object? value) =>

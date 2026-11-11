@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../lawyer/instant_request_listener.dart';
 import 'area_shell.dart';
 import 'floating_nav_bar.dart';
 
@@ -14,35 +15,37 @@ class LawyerShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return AreaShell(
-      shell: shell,
-      items: [
-        NavItem(
-          icon: Icons.dashboard_outlined,
-          activeIcon: Icons.dashboard_rounded,
-          label: l10n.tabOverview,
-        ),
-        NavItem(
-          icon: Icons.event_note_outlined,
-          activeIcon: Icons.event_note_rounded,
-          label: l10n.tabConsultationsShort,
-        ),
-        NavItem(
-          icon: Icons.chat_bubble_outline_rounded,
-          activeIcon: Icons.chat_bubble_rounded,
-          label: l10n.tabMessages,
-        ),
-        NavItem(
-          icon: Icons.account_balance_wallet_outlined,
-          activeIcon: Icons.account_balance_wallet_rounded,
-          label: l10n.tabEarnings,
-        ),
-        NavItem(
-          icon: Icons.person_outline_rounded,
-          activeIcon: Icons.person_rounded,
-          label: l10n.tabAccount,
-        ),
-      ],
+    return InstantRequestListener(
+      child: AreaShell(
+        shell: shell,
+        items: [
+          NavItem(
+            icon: Icons.dashboard_outlined,
+            activeIcon: Icons.dashboard_rounded,
+            label: l10n.tabOverview,
+          ),
+          NavItem(
+            icon: Icons.event_note_outlined,
+            activeIcon: Icons.event_note_rounded,
+            label: l10n.tabConsultationsShort,
+          ),
+          NavItem(
+            icon: Icons.chat_bubble_outline_rounded,
+            activeIcon: Icons.chat_bubble_rounded,
+            label: l10n.tabMessages,
+          ),
+          NavItem(
+            icon: Icons.account_balance_wallet_outlined,
+            activeIcon: Icons.account_balance_wallet_rounded,
+            label: l10n.tabEarnings,
+          ),
+          NavItem(
+            icon: Icons.person_outline_rounded,
+            activeIcon: Icons.person_rounded,
+            label: l10n.tabAccount,
+          ),
+        ],
+      ),
     );
   }
 }

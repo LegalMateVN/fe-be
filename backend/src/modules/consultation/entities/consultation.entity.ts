@@ -156,6 +156,12 @@ export class Consultation {
   @Column({ type: 'timestamptz', nullable: true })
   completedAt: Date | null;
 
+  // When the status last changed (set with every STATUS_CHANGED event):
+  // what the "past" tabs sort by, so what just ended comes first. Not
+  // updatedAt, which the settlement cron also bumps days later.
+  @Column({ type: 'timestamptz', default: () => 'now()' })
+  statusChangedAt: Date;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 

@@ -133,7 +133,7 @@ export interface ReviewPayload {
   isAnonymous: boolean;
 }
 
-export type ClientConsultationTab = "upcoming" | "past";
+export type ClientConsultationTab = "upcoming" | "in_progress" | "past";
 export type LawyerConsultationTab = "requests" | "upcoming" | "past";
 export type AdminConsultationTab = "all" | "overdue";
 

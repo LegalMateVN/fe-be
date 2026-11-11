@@ -5,6 +5,11 @@ allprojects {
     }
 }
 
+// Older plugins read their compileSdk from here (safeExtGet) and default to
+// 31; iris_method_channel (pulled in by agora_rtm) then fails to build
+// against androidx.fragment 1.7, which needs 34 or later.
+extra["compileSdkVersion"] = 36
+
 val newBuildDir: Directory =
     rootProject.layout.buildDirectory
         .dir("../../build")

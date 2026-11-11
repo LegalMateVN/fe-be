@@ -1033,5 +1033,417 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callTitle => 'Cuộc gọi';
 
   @override
+  String get walletAvailable => 'Số dư khả dụng';
+
+  @override
+  String get walletAvailableHint =>
+      'Dùng để thanh toán phiên tư vấn và rút về tài khoản ngân hàng.';
+
+  @override
+  String get walletPending => 'Đang chờ đối soát';
+
+  @override
+  String get walletPendingHint =>
+      'Thu nhập từ phiên tư vấn đã hoàn thành, chuyển sang số dư khả dụng khi hết thời gian khiếu nại.';
+
+  @override
+  String get walletPendingBadge => 'Đang chờ';
+
+  @override
+  String get walletHistoryTitle => 'Lịch sử giao dịch';
+
+  @override
+  String get walletEmpty => 'Chưa có giao dịch nào';
+
+  @override
+  String get walletLoadError => 'Không thể tải thông tin ví.';
+
+  @override
+  String walletBalanceAfter(String amount) {
+    return 'Số dư: $amount';
+  }
+
+  @override
+  String walletPendingAfter(String amount) {
+    return 'Đang chờ: $amount';
+  }
+
+  @override
+  String get walletTypeTopup => 'Nạp tiền';
+
+  @override
+  String get walletTypeConsultationHold => 'Thanh toán phiên tư vấn';
+
+  @override
+  String get walletTypeConsultationRefund => 'Hoàn tiền phiên tư vấn';
+
+  @override
+  String get walletTypeConsultationRelease => 'Thu nhập phiên tư vấn';
+
+  @override
+  String get walletTypePlatformFee => 'Phí nền tảng';
+
+  @override
+  String get walletTypeEarningSettle => 'Thu nhập được đối soát';
+
+  @override
+  String get walletTypeWithdrawalHold => 'Yêu cầu rút tiền';
+
+  @override
+  String get walletTypeWithdrawalRefund => 'Hoàn tiền yêu cầu rút';
+
+  @override
+  String get walletTypeWithdrawalPayout => 'Đã chuyển khoản rút tiền';
+
+  @override
+  String get walletTypeAccountDeletionRefund => 'Hoàn số dư khi xoá tài khoản';
+
+  @override
+  String get walletTypeAdjustment => 'Điều chỉnh bởi quản trị viên';
+
+  @override
+  String get walletTypeOther => 'Giao dịch khác';
+
+  @override
+  String get walletTopupCta => 'Nạp tiền';
+
+  @override
+  String get walletWithdrawCta => 'Rút tiền';
+
+  @override
+  String get topupHeading => 'Nạp tiền vào ví';
+
+  @override
+  String get topupSubtitle =>
+      'Chọn cách thanh toán và số tiền; tiền vào ví ngay khi thanh toán thành công.';
+
+  @override
+  String get topupMethodLabel => 'Phương thức';
+
+  @override
+  String get topupProviderPayos => 'Chuyển khoản ngân hàng (PayOS)';
+
+  @override
+  String get topupProviderMomo => 'MoMo';
+
+  @override
+  String get topupPayosHint => 'Quét mã VietQR bằng ứng dụng ngân hàng bất kỳ.';
+
+  @override
+  String get topupMomoHint => 'Ví MoMo, thẻ ATM nội địa hoặc Visa/Master.';
+
+  @override
+  String get topupProviderOff => 'Chưa được cấu hình trên hệ thống.';
+
+  @override
+  String get topupSandboxBadge => 'Thử nghiệm';
+
+  @override
+  String get topupSandboxHint =>
+      'Môi trường thử nghiệm của MoMo, không trừ tiền thật. Chọn “Thanh toán bằng thẻ ATM” và dùng thẻ test: số thẻ 9704 0000 0000 0018, tên NGUYEN VAN A, ngày phát hành 03/07 (gõ liền 0307), mã OTP: OTP.';
+
+  @override
+  String get topupAmountLabel => 'Số tiền';
+
+  @override
+  String topupAmountRange(String min, String max) {
+    return 'Từ $min đến $max.';
+  }
+
+  @override
+  String get topupSubmit => 'Tiếp tục thanh toán';
+
+  @override
+  String get topupCreateError => 'Không tạo được giao dịch, vui lòng thử lại.';
+
+  @override
+  String get topupLoadError => 'Không tải được thông tin nạp tiền.';
+
+  @override
+  String get topupRecentTitle => 'Lệnh nạp gần đây';
+
+  @override
+  String get topupStatusPending => 'Đang chờ thanh toán';
+
+  @override
+  String get topupStatusPaid => 'Thành công';
+
+  @override
+  String get topupStatusCancelled => 'Đã huỷ';
+
+  @override
+  String get topupStatusExpired => 'Hết hạn';
+
+  @override
+  String get topupStatusFailed => 'Không thành công';
+
+  @override
+  String get topupPaidTitle => 'Nạp tiền thành công';
+
+  @override
+  String get topupPaidHint =>
+      'Số tiền đã được cộng vào số dư khả dụng của bạn.';
+
+  @override
+  String get topupPendingTitle => 'Đang xác nhận thanh toán';
+
+  @override
+  String get topupPendingHint => 'Vui lòng chờ trong giây lát.';
+
+  @override
+  String get topupPendingSlowHint =>
+      'Chưa nhận được xác nhận. Nếu bạn đã thanh toán, ví sẽ tự được cộng khi cổng thanh toán xác nhận.';
+
+  @override
+  String get topupReopenCheckout => 'Mở lại trang thanh toán';
+
+  @override
+  String get topupCancelOrder => 'Huỷ lệnh nạp';
+
+  @override
+  String get topupKeepOrder => 'Không huỷ';
+
+  @override
+  String get topupCancelDialogTitle => 'Huỷ lệnh nạp tiền này?';
+
+  @override
+  String get topupCancelDialogDesc =>
+      'Lệnh sẽ được đánh dấu đã huỷ. Nếu bạn đã thanh toán xong trên trang của cổng thanh toán, tiền vẫn được cộng vào ví.';
+
+  @override
+  String get topupCancelError => 'Không huỷ được lệnh nạp, vui lòng thử lại.';
+
+  @override
+  String topupPendingBanner(String amount, String provider) {
+    return 'Bạn có một lệnh nạp $amount qua $provider chưa thanh toán xong.';
+  }
+
+  @override
+  String get topupAttemptFailedTitle => 'Thanh toán chưa thành công';
+
+  @override
+  String get topupAttemptFailedHint =>
+      'Cổng thanh toán đã từ chối lần thanh toán này nên ví chưa bị thay đổi. Bạn có thể thử lại với thẻ hoặc tài khoản khác trên cùng trang thanh toán.';
+
+  @override
+  String get topupRefresh => 'Kiểm tra lại';
+
+  @override
+  String get topupCancelledTitle => 'Giao dịch đã bị huỷ';
+
+  @override
+  String get topupExpiredTitle => 'Giao dịch đã hết hạn';
+
+  @override
+  String get topupFailedTitle => 'Thanh toán không thành công';
+
+  @override
+  String get topupNotChargedHint =>
+      'Ví của bạn không thay đổi. Nếu tài khoản đã bị trừ tiền, hãy liên hệ hỗ trợ kèm mã lệnh bên dưới.';
+
+  @override
+  String get topupTryAgain => 'Nạp lại';
+
+  @override
+  String get topupOrderCode => 'Mã lệnh';
+
+  @override
+  String get topupCreatedAt => 'Thời gian tạo';
+
+  @override
+  String get topupLawyerOnly =>
+      'Ví luật sư nhận tiền từ thu nhập phiên tư vấn, không nạp tiền.';
+
+  @override
+  String get withdrawSubtitle =>
+      'Tiền được chuyển về tài khoản ngân hàng của bạn sau khi quản trị viên duyệt.';
+
+  @override
+  String get withdrawAvailable => 'Có thể rút';
+
+  @override
+  String get withdrawRemainingToday => 'Còn lại hôm nay';
+
+  @override
+  String get withdrawAmountLabel => 'Số tiền rút';
+
+  @override
+  String withdrawLimitsHint(String min, String daily) {
+    return 'Tối thiểu $min mỗi lệnh, tối đa $daily mỗi ngày. Không mất phí.';
+  }
+
+  @override
+  String withdrawAmountMin(String min) {
+    return 'Số tiền tối thiểu là $min.';
+  }
+
+  @override
+  String withdrawAmountMax(String max) {
+    return 'Bạn chỉ có thể rút tối đa $max lúc này.';
+  }
+
+  @override
+  String get withdrawSubmit => 'Gửi yêu cầu rút tiền';
+
+  @override
+  String withdrawCreated(String amount) {
+    return 'Đã gửi yêu cầu rút $amount. Tiền được giữ lại cho tới khi quản trị viên xử lý.';
+  }
+
+  @override
+  String get withdrawHistoryTitle => 'Lệnh rút tiền của tôi';
+
+  @override
+  String get withdrawEmpty => 'Bạn chưa có lệnh rút tiền nào.';
+
+  @override
+  String get withdrawCancelButton => 'Huỷ lệnh';
+
+  @override
+  String get withdrawCancelTitle => 'Huỷ lệnh rút tiền này?';
+
+  @override
+  String get withdrawCancelDesc =>
+      'Số tiền được hoàn lại vào số dư khả dụng ngay.';
+
+  @override
+  String get withdrawKeep => 'Không huỷ';
+
+  @override
+  String get withdrawStatusPending => 'Chờ duyệt';
+
+  @override
+  String get withdrawStatusProcessing => 'Đang chi';
+
+  @override
+  String get withdrawStatusPaid => 'Đã chuyển';
+
+  @override
+  String get withdrawStatusRejected => 'Bị từ chối';
+
+  @override
+  String get withdrawStatusCancelled => 'Đã huỷ';
+
+  @override
+  String get withdrawLoadError => 'Không tải được thông tin rút tiền.';
+
+  @override
+  String get withdrawCreateError => 'Không gửi được yêu cầu rút tiền.';
+
+  @override
+  String get withdrawCodeTitle => 'Xác nhận rút tiền';
+
+  @override
+  String withdrawCodeSummary(String amount, String account) {
+    return 'Rút $amount về $account.';
+  }
+
+  @override
+  String withdrawCodeSentTo(String email, String time) {
+    return 'Mã xác nhận 6 chữ số đã được gửi tới $email, có hiệu lực tới $time.';
+  }
+
+  @override
+  String get withdrawCodeLabel => 'Mã xác nhận';
+
+  @override
+  String get withdrawCodeConfirm => 'Xác nhận rút tiền';
+
+  @override
+  String get withdrawCodeResend => 'Gửi lại mã';
+
+  @override
+  String withdrawCodeResendIn(int seconds) {
+    return 'Gửi lại mã sau $seconds giây';
+  }
+
+  @override
+  String get withdrawCodeSendError => 'Không gửi được mã xác nhận.';
+
+  @override
+  String get withdrawCancelError => 'Không huỷ được lệnh rút tiền.';
+
+  @override
+  String get withdrawToAccount => 'Tài khoản nhận tiền';
+
+  @override
+  String get withdrawChooseAccount => 'Chọn tài khoản nhận tiền';
+
+  @override
+  String get withdrawChangeAccount => 'Đổi';
+
+  @override
+  String get withdrawManageAccounts => 'Quản lý tài khoản ngân hàng';
+
+  @override
+  String get withdrawBankAdd => 'Thêm tài khoản';
+
+  @override
+  String get withdrawBankAddTitle => 'Thêm tài khoản ngân hàng';
+
+  @override
+  String get withdrawBankEditTitle => 'Sửa tài khoản ngân hàng';
+
+  @override
+  String get withdrawBankNameHint =>
+      'Tên chủ tài khoản phải trùng với tên ngân hàng đang lưu, nếu không giao dịch sẽ bị trả lại.';
+
+  @override
+  String get withdrawBankLabel => 'Ngân hàng';
+
+  @override
+  String get withdrawBankPlaceholder => 'Chọn ngân hàng';
+
+  @override
+  String get withdrawBankNumberLabel => 'Số tài khoản';
+
+  @override
+  String get withdrawBankHolderLabel => 'Tên chủ tài khoản';
+
+  @override
+  String get withdrawBankSave => 'Lưu tài khoản';
+
+  @override
+  String get withdrawBankSaved => 'Đã lưu tài khoản ngân hàng.';
+
+  @override
+  String get withdrawBankDefault => 'Mặc định';
+
+  @override
+  String get withdrawBankMakeDefault => 'Đặt làm mặc định';
+
+  @override
+  String get withdrawBankEdit => 'Sửa';
+
+  @override
+  String get withdrawBankRemove => 'Xoá tài khoản';
+
+  @override
+  String get withdrawBankRemoveTitle => 'Xoá tài khoản này?';
+
+  @override
+  String get withdrawBankRemoveDesc =>
+      'Các lệnh rút đã gửi vẫn giữ thông tin cũ.';
+
+  @override
+  String get withdrawBankEmpty =>
+      'Chưa có tài khoản ngân hàng nào. Thêm một tài khoản để rút tiền.';
+
+  @override
+  String get withdrawBankSaveError => 'Không lưu được tài khoản ngân hàng.';
+
+  @override
+  String get withdrawBankRemoveError => 'Không xoá được tài khoản ngân hàng.';
+
+  @override
+  String get withdrawBankRequired => 'Vui lòng chọn ngân hàng.';
+
+  @override
+  String get withdrawBankNumberInvalid => 'Số tài khoản gồm 6 đến 32 chữ số.';
+
+  @override
+  String get withdrawBankHolderRequired => 'Vui lòng nhập tên chủ tài khoản.';
+
+  @override
   String get zzBlockHungEnd => '';
 }

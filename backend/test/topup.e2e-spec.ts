@@ -9,6 +9,7 @@ import { NotificationType } from 'src/modules/notification/enums/notification-ty
 import { TopupOrder } from 'src/modules/topup/entities/topup-order.entity';
 import {
   PaymentProvider,
+  TopupClient,
   TopupStatus,
 } from 'src/modules/topup/enums/topup.enums';
 import {
@@ -277,6 +278,24 @@ describe('TopupService (database, scripted gateway)', () => {
         sig: 'genuine',
       }),
     ).toBe(true);
+  });
+
+  it('sends the web user back to the result page and the app user to the app', async () => {
+    const userId = await newUser();
+    const web = await topUp(userId);
+    const app = await topups.create(userId, {
+      provider: PaymentProvider.PAYOS,
+      amount: 200_000,
+      client: TopupClient.APP,
+    });
+    const frontend = moduleRef
+      .get(ConfigService)
+      .getOrThrow<string>('FRONTEND_URL')
+      .replace(/\/$/, '');
+    expect(gateway.returnUrls.slice(-2)).toEqual([
+      `${frontend}/wallet/topups/${web.orderCode}`,
+      `legalmate://topup-result/${app.orderCode}`,
+    ]);
   });
 
   it('refuses an unconfigured gateway and records a gateway that fails to create', async () => {

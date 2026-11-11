@@ -159,7 +159,8 @@ lib/
 ├── services/               = frontend/services    (một file mỗi tài nguyên backend)
 │   └── core/               api_client, api_exception, auth_session, session_store, sse
 ├── state/                  = frontend/store       (Riverpod: provider + Notifier)
-├── router/                 routes.dart, redirect.dart, app_router.dart
+├── router/                 routes.dart, redirect.dart, app_router.dart,
+│                             notification_target.dart, routes/ (một file mỗi luồng, §11.2)
 ├── utils/                  = frontend/lib         (format, validation, không có widget)
 ├── theme/
 │   ├── tokens/             colors, spacing, radii, typography, shadows, gradients
@@ -336,7 +337,8 @@ mục Tiến độ của `phase2-data-model.md`.
 | 1 | ✅ PR #50 | Viết trước khi có §4–§5, giao diện làm lại ở bước 2. **Trợ lý AI còn thiếu** mức suy nghĩ, tệp/ảnh, giọng nói, ghim/đổi tên, Word, xem nguồn: bù ở bước 3 |
 | 2 | ✅ PR #51 | Token + font Be Vietnam Pro, `widgets/ui` (20 component), `widgets/layout` (Hero/ListPage/Detail/Form scaffold, thanh tab nổi, `BottomInset`), mọi màn làm lại theo §4–§5, tab khách thêm Trợ lý AI, khu luật sư thêm Tổng quan (trạng thái duyệt hồ sơ, số dư ví, thông báo), tài khoản kiểu Tammi. iOS: `ios/`, ATS mạng local, khoá dọc, địa chỉ backend theo nền tảng, widget test giao diện iOS. **Chưa chạy trên iOS thật** (cần Mac) |
 | 3 | ✅ PR #52 | Trợ lý AI đủ như web: mức suy nghĩ (nhớ trên máy, mặc định theo admin), đính kèm tệp/ảnh/chụp ảnh (tối đa 5, tải lên ngay, thử lại/bỏ), nhập giọng nói (`speech_to_text`, vi/en), giới hạn 2000 từ có bộ đếm, ảnh/tệp đã gửi, sao chép, hỏi lại, tải/xem Word, nhãn "Nguồn" theo ngôn ngữ câu trả lời, mở PDF nguồn đúng trang (`flutter_pdfview`), tìm không dấu/ghim/đổi tên/kéo sắp xếp/tải thêm cuộc trò chuyện. Tài khoản (`/me/*`, cho cả hai vai): thông tin cá nhân + ảnh đại diện (JPEG/PNG/WEBP ≤ 3 MB), đổi mật khẩu với checklist, xoá tài khoản (lý do, ghi chú, mật khẩu, báo lý do bị chặn), cài đặt ngôn ngữ + sáng/tối (`shared_preferences`), thông báo đủ 30 loại như web, đánh dấu đã đọc. Quyền micro/camera/thư viện ảnh cho Android và iOS. Bấm thông báo chưa mở được trang đích (lịch hẹn, ví, chat chưa có): làm ở bước 4–6 |
-| 4–10 | ⏳ | Chia cho hai người từ 2026-11-11, xem §11. Mở đầu bằng PR khung chung (§11.2) |
+| B0 | ✅ nhánh `claude/project-thread-jxyshh` | Khung chung cho hai luồng (§11.2): router tách theo người, route + màn giữ chỗ cho bước 4–10, menu Tài khoản, điểm gắn tư vấn ngay, bấm thông báo theo file route, mốc ARB, fake test theo miền |
+| 4–10 | ⏳ | Chia cho hai người từ 2026-11-11, xem §11 |
 
 ## 11. Chia việc: Hùng và Hoàng làm song song (từ 2026-11-11)
 
@@ -357,7 +359,7 @@ khung chung (§11.2) để sau đó không ai phải sửa file của người k
 | | H4 = bước 8b | Dịch vụ (thêm/sửa/bật tắt/xoá, giá trong khoảng min/max), lịch rảnh (thêm, xoá, huỷ cưỡng bức) | Không |
 | | H5 = bước 8c | Hồ sơ hành nghề: thông tin, lĩnh vực, học vấn/công tác, giấy tờ, gửi duyệt, cập nhật chứng chỉ sau duyệt, xem trước trang công khai | Không |
 | | H6 = bước 8d | Tab Thu nhập của luật sư (rút được, đang chờ, đã nhận, phí, theo phiên); nút Rút tiền `push` sang màn rút tiền của Hùng | Không |
-| **Hùng** | B0 | **PR khung chung (§11.2)**, merge trước khi Hoàng tách nhánh | Không |
+| **Hùng** | B0 | **PR khung chung (§11.2)**, merge trước khi Hoàng tách nhánh. ✅ | Không |
 | | B1 = bước 5 | Ví (số dư, giao dịch), nạp PayOS/MoMo qua in-app browser + deep link, kết quả, huỷ lệnh chờ, rút tiền + tài khoản ngân hàng + mã xác nhận email, dùng chung cho luật sư | **Có**: URL quay về cho app |
 | | B2 = bước 6 | Hộp thư, phòng chat, gửi file, chưa đọc, polling `chat-sync` rồi Agora RTM; quyết định đổi thanh tab khách khi có chat (§8.4) | Không |
 | | B3 = bước 7 | Gọi thoại/video Agora RTC, chuông khi app mở, quyền camera/micro | Không |
@@ -370,67 +372,72 @@ luồng Hùng ít màn hơn nhưng có backend, SDK Agora/Firebase và cấu hì
 Ai xong trước thì lấy bước kế tiếp của người kia **sau khi hỏi**, không làm
 chồng.
 
-### 11.2 PR khung chung (B0, Hùng làm trước, nhỏ, merge sớm)
+### 11.2 PR khung chung (B0, đã làm)
 
-Mục đích: dựng sẵn mọi chỗ hai luồng cùng phải sửa, để sau PR này mỗi người
-chỉ sửa file trong phần của mình.
+Dựng sẵn mọi chỗ hai luồng cùng phải sửa, để sau PR này mỗi người chỉ sửa
+file trong phần của mình. Cụ thể:
 
 1. **Router tách theo luồng.** `router/app_router.dart` chỉ ghép danh sách
-   route từ các file con, không tự khai báo màn nào nữa:
+   route từ các file con (`...bookingRoutes` v.v.) và các tab; thêm trang mới
+   thì thêm vào file của mình, không sửa `app_router.dart`:
    - `router/routes/booking_routes.dart`, `router/routes/lawyer_area_routes.dart`: Hoàng.
    - `router/routes/wallet_routes.dart`, `router/routes/messaging_routes.dart`: Hùng.
-   - Mọi hằng số đường dẫn của bước 4–10 khai báo luôn trong `routes.dart`
-     (`booking(slug)`, `consultation(slug)`, `instantWaiting(slug)`,
-     `lawyerConsultation(slug)`, `lawyerServices`, `lawyerSchedule`,
-     `lawyerPractice`, `lawyerPreview`, `wallet`, `walletTopup`, `topupResult`,
-     `withdraw`, `bankAccounts`, `messages`, `conversation(slug)`,
-     `call(slug)`...). Sau B0, ai cần thêm đường dẫn thì thêm **vào cuối khối
-     của mình** trong `routes.dart` (B0 chia file thành hai khối có comment
-     `// Hoàng` và `// Hùng`).
-2. **Màn giữ chỗ cho mọi tab và mọi route ở trên**: mỗi route trỏ tới một file
-   màn rỗng ở đúng thư mục chủ sở hữu (vd. `screens/consultations/consultations_screen.dart`,
-   `screens/lawyer/earnings_screen.dart`, `screens/messages/inbox_screen.dart`,
-   `screens/wallet/wallet_screen.dart`) hiện `ComingSoonScreen`. Bỏ các
-   `ComingSoonScreen` viết thẳng trong router. Từ đây mỗi người chỉ thay nội
-   dung file màn của mình.
-3. **Menu Tài khoản** (`account_screen.dart`): thêm sẵn mọi thẻ menu của cả hai
-   vai (Ví, Dịch vụ, Lịch rảnh, Hồ sơ hành nghề...) trỏ tới route ở mục 1.
-   Sau B0 không ai cần sửa file này.
-4. **Điểm gắn trong khung khu luật sư**: `LawyerShell` bọc sẵn
-   `InstantRequestListener` (file rỗng trong `widgets/lawyer/`, Hoàng làm
-   ruột ở H3). `ClientShell`, `LawyerShell`, `AreaShell` sau đó thuộc Hùng
-   (đổi thanh tab ở B2).
-5. **Bấm thông báo**: tách bảng loại thông báo → route ra
-   `utils/notification_routes.dart`, hai khối `// Hoàng` (lịch hẹn, phiên,
-   đánh giá, báo cáo, hồ sơ, dịch vụ) và `// Hùng` (ví, nạp/rút, tin nhắn,
-   cuộc gọi). Mỗi người điền khối của mình khi màn đích xong.
-6. **ARB**: thêm hai khoá mốc ở hai chỗ cách xa nhau trong `app_vi.arb` và
-   `app_en.arb`: `"zzBlockHoangEnd"` và `"zzBlockHungEnd"` (giá trị rỗng,
-   `description` ghi "thêm khoá mới ngay TRÊN dòng này"). Mỗi người **chỉ chèn
-   khoá ngay trên mốc của mình**, tiền tố theo miền (`booking*`,
-   `consultation*`, `lawyerArea*` cho Hoàng; `wallet*`, `chat*`, `call*`,
-   `push*` cho Hùng). Không sửa khoá cũ của người kia; cần đổi chữ chung thì
-   nhắn nhau.
-7. **Test dùng chung**: fake của từng miền nằm ở file riêng
-   (`test/support/fakes_booking.dart`, `fakes_lawyer_area.dart`,
-   `fakes_wallet.dart`, `fakes_messaging.dart`); `fakes.dart` và
-   `integration_test/harness.dart` chỉ giữ phần chung, B0 thêm chỗ đăng ký
-   override theo miền để không ai phải chèn vào giữa file chung.
+2. **Đường dẫn khai báo trước** trong `routes.dart`, chia hai khối có dòng
+   mốc `// (Hoàng: new paths above this line.)` và `// (Hùng: ...)`; thêm
+   đường dẫn mới ngay trên mốc của mình. Đã có: `booking(slug)`
+   (`/lawyers/:slug/book`), `consultation(slug)`, `lawyerConsultation(slug)`,
+   `lawyerServices`, `lawyerSchedule`, `lawyerPractice`, `lawyerPreview`;
+   `wallet`, `walletTopup`, `topupResult(orderCode)`, `withdraw`,
+   `bankAccounts`, `messages`, `conversation(slug)`, `call(slug)`. Ví, tin
+   nhắn, cuộc gọi nằm dưới `/me/` vì cả hai vai đều mở (luật sư không có nạp
+   tiền, màn tự ẩn).
+3. **Màn giữ chỗ** cho mọi tab và route ở trên, mỗi màn một file ở đúng thư
+   mục chủ sở hữu (`screens/booking/`, `screens/consultations/`,
+   `screens/lawyer/lawyer_*_screen.dart`; `screens/wallet/`,
+   `screens/messages/`, `screens/call/`), hiện `ComingSoonScreen` (thêm
+   `pushed: true` cho trang đẩy lên có nút quay lại). Làm bước nào thì thay
+   ruột file màn đó, giữ tên class và tham số.
+4. **Menu Tài khoản** có sẵn mọi thẻ: luật sư có Hồ sơ hành nghề, Dịch vụ tư
+   vấn, Lịch rảnh; cả hai vai có Ví của tôi; khách có Tin nhắn. Thẻ số dư cũng
+   mở Ví. Không ai cần sửa `account_screen.dart` nữa.
+5. **Tư vấn ngay**: `LawyerShell` bọc sẵn `InstantRequestListener`
+   (`widgets/lawyer/instant_request_listener.dart`, hiện chỉ trả `child`);
+   Hoàng làm ruột ở H3.
+6. **Bấm thông báo**: màn thông báo gọi `router/notification_target.dart`, file
+   này hỏi lần lượt hàm `...NotificationTarget` trong file route của từng
+   luồng (đang trả `null` = chỉ đánh dấu đã đọc). Màn đích xong thì người làm
+   điền loại thông báo của mình trong **file route của mình**.
+7. **ARB**: khoá mốc `zzBlockHoangEnd` (giữa file, sau `servicesEmpty`) và
+   `zzBlockHungEnd` (cuối file) ở cả `app_vi.arb` và `app_en.arb`. Mỗi người
+   **chỉ chèn khoá mới ngay trên dòng mốc của mình**, tiền tố theo miền
+   (`booking*`, `consultation*`, `lawyer*` cho Hoàng; `wallet*`, `topup*`,
+   `withdraw*`, `chat*`, `call*`, `push*` cho Hùng). Tiêu đề các màn giữ chỗ
+   đã có sẵn trong hai khối.
+8. **Test**: fake theo miền ở `test/support/fakes_booking.dart`,
+   `fakes_lawyer_area.dart` (Hoàng), `fakes_wallet.dart`,
+   `fakes_messaging.dart` (Hùng); mỗi file đã `export 'fakes.dart'`, nên test
+   chỉ cần import file của miền mình. `integration_test/harness.dart` có
+   `demoClientB` (`client02`) cho luồng Hùng. `test/screens/placeholder_routes_test.dart`
+   kiểm tra mọi thẻ menu/tab mở đúng màn; bước nào thay màn giữ chỗ thì sửa
+   dòng tương ứng trong test đó.
 
 ### 11.3 Ai sở hữu file nào
 
 | Vùng | Chủ | Người kia được làm gì |
 |---|---|---|
 | `models/` `services/` `state/` của `consultation*`, `booking*`, `lawyer_area*`, `lawyer_service*`, `availability*`, `practice_profile*`, `earnings*` | Hoàng | Chỉ đọc / import |
+| `router/routes/booking_routes.dart`, `router/routes/lawyer_area_routes.dart`, `test/support/fakes_booking.dart`, `fakes_lawyer_area.dart` | Hoàng | Chỉ đọc |
 | `widgets/booking/`, `widgets/consultation/`, `widgets/lawyer/`, `screens/consultations/`, `screens/booking/`, `screens/lawyer/` (trừ `lawyer_home_screen` sau H3 vẫn là Hoàng) | Hoàng | Chỉ đọc |
 | `models/` `services/` `state/` của `wallet*`, `topup*`, `withdrawal*`, `bank_account*`, `conversation*`, `message*`, `call*`, `realtime*`, `push*` | Hùng | Chỉ đọc / import |
+| `router/routes/wallet_routes.dart`, `router/routes/messaging_routes.dart`, `test/support/fakes_wallet.dart`, `fakes_messaging.dart` | Hùng | Chỉ đọc |
 | `widgets/wallet/`, `widgets/messenger/`, `widgets/call/`, `screens/wallet/`, `screens/messages/`, `screens/call/` | Hùng | Chỉ đọc |
 | `services/core/` (api_client, sse, auth), `config/`, `app.dart`, `main.dart` | Hùng | Cần sửa thì nhắn Hùng |
 | `pubspec.yaml`, `pubspec.lock` | Hùng | Luồng Hoàng dự kiến **không cần thư viện mới** (ngày giờ dùng `intl`, giấy tờ dùng `file_picker` có sẵn). Cần thật thì nhắn Hùng thêm trong một PR riêng nhỏ |
 | `android/`, `ios/` (Manifest, Info.plist, Gradle, Podfile) | Hùng | Không sửa |
 | `widgets/layout/` (shell, thanh tab, scaffold) | Hùng | Không sửa; cần khuôn mới thì nhắn |
 | `widgets/ui/`, `theme/` | Chung | Chỉ **thêm file mới** (một widget mỗi file, test ở `test/widgets/ui/<tên>_test.dart`). Sửa widget có sẵn thì làm PR riêng nhỏ, báo người kia, merge ngay |
-| `routes.dart`, ARB, `notification_routes.dart` | Chung theo khối | Mỗi người chỉ sửa khối của mình (§11.2) |
+| `routes.dart`, ARB | Chung theo khối | Mỗi người chỉ thêm ngay trên dòng mốc của mình (§11.2) |
+| `app_router.dart`, `notification_target.dart`, `account_screen.dart`, `coming_soon_screen.dart` | Hùng (B0) | Không cần sửa; thêm trang/loại thông báo ở file route của mình |
 | `mobile-app.md` §10, mục Tiến độ của `phase2-data-model.md` | Chung | Mỗi người chỉ sửa dòng bước của mình |
 | Backend (`backend/`) | Hùng (B1, B4) | Hoàng không dự kiến sửa; nếu phải sửa thì theo quy ước số migration bên dưới |
 
@@ -443,7 +450,7 @@ chỉ sửa file trong phần của mình.
 | `Consultation` (model + service + provider chi tiết) | Hoàng: `models/consultation.dart`, `consultationDetailProvider(slug)` | Hùng import để hiện thông tin phiên trong phòng chat/cuộc gọi; trước H2, Hùng chỉ dùng `slug` |
 | Rút tiền của luật sư | Hùng: `Routes.withdraw` | Nút ở tab Thu nhập của Hoàng `push` sang |
 | Yêu cầu tư vấn ngay | Hoàng: polling như web | Hùng ở B2/B4 chỉ thêm `ref.invalidate(...)` khi có hint Agora / push, không viết lại |
-| Bấm thông báo | Mỗi người điền khối của mình trong `notification_routes.dart` | Loại nào chưa có màn đích thì giữ hành vi hiện tại (đánh dấu đã đọc) |
+| Bấm thông báo | Mỗi người điền hàm `...NotificationTarget` trong file route của mình | Loại nào chưa có màn đích thì giữ hành vi hiện tại (đánh dấu đã đọc) |
 
 ### 11.5 Quy tắc chung để ít conflict
 

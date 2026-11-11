@@ -16,13 +16,13 @@ import '../../widgets/auth/sign_in_prompt.dart';
 import '../../widgets/layout/hero_scaffold.dart';
 import '../../widgets/layout/hero_top_bar.dart';
 import '../../widgets/layout/list_page_scaffold.dart';
-import '../../widgets/ui/dialogs.dart';
 import '../../widgets/ui/menu_tile.dart';
 import '../../widgets/ui/stat_card.dart';
 
 // The account tab of both areas, laid out like Tammi's "Hồ sơ cá nhân":
-// profile card, two figure cards, then one card per menu entry. The entries
-// whose screens come in step 3 (mobile-app.md §9) say "coming soon".
+// profile card, two figure cards, then one card per menu entry. Every entry
+// of steps 4-10 is here already (mobile-app.md §11.2), so neither
+// workstream has to edit this file: their pages replace the placeholders.
 class AccountScreen extends ConsumerWidget {
   const AccountScreen({super.key});
 
@@ -43,7 +43,6 @@ class AccountScreen extends ConsumerWidget {
     final p = context.palette;
     final wallet = ref.watch(walletSummaryProvider).value;
     final unread = ref.watch(unreadNotificationsProvider).value;
-    void soon() => showToast(context, l10n.comingSoon);
     const gap = SizedBox(height: Space.sm);
 
     return HeroScaffold(
@@ -74,7 +73,7 @@ class AccountScreen extends ConsumerWidget {
                 value: wallet == null
                     ? '—'
                     : formatVnd(wallet.balance, l10n.localeName),
-                onTap: soon,
+                onTap: () => context.push(Routes.wallet),
               ),
             ),
             const SizedBox(width: Space.sm),
@@ -90,6 +89,45 @@ class AccountScreen extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: Space.md),
+        if (user.role == UserRole.lawyer) ...[
+          MenuTile(
+            key: const Key('account.practice'),
+            icon: Icons.workspace_premium_outlined,
+            title: l10n.lawyerPracticeTitle,
+            onTap: () => context.push(Routes.lawyerPractice),
+          ),
+          gap,
+          MenuTile(
+            key: const Key('account.services'),
+            icon: Icons.design_services_outlined,
+            title: l10n.lawyerServicesTitle,
+            onTap: () => context.push(Routes.lawyerServices),
+          ),
+          gap,
+          MenuTile(
+            key: const Key('account.schedule'),
+            icon: Icons.calendar_month_outlined,
+            title: l10n.lawyerScheduleTitle,
+            onTap: () => context.push(Routes.lawyerSchedule),
+          ),
+          gap,
+        ],
+        MenuTile(
+          key: const Key('account.walletMenu'),
+          icon: Icons.account_balance_wallet_outlined,
+          title: l10n.walletTitle,
+          onTap: () => context.push(Routes.wallet),
+        ),
+        gap,
+        if (user.role != UserRole.lawyer) ...[
+          MenuTile(
+            key: const Key('account.messages'),
+            icon: Icons.chat_bubble_outline_rounded,
+            title: l10n.tabMessages,
+            onTap: () => context.push(Routes.messages),
+          ),
+          gap,
+        ],
         MenuTile(
           icon: Icons.badge_outlined,
           title: l10n.personalInfo,

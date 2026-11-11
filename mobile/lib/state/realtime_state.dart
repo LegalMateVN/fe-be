@@ -5,18 +5,27 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/auth_user.dart';
 import '../models/conversation.dart';
 import '../services/core/api_exception.dart';
+import '../services/realtime_hint.dart';
 import '../services/realtime_service.dart';
+import '../services/realtime_signaling.dart';
 import '../utils/uuid.dart';
 import 'auth_state.dart';
 
-// Hùng (mobile-app.md §11): realtime for chat (step 6), as the web's
-// realtime-store.ts without Agora yet. The device registers itself and
-// heartbeats (which also keeps a lawyer online), and a poll timer bumps
-// `syncTick` so every chat screen refetches. Agora Signaling will only make
-// that tick come sooner; the messages always come from the backend.
+// Hùng (mobile-app.md §11): realtime for chat (steps 6 and 6b), as the
+// web's realtime-store.ts. The device registers itself and heartbeats
+// (which also keeps a lawyer online), and a poll timer bumps `syncTick` so
+// every chat screen refetches. When the backend has Agora configured, a
+// verified Signaling hint bumps it at once; the poll stays as the fallback
+// and the safety net for a hint that never arrived. The messages always
+// come from the backend over REST.
 
 final realtimeServiceProvider = Provider(
   (ref) => RealtimeService(ref.watch(apiClientProvider)),
+);
+
+// How the device reaches the hint channel; tests swap Agora out.
+final signalingFactoryProvider = Provider<SignalingFactory>(
+  (ref) => AgoraSignaling.new,
 );
 
 // The signed-in client's or lawyer's id; null for guests and admins, who
@@ -34,6 +43,7 @@ class RealtimeState {
   const RealtimeState({
     this.syncTick = 0,
     this.session = RealtimeSession.fallback,
+    this.connected = false,
   });
 
   // Bumped whenever something may have changed: the poll timer, coming
@@ -41,6 +51,19 @@ class RealtimeState {
   // watch it and refetch.
   final int syncTick;
   final RealtimeSession session;
+  // True only while Agora Signaling is connected. False means the poll
+  // timer alone is carrying the chat.
+  final bool connected;
+
+  RealtimeState copyWith({
+    int? syncTick,
+    RealtimeSession? session,
+    bool? connected,
+  }) => RealtimeState(
+    syncTick: syncTick ?? this.syncTick,
+    session: session ?? this.session,
+    connected: connected ?? this.connected,
+  );
 }
 
 final realtimeProvider = NotifierProvider<RealtimeController, RealtimeState>(
@@ -66,11 +89,13 @@ class RealtimeController extends Notifier<RealtimeState> {
     final deviceId = uuidV4();
     var stopped = false;
     var registered = false;
+    SignalingConnection? signaling;
     ref.onDispose(() {
       stopped = true;
       _poll?.cancel();
       _heartbeat?.cancel();
       _poll = _heartbeat = null;
+      unawaited(signaling?.stop().catchError((Object _) {}));
       // Best effort: after sign-out the token may already be gone, and the
       // registration then lapses on its own.
       if (registered) {
@@ -86,11 +111,62 @@ class RealtimeController extends Notifier<RealtimeState> {
         session.heartbeatInterval,
         (_) => _register(service, deviceId),
       );
+      // Runs whether or not Agora is connected: it is the fallback, and
+      // the safety net for a hint that never arrived.
       _poll = Timer.periodic(session.pollInterval, (_) {
         if (!_paused) requestSync();
       });
+      if (!session.realtimeEnabled) return;
+      final connection = signaling = _openSignaling(
+        service,
+        deviceId,
+        isStopped: () => stopped,
+      );
+      try {
+        await connection.start();
+      } catch (_) {
+        // Chat keeps working on the poll timer.
+        if (!stopped) state = state.copyWith(connected: false);
+      }
     });
     return const RealtimeState();
+  }
+
+  SignalingConnection _openSignaling(
+    RealtimeService service,
+    String deviceId, {
+    required bool Function() isStopped,
+  }) {
+    final verifier = HintVerifier(service.hintVerificationKey);
+    // The backend's clock minus ours, from the last token, so a hint's
+    // expiry is judged against the server.
+    var serverOffset = Duration.zero;
+    return ref.read(signalingFactoryProvider)(
+      () async {
+        final credential = await service.signalingToken(deviceId);
+        serverOffset = credential.serverTime.difference(DateTime.now());
+        return credential;
+      },
+      SignalingCallbacks(
+        onDirectMessage: (payload, rtmUserId) async {
+          final now =
+              DateTime.now().add(serverOffset).millisecondsSinceEpoch ~/ 1000;
+          // A hint carries nothing; only a valid, unseen one is worth a
+          // round trip. In the background it waits: coming back syncs.
+          final valid = await verifier.accept(payload, rtmUserId, now);
+          if (valid && !isStopped() && !_paused) requestSync();
+        },
+        onConnected: () {
+          if (isStopped()) return;
+          // Hints may have been missed while away.
+          state = state.copyWith(connected: true);
+          requestSync();
+        },
+        onDisconnected: () {
+          if (!isStopped()) state = state.copyWith(connected: false);
+        },
+      ),
+    );
   }
 
   Future<RealtimeSession> _register(
@@ -106,10 +182,7 @@ class RealtimeController extends Notifier<RealtimeState> {
   }
 
   // Tells every chat screen to refetch what it shows.
-  void requestSync() => state = RealtimeState(
-    syncTick: state.syncTick + 1,
-    session: state.session,
-  );
+  void requestSync() => state = state.copyWith(syncTick: state.syncTick + 1);
 
   void pause() => _paused = true;
 

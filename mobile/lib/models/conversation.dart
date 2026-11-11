@@ -300,3 +300,54 @@ class RealtimeSession {
         ),
       );
 }
+
+// What POST /realtime/signaling-token answers: the credential this device
+// logs in to Agora Signaling with (frontend/types/conversation.ts).
+class SignalingToken {
+  const SignalingToken({
+    required this.appId,
+    required this.rtmUserId,
+    required this.token,
+    required this.expiresAt,
+    required this.serverTime,
+  });
+
+  final String appId;
+  // Log in to Agora with this unchanged.
+  final String rtmUserId;
+  final String token;
+  final DateTime expiresAt;
+  // The backend's clock, so a hint's expiry is judged against it rather
+  // than a wrong clock on the phone.
+  final DateTime serverTime;
+
+  factory SignalingToken.fromJson(Map<String, dynamic> json) => SignalingToken(
+    appId: json['appId'] as String,
+    rtmUserId: json['rtmUserId'] as String,
+    token: json['token'] as String,
+    expiresAt: DateTime.parse(json['expiresAt'] as String),
+    serverTime: DateTime.parse(json['serverTime'] as String),
+  );
+}
+
+// The public key hints are signed with (GET /realtime/hint-verification-key),
+// fetched over HTTPS and never taken from a hint itself.
+class HintVerificationKey {
+  const HintVerificationKey({
+    required this.keyId,
+    required this.algorithm,
+    required this.publicKey,
+  });
+
+  final String keyId;
+  final String algorithm;
+  // Base64url DER SubjectPublicKeyInfo.
+  final String publicKey;
+
+  factory HintVerificationKey.fromJson(Map<String, dynamic> json) =>
+      HintVerificationKey(
+        keyId: json['keyId'] as String,
+        algorithm: json['algorithm'] as String,
+        publicKey: json['publicKey'] as String,
+      );
+}

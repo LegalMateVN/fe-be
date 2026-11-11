@@ -52,8 +52,12 @@ abstract final class Routes {
   // Screens in router/routes/booking_routes.dart and lawyer_area_routes.dart.
 
   // Booking a lawyer (service, mode, slot, description, confirmation).
+  // `query` prefills it (BookingPrefill.toQuery: the AI's draft, "book
+  // again").
   static const bookingPattern = '/lawyers/:slug/book';
-  static String booking(String slug) => '${lawyerProfile(slug)}/book';
+  static String booking(String slug, {Map<String, String> query = const {}}) =>
+      '${lawyerProfile(slug)}/book'
+      '${query.isEmpty ? '' : '?${Uri(queryParameters: query).query}'}';
 
   // A client's consultation: details, the instant countdown, review, report.
   static const consultationPattern = '/consultations/:slug';

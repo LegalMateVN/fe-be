@@ -92,6 +92,7 @@ class BookingDraft {
   const BookingDraft({
     required this.lawyerSlug,
     required this.lawyerName,
+    required this.serviceId,
     required this.serviceName,
     required this.durationMinutes,
     required this.price,
@@ -102,6 +103,8 @@ class BookingDraft {
 
   final String lawyerSlug;
   final String lawyerName;
+  // Null on a draft saved without one: it can't fill the booking panel.
+  final int? serviceId;
   final String serviceName;
   final int durationMinutes;
   final int price;
@@ -114,6 +117,7 @@ class BookingDraft {
     return BookingDraft(
       lawyerSlug: json['lawyerSlug'] as String? ?? '',
       lawyerName: json['lawyerName'] as String? ?? '',
+      serviceId: (json['serviceId'] as num?)?.toInt(),
       serviceName: json['serviceName'] as String? ?? '',
       durationMinutes: (json['durationMinutes'] as num?)?.toInt() ?? 0,
       price: (json['price'] as num?)?.toInt() ?? 0,

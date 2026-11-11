@@ -1994,6 +1994,756 @@ abstract class AppLocalizations {
   /// **'Cuộc gọi'**
   String get callTitle;
 
+  /// No description provided for @walletAvailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số dư khả dụng'**
+  String get walletAvailable;
+
+  /// No description provided for @walletAvailableHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng để thanh toán phiên tư vấn và rút về tài khoản ngân hàng.'**
+  String get walletAvailableHint;
+
+  /// No description provided for @walletPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ đối soát'**
+  String get walletPending;
+
+  /// No description provided for @walletPendingHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu nhập từ phiên tư vấn đã hoàn thành, chuyển sang số dư khả dụng khi hết thời gian khiếu nại.'**
+  String get walletPendingHint;
+
+  /// No description provided for @walletPendingBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ'**
+  String get walletPendingBadge;
+
+  /// No description provided for @walletHistoryTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch sử giao dịch'**
+  String get walletHistoryTitle;
+
+  /// No description provided for @walletEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có giao dịch nào'**
+  String get walletEmpty;
+
+  /// No description provided for @walletLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể tải thông tin ví.'**
+  String get walletLoadError;
+
+  /// No description provided for @walletBalanceAfter.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số dư: {amount}'**
+  String walletBalanceAfter(String amount);
+
+  /// No description provided for @walletPendingAfter.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ: {amount}'**
+  String walletPendingAfter(String amount);
+
+  /// No description provided for @walletTypeTopup.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nạp tiền'**
+  String get walletTypeTopup;
+
+  /// No description provided for @walletTypeConsultationHold.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thanh toán phiên tư vấn'**
+  String get walletTypeConsultationHold;
+
+  /// No description provided for @walletTypeConsultationRefund.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn tiền phiên tư vấn'**
+  String get walletTypeConsultationRefund;
+
+  /// No description provided for @walletTypeConsultationRelease.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu nhập phiên tư vấn'**
+  String get walletTypeConsultationRelease;
+
+  /// No description provided for @walletTypePlatformFee.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phí nền tảng'**
+  String get walletTypePlatformFee;
+
+  /// No description provided for @walletTypeEarningSettle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu nhập được đối soát'**
+  String get walletTypeEarningSettle;
+
+  /// No description provided for @walletTypeWithdrawalHold.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu rút tiền'**
+  String get walletTypeWithdrawalHold;
+
+  /// No description provided for @walletTypeWithdrawalRefund.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn tiền yêu cầu rút'**
+  String get walletTypeWithdrawalRefund;
+
+  /// No description provided for @walletTypeWithdrawalPayout.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã chuyển khoản rút tiền'**
+  String get walletTypeWithdrawalPayout;
+
+  /// No description provided for @walletTypeAccountDeletionRefund.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn số dư khi xoá tài khoản'**
+  String get walletTypeAccountDeletionRefund;
+
+  /// No description provided for @walletTypeAdjustment.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điều chỉnh bởi quản trị viên'**
+  String get walletTypeAdjustment;
+
+  /// No description provided for @walletTypeOther.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giao dịch khác'**
+  String get walletTypeOther;
+
+  /// No description provided for @walletTopupCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nạp tiền'**
+  String get walletTopupCta;
+
+  /// No description provided for @walletWithdrawCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Rút tiền'**
+  String get walletWithdrawCta;
+
+  /// No description provided for @topupHeading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nạp tiền vào ví'**
+  String get topupHeading;
+
+  /// No description provided for @topupSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn cách thanh toán và số tiền; tiền vào ví ngay khi thanh toán thành công.'**
+  String get topupSubtitle;
+
+  /// No description provided for @topupMethodLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phương thức'**
+  String get topupMethodLabel;
+
+  /// No description provided for @topupProviderPayos.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chuyển khoản ngân hàng (PayOS)'**
+  String get topupProviderPayos;
+
+  /// No description provided for @topupProviderMomo.
+  ///
+  /// In vi, this message translates to:
+  /// **'MoMo'**
+  String get topupProviderMomo;
+
+  /// No description provided for @topupPayosHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quét mã VietQR bằng ứng dụng ngân hàng bất kỳ.'**
+  String get topupPayosHint;
+
+  /// No description provided for @topupMomoHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ví MoMo, thẻ ATM nội địa hoặc Visa/Master.'**
+  String get topupMomoHint;
+
+  /// No description provided for @topupProviderOff.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa được cấu hình trên hệ thống.'**
+  String get topupProviderOff;
+
+  /// No description provided for @topupSandboxBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử nghiệm'**
+  String get topupSandboxBadge;
+
+  /// No description provided for @topupSandboxHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Môi trường thử nghiệm của MoMo, không trừ tiền thật. Chọn “Thanh toán bằng thẻ ATM” và dùng thẻ test: số thẻ 9704 0000 0000 0018, tên NGUYEN VAN A, ngày phát hành 03/07 (gõ liền 0307), mã OTP: OTP.'**
+  String get topupSandboxHint;
+
+  /// No description provided for @topupAmountLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tiền'**
+  String get topupAmountLabel;
+
+  /// No description provided for @topupAmountRange.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ {min} đến {max}.'**
+  String topupAmountRange(String min, String max);
+
+  /// No description provided for @topupSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục thanh toán'**
+  String get topupSubmit;
+
+  /// No description provided for @topupCreateError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tạo được giao dịch, vui lòng thử lại.'**
+  String get topupCreateError;
+
+  /// No description provided for @topupLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được thông tin nạp tiền.'**
+  String get topupLoadError;
+
+  /// No description provided for @topupRecentTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lệnh nạp gần đây'**
+  String get topupRecentTitle;
+
+  /// No description provided for @topupStatusPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ thanh toán'**
+  String get topupStatusPending;
+
+  /// No description provided for @topupStatusPaid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thành công'**
+  String get topupStatusPaid;
+
+  /// No description provided for @topupStatusCancelled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã huỷ'**
+  String get topupStatusCancelled;
+
+  /// No description provided for @topupStatusExpired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hết hạn'**
+  String get topupStatusExpired;
+
+  /// No description provided for @topupStatusFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thành công'**
+  String get topupStatusFailed;
+
+  /// No description provided for @topupPaidTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nạp tiền thành công'**
+  String get topupPaidTitle;
+
+  /// No description provided for @topupPaidHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tiền đã được cộng vào số dư khả dụng của bạn.'**
+  String get topupPaidHint;
+
+  /// No description provided for @topupPendingTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang xác nhận thanh toán'**
+  String get topupPendingTitle;
+
+  /// No description provided for @topupPendingHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng chờ trong giây lát.'**
+  String get topupPendingHint;
+
+  /// No description provided for @topupPendingSlowHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa nhận được xác nhận. Nếu bạn đã thanh toán, ví sẽ tự được cộng khi cổng thanh toán xác nhận.'**
+  String get topupPendingSlowHint;
+
+  /// No description provided for @topupReopenCheckout.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở lại trang thanh toán'**
+  String get topupReopenCheckout;
+
+  /// No description provided for @topupCancelOrder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ lệnh nạp'**
+  String get topupCancelOrder;
+
+  /// No description provided for @topupKeepOrder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không huỷ'**
+  String get topupKeepOrder;
+
+  /// No description provided for @topupCancelDialogTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ lệnh nạp tiền này?'**
+  String get topupCancelDialogTitle;
+
+  /// No description provided for @topupCancelDialogDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lệnh sẽ được đánh dấu đã huỷ. Nếu bạn đã thanh toán xong trên trang của cổng thanh toán, tiền vẫn được cộng vào ví.'**
+  String get topupCancelDialogDesc;
+
+  /// No description provided for @topupCancelError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không huỷ được lệnh nạp, vui lòng thử lại.'**
+  String get topupCancelError;
+
+  /// No description provided for @topupPendingBanner.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn có một lệnh nạp {amount} qua {provider} chưa thanh toán xong.'**
+  String topupPendingBanner(String amount, String provider);
+
+  /// No description provided for @topupAttemptFailedTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thanh toán chưa thành công'**
+  String get topupAttemptFailedTitle;
+
+  /// No description provided for @topupAttemptFailedHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cổng thanh toán đã từ chối lần thanh toán này nên ví chưa bị thay đổi. Bạn có thể thử lại với thẻ hoặc tài khoản khác trên cùng trang thanh toán.'**
+  String get topupAttemptFailedHint;
+
+  /// No description provided for @topupRefresh.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kiểm tra lại'**
+  String get topupRefresh;
+
+  /// No description provided for @topupCancelledTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giao dịch đã bị huỷ'**
+  String get topupCancelledTitle;
+
+  /// No description provided for @topupExpiredTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giao dịch đã hết hạn'**
+  String get topupExpiredTitle;
+
+  /// No description provided for @topupFailedTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thanh toán không thành công'**
+  String get topupFailedTitle;
+
+  /// No description provided for @topupNotChargedHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ví của bạn không thay đổi. Nếu tài khoản đã bị trừ tiền, hãy liên hệ hỗ trợ kèm mã lệnh bên dưới.'**
+  String get topupNotChargedHint;
+
+  /// No description provided for @topupTryAgain.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nạp lại'**
+  String get topupTryAgain;
+
+  /// No description provided for @topupOrderCode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã lệnh'**
+  String get topupOrderCode;
+
+  /// No description provided for @topupCreatedAt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thời gian tạo'**
+  String get topupCreatedAt;
+
+  /// No description provided for @topupLawyerOnly.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ví luật sư nhận tiền từ thu nhập phiên tư vấn, không nạp tiền.'**
+  String get topupLawyerOnly;
+
+  /// No description provided for @withdrawSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiền được chuyển về tài khoản ngân hàng của bạn sau khi quản trị viên duyệt.'**
+  String get withdrawSubtitle;
+
+  /// No description provided for @withdrawAvailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có thể rút'**
+  String get withdrawAvailable;
+
+  /// No description provided for @withdrawRemainingToday.
+  ///
+  /// In vi, this message translates to:
+  /// **'Còn lại hôm nay'**
+  String get withdrawRemainingToday;
+
+  /// No description provided for @withdrawAmountLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tiền rút'**
+  String get withdrawAmountLabel;
+
+  /// No description provided for @withdrawLimitsHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tối thiểu {min} mỗi lệnh, tối đa {daily} mỗi ngày. Không mất phí.'**
+  String withdrawLimitsHint(String min, String daily);
+
+  /// No description provided for @withdrawAmountMin.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tiền tối thiểu là {min}.'**
+  String withdrawAmountMin(String min);
+
+  /// No description provided for @withdrawAmountMax.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chỉ có thể rút tối đa {max} lúc này.'**
+  String withdrawAmountMax(String max);
+
+  /// No description provided for @withdrawSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi yêu cầu rút tiền'**
+  String get withdrawSubmit;
+
+  /// No description provided for @withdrawCreated.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã gửi yêu cầu rút {amount}. Tiền được giữ lại cho tới khi quản trị viên xử lý.'**
+  String withdrawCreated(String amount);
+
+  /// No description provided for @withdrawHistoryTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lệnh rút tiền của tôi'**
+  String get withdrawHistoryTitle;
+
+  /// No description provided for @withdrawEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa có lệnh rút tiền nào.'**
+  String get withdrawEmpty;
+
+  /// No description provided for @withdrawCancelButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ lệnh'**
+  String get withdrawCancelButton;
+
+  /// No description provided for @withdrawCancelTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ lệnh rút tiền này?'**
+  String get withdrawCancelTitle;
+
+  /// No description provided for @withdrawCancelDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tiền được hoàn lại vào số dư khả dụng ngay.'**
+  String get withdrawCancelDesc;
+
+  /// No description provided for @withdrawKeep.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không huỷ'**
+  String get withdrawKeep;
+
+  /// No description provided for @withdrawStatusPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ duyệt'**
+  String get withdrawStatusPending;
+
+  /// No description provided for @withdrawStatusProcessing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chi'**
+  String get withdrawStatusProcessing;
+
+  /// No description provided for @withdrawStatusPaid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã chuyển'**
+  String get withdrawStatusPaid;
+
+  /// No description provided for @withdrawStatusRejected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bị từ chối'**
+  String get withdrawStatusRejected;
+
+  /// No description provided for @withdrawStatusCancelled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã huỷ'**
+  String get withdrawStatusCancelled;
+
+  /// No description provided for @withdrawLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được thông tin rút tiền.'**
+  String get withdrawLoadError;
+
+  /// No description provided for @withdrawCreateError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không gửi được yêu cầu rút tiền.'**
+  String get withdrawCreateError;
+
+  /// No description provided for @withdrawCodeTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận rút tiền'**
+  String get withdrawCodeTitle;
+
+  /// No description provided for @withdrawCodeSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Rút {amount} về {account}.'**
+  String withdrawCodeSummary(String amount, String account);
+
+  /// No description provided for @withdrawCodeSentTo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã xác nhận 6 chữ số đã được gửi tới {email}, có hiệu lực tới {time}.'**
+  String withdrawCodeSentTo(String email, String time);
+
+  /// No description provided for @withdrawCodeLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã xác nhận'**
+  String get withdrawCodeLabel;
+
+  /// No description provided for @withdrawCodeConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận rút tiền'**
+  String get withdrawCodeConfirm;
+
+  /// No description provided for @withdrawCodeResend.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi lại mã'**
+  String get withdrawCodeResend;
+
+  /// No description provided for @withdrawCodeResendIn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi lại mã sau {seconds} giây'**
+  String withdrawCodeResendIn(int seconds);
+
+  /// No description provided for @withdrawCodeSendError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không gửi được mã xác nhận.'**
+  String get withdrawCodeSendError;
+
+  /// No description provided for @withdrawCancelError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không huỷ được lệnh rút tiền.'**
+  String get withdrawCancelError;
+
+  /// No description provided for @withdrawToAccount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản nhận tiền'**
+  String get withdrawToAccount;
+
+  /// No description provided for @withdrawChooseAccount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn tài khoản nhận tiền'**
+  String get withdrawChooseAccount;
+
+  /// No description provided for @withdrawChangeAccount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi'**
+  String get withdrawChangeAccount;
+
+  /// No description provided for @withdrawManageAccounts.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quản lý tài khoản ngân hàng'**
+  String get withdrawManageAccounts;
+
+  /// No description provided for @withdrawBankAdd.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm tài khoản'**
+  String get withdrawBankAdd;
+
+  /// No description provided for @withdrawBankAddTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm tài khoản ngân hàng'**
+  String get withdrawBankAddTitle;
+
+  /// No description provided for @withdrawBankEditTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sửa tài khoản ngân hàng'**
+  String get withdrawBankEditTitle;
+
+  /// No description provided for @withdrawBankNameHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên chủ tài khoản phải trùng với tên ngân hàng đang lưu, nếu không giao dịch sẽ bị trả lại.'**
+  String get withdrawBankNameHint;
+
+  /// No description provided for @withdrawBankLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngân hàng'**
+  String get withdrawBankLabel;
+
+  /// No description provided for @withdrawBankPlaceholder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ngân hàng'**
+  String get withdrawBankPlaceholder;
+
+  /// No description provided for @withdrawBankNumberLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tài khoản'**
+  String get withdrawBankNumberLabel;
+
+  /// No description provided for @withdrawBankHolderLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên chủ tài khoản'**
+  String get withdrawBankHolderLabel;
+
+  /// No description provided for @withdrawBankSave.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu tài khoản'**
+  String get withdrawBankSave;
+
+  /// No description provided for @withdrawBankSaved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu tài khoản ngân hàng.'**
+  String get withdrawBankSaved;
+
+  /// No description provided for @withdrawBankDefault.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mặc định'**
+  String get withdrawBankDefault;
+
+  /// No description provided for @withdrawBankMakeDefault.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt làm mặc định'**
+  String get withdrawBankMakeDefault;
+
+  /// No description provided for @withdrawBankEdit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sửa'**
+  String get withdrawBankEdit;
+
+  /// No description provided for @withdrawBankRemove.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá tài khoản'**
+  String get withdrawBankRemove;
+
+  /// No description provided for @withdrawBankRemoveTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá tài khoản này?'**
+  String get withdrawBankRemoveTitle;
+
+  /// No description provided for @withdrawBankRemoveDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các lệnh rút đã gửi vẫn giữ thông tin cũ.'**
+  String get withdrawBankRemoveDesc;
+
+  /// No description provided for @withdrawBankEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có tài khoản ngân hàng nào. Thêm một tài khoản để rút tiền.'**
+  String get withdrawBankEmpty;
+
+  /// No description provided for @withdrawBankSaveError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không lưu được tài khoản ngân hàng.'**
+  String get withdrawBankSaveError;
+
+  /// No description provided for @withdrawBankRemoveError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không xoá được tài khoản ngân hàng.'**
+  String get withdrawBankRemoveError;
+
+  /// No description provided for @withdrawBankRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng chọn ngân hàng.'**
+  String get withdrawBankRequired;
+
+  /// No description provided for @withdrawBankNumberInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số tài khoản gồm 6 đến 32 chữ số.'**
+  String get withdrawBankNumberInvalid;
+
+  /// No description provided for @withdrawBankHolderRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập tên chủ tài khoản.'**
+  String get withdrawBankHolderRequired;
+
   /// Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line.
   ///
   /// In vi, this message translates to:

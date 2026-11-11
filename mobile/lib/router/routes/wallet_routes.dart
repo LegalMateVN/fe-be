@@ -15,8 +15,10 @@ final walletRoutes = <RouteBase>[
   GoRoute(path: Routes.walletTopup, builder: (_, _) => const TopupScreen()),
   GoRoute(
     path: Routes.topupResultPattern,
-    builder: (_, state) =>
-        TopupResultScreen(orderCode: state.pathParameters['orderCode']!),
+    builder: (_, state) => TopupResultScreen(
+      orderCode: state.pathParameters['orderCode']!,
+      gatewayQuery: state.uri.queryParameters,
+    ),
   ),
   GoRoute(path: Routes.withdraw, builder: (_, _) => const WithdrawScreen()),
   GoRoute(
@@ -26,6 +28,11 @@ final walletRoutes = <RouteBase>[
 ];
 
 // Where tapping a top-up / withdrawal notification goes, or null to only
-// mark it read.
+// mark it read: the wallet for a top-up, the withdrawal list (with its
+// status and the admin's note) for a withdrawal. Same pages for both roles.
 String? walletNotificationTarget(AppNotification notification, UserRole role) =>
-    null;
+    switch (notification.type) {
+      'topup_succeeded' => Routes.wallet,
+      'withdrawal_paid' || 'withdrawal_rejected' => Routes.withdraw,
+      _ => null,
+    };

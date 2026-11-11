@@ -489,6 +489,223 @@
   "withdrawTitle": "Rút tiền",
   "bankAccountsTitle": "Tài khoản ngân hàng",
   "callTitle": "Cuộc gọi",
+  "walletAvailable": "Số dư khả dụng",
+  "walletAvailableHint": "Dùng để thanh toán phiên tư vấn và rút về tài khoản ngân hàng.",
+  "walletPending": "Đang chờ đối soát",
+  "walletPendingHint": "Thu nhập từ phiên tư vấn đã hoàn thành, chuyển sang số dư khả dụng khi hết thời gian khiếu nại.",
+  "walletPendingBadge": "Đang chờ",
+  "walletHistoryTitle": "Lịch sử giao dịch",
+  "walletEmpty": "Chưa có giao dịch nào",
+  "walletLoadError": "Không thể tải thông tin ví.",
+  "walletBalanceAfter": "Số dư: {amount}",
+  "@walletBalanceAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "walletPendingAfter": "Đang chờ: {amount}",
+  "@walletPendingAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "walletTypeTopup": "Nạp tiền",
+  "walletTypeConsultationHold": "Thanh toán phiên tư vấn",
+  "walletTypeConsultationRefund": "Hoàn tiền phiên tư vấn",
+  "walletTypeConsultationRelease": "Thu nhập phiên tư vấn",
+  "walletTypePlatformFee": "Phí nền tảng",
+  "walletTypeEarningSettle": "Thu nhập được đối soát",
+  "walletTypeWithdrawalHold": "Yêu cầu rút tiền",
+  "walletTypeWithdrawalRefund": "Hoàn tiền yêu cầu rút",
+  "walletTypeWithdrawalPayout": "Đã chuyển khoản rút tiền",
+  "walletTypeAccountDeletionRefund": "Hoàn số dư khi xoá tài khoản",
+  "walletTypeAdjustment": "Điều chỉnh bởi quản trị viên",
+  "walletTypeOther": "Giao dịch khác",
+  "walletTopupCta": "Nạp tiền",
+  "walletWithdrawCta": "Rút tiền",
+  "topupHeading": "Nạp tiền vào ví",
+  "topupSubtitle": "Chọn cách thanh toán và số tiền; tiền vào ví ngay khi thanh toán thành công.",
+  "topupMethodLabel": "Phương thức",
+  "topupProviderPayos": "Chuyển khoản ngân hàng (PayOS)",
+  "topupProviderMomo": "MoMo",
+  "topupPayosHint": "Quét mã VietQR bằng ứng dụng ngân hàng bất kỳ.",
+  "topupMomoHint": "Ví MoMo, thẻ ATM nội địa hoặc Visa/Master.",
+  "topupProviderOff": "Chưa được cấu hình trên hệ thống.",
+  "topupSandboxBadge": "Thử nghiệm",
+  "topupSandboxHint": "Môi trường thử nghiệm của MoMo, không trừ tiền thật. Chọn “Thanh toán bằng thẻ ATM” và dùng thẻ test: số thẻ 9704 0000 0000 0018, tên NGUYEN VAN A, ngày phát hành 03/07 (gõ liền 0307), mã OTP: OTP.",
+  "topupAmountLabel": "Số tiền",
+  "topupAmountRange": "Từ {min} đến {max}.",
+  "@topupAmountRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "topupSubmit": "Tiếp tục thanh toán",
+  "topupCreateError": "Không tạo được giao dịch, vui lòng thử lại.",
+  "topupLoadError": "Không tải được thông tin nạp tiền.",
+  "topupRecentTitle": "Lệnh nạp gần đây",
+  "topupStatusPending": "Đang chờ thanh toán",
+  "topupStatusPaid": "Thành công",
+  "topupStatusCancelled": "Đã huỷ",
+  "topupStatusExpired": "Hết hạn",
+  "topupStatusFailed": "Không thành công",
+  "topupPaidTitle": "Nạp tiền thành công",
+  "topupPaidHint": "Số tiền đã được cộng vào số dư khả dụng của bạn.",
+  "topupPendingTitle": "Đang xác nhận thanh toán",
+  "topupPendingHint": "Vui lòng chờ trong giây lát.",
+  "topupPendingSlowHint": "Chưa nhận được xác nhận. Nếu bạn đã thanh toán, ví sẽ tự được cộng khi cổng thanh toán xác nhận.",
+  "topupReopenCheckout": "Mở lại trang thanh toán",
+  "topupCancelOrder": "Huỷ lệnh nạp",
+  "topupKeepOrder": "Không huỷ",
+  "topupCancelDialogTitle": "Huỷ lệnh nạp tiền này?",
+  "topupCancelDialogDesc": "Lệnh sẽ được đánh dấu đã huỷ. Nếu bạn đã thanh toán xong trên trang của cổng thanh toán, tiền vẫn được cộng vào ví.",
+  "topupCancelError": "Không huỷ được lệnh nạp, vui lòng thử lại.",
+  "topupPendingBanner": "Bạn có một lệnh nạp {amount} qua {provider} chưa thanh toán xong.",
+  "@topupPendingBanner": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "topupAttemptFailedTitle": "Thanh toán chưa thành công",
+  "topupAttemptFailedHint": "Cổng thanh toán đã từ chối lần thanh toán này nên ví chưa bị thay đổi. Bạn có thể thử lại với thẻ hoặc tài khoản khác trên cùng trang thanh toán.",
+  "topupRefresh": "Kiểm tra lại",
+  "topupCancelledTitle": "Giao dịch đã bị huỷ",
+  "topupExpiredTitle": "Giao dịch đã hết hạn",
+  "topupFailedTitle": "Thanh toán không thành công",
+  "topupNotChargedHint": "Ví của bạn không thay đổi. Nếu tài khoản đã bị trừ tiền, hãy liên hệ hỗ trợ kèm mã lệnh bên dưới.",
+  "topupTryAgain": "Nạp lại",
+  "topupOrderCode": "Mã lệnh",
+  "topupCreatedAt": "Thời gian tạo",
+  "topupLawyerOnly": "Ví luật sư nhận tiền từ thu nhập phiên tư vấn, không nạp tiền.",
+  "withdrawSubtitle": "Tiền được chuyển về tài khoản ngân hàng của bạn sau khi quản trị viên duyệt.",
+  "withdrawAvailable": "Có thể rút",
+  "withdrawRemainingToday": "Còn lại hôm nay",
+  "withdrawAmountLabel": "Số tiền rút",
+  "withdrawLimitsHint": "Tối thiểu {min} mỗi lệnh, tối đa {daily} mỗi ngày. Không mất phí.",
+  "@withdrawLimitsHint": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "daily": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawAmountMin": "Số tiền tối thiểu là {min}.",
+  "@withdrawAmountMin": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawAmountMax": "Bạn chỉ có thể rút tối đa {max} lúc này.",
+  "@withdrawAmountMax": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawSubmit": "Gửi yêu cầu rút tiền",
+  "withdrawCreated": "Đã gửi yêu cầu rút {amount}. Tiền được giữ lại cho tới khi quản trị viên xử lý.",
+  "@withdrawCreated": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawHistoryTitle": "Lệnh rút tiền của tôi",
+  "withdrawEmpty": "Bạn chưa có lệnh rút tiền nào.",
+  "withdrawCancelButton": "Huỷ lệnh",
+  "withdrawCancelTitle": "Huỷ lệnh rút tiền này?",
+  "withdrawCancelDesc": "Số tiền được hoàn lại vào số dư khả dụng ngay.",
+  "withdrawKeep": "Không huỷ",
+  "withdrawStatusPending": "Chờ duyệt",
+  "withdrawStatusProcessing": "Đang chi",
+  "withdrawStatusPaid": "Đã chuyển",
+  "withdrawStatusRejected": "Bị từ chối",
+  "withdrawStatusCancelled": "Đã huỷ",
+  "withdrawLoadError": "Không tải được thông tin rút tiền.",
+  "withdrawCreateError": "Không gửi được yêu cầu rút tiền.",
+  "withdrawCodeTitle": "Xác nhận rút tiền",
+  "withdrawCodeSummary": "Rút {amount} về {account}.",
+  "@withdrawCodeSummary": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawCodeSentTo": "Mã xác nhận 6 chữ số đã được gửi tới {email}, có hiệu lực tới {time}.",
+  "@withdrawCodeSentTo": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawCodeLabel": "Mã xác nhận",
+  "withdrawCodeConfirm": "Xác nhận rút tiền",
+  "withdrawCodeResend": "Gửi lại mã",
+  "withdrawCodeResendIn": "Gửi lại mã sau {seconds} giây",
+  "@withdrawCodeResendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "withdrawCodeSendError": "Không gửi được mã xác nhận.",
+  "withdrawCancelError": "Không huỷ được lệnh rút tiền.",
+  "withdrawToAccount": "Tài khoản nhận tiền",
+  "withdrawChooseAccount": "Chọn tài khoản nhận tiền",
+  "withdrawChangeAccount": "Đổi",
+  "withdrawManageAccounts": "Quản lý tài khoản ngân hàng",
+  "withdrawBankAdd": "Thêm tài khoản",
+  "withdrawBankAddTitle": "Thêm tài khoản ngân hàng",
+  "withdrawBankEditTitle": "Sửa tài khoản ngân hàng",
+  "withdrawBankNameHint": "Tên chủ tài khoản phải trùng với tên ngân hàng đang lưu, nếu không giao dịch sẽ bị trả lại.",
+  "withdrawBankLabel": "Ngân hàng",
+  "withdrawBankPlaceholder": "Chọn ngân hàng",
+  "withdrawBankNumberLabel": "Số tài khoản",
+  "withdrawBankHolderLabel": "Tên chủ tài khoản",
+  "withdrawBankSave": "Lưu tài khoản",
+  "withdrawBankSaved": "Đã lưu tài khoản ngân hàng.",
+  "withdrawBankDefault": "Mặc định",
+  "withdrawBankMakeDefault": "Đặt làm mặc định",
+  "withdrawBankEdit": "Sửa",
+  "withdrawBankRemove": "Xoá tài khoản",
+  "withdrawBankRemoveTitle": "Xoá tài khoản này?",
+  "withdrawBankRemoveDesc": "Các lệnh rút đã gửi vẫn giữ thông tin cũ.",
+  "withdrawBankEmpty": "Chưa có tài khoản ngân hàng nào. Thêm một tài khoản để rút tiền.",
+  "withdrawBankSaveError": "Không lưu được tài khoản ngân hàng.",
+  "withdrawBankRemoveError": "Không xoá được tài khoản ngân hàng.",
+  "withdrawBankRequired": "Vui lòng chọn ngân hàng.",
+  "withdrawBankNumberInvalid": "Số tài khoản gồm 6 đến 32 chữ số.",
+  "withdrawBankHolderRequired": "Vui lòng nhập tên chủ tài khoản.",
   "zzBlockHungEnd": "",
   "@zzBlockHungEnd": {
     "description": "Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line."

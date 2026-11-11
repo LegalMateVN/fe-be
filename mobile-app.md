@@ -315,9 +315,10 @@ Cột "API" là endpoint backend app dùng (đã có, trừ chỗ ghi **mới**)
 ### 8.4 Thanh tab
 
 - Khách: **Trang chủ · Luật sư · Trợ lý AI · Lịch hẹn · Tài khoản**. Tin nhắn
-  mở từ chuông/biểu tượng trên header và từ lịch hẹn; khi có chat thì đổi
-  "Trợ lý AI" thành nút nổi đỏ và đưa **Tin nhắn** vào thanh tab (quyết định ở
-  lớp chat, ghi lại tại đây).
+  mở từ nút Tin nhắn trên header trang chủ (cạnh chuông, có số chưa đọc), thẻ
+  Tin nhắn trong Tài khoản (có số chưa đọc) và từ lịch hẹn. **Chốt ở bước 6
+  (Hùng chọn 2026-11-11): giữ nguyên 5 tab**, không đổi Trợ lý AI thành nút
+  nổi.
 - Luật sư: **Tổng quan · Lịch hẹn · Tin nhắn · Thu nhập · Tài khoản**. Dịch
   vụ, lịch rảnh, hồ sơ hành nghề, ví nằm trong Tài khoản (thẻ menu kiểu Tammi).
 
@@ -352,7 +353,8 @@ mục Tiến độ của `phase2-data-model.md`.
 | B0 | ✅ PR #54 | Khung chung cho hai luồng (§11.2): router tách theo người, route + màn giữ chỗ cho bước 4–10, menu Tài khoản, điểm gắn tư vấn ngay, bấm thông báo theo file route, mốc ARB, fake test theo miền |
 | 5 | ✅ PR #56 | B1 của Hùng. Ví cho hai vai (số dư khả dụng, đang chờ đối soát cho luật sư, sổ giao dịch cuộn tải thêm), nạp PayOS/MoMo qua in-app browser tự đóng (`flutter_web_auth_2`, backend thêm `client: app` + `APP_TOPUP_RETURN_URL`), màn kết quả hỏi lại như web (3 giây × 20, 3 lần nếu cổng báo từ chối), mở lại trang thanh toán, huỷ lệnh, dải nhắc lệnh chưa trả, 5 lệnh gần đây; rút tiền (chọn tài khoản, hạn mức, mã email 6 số có đếm ngược gửi lại, huỷ lệnh chờ), trang tài khoản ngân hàng (thêm/sửa/mặc định/xoá, logo VietQR); bấm thông báo nạp/rút mở đúng màn. Đã thử trên emulator: nạp thật PayOS, huỷ, tab tự đóng (PR #57 sửa tab không đóng trên Android 15) |
 | H1 = 4a | ✅ PR #58 | Đặt lịch như bảng đặt lịch của web, thành trang riêng `/lawyers/:slug/book` (nút "Đặt lịch" trên hồ sơ luật sư): đặt lịch hẹn / tư vấn ngay, chọn dịch vụ, chỉ nhắn tin hoặc nhắn tin + gọi (chỉ hỏi khi dịch vụ cho gọi), ngày/giờ trống tính như `buildBookingDays` của web, mô tả vấn đề ≤ 2000 ký tự, tóm tắt, lưu ý của nền tảng; khách chưa đăng nhập thấy lời mời đăng nhập. Xác nhận ở bottom sheet: số dư ví, số dư sau khi đặt, thiếu tiền thì nút "Nạp tiền" sang `Routes.walletTopup`, lỗi backend giữ nguyên form; sau mỗi lần gửi tải lại giờ trống. Form AI điền sẵn và "đặt lịch tiếp" đi qua query của route (`BookingPrefill.toQuery`), giờ AI chọn đã bị đặt thì báo. Trang chi tiết phiên `/consultations/:slug` phần của 4a: trạng thái + lời giải thích, đếm ngược tư vấn ngay (hỏi lại backend 3 giây/lần khi đang chờ), huỷ / rút lại yêu cầu kèm lý do, "Tìm luật sư khác đang sẵn sàng" khi bị từ chối / hết hạn. Phần còn lại của trang chi tiết (chat, kết quả, đánh giá, đặt lịch tiếp, báo cáo) và tab "Lịch hẹn" là H2. Đã thử trên điện thoại thật (Realme, Android 11) với backend local qua `adb reverse tcp:3000`: đặt lịch, huỷ, tư vấn ngay (rút lại, luật sư từ chối / nhận trên web), form AI điền sẵn; `integration_test/booking_test.dart` viết rồi nhưng chưa chạy |
-| 4b, 6–10 | ⏳ | Chia cho hai người từ 2026-11-11, xem §11. Hoàng tiếp theo H2 (bước 4b); Hùng xong B1, tiếp theo B2 (bước 6, chat) |
+| 6 | ✅ PR #60 | B2 của Hùng, phần polling. Thiết bị đăng ký `POST /realtime/devices` + heartbeat (giữ luật sư online), hẹn giờ theo `pollIntervalMs` của backend làm mới mọi màn chat, dừng khi app ở nền, đăng xuất thì huỷ đăng ký. Hộp thư (tìm không dấu, tin cuối, "Bạn: ", chấm chưa đọc), phòng chat (tải trang cũ khi kéo lên, gộp trang mới không mất phần đã đọc, link bấm được, ảnh xem toàn màn hình, PDF mở bằng app của máy, đánh dấu đã đọc khi vào và khi đang mở), gửi chữ ≤ 4000 ký tự hoặc PDF/ảnh/chụp ảnh (≤ 5 tệp, 10 MB) kèm chú thích, `clientMessageId`, lý do khi không gửi được; bảng thông tin (người kia, phiên tư vấn + mở phiên, file, liên kết). Số chưa đọc ở header trang chủ, thẻ Tin nhắn trong Tài khoản, tab Tin nhắn của luật sư (§8.4). Bấm thông báo tin nhắn / gọi nhỡ mở phòng. Link `localhost` của backend đổi sang `API_BASE_URL` cho emulator. **Còn B2b: Agora RTM** (hint làm tick tới ngay, như `agora-signaling.ts` + `hint.ts` của web) |
+| 4b, 6b–10 | ⏳ | Chia cho hai người từ 2026-11-11, xem §11. Hoàng tiếp theo H2 (bước 4b); Hùng tiếp theo B2b (Agora RTM) rồi B3 (gọi) |
 
 ## 11. Chia việc: Hùng và Hoàng làm song song (từ 2026-11-11)
 
@@ -375,7 +377,8 @@ khung chung (§11.2) để sau đó không ai phải sửa file của người k
 | | H6 = bước 8d | Tab Thu nhập của luật sư (rút được, đang chờ, đã nhận, phí, theo phiên); nút Rút tiền `push` sang màn rút tiền của Hùng | Không |
 | **Hùng** | B0 | **PR khung chung (§11.2)**, merge trước khi Hoàng tách nhánh. ✅ PR #54 | Không |
 | | B1 = bước 5 | Ví (số dư, giao dịch), nạp PayOS/MoMo qua in-app browser + deep link, kết quả, huỷ lệnh chờ, rút tiền + tài khoản ngân hàng + mã xác nhận email, dùng chung cho luật sư. ✅ PR #56 | **Có**: URL quay về cho app |
-| | B2 = bước 6 | Hộp thư, phòng chat, gửi file, chưa đọc, polling `chat-sync` rồi Agora RTM; quyết định đổi thanh tab khách khi có chat (§8.4) | Không |
+| | B2 = bước 6 | Hộp thư, phòng chat, gửi file, chưa đọc, polling `chat-sync` rồi Agora RTM; quyết định đổi thanh tab khách khi có chat (§8.4). ✅ PR #60 (polling, giữ 5 tab) | Không |
+| | B2b | Agora RTM: token signaling, kiểm hint RS256 như web, hint đến thì đồng bộ ngay; polling giữ làm đường lui | Không |
 | | B3 = bước 7 | Gọi thoại/video Agora RTC, chuông khi app mở, quyền camera/micro | Không |
 | | B4 = bước 9 | Push FCM + APNs, đăng ký thiết bị, bấm thông báo mở đúng màn | **Có**: bảng thiết bị + gửi |
 | | B5 = bước 10 | Deep link (xác nhận email, đặt lại mật khẩu, nạp tiền), icon + splash, kiểm tra iOS trên macOS (workflow `macos-latest` nếu Hùng đồng ý), APK release | Có thể |

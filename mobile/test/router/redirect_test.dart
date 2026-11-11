@@ -46,4 +46,26 @@ void main() {
     expect(redirectFor(signedOut, Routes.lawyers), isNull);
     expect(redirectFor(client, Routes.lawyers), isNull);
   });
+
+  test('the pages of steps 4-10 follow the same areas', () {
+    // Booking and consultations are client pages.
+    expect(redirectFor(client, Routes.booking('a-b')), isNull);
+    expect(redirectFor(client, Routes.consultation('c1')), isNull);
+    expect(redirectFor(lawyer, Routes.consultation('c1')), Routes.lawyerHome);
+    // The lawyer's own pages.
+    expect(redirectFor(lawyer, Routes.lawyerServices), isNull);
+    expect(redirectFor(lawyer, Routes.lawyerConsultation('c1')), isNull);
+    expect(redirectFor(client, Routes.lawyerSchedule), Routes.home);
+    // Wallet, messages and calls are for both roles, signed in only.
+    for (final path in [
+      Routes.wallet,
+      Routes.withdraw,
+      Routes.conversation('c1'),
+      Routes.call('c1'),
+    ]) {
+      expect(redirectFor(client, path), isNull);
+      expect(redirectFor(lawyer, path), isNull);
+      expect(redirectFor(signedOut, path), Routes.login);
+    }
+  });
 }

@@ -24,4 +24,25 @@ class RealtimeService {
   Future<void> forget(String deviceId) => guardApi(() async {
     await _dio.delete<void>('/realtime/devices/$deviceId');
   });
+
+  // Agora Signaling credential for this device; asked for at login and
+  // again before it expires.
+  Future<SignalingToken> signalingToken(String deviceId) => guardApi(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/realtime/signaling-token',
+      data: {'deviceId': deviceId},
+    );
+    return SignalingToken.fromJson(
+      response.data!['data'] as Map<String, dynamic>,
+    );
+  });
+
+  Future<HintVerificationKey> hintVerificationKey() => guardApi(() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/realtime/hint-verification-key',
+    );
+    return HintVerificationKey.fromJson(
+      response.data!['data'] as Map<String, dynamic>,
+    );
+  });
 }

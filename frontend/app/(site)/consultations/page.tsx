@@ -23,11 +23,12 @@ import type { ClientConsultationTab } from "@/types/consultation";
 
 const TABS: { value: ClientConsultationTab; label: TranslationKey; empty: TranslationKey }[] = [
   { value: "upcoming", label: "consultations.tabUpcoming", empty: "consultations.emptyUpcoming" },
+  { value: "in_progress", label: "consultations.tabInProgress", empty: "consultations.emptyInProgress" },
   { value: "past", label: "consultations.tabPast", empty: "consultations.emptyPast" },
 ];
 
-// "Lịch hẹn của tôi" for clients: what's coming (soonest first) and what's
-// over (latest first).
+// "Lịch hẹn của tôi" for clients: what's coming (soonest first), what's on
+// right now, and what's over (the one that ended last first).
 export default function MyConsultationsPage() {
   return (
     <RequireClient>

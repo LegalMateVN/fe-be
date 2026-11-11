@@ -425,6 +425,104 @@
   "consultationNoticeCancelledByAdmin": "LegalMateVN đã huỷ lịch hẹn này.",
   "consultationNoticeDisputed": "Lịch hẹn đang được xử lý khiếu nại.",
   "consultationFindAnother": "Tìm luật sư khác đang sẵn sàng",
+  "consultationsTitle": "Lịch hẹn của tôi",
+  "consultationsTabUpcoming": "Sắp tới",
+  "consultationsTabPast": "Đã qua",
+  "consultationsEmptyUpcoming": "Bạn chưa có lịch hẹn nào sắp tới.",
+  "consultationsEmptyPast": "Chưa có lịch hẹn nào đã qua.",
+  "consultationsBookCta": "Đặt lịch mới",
+  "consultationsLoadError": "Không tải được lịch hẹn.",
+  "consultationsWaitingUntil": "Luật sư xác nhận trước {time}",
+  "@consultationsWaitingUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationChatHint": "Tin nhắn của phiên này nằm trong hộp thư, mở ra để trao đổi với nhau.",
+  "consultationChatOpen": "Mở tin nhắn",
+  "consultationCallOpen": "Gọi luật sư",
+  "consultationOutcomeTitle": "Kết quả tư vấn",
+  "consultationOutcomeSummary": "Tóm tắt buổi tư vấn",
+  "consultationOutcomeLegalBasis": "Căn cứ pháp lý",
+  "consultationOutcomeRecommendations": "Khuyến nghị",
+  "consultationRebookTitle": "Tư vấn tiếp với luật sư này",
+  "consultationRebookHint": "Phiên đã kết thúc nên phòng chat chỉ còn để đọc lại. Muốn nhắn tin hay gọi điện tiếp thì đặt một lịch mới với luật sư này.",
+  "consultationRebookCta": "Đặt lịch tiếp",
+  "consultationRebookUnavailable": "Luật sư này hiện không nhận yêu cầu tư vấn mới. Bạn có thể tìm luật sư khác cùng lĩnh vực.",
+  "consultationRebookNoService": "Luật sư này hiện chưa mở gói dịch vụ nào để đặt. Bạn có thể tìm luật sư khác cùng lĩnh vực.",
+  "consultationReviewTitle": "Đánh giá buổi tư vấn",
+  "consultationReviewPrompt": "Đánh giá của bạn giúp người khác chọn đúng luật sư.",
+  "consultationReviewYours": "Đánh giá của bạn",
+  "consultationReviewRatingRequired": "Vui lòng chọn số sao",
+  "consultationReviewCommentLabel": "Nhận xét (không bắt buộc)",
+  "consultationReviewCommentHint": "Luật sư tư vấn có rõ ràng, đúng trọng tâm không?",
+  "consultationReviewAnonymous": "Đánh giá ẩn danh",
+  "consultationReviewAnonymousHint": "Tên của bạn không hiện trên trang luật sư. Luật sư vẫn biết đánh giá này của buổi tư vấn nào.",
+  "consultationReviewAnonymousBadge": "Ẩn danh",
+  "consultationReviewHidden": "Đánh giá đã bị quản trị viên ẩn khỏi trang luật sư.",
+  "consultationReviewSubmit": "Gửi đánh giá",
+  "consultationReviewSave": "Lưu thay đổi",
+  "consultationReviewEdit": "Sửa",
+  "consultationReportsTitle": "Báo cáo và khiếu nại",
+  "consultationDisputeHint": "Nếu buổi tư vấn không như cam kết, bạn có thể khiếu nại đến {time}. Thu nhập của luật sư được giữ lại cho đến khi quản trị viên xử lý.",
+  "@consultationDisputeHint": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReportOpen": "Báo cáo luật sư",
+  "consultationDisputeOpen": "Khiếu nại, yêu cầu hoàn tiền",
+  "consultationReportTitle": "Báo cáo luật sư",
+  "consultationReportDescription": "Quản trị viên sẽ xem xét và phản hồi bạn. Luật sư không thấy báo cáo này.",
+  "consultationDisputeTitle": "Khiếu nại buổi tư vấn",
+  "consultationDisputeDescription": "Quản trị viên sẽ xem xét và có thể hoàn một phần hoặc toàn bộ {amount}. Luật sư sẽ thấy nội dung khiếu nại.",
+  "@consultationDisputeDescription": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReportCategoryLabel": "Vấn đề",
+  "consultationReportCategoryRequired": "Vui lòng chọn vấn đề",
+  "consultationReportDetailsLabel": "Mô tả cụ thể",
+  "consultationDisputeLabel": "Buổi tư vấn chưa đạt ở điểm nào?",
+  "consultationReportTooShort": "Vui lòng mô tả ít nhất {min} ký tự",
+  "@consultationReportTooShort": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "consultationReportSubmit": "Gửi báo cáo",
+  "consultationDisputeSubmit": "Gửi khiếu nại",
+  "consultationReportAdminAnswer": "Phản hồi của quản trị viên",
+  "consultationReportRefunded": "Đã hoàn {amount} cho bạn",
+  "@consultationReportRefunded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReportCategoryMisconduct": "Vi phạm, thái độ",
+  "consultationReportCategoryQuality": "Chất lượng tư vấn",
+  "consultationReportCategoryDispute": "Khiếu nại, yêu cầu hoàn tiền",
+  "consultationReportCategoryOther": "Khác",
+  "consultationReportStatusOpen": "Chờ xử lý",
+  "consultationReportStatusReviewing": "Đang xem xét",
+  "consultationReportStatusResolved": "Đã xử lý",
+  "consultationReportStatusDismissed": "Bác bỏ",
+  "consultationDisputeSectionTitle": "Khiếu nại hoàn tiền",
+  "consultationDisputeClosed": "Đã hết hạn khiếu nại cho buổi tư vấn này.",
+  "consultationReportHint": "Báo vi phạm, thái độ hoặc chất lượng tư vấn của luật sư. Quản trị viên xem xét, luật sư không thấy báo cáo này.",
+  "consultationsTabInProgress": "Đang diễn ra",
+  "consultationsEmptyInProgress": "Không có buổi tư vấn nào đang diễn ra.",
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

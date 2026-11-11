@@ -68,8 +68,11 @@ Vietnam Pro, bundled in `assets/fonts/` (OFL).
 ## Screens
 
 Client tabs: Home, Lawyers (search, filters, profile at `/lawyers/:slug`),
-AI (signed in, answers streamed over SSE), Bookings, Account. Lawyer tabs:
-Overview, Bookings, Messages, Earnings, Account. Tabs not built yet say so
+AI (signed in: answers streamed over SSE, attachments, voice, thinking
+level, conversation management, source PDFs at `/documents/:id`), Bookings,
+Account. Lawyer tabs: Overview, Bookings, Messages, Earnings, Account. Both
+roles' own pages live under `/me/*` (profile, password, delete, settings,
+notifications). Tabs not built yet say so
 (see the roadmap in `../mobile-app.md` §9).
 
 ## Sign-in session
@@ -107,6 +110,11 @@ flutter drive --driver=test_driver/integration_test.dart \
   --target=integration_test/auth_flow_test.dart
 flutter drive --driver=test_driver/integration_test.dart \
   --target=integration_test/client_browse_test.dart   # asks the real AI
+flutter drive --driver=test_driver/integration_test.dart \
+  --target=integration_test/account_test.dart
 ```
+
+Voice input and the file pickers need a real phone (the emulator has no
+microphone or files); their logic is covered by widget tests with fakes.
 
 Screenshots of each step are written to `build/screenshots/`.

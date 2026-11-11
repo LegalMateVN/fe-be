@@ -4,11 +4,17 @@ import 'package:go_router/go_router.dart';
 
 import '../l10n/generated/app_localizations.dart';
 import '../screens/account/account_screen.dart';
+import '../screens/account/change_password_screen.dart';
+import '../screens/account/delete_account_screen.dart';
+import '../screens/account/profile_screen.dart';
+import '../screens/account/settings_screen.dart';
+import '../screens/notifications/notifications_screen.dart';
 import '../screens/assistant/assistant_screen.dart';
 import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/client/client_home_screen.dart';
+import '../screens/assistant/document_viewer_screen.dart';
 import '../screens/common/coming_soon_screen.dart';
 import '../screens/common/splash_screen.dart';
 import '../screens/lawyer/lawyer_home_screen.dart';
@@ -36,6 +42,28 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.forgotPassword,
         builder: (_, _) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(path: Routes.profile, builder: (_, _) => const ProfileScreen()),
+      GoRoute(
+        path: Routes.changePassword,
+        builder: (_, _) => const ChangePasswordScreen(),
+      ),
+      GoRoute(
+        path: Routes.deleteAccount,
+        builder: (_, _) => const DeleteAccountScreen(),
+      ),
+      GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: Routes.notifications,
+        builder: (_, _) => const NotificationsScreen(),
+      ),
+      GoRoute(
+        path: Routes.documentViewer,
+        builder: (_, state) => DocumentViewerScreen(
+          documentId: int.parse(state.pathParameters['id']!),
+          page: int.tryParse(state.uri.queryParameters['page'] ?? ''),
+          title: state.uri.queryParameters['title'],
+        ),
       ),
       GoRoute(
         path: '${Routes.lawyers}/:slug',

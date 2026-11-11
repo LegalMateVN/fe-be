@@ -48,6 +48,7 @@ class AppSegmented<T> extends StatelessWidget {
                     borderRadius: Radii.pillAll,
                     boxShadow: option.value == value ? Shadows.card : null,
                   ),
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
@@ -61,12 +62,17 @@ class AppSegmented<T> extends StatelessWidget {
                         ),
                         const SizedBox(width: 6),
                       ],
-                      Text(
-                        option.label,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: option.value == value
-                              ? p.textPrimary
-                              : p.textSecondary,
+                      Flexible(
+                        child: Text(
+                          option.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: option.value == value
+                                    ? p.textPrimary
+                                    : p.textSecondary,
+                              ),
                         ),
                       ),
                     ],

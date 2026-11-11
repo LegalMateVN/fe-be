@@ -14,7 +14,6 @@ import '../../widgets/home/home_top_bar.dart';
 import '../../widgets/home/quick_actions_card.dart';
 import '../../widgets/home/top_lawyers_section.dart';
 import '../../widgets/layout/hero_scaffold.dart';
-import '../../widgets/ui/dialogs.dart';
 
 // The client home page, laid out like Tammi's: top bar on the red, the
 // promise card with shortcuts, the service icons, then top-rated lawyers.
@@ -59,7 +58,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
               : context.go(Routes.account),
           onBell: user == null
               ? null
-              : () => showToast(context, l10n.comingSoon),
+              : () => context.push(Routes.notifications),
         ),
         const SizedBox(height: Space.lg),
         if (user != null)

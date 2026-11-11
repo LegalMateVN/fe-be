@@ -10,6 +10,7 @@ import '../services/core/api_exception.dart';
 import '../services/auth_service.dart';
 import '../services/core/auth_session.dart';
 import '../services/core/session_store.dart';
+import 'preferences_state.dart';
 
 sealed class AuthState {
   const AuthState();
@@ -40,7 +41,7 @@ class AdminNotSupported implements Exception {
 }
 
 // "vi" unless the phone is set to English, as the web defaults to "vi".
-String appLanguage() =>
+String phoneLanguage() =>
     PlatformDispatcher.instance.locale.languageCode == 'en' ? 'en' : 'vi';
 
 final sessionStoreProvider = Provider<SessionStore>(
@@ -65,7 +66,13 @@ final authSessionProvider = Provider((ref) {
     store: ref.watch(sessionStoreProvider),
   );
   dio.interceptors.add(
-    AuthInterceptor(dio: dio, session: session, language: appLanguage),
+    AuthInterceptor(
+      dio: dio,
+      session: session,
+      // The language chosen in Settings, else the phone's.
+      language: () =>
+          ref.read(settingsProvider).languageCode ?? phoneLanguage(),
+    ),
   );
   ref.onDispose(session.dispose);
   return session;
@@ -138,6 +145,27 @@ class AuthController extends Notifier<AuthState> {
       throw const AdminNotSupported();
     }
     await _session.start(result);
+  }
+
+  // After an edit of the profile, so headers and the account page show it.
+  Future<void> updateUser({
+    required String name,
+    String? phone,
+    String? avatarUrl,
+  }) async {
+    final current = state;
+    if (current is! SignedIn) return;
+    final user = current.user;
+    await _session.replaceUser(
+      AuthUser(
+        id: user.id,
+        name: name,
+        email: user.email,
+        role: user.role,
+        phone: phone,
+        avatarUrl: avatarUrl,
+      ),
+    );
   }
 
   Future<void> logout() async {

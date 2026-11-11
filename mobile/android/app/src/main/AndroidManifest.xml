@@ -2,6 +2,8 @@
     <!-- Release builds talk to the backend over HTTPS only (no cleartext);
          debug builds allow HTTP for the local backend, see src/debug. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Voice input in the AI assistant (speech_to_text). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <application
         android:label="LegalMateVN"
         android:name="${applicationName}"
@@ -41,6 +43,11 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <!-- Lets speech_to_text find the phone's speech recognizer
+             (Android 11+ package visibility). -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

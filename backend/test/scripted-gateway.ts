@@ -1,4 +1,5 @@
 import {
+  CreatePaymentRequest,
   CreatedPayment,
   GatewayError,
   GatewayOrder,
@@ -23,6 +24,8 @@ export class ScriptedGateway implements PaymentGateway {
   // What queryPayment answers per orderCode; an Error is thrown instead.
   states = new Map<number, Partial<GatewayPaymentState> | Error>();
   cancelled: number[] = [];
+  // The returnUrl of each createPayment, in order.
+  returnUrls: string[] = [];
 
   isConfigured() {
     return this.configured;
@@ -32,7 +35,8 @@ export class ScriptedGateway implements PaymentGateway {
     return false;
   }
 
-  createPayment(order: GatewayOrder): Promise<CreatedPayment> {
+  createPayment(order: CreatePaymentRequest): Promise<CreatedPayment> {
+    this.returnUrls.push(order.returnUrl);
     if (this.failCreate) return Promise.reject(new GatewayError('down'));
     return Promise.resolve({
       checkoutUrl: `https://gateway.test/pay/${order.orderCode}`,

@@ -1,22 +1,72 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import '../common/coming_soon_screen.dart';
+import '../../models/auth_user.dart';
+import '../../router/routes.dart';
+import '../../state/auth_state.dart';
+import '../../state/messaging_state.dart';
+import '../../widgets/layout/detail_scaffold.dart';
+import '../../widgets/messenger/conversation_details_sheet.dart';
+import '../../widgets/messenger/conversation_title.dart';
+import '../../widgets/messenger/message_composer.dart';
+import '../../widgets/messenger/message_thread.dart';
+import '../../widgets/ui/circle_icon_button.dart';
+import '../../widgets/ui/state_views.dart';
 
-// One conversation, for both roles (mobile-app.md §8.2, step 6, Hùng).
-// Placeholder until that step replaces this file's body.
-class ConversationScreen extends StatelessWidget {
+// One conversation, for both roles (mobile-app.md §8.2, step 6): the
+// thread, the composer, and the details sheet behind the info button.
+class ConversationScreen extends ConsumerWidget {
   const ConversationScreen({super.key, required this.slug});
 
   final String slug;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
-    return ComingSoonScreen(
+    final state = ref.watch(conversationProvider(slug));
+    final room = state.room;
+    if (room == null) {
+      return DetailScaffold(
+        title: l10n.tabMessages,
+        body: state.loading
+            ? const LoadingView()
+            : ErrorState(
+                error: state.loadError,
+                fallback: l10n.chatLoadError,
+                onRetry: ref.read(conversationProvider(slug).notifier).reload,
+              ),
+      );
+    }
+    final auth = ref.watch(authControllerProvider);
+    final isLawyer = auth is SignedIn && auth.user.role == UserRole.lawyer;
+    return DetailScaffold(
       title: l10n.tabMessages,
-      icon: Icons.chat_bubble_outline_rounded,
-      pushed: true,
+      titleWidget: ConversationTitle(room: room),
+      actions: [
+        CircleIconButton(
+          key: const Key('chat.detailsButton'),
+          icon: Icons.info_outline_rounded,
+          tooltip: l10n.chatDetails,
+          size: 40,
+          onPressed: () => ConversationDetailsSheet.show(
+            context,
+            room: room,
+            onOpenConsultation: (consultationSlug) => context.push(
+              isLawyer
+                  ? Routes.lawyerConsultation(consultationSlug)
+                  : Routes.consultation(consultationSlug),
+            ),
+          ),
+        ),
+      ],
+      body: Column(
+        children: [
+          Expanded(child: MessageThread(slug: slug)),
+          MessageComposer(slug: slug),
+        ],
+      ),
     );
   }
 }

@@ -26,9 +26,24 @@ final messagingRoutes = <RouteBase>[
   ),
 ];
 
-// Where tapping a message / missed call notification goes, or null to only
-// mark it read.
+// Where tapping a message / missed call notification goes, as the web's
+// bell: the room itself, or for rows stored before the backend sent
+// conversationSlug, the consultation that links to it.
 String? messagingNotificationTarget(
   AppNotification notification,
   UserRole role,
-) => null;
+) {
+  if (notification.type != 'new_message' &&
+      notification.type != 'call_missed') {
+    return null;
+  }
+  final conversation = notification.data['conversationSlug'];
+  if (conversation is String && conversation.isNotEmpty) {
+    return Routes.conversation(conversation);
+  }
+  final consultation = notification.data['consultationSlug'];
+  if (consultation is! String || consultation.isEmpty) return null;
+  return role == UserRole.lawyer
+      ? Routes.lawyerConsultation(consultation)
+      : Routes.consultation(consultation);
+}

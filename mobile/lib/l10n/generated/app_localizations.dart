@@ -3284,6 +3284,198 @@ abstract class AppLocalizations {
   /// **'Vui lòng nhập tên chủ tài khoản.'**
   String get withdrawBankHolderRequired;
 
+  /// No description provided for @chatSearchPeople.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm người nhắn...'**
+  String get chatSearchPeople;
+
+  /// No description provided for @chatInboxEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có cuộc trò chuyện nào. Tin nhắn mở khi bạn có phiên tư vấn.'**
+  String get chatInboxEmpty;
+
+  /// No description provided for @chatNoSearchResults.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy cuộc trò chuyện nào.'**
+  String get chatNoSearchResults;
+
+  /// No description provided for @chatLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được cuộc trò chuyện.'**
+  String get chatLoadError;
+
+  /// No description provided for @chatNoMessagesYet.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có tin nhắn'**
+  String get chatNoMessagesYet;
+
+  /// No description provided for @chatYouSaid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn: {text}'**
+  String chatYouSaid(String text);
+
+  /// No description provided for @chatJustNow.
+  ///
+  /// In vi, this message translates to:
+  /// **'vừa xong'**
+  String get chatJustNow;
+
+  /// No description provided for @chatMinutesAgo.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} phút'**
+  String chatMinutesAgo(int count);
+
+  /// No description provided for @chatHoursAgo.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} giờ'**
+  String chatHoursAgo(int count);
+
+  /// No description provided for @chatDaysAgo.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} ngày'**
+  String chatDaysAgo(int count);
+
+  /// No description provided for @chatDeletedAccount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản đã xoá'**
+  String get chatDeletedAccount;
+
+  /// No description provided for @chatEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có tin nhắn nào. Hãy mở lời nhé.'**
+  String get chatEmpty;
+
+  /// No description provided for @chatPlaceholder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập tin nhắn…'**
+  String get chatPlaceholder;
+
+  /// No description provided for @chatSendError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không gửi được tin nhắn. Vui lòng thử lại.'**
+  String get chatSendError;
+
+  /// No description provided for @chatNoActiveConsultation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có phiên nào đang diễn ra'**
+  String get chatNoActiveConsultation;
+
+  /// No description provided for @chatNotStartedYet.
+  ///
+  /// In vi, this message translates to:
+  /// **'{service} · chưa tới giờ, bạn gửi trước được'**
+  String chatNotStartedYet(String service);
+
+  /// No description provided for @chatBlockedNoConsultation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ nhắn tin được khi buổi tư vấn đang diễn ra. Phòng mở trước giờ hẹn {minutes} phút.'**
+  String chatBlockedNoConsultation(int minutes);
+
+  /// No description provided for @chatBlockedDeleted.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn không thể nhắn cho tài khoản này nữa.'**
+  String get chatBlockedDeleted;
+
+  /// No description provided for @chatBlockedInactive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản tạm thời không hoạt động.'**
+  String get chatBlockedInactive;
+
+  /// No description provided for @chatFileTooLarge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mỗi tệp tối đa 10 MB.'**
+  String get chatFileTooLarge;
+
+  /// No description provided for @chatTooManyFiles.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mỗi tin nhắn chỉ gửi tối đa {max} tệp.'**
+  String chatTooManyFiles(int max);
+
+  /// No description provided for @chatFileUnsupported.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ gửi được PDF và ảnh JPG, PNG, WEBP.'**
+  String get chatFileUnsupported;
+
+  /// No description provided for @chatAttachDocumentHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'PDF, tối đa 10 MB'**
+  String get chatAttachDocumentHint;
+
+  /// No description provided for @chatFileOpenError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không mở được tệp này.'**
+  String get chatFileOpenError;
+
+  /// No description provided for @chatDetails.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin cuộc trò chuyện'**
+  String get chatDetails;
+
+  /// No description provided for @chatDetailsConsultation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên tư vấn'**
+  String get chatDetailsConsultation;
+
+  /// No description provided for @chatDetailsFiles.
+  ///
+  /// In vi, this message translates to:
+  /// **'File đã gửi ({count})'**
+  String chatDetailsFiles(int count);
+
+  /// No description provided for @chatDetailsNoFiles.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có file nào trong đoạn chat này.'**
+  String get chatDetailsNoFiles;
+
+  /// No description provided for @chatDetailsLinks.
+  ///
+  /// In vi, this message translates to:
+  /// **'Liên kết ({count})'**
+  String chatDetailsLinks(int count);
+
+  /// No description provided for @chatDetailsNoLinks.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có liên kết nào được gửi.'**
+  String get chatDetailsNoLinks;
+
+  /// No description provided for @chatDetailsNoConsultation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hiện không có phiên tư vấn nào đang diễn ra giữa hai bên.'**
+  String get chatDetailsNoConsultation;
+
+  /// No description provided for @chatOpenConsultation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở phiên tư vấn'**
+  String get chatOpenConsultation;
+
   /// Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line.
   ///
   /// In vi, this message translates to:

@@ -134,6 +134,196 @@
   "lawyerScheduleTitle": "Open hours",
   "lawyerPracticeTitle": "Practice profile",
   "lawyerPreviewTitle": "Public page preview",
+  "bookingModeScheduled": "Schedule",
+  "bookingModeInstant": "Consult now",
+  "bookingStepService": "Choose a service",
+  "bookingStepTime": "Choose a day and time",
+  "bookingStepProblem": "Describe your issue",
+  "bookingProblemLabel": "Your issue",
+  "bookingProblemHint": "Summarize what happened, your main question and the documents you have, so the lawyer can prepare.",
+  "bookingNoSlots": "No open times for this service in the next {days} days.",
+  "@bookingNoSlots": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingAvailabilityError": "Couldn't load open times.",
+  "bookingNoScheduledServices": "This lawyer has no bookable services yet.",
+  "bookingNoInstantServices": "This lawyer doesn't offer instant consultations.",
+  "bookingInstantReady": "The lawyer is available and will respond within {minutes} min.",
+  "@bookingInstantReady": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingInstantUnavailable": "The lawyer isn't available right now. You can schedule instead.",
+  "bookingNotAccepting": "This lawyer isn't taking new requests right now.",
+  "bookingPrefilledAssistant": "The AI assistant filled this in from your conversation. Check it, then book.",
+  "bookingPrefilledRebook": "The package and the channel of your last consultation are already picked. Choose a time and book.",
+  "bookingPrefillSlotGone": "The time the AI assistant picked is no longer free — please pick another.",
+  "bookingSummaryService": "Service",
+  "bookingSummaryTime": "Time",
+  "bookingSummaryTimeNow": "As soon as the lawyer accepts",
+  "bookingSummaryChannel": "Channel",
+  "bookingSummaryTotal": "Total",
+  "bookingChannelChat": "Chat",
+  "bookingSubmitScheduled": "Send booking request",
+  "bookingSubmitInstant": "Request a consultation now",
+  "bookingRulesTitle": "Good to know",
+  "bookingRuleWallet": "Paid from your LegalMateVN wallet. The platform holds the money and only releases it to the lawyer once the consultation is completed.",
+  "bookingRuleRespond": "The lawyer responds within {hours} hours ({minutes} min for instant requests). Declined or unanswered requests are fully refunded.",
+  "@bookingRuleRespond": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingRuleCancel": "Cancel at least {minutes} minutes before the start for a full refund.",
+  "@bookingRuleCancel": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingRuleSummary": "After the session, the lawyer sends you a written summary, the legal basis and recommendations.",
+  "bookingSignIn": "Sign in to book a consultation with a lawyer.",
+  "bookingConfirmTitle": "Confirm your booking",
+  "bookingConfirmInstantTitle": "Confirm your instant request",
+  "bookingConfirmDescription": "Check the details before the request goes to the lawyer.",
+  "bookingLawyer": "Lawyer",
+  "bookingBalance": "Wallet balance",
+  "bookingBalanceAfter": "Balance after booking",
+  "bookingWalletError": "Could not load your wallet balance.",
+  "bookingInsufficient": "Your wallet is short by {amount}.",
+  "@bookingInsufficient": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingTopUp": "Top up",
+  "bookingHoldNotice": "The platform holds the money and refunds it in full if the lawyer declines or does not answer in time.",
+  "bookingInstantHoldNotice": "The amount is held until the consultation ends. The lawyer has {minutes} minutes to accept; if they decline or don't make it in time, you get a full refund.",
+  "@bookingInstantHoldNotice": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingConfirm": "Confirm and pay",
+  "bookingConfirmInstant": "Send request",
+  "bookingBack": "Back",
+  "bookingError": "Could not send the request, please try again.",
+  "bookingSuccessTitle": "Booking request sent",
+  "bookingSuccessBody": "{lawyerName} will confirm by {respondBy}. {amount} is held from your wallet and refunded in full if the request is declined or expires.",
+  "@bookingSuccessBody": {
+    "placeholders": {
+      "lawyerName": {
+        "type": "String"
+      },
+      "respondBy": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingClose": "Close",
+  "bookingViewConsultation": "View booking",
+  "bookingDraftOpen": "Open the booking form",
+  "bookingDraftNote": "Check it and book it yourself — your wallet is only charged once you confirm.",
+  "consultationStatusRequested": "Awaiting confirmation",
+  "consultationStatusConfirmed": "Confirmed",
+  "consultationStatusInProgress": "In progress",
+  "consultationStatusRejected": "Declined",
+  "consultationStatusExpired": "Expired",
+  "consultationStatusCancelled": "Cancelled",
+  "consultationStatusCompleted": "Completed",
+  "consultationStatusDisputed": "Disputed",
+  "consultationDeletedAccount": "Deleted account",
+  "consultationPaid": "Paid",
+  "consultationProblemTitle": "Your issue",
+  "consultationSignIn": "Sign in to see your bookings.",
+  "consultationCancelUntil": "Can be cancelled until {time}, fully refunded.",
+  "@consultationCancelUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationCancelInstantHint": "You can withdraw the request until the lawyer accepts it, for a full refund.",
+  "consultationCancel": "Cancel booking",
+  "consultationWithdraw": "Withdraw request",
+  "consultationCancelTitle": "Cancel this booking?",
+  "consultationWithdrawTitle": "Withdraw this instant request?",
+  "consultationCancelDescription": "{amount} goes back to your wallet right away.",
+  "@consultationCancelDescription": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReasonLabel": "Reason (optional, the lawyer will see it)",
+  "consultationCancelError": "That didn't work, please try again.",
+  "consultationRefunded": "{amount} was refunded to your wallet.",
+  "@consultationRefunded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReason": "Reason: {reason}",
+  "@consultationReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationNoticeRequested": "Waiting for the lawyer to confirm by {time}. If they decline or don't answer in time, you get a full refund.",
+  "@consultationNoticeRequested": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationNoticeInstantRequested": "Waiting for the lawyer to accept your instant request. Time left:",
+  "consultationNoticeInstantRunningOut": "The lawyer didn't accept in time, refunding you…",
+  "consultationNoticeConfirmed": "The lawyer confirmed. You'll get a reminder before the start.",
+  "consultationNoticeInProgress": "The consultation is in progress. Afterwards the lawyer sends you the outcome.",
+  "consultationNoticeCompleted": "Completed at {time}.",
+  "@consultationNoticeCompleted": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationNoticeDisputeRefunded": "Your dispute was upheld; see the refund under Reports and disputes.",
+  "consultationNoticeRejected": "The lawyer declined this request.",
+  "consultationNoticeExpired": "The lawyer did not answer in time, so the request was cancelled.",
+  "consultationNoticeInstantExpired": "The lawyer didn't accept the request in time.",
+  "consultationNoticeCancelledByYou": "You cancelled this booking.",
+  "consultationNoticeCancelledByLawyer": "The lawyer cancelled this booking.",
+  "consultationNoticeCancelledByAdmin": "LegalMateVN cancelled this booking.",
+  "consultationNoticeDisputed": "This booking is under dispute.",
+  "consultationFindAnother": "Find another lawyer available now",
   "zzBlockHoangEnd": "",
   "minutes": "{n} min",
   "channelChatOnly": "Chat only",

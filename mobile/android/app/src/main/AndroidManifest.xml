@@ -33,10 +33,12 @@
         </activity>
         <!-- Catches legalmate://topup-result/:orderCode, where PayOS / MoMo
              send the user back after paying (the backend's
-             APP_TOPUP_RETURN_URL), and closes the in-app browser
-             (flutter_web_auth_2, services/payment_browser.dart). -->
+             APP_TOPUP_RETURN_URL), hands it to flutter_web_auth_2
+             (services/payment_browser.dart) and brings the app back over
+             the in-app browser. Replaces the plugin's CallbackActivity,
+             which leaves a Custom Tab on screen on Android 15+. -->
         <activity
-            android:name="com.linusu.flutter_web_auth_2.CallbackActivity"
+            android:name=".PaymentCallbackActivity"
             android:exported="true"
             android:taskAffinity="">
             <intent-filter android:label="flutter_web_auth_2">

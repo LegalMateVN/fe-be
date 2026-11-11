@@ -247,9 +247,15 @@ lib/
   `APP_TOPUP_RETURN_URL/:orderCode` (mặc định `legalmate://topup-result`),
   in-app browser bắt URL đó và tự đóng, app mở màn kết quả (hỏi lại backend
   như web). Người dùng đóng trình duyệt trước thì màn kết quả vẫn hỏi lại.
-  **Còn phải thử trên máy thật / emulator** với PayOS thật và MoMo sandbox:
-  nếu cổng từ chối URL không phải `https`, đặt `APP_TOPUP_RETURN_URL` sang một
-  trang `https` chuyển tiếp về `legalmate://`.
+  Đã thử trên emulator (Android 15, Chrome 124): PayOS và MoMo đều nhận URL
+  `legalmate://`, nạp thật 10.000đ qua PayOS cộng đúng vào ví, bấm Huỷ trên
+  PayOS về màn đã huỷ; MoMo sandbox từ chối thẻ test của chính nó (lỗi phía
+  cổng). Chrome không có Auth Tab thì `CallbackActivity` của plugin chạy trong
+  task của trình duyệt nên tab không tự đóng; PR #57 thay bằng
+  `PaymentCallbackActivity` của app (giao URL cho plugin rồi đưa `MainActivity`
+  lên trước). Còn lại: Chrome cũ hỏi "Continue to LegalMateVN?" khi PayOS tự
+  chuyển hướng sau khi trả; bấm Continue thì về app, bỏ qua thì đóng tab bằng
+  X, màn kết quả vẫn hỏi lại. Chrome có Auth Tab không hỏi.
 - **File** phục vụ qua link ký ngắn hạn trên tên miền backend.
 
 ## 8. Danh mục chức năng web → app
@@ -344,7 +350,7 @@ mục Tiến độ của `phase2-data-model.md`.
 | 2 | ✅ PR #51 | Token + font Be Vietnam Pro, `widgets/ui` (20 component), `widgets/layout` (Hero/ListPage/Detail/Form scaffold, thanh tab nổi, `BottomInset`), mọi màn làm lại theo §4–§5, tab khách thêm Trợ lý AI, khu luật sư thêm Tổng quan (trạng thái duyệt hồ sơ, số dư ví, thông báo), tài khoản kiểu Tammi. iOS: `ios/`, ATS mạng local, khoá dọc, địa chỉ backend theo nền tảng, widget test giao diện iOS. **Chưa chạy trên iOS thật** (cần Mac) |
 | 3 | ✅ PR #52 | Trợ lý AI đủ như web: mức suy nghĩ (nhớ trên máy, mặc định theo admin), đính kèm tệp/ảnh/chụp ảnh (tối đa 5, tải lên ngay, thử lại/bỏ), nhập giọng nói (`speech_to_text`, vi/en), giới hạn 2000 từ có bộ đếm, ảnh/tệp đã gửi, sao chép, hỏi lại, tải/xem Word, nhãn "Nguồn" theo ngôn ngữ câu trả lời, mở PDF nguồn đúng trang (`flutter_pdfview`), tìm không dấu/ghim/đổi tên/kéo sắp xếp/tải thêm cuộc trò chuyện. Tài khoản (`/me/*`, cho cả hai vai): thông tin cá nhân + ảnh đại diện (JPEG/PNG/WEBP ≤ 3 MB), đổi mật khẩu với checklist, xoá tài khoản (lý do, ghi chú, mật khẩu, báo lý do bị chặn), cài đặt ngôn ngữ + sáng/tối (`shared_preferences`), thông báo đủ 30 loại như web, đánh dấu đã đọc. Quyền micro/camera/thư viện ảnh cho Android và iOS. Bấm thông báo chưa mở được trang đích (lịch hẹn, ví, chat chưa có): làm ở bước 4–6 |
 | B0 | ✅ PR #54 | Khung chung cho hai luồng (§11.2): router tách theo người, route + màn giữ chỗ cho bước 4–10, menu Tài khoản, điểm gắn tư vấn ngay, bấm thông báo theo file route, mốc ARB, fake test theo miền |
-| 5 | ✅ PR #56 | B1 của Hùng. Ví cho hai vai (số dư khả dụng, đang chờ đối soát cho luật sư, sổ giao dịch cuộn tải thêm), nạp PayOS/MoMo qua in-app browser tự đóng (`flutter_web_auth_2`, backend thêm `client: app` + `APP_TOPUP_RETURN_URL`), màn kết quả hỏi lại như web (3 giây × 20, 3 lần nếu cổng báo từ chối), mở lại trang thanh toán, huỷ lệnh, dải nhắc lệnh chưa trả, 5 lệnh gần đây; rút tiền (chọn tài khoản, hạn mức, mã email 6 số có đếm ngược gửi lại, huỷ lệnh chờ), trang tài khoản ngân hàng (thêm/sửa/mặc định/xoá, logo VietQR); bấm thông báo nạp/rút mở đúng màn. **Chưa chạy `flutter drive` trên emulator và chưa nạp thật từ app** (làm trên máy Hùng) |
+| 5 | ✅ PR #56 | B1 của Hùng. Ví cho hai vai (số dư khả dụng, đang chờ đối soát cho luật sư, sổ giao dịch cuộn tải thêm), nạp PayOS/MoMo qua in-app browser tự đóng (`flutter_web_auth_2`, backend thêm `client: app` + `APP_TOPUP_RETURN_URL`), màn kết quả hỏi lại như web (3 giây × 20, 3 lần nếu cổng báo từ chối), mở lại trang thanh toán, huỷ lệnh, dải nhắc lệnh chưa trả, 5 lệnh gần đây; rút tiền (chọn tài khoản, hạn mức, mã email 6 số có đếm ngược gửi lại, huỷ lệnh chờ), trang tài khoản ngân hàng (thêm/sửa/mặc định/xoá, logo VietQR); bấm thông báo nạp/rút mở đúng màn. Đã thử trên emulator: nạp thật PayOS, huỷ, tab tự đóng (PR #57 sửa tab không đóng trên Android 15) |
 | 4, 6–10 | ⏳ | Chia cho hai người từ 2026-11-11, xem §11. Hoàng làm H1 (bước 4a); Hùng xong B1, tiếp theo B2 (bước 6, chat) |
 
 ## 11. Chia việc: Hùng và Hoàng làm song song (từ 2026-11-11)

@@ -15,6 +15,8 @@ class HomeTopBar extends StatelessWidget {
     this.userName,
     this.unread = 0,
     this.onBell,
+    this.unreadMessages = 0,
+    this.onMessages,
   });
 
   // Null when signed out: a person icon instead of initials.
@@ -24,6 +26,10 @@ class HomeTopBar extends StatelessWidget {
   final VoidCallback onAvatar;
   final int unread;
   final VoidCallback? onBell;
+  // The inbox, with its unread count (mobile-app.md §8.4: messages open
+  // from the header, the tabs stay as they are).
+  final int unreadMessages;
+  final VoidCallback? onMessages;
 
   @override
   Widget build(BuildContext context) {
@@ -87,6 +93,16 @@ class HomeTopBar extends StatelessWidget {
             ),
           ),
         ),
+        if (onMessages != null) ...[
+          const SizedBox(width: Space.sm),
+          CircleIconButton(
+            key: const Key('home.messages'),
+            icon: Icons.chat_bubble_outline_rounded,
+            tone: CircleIconTone.light,
+            badge: unreadMessages,
+            onPressed: onMessages,
+          ),
+        ],
         if (onBell != null) ...[
           const SizedBox(width: Space.sm),
           CircleIconButton(

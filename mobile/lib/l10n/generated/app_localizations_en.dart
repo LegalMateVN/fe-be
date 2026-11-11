@@ -813,6 +813,219 @@ class AppLocalizationsEn extends AppLocalizations {
   String get consultationFindAnother => 'Find another lawyer available now';
 
   @override
+  String get consultationsTitle => 'My bookings';
+
+  @override
+  String get consultationsTabUpcoming => 'Upcoming';
+
+  @override
+  String get consultationsTabPast => 'Past';
+
+  @override
+  String get consultationsEmptyUpcoming => 'You have no upcoming bookings.';
+
+  @override
+  String get consultationsEmptyPast => 'No past bookings yet.';
+
+  @override
+  String get consultationsBookCta => 'Book a lawyer';
+
+  @override
+  String get consultationsLoadError => 'Could not load the bookings.';
+
+  @override
+  String consultationsWaitingUntil(String time) {
+    return 'Lawyer confirms by $time';
+  }
+
+  @override
+  String get consultationChatHint =>
+      'The messages of this consultation live in your inbox; open them to talk.';
+
+  @override
+  String get consultationChatOpen => 'Open messages';
+
+  @override
+  String get consultationCallOpen => 'Call the lawyer';
+
+  @override
+  String get consultationOutcomeTitle => 'Consultation outcome';
+
+  @override
+  String get consultationOutcomeSummary => 'Summary';
+
+  @override
+  String get consultationOutcomeLegalBasis => 'Legal basis';
+
+  @override
+  String get consultationOutcomeRecommendations => 'Recommendations';
+
+  @override
+  String get consultationRebookTitle => 'Talk to this lawyer again';
+
+  @override
+  String get consultationRebookHint =>
+      'The consultation is over, so its room is only there to read back. To write or call again, book a new consultation with this lawyer.';
+
+  @override
+  String get consultationRebookCta => 'Book again';
+
+  @override
+  String get consultationRebookUnavailable =>
+      'This lawyer is not taking new requests at the moment. You can look for another lawyer in the same field.';
+
+  @override
+  String get consultationRebookNoService =>
+      'This lawyer has no package on offer at the moment. You can look for another lawyer in the same field.';
+
+  @override
+  String get consultationReviewTitle => 'Rate the consultation';
+
+  @override
+  String get consultationReviewPrompt =>
+      'Your review helps others pick the right lawyer.';
+
+  @override
+  String get consultationReviewYours => 'Your review';
+
+  @override
+  String get consultationReviewRatingRequired =>
+      'Please pick a number of stars';
+
+  @override
+  String get consultationReviewCommentLabel => 'Comment (optional)';
+
+  @override
+  String get consultationReviewCommentHint =>
+      'Was the advice clear and to the point?';
+
+  @override
+  String get consultationReviewAnonymous => 'Review anonymously';
+
+  @override
+  String get consultationReviewAnonymousHint =>
+      'Your name isn\'t shown on the lawyer\'s page. The lawyer still knows which consultation it is about.';
+
+  @override
+  String get consultationReviewAnonymousBadge => 'Anonymous';
+
+  @override
+  String get consultationReviewHidden =>
+      'An admin hid this review from the lawyer\'s page.';
+
+  @override
+  String get consultationReviewSubmit => 'Send review';
+
+  @override
+  String get consultationReviewSave => 'Save changes';
+
+  @override
+  String get consultationReviewEdit => 'Edit';
+
+  @override
+  String get consultationReportsTitle => 'Reports and disputes';
+
+  @override
+  String consultationDisputeHint(String time) {
+    return 'If the consultation wasn\'t what was promised, you can dispute it until $time. The lawyer\'s earning is held until an admin decides.';
+  }
+
+  @override
+  String get consultationReportOpen => 'Report the lawyer';
+
+  @override
+  String get consultationDisputeOpen => 'Dispute, ask for a refund';
+
+  @override
+  String get consultationReportTitle => 'Report the lawyer';
+
+  @override
+  String get consultationReportDescription =>
+      'An admin will look into it and get back to you. The lawyer doesn\'t see this report.';
+
+  @override
+  String get consultationDisputeTitle => 'Dispute the consultation';
+
+  @override
+  String consultationDisputeDescription(String amount) {
+    return 'An admin will look into it and may refund part or all of $amount. The lawyer will see what you write.';
+  }
+
+  @override
+  String get consultationReportCategoryLabel => 'What is it about';
+
+  @override
+  String get consultationReportCategoryRequired =>
+      'Please pick what it is about';
+
+  @override
+  String get consultationReportDetailsLabel => 'Details';
+
+  @override
+  String get consultationDisputeLabel => 'What fell short in the consultation?';
+
+  @override
+  String consultationReportTooShort(int min) {
+    return 'Please write at least $min characters';
+  }
+
+  @override
+  String get consultationReportSubmit => 'Send report';
+
+  @override
+  String get consultationDisputeSubmit => 'Send dispute';
+
+  @override
+  String get consultationReportAdminAnswer => 'Admin\'s answer';
+
+  @override
+  String consultationReportRefunded(String amount) {
+    return '$amount refunded to you';
+  }
+
+  @override
+  String get consultationReportCategoryMisconduct => 'Misconduct, attitude';
+
+  @override
+  String get consultationReportCategoryQuality => 'Quality of advice';
+
+  @override
+  String get consultationReportCategoryDispute => 'Dispute, refund request';
+
+  @override
+  String get consultationReportCategoryOther => 'Other';
+
+  @override
+  String get consultationReportStatusOpen => 'Waiting';
+
+  @override
+  String get consultationReportStatusReviewing => 'Under review';
+
+  @override
+  String get consultationReportStatusResolved => 'Handled';
+
+  @override
+  String get consultationReportStatusDismissed => 'Dismissed';
+
+  @override
+  String get consultationDisputeSectionTitle => 'Refund dispute';
+
+  @override
+  String get consultationDisputeClosed =>
+      'The dispute window for this consultation is over.';
+
+  @override
+  String get consultationReportHint =>
+      'Report misconduct, attitude or the quality of the advice. An admin looks into it; the lawyer doesn\'t see it.';
+
+  @override
+  String get consultationsTabInProgress => 'In progress';
+
+  @override
+  String get consultationsEmptyInProgress =>
+      'No consultation is in progress right now.';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

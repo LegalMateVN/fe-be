@@ -14,10 +14,12 @@ import {
   SettlementStatus,
 } from '../enums/consultation.enums';
 
-// upcoming = not over yet (requested, confirmed, in progress), soonest
-// first; past = everything that ended, latest first.
+// upcoming = booked but not started (requested, confirmed), soonest first;
+// in_progress = on right now; past = everything that ended, the one that
+// ended last first.
 export enum ClientConsultationTab {
   UPCOMING = 'upcoming',
+  IN_PROGRESS = 'in_progress',
   PAST = 'past',
 }
 

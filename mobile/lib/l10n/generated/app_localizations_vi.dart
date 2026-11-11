@@ -779,6 +779,218 @@ class AppLocalizationsVi extends AppLocalizations {
   String get consultationFindAnother => 'Tìm luật sư khác đang sẵn sàng';
 
   @override
+  String get consultationsTitle => 'Lịch hẹn của tôi';
+
+  @override
+  String get consultationsTabUpcoming => 'Sắp tới';
+
+  @override
+  String get consultationsTabPast => 'Đã qua';
+
+  @override
+  String get consultationsEmptyUpcoming => 'Bạn chưa có lịch hẹn nào sắp tới.';
+
+  @override
+  String get consultationsEmptyPast => 'Chưa có lịch hẹn nào đã qua.';
+
+  @override
+  String get consultationsBookCta => 'Đặt lịch mới';
+
+  @override
+  String get consultationsLoadError => 'Không tải được lịch hẹn.';
+
+  @override
+  String consultationsWaitingUntil(String time) {
+    return 'Luật sư xác nhận trước $time';
+  }
+
+  @override
+  String get consultationChatHint =>
+      'Tin nhắn của phiên này nằm trong hộp thư, mở ra để trao đổi với nhau.';
+
+  @override
+  String get consultationChatOpen => 'Mở tin nhắn';
+
+  @override
+  String get consultationCallOpen => 'Gọi luật sư';
+
+  @override
+  String get consultationOutcomeTitle => 'Kết quả tư vấn';
+
+  @override
+  String get consultationOutcomeSummary => 'Tóm tắt buổi tư vấn';
+
+  @override
+  String get consultationOutcomeLegalBasis => 'Căn cứ pháp lý';
+
+  @override
+  String get consultationOutcomeRecommendations => 'Khuyến nghị';
+
+  @override
+  String get consultationRebookTitle => 'Tư vấn tiếp với luật sư này';
+
+  @override
+  String get consultationRebookHint =>
+      'Phiên đã kết thúc nên phòng chat chỉ còn để đọc lại. Muốn nhắn tin hay gọi điện tiếp thì đặt một lịch mới với luật sư này.';
+
+  @override
+  String get consultationRebookCta => 'Đặt lịch tiếp';
+
+  @override
+  String get consultationRebookUnavailable =>
+      'Luật sư này hiện không nhận yêu cầu tư vấn mới. Bạn có thể tìm luật sư khác cùng lĩnh vực.';
+
+  @override
+  String get consultationRebookNoService =>
+      'Luật sư này hiện chưa mở gói dịch vụ nào để đặt. Bạn có thể tìm luật sư khác cùng lĩnh vực.';
+
+  @override
+  String get consultationReviewTitle => 'Đánh giá buổi tư vấn';
+
+  @override
+  String get consultationReviewPrompt =>
+      'Đánh giá của bạn giúp người khác chọn đúng luật sư.';
+
+  @override
+  String get consultationReviewYours => 'Đánh giá của bạn';
+
+  @override
+  String get consultationReviewRatingRequired => 'Vui lòng chọn số sao';
+
+  @override
+  String get consultationReviewCommentLabel => 'Nhận xét (không bắt buộc)';
+
+  @override
+  String get consultationReviewCommentHint =>
+      'Luật sư tư vấn có rõ ràng, đúng trọng tâm không?';
+
+  @override
+  String get consultationReviewAnonymous => 'Đánh giá ẩn danh';
+
+  @override
+  String get consultationReviewAnonymousHint =>
+      'Tên của bạn không hiện trên trang luật sư. Luật sư vẫn biết đánh giá này của buổi tư vấn nào.';
+
+  @override
+  String get consultationReviewAnonymousBadge => 'Ẩn danh';
+
+  @override
+  String get consultationReviewHidden =>
+      'Đánh giá đã bị quản trị viên ẩn khỏi trang luật sư.';
+
+  @override
+  String get consultationReviewSubmit => 'Gửi đánh giá';
+
+  @override
+  String get consultationReviewSave => 'Lưu thay đổi';
+
+  @override
+  String get consultationReviewEdit => 'Sửa';
+
+  @override
+  String get consultationReportsTitle => 'Báo cáo và khiếu nại';
+
+  @override
+  String consultationDisputeHint(String time) {
+    return 'Nếu buổi tư vấn không như cam kết, bạn có thể khiếu nại đến $time. Thu nhập của luật sư được giữ lại cho đến khi quản trị viên xử lý.';
+  }
+
+  @override
+  String get consultationReportOpen => 'Báo cáo luật sư';
+
+  @override
+  String get consultationDisputeOpen => 'Khiếu nại, yêu cầu hoàn tiền';
+
+  @override
+  String get consultationReportTitle => 'Báo cáo luật sư';
+
+  @override
+  String get consultationReportDescription =>
+      'Quản trị viên sẽ xem xét và phản hồi bạn. Luật sư không thấy báo cáo này.';
+
+  @override
+  String get consultationDisputeTitle => 'Khiếu nại buổi tư vấn';
+
+  @override
+  String consultationDisputeDescription(String amount) {
+    return 'Quản trị viên sẽ xem xét và có thể hoàn một phần hoặc toàn bộ $amount. Luật sư sẽ thấy nội dung khiếu nại.';
+  }
+
+  @override
+  String get consultationReportCategoryLabel => 'Vấn đề';
+
+  @override
+  String get consultationReportCategoryRequired => 'Vui lòng chọn vấn đề';
+
+  @override
+  String get consultationReportDetailsLabel => 'Mô tả cụ thể';
+
+  @override
+  String get consultationDisputeLabel => 'Buổi tư vấn chưa đạt ở điểm nào?';
+
+  @override
+  String consultationReportTooShort(int min) {
+    return 'Vui lòng mô tả ít nhất $min ký tự';
+  }
+
+  @override
+  String get consultationReportSubmit => 'Gửi báo cáo';
+
+  @override
+  String get consultationDisputeSubmit => 'Gửi khiếu nại';
+
+  @override
+  String get consultationReportAdminAnswer => 'Phản hồi của quản trị viên';
+
+  @override
+  String consultationReportRefunded(String amount) {
+    return 'Đã hoàn $amount cho bạn';
+  }
+
+  @override
+  String get consultationReportCategoryMisconduct => 'Vi phạm, thái độ';
+
+  @override
+  String get consultationReportCategoryQuality => 'Chất lượng tư vấn';
+
+  @override
+  String get consultationReportCategoryDispute =>
+      'Khiếu nại, yêu cầu hoàn tiền';
+
+  @override
+  String get consultationReportCategoryOther => 'Khác';
+
+  @override
+  String get consultationReportStatusOpen => 'Chờ xử lý';
+
+  @override
+  String get consultationReportStatusReviewing => 'Đang xem xét';
+
+  @override
+  String get consultationReportStatusResolved => 'Đã xử lý';
+
+  @override
+  String get consultationReportStatusDismissed => 'Bác bỏ';
+
+  @override
+  String get consultationDisputeSectionTitle => 'Khiếu nại hoàn tiền';
+
+  @override
+  String get consultationDisputeClosed =>
+      'Đã hết hạn khiếu nại cho buổi tư vấn này.';
+
+  @override
+  String get consultationReportHint =>
+      'Báo vi phạm, thái độ hoặc chất lượng tư vấn của luật sư. Quản trị viên xem xét, luật sư không thấy báo cáo này.';
+
+  @override
+  String get consultationsTabInProgress => 'Đang diễn ra';
+
+  @override
+  String get consultationsEmptyInProgress =>
+      'Không có buổi tư vấn nào đang diễn ra.';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

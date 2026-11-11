@@ -5,6 +5,14 @@ export enum PaymentProvider {
   MOMO = 'momo',
 }
 
+// Where the top-up was started, so the gateway sends the user back there:
+// the web's result page, or the mobile app through its own URL scheme
+// (mobile-app.md §7).
+export enum TopupClient {
+  WEB = 'web',
+  APP = 'app',
+}
+
 // pending → paid (wallet credited) | cancelled | expired | failed. A gateway
 // confirming payment wins even over cancelled/expired: the money arrived.
 export enum TopupStatus {

@@ -1,8 +1,8 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsEnum, IsInt, Max, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { t } from 'src/i18n/messages';
-import { PaymentProvider } from '../enums/topup.enums';
+import { PaymentProvider, TopupClient } from '../enums/topup.enums';
 
 // VND. MoMo accepts 1,000–50,000,000 per payment; the floor is ours.
 export const MIN_TOPUP_AMOUNT = 10_000;
@@ -19,4 +19,14 @@ export class CreateTopupDto {
   @Min(MIN_TOPUP_AMOUNT, { message: () => t('topup.amountInvalid') })
   @Max(MAX_TOPUP_AMOUNT, { message: () => t('topup.amountInvalid') })
   amount: number;
+
+  @ApiPropertyOptional({
+    enum: TopupClient,
+    default: TopupClient.WEB,
+    description:
+      'app: the gateway returns to the mobile app (APP_TOPUP_RETURN_URL) instead of the web result page',
+  })
+  @IsOptional()
+  @IsEnum(TopupClient, { message: () => t('topup.clientInvalid') })
+  client?: TopupClient;
 }

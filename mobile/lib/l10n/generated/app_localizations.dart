@@ -1448,6 +1448,384 @@ abstract class AppLocalizations {
   /// **'Tìm luật sư khác đang sẵn sàng'**
   String get consultationFindAnother;
 
+  /// No description provided for @consultationsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch hẹn của tôi'**
+  String get consultationsTitle;
+
+  /// No description provided for @consultationsTabUpcoming.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sắp tới'**
+  String get consultationsTabUpcoming;
+
+  /// No description provided for @consultationsTabPast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã qua'**
+  String get consultationsTabPast;
+
+  /// No description provided for @consultationsEmptyUpcoming.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa có lịch hẹn nào sắp tới.'**
+  String get consultationsEmptyUpcoming;
+
+  /// No description provided for @consultationsEmptyPast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có lịch hẹn nào đã qua.'**
+  String get consultationsEmptyPast;
+
+  /// No description provided for @consultationsBookCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lịch mới'**
+  String get consultationsBookCta;
+
+  /// No description provided for @consultationsLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được lịch hẹn.'**
+  String get consultationsLoadError;
+
+  /// No description provided for @consultationsWaitingUntil.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư xác nhận trước {time}'**
+  String consultationsWaitingUntil(String time);
+
+  /// No description provided for @consultationChatHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tin nhắn của phiên này nằm trong hộp thư, mở ra để trao đổi với nhau.'**
+  String get consultationChatHint;
+
+  /// No description provided for @consultationChatOpen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở tin nhắn'**
+  String get consultationChatOpen;
+
+  /// No description provided for @consultationCallOpen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gọi luật sư'**
+  String get consultationCallOpen;
+
+  /// No description provided for @consultationOutcomeTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết quả tư vấn'**
+  String get consultationOutcomeTitle;
+
+  /// No description provided for @consultationOutcomeSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tóm tắt buổi tư vấn'**
+  String get consultationOutcomeSummary;
+
+  /// No description provided for @consultationOutcomeLegalBasis.
+  ///
+  /// In vi, this message translates to:
+  /// **'Căn cứ pháp lý'**
+  String get consultationOutcomeLegalBasis;
+
+  /// No description provided for @consultationOutcomeRecommendations.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khuyến nghị'**
+  String get consultationOutcomeRecommendations;
+
+  /// No description provided for @consultationRebookTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tư vấn tiếp với luật sư này'**
+  String get consultationRebookTitle;
+
+  /// No description provided for @consultationRebookHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên đã kết thúc nên phòng chat chỉ còn để đọc lại. Muốn nhắn tin hay gọi điện tiếp thì đặt một lịch mới với luật sư này.'**
+  String get consultationRebookHint;
+
+  /// No description provided for @consultationRebookCta.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lịch tiếp'**
+  String get consultationRebookCta;
+
+  /// No description provided for @consultationRebookUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư này hiện không nhận yêu cầu tư vấn mới. Bạn có thể tìm luật sư khác cùng lĩnh vực.'**
+  String get consultationRebookUnavailable;
+
+  /// No description provided for @consultationRebookNoService.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư này hiện chưa mở gói dịch vụ nào để đặt. Bạn có thể tìm luật sư khác cùng lĩnh vực.'**
+  String get consultationRebookNoService;
+
+  /// No description provided for @consultationReviewTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh giá buổi tư vấn'**
+  String get consultationReviewTitle;
+
+  /// No description provided for @consultationReviewPrompt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh giá của bạn giúp người khác chọn đúng luật sư.'**
+  String get consultationReviewPrompt;
+
+  /// No description provided for @consultationReviewYours.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh giá của bạn'**
+  String get consultationReviewYours;
+
+  /// No description provided for @consultationReviewRatingRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng chọn số sao'**
+  String get consultationReviewRatingRequired;
+
+  /// No description provided for @consultationReviewCommentLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhận xét (không bắt buộc)'**
+  String get consultationReviewCommentLabel;
+
+  /// No description provided for @consultationReviewCommentHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư tư vấn có rõ ràng, đúng trọng tâm không?'**
+  String get consultationReviewCommentHint;
+
+  /// No description provided for @consultationReviewAnonymous.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh giá ẩn danh'**
+  String get consultationReviewAnonymous;
+
+  /// No description provided for @consultationReviewAnonymousHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên của bạn không hiện trên trang luật sư. Luật sư vẫn biết đánh giá này của buổi tư vấn nào.'**
+  String get consultationReviewAnonymousHint;
+
+  /// No description provided for @consultationReviewAnonymousBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ẩn danh'**
+  String get consultationReviewAnonymousBadge;
+
+  /// No description provided for @consultationReviewHidden.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh giá đã bị quản trị viên ẩn khỏi trang luật sư.'**
+  String get consultationReviewHidden;
+
+  /// No description provided for @consultationReviewSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi đánh giá'**
+  String get consultationReviewSubmit;
+
+  /// No description provided for @consultationReviewSave.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu thay đổi'**
+  String get consultationReviewSave;
+
+  /// No description provided for @consultationReviewEdit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sửa'**
+  String get consultationReviewEdit;
+
+  /// No description provided for @consultationReportsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Báo cáo và khiếu nại'**
+  String get consultationReportsTitle;
+
+  /// No description provided for @consultationDisputeHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nếu buổi tư vấn không như cam kết, bạn có thể khiếu nại đến {time}. Thu nhập của luật sư được giữ lại cho đến khi quản trị viên xử lý.'**
+  String consultationDisputeHint(String time);
+
+  /// No description provided for @consultationReportOpen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Báo cáo luật sư'**
+  String get consultationReportOpen;
+
+  /// No description provided for @consultationDisputeOpen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khiếu nại, yêu cầu hoàn tiền'**
+  String get consultationDisputeOpen;
+
+  /// No description provided for @consultationReportTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Báo cáo luật sư'**
+  String get consultationReportTitle;
+
+  /// No description provided for @consultationReportDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quản trị viên sẽ xem xét và phản hồi bạn. Luật sư không thấy báo cáo này.'**
+  String get consultationReportDescription;
+
+  /// No description provided for @consultationDisputeTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khiếu nại buổi tư vấn'**
+  String get consultationDisputeTitle;
+
+  /// No description provided for @consultationDisputeDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quản trị viên sẽ xem xét và có thể hoàn một phần hoặc toàn bộ {amount}. Luật sư sẽ thấy nội dung khiếu nại.'**
+  String consultationDisputeDescription(String amount);
+
+  /// No description provided for @consultationReportCategoryLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vấn đề'**
+  String get consultationReportCategoryLabel;
+
+  /// No description provided for @consultationReportCategoryRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng chọn vấn đề'**
+  String get consultationReportCategoryRequired;
+
+  /// No description provided for @consultationReportDetailsLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mô tả cụ thể'**
+  String get consultationReportDetailsLabel;
+
+  /// No description provided for @consultationDisputeLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Buổi tư vấn chưa đạt ở điểm nào?'**
+  String get consultationDisputeLabel;
+
+  /// No description provided for @consultationReportTooShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng mô tả ít nhất {min} ký tự'**
+  String consultationReportTooShort(int min);
+
+  /// No description provided for @consultationReportSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi báo cáo'**
+  String get consultationReportSubmit;
+
+  /// No description provided for @consultationDisputeSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi khiếu nại'**
+  String get consultationDisputeSubmit;
+
+  /// No description provided for @consultationReportAdminAnswer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phản hồi của quản trị viên'**
+  String get consultationReportAdminAnswer;
+
+  /// No description provided for @consultationReportRefunded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hoàn {amount} cho bạn'**
+  String consultationReportRefunded(String amount);
+
+  /// No description provided for @consultationReportCategoryMisconduct.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vi phạm, thái độ'**
+  String get consultationReportCategoryMisconduct;
+
+  /// No description provided for @consultationReportCategoryQuality.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chất lượng tư vấn'**
+  String get consultationReportCategoryQuality;
+
+  /// No description provided for @consultationReportCategoryDispute.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khiếu nại, yêu cầu hoàn tiền'**
+  String get consultationReportCategoryDispute;
+
+  /// No description provided for @consultationReportCategoryOther.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khác'**
+  String get consultationReportCategoryOther;
+
+  /// No description provided for @consultationReportStatusOpen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ xử lý'**
+  String get consultationReportStatusOpen;
+
+  /// No description provided for @consultationReportStatusReviewing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang xem xét'**
+  String get consultationReportStatusReviewing;
+
+  /// No description provided for @consultationReportStatusResolved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xử lý'**
+  String get consultationReportStatusResolved;
+
+  /// No description provided for @consultationReportStatusDismissed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bác bỏ'**
+  String get consultationReportStatusDismissed;
+
+  /// No description provided for @consultationDisputeSectionTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khiếu nại hoàn tiền'**
+  String get consultationDisputeSectionTitle;
+
+  /// No description provided for @consultationDisputeClosed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hết hạn khiếu nại cho buổi tư vấn này.'**
+  String get consultationDisputeClosed;
+
+  /// No description provided for @consultationReportHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Báo vi phạm, thái độ hoặc chất lượng tư vấn của luật sư. Quản trị viên xem xét, luật sư không thấy báo cáo này.'**
+  String get consultationReportHint;
+
+  /// No description provided for @consultationsTabInProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang diễn ra'**
+  String get consultationsTabInProgress;
+
+  /// No description provided for @consultationsEmptyInProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có buổi tư vấn nào đang diễn ra.'**
+  String get consultationsEmptyInProgress;
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

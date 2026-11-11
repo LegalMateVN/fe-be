@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/auth_user.dart';
+import '../../router/notification_target.dart';
 import '../../services/core/api_exception.dart';
 import '../../state/account_state.dart';
 import '../../state/auth_state.dart';
@@ -12,8 +14,8 @@ import '../../widgets/ui/dialogs.dart';
 import '../../widgets/ui/state_views.dart';
 
 // The web's notification bell as a page: newest first, more as it scrolls,
-// tap to mark read, "mark all as read". The pages they point to (booking,
-// wallet, chat) come with later steps of mobile-app.md §9.
+// tap to mark read and open its page (router/notification_target.dart; each
+// type gets one as its page lands in steps 4-10), "mark all as read".
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
 
@@ -71,7 +73,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
               ? NotificationTile(
                   notification: state.items[i],
                   role: role,
-                  onTap: () => controller.markRead(state.items[i]),
+                  onTap: () {
+                    controller.markRead(state.items[i]);
+                    final target = notificationTarget(state.items[i], role);
+                    if (target != null) context.push(target);
+                  },
                 )
               : const LoadingView(compact: true),
         ),

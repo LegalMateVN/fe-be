@@ -878,6 +878,42 @@ abstract class AppLocalizations {
   /// **'Luật sư chưa mở dịch vụ tư vấn nào.'**
   String get servicesEmpty;
 
+  /// No description provided for @consultationDetailTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chi tiết lịch hẹn'**
+  String get consultationDetailTitle;
+
+  /// No description provided for @lawyerServicesTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ tư vấn'**
+  String get lawyerServicesTitle;
+
+  /// No description provided for @lawyerScheduleTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch rảnh'**
+  String get lawyerScheduleTitle;
+
+  /// No description provided for @lawyerPracticeTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ hành nghề'**
+  String get lawyerPracticeTitle;
+
+  /// No description provided for @lawyerPreviewTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem trước trang công khai'**
+  String get lawyerPreviewTitle;
+
+  /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
+  ///
+  /// In vi, this message translates to:
+  /// **''**
+  String get zzBlockHoangEnd;
+
   /// No description provided for @minutes.
   ///
   /// In vi, this message translates to:
@@ -1921,6 +1957,48 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Ngôn ngữ, giao diện sáng/tối'**
   String get settingsHint;
+
+  /// No description provided for @walletTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ví của tôi'**
+  String get walletTitle;
+
+  /// No description provided for @walletTopupTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nạp tiền'**
+  String get walletTopupTitle;
+
+  /// No description provided for @topupResultTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết quả nạp tiền'**
+  String get topupResultTitle;
+
+  /// No description provided for @withdrawTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Rút tiền'**
+  String get withdrawTitle;
+
+  /// No description provided for @bankAccountsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản ngân hàng'**
+  String get bankAccountsTitle;
+
+  /// No description provided for @callTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cuộc gọi'**
+  String get callTitle;
+
+  /// Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line.
+  ///
+  /// In vi, this message translates to:
+  /// **''**
+  String get zzBlockHungEnd;
 }
 
 class _AppLocalizationsDelegate

@@ -129,6 +129,12 @@
   "practiceAreas": "Practice areas",
   "services": "Services & fees",
   "servicesEmpty": "This lawyer has no services yet.",
+  "consultationDetailTitle": "Consultation details",
+  "lawyerServicesTitle": "Services",
+  "lawyerScheduleTitle": "Open hours",
+  "lawyerPracticeTitle": "Practice profile",
+  "lawyerPreviewTitle": "Public page preview",
+  "zzBlockHoangEnd": "",
   "minutes": "{n} min",
   "channelChatOnly": "Chat only",
   "channelChatAndCall": "Chat + call",
@@ -302,5 +308,12 @@
   "blockerActiveConsultation": "A consultation has not finished yet.",
   "markAllRead": "Mark all as read",
   "notificationsEmpty": "No notifications yet",
-  "settingsHint": "Language, light/dark look"
+  "settingsHint": "Language, light/dark look",
+  "walletTitle": "My wallet",
+  "walletTopupTitle": "Top up",
+  "topupResultTitle": "Top-up result",
+  "withdrawTitle": "Withdraw",
+  "bankAccountsTitle": "Bank accounts",
+  "callTitle": "Call",
+  "zzBlockHungEnd": ""
 }

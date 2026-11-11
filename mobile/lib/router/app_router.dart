@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../l10n/generated/app_localizations.dart';
 import '../screens/account/account_screen.dart';
 import '../screens/account/change_password_screen.dart';
 import '../screens/account/delete_account_screen.dart';
@@ -14,16 +13,23 @@ import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/client/client_home_screen.dart';
+import '../screens/consultations/consultations_screen.dart';
 import '../screens/assistant/document_viewer_screen.dart';
-import '../screens/common/coming_soon_screen.dart';
 import '../screens/common/splash_screen.dart';
+import '../screens/lawyer/lawyer_consultations_screen.dart';
+import '../screens/lawyer/lawyer_earnings_screen.dart';
 import '../screens/lawyer/lawyer_home_screen.dart';
 import '../screens/lawyers/lawyer_profile_screen.dart';
 import '../screens/lawyers/lawyer_search_screen.dart';
+import '../screens/messages/inbox_screen.dart';
 import '../state/auth_state.dart';
 import '../widgets/layout/client_shell.dart';
 import '../widgets/layout/lawyer_shell.dart';
 import 'redirect.dart';
+import 'routes/booking_routes.dart';
+import 'routes/lawyer_area_routes.dart';
+import 'routes/messaging_routes.dart';
+import 'routes/wallet_routes.dart';
 import 'routes.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -70,49 +76,33 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) =>
             LawyerProfileScreen(slug: state.pathParameters['slug']!),
       ),
+      // One list per workstream (mobile-app.md §11): add pages there, not
+      // here.
+      ...bookingRoutes,
+      ...lawyerAreaRoutes,
+      ...walletRoutes,
+      ...messagingRoutes,
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => ClientShell(shell: shell),
         branches: [
-          _branch(Routes.home, (_) => const ClientHomeScreen()),
-          _branch(Routes.lawyers, (_) => const LawyerSearchScreen()),
-          _branch(Routes.assistant, (_) => const AssistantScreen()),
-          _branch(
-            Routes.consultations,
-            (l10n) => ComingSoonScreen(
-              title: l10n.tabConsultations,
-              icon: Icons.event_note_outlined,
-              requiresSignIn: true,
-            ),
-          ),
-          _branch(Routes.account, (_) => const AccountScreen()),
+          _branch(Routes.home, const ClientHomeScreen()),
+          _branch(Routes.lawyers, const LawyerSearchScreen()),
+          _branch(Routes.assistant, const AssistantScreen()),
+          _branch(Routes.consultations, const ConsultationsScreen()),
+          _branch(Routes.account, const AccountScreen()),
         ],
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => LawyerShell(shell: shell),
         branches: [
-          _branch(Routes.lawyerHome, (_) => const LawyerHomeScreen()),
+          _branch(Routes.lawyerHome, const LawyerHomeScreen()),
           _branch(
             Routes.lawyerConsultations,
-            (l10n) => ComingSoonScreen(
-              title: l10n.tabConsultations,
-              icon: Icons.event_note_outlined,
-            ),
+            const LawyerConsultationsScreen(),
           ),
-          _branch(
-            Routes.lawyerMessages,
-            (l10n) => ComingSoonScreen(
-              title: l10n.tabMessages,
-              icon: Icons.chat_bubble_outline_rounded,
-            ),
-          ),
-          _branch(
-            Routes.lawyerEarnings,
-            (l10n) => ComingSoonScreen(
-              title: l10n.tabEarnings,
-              icon: Icons.account_balance_wallet_outlined,
-            ),
-          ),
-          _branch(Routes.lawyerAccount, (_) => const AccountScreen()),
+          _branch(Routes.lawyerMessages, const InboxScreen()),
+          _branch(Routes.lawyerEarnings, const LawyerEarningsScreen()),
+          _branch(Routes.lawyerAccount, const AccountScreen()),
         ],
       ),
     ],
@@ -124,14 +114,6 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-StatefulShellBranch _branch(
-  String path,
-  Widget Function(AppLocalizations l10n) screen,
-) => StatefulShellBranch(
-  routes: [
-    GoRoute(
-      path: path,
-      builder: (context, _) => screen(AppLocalizations.of(context)),
-    ),
-  ],
+StatefulShellBranch _branch(String path, Widget screen) => StatefulShellBranch(
+  routes: [GoRoute(path: path, builder: (_, _) => screen)],
 );

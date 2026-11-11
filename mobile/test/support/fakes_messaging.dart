@@ -7,7 +7,9 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:legalmate/models/conversation.dart';
 import 'package:legalmate/services/device_input_service.dart';
+import 'package:legalmate/services/realtime_signaling.dart';
 
 import 'fakes.dart';
 
@@ -149,3 +151,60 @@ class FakeMessagePicker implements AttachmentPicker {
 
 PickedFile pickedFile(String name, [int size = 4]) =>
     (name: name, bytes: Uint8List(size));
+
+// Stands in for Agora Signaling (step 6b): records what the controller
+// did and lets a test deliver messages and link changes by hand.
+class FakeSignaling implements SignalingConnection {
+  FakeSignaling(this.fetchToken, this.callbacks);
+
+  final Future<SignalingToken> Function() fetchToken;
+  final SignalingCallbacks callbacks;
+  SignalingToken? credential;
+  bool started = false;
+  bool stopped = false;
+
+  @override
+  Future<void> start() async {
+    credential = await fetchToken();
+    started = true;
+  }
+
+  @override
+  Future<void> stop() async => stopped = true;
+
+  void deliver(String payload) =>
+      callbacks.onDirectMessage(payload, credential!.rtmUserId);
+}
+
+Map<String, dynamic> signalingTokenJson() => {
+  'appId': 'agora-app',
+  'rtmUserId': hintMe,
+  'token': 'rtm-token',
+  'expiresAt': '2027-01-15T09:00:00.000Z',
+  // The hints below are judged against this clock, not the test machine's.
+  'serverTime': '2027-01-15T08:00:30.000Z',
+};
+
+Map<String, dynamic> hintKeyJson() => {
+  'keyId': hintKeyId,
+  'algorithm': 'RS256',
+  'publicKey': hintPublicKey,
+};
+
+// Generated with Node's crypto exactly as backend HintSignerService signs:
+// a throwaway 2048-bit key, hints for `hintRecipient` issued at
+// 1800000000 and expiring 60 s later.
+const hintKeyId =
+    "61444545794ecf1213ca308f889f1777a6795dcdfa0a34029c2719e221f09f7a";
+const hintPublicKey =
+    "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxWdwCU1oG4VhwUmYPQzImFVvjOxM8tUqHxMYBXFkOyMJQQE8tDPNUVmH_nTAmczyhlhgR380BlJB587ct1YZR2pBPTFtA2KUT27oVFYRYZO5L1_l8S_fPjJzeUkXfLFY649aZGmUj8icZ7oqzTicUV6sLakUtir_oxQ8MjrvK1QkWf6dzwmxWUZOicQ7P3GcizVrheIZgfkZPJhTnnoHuPQom-WDPFTKN3u3QDhsOgLjJYSdSv7aGHuqkrcNvg5V9sv_4I8OAMvqk7i5U4ExHAx14qc4LCSJRREHu8F0TAJRiHF1hTqyBtQGldRjrvu7Ci2j4jIc0jz4m7bKtiq34QIDAQAB";
+const hintMe =
+    "abababababababababababababababababababababababababababababababab";
+const hintFirst =
+    "{\"keyId\":\"61444545794ecf1213ca308f889f1777a6795dcdfa0a34029c2719e221f09f7a\",\"payload\":\"eyJzY2hlbWFfdmVyc2lvbiI6MSwidHlwZSI6InJlYWx0aW1lLnN5bmNfcmVxdWlyZWQiLCJpc3N1ZWRfYXQiOjE4MDAwMDAwMDAsImV4cGlyZXNfYXQiOjE4MDAwMDAwNjAsImV2ZW50X2lkIjoiMTExMTExMTEtMTExMS00MTExLTgxMTEtMTExMTExMTExMTExIn0\",\"signature\":\"BzbioCuAp5NwUzqlXpoWktPiFNRN80I111r8X53G1EdpvfFN4L6qe01dZ8yLCefEEfTpp7Rcxsgm6bjv_UxSwEWqLL5ajGIVKos8oE6HTLSA5WIsXDpvQXuqd8-B_nEuzqPjT4Td4-Q3KQU-xojDek9hXiEUjIYC13eim_c2b2nGRkdmy6-StPPNnM6oHu7tKV8PlFFX6BTN8wI7yaRhhxDYFewnzJXn4rZf09O4D3Qj-3s-8foQu6GICIBclhdaDtL-HgdgdVXIvnGj7Wk10akZY6gfwUeTjPCUODGGuWpTkSvqv8sLc3rOPPhKPu0Gu3thwsnTL_DNL7zRMQC4NQ\"}";
+const hintSecond =
+    "{\"keyId\":\"61444545794ecf1213ca308f889f1777a6795dcdfa0a34029c2719e221f09f7a\",\"payload\":\"eyJzY2hlbWFfdmVyc2lvbiI6MSwidHlwZSI6InJlYWx0aW1lLnN5bmNfcmVxdWlyZWQiLCJpc3N1ZWRfYXQiOjE4MDAwMDAwMDAsImV4cGlyZXNfYXQiOjE4MDAwMDAwNjAsImV2ZW50X2lkIjoiMjIyMjIyMjItMjIyMi00MjIyLTgyMjItMjIyMjIyMjIyMjIyIn0\",\"signature\":\"gF7VfIyKQf2ktIAfjjJISpWY47wa0OjBmDyb2eJJwz5WcSpnr84EF1C_qf84_rpkjwcUZCR56Kui51_C35_mS9ZL0axJYxGMIWCJY2vDYgYv6GJUz7sjTWkARuxTAyUpzlS2mDhcgBuc8PbhVxYrUKiRj24ZYPvnf1hR7u3Ito9MkpCGy2os3elYdAvMf9Jvf7uvXnDCVu9cbW7YKDepMFqJOGFeg40AeM1_kS8vwHVlxojFeFNzjPXN2q9MgC_-qKmQlfEOBvgcaOn_9SZolwaUKub4xUeODEW8GIg1Xp7RuKVtmxEdlFBpNi2WEp_IFwpa63ADVM2PezTQb_AxtQ\"}";
+const hintWrongType =
+    "{\"keyId\":\"61444545794ecf1213ca308f889f1777a6795dcdfa0a34029c2719e221f09f7a\",\"payload\":\"eyJzY2hlbWFfdmVyc2lvbiI6MSwidHlwZSI6ImNoYXQubWVzc2FnZSIsImlzc3VlZF9hdCI6MTgwMDAwMDAwMCwiZXhwaXJlc19hdCI6MTgwMDAwMDA2MCwiZXZlbnRfaWQiOiIzMzMzMzMzMy0zMzMzLTQzMzMtODMzMy0zMzMzMzMzMzMzMzMifQ\",\"signature\":\"kUfP8kry445LugMN0xx4mRbk2Hv7vVmAVpSk1R382nFqa-_O6uzEbafTD_2f9utf-P5_p3MeHOUsi96Mk102ImjcrEn_CCK8ENmeheUlGMCPiiXGWpaSE53kuhm-2Q2rxHyZ07hHscUKFDeYC1LNkJ-q0Zd9jVkG4hfcPMpAHrHnVC5xeWlEYoFPEvipZw79TEH_l0xWoiKI0Z30PGZcNkHBTmHDhn8hwmz6ny1wRIkc_XE_-O-NoP60UY6FcLR4ljcX7Qp8o7KkuoP6pmYUkXemqgu33JMOhT82Jjg6sumNyd75ayKYcnokaZEa_SzeyLb5mTAub9LOujkz2jqkbg\"}";
+const hintForSomeoneElse =
+    "{\"keyId\":\"61444545794ecf1213ca308f889f1777a6795dcdfa0a34029c2719e221f09f7a\",\"payload\":\"eyJzY2hlbWFfdmVyc2lvbiI6MSwidHlwZSI6InJlYWx0aW1lLnN5bmNfcmVxdWlyZWQiLCJpc3N1ZWRfYXQiOjE4MDAwMDAwMDAsImV4cGlyZXNfYXQiOjE4MDAwMDAwNjAsImV2ZW50X2lkIjoiNDQ0NDQ0NDQtNDQ0NC00NDQ0LTg0NDQtNDQ0NDQ0NDQ0NDQ0In0\",\"signature\":\"YYHkehQ47whO-c7mSUTWifR0aAtFM0iPtOQ96NFy2ZknVyum9XzG9X6bswuAHo1Yqt4t5pTujqa_2m7kuqrRzXaKQr9pgFM5_CL_eKS1lGWt8Jd_3qPUuQHfdmsnzf1o7KYskukcryrc8eFl_RfdSIT2rO3pxIBRvIgCx8RZSxSkEitRLWrKMV6EfrDFEYN4sNEqJls8pCQ8t0Bb0eV5oe4e2mrRScq4ysAfn_fszVr5H7Fxci0t6DnYDl-Tbo4bBlDQVzxligRAxFwkaJ-Z-bfghS6EfCcHje9zoqxf7Erl58dvy5SzxidNHKrqSliU_J-mg9k-UdFAuPj9b4_jJA\"}";

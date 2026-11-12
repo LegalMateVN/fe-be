@@ -1089,6 +1089,39 @@
   "chatDetailsNoLinks": "Chưa có liên kết nào được gửi.",
   "chatDetailsNoConsultation": "Hiện không có phiên tư vấn nào đang diễn ra giữa hai bên.",
   "chatOpenConsultation": "Mở phiên tư vấn",
+  "callStart": "Gọi thoại",
+  "callStartVideo": "Gọi video",
+  "callCalling": "Đang gọi…",
+  "callIncoming": "{name} đang gọi cho bạn",
+  "@callIncoming": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callAnswer": "Trả lời",
+  "callDecline": "Từ chối",
+  "callHangUp": "Kết thúc",
+  "callInCall": "Đang trong cuộc gọi",
+  "callConnecting": "Đang kết nối…",
+  "callMute": "Tắt micro",
+  "callUnmute": "Mở micro",
+  "callCameraOn": "Bật camera",
+  "callCameraOff": "Tắt camera",
+  "callSpeakerOn": "Bật loa ngoài",
+  "callSpeakerOff": "Tắt loa ngoài",
+  "callSwitchCamera": "Đổi camera",
+  "callCameraDenied": "Không truy cập được camera. Hãy cho LegalMateVN dùng camera trong Cài đặt của máy rồi thử lại.",
+  "callMicDenied": "Không truy cập được micro. Hãy cho LegalMateVN dùng micro trong Cài đặt của máy rồi gọi lại.",
+  "callFailed": "Không kết nối được cuộc gọi. Hãy thử lại.",
+  "callUnavailable": "Tính năng gọi điện chưa được bật",
+  "callNotInProgress": "Chỉ gọi được khi buổi tư vấn đang diễn ra.",
+  "callEnded": "Cuộc gọi đã kết thúc.",
+  "callBack": "Quay lại",
+  "callJoin": "Vào cuộc gọi",
+  "callLater": "Để sau",
+  "callRetry": "Thử lại",
   "zzBlockHungEnd": "",
   "@zzBlockHungEnd": {
     "description": "Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line."

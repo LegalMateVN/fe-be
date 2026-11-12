@@ -29,6 +29,11 @@ export class Notification {
   @Column({ type: 'timestamptz', nullable: true })
   readAt: Date | null;
 
+  // When the push for it went out (or was skipped as stale): the outbox of
+  // PushDispatcherService. Null means not pushed yet.
+  @Column({ type: 'timestamptz', nullable: true })
+  pushedAt: Date | null;
+
   @CreateDateColumn({ type: 'timestamptz' })
   createdAt: Date;
 }

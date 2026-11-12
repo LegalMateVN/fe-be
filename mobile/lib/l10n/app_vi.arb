@@ -1122,6 +1122,10 @@
   "callJoin": "Vào cuộc gọi",
   "callLater": "Để sau",
   "callRetry": "Thử lại",
+  "pushChannelGeneral": "Thông báo chung",
+  "pushChannelMessages": "Tin nhắn",
+  "pushChannelUrgent": "Yêu cầu tư vấn ngay",
+  "pushChannelCalls": "Cuộc gọi đến",
   "zzBlockHungEnd": "",
   "@zzBlockHungEnd": {
     "description": "Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line."

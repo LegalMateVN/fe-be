@@ -2219,5 +2219,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callRetry => 'Try again';
 
   @override
+  String get pushChannelGeneral => 'General';
+
+  @override
+  String get pushChannelMessages => 'Messages';
+
+  @override
+  String get pushChannelUrgent => 'Instant consultation requests';
+
+  @override
+  String get pushChannelCalls => 'Incoming calls';
+
+  @override
   String get zzBlockHungEnd => '';
 }

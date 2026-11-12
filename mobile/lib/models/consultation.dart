@@ -1,5 +1,6 @@
-// Mirrors the client's shapes of frontend/types/consultation.ts and
-// types/report.ts (backend consultation.mapper.ts, report.mapper.ts).
+// Mirrors frontend/types/consultation.ts and types/report.ts (backend
+// consultation.mapper.ts, report.mapper.ts): the client's and the lawyer's
+// shapes.
 
 enum ConsultationMode {
   scheduled,
@@ -122,50 +123,51 @@ class ConsultationOutcome {
   }
 }
 
-// The lawyer, as the client sees them. name is null for a deleted account
-// ("Tài khoản đã xoá").
-class ConsultationLawyer {
-  const ConsultationLawyer({required this.slug, this.name, this.avatarUrl});
+// One side of a consultation as the other sees it. name is null for a
+// deleted account ("Tài khoản đã xoá").
+class ConsultationPerson {
+  ConsultationPerson.fromJson(Map<String, dynamic> json)
+    : name = json['name'] as String?,
+      avatarUrl = json['avatarUrl'] as String?;
 
-  final String slug;
   final String? name;
   final String? avatarUrl;
 
   bool get isDeleted => name == null;
-
-  factory ConsultationLawyer.fromJson(Map<String, dynamic> json) =>
-      ConsultationLawyer(
-        slug: json['slug'] as String? ?? '',
-        name: json['name'] as String?,
-        avatarUrl: json['avatarUrl'] as String?,
-      );
 }
 
-// A row of GET /consultations, and what POST /consultations(/instant)
-// answers.
-class ClientConsultation {
-  const ClientConsultation({
-    required this.slug,
-    required this.mode,
-    required this.channel,
-    required this.status,
-    required this.settlementStatus,
-    required this.startAt,
-    required this.endAt,
-    required this.respondBy,
-    required this.serviceName,
-    required this.price,
-    required this.problemDescription,
-    required this.createdAt,
-    required this.lawyer,
-    required this.canCancel,
-    this.conversationSlug,
-    this.cancelledBy,
-    this.cancelReason,
-    this.outcome,
-    this.completedAt,
-    this.cancelDeadline,
-  });
+// The lawyer, as the client sees them.
+class ConsultationLawyer extends ConsultationPerson {
+  ConsultationLawyer.fromJson(super.json)
+    : slug = json['slug'] as String? ?? '',
+      super.fromJson();
+
+  final String slug;
+}
+
+Map<String, dynamic> _actions(Map<String, dynamic> json) =>
+    json['actions'] as Map<String, dynamic>? ?? const {};
+
+// What both sides see of a consultation (backend toConsultationBase).
+abstract class ConsultationBase {
+  ConsultationBase.fromJson(Map<String, dynamic> json)
+    : slug = json['slug'] as String,
+      conversationSlug = json['conversationSlug'] as String?,
+      mode = ConsultationMode.parse(json['mode']),
+      channel = ConsultationChannel.parse(json['channel']),
+      status = ConsultationStatus.parse(json['status']),
+      settlementStatus = SettlementStatus.parse(json['settlementStatus']),
+      startAt = DateTime.parse(json['startAt'] as String),
+      endAt = DateTime.parse(json['endAt'] as String),
+      respondBy = DateTime.parse(json['respondBy'] as String),
+      serviceName = json['serviceName'] as String? ?? '',
+      price = _int(json['price']),
+      problemDescription = json['problemDescription'] as String? ?? '',
+      cancelledBy = CancelledBy.parse(json['cancelledBy']),
+      cancelReason = json['cancelReason'] as String?,
+      outcome = ConsultationOutcome.fromJson(json['outcome']),
+      completedAt = _date(json['completedAt']),
+      createdAt = DateTime.parse(json['createdAt'] as String);
 
   final String slug;
   // The chat room for this pair; null on a booking made before step 6.
@@ -179,6 +181,7 @@ class ClientConsultation {
   // When the lawyer must have answered the request.
   final DateTime respondBy;
   final String serviceName;
+  // What the client pays.
   final int price;
   final String problemDescription;
   final CancelledBy? cancelledBy;
@@ -187,42 +190,27 @@ class ClientConsultation {
   final ConsultationOutcome? outcome;
   final DateTime? completedAt;
   final DateTime createdAt;
-  final ConsultationLawyer lawyer;
-  final bool canCancel;
-  final DateTime? cancelDeadline;
 
   // An instant request still waiting for the lawyer.
   bool get isWaitingInstant =>
       mode == ConsultationMode.instant &&
       status == ConsultationStatus.requested;
+}
 
-  factory ClientConsultation.fromJson(Map<String, dynamic> json) {
-    final actions = json['actions'] as Map<String, dynamic>? ?? const {};
-    return ClientConsultation(
-      slug: json['slug'] as String,
-      conversationSlug: json['conversationSlug'] as String?,
-      mode: ConsultationMode.parse(json['mode']),
-      channel: ConsultationChannel.parse(json['channel']),
-      status: ConsultationStatus.parse(json['status']),
-      settlementStatus: SettlementStatus.parse(json['settlementStatus']),
-      startAt: DateTime.parse(json['startAt'] as String),
-      endAt: DateTime.parse(json['endAt'] as String),
-      respondBy: DateTime.parse(json['respondBy'] as String),
-      serviceName: json['serviceName'] as String? ?? '',
-      price: _int(json['price']),
-      problemDescription: json['problemDescription'] as String? ?? '',
-      cancelledBy: CancelledBy.parse(json['cancelledBy']),
-      cancelReason: json['cancelReason'] as String?,
-      outcome: ConsultationOutcome.fromJson(json['outcome']),
-      completedAt: _date(json['completedAt']),
-      createdAt: DateTime.parse(json['createdAt'] as String),
-      lawyer: ConsultationLawyer.fromJson(
+// A row of GET /consultations, and what POST /consultations(/instant)
+// answers.
+class ClientConsultation extends ConsultationBase {
+  ClientConsultation.fromJson(super.json)
+    : lawyer = ConsultationLawyer.fromJson(
         json['lawyer'] as Map<String, dynamic>,
       ),
-      canCancel: actions['canCancel'] as bool? ?? false,
-      cancelDeadline: _date(actions['cancelDeadline']),
-    );
-  }
+      canCancel = _actions(json)['canCancel'] as bool? ?? false,
+      cancelDeadline = _date(_actions(json)['cancelDeadline']),
+      super.fromJson();
+
+  final ConsultationLawyer lawyer;
+  final bool canCancel;
+  final DateTime? cancelDeadline;
 }
 
 // The client's review of a consultation.
@@ -365,35 +353,18 @@ class ConsultationReport {
 
 // GET /consultations/:slug.
 class ClientConsultationDetail extends ClientConsultation {
-  const ClientConsultationDetail({
-    required super.slug,
-    required super.mode,
-    required super.channel,
-    required super.status,
-    required super.settlementStatus,
-    required super.startAt,
-    required super.endAt,
-    required super.respondBy,
-    required super.serviceName,
-    required super.price,
-    required super.problemDescription,
-    required super.createdAt,
-    required super.lawyer,
-    required super.canCancel,
-    required this.canReview,
-    required this.reports,
-    required this.canReport,
-    required this.canDispute,
-    super.conversationSlug,
-    super.cancelledBy,
-    super.cancelReason,
-    super.outcome,
-    super.completedAt,
-    super.cancelDeadline,
-    this.review,
-    this.rebook,
-    this.disputeDeadline,
-  });
+  ClientConsultationDetail.fromJson(super.json)
+    : review = ConsultationReview.fromJson(json['review']),
+      canReview = json['canReview'] as bool? ?? false,
+      rebook = ConsultationRebook.fromJson(json['rebook']),
+      reports = [
+        for (final report in json['reports'] as List? ?? const [])
+          ConsultationReport.fromJson(report as Map<String, dynamic>),
+      ],
+      canReport = json['canReport'] as bool? ?? false,
+      canDispute = json['canDispute'] as bool? ?? false,
+      disputeDeadline = _date(json['disputeDeadline']),
+      super.fromJson();
 
   final ConsultationReview? review;
   final bool canReview;
@@ -404,40 +375,63 @@ class ClientConsultationDetail extends ClientConsultation {
   final bool canReport;
   final bool canDispute;
   final DateTime? disputeDeadline;
+}
 
-  factory ClientConsultationDetail.fromJson(Map<String, dynamic> json) {
-    final base = ClientConsultation.fromJson(json);
-    return ClientConsultationDetail(
-      slug: base.slug,
-      conversationSlug: base.conversationSlug,
-      mode: base.mode,
-      channel: base.channel,
-      status: base.status,
-      settlementStatus: base.settlementStatus,
-      startAt: base.startAt,
-      endAt: base.endAt,
-      respondBy: base.respondBy,
-      serviceName: base.serviceName,
-      price: base.price,
-      problemDescription: base.problemDescription,
-      cancelledBy: base.cancelledBy,
-      cancelReason: base.cancelReason,
-      outcome: base.outcome,
-      completedAt: base.completedAt,
-      createdAt: base.createdAt,
-      lawyer: base.lawyer,
-      canCancel: base.canCancel,
-      cancelDeadline: base.cancelDeadline,
-      review: ConsultationReview.fromJson(json['review']),
-      canReview: json['canReview'] as bool? ?? false,
-      rebook: ConsultationRebook.fromJson(json['rebook']),
-      reports: [
-        for (final report in json['reports'] as List? ?? const [])
-          ConsultationReport.fromJson(report as Map<String, dynamic>),
-      ],
-      canReport: json['canReport'] as bool? ?? false,
-      canDispute: json['canDispute'] as bool? ?? false,
-      disputeDeadline: _date(json['disputeDeadline']),
-    );
-  }
+// The tabs of GET /lawyer/consultations: requests to answer (the one
+// expiring first on top), accepted and running (soonest first), and the
+// history (the one that ended last first).
+enum LawyerConsultationTab {
+  requests,
+  upcoming,
+  past;
+
+  String get value => name;
+}
+
+// A row of GET /lawyer/consultations (backend toLawyerConsultation): the
+// client, the split of the price, and what the lawyer can do next.
+class LawyerConsultation extends ConsultationBase {
+  LawyerConsultation.fromJson(super.json)
+    : client = ConsultationPerson.fromJson(
+        json['client'] as Map<String, dynamic>,
+      ),
+      platformFee = _int(json['platformFee']),
+      lawyerEarning = _int(json['lawyerEarning']),
+      settleAt = _date(json['settleAt']),
+      canRespond = _actions(json)['canRespond'] as bool? ?? false,
+      canCancel = _actions(json)['canCancel'] as bool? ?? false,
+      cancelDeadline = _date(_actions(json)['cancelDeadline']),
+      canSubmitSummary = _actions(json)['canSubmitSummary'] as bool? ?? false,
+      super.fromJson();
+
+  final ConsultationPerson client;
+  final int platformFee;
+  // The price minus the fee: what the lawyer gets once it is completed.
+  final int lawyerEarning;
+  // When a released earning becomes withdrawable.
+  final DateTime? settleAt;
+  // Accept or reject a request still in time.
+  final bool canRespond;
+  final bool canCancel;
+  final DateTime? cancelDeadline;
+  // Running: sending the outcome completes it.
+  final bool canSubmitSummary;
+
+  // Running past its end with no outcome yet.
+  bool isOverdue(DateTime now) =>
+      status == ConsultationStatus.inProgress && !endAt.isAfter(now);
+}
+
+// GET /lawyer/consultations/:slug: a row plus the client's review and
+// dispute.
+class LawyerConsultationDetail extends LawyerConsultation {
+  LawyerConsultationDetail.fromJson(super.json)
+    : review = ConsultationReview.fromJson(json['review']),
+      dispute = json['dispute'] is Map<String, dynamic>
+          ? ConsultationReport.fromJson(json['dispute'] as Map<String, dynamic>)
+          : null,
+      super.fromJson();
+
+  final ConsultationReview? review;
+  final ConsultationReport? dispute;
 }

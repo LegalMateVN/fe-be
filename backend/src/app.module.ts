@@ -26,6 +26,7 @@ import { GeminiModelModule } from './modules/gemini-model/gemini-model.module';
 import { GeminiProviderModule } from './modules/gemini-provider/gemini-provider.module';
 import { HealthModule } from './modules/health/health.module';
 import { LawyerModule } from './modules/lawyer/lawyer.module';
+import { PushModule } from './modules/push/push.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
 import { PracticeAreaModule } from './modules/practice-area/practice-area.module';
@@ -103,6 +104,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
     PracticeAreaModule,
     PlatformSettingsModule,
     NotificationModule,
+    PushModule,
     LawyerModule,
     ConsultationModule,
     ReviewModule,

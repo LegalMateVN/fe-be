@@ -1,8 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PageOptionsDto, Paginated, paginate } from 'src/common/pagination';
 import { Role } from 'src/global/globalEnum';
 import { EntityManager, IsNull, Repository } from 'typeorm';
+import { PushDispatcherService } from '../push/push-dispatcher.service';
 import { User } from '../user/entities/user.entity';
 import { Notification, NotificationData } from './entities/notification.entity';
 import { NotificationType } from './enums/notification-type.enum';
@@ -12,6 +13,8 @@ export class NotificationService {
   constructor(
     @InjectRepository(Notification)
     private readonly repository: Repository<Notification>,
+    // Optional so tests that only exercise the bell need not provide it.
+    @Optional() private readonly push?: PushDispatcherService,
   ) {}
 
   // `manager` lets a caller create the notification inside its own DB
@@ -24,6 +27,8 @@ export class NotificationService {
   ): Promise<void> {
     const repo = manager?.getRepository(Notification) ?? this.repository;
     await repo.insert({ userId, type, data });
+    // Only a nudge: the dispatcher sends once the row is committed.
+    this.push?.nudge();
   }
 
   async notifyAdmins(

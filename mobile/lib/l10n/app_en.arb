@@ -793,5 +793,9 @@
   "callJoin": "Join call",
   "callLater": "Later",
   "callRetry": "Try again",
+  "pushChannelGeneral": "General",
+  "pushChannelMessages": "Messages",
+  "pushChannelUrgent": "Instant consultation requests",
+  "pushChannelCalls": "Incoming calls",
   "zzBlockHungEnd": ""
 }

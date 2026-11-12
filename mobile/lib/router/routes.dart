@@ -105,9 +105,15 @@ abstract final class Routes {
   static String conversation(String slug) =>
       '$messages/${Uri.encodeComponent(slug)}';
 
+  // A call of the conversation's consultation. `video` starts it with the
+  // camera on (the web's "Gọi video").
   static const callPattern = '/me/call/:slug';
-  static String call(String conversationSlug) =>
-      '/me/call/${Uri.encodeComponent(conversationSlug)}';
+  static String call(String conversationSlug, {bool video = false}) =>
+      '/me/call/${Uri.encodeComponent(conversationSlug)}'
+      '${video ? '?video=1' : ''}';
+  static bool isCall(String path, String conversationSlug) =>
+      path == '/me/call/$conversationSlug' ||
+      path == '/me/call/${Uri.encodeComponent(conversationSlug)}';
 
   // (Hùng: new paths above this line.)
 }

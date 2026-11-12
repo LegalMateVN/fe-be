@@ -760,5 +760,38 @@
   "chatDetailsNoLinks": "No links have been shared yet.",
   "chatDetailsNoConsultation": "No consultation is running between you two right now.",
   "chatOpenConsultation": "Open the consultation",
+  "callStart": "Voice call",
+  "callStartVideo": "Video call",
+  "callCalling": "Calling…",
+  "callIncoming": "{name} is calling you",
+  "@callIncoming": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callAnswer": "Answer",
+  "callDecline": "Decline",
+  "callHangUp": "Hang up",
+  "callInCall": "In a call",
+  "callConnecting": "Connecting…",
+  "callMute": "Mute",
+  "callUnmute": "Unmute",
+  "callCameraOn": "Camera on",
+  "callCameraOff": "Camera off",
+  "callSpeakerOn": "Speaker on",
+  "callSpeakerOff": "Speaker off",
+  "callSwitchCamera": "Flip camera",
+  "callCameraDenied": "No access to the camera. Allow LegalMateVN to use it in the phone's Settings and try again.",
+  "callMicDenied": "No access to the microphone. Allow LegalMateVN to use it in the phone's Settings and call again.",
+  "callFailed": "The call could not connect. Please try again.",
+  "callUnavailable": "Calling is not enabled",
+  "callNotInProgress": "A call is only possible while the consultation is running.",
+  "callEnded": "The call has ended.",
+  "callBack": "Back",
+  "callJoin": "Join call",
+  "callLater": "Later",
+  "callRetry": "Try again",
   "zzBlockHungEnd": ""
 }

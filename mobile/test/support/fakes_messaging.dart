@@ -7,7 +7,11 @@ library;
 
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart';
+import 'package:legalmate/models/call.dart';
 import 'package:legalmate/models/conversation.dart';
+import 'package:legalmate/services/call_media.dart';
+import 'package:legalmate/services/call_ringtone.dart';
 import 'package:legalmate/services/device_input_service.dart';
 import 'package:legalmate/services/realtime_signaling.dart';
 
@@ -52,6 +56,9 @@ Map<String, dynamic> roomJson({
   bool hasStarted = true,
   int unread = 0,
   Map<String, dynamic>? party,
+  bool canCall = false,
+  String? callBlockedReason = 'not_a_call_service',
+  Map<String, dynamic>? activeCall,
 }) => {
   'conversationSlug': slug,
   'otherParty': party ?? partyJson(),
@@ -68,9 +75,9 @@ Map<String, dynamic> roomJson({
   'blockedReason': blockedReason,
   'roomOpensBeforeMinutes': 15,
   'unreadCount': unread,
-  'canCall': false,
-  'callBlockedReason': 'not_a_call_service',
-  'activeCall': null,
+  'canCall': canCall,
+  'callBlockedReason': canCall ? null : callBlockedReason,
+  'activeCall': activeCall,
 };
 
 Map<String, dynamic> messageJson(
@@ -208,3 +215,103 @@ const hintWrongType =
     "{\"keyId\":\"61444545794ecf1213ca308f889f1777a6795dcdfa0a34029c2719e221f09f7a\",\"payload\":\"eyJzY2hlbWFfdmVyc2lvbiI6MSwidHlwZSI6ImNoYXQubWVzc2FnZSIsImlzc3VlZF9hdCI6MTgwMDAwMDAwMCwiZXhwaXJlc19hdCI6MTgwMDAwMDA2MCwiZXZlbnRfaWQiOiIzMzMzMzMzMy0zMzMzLTQzMzMtODMzMy0zMzMzMzMzMzMzMzMifQ\",\"signature\":\"kUfP8kry445LugMN0xx4mRbk2Hv7vVmAVpSk1R382nFqa-_O6uzEbafTD_2f9utf-P5_p3MeHOUsi96Mk102ImjcrEn_CCK8ENmeheUlGMCPiiXGWpaSE53kuhm-2Q2rxHyZ07hHscUKFDeYC1LNkJ-q0Zd9jVkG4hfcPMpAHrHnVC5xeWlEYoFPEvipZw79TEH_l0xWoiKI0Z30PGZcNkHBTmHDhn8hwmz6ny1wRIkc_XE_-O-NoP60UY6FcLR4ljcX7Qp8o7KkuoP6pmYUkXemqgu33JMOhT82Jjg6sumNyd75ayKYcnokaZEa_SzeyLb5mTAub9LOujkz2jqkbg\"}";
 const hintForSomeoneElse =
     "{\"keyId\":\"61444545794ecf1213ca308f889f1777a6795dcdfa0a34029c2719e221f09f7a\",\"payload\":\"eyJzY2hlbWFfdmVyc2lvbiI6MSwidHlwZSI6InJlYWx0aW1lLnN5bmNfcmVxdWlyZWQiLCJpc3N1ZWRfYXQiOjE4MDAwMDAwMDAsImV4cGlyZXNfYXQiOjE4MDAwMDAwNjAsImV2ZW50X2lkIjoiNDQ0NDQ0NDQtNDQ0NC00NDQ0LTg0NDQtNDQ0NDQ0NDQ0NDQ0In0\",\"signature\":\"YYHkehQ47whO-c7mSUTWifR0aAtFM0iPtOQ96NFy2ZknVyum9XzG9X6bswuAHo1Yqt4t5pTujqa_2m7kuqrRzXaKQr9pgFM5_CL_eKS1lGWt8Jd_3qPUuQHfdmsnzf1o7KYskukcryrc8eFl_RfdSIT2rO3pxIBRvIgCx8RZSxSkEitRLWrKMV6EfrDFEYN4sNEqJls8pCQ8t0Bb0eV5oe4e2mrRScq4ysAfn_fszVr5H7Fxci0t6DnYDl-Tbo4bBlDQVzxligRAxFwkaJ-Z-bfghS6EfCcHje9zoqxf7Erl58dvy5SzxidNHKrqSliU_J-mg9k-UdFAuPj9b4_jJA\"}";
+
+// ---------------------------------------------------------------------------
+// Calls (step 7).
+
+// The call a room reports. `ringingFor` is how long ringing has left.
+Map<String, dynamic> activeCallJson({
+  int callId = 7,
+  bool mine = false,
+  bool answered = false,
+  Duration ringingFor = const Duration(seconds: 40),
+}) {
+  final now = DateTime.now().toUtc();
+  return {
+    'callId': callId,
+    'startedAt': now.subtract(const Duration(seconds: 5)).toIso8601String(),
+    'answeredAt': answered
+        ? now.subtract(const Duration(seconds: 3)).toIso8601String()
+        : null,
+    'mine': mine,
+    'ringingUntil': now.add(ringingFor).toIso8601String(),
+  };
+}
+
+// POST /consultations/:slug/call.
+Map<String, dynamic> callCredentialJson({bool mine = true}) => {
+  ...activeCallJson(mine: mine, answered: !mine),
+  'roomId': 'consultation-call-7',
+  'appId': 'agora-app',
+  'token': 'rtc-token',
+  'uid': 1,
+  'expiresAt': '2027-01-15T09:00:00.000Z',
+};
+
+// GET /conversations/current-call while somebody rings us.
+Map<String, dynamic> currentCallJson({int callId = 7}) => {
+  'conversationSlug': conversationSlug,
+  'consultationSlug': 'consult-1',
+  'serviceName': 'Tư vấn qua điện thoại',
+  'otherParty': partyJson(),
+  'call': activeCallJson(callId: callId),
+};
+
+// Stands in for Agora RTC: records what the controller asked for.
+class FakeCallMedia implements CallMedia {
+  FakeCallMedia(this.callbacks, {this.failStart, this.refuseCamera = false});
+
+  final CallMediaCallbacks callbacks;
+  final CallFailure? failStart;
+  final bool refuseCamera;
+  CallCredential? credential;
+  bool muted = false;
+  bool cameraOn = false;
+  bool? speakerOn;
+  bool stopped = false;
+
+  @override
+  Future<void> start(CallCredential credential) async {
+    final failure = failStart;
+    if (failure != null) throw CallStartError(failure);
+    this.credential = credential;
+  }
+
+  @override
+  Future<void> setMuted(bool muted) async => this.muted = muted;
+
+  @override
+  Future<void> setCameraOn(bool on) async {
+    if (on && refuseCamera) throw const CallStartError(CallFailure.camera);
+    cameraOn = on;
+  }
+
+  @override
+  Future<void> setSpeakerOn(bool on) async => speakerOn = on;
+
+  @override
+  Future<void> switchCamera() async {}
+
+  @override
+  Widget localView() => const SizedBox(key: Key('fake.localView'));
+
+  @override
+  Widget remoteView() => const SizedBox(key: Key('fake.remoteView'));
+
+  @override
+  Future<void> stop() async => stopped = true;
+}
+
+class FakeRingtone implements CallRingtone {
+  bool playing = false;
+  int plays = 0;
+
+  @override
+  Future<void> play() async {
+    playing = true;
+    plays++;
+  }
+
+  @override
+  Future<void> stop() async => playing = false;
+}

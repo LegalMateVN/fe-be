@@ -7,6 +7,8 @@ import '../../models/auth_user.dart';
 import '../../router/routes.dart';
 import '../../state/auth_state.dart';
 import '../../state/messaging_state.dart';
+import '../../widgets/call/call_bar.dart';
+import '../../widgets/call/call_header_buttons.dart';
 import '../../widgets/layout/detail_scaffold.dart';
 import '../../widgets/messenger/conversation_details_sheet.dart';
 import '../../widgets/messenger/conversation_title.dart';
@@ -16,7 +18,8 @@ import '../../widgets/ui/circle_icon_button.dart';
 import '../../widgets/ui/state_views.dart';
 
 // One conversation, for both roles (mobile-app.md §8.2, step 6): the
-// thread, the composer, and the details sheet behind the info button.
+// thread, the composer, the details sheet behind the info button, and the
+// call buttons and bar (step 7).
 class ConversationScreen extends ConsumerWidget {
   const ConversationScreen({super.key, required this.slug});
 
@@ -45,6 +48,7 @@ class ConversationScreen extends ConsumerWidget {
       title: l10n.tabMessages,
       titleWidget: ConversationTitle(room: room),
       actions: [
+        CallHeaderButtons(room: room),
         CircleIconButton(
           key: const Key('chat.detailsButton'),
           icon: Icons.info_outline_rounded,
@@ -63,6 +67,7 @@ class ConversationScreen extends ConsumerWidget {
       ],
       body: Column(
         children: [
+          CallBar(room: room),
           Expanded(child: MessageThread(slug: slug)),
           MessageComposer(slug: slug),
         ],

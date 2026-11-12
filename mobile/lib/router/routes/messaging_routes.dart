@@ -21,8 +21,10 @@ final messagingRoutes = <RouteBase>[
   ),
   GoRoute(
     path: Routes.callPattern,
-    builder: (_, state) =>
-        CallScreen(conversationSlug: state.pathParameters['slug']!),
+    builder: (_, state) => CallScreen(
+      conversationSlug: state.pathParameters['slug']!,
+      withVideo: state.uri.queryParameters['video'] == '1',
+    ),
   ),
 ];
 

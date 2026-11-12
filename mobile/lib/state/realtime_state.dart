@@ -182,7 +182,14 @@ class RealtimeController extends Notifier<RealtimeState> {
   }
 
   // Tells every chat screen to refetch what it shows.
-  void requestSync() => state = state.copyWith(syncTick: state.syncTick + 1);
+  // Safe after sign-out: a screen closing late may still ask.
+  void requestSync() {
+    if (!ref.mounted) return;
+    state = state.copyWith(syncTick: state.syncTick + 1);
+  }
+
+  // True while the app is in the background.
+  bool get paused => _paused;
 
   void pause() => _paused = true;
 

@@ -52,3 +52,35 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// Agora Signaling and Agora RTC both ship libaosl.so. agora_rtm 2.2.6 pulls
+// the "special" RTM build, which bundles aosl 1.2.13, while RTC 4.6.4
+// brings aosl 1.3.5 on its own. Agora's answer for RTM 2.2.2-2.2.6 when
+// Signaling's aosl is the older one is the lite RTM build, which carries
+// no aosl and uses RTC's (docs.agora.io FAQ "rtm2_rtc_integration_issue").
+//
+// agora_rtc_engine pulls Agora's full SDK. A consultation call needs
+// voice, video and the noise / echo cancellers only; the other extensions
+// (beauty, virtual background, screen sharing, spatial audio, face
+// tracking, AV1...) are about 15 MB per ABI the app would never load.
+val unusedAgoraExtensions = listOf(
+    "audio-beauty",
+    "clear-vision",
+    "full-content-inspect",
+    "screen-capture",
+    "full-virtual-background",
+    "spatial-audio",
+    "full-screen-sharing",
+    "full-vqa",
+    "full-face-detect",
+    "full-face-capture",
+    "full-voice-drive",
+    "full-video-av1-codec-enc",
+)
+configurations.all {
+    unusedAgoraExtensions.forEach { exclude(group = "io.agora.rtc", module = it) }
+    resolutionStrategy.dependencySubstitution {
+        substitute(module("io.agora:agora-rtm-special"))
+            .using(module("io.agora:agora-rtm-lite:2.2.6"))
+    }
+}

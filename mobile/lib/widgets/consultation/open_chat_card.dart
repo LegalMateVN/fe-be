@@ -16,10 +16,13 @@ class OpenChatCard extends StatelessWidget {
     super.key,
     required this.conversationSlug,
     this.canCall = false,
+    this.callLabel,
   });
 
   final String conversationSlug;
   final bool canCall;
+  // Who is called; "Gọi luật sư" when not given (the client's side).
+  final String? callLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +65,7 @@ class OpenChatCard extends StatelessWidget {
                 Expanded(
                   child: AppButton(
                     key: const Key('consultation.call'),
-                    label: l10n.consultationCallOpen,
+                    label: callLabel ?? l10n.consultationCallOpen,
                     icon: Icons.call_outlined,
                     variant: AppButtonVariant.outline,
                     compact: true,

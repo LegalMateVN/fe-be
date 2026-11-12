@@ -125,7 +125,7 @@ class ConsultationOverviewCard extends ConsumerWidget {
                   : l10n.consultationCancel,
               icon: Icons.event_busy_outlined,
               variant: AppButtonVariant.brand,
-              onPressed: () => CancelConsultationSheet.show(context, c),
+              onPressed: () => CancelConsultationSheet.show(context, ref, c),
             ),
           ],
         ],

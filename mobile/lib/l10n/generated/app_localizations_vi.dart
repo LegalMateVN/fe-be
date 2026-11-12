@@ -2179,5 +2179,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callRetry => 'Thử lại';
 
   @override
+  String get pushChannelGeneral => 'Thông báo chung';
+
+  @override
+  String get pushChannelMessages => 'Tin nhắn';
+
+  @override
+  String get pushChannelUrgent => 'Yêu cầu tư vấn ngay';
+
+  @override
+  String get pushChannelCalls => 'Cuộc gọi đến';
+
+  @override
   String get zzBlockHungEnd => '';
 }

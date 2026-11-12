@@ -75,7 +75,7 @@ ENV NODE_ENV=production
 # toàn bộ ký tự tiếng Việt, "No Tofu" đúng nghĩa đen) đánh đổi số đo không
 # khớp Times New Roman tuyệt đối, lấy lại bố cục trang ổn định — ưu tiên bố
 # cục đúng hơn là giống hệt font gốc.
-ARG LIBREOFFICE_VERSION=26.2.6
+ARG LIBREOFFICE_VERSION=26.2.7
 RUN apt-get update && apt-get install -y --no-install-recommends \
         wget \
         ca-certificates \

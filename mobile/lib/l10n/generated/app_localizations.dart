@@ -3854,6 +3854,162 @@ abstract class AppLocalizations {
   /// **'Mở phiên tư vấn'**
   String get chatOpenConsultation;
 
+  /// No description provided for @callStart.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gọi thoại'**
+  String get callStart;
+
+  /// No description provided for @callStartVideo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gọi video'**
+  String get callStartVideo;
+
+  /// No description provided for @callCalling.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang gọi…'**
+  String get callCalling;
+
+  /// No description provided for @callIncoming.
+  ///
+  /// In vi, this message translates to:
+  /// **'{name} đang gọi cho bạn'**
+  String callIncoming(String name);
+
+  /// No description provided for @callAnswer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trả lời'**
+  String get callAnswer;
+
+  /// No description provided for @callDecline.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ chối'**
+  String get callDecline;
+
+  /// No description provided for @callHangUp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết thúc'**
+  String get callHangUp;
+
+  /// No description provided for @callInCall.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang trong cuộc gọi'**
+  String get callInCall;
+
+  /// No description provided for @callConnecting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang kết nối…'**
+  String get callConnecting;
+
+  /// No description provided for @callMute.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tắt micro'**
+  String get callMute;
+
+  /// No description provided for @callUnmute.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở micro'**
+  String get callUnmute;
+
+  /// No description provided for @callCameraOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật camera'**
+  String get callCameraOn;
+
+  /// No description provided for @callCameraOff.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tắt camera'**
+  String get callCameraOff;
+
+  /// No description provided for @callSpeakerOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật loa ngoài'**
+  String get callSpeakerOn;
+
+  /// No description provided for @callSpeakerOff.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tắt loa ngoài'**
+  String get callSpeakerOff;
+
+  /// No description provided for @callSwitchCamera.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi camera'**
+  String get callSwitchCamera;
+
+  /// No description provided for @callCameraDenied.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không truy cập được camera. Hãy cho LegalMateVN dùng camera trong Cài đặt của máy rồi thử lại.'**
+  String get callCameraDenied;
+
+  /// No description provided for @callMicDenied.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không truy cập được micro. Hãy cho LegalMateVN dùng micro trong Cài đặt của máy rồi gọi lại.'**
+  String get callMicDenied;
+
+  /// No description provided for @callFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không kết nối được cuộc gọi. Hãy thử lại.'**
+  String get callFailed;
+
+  /// No description provided for @callUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tính năng gọi điện chưa được bật'**
+  String get callUnavailable;
+
+  /// No description provided for @callNotInProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ gọi được khi buổi tư vấn đang diễn ra.'**
+  String get callNotInProgress;
+
+  /// No description provided for @callEnded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cuộc gọi đã kết thúc.'**
+  String get callEnded;
+
+  /// No description provided for @callBack.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quay lại'**
+  String get callBack;
+
+  /// No description provided for @callJoin.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vào cuộc gọi'**
+  String get callJoin;
+
+  /// No description provided for @callLater.
+  ///
+  /// In vi, this message translates to:
+  /// **'Để sau'**
+  String get callLater;
+
+  /// No description provided for @callRetry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử lại'**
+  String get callRetry;
+
   /// Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line.
   ///
   /// In vi, this message translates to:

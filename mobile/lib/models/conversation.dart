@@ -1,3 +1,5 @@
+import 'call.dart';
+
 // The chat between a client and a lawyer (frontend/types/conversation.ts,
 // phase2-data-model.md §3.2). A pair keeps one conversation across every
 // consultation they have together; sending is only open while one is in
@@ -161,8 +163,8 @@ class RoomConsultation {
       );
 }
 
-// GET /conversations/:slug: who, what is in progress, whether we may send.
-// The call fields (canCall, activeCall) come with the calls step (B3).
+// GET /conversations/:slug: who, what is in progress, whether we may send
+// and call, and the call the room has right now.
 class ChatRoom {
   const ChatRoom({
     required this.conversationSlug,
@@ -172,6 +174,9 @@ class ChatRoom {
     required this.unreadCount,
     this.activeConsultation,
     this.blockedReason,
+    this.canCall = false,
+    this.callBlockedReason,
+    this.activeCall,
   });
 
   final String conversationSlug;
@@ -181,6 +186,9 @@ class ChatRoom {
   final SendBlockedReason? blockedReason;
   final int roomOpensBeforeMinutes;
   final int unreadCount;
+  final bool canCall;
+  final CallBlockedReason? callBlockedReason;
+  final ActiveCall? activeCall;
 
   factory ChatRoom.fromJson(Map<String, dynamic> json) {
     final consultation = json['activeConsultation'] as Map<String, dynamic>?;
@@ -197,6 +205,9 @@ class ChatRoom {
       roomOpensBeforeMinutes:
           (json['roomOpensBeforeMinutes'] as num?)?.toInt() ?? 0,
       unreadCount: (json['unreadCount'] as num?)?.toInt() ?? 0,
+      canCall: json['canCall'] as bool? ?? false,
+      callBlockedReason: CallBlockedReason.parse(json['callBlockedReason']),
+      activeCall: ActiveCall.maybe(json['activeCall']),
     );
   }
 }

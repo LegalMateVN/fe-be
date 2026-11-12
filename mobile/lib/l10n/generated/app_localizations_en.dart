@@ -2136,5 +2136,88 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatOpenConsultation => 'Open the consultation';
 
   @override
+  String get callStart => 'Voice call';
+
+  @override
+  String get callStartVideo => 'Video call';
+
+  @override
+  String get callCalling => 'Calling…';
+
+  @override
+  String callIncoming(String name) {
+    return '$name is calling you';
+  }
+
+  @override
+  String get callAnswer => 'Answer';
+
+  @override
+  String get callDecline => 'Decline';
+
+  @override
+  String get callHangUp => 'Hang up';
+
+  @override
+  String get callInCall => 'In a call';
+
+  @override
+  String get callConnecting => 'Connecting…';
+
+  @override
+  String get callMute => 'Mute';
+
+  @override
+  String get callUnmute => 'Unmute';
+
+  @override
+  String get callCameraOn => 'Camera on';
+
+  @override
+  String get callCameraOff => 'Camera off';
+
+  @override
+  String get callSpeakerOn => 'Speaker on';
+
+  @override
+  String get callSpeakerOff => 'Speaker off';
+
+  @override
+  String get callSwitchCamera => 'Flip camera';
+
+  @override
+  String get callCameraDenied =>
+      'No access to the camera. Allow LegalMateVN to use it in the phone\'s Settings and try again.';
+
+  @override
+  String get callMicDenied =>
+      'No access to the microphone. Allow LegalMateVN to use it in the phone\'s Settings and call again.';
+
+  @override
+  String get callFailed => 'The call could not connect. Please try again.';
+
+  @override
+  String get callUnavailable => 'Calling is not enabled';
+
+  @override
+  String get callNotInProgress =>
+      'A call is only possible while the consultation is running.';
+
+  @override
+  String get callEnded => 'The call has ended.';
+
+  @override
+  String get callBack => 'Back';
+
+  @override
+  String get callJoin => 'Join call';
+
+  @override
+  String get callLater => 'Later';
+
+  @override
+  String get callRetry => 'Try again';
+
+  @override
   String get zzBlockHungEnd => '';
 }

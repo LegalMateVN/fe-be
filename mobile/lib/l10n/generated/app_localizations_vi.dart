@@ -2097,5 +2097,87 @@ class AppLocalizationsVi extends AppLocalizations {
   String get chatOpenConsultation => 'Mở phiên tư vấn';
 
   @override
+  String get callStart => 'Gọi thoại';
+
+  @override
+  String get callStartVideo => 'Gọi video';
+
+  @override
+  String get callCalling => 'Đang gọi…';
+
+  @override
+  String callIncoming(String name) {
+    return '$name đang gọi cho bạn';
+  }
+
+  @override
+  String get callAnswer => 'Trả lời';
+
+  @override
+  String get callDecline => 'Từ chối';
+
+  @override
+  String get callHangUp => 'Kết thúc';
+
+  @override
+  String get callInCall => 'Đang trong cuộc gọi';
+
+  @override
+  String get callConnecting => 'Đang kết nối…';
+
+  @override
+  String get callMute => 'Tắt micro';
+
+  @override
+  String get callUnmute => 'Mở micro';
+
+  @override
+  String get callCameraOn => 'Bật camera';
+
+  @override
+  String get callCameraOff => 'Tắt camera';
+
+  @override
+  String get callSpeakerOn => 'Bật loa ngoài';
+
+  @override
+  String get callSpeakerOff => 'Tắt loa ngoài';
+
+  @override
+  String get callSwitchCamera => 'Đổi camera';
+
+  @override
+  String get callCameraDenied =>
+      'Không truy cập được camera. Hãy cho LegalMateVN dùng camera trong Cài đặt của máy rồi thử lại.';
+
+  @override
+  String get callMicDenied =>
+      'Không truy cập được micro. Hãy cho LegalMateVN dùng micro trong Cài đặt của máy rồi gọi lại.';
+
+  @override
+  String get callFailed => 'Không kết nối được cuộc gọi. Hãy thử lại.';
+
+  @override
+  String get callUnavailable => 'Tính năng gọi điện chưa được bật';
+
+  @override
+  String get callNotInProgress => 'Chỉ gọi được khi buổi tư vấn đang diễn ra.';
+
+  @override
+  String get callEnded => 'Cuộc gọi đã kết thúc.';
+
+  @override
+  String get callBack => 'Quay lại';
+
+  @override
+  String get callJoin => 'Vào cuộc gọi';
+
+  @override
+  String get callLater => 'Để sau';
+
+  @override
+  String get callRetry => 'Thử lại';
+
+  @override
   String get zzBlockHungEnd => '';
 }

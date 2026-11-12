@@ -2,8 +2,16 @@
     <!-- Release builds talk to the backend over HTTPS only (no cleartext);
          debug builds allow HTTP for the local backend, see src/debug. -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Voice input in the AI assistant (speech_to_text). -->
+    <!-- Voice input in the AI assistant (speech_to_text) and calls. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Calls (Agora RTC): the camera for video, the speaker / earpiece
+         switch, and a Bluetooth headset. Asked for at runtime when a call
+         starts or the camera is turned on. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:label="LegalMateVN"
         android:name="${applicationName}"

@@ -1,0 +1,12 @@
+{
+  "Simulator Target Bundle": "vn.legalmate.legalmate",
+  "aps": {
+    "alert": { "title": "LegalMateVN", "body": "Bạn có tin nhắn mới." },
+    "sound": "default"
+  },
+  "gcm.message_id": "simulator-message-1",
+  "kind": "notification",
+  "notificationId": "1",
+  "type": "new_message",
+  "data": "{\"conversationSlug\":\"REPLACE_WITH_CONVERSATION_SLUG\",\"consultationSlug\":\"REPLACE_WITH_CONSULTATION_SLUG\",\"serviceName\":\"Tư vấn\",\"name\":\"Luật sư\"}"
+}

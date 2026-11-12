@@ -147,7 +147,7 @@ class _ConsultationsScreenState extends ConsumerState<ConsultationsScreen> {
                   return const LoadingView(compact: true);
                 }
                 final item = list.items[index];
-                return ConsultationTile(
+                return ConsultationTile.client(
                   consultation: item,
                   onTap: () => context.push(Routes.consultation(item.slug)),
                 );

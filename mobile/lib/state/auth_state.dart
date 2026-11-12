@@ -82,6 +82,29 @@ final authControllerProvider = NotifierProvider<AuthController, AuthState>(
   AuthController.new,
 );
 
+// Work that must happen while the session still works, just before
+// signing out. A list rather than a direct call: those features watch the
+// auth state, so AuthController reading them would be circular.
+class SignOutHooks {
+  final _hooks = <Future<void> Function()>[];
+
+  void add(Future<void> Function() hook) => _hooks.add(hook);
+
+  void remove(Future<void> Function() hook) => _hooks.remove(hook);
+
+  Future<void> run() async {
+    for (final hook in List.of(_hooks)) {
+      try {
+        await hook();
+      } catch (_) {
+        // Signing out never waits on, or fails because of, a hook.
+      }
+    }
+  }
+}
+
+final signOutHooksProvider = Provider((_) => SignOutHooks());
+
 // The signed-in user for the screens, the way frontend/store/auth-store.ts
 // is for the web. The router reads it to pick the client or lawyer area.
 class AuthController extends Notifier<AuthState> {
@@ -169,6 +192,8 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> logout() async {
+    // While the session still works (push unregisters this phone).
+    await ref.read(signOutHooksProvider).run();
     await _session.signOut();
     state = const SignedOut();
   }

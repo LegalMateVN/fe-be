@@ -4010,6 +4010,30 @@ abstract class AppLocalizations {
   /// **'Thử lại'**
   String get callRetry;
 
+  /// No description provided for @pushChannelGeneral.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông báo chung'**
+  String get pushChannelGeneral;
+
+  /// No description provided for @pushChannelMessages.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tin nhắn'**
+  String get pushChannelMessages;
+
+  /// No description provided for @pushChannelUrgent.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu tư vấn ngay'**
+  String get pushChannelUrgent;
+
+  /// No description provided for @pushChannelCalls.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cuộc gọi đến'**
+  String get pushChannelCalls;
+
   /// Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line.
   ///
   /// In vi, this message translates to:

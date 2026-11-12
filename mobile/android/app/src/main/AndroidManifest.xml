@@ -12,6 +12,13 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- Push (step 9): showing notifications (Android 13+) and an incoming
+         call as a full-screen notification. The activity deliberately does
+         not show over the lock screen (showWhenLocked would open the whole
+         app on a locked phone): there the call rings as a lock-screen
+         notification with Answer / Decline. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <application
         android:label="LegalMateVN"
         android:name="${applicationName}"

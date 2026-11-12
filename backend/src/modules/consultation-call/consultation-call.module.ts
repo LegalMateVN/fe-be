@@ -4,6 +4,7 @@ import { Consultation } from '../consultation/entities/consultation.entity';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
 import { NotificationModule } from '../notification/notification.module';
+import { PushModule } from '../push/push.module';
 import { RealtimeHintModule } from '../realtime/realtime-hint.module';
 import { User } from '../user/entities/user.entity';
 import { ConsultationCallController } from './consultation-call.controller';
@@ -28,6 +29,7 @@ import { ConsultationCallSession } from './entities/consultation-call-session.en
       User,
     ]),
     NotificationModule,
+    PushModule,
     RealtimeHintModule,
   ],
   controllers: [ConsultationCallController],

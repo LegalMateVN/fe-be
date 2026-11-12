@@ -5,6 +5,8 @@
 // file (mobile-app.md §11.2). Import this file next to fakes.dart.
 library;
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -12,6 +14,9 @@ import 'package:legalmate/models/call.dart';
 import 'package:legalmate/models/conversation.dart';
 import 'package:legalmate/services/call_media.dart';
 import 'package:legalmate/services/call_ringtone.dart';
+import 'package:legalmate/models/push.dart';
+import 'package:legalmate/services/push_messaging.dart';
+import 'package:legalmate/services/push_notifier.dart';
 import 'package:legalmate/services/device_input_service.dart';
 import 'package:legalmate/services/realtime_signaling.dart';
 
@@ -315,3 +320,99 @@ class FakeRingtone implements CallRingtone {
   @override
   Future<void> stop() async => playing = false;
 }
+
+// ---------------------------------------------------------------------------
+// Push (step 9).
+
+// Stands in for Firebase Messaging: hands out a token and lets a test
+// deliver pushes by hand.
+class FakePushMessaging implements PushMessaging {
+  FakePushMessaging({this.currentToken = 'fcm-token-1', this.permitted = true});
+
+  String? currentToken;
+  final bool permitted;
+  bool deleted = false;
+  Map<String, dynamic>? initial;
+  final refreshes = StreamController<String>.broadcast();
+  final foreground = StreamController<Map<String, dynamic>>.broadcast();
+  final opened = StreamController<Map<String, dynamic>>.broadcast();
+
+  @override
+  bool get available => true;
+
+  @override
+  Future<bool> requestPermission() async => permitted;
+
+  @override
+  Future<String?> token() async => currentToken;
+
+  @override
+  Stream<String> get onTokenRefresh => refreshes.stream;
+
+  @override
+  Stream<Map<String, dynamic>> get onForeground => foreground.stream;
+
+  @override
+  Stream<Map<String, dynamic>> get onOpened => opened.stream;
+
+  @override
+  Future<Map<String, dynamic>?> initialMessage() async => initial;
+
+  @override
+  Future<void> deleteToken() async => deleted = true;
+}
+
+// Stands in for the local notifications plugin: records what was shown and
+// lets a test tap a notification.
+class FakePushNotifier implements PushNotifier {
+  final presented = <PushPayload>[];
+  PushTap? onTap;
+  ({Map<String, dynamic> data, String? action})? launch;
+
+  @override
+  Future<void> init({PushTap? onTap}) async => this.onTap = onTap;
+
+  @override
+  Future<void> present(PushPayload payload, PushLocale locale) async =>
+      presented.add(payload);
+
+  @override
+  Future<({Map<String, dynamic> data, String? action})?> launchTap() async =>
+      launch;
+
+  void tap(PushPayload payload, [String? action]) =>
+      onTap!(payload.toData(), action);
+}
+
+Map<String, dynamic> notificationPushJson({
+  int id = 41,
+  String type = 'new_message',
+  Map<String, dynamic>? data,
+}) => {
+  'kind': 'notification',
+  'notificationId': '$id',
+  'type': type,
+  'data': jsonEncode(
+    data ??
+        {
+          'conversationSlug': conversationSlug,
+          'consultationSlug': 'consult-1',
+          'serviceName': 'Tư vấn hợp đồng',
+          'name': 'Luật sư Trần B',
+        },
+  ),
+};
+
+Map<String, dynamic> callPushJson({String event = 'ringing'}) => {
+  'kind': 'call',
+  'event': event,
+  'callId': '7',
+  'conversationSlug': conversationSlug,
+  'consultationSlug': 'consult-1',
+  'name': 'Luật sư Trần B',
+  'serviceName': 'Tư vấn qua điện thoại',
+  'ringingUntil': DateTime.now()
+      .add(const Duration(seconds: 40))
+      .toUtc()
+      .toIso8601String(),
+};

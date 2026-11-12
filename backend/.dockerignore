@@ -8,3 +8,5 @@ test
 .gitignore
 *.md
 docker-compose.yml
+*firebase-adminsdk*.json
+firebase-service-account*.json

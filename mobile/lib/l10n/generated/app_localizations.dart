@@ -1826,6 +1826,408 @@ abstract class AppLocalizations {
   /// **'Không có buổi tư vấn nào đang diễn ra.'**
   String get consultationsEmptyInProgress;
 
+  /// No description provided for @lawyerAvailableNow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sẵn sàng tư vấn ngay'**
+  String get lawyerAvailableNow;
+
+  /// No description provided for @lawyerAvailableNowHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật để khách có thể yêu cầu tư vấn ngay với bạn.'**
+  String get lawyerAvailableNowHint;
+
+  /// No description provided for @lawyerAvailableNowOffline.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đang offline. Kéo xuống để làm mới hoặc mở lại ứng dụng để kết nối.'**
+  String get lawyerAvailableNowOffline;
+
+  /// No description provided for @lawyerAvailableNowFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không đổi được trạng thái. Vui lòng thử lại.'**
+  String get lawyerAvailableNowFailed;
+
+  /// No description provided for @lawyerTodoTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Việc cần làm'**
+  String get lawyerTodoTitle;
+
+  /// No description provided for @lawyerTodoEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có việc nào đang chờ bạn.'**
+  String get lawyerTodoEmpty;
+
+  /// No description provided for @lawyerTodoRequests.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} yêu cầu chờ bạn trả lời'**
+  String lawyerTodoRequests(int count);
+
+  /// No description provided for @lawyerTodoOutcome.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} phiên đang diễn ra cần gửi kết quả'**
+  String lawyerTodoOutcome(int count);
+
+  /// No description provided for @lawyerTodoUpcoming.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} buổi tư vấn đã nhận'**
+  String lawyerTodoUpcoming(int count);
+
+  /// No description provided for @lawyerTodoNext.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp theo'**
+  String get lawyerTodoNext;
+
+  /// No description provided for @lawyerTodoLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được việc cần làm.'**
+  String get lawyerTodoLoadError;
+
+  /// No description provided for @lawyerEarningsAvailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Rút được'**
+  String get lawyerEarningsAvailable;
+
+  /// No description provided for @lawyerEarningsPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ'**
+  String get lawyerEarningsPending;
+
+  /// No description provided for @lawyerEarningsPendingNext.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khoản gần nhất về ví {date}.'**
+  String lawyerEarningsPendingNext(String date);
+
+  /// No description provided for @lawyerEarningsUpcoming.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} phiên đang diễn ra sẽ mang lại {amount} nếu hoàn thành. Tiền này đang giữ hộ, chưa phải của bạn.'**
+  String lawyerEarningsUpcoming(int count, String amount);
+
+  /// No description provided for @lawyerConsultationsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch hẹn'**
+  String get lawyerConsultationsTitle;
+
+  /// No description provided for @lawyerConsultationsTabRequests.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu mới'**
+  String get lawyerConsultationsTabRequests;
+
+  /// No description provided for @lawyerConsultationsEmptyRequests.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có yêu cầu nào đang chờ bạn trả lời.'**
+  String get lawyerConsultationsEmptyRequests;
+
+  /// No description provided for @lawyerConsultationsEmptyUpcoming.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có buổi tư vấn nào sắp tới.'**
+  String get lawyerConsultationsEmptyUpcoming;
+
+  /// No description provided for @lawyerConsultationsEmptyPast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có buổi tư vấn nào đã qua.'**
+  String get lawyerConsultationsEmptyPast;
+
+  /// No description provided for @lawyerConsultationsAnswerBy.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trả lời trước {time}'**
+  String lawyerConsultationsAnswerBy(String time);
+
+  /// No description provided for @lawyerConsultationEarning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn nhận'**
+  String get lawyerConsultationEarning;
+
+  /// No description provided for @lawyerConsultationClient.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách hàng'**
+  String get lawyerConsultationClient;
+
+  /// No description provided for @lawyerConsultationClientPays.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách trả'**
+  String get lawyerConsultationClientPays;
+
+  /// No description provided for @lawyerConsultationPlatformFee.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phí nền tảng'**
+  String get lawyerConsultationPlatformFee;
+
+  /// No description provided for @lawyerConsultationAccept.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhận lịch'**
+  String get lawyerConsultationAccept;
+
+  /// No description provided for @lawyerConsultationReject.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ chối'**
+  String get lawyerConsultationReject;
+
+  /// No description provided for @lawyerConsultationCancel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ lịch'**
+  String get lawyerConsultationCancel;
+
+  /// No description provided for @lawyerConsultationRejectTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ chối yêu cầu này?'**
+  String get lawyerConsultationRejectTitle;
+
+  /// No description provided for @lawyerConsultationRejectDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách hàng được hoàn 100% ngay.'**
+  String get lawyerConsultationRejectDescription;
+
+  /// No description provided for @lawyerConsultationCancelTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ lịch đã nhận?'**
+  String get lawyerConsultationCancelTitle;
+
+  /// No description provided for @lawyerConsultationCancelDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách hàng được hoàn 100% và lần huỷ này được tính vào hồ sơ của bạn.'**
+  String get lawyerConsultationCancelDescription;
+
+  /// No description provided for @lawyerConsultationReasonOptional.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lý do (không bắt buộc, khách hàng sẽ thấy)'**
+  String get lawyerConsultationReasonOptional;
+
+  /// No description provided for @lawyerConsultationReasonRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lý do (khách hàng sẽ thấy)'**
+  String get lawyerConsultationReasonRequired;
+
+  /// No description provided for @lawyerConsultationReasonMissing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng cho khách hàng biết lý do'**
+  String get lawyerConsultationReasonMissing;
+
+  /// No description provided for @lawyerConsultationActionError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thực hiện được, vui lòng thử lại.'**
+  String get lawyerConsultationActionError;
+
+  /// No description provided for @lawyerOutcomeOpen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi kết quả tư vấn'**
+  String get lawyerOutcomeOpen;
+
+  /// No description provided for @lawyerOutcomeDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách hàng sẽ lưu lại kết quả này. Gửi xong, phiên tư vấn hoàn thành và thu nhập chuyển vào số dư chờ của bạn.'**
+  String get lawyerOutcomeDescription;
+
+  /// No description provided for @lawyerOutcomeSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi và hoàn thành'**
+  String get lawyerOutcomeSubmit;
+
+  /// No description provided for @lawyerOutcomeIncomplete.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng điền đủ ba mục.'**
+  String get lawyerOutcomeIncomplete;
+
+  /// No description provided for @lawyerOutcomeSummaryHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Những gì đã trao đổi và kết luận chính.'**
+  String get lawyerOutcomeSummaryHint;
+
+  /// No description provided for @lawyerOutcomeLegalBasisHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Văn bản, điều khoản pháp luật áp dụng.'**
+  String get lawyerOutcomeLegalBasisHint;
+
+  /// No description provided for @lawyerOutcomeRecommendationsHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách hàng nên làm gì tiếp theo.'**
+  String get lawyerOutcomeRecommendationsHint;
+
+  /// No description provided for @lawyerNoticeRequested.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách hàng đang chờ bạn xác nhận trước {time}. Quá hạn, yêu cầu tự huỷ và khách được hoàn tiền.'**
+  String lawyerNoticeRequested(String time);
+
+  /// No description provided for @lawyerNoticeInstantRequested.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách hàng đang chờ bạn nhận yêu cầu tư vấn ngay. Còn'**
+  String get lawyerNoticeInstantRequested;
+
+  /// No description provided for @lawyerNoticeConfirmed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã nhận lịch. Phiên tư vấn tự bắt đầu đúng giờ hẹn; hai bên nhận nhắc lịch trước đó.'**
+  String get lawyerNoticeConfirmed;
+
+  /// No description provided for @lawyerNoticeInProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên đang diễn ra. Trao đổi với khách trong phòng tin nhắn; sau buổi tư vấn, gửi kết quả tư vấn để hoàn thành phiên.'**
+  String get lawyerNoticeInProgress;
+
+  /// No description provided for @lawyerNoticeOverdue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hết giờ tư vấn. Gửi kết quả tư vấn để hoàn thành phiên và nhận thu nhập.'**
+  String get lawyerNoticeOverdue;
+
+  /// No description provided for @lawyerNoticeReleased.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hoàn thành. {amount} đang chờ đến {time} rồi chuyển vào số dư rút được.'**
+  String lawyerNoticeReleased(String amount, String time);
+
+  /// No description provided for @lawyerNoticeSettled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hoàn thành. {amount} đã chuyển vào số dư rút được.'**
+  String lawyerNoticeSettled(String amount);
+
+  /// No description provided for @lawyerNoticeFullyRefunded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khiếu nại được chấp nhận: hoàn toàn bộ cho khách hàng, bạn không nhận thu nhập phiên này.'**
+  String get lawyerNoticeFullyRefunded;
+
+  /// No description provided for @lawyerNoticePartlyRefunded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khiếu nại được chấp nhận một phần: hoàn {refund} cho khách hàng, phần thu nhập còn lại đã chuyển vào số dư rút được.'**
+  String lawyerNoticePartlyRefunded(String refund);
+
+  /// No description provided for @lawyerNoticeRejected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã từ chối yêu cầu này. Khách hàng đã được hoàn tiền.'**
+  String get lawyerNoticeRejected;
+
+  /// No description provided for @lawyerNoticeExpired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu đã tự huỷ vì không được trả lời kịp. Khách hàng đã được hoàn tiền.'**
+  String get lawyerNoticeExpired;
+
+  /// No description provided for @lawyerNoticeCancelledByYou.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã huỷ lịch hẹn này. Khách hàng đã được hoàn tiền.'**
+  String get lawyerNoticeCancelledByYou;
+
+  /// No description provided for @lawyerNoticeCancelledByClient.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách hàng đã huỷ lịch hẹn này.'**
+  String get lawyerNoticeCancelledByClient;
+
+  /// No description provided for @lawyerNoticeCancelledByAdmin.
+  ///
+  /// In vi, this message translates to:
+  /// **'LegalMateVN đã huỷ lịch hẹn này. Khách hàng đã được hoàn tiền.'**
+  String get lawyerNoticeCancelledByAdmin;
+
+  /// No description provided for @lawyerNoticeDisputed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách hàng đang khiếu nại phiên này.'**
+  String get lawyerNoticeDisputed;
+
+  /// No description provided for @lawyerDisputeTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khiếu nại của khách hàng'**
+  String get lawyerDisputeTitle;
+
+  /// No description provided for @lawyerClientReviewTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh giá của khách hàng'**
+  String get lawyerClientReviewTitle;
+
+  /// No description provided for @lawyerInstantTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có yêu cầu tư vấn ngay'**
+  String get lawyerInstantTitle;
+
+  /// No description provided for @lawyerInstantDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'{name} muốn được tư vấn ngay. Còn'**
+  String lawyerInstantDescription(String name);
+
+  /// No description provided for @lawyerInstantTimeUp.
+  ///
+  /// In vi, this message translates to:
+  /// **'đã hết giờ nhận'**
+  String get lawyerInstantTimeUp;
+
+  /// No description provided for @lawyerInstantLater.
+  ///
+  /// In vi, this message translates to:
+  /// **'Để sau'**
+  String get lawyerInstantLater;
+
+  /// No description provided for @lawyerInstantAccept.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhận và bắt đầu'**
+  String get lawyerInstantAccept;
+
+  /// No description provided for @lawyerConsultationCallClient.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gọi khách'**
+  String get lawyerConsultationCallClient;
+
+  /// No description provided for @lawyerConsultationProblemTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vấn đề cần tư vấn'**
+  String get lawyerConsultationProblemTitle;
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

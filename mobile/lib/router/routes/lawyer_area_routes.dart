@@ -36,9 +36,37 @@ final lawyerAreaRoutes = <RouteBase>[
   ),
 ];
 
-// Where tapping a consultation / verification / review / dispute
-// notification goes for a lawyer, or null to only mark it read.
+// The types that open the lawyer's consultation, as the web's bell: a
+// message or a missed call opens the room instead (Hùng's
+// messagingNotificationTarget), unless the row is older than its
+// conversationSlug. Profile review types open the practice page in step 8c.
+const _consultationTypes = {
+  'instant_request_incoming',
+  'report_resolved',
+  'summary_required',
+  'review_received',
+  'review_updated',
+};
+
+// Where tapping a consultation / review / dispute notification goes for a
+// lawyer, or null to leave it to the other workstreams' files.
 String? lawyerAreaNotificationTarget(
   AppNotification notification,
   UserRole role,
-) => null;
+) {
+  final type = notification.type;
+  final data = notification.data;
+  final slug = data['consultationSlug'];
+  final room = data['conversationSlug'];
+  final oldChatRow =
+      (type == 'new_message' || type == 'call_missed') &&
+      (room is! String || room.isEmpty);
+  final aboutConsultation =
+      type.startsWith('consultation_') ||
+      type.startsWith('dispute_') ||
+      _consultationTypes.contains(type) ||
+      oldChatRow;
+  return aboutConsultation && slug is String && slug.isNotEmpty
+      ? Routes.lawyerConsultation(slug)
+      : null;
+}

@@ -991,6 +991,252 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không có buổi tư vấn nào đang diễn ra.';
 
   @override
+  String get lawyerAvailableNow => 'Sẵn sàng tư vấn ngay';
+
+  @override
+  String get lawyerAvailableNowHint =>
+      'Bật để khách có thể yêu cầu tư vấn ngay với bạn.';
+
+  @override
+  String get lawyerAvailableNowOffline =>
+      'Bạn đang offline. Kéo xuống để làm mới hoặc mở lại ứng dụng để kết nối.';
+
+  @override
+  String get lawyerAvailableNowFailed =>
+      'Không đổi được trạng thái. Vui lòng thử lại.';
+
+  @override
+  String get lawyerTodoTitle => 'Việc cần làm';
+
+  @override
+  String get lawyerTodoEmpty => 'Không có việc nào đang chờ bạn.';
+
+  @override
+  String lawyerTodoRequests(int count) {
+    return '$count yêu cầu chờ bạn trả lời';
+  }
+
+  @override
+  String lawyerTodoOutcome(int count) {
+    return '$count phiên đang diễn ra cần gửi kết quả';
+  }
+
+  @override
+  String lawyerTodoUpcoming(int count) {
+    return '$count buổi tư vấn đã nhận';
+  }
+
+  @override
+  String get lawyerTodoNext => 'Tiếp theo';
+
+  @override
+  String get lawyerTodoLoadError => 'Không tải được việc cần làm.';
+
+  @override
+  String get lawyerEarningsAvailable => 'Rút được';
+
+  @override
+  String get lawyerEarningsPending => 'Đang chờ';
+
+  @override
+  String lawyerEarningsPendingNext(String date) {
+    return 'Khoản gần nhất về ví $date.';
+  }
+
+  @override
+  String lawyerEarningsUpcoming(int count, String amount) {
+    return '$count phiên đang diễn ra sẽ mang lại $amount nếu hoàn thành. Tiền này đang giữ hộ, chưa phải của bạn.';
+  }
+
+  @override
+  String get lawyerConsultationsTitle => 'Lịch hẹn';
+
+  @override
+  String get lawyerConsultationsTabRequests => 'Yêu cầu mới';
+
+  @override
+  String get lawyerConsultationsEmptyRequests =>
+      'Không có yêu cầu nào đang chờ bạn trả lời.';
+
+  @override
+  String get lawyerConsultationsEmptyUpcoming =>
+      'Chưa có buổi tư vấn nào sắp tới.';
+
+  @override
+  String get lawyerConsultationsEmptyPast => 'Chưa có buổi tư vấn nào đã qua.';
+
+  @override
+  String lawyerConsultationsAnswerBy(String time) {
+    return 'Trả lời trước $time';
+  }
+
+  @override
+  String get lawyerConsultationEarning => 'Bạn nhận';
+
+  @override
+  String get lawyerConsultationClient => 'Khách hàng';
+
+  @override
+  String get lawyerConsultationClientPays => 'Khách trả';
+
+  @override
+  String get lawyerConsultationPlatformFee => 'Phí nền tảng';
+
+  @override
+  String get lawyerConsultationAccept => 'Nhận lịch';
+
+  @override
+  String get lawyerConsultationReject => 'Từ chối';
+
+  @override
+  String get lawyerConsultationCancel => 'Huỷ lịch';
+
+  @override
+  String get lawyerConsultationRejectTitle => 'Từ chối yêu cầu này?';
+
+  @override
+  String get lawyerConsultationRejectDescription =>
+      'Khách hàng được hoàn 100% ngay.';
+
+  @override
+  String get lawyerConsultationCancelTitle => 'Huỷ lịch đã nhận?';
+
+  @override
+  String get lawyerConsultationCancelDescription =>
+      'Khách hàng được hoàn 100% và lần huỷ này được tính vào hồ sơ của bạn.';
+
+  @override
+  String get lawyerConsultationReasonOptional =>
+      'Lý do (không bắt buộc, khách hàng sẽ thấy)';
+
+  @override
+  String get lawyerConsultationReasonRequired => 'Lý do (khách hàng sẽ thấy)';
+
+  @override
+  String get lawyerConsultationReasonMissing =>
+      'Vui lòng cho khách hàng biết lý do';
+
+  @override
+  String get lawyerConsultationActionError =>
+      'Không thực hiện được, vui lòng thử lại.';
+
+  @override
+  String get lawyerOutcomeOpen => 'Gửi kết quả tư vấn';
+
+  @override
+  String get lawyerOutcomeDescription =>
+      'Khách hàng sẽ lưu lại kết quả này. Gửi xong, phiên tư vấn hoàn thành và thu nhập chuyển vào số dư chờ của bạn.';
+
+  @override
+  String get lawyerOutcomeSubmit => 'Gửi và hoàn thành';
+
+  @override
+  String get lawyerOutcomeIncomplete => 'Vui lòng điền đủ ba mục.';
+
+  @override
+  String get lawyerOutcomeSummaryHint =>
+      'Những gì đã trao đổi và kết luận chính.';
+
+  @override
+  String get lawyerOutcomeLegalBasisHint =>
+      'Văn bản, điều khoản pháp luật áp dụng.';
+
+  @override
+  String get lawyerOutcomeRecommendationsHint =>
+      'Khách hàng nên làm gì tiếp theo.';
+
+  @override
+  String lawyerNoticeRequested(String time) {
+    return 'Khách hàng đang chờ bạn xác nhận trước $time. Quá hạn, yêu cầu tự huỷ và khách được hoàn tiền.';
+  }
+
+  @override
+  String get lawyerNoticeInstantRequested =>
+      'Khách hàng đang chờ bạn nhận yêu cầu tư vấn ngay. Còn';
+
+  @override
+  String get lawyerNoticeConfirmed =>
+      'Bạn đã nhận lịch. Phiên tư vấn tự bắt đầu đúng giờ hẹn; hai bên nhận nhắc lịch trước đó.';
+
+  @override
+  String get lawyerNoticeInProgress =>
+      'Phiên đang diễn ra. Trao đổi với khách trong phòng tin nhắn; sau buổi tư vấn, gửi kết quả tư vấn để hoàn thành phiên.';
+
+  @override
+  String get lawyerNoticeOverdue =>
+      'Đã hết giờ tư vấn. Gửi kết quả tư vấn để hoàn thành phiên và nhận thu nhập.';
+
+  @override
+  String lawyerNoticeReleased(String amount, String time) {
+    return 'Đã hoàn thành. $amount đang chờ đến $time rồi chuyển vào số dư rút được.';
+  }
+
+  @override
+  String lawyerNoticeSettled(String amount) {
+    return 'Đã hoàn thành. $amount đã chuyển vào số dư rút được.';
+  }
+
+  @override
+  String get lawyerNoticeFullyRefunded =>
+      'Khiếu nại được chấp nhận: hoàn toàn bộ cho khách hàng, bạn không nhận thu nhập phiên này.';
+
+  @override
+  String lawyerNoticePartlyRefunded(String refund) {
+    return 'Khiếu nại được chấp nhận một phần: hoàn $refund cho khách hàng, phần thu nhập còn lại đã chuyển vào số dư rút được.';
+  }
+
+  @override
+  String get lawyerNoticeRejected =>
+      'Bạn đã từ chối yêu cầu này. Khách hàng đã được hoàn tiền.';
+
+  @override
+  String get lawyerNoticeExpired =>
+      'Yêu cầu đã tự huỷ vì không được trả lời kịp. Khách hàng đã được hoàn tiền.';
+
+  @override
+  String get lawyerNoticeCancelledByYou =>
+      'Bạn đã huỷ lịch hẹn này. Khách hàng đã được hoàn tiền.';
+
+  @override
+  String get lawyerNoticeCancelledByClient => 'Khách hàng đã huỷ lịch hẹn này.';
+
+  @override
+  String get lawyerNoticeCancelledByAdmin =>
+      'LegalMateVN đã huỷ lịch hẹn này. Khách hàng đã được hoàn tiền.';
+
+  @override
+  String get lawyerNoticeDisputed => 'Khách hàng đang khiếu nại phiên này.';
+
+  @override
+  String get lawyerDisputeTitle => 'Khiếu nại của khách hàng';
+
+  @override
+  String get lawyerClientReviewTitle => 'Đánh giá của khách hàng';
+
+  @override
+  String get lawyerInstantTitle => 'Có yêu cầu tư vấn ngay';
+
+  @override
+  String lawyerInstantDescription(String name) {
+    return '$name muốn được tư vấn ngay. Còn';
+  }
+
+  @override
+  String get lawyerInstantTimeUp => 'đã hết giờ nhận';
+
+  @override
+  String get lawyerInstantLater => 'Để sau';
+
+  @override
+  String get lawyerInstantAccept => 'Nhận và bắt đầu';
+
+  @override
+  String get lawyerConsultationCallClient => 'Gọi khách';
+
+  @override
+  String get lawyerConsultationProblemTitle => 'Vấn đề cần tư vấn';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

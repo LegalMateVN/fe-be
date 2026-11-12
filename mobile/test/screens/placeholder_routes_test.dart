@@ -79,11 +79,16 @@ void main() {
     await tester.tap(find.byKey(const Key('page.back')));
     await tester.pumpAndSettle();
 
-    for (final tab in ['Bookings', 'Earnings']) {
-      await tester.tap(find.byKey(Key('nav.$tab')));
-      await tester.pumpAndSettle();
-      expect(find.text('On its way'), findsOneWidget);
-    }
+    // The bookings tab is built (step 8a).
+    await tester.tap(find.byKey(const Key('nav.Bookings')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const Key('lawyerConsultations.tab.requests')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('nav.Earnings')));
+    await tester.pumpAndSettle();
+    expect(find.text('On its way'), findsOneWidget);
     await tester.tap(find.byKey(const Key('nav.Messages')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('inbox.search')), findsOneWidget);

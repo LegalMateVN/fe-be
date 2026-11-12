@@ -523,6 +523,156 @@
   "consultationReportHint": "Báo vi phạm, thái độ hoặc chất lượng tư vấn của luật sư. Quản trị viên xem xét, luật sư không thấy báo cáo này.",
   "consultationsTabInProgress": "Đang diễn ra",
   "consultationsEmptyInProgress": "Không có buổi tư vấn nào đang diễn ra.",
+  "lawyerAvailableNow": "Sẵn sàng tư vấn ngay",
+  "lawyerAvailableNowHint": "Bật để khách có thể yêu cầu tư vấn ngay với bạn.",
+  "lawyerAvailableNowOffline": "Bạn đang offline. Kéo xuống để làm mới hoặc mở lại ứng dụng để kết nối.",
+  "lawyerAvailableNowFailed": "Không đổi được trạng thái. Vui lòng thử lại.",
+  "lawyerTodoTitle": "Việc cần làm",
+  "lawyerTodoEmpty": "Không có việc nào đang chờ bạn.",
+  "lawyerTodoRequests": "{count} yêu cầu chờ bạn trả lời",
+  "@lawyerTodoRequests": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerTodoOutcome": "{count} phiên đang diễn ra cần gửi kết quả",
+  "@lawyerTodoOutcome": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerTodoUpcoming": "{count} buổi tư vấn đã nhận",
+  "@lawyerTodoUpcoming": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerTodoNext": "Tiếp theo",
+  "lawyerTodoLoadError": "Không tải được việc cần làm.",
+  "lawyerEarningsAvailable": "Rút được",
+  "lawyerEarningsPending": "Đang chờ",
+  "lawyerEarningsPendingNext": "Khoản gần nhất về ví {date}.",
+  "@lawyerEarningsPendingNext": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerEarningsUpcoming": "{count} phiên đang diễn ra sẽ mang lại {amount} nếu hoàn thành. Tiền này đang giữ hộ, chưa phải của bạn.",
+  "@lawyerEarningsUpcoming": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerConsultationsTitle": "Lịch hẹn",
+  "lawyerConsultationsTabRequests": "Yêu cầu mới",
+  "lawyerConsultationsEmptyRequests": "Không có yêu cầu nào đang chờ bạn trả lời.",
+  "lawyerConsultationsEmptyUpcoming": "Chưa có buổi tư vấn nào sắp tới.",
+  "lawyerConsultationsEmptyPast": "Chưa có buổi tư vấn nào đã qua.",
+  "lawyerConsultationsAnswerBy": "Trả lời trước {time}",
+  "@lawyerConsultationsAnswerBy": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerConsultationEarning": "Bạn nhận",
+  "lawyerConsultationClient": "Khách hàng",
+  "lawyerConsultationClientPays": "Khách trả",
+  "lawyerConsultationPlatformFee": "Phí nền tảng",
+  "lawyerConsultationAccept": "Nhận lịch",
+  "lawyerConsultationReject": "Từ chối",
+  "lawyerConsultationCancel": "Huỷ lịch",
+  "lawyerConsultationRejectTitle": "Từ chối yêu cầu này?",
+  "lawyerConsultationRejectDescription": "Khách hàng được hoàn 100% ngay.",
+  "lawyerConsultationCancelTitle": "Huỷ lịch đã nhận?",
+  "lawyerConsultationCancelDescription": "Khách hàng được hoàn 100% và lần huỷ này được tính vào hồ sơ của bạn.",
+  "lawyerConsultationReasonOptional": "Lý do (không bắt buộc, khách hàng sẽ thấy)",
+  "lawyerConsultationReasonRequired": "Lý do (khách hàng sẽ thấy)",
+  "lawyerConsultationReasonMissing": "Vui lòng cho khách hàng biết lý do",
+  "lawyerConsultationActionError": "Không thực hiện được, vui lòng thử lại.",
+  "lawyerOutcomeOpen": "Gửi kết quả tư vấn",
+  "lawyerOutcomeDescription": "Khách hàng sẽ lưu lại kết quả này. Gửi xong, phiên tư vấn hoàn thành và thu nhập chuyển vào số dư chờ của bạn.",
+  "lawyerOutcomeSubmit": "Gửi và hoàn thành",
+  "lawyerOutcomeIncomplete": "Vui lòng điền đủ ba mục.",
+  "lawyerOutcomeSummaryHint": "Những gì đã trao đổi và kết luận chính.",
+  "lawyerOutcomeLegalBasisHint": "Văn bản, điều khoản pháp luật áp dụng.",
+  "lawyerOutcomeRecommendationsHint": "Khách hàng nên làm gì tiếp theo.",
+  "lawyerNoticeRequested": "Khách hàng đang chờ bạn xác nhận trước {time}. Quá hạn, yêu cầu tự huỷ và khách được hoàn tiền.",
+  "@lawyerNoticeRequested": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeInstantRequested": "Khách hàng đang chờ bạn nhận yêu cầu tư vấn ngay. Còn",
+  "lawyerNoticeConfirmed": "Bạn đã nhận lịch. Phiên tư vấn tự bắt đầu đúng giờ hẹn; hai bên nhận nhắc lịch trước đó.",
+  "lawyerNoticeInProgress": "Phiên đang diễn ra. Trao đổi với khách trong phòng tin nhắn; sau buổi tư vấn, gửi kết quả tư vấn để hoàn thành phiên.",
+  "lawyerNoticeOverdue": "Đã hết giờ tư vấn. Gửi kết quả tư vấn để hoàn thành phiên và nhận thu nhập.",
+  "lawyerNoticeReleased": "Đã hoàn thành. {amount} đang chờ đến {time} rồi chuyển vào số dư rút được.",
+  "@lawyerNoticeReleased": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeSettled": "Đã hoàn thành. {amount} đã chuyển vào số dư rút được.",
+  "@lawyerNoticeSettled": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeFullyRefunded": "Khiếu nại được chấp nhận: hoàn toàn bộ cho khách hàng, bạn không nhận thu nhập phiên này.",
+  "lawyerNoticePartlyRefunded": "Khiếu nại được chấp nhận một phần: hoàn {refund} cho khách hàng, phần thu nhập còn lại đã chuyển vào số dư rút được.",
+  "@lawyerNoticePartlyRefunded": {
+    "placeholders": {
+      "refund": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeRejected": "Bạn đã từ chối yêu cầu này. Khách hàng đã được hoàn tiền.",
+  "lawyerNoticeExpired": "Yêu cầu đã tự huỷ vì không được trả lời kịp. Khách hàng đã được hoàn tiền.",
+  "lawyerNoticeCancelledByYou": "Bạn đã huỷ lịch hẹn này. Khách hàng đã được hoàn tiền.",
+  "lawyerNoticeCancelledByClient": "Khách hàng đã huỷ lịch hẹn này.",
+  "lawyerNoticeCancelledByAdmin": "LegalMateVN đã huỷ lịch hẹn này. Khách hàng đã được hoàn tiền.",
+  "lawyerNoticeDisputed": "Khách hàng đang khiếu nại phiên này.",
+  "lawyerDisputeTitle": "Khiếu nại của khách hàng",
+  "lawyerClientReviewTitle": "Đánh giá của khách hàng",
+  "lawyerInstantTitle": "Có yêu cầu tư vấn ngay",
+  "lawyerInstantDescription": "{name} muốn được tư vấn ngay. Còn",
+  "@lawyerInstantDescription": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerInstantTimeUp": "đã hết giờ nhận",
+  "lawyerInstantLater": "Để sau",
+  "lawyerInstantAccept": "Nhận và bắt đầu",
+  "lawyerConsultationCallClient": "Gọi khách",
+  "lawyerConsultationProblemTitle": "Vấn đề cần tư vấn",
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

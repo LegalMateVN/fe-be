@@ -1026,6 +1026,253 @@ class AppLocalizationsEn extends AppLocalizations {
       'No consultation is in progress right now.';
 
   @override
+  String get lawyerAvailableNow => 'Ready for instant consultations';
+
+  @override
+  String get lawyerAvailableNowHint =>
+      'Turn this on so clients can ask you for an instant consultation.';
+
+  @override
+  String get lawyerAvailableNowOffline =>
+      'You are offline. Pull to refresh or reopen the app to connect.';
+
+  @override
+  String get lawyerAvailableNowFailed =>
+      'Could not change the status. Please try again.';
+
+  @override
+  String get lawyerTodoTitle => 'To do';
+
+  @override
+  String get lawyerTodoEmpty => 'Nothing is waiting for you.';
+
+  @override
+  String lawyerTodoRequests(int count) {
+    return '$count request(s) waiting for your answer';
+  }
+
+  @override
+  String lawyerTodoOutcome(int count) {
+    return '$count consultation(s) under way need the outcome';
+  }
+
+  @override
+  String lawyerTodoUpcoming(int count) {
+    return '$count accepted consultation(s)';
+  }
+
+  @override
+  String get lawyerTodoNext => 'Next';
+
+  @override
+  String get lawyerTodoLoadError => 'Could not load your to-dos.';
+
+  @override
+  String get lawyerEarningsAvailable => 'Withdrawable';
+
+  @override
+  String get lawyerEarningsPending => 'Waiting';
+
+  @override
+  String lawyerEarningsPendingNext(String date) {
+    return 'The next one arrives $date.';
+  }
+
+  @override
+  String lawyerEarningsUpcoming(int count, String amount) {
+    return '$count consultation(s) under way would pay $amount once completed. That money is held, not yours yet.';
+  }
+
+  @override
+  String get lawyerConsultationsTitle => 'Bookings';
+
+  @override
+  String get lawyerConsultationsTabRequests => 'New requests';
+
+  @override
+  String get lawyerConsultationsEmptyRequests =>
+      'No requests waiting for your answer.';
+
+  @override
+  String get lawyerConsultationsEmptyUpcoming => 'No upcoming consultations.';
+
+  @override
+  String get lawyerConsultationsEmptyPast => 'No past consultations yet.';
+
+  @override
+  String lawyerConsultationsAnswerBy(String time) {
+    return 'Answer by $time';
+  }
+
+  @override
+  String get lawyerConsultationEarning => 'You earn';
+
+  @override
+  String get lawyerConsultationClient => 'Client';
+
+  @override
+  String get lawyerConsultationClientPays => 'Client pays';
+
+  @override
+  String get lawyerConsultationPlatformFee => 'Platform fee';
+
+  @override
+  String get lawyerConsultationAccept => 'Accept';
+
+  @override
+  String get lawyerConsultationReject => 'Decline';
+
+  @override
+  String get lawyerConsultationCancel => 'Cancel booking';
+
+  @override
+  String get lawyerConsultationRejectTitle => 'Decline this request?';
+
+  @override
+  String get lawyerConsultationRejectDescription =>
+      'The client is refunded in full right away.';
+
+  @override
+  String get lawyerConsultationCancelTitle => 'Cancel an accepted booking?';
+
+  @override
+  String get lawyerConsultationCancelDescription =>
+      'The client is refunded in full, and the cancellation counts on your profile.';
+
+  @override
+  String get lawyerConsultationReasonOptional =>
+      'Reason (optional, the client will see it)';
+
+  @override
+  String get lawyerConsultationReasonRequired =>
+      'Reason (the client will see it)';
+
+  @override
+  String get lawyerConsultationReasonMissing => 'Please tell the client why';
+
+  @override
+  String get lawyerConsultationActionError =>
+      'That didn\'t work, please try again.';
+
+  @override
+  String get lawyerOutcomeOpen => 'Send the outcome';
+
+  @override
+  String get lawyerOutcomeDescription =>
+      'The client keeps this as their record. Sending it completes the consultation and moves your earning to your pending balance.';
+
+  @override
+  String get lawyerOutcomeSubmit => 'Send and complete';
+
+  @override
+  String get lawyerOutcomeIncomplete => 'Please fill in all three parts.';
+
+  @override
+  String get lawyerOutcomeSummaryHint =>
+      'What was discussed and the main conclusions.';
+
+  @override
+  String get lawyerOutcomeLegalBasisHint => 'The laws and articles that apply.';
+
+  @override
+  String get lawyerOutcomeRecommendationsHint =>
+      'What the client should do next.';
+
+  @override
+  String lawyerNoticeRequested(String time) {
+    return 'The client is waiting for your answer by $time. After that the request is cancelled and the client refunded.';
+  }
+
+  @override
+  String get lawyerNoticeInstantRequested =>
+      'The client is waiting for you to accept an instant consultation. Time left:';
+
+  @override
+  String get lawyerNoticeConfirmed =>
+      'You accepted. The consultation starts on time by itself; both of you get a reminder before.';
+
+  @override
+  String get lawyerNoticeInProgress =>
+      'In progress. Talk with the client in the chat room; afterwards, send the outcome to complete it.';
+
+  @override
+  String get lawyerNoticeOverdue =>
+      'The time is up. Send the outcome to complete the consultation and get your earning.';
+
+  @override
+  String lawyerNoticeReleased(String amount, String time) {
+    return 'Completed. $amount waits until $time, then moves to your withdrawable balance.';
+  }
+
+  @override
+  String lawyerNoticeSettled(String amount) {
+    return 'Completed. $amount is in your withdrawable balance.';
+  }
+
+  @override
+  String get lawyerNoticeFullyRefunded =>
+      'The dispute was upheld: the client was refunded in full and there is no earning for this consultation.';
+
+  @override
+  String lawyerNoticePartlyRefunded(String refund) {
+    return 'The dispute was partly upheld: $refund refunded to the client, the rest of your earning is in your withdrawable balance.';
+  }
+
+  @override
+  String get lawyerNoticeRejected =>
+      'You declined this request. The client was refunded.';
+
+  @override
+  String get lawyerNoticeExpired =>
+      'The request was cancelled because it wasn\'t answered in time. The client was refunded.';
+
+  @override
+  String get lawyerNoticeCancelledByYou =>
+      'You cancelled this booking. The client was refunded.';
+
+  @override
+  String get lawyerNoticeCancelledByClient =>
+      'The client cancelled this booking.';
+
+  @override
+  String get lawyerNoticeCancelledByAdmin =>
+      'LegalMateVN cancelled this booking. The client was refunded.';
+
+  @override
+  String get lawyerNoticeDisputed =>
+      'The client opened a dispute about this consultation.';
+
+  @override
+  String get lawyerDisputeTitle => 'The client\'s dispute';
+
+  @override
+  String get lawyerClientReviewTitle => 'The client\'s review';
+
+  @override
+  String get lawyerInstantTitle => 'Instant consultation request';
+
+  @override
+  String lawyerInstantDescription(String name) {
+    return '$name wants a consultation now. Time left:';
+  }
+
+  @override
+  String get lawyerInstantTimeUp => 'time is up';
+
+  @override
+  String get lawyerInstantLater => 'Later';
+
+  @override
+  String get lawyerInstantAccept => 'Accept and start';
+
+  @override
+  String get lawyerConsultationCallClient => 'Call client';
+
+  @override
+  String get lawyerConsultationProblemTitle =>
+      'What the client needs advice on';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

@@ -422,6 +422,156 @@
   "consultationReportHint": "Report misconduct, attitude or the quality of the advice. An admin looks into it; the lawyer doesn't see it.",
   "consultationsTabInProgress": "In progress",
   "consultationsEmptyInProgress": "No consultation is in progress right now.",
+  "lawyerAvailableNow": "Ready for instant consultations",
+  "lawyerAvailableNowHint": "Turn this on so clients can ask you for an instant consultation.",
+  "lawyerAvailableNowOffline": "You are offline. Pull to refresh or reopen the app to connect.",
+  "lawyerAvailableNowFailed": "Could not change the status. Please try again.",
+  "lawyerTodoTitle": "To do",
+  "lawyerTodoEmpty": "Nothing is waiting for you.",
+  "lawyerTodoRequests": "{count} request(s) waiting for your answer",
+  "@lawyerTodoRequests": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerTodoOutcome": "{count} consultation(s) under way need the outcome",
+  "@lawyerTodoOutcome": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerTodoUpcoming": "{count} accepted consultation(s)",
+  "@lawyerTodoUpcoming": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerTodoNext": "Next",
+  "lawyerTodoLoadError": "Could not load your to-dos.",
+  "lawyerEarningsAvailable": "Withdrawable",
+  "lawyerEarningsPending": "Waiting",
+  "lawyerEarningsPendingNext": "The next one arrives {date}.",
+  "@lawyerEarningsPendingNext": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerEarningsUpcoming": "{count} consultation(s) under way would pay {amount} once completed. That money is held, not yours yet.",
+  "@lawyerEarningsUpcoming": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerConsultationsTitle": "Bookings",
+  "lawyerConsultationsTabRequests": "New requests",
+  "lawyerConsultationsEmptyRequests": "No requests waiting for your answer.",
+  "lawyerConsultationsEmptyUpcoming": "No upcoming consultations.",
+  "lawyerConsultationsEmptyPast": "No past consultations yet.",
+  "lawyerConsultationsAnswerBy": "Answer by {time}",
+  "@lawyerConsultationsAnswerBy": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerConsultationEarning": "You earn",
+  "lawyerConsultationClient": "Client",
+  "lawyerConsultationClientPays": "Client pays",
+  "lawyerConsultationPlatformFee": "Platform fee",
+  "lawyerConsultationAccept": "Accept",
+  "lawyerConsultationReject": "Decline",
+  "lawyerConsultationCancel": "Cancel booking",
+  "lawyerConsultationRejectTitle": "Decline this request?",
+  "lawyerConsultationRejectDescription": "The client is refunded in full right away.",
+  "lawyerConsultationCancelTitle": "Cancel an accepted booking?",
+  "lawyerConsultationCancelDescription": "The client is refunded in full, and the cancellation counts on your profile.",
+  "lawyerConsultationReasonOptional": "Reason (optional, the client will see it)",
+  "lawyerConsultationReasonRequired": "Reason (the client will see it)",
+  "lawyerConsultationReasonMissing": "Please tell the client why",
+  "lawyerConsultationActionError": "That didn't work, please try again.",
+  "lawyerOutcomeOpen": "Send the outcome",
+  "lawyerOutcomeDescription": "The client keeps this as their record. Sending it completes the consultation and moves your earning to your pending balance.",
+  "lawyerOutcomeSubmit": "Send and complete",
+  "lawyerOutcomeIncomplete": "Please fill in all three parts.",
+  "lawyerOutcomeSummaryHint": "What was discussed and the main conclusions.",
+  "lawyerOutcomeLegalBasisHint": "The laws and articles that apply.",
+  "lawyerOutcomeRecommendationsHint": "What the client should do next.",
+  "lawyerNoticeRequested": "The client is waiting for your answer by {time}. After that the request is cancelled and the client refunded.",
+  "@lawyerNoticeRequested": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeInstantRequested": "The client is waiting for you to accept an instant consultation. Time left:",
+  "lawyerNoticeConfirmed": "You accepted. The consultation starts on time by itself; both of you get a reminder before.",
+  "lawyerNoticeInProgress": "In progress. Talk with the client in the chat room; afterwards, send the outcome to complete it.",
+  "lawyerNoticeOverdue": "The time is up. Send the outcome to complete the consultation and get your earning.",
+  "lawyerNoticeReleased": "Completed. {amount} waits until {time}, then moves to your withdrawable balance.",
+  "@lawyerNoticeReleased": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeSettled": "Completed. {amount} is in your withdrawable balance.",
+  "@lawyerNoticeSettled": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeFullyRefunded": "The dispute was upheld: the client was refunded in full and there is no earning for this consultation.",
+  "lawyerNoticePartlyRefunded": "The dispute was partly upheld: {refund} refunded to the client, the rest of your earning is in your withdrawable balance.",
+  "@lawyerNoticePartlyRefunded": {
+    "placeholders": {
+      "refund": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeRejected": "You declined this request. The client was refunded.",
+  "lawyerNoticeExpired": "The request was cancelled because it wasn't answered in time. The client was refunded.",
+  "lawyerNoticeCancelledByYou": "You cancelled this booking. The client was refunded.",
+  "lawyerNoticeCancelledByClient": "The client cancelled this booking.",
+  "lawyerNoticeCancelledByAdmin": "LegalMateVN cancelled this booking. The client was refunded.",
+  "lawyerNoticeDisputed": "The client opened a dispute about this consultation.",
+  "lawyerDisputeTitle": "The client's dispute",
+  "lawyerClientReviewTitle": "The client's review",
+  "lawyerInstantTitle": "Instant consultation request",
+  "lawyerInstantDescription": "{name} wants a consultation now. Time left:",
+  "@lawyerInstantDescription": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerInstantTimeUp": "time is up",
+  "lawyerInstantLater": "Later",
+  "lawyerInstantAccept": "Accept and start",
+  "lawyerConsultationCallClient": "Call client",
+  "lawyerConsultationProblemTitle": "What the client needs advice on",
   "zzBlockHoangEnd": "",
   "minutes": "{n} min",
   "channelChatOnly": "Chat only",

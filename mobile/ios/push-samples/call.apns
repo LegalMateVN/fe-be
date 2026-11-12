@@ -1,0 +1,16 @@
+{
+  "Simulator Target Bundle": "vn.legalmate.legalmate",
+  "aps": {
+    "alert": { "title": "LegalMateVN", "body": "Bạn có cuộc gọi đến." },
+    "sound": "default"
+  },
+  "gcm.message_id": "simulator-call-1",
+  "kind": "call",
+  "event": "ringing",
+  "callId": "1",
+  "conversationSlug": "REPLACE_WITH_CONVERSATION_SLUG",
+  "consultationSlug": "REPLACE_WITH_CONSULTATION_SLUG",
+  "name": "Luật sư",
+  "serviceName": "Tư vấn",
+  "ringingUntil": "2030-01-01T00:00:00.000Z"
+}

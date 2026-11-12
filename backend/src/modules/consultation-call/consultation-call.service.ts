@@ -23,6 +23,8 @@ import { Conversation } from '../conversation/entities/conversation.entity';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
+import { PushSenderService } from '../push/push-sender.service';
+import { incomingCallAlert } from '../push/push-text';
 import { AgoraService } from '../realtime/agora/agora.service';
 import { HintPublisherService } from '../realtime/hint-publisher.service';
 import { User } from '../user/entities/user.entity';
@@ -105,6 +107,7 @@ export class ConsultationCallService {
     private readonly agora: AgoraService,
     private readonly hintPublisher: HintPublisherService,
     private readonly notifications: NotificationService,
+    private readonly push: PushSenderService,
   ) {}
 
   // Tokens are all we need to offer a call; sending hints needs more keys
@@ -200,12 +203,12 @@ export class ConsultationCallService {
           ConsultationEventType.CALL_STARTED,
           viewer.userId,
         );
-        return { call: created, ringOther: true };
+        return { call: created, ringOther: true, created: true };
       }
       // The caller coming back to their own ringing call, or either side
       // reloading mid-call: nothing to record, just a fresh token.
       if (open.startedById === viewer.userId || open.answeredAt) {
-        return { call: open, ringOther: false };
+        return { call: open, ringOther: false, created: false };
       }
       await repository.update(
         { id: open.id, answeredAt: IsNull(), endedAt: IsNull() },
@@ -219,11 +222,20 @@ export class ConsultationCallService {
         viewer.userId,
       );
       // Tells the caller their call was picked up.
-      return { call: open, ringOther: true };
+      return { call: open, ringOther: true, created: false };
     });
 
     if (joined.ringOther) {
       await this.ring(this.otherUserId(consultation, viewer), consultation.id);
+    }
+    // A phone with the app closed only learns of a call from a push.
+    if (joined.created) {
+      await this.pushRinging(
+        consultation,
+        joined.call,
+        viewer.userId,
+        this.otherUserId(consultation, viewer),
+      );
     }
     const token = this.agora.buildRtcToken(
       joined.call.roomId,
@@ -255,12 +267,12 @@ export class ConsultationCallService {
         .findOne({
           where: { consultationId: consultation.id, endedAt: IsNull() },
         });
-      if (!open) return false;
+      if (!open) return null;
       const reason = endReasonFor({
         answered: open.answeredAt !== null,
         endedByCaller: open.startedById === viewer.userId,
       });
-      return this.close(
+      const closed = await this.close(
         manager,
         consultation,
         open,
@@ -268,10 +280,12 @@ export class ConsultationCallService {
         now,
         viewer.userId,
       );
+      return closed ? open.id : null;
     });
     // Drops the other side's call card without waiting for their poll.
-    if (ended) {
+    if (ended !== null) {
       await this.ring(this.otherUserId(consultation, viewer), consultation.id);
+      await this.pushEnded(this.otherUserId(consultation, viewer), ended);
     }
   }
 
@@ -295,6 +309,8 @@ export class ConsultationCallService {
         if (!closed) continue;
         await this.ring(consultation.userId, consultation.id);
         await this.ring(consultation.lawyerProfile.userId, consultation.id);
+        await this.pushEnded(consultation.userId, call.id);
+        await this.pushEnded(consultation.lawyerProfile.userId, call.id);
       } catch (error) {
         this.logger.warn(
           `Could not close stale call id=${call.id}: ${String(error)}`,
@@ -432,6 +448,64 @@ export class ConsultationCallService {
     } catch (error) {
       this.logger.warn(
         `Could not ring user id=${userId} about the call of consultation id=${consultationId}: ${String(error)}`,
+      );
+    }
+  }
+
+  // The call screen of a phone whose app is closed (phase2-data-model.md
+  // §4, "Push"): who calls, about what, and until when it rings. Best
+  // effort like the hint; the bell's call_missed is the fallback.
+  private async pushRinging(
+    consultation: LoadedConsultation,
+    call: ConsultationCallSession,
+    callerId: number,
+    calleeId: number,
+  ): Promise<void> {
+    if (!this.push.isEnabled()) return;
+    try {
+      const [caller, conversationSlug] = await Promise.all([
+        this.users.findOne({
+          where: { id: callerId },
+          select: { id: true, name: true },
+        }),
+        this.conversationSlug(this.dataSource.manager, consultation),
+      ]);
+      if (!conversationSlug) return;
+      const ringingUntil = ringingExpiresAt(call.startedAt);
+      await this.push.sendToUser(calleeId, {
+        data: {
+          kind: 'call',
+          event: 'ringing',
+          callId: String(call.id),
+          conversationSlug,
+          consultationSlug: consultation.slug,
+          serviceName: consultation.serviceName ?? '',
+          name: caller?.name ?? '',
+          ringingUntil: ringingUntil.toISOString(),
+        },
+        alert: incomingCallAlert,
+        ttlMs: Math.max(1000, ringingUntil.getTime() - Date.now()),
+        urgent: true,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Could not push the call of consultation id=${consultation.id}: ${String(error)}`,
+      );
+    }
+  }
+
+  // Takes the ringing screen down on a phone that showed one.
+  private async pushEnded(userId: number, callId: number): Promise<void> {
+    if (!this.push.isEnabled()) return;
+    try {
+      await this.push.sendToUser(userId, {
+        data: { kind: 'call', event: 'ended', callId: String(callId) },
+        ttlMs: 60_000,
+        urgent: true,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Could not push the end of call id=${callId}: ${String(error)}`,
       );
     }
   }

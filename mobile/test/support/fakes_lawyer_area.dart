@@ -122,3 +122,80 @@ class LawyerConsultationsStub {
   // What the incoming-request dialog polls for.
   var instant = <Map<String, dynamic>>[];
 }
+
+// One of GET /lawyers/me/services' services.
+Map<String, dynamic> myServiceJson({
+  int id = 1,
+  String name = 'Land title check',
+  int price = 280000,
+  int durationMinutes = 30,
+  bool allowsCall = false,
+  bool allowScheduled = true,
+  bool allowInstant = true,
+  bool isActive = true,
+  String? description = 'Documents and boundaries.',
+  Map<String, dynamic>? practiceArea,
+}) => {
+  'id': id,
+  'name': name,
+  'description': description,
+  'allowsCall': allowsCall,
+  'durationMinutes': durationMinutes,
+  'price': price,
+  'allowScheduled': allowScheduled,
+  'allowInstant': allowInstant,
+  'practiceArea': practiceArea ?? areaJson(4, 'Đất đai', 'dat-dai'),
+  'isActive': isActive,
+  'createdAt': '2026-11-01T00:00:00.000Z',
+};
+
+// GET /lawyers/me/services (and what every change answers).
+Map<String, dynamic> myServicesJson({
+  List<Map<String, dynamic>>? services,
+  List<Map<String, dynamic>>? areas,
+  bool isListed = true,
+}) => {
+  'services': services ?? [myServiceJson()],
+  'practiceAreas':
+      areas ??
+      [areaJson(4, 'Đất đai', 'dat-dai'), areaJson(1, 'Dân sự', 'dan-su')],
+  'rules': {
+    'slotStepMinutes': 30,
+    'minServicePrice': 50000,
+    'maxServicePrice': 10000000,
+    'platformFeePercent': 10,
+  },
+  'isListed': isListed,
+};
+
+// One window of GET /lawyers/me/availabilities (local times in).
+Map<String, dynamic> windowJson({
+  required int id,
+  required DateTime start,
+  required DateTime end,
+  List<Map<String, dynamic>> booked = const [],
+}) => {'id': id, 'startAt': _iso(start), 'endAt': _iso(end), 'booked': booked};
+
+Map<String, dynamic> windowBookingJson({
+  required DateTime start,
+  String slug = 'b-1',
+  String status = 'confirmed',
+  bool withdrawable = true,
+}) => {
+  'slug': slug,
+  'status': status,
+  'startAt': _iso(start),
+  'endAt': _iso(start.add(const Duration(minutes: 30))),
+  'withdrawable': withdrawable,
+};
+
+// GET /lawyers/me/availabilities (and what every change answers).
+Map<String, dynamic> myAvailabilityJson({
+  List<Map<String, dynamic>> windows = const [],
+  bool isListed = true,
+  int horizonDays = 14,
+}) => {
+  'windows': windows,
+  'rules': {'slotStepMinutes': 30, 'scheduleHorizonDays': horizonDays},
+  'isListed': isListed,
+};

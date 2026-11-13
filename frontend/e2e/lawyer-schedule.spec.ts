@@ -150,9 +150,16 @@ test.describe.serial("lawyer services, open hours and search", () => {
       day: "2-digit",
       month: "2-digit",
     });
-    for (const day of days) {
-      await page.getByRole("button", { name: dayLabel.format(day), exact: true }).click();
-    }
+    // The calendar shows a month at a time: turn to the day's month first.
+    const pickDay = async (day: Date) => {
+      const button = page.getByRole("button", { name: dayLabel.format(day), exact: true });
+      if (!(await button.isVisible())) {
+        const next = page.getByRole("button", { name: "Tháng sau" });
+        await ((await next.isEnabled()) ? next : page.getByRole("button", { name: "Tháng trước" })).click();
+      }
+      await button.click();
+    };
+    for (const day of days) await pickDay(day);
     await pickTime(page, "Từ", "09:00");
     await pickTime(page, "Đến", "11:00");
     await page.getByRole("button", { name: "Mở cho 2 ngày" }).click();
@@ -165,7 +172,7 @@ test.describe.serial("lawyer services, open hours and search", () => {
     ).data;
     expect(availability.windows).toHaveLength(2);
 
-    await page.getByRole("button", { name: dayLabel.format(days[0]), exact: true }).click();
+    await pickDay(days[0]);
     await pickTime(page, "Từ", "10:00");
     await pickTime(page, "Đến", "12:00");
     await page.getByRole("button", { name: "Mở khung giờ", exact: true }).click();

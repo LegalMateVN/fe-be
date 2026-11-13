@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legalmate/widgets/ui/app_switch.dart';
 import 'package:legalmate/models/account.dart';
 import 'package:legalmate/models/auth_user.dart';
 import 'package:legalmate/router/app_router.dart';
@@ -114,7 +115,9 @@ void main() {
       });
       expect(
         tester
-            .widget<Switch>(find.byKey(const Key('lawyer.availableNow.switch')))
+            .widget<AppSwitch>(
+              find.byKey(const Key('lawyer.availableNow.switch')),
+            )
             .value,
         isTrue,
       );
@@ -143,7 +146,9 @@ void main() {
 
       expect(
         tester
-            .widget<Switch>(find.byKey(const Key('lawyer.availableNow.switch')))
+            .widget<AppSwitch>(
+              find.byKey(const Key('lawyer.availableNow.switch')),
+            )
             .onChanged,
         isNull,
       );
@@ -170,7 +175,9 @@ void main() {
       );
       expect(
         tester
-            .widget<Switch>(find.byKey(const Key('lawyer.availableNow.switch')))
+            .widget<AppSwitch>(
+              find.byKey(const Key('lawyer.availableNow.switch')),
+            )
             .value,
         isFalse,
       );

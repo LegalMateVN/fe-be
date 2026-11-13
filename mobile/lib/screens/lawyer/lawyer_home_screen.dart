@@ -84,12 +84,12 @@ class LawyerHomeScreen extends ConsumerWidget {
             QuickAction(
               icon: Icons.design_services_outlined,
               label: l10n.lawyerServices,
-              onTap: soon,
+              onTap: () => context.push(Routes.lawyerServices),
             ),
             QuickAction(
               icon: Icons.calendar_month_outlined,
               label: l10n.lawyerSchedule,
-              onTap: soon,
+              onTap: () => context.push(Routes.lawyerSchedule),
             ),
             QuickAction(
               icon: Icons.chat_bubble_outline_rounded,

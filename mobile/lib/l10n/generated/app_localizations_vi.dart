@@ -1237,6 +1237,291 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lawyerConsultationProblemTitle => 'Vấn đề cần tư vấn';
 
   @override
+  String get lawyerServicesSubtitle =>
+      'Các gói tư vấn khách hàng chọn khi đặt lịch trên trang hồ sơ của bạn.';
+
+  @override
+  String get lawyerServicesLoadError => 'Không tải được danh sách dịch vụ.';
+
+  @override
+  String get lawyerServicesNotListed =>
+      'Hồ sơ chưa được duyệt nên khách hàng chưa thấy dịch vụ của bạn. Bạn vẫn có thể chuẩn bị trước.';
+
+  @override
+  String lawyerServicesRules(String min, String max, int step, String fee) {
+    return 'Giá từ $min đến $max, thời lượng theo bước $step phút. Nền tảng thu phí $fee% trên mỗi phiên.';
+  }
+
+  @override
+  String get lawyerServicesAdd => 'Thêm dịch vụ';
+
+  @override
+  String get lawyerServicesEmpty =>
+      'Bạn chưa có dịch vụ nào. Thêm ít nhất một dịch vụ để khách hàng đặt lịch được.';
+
+  @override
+  String get lawyerServicesNoAreas =>
+      'Hãy chọn lĩnh vực hành nghề trong Hồ sơ hành nghề trước khi thêm dịch vụ.';
+
+  @override
+  String get lawyerServicesInactive => 'Đã tắt';
+
+  @override
+  String get lawyerServicesToggle => 'Nhận đặt dịch vụ này';
+
+  @override
+  String get lawyerServicesToggleError => 'Không đổi được trạng thái dịch vụ.';
+
+  @override
+  String get lawyerServiceAddTitle => 'Thêm dịch vụ';
+
+  @override
+  String get lawyerServiceEditTitle => 'Sửa dịch vụ';
+
+  @override
+  String get lawyerServiceFormHint =>
+      'Tên và giá được chốt vào từng lượt đặt, nên sửa sau này không ảnh hưởng các lịch đã đặt.';
+
+  @override
+  String get lawyerServiceName => 'Tên dịch vụ';
+
+  @override
+  String get lawyerServiceNameHint => 'VD: Tư vấn tranh chấp đất đai';
+
+  @override
+  String get lawyerServiceArea => 'Lĩnh vực';
+
+  @override
+  String get lawyerServiceChannel => 'Hình thức';
+
+  @override
+  String get lawyerServiceCall => 'Cho phép gọi điện';
+
+  @override
+  String get lawyerServiceCallHint =>
+      'Khách luôn nhắn tin được; bật mục này thì họ có thể chọn gọi điện khi đặt lịch.';
+
+  @override
+  String get lawyerServiceDuration => 'Thời lượng';
+
+  @override
+  String get lawyerServicePrice => 'Giá (VNĐ)';
+
+  @override
+  String lawyerServicePriceHint(String min, String max) {
+    return 'Từ $min đến $max';
+  }
+
+  @override
+  String lawyerServiceEarningHint(String amount, String fee) {
+    return 'Bạn nhận khoảng $amount sau phí nền tảng $fee%';
+  }
+
+  @override
+  String get lawyerServiceModes => 'Cách khách đặt';
+
+  @override
+  String get lawyerServiceScheduled => 'Đặt lịch hẹn';
+
+  @override
+  String get lawyerServiceScheduledHint =>
+      'Khách chọn giờ trong lịch rảnh của bạn';
+
+  @override
+  String get lawyerServiceInstant => 'Tư vấn ngay';
+
+  @override
+  String get lawyerServiceInstantHint =>
+      'Khách gửi yêu cầu khi bạn bật Sẵn sàng tư vấn ngay';
+
+  @override
+  String get lawyerServiceDescription => 'Mô tả (không bắt buộc)';
+
+  @override
+  String get lawyerServiceDescriptionHint =>
+      'Nội dung tư vấn, giấy tờ khách nên chuẩn bị...';
+
+  @override
+  String get lawyerServiceSave => 'Lưu dịch vụ';
+
+  @override
+  String get lawyerServiceRequired =>
+      'Vui lòng nhập tên dịch vụ, chọn lĩnh vực và nhập giá.';
+
+  @override
+  String get lawyerServiceModeError => 'Chọn ít nhất một cách đặt.';
+
+  @override
+  String lawyerServicePriceError(String min, String max) {
+    return 'Giá phải từ $min đến $max.';
+  }
+
+  @override
+  String get lawyerServiceSaveError =>
+      'Không lưu được dịch vụ, vui lòng thử lại.';
+
+  @override
+  String get lawyerServiceEdit => 'Sửa';
+
+  @override
+  String get lawyerServiceDelete => 'Xoá';
+
+  @override
+  String get lawyerServiceDeleteTitle => 'Xoá dịch vụ này?';
+
+  @override
+  String lawyerServiceDeleteBody(String name) {
+    return '$name. Chỉ xoá được dịch vụ chưa có ai đặt. Dịch vụ đã có lượt đặt thì hãy tắt để khách không đặt thêm.';
+  }
+
+  @override
+  String get lawyerServiceDeleteConfirm => 'Xoá dịch vụ';
+
+  @override
+  String get lawyerServiceDeleteError => 'Không xoá được dịch vụ.';
+
+  @override
+  String get lawyerServiceNotFound => 'Không tìm thấy dịch vụ này.';
+
+  @override
+  String get lawyerScheduleSubtitle =>
+      'Mở các khung giờ bạn nhận tư vấn. Khách chỉ đặt được giờ nằm trong các khung này.';
+
+  @override
+  String get lawyerScheduleLoadError => 'Không tải được lịch rảnh.';
+
+  @override
+  String get lawyerScheduleNotListed =>
+      'Hồ sơ chưa được duyệt nên khách hàng chưa thấy lịch của bạn.';
+
+  @override
+  String get lawyerScheduleAddTitle => 'Mở khung giờ';
+
+  @override
+  String lawyerScheduleRules(int step, int days) {
+    return 'Giờ theo bước $step phút, trong $days ngày tới.';
+  }
+
+  @override
+  String get lawyerSchedulePickDays => 'Chọn ngày';
+
+  @override
+  String get lawyerSchedulePickDaysHint =>
+      'Chọn nhiều ngày (có thể qua tháng sau) để mở cùng một khung giờ.';
+
+  @override
+  String get lawyerScheduleWeekdays => 'Thứ 2 – Thứ 6';
+
+  @override
+  String get lawyerScheduleClearDays => 'Bỏ chọn';
+
+  @override
+  String get lawyerScheduleToday => 'Hôm nay';
+
+  @override
+  String get lawyerScheduleFrom => 'Từ';
+
+  @override
+  String get lawyerScheduleTo => 'Đến';
+
+  @override
+  String get lawyerScheduleAddOne => 'Mở khung giờ';
+
+  @override
+  String lawyerScheduleAddMany(int count) {
+    return 'Mở cho $count ngày';
+  }
+
+  @override
+  String get lawyerScheduleNoDays => 'Chọn ít nhất một ngày.';
+
+  @override
+  String get lawyerScheduleRangeError => 'Giờ kết thúc phải sau giờ bắt đầu.';
+
+  @override
+  String get lawyerScheduleSaveError => 'Không mở được khung giờ.';
+
+  @override
+  String lawyerScheduleAdded(int count) {
+    return 'Đã mở khung giờ cho $count ngày.';
+  }
+
+  @override
+  String get lawyerScheduleUpcoming => 'Các khung giờ đã mở';
+
+  @override
+  String lawyerScheduleEmpty(int days) {
+    return 'Bạn chưa mở khung giờ nào trong $days ngày tới.';
+  }
+
+  @override
+  String get lawyerScheduleDayEmpty => 'Chưa mở';
+
+  @override
+  String lawyerScheduleBooked(int count) {
+    return '$count lịch hẹn';
+  }
+
+  @override
+  String get lawyerScheduleDelete => 'Xoá khung giờ';
+
+  @override
+  String get lawyerScheduleDeleteBooked =>
+      'Xoá khung giờ và huỷ các lịch hẹn bên trong';
+
+  @override
+  String get lawyerScheduleDeleteError => 'Không xoá được khung giờ.';
+
+  @override
+  String get lawyerScheduleForceTitle => 'Xoá khung giờ có lịch hẹn';
+
+  @override
+  String lawyerScheduleForceDescription(String label, int count) {
+    return 'Khung giờ $label có $count lịch hẹn. Yêu cầu chưa trả lời sẽ bị từ chối, lịch đã nhận sẽ bị huỷ và tính vào số lần huỷ của bạn. Khách được hoàn 100% và nhận lý do dưới đây.';
+  }
+
+  @override
+  String get lawyerScheduleForceReason => 'Lý do (gửi cho khách)';
+
+  @override
+  String lawyerScheduleForceConfirm(int count) {
+    return 'Huỷ $count lịch hẹn và xoá';
+  }
+
+  @override
+  String get lawyerScheduleForceItemLocked => 'Không huỷ được nữa';
+
+  @override
+  String get lawyerScheduleForceLocked =>
+      'Có lịch hẹn đã bắt đầu hoặc đã quá hạn huỷ nên chưa xoá được khung giờ này.';
+
+  @override
+  String lawyerScheduleForceDone(int count) {
+    return 'Đã xoá khung giờ và huỷ $count lịch hẹn, khách đã được hoàn tiền.';
+  }
+
+  @override
+  String get lawyerScheduleWeekHeader => 'T2,T3,T4,T5,T6,T7,CN';
+
+  @override
+  String get lawyerSchedulePrevMonth => 'Tháng trước';
+
+  @override
+  String get lawyerScheduleNextMonth => 'Tháng sau';
+
+  @override
+  String get lawyerScheduleLegendOpen => 'Chọn được';
+
+  @override
+  String get lawyerScheduleLegendPicked => 'Đang chọn';
+
+  @override
+  String get lawyerScheduleLegendClosed => 'Không chọn được';
+
+  @override
+  String get lawyerScheduleLegendHasHours => 'Đã có khung giờ';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

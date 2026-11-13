@@ -69,7 +69,11 @@ void main() {
     for (final entry in pages.entries) {
       await openMenuEntry(tester, entry.key);
       expect(find.text(entry.value), findsOneWidget);
-      expect(find.text('On its way'), findsOneWidget);
+      // Services and open hours are built (step 8b).
+      expect(
+        find.text('On its way'),
+        entry.key == 'account.practice' ? findsOneWidget : findsNothing,
+      );
       await tester.tap(find.byKey(const Key('page.back')));
       await tester.pumpAndSettle();
     }

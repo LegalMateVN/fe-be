@@ -14,7 +14,7 @@ Installed in the user's home, no sudo:
 | JDK 21 (Temurin) for Gradle | `~/development/jdk-21.0.13+9` (`flutter config --jdk-dir`) |
 | Android SDK 36, build-tools 36.1, emulator | `~/Android/Sdk` |
 | Emulator `legalmate_api35` (Pixel 6, API 35) | `~/.android/avd` |
-| iOS | needs macOS + Xcode; not buildable on the Linux dev machine |
+| iOS | needs macOS + Xcode; not buildable on the Linux dev machine (built and run on the MacBook, see `../mobile-app.md` §3) |
 
 The system Java (OpenJDK 25) is too new for the Android Gradle Plugin, which
 is why Flutter points at JDK 21. To get the tools on the `PATH`:

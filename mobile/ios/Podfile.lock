@@ -1,0 +1,43 @@
+PODS:
+  - agora_rtm (2.2.6):
+    - AgoraIrisRTM_iOS (= 2.2.6.2-build.1)
+    - AgoraRtm_OC_Special (= 2.2.6.2)
+    - Flutter
+  - AgoraIrisRTM_iOS (2.2.6.2-build.1)
+  - AgoraRtm_OC_Special (2.2.6.2):
+    - AgoraRtm_OC_Special/RtmBasic (= 2.2.6.2)
+    - AgoraRtm_OC_Special/RtmKit (= 2.2.6.2)
+  - AgoraRtm_OC_Special/RtmBasic (2.2.6.2)
+  - AgoraRtm_OC_Special/RtmKit (2.2.6.2)
+  - Flutter (1.0.0)
+  - flutter_ringtone_player (0.0.1):
+    - Flutter
+
+DEPENDENCIES:
+  - agora_rtm (from `.symlinks/plugins/agora_rtm/ios`)
+  - Flutter (from `Flutter`)
+  - flutter_ringtone_player (from `.symlinks/plugins/flutter_ringtone_player/ios`)
+
+SPEC REPOS:
+  trunk:
+    - AgoraIrisRTM_iOS
+    - AgoraRtm_OC_Special
+
+EXTERNAL SOURCES:
+  agora_rtm:
+    :path: ".symlinks/plugins/agora_rtm/ios"
+  Flutter:
+    :path: Flutter
+  flutter_ringtone_player:
+    :path: ".symlinks/plugins/flutter_ringtone_player/ios"
+
+SPEC CHECKSUMS:
+  agora_rtm: 4b9076bc18d6b7d59feb522927d93b3278da4dca
+  AgoraIrisRTM_iOS: 0eb43720acbaf1703b09173f65b71bfc91ecda32
+  AgoraRtm_OC_Special: 2583e8b2f0a7da6ce1147ecdacb32487965c840c
+  Flutter: 71a624a5bc0c04062bf19101d501e466baf2fb47
+  flutter_ringtone_player: 15eba85187230b87b2512f0e1b92225618bc03e7
+
+PODFILE CHECKSUM: 5a7f1095f5f58a492b305117621c409987273af2
+
+COCOAPODS: 1.17.0

@@ -57,7 +57,7 @@ class _IncomingCallOverlayState extends ConsumerState<IncomingCallOverlay> {
 
   // The call screen carries its own call; the card must not ring over it.
   bool _onCallScreen(CurrentCall call) {
-    final path = _router?.routerDelegate.currentConfiguration.uri.path ?? '';
+    final path = _router?.currentPath ?? '';
     return Routes.isCall(path, call.conversationSlug);
   }
 

@@ -1,6 +1,6 @@
 # Flutter's standard Podfile, plus two additions for calls (step 7):
-# permission_handler's switches and Agora's aosl clash. Written on Linux
-# and not yet run through `pod install` (needs macOS, mobile-app.md §7).
+# permission_handler's switches and Agora's aosl clash. Written on Linux;
+# first run through `pod install` on macOS on 2026-11-13 (mobile-app.md §10).
 platform :ios, '15.0'
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.

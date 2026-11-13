@@ -32,6 +32,18 @@ import 'routes/messaging_routes.dart';
 import 'routes/wallet_routes.dart';
 import 'routes.dart';
 
+extension CurrentPath on GoRouter {
+  // The path of the page on top. currentConfiguration.uri keeps the
+  // location the stack was built from: a page opened with push (a chat
+  // room from a notification, the call screen) is not in it.
+  String get currentPath {
+    final config = routerDelegate.currentConfiguration;
+    if (config.isEmpty) return config.uri.path;
+    final top = config.last;
+    return top is ImperativeRouteMatch ? top.matches.uri.path : config.uri.path;
+  }
+}
+
 final routerProvider = Provider<GoRouter>((ref) {
   final auth = ValueNotifier<AuthState>(ref.read(authControllerProvider));
   ref.listen(authControllerProvider, (_, next) => auth.value = next);

@@ -23,6 +23,8 @@ class ReasonSheet extends StatefulWidget {
     this.requiredMessage,
     this.fieldKey = const Key('consultation.reason'),
     this.confirmKey = const Key('consultation.reasonConfirm'),
+    this.child,
+    this.confirmEnabled = true,
   });
 
   final String title;
@@ -35,6 +37,10 @@ class ReasonSheet extends StatefulWidget {
   final Future<void> Function(String reason) onConfirm;
   final Key fieldKey;
   final Key confirmKey;
+  // Shown above the reason, e.g. what the action will affect.
+  final Widget? child;
+  // False keeps the confirm button off (the backend would refuse anyway).
+  final bool confirmEnabled;
 
   // Same limit as the backend's reason DTOs.
   static const maxReasonLength = 500;
@@ -111,6 +117,10 @@ class _ReasonSheetState extends State<ReasonSheet> {
               Text(widget.title, style: theme.textTheme.headlineSmall),
               const SizedBox(height: Space.xs),
               Text(widget.description, style: theme.textTheme.bodyMedium),
+              if (widget.child case final child?) ...[
+                const SizedBox(height: Space.md),
+                child,
+              ],
               const SizedBox(height: Space.md),
               AppTextField(
                 controller: _reason,
@@ -126,28 +136,22 @@ class _ReasonSheetState extends State<ReasonSheet> {
                 FormBanner.error(_error!),
               ],
               const SizedBox(height: Space.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: AppButton(
-                      label: l10n.bookingBack,
-                      variant: AppButtonVariant.outline,
-                      onPressed: _submitting
-                          ? null
-                          : () => Navigator.pop(context, false),
-                    ),
-                  ),
-                  const SizedBox(width: Space.sm),
-                  Expanded(
-                    child: AppButton(
-                      key: widget.confirmKey,
-                      label: widget.confirmLabel,
-                      variant: AppButtonVariant.brand,
-                      loading: _submitting,
-                      onPressed: _confirm,
-                    ),
-                  ),
-                ],
+              // Stacked: labels like "Huỷ 2 lịch hẹn và xoá" don't fit
+              // half a phone.
+              AppButton(
+                key: widget.confirmKey,
+                label: widget.confirmLabel,
+                variant: AppButtonVariant.brand,
+                loading: _submitting,
+                onPressed: widget.confirmEnabled ? _confirm : null,
+              ),
+              const SizedBox(height: Space.xs),
+              AppButton(
+                label: l10n.bookingBack,
+                variant: AppButtonVariant.ghost,
+                onPressed: _submitting
+                    ? null
+                    : () => Navigator.pop(context, false),
               ),
             ],
           ),

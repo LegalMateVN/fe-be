@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
 import { ReasonDialog } from "@/components/consultation/reason-dialog";
+import { ScheduleCalendar } from "@/components/lawyer/schedule-calendar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -18,11 +19,10 @@ import {
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { formatTime, splitDayLabel } from "@/lib/booking-slots";
+import { formatTime } from "@/lib/booking-slots";
 import { interpolate } from "@/lib/i18n/translations";
 import {
   buildWindows,
-  dayKey,
   formatMinutes,
   groupByDay,
   horizonDays,
@@ -93,12 +93,6 @@ export default function LawyerSchedulePage() {
   const days = horizonDays(scheduleHorizonDays);
   const windowsByDay = groupByDay(data.windows);
   const options = timeOptions(slotStepMinutes);
-  const todayKey = dayKey(new Date());
-  const dayFormat = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", {
-    weekday: "short",
-    day: "2-digit",
-    month: "2-digit",
-  });
   const longDayFormat = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", {
     weekday: "long",
     day: "2-digit",
@@ -214,46 +208,12 @@ export default function LawyerSchedulePage() {
               </Button>
             </div>
           </div>
-          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
-            {days.map(({ key, date }) => {
-              const [weekday, dateLabel] = splitDayLabel(dayFormat.format(date));
-              const selected = pickedDays.includes(key);
-              const hasWindows = windowsByDay.has(key);
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  aria-pressed={selected}
-                  aria-label={longDayFormat.format(date)}
-                  onClick={() => toggleDay(key)}
-                  className={cn(
-                    "relative flex flex-col items-center rounded-xl border py-2 text-xs transition-colors",
-                    selected
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border hover:border-primary/40",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      key !== todayKey && "capitalize",
-                      !selected && "text-muted-foreground",
-                    )}
-                  >
-                    {key === todayKey ? t("lawyerSchedule.today") : weekday}
-                  </span>
-                  <span className="mt-0.5 text-sm font-semibold">{dateLabel}</span>
-                  {hasWindows && (
-                    <span
-                      className={cn(
-                        "absolute top-1.5 right-1.5 size-1.5 rounded-full",
-                        selected ? "bg-primary-foreground" : "bg-emerald-500",
-                      )}
-                    />
-                  )}
-                </button>
-              );
-            })}
-          </div>
+          <ScheduleCalendar
+            days={days}
+            picked={pickedDays}
+            withHours={new Set(windowsByDay.keys())}
+            onToggle={toggleDay}
+          />
           <p className="mt-2 text-xs text-muted-foreground">{t("lawyerSchedule.pickDaysHint")}</p>
         </div>
 

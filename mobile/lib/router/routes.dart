@@ -74,6 +74,11 @@ abstract final class Routes {
   static const lawyerPractice = '/lawyer/practice';
   static const lawyerPreview = '/lawyer/preview';
 
+  // Adding a service, or editing one of the lawyer's.
+  static const lawyerServiceNew = '/lawyer/services/new';
+  static const lawyerServiceEditPattern = '/lawyer/services/:id/edit';
+  static String lawyerServiceEdit(int id) => '$lawyerServices/$id/edit';
+
   // (Hoàng: new paths above this line.)
 
   // ---------------------------------------------------------------------

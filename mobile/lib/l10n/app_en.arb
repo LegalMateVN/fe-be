@@ -572,6 +572,202 @@
   "lawyerInstantAccept": "Accept and start",
   "lawyerConsultationCallClient": "Call client",
   "lawyerConsultationProblemTitle": "What the client needs advice on",
+  "lawyerServicesSubtitle": "The packages clients pick when booking you on your profile page.",
+  "lawyerServicesLoadError": "Could not load your services.",
+  "lawyerServicesNotListed": "Your profile isn't approved yet, so clients can't see your services. You can still prepare them.",
+  "lawyerServicesRules": "Prices from {min} to {max}, durations in {step}-minute steps. The platform takes a {fee}% fee per consultation.",
+  "@lawyerServicesRules": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "step": {
+        "type": "int"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServicesAdd": "Add service",
+  "lawyerServicesEmpty": "You have no services yet. Add at least one so clients can book you.",
+  "lawyerServicesNoAreas": "Pick your practice areas in your practice profile before adding a service.",
+  "lawyerServicesInactive": "Switched off",
+  "lawyerServicesToggle": "Accept bookings for this service",
+  "lawyerServicesToggleError": "Could not change the service's status.",
+  "lawyerServiceAddTitle": "Add a service",
+  "lawyerServiceEditTitle": "Edit service",
+  "lawyerServiceFormHint": "The name and price are fixed on each booking, so later edits never change existing bookings.",
+  "lawyerServiceName": "Service name",
+  "lawyerServiceNameHint": "E.g. Land dispute consultation",
+  "lawyerServiceArea": "Practice area",
+  "lawyerServiceChannel": "Format",
+  "lawyerServiceCall": "Allow calls",
+  "lawyerServiceCallHint": "Clients can always write; turn this on and they may also choose a call when booking.",
+  "lawyerServiceDuration": "Duration",
+  "lawyerServicePrice": "Price (VND)",
+  "lawyerServicePriceHint": "From {min} to {max}",
+  "@lawyerServicePriceHint": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceEarningHint": "You receive about {amount} after the {fee}% platform fee",
+  "@lawyerServiceEarningHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceModes": "How clients book",
+  "lawyerServiceScheduled": "Scheduled",
+  "lawyerServiceScheduledHint": "Clients pick a time within your open hours",
+  "lawyerServiceInstant": "Instant",
+  "lawyerServiceInstantHint": "Clients send a request while you're available for instant consultations",
+  "lawyerServiceDescription": "Description (optional)",
+  "lawyerServiceDescriptionHint": "What the consultation covers, documents to prepare...",
+  "lawyerServiceSave": "Save service",
+  "lawyerServiceRequired": "Please enter a name, pick a practice area and enter a price.",
+  "lawyerServiceModeError": "Pick at least one way to book.",
+  "lawyerServicePriceError": "The price must be from {min} to {max}.",
+  "@lawyerServicePriceError": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceSaveError": "Could not save the service, please try again.",
+  "lawyerServiceEdit": "Edit",
+  "lawyerServiceDelete": "Delete",
+  "lawyerServiceDeleteTitle": "Delete this service?",
+  "lawyerServiceDeleteBody": "{name}. Only a service nobody has booked can be deleted. Switch off a booked service so no one books it again.",
+  "@lawyerServiceDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceDeleteConfirm": "Delete service",
+  "lawyerServiceDeleteError": "Could not delete the service.",
+  "lawyerServiceNotFound": "This service was not found.",
+  "lawyerScheduleSubtitle": "Open the time windows you take consultations in. Clients can only book times inside them.",
+  "lawyerScheduleLoadError": "Could not load your open hours.",
+  "lawyerScheduleNotListed": "Your profile isn't approved yet, so clients can't see your hours.",
+  "lawyerScheduleAddTitle": "Open hours",
+  "lawyerScheduleRules": "Times in {step}-minute steps, within the next {days} days.",
+  "@lawyerScheduleRules": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerSchedulePickDays": "Pick days",
+  "lawyerSchedulePickDaysHint": "Pick several days (next month too) to open the same hours on each.",
+  "lawyerScheduleWeekdays": "Mon – Fri",
+  "lawyerScheduleClearDays": "Clear",
+  "lawyerScheduleToday": "Today",
+  "lawyerScheduleFrom": "From",
+  "lawyerScheduleTo": "To",
+  "lawyerScheduleAddOne": "Open hours",
+  "lawyerScheduleAddMany": "Open on {count} days",
+  "@lawyerScheduleAddMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleNoDays": "Pick at least one day.",
+  "lawyerScheduleRangeError": "The end time must be after the start time.",
+  "lawyerScheduleSaveError": "Could not open these hours.",
+  "lawyerScheduleAdded": "Opened hours on {count} day(s).",
+  "@lawyerScheduleAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleUpcoming": "Your open hours",
+  "lawyerScheduleEmpty": "You haven't opened any hours in the next {days} days.",
+  "@lawyerScheduleEmpty": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleDayEmpty": "Closed",
+  "lawyerScheduleBooked": "{count} booked",
+  "@lawyerScheduleBooked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleDelete": "Remove hours",
+  "lawyerScheduleDeleteBooked": "Remove these hours and cancel the bookings in them",
+  "lawyerScheduleDeleteError": "Could not remove these hours.",
+  "lawyerScheduleForceTitle": "Remove hours that have bookings",
+  "lawyerScheduleForceDescription": "{label} has {count} booking(s). Unanswered requests will be declined and accepted bookings cancelled, which counts towards your cancellations. Clients get a full refund and the reason below.",
+  "@lawyerScheduleForceDescription": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleForceReason": "Reason (sent to the clients)",
+  "lawyerScheduleForceConfirm": "Cancel {count} booking(s) and remove",
+  "@lawyerScheduleForceConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleForceItemLocked": "Can no longer be cancelled",
+  "lawyerScheduleForceLocked": "A booking has started or is past the cancellation deadline, so these hours can't be removed yet.",
+  "lawyerScheduleForceDone": "Hours removed and {count} booking(s) cancelled; the clients have been refunded.",
+  "@lawyerScheduleForceDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleWeekHeader": "Mo,Tu,We,Th,Fr,Sa,Su",
+  "lawyerSchedulePrevMonth": "Previous month",
+  "lawyerScheduleNextMonth": "Next month",
+  "lawyerScheduleLegendOpen": "Can pick",
+  "lawyerScheduleLegendPicked": "Picked",
+  "lawyerScheduleLegendClosed": "Not available",
+  "lawyerScheduleLegendHasHours": "Has hours",
   "zzBlockHoangEnd": "",
   "minutes": "{n} min",
   "channelChatOnly": "Chat only",

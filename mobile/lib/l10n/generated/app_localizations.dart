@@ -2228,6 +2228,492 @@ abstract class AppLocalizations {
   /// **'Vấn đề cần tư vấn'**
   String get lawyerConsultationProblemTitle;
 
+  /// No description provided for @lawyerServicesSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các gói tư vấn khách hàng chọn khi đặt lịch trên trang hồ sơ của bạn.'**
+  String get lawyerServicesSubtitle;
+
+  /// No description provided for @lawyerServicesLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được danh sách dịch vụ.'**
+  String get lawyerServicesLoadError;
+
+  /// No description provided for @lawyerServicesNotListed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ chưa được duyệt nên khách hàng chưa thấy dịch vụ của bạn. Bạn vẫn có thể chuẩn bị trước.'**
+  String get lawyerServicesNotListed;
+
+  /// No description provided for @lawyerServicesRules.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giá từ {min} đến {max}, thời lượng theo bước {step} phút. Nền tảng thu phí {fee}% trên mỗi phiên.'**
+  String lawyerServicesRules(String min, String max, int step, String fee);
+
+  /// No description provided for @lawyerServicesAdd.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm dịch vụ'**
+  String get lawyerServicesAdd;
+
+  /// No description provided for @lawyerServicesEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa có dịch vụ nào. Thêm ít nhất một dịch vụ để khách hàng đặt lịch được.'**
+  String get lawyerServicesEmpty;
+
+  /// No description provided for @lawyerServicesNoAreas.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hãy chọn lĩnh vực hành nghề trong Hồ sơ hành nghề trước khi thêm dịch vụ.'**
+  String get lawyerServicesNoAreas;
+
+  /// No description provided for @lawyerServicesInactive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã tắt'**
+  String get lawyerServicesInactive;
+
+  /// No description provided for @lawyerServicesToggle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhận đặt dịch vụ này'**
+  String get lawyerServicesToggle;
+
+  /// No description provided for @lawyerServicesToggleError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không đổi được trạng thái dịch vụ.'**
+  String get lawyerServicesToggleError;
+
+  /// No description provided for @lawyerServiceAddTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm dịch vụ'**
+  String get lawyerServiceAddTitle;
+
+  /// No description provided for @lawyerServiceEditTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sửa dịch vụ'**
+  String get lawyerServiceEditTitle;
+
+  /// No description provided for @lawyerServiceFormHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên và giá được chốt vào từng lượt đặt, nên sửa sau này không ảnh hưởng các lịch đã đặt.'**
+  String get lawyerServiceFormHint;
+
+  /// No description provided for @lawyerServiceName.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên dịch vụ'**
+  String get lawyerServiceName;
+
+  /// No description provided for @lawyerServiceNameHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'VD: Tư vấn tranh chấp đất đai'**
+  String get lawyerServiceNameHint;
+
+  /// No description provided for @lawyerServiceArea.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lĩnh vực'**
+  String get lawyerServiceArea;
+
+  /// No description provided for @lawyerServiceChannel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hình thức'**
+  String get lawyerServiceChannel;
+
+  /// No description provided for @lawyerServiceCall.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép gọi điện'**
+  String get lawyerServiceCall;
+
+  /// No description provided for @lawyerServiceCallHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách luôn nhắn tin được; bật mục này thì họ có thể chọn gọi điện khi đặt lịch.'**
+  String get lawyerServiceCallHint;
+
+  /// No description provided for @lawyerServiceDuration.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thời lượng'**
+  String get lawyerServiceDuration;
+
+  /// No description provided for @lawyerServicePrice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giá (VNĐ)'**
+  String get lawyerServicePrice;
+
+  /// No description provided for @lawyerServicePriceHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ {min} đến {max}'**
+  String lawyerServicePriceHint(String min, String max);
+
+  /// No description provided for @lawyerServiceEarningHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn nhận khoảng {amount} sau phí nền tảng {fee}%'**
+  String lawyerServiceEarningHint(String amount, String fee);
+
+  /// No description provided for @lawyerServiceModes.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cách khách đặt'**
+  String get lawyerServiceModes;
+
+  /// No description provided for @lawyerServiceScheduled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lịch hẹn'**
+  String get lawyerServiceScheduled;
+
+  /// No description provided for @lawyerServiceScheduledHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách chọn giờ trong lịch rảnh của bạn'**
+  String get lawyerServiceScheduledHint;
+
+  /// No description provided for @lawyerServiceInstant.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tư vấn ngay'**
+  String get lawyerServiceInstant;
+
+  /// No description provided for @lawyerServiceInstantHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách gửi yêu cầu khi bạn bật Sẵn sàng tư vấn ngay'**
+  String get lawyerServiceInstantHint;
+
+  /// No description provided for @lawyerServiceDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mô tả (không bắt buộc)'**
+  String get lawyerServiceDescription;
+
+  /// No description provided for @lawyerServiceDescriptionHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nội dung tư vấn, giấy tờ khách nên chuẩn bị...'**
+  String get lawyerServiceDescriptionHint;
+
+  /// No description provided for @lawyerServiceSave.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu dịch vụ'**
+  String get lawyerServiceSave;
+
+  /// No description provided for @lawyerServiceRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập tên dịch vụ, chọn lĩnh vực và nhập giá.'**
+  String get lawyerServiceRequired;
+
+  /// No description provided for @lawyerServiceModeError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ít nhất một cách đặt.'**
+  String get lawyerServiceModeError;
+
+  /// No description provided for @lawyerServicePriceError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giá phải từ {min} đến {max}.'**
+  String lawyerServicePriceError(String min, String max);
+
+  /// No description provided for @lawyerServiceSaveError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không lưu được dịch vụ, vui lòng thử lại.'**
+  String get lawyerServiceSaveError;
+
+  /// No description provided for @lawyerServiceEdit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sửa'**
+  String get lawyerServiceEdit;
+
+  /// No description provided for @lawyerServiceDelete.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá'**
+  String get lawyerServiceDelete;
+
+  /// No description provided for @lawyerServiceDeleteTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá dịch vụ này?'**
+  String get lawyerServiceDeleteTitle;
+
+  /// No description provided for @lawyerServiceDeleteBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'{name}. Chỉ xoá được dịch vụ chưa có ai đặt. Dịch vụ đã có lượt đặt thì hãy tắt để khách không đặt thêm.'**
+  String lawyerServiceDeleteBody(String name);
+
+  /// No description provided for @lawyerServiceDeleteConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá dịch vụ'**
+  String get lawyerServiceDeleteConfirm;
+
+  /// No description provided for @lawyerServiceDeleteError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không xoá được dịch vụ.'**
+  String get lawyerServiceDeleteError;
+
+  /// No description provided for @lawyerServiceNotFound.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy dịch vụ này.'**
+  String get lawyerServiceNotFound;
+
+  /// No description provided for @lawyerScheduleSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở các khung giờ bạn nhận tư vấn. Khách chỉ đặt được giờ nằm trong các khung này.'**
+  String get lawyerScheduleSubtitle;
+
+  /// No description provided for @lawyerScheduleLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được lịch rảnh.'**
+  String get lawyerScheduleLoadError;
+
+  /// No description provided for @lawyerScheduleNotListed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ chưa được duyệt nên khách hàng chưa thấy lịch của bạn.'**
+  String get lawyerScheduleNotListed;
+
+  /// No description provided for @lawyerScheduleAddTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở khung giờ'**
+  String get lawyerScheduleAddTitle;
+
+  /// No description provided for @lawyerScheduleRules.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giờ theo bước {step} phút, trong {days} ngày tới.'**
+  String lawyerScheduleRules(int step, int days);
+
+  /// No description provided for @lawyerSchedulePickDays.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ngày'**
+  String get lawyerSchedulePickDays;
+
+  /// No description provided for @lawyerSchedulePickDaysHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn nhiều ngày (có thể qua tháng sau) để mở cùng một khung giờ.'**
+  String get lawyerSchedulePickDaysHint;
+
+  /// No description provided for @lawyerScheduleWeekdays.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thứ 2 – Thứ 6'**
+  String get lawyerScheduleWeekdays;
+
+  /// No description provided for @lawyerScheduleClearDays.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ chọn'**
+  String get lawyerScheduleClearDays;
+
+  /// No description provided for @lawyerScheduleToday.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hôm nay'**
+  String get lawyerScheduleToday;
+
+  /// No description provided for @lawyerScheduleFrom.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ'**
+  String get lawyerScheduleFrom;
+
+  /// No description provided for @lawyerScheduleTo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đến'**
+  String get lawyerScheduleTo;
+
+  /// No description provided for @lawyerScheduleAddOne.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở khung giờ'**
+  String get lawyerScheduleAddOne;
+
+  /// No description provided for @lawyerScheduleAddMany.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở cho {count} ngày'**
+  String lawyerScheduleAddMany(int count);
+
+  /// No description provided for @lawyerScheduleNoDays.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ít nhất một ngày.'**
+  String get lawyerScheduleNoDays;
+
+  /// No description provided for @lawyerScheduleRangeError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giờ kết thúc phải sau giờ bắt đầu.'**
+  String get lawyerScheduleRangeError;
+
+  /// No description provided for @lawyerScheduleSaveError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không mở được khung giờ.'**
+  String get lawyerScheduleSaveError;
+
+  /// No description provided for @lawyerScheduleAdded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã mở khung giờ cho {count} ngày.'**
+  String lawyerScheduleAdded(int count);
+
+  /// No description provided for @lawyerScheduleUpcoming.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các khung giờ đã mở'**
+  String get lawyerScheduleUpcoming;
+
+  /// No description provided for @lawyerScheduleEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa mở khung giờ nào trong {days} ngày tới.'**
+  String lawyerScheduleEmpty(int days);
+
+  /// No description provided for @lawyerScheduleDayEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa mở'**
+  String get lawyerScheduleDayEmpty;
+
+  /// No description provided for @lawyerScheduleBooked.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} lịch hẹn'**
+  String lawyerScheduleBooked(int count);
+
+  /// No description provided for @lawyerScheduleDelete.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá khung giờ'**
+  String get lawyerScheduleDelete;
+
+  /// No description provided for @lawyerScheduleDeleteBooked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá khung giờ và huỷ các lịch hẹn bên trong'**
+  String get lawyerScheduleDeleteBooked;
+
+  /// No description provided for @lawyerScheduleDeleteError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không xoá được khung giờ.'**
+  String get lawyerScheduleDeleteError;
+
+  /// No description provided for @lawyerScheduleForceTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xoá khung giờ có lịch hẹn'**
+  String get lawyerScheduleForceTitle;
+
+  /// No description provided for @lawyerScheduleForceDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khung giờ {label} có {count} lịch hẹn. Yêu cầu chưa trả lời sẽ bị từ chối, lịch đã nhận sẽ bị huỷ và tính vào số lần huỷ của bạn. Khách được hoàn 100% và nhận lý do dưới đây.'**
+  String lawyerScheduleForceDescription(String label, int count);
+
+  /// No description provided for @lawyerScheduleForceReason.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lý do (gửi cho khách)'**
+  String get lawyerScheduleForceReason;
+
+  /// No description provided for @lawyerScheduleForceConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ {count} lịch hẹn và xoá'**
+  String lawyerScheduleForceConfirm(int count);
+
+  /// No description provided for @lawyerScheduleForceItemLocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không huỷ được nữa'**
+  String get lawyerScheduleForceItemLocked;
+
+  /// No description provided for @lawyerScheduleForceLocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có lịch hẹn đã bắt đầu hoặc đã quá hạn huỷ nên chưa xoá được khung giờ này.'**
+  String get lawyerScheduleForceLocked;
+
+  /// No description provided for @lawyerScheduleForceDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xoá khung giờ và huỷ {count} lịch hẹn, khách đã được hoàn tiền.'**
+  String lawyerScheduleForceDone(int count);
+
+  /// No description provided for @lawyerScheduleWeekHeader.
+  ///
+  /// In vi, this message translates to:
+  /// **'T2,T3,T4,T5,T6,T7,CN'**
+  String get lawyerScheduleWeekHeader;
+
+  /// No description provided for @lawyerSchedulePrevMonth.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tháng trước'**
+  String get lawyerSchedulePrevMonth;
+
+  /// No description provided for @lawyerScheduleNextMonth.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tháng sau'**
+  String get lawyerScheduleNextMonth;
+
+  /// No description provided for @lawyerScheduleLegendOpen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn được'**
+  String get lawyerScheduleLegendOpen;
+
+  /// No description provided for @lawyerScheduleLegendPicked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chọn'**
+  String get lawyerScheduleLegendPicked;
+
+  /// No description provided for @lawyerScheduleLegendClosed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không chọn được'**
+  String get lawyerScheduleLegendClosed;
+
+  /// No description provided for @lawyerScheduleLegendHasHours.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã có khung giờ'**
+  String get lawyerScheduleLegendHasHours;
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

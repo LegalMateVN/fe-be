@@ -181,12 +181,7 @@ class PushController extends Notifier<PushState> {
 
   bool _onScreen(Object? conversationSlug) {
     if (conversationSlug is! String) return false;
-    final path = ref
-        .read(routerProvider)
-        .routerDelegate
-        .currentConfiguration
-        .uri
-        .path;
+    final path = ref.read(routerProvider).currentPath;
     return path == Routes.conversation(conversationSlug);
   }
 

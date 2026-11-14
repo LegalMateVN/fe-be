@@ -45,6 +45,43 @@ flutter run --dart-define=API_BASE_URL=http://192.168.1.10:23000   # phone
 `WEB_BASE_URL` (default `http://localhost:23001`) is only shown to admins,
 who are told to sign in on the web.
 
+## Release APK
+
+Signed with the upload key named in `android/key.properties` (not in git;
+without it the release is signed with the debug key). Keep the keystore and
+its password backed up: an installed app only takes updates signed with the
+same key.
+
+```properties
+storePassword=...
+keyPassword=...
+keyAlias=upload
+storeFile=/home/<you>/development/keys/legalmate-upload.jks
+```
+
+```bash
+flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64
+# A demo build against a backend on plain HTTP (the LAN address of the machine):
+flutter build apk --release --split-per-abi --target-platform android-arm64,android-x64 \
+  -P allowCleartext=true --dart-define=API_BASE_URL=http://192.168.1.10:23000
+```
+
+The APKs land in `build/app/outputs/flutter-apk/` (`app-arm64-v8a-release.apk`
+for phones, `app-x86_64-release.apk` for the emulator).
+
+## Icon and splash
+
+Drawn from the app's mark by `tool/brand_assets.py` into `assets/branding/`,
+then cut for every platform size (settings in `pubspec.yaml`):
+
+```bash
+python3 tool/brand_assets.py
+dart run flutter_launcher_icons && dart run flutter_native_splash:create
+```
+
+Review the diff afterwards: both tools also rewrite project files (see
+`../mobile-app.md` §6).
+
 ## Layout and design
 
 The rules (Viettel Tammi look, folder structure, shared components, Android +

@@ -31,6 +31,11 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // The web's domain, whose links open in the app (App Links, the
+        // manifest's MainActivity). `flutter build apk -PwebLinkHost=...`
+        // for another one.
+        manifestPlaceholders["webLinkHost"] =
+            (project.findProperty("webLinkHost") as String?) ?: "legalmate.vn"
     }
 
     buildTypes {

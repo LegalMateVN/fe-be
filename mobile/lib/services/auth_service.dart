@@ -71,12 +71,24 @@ class AuthService {
     return response.data!['message'] as String? ?? '';
   });
 
-  // The reset link in the email opens the web page.
+  // The reset link in the email opens the reset screen (a deep link,
+  // router/routes/deep_link_routes.dart) or the web page.
   Future<String> forgotPassword(String email) => guardApi(() async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/auth/forgot-password',
       data: {'email': email},
     );
     return response.data!['message'] as String? ?? '';
+  });
+
+  // The token from the reset link; 400 when it is unknown, used or expired.
+  Future<void> resetPassword({
+    required String token,
+    required String newPassword,
+  }) => guardApi(() async {
+    await _dio.post<void>(
+      '/auth/reset-password',
+      data: {'token': token, 'newPassword': newPassword},
+    );
   });
 }

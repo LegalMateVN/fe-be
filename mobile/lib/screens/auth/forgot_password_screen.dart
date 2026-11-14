@@ -11,8 +11,8 @@ import '../../widgets/ui/app_button.dart';
 import '../../widgets/ui/app_text_field.dart';
 import '../../widgets/ui/form_banner.dart';
 
-// Asks for the reset email; the link in it opens the web page, where the
-// new password is set.
+// Asks for the reset email; the link in it opens the reset screen in the
+// app (a deep link, router/routes/deep_link_routes.dart) or the web page.
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
 

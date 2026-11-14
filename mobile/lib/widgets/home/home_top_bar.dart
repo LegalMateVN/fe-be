@@ -13,6 +13,7 @@ class HomeTopBar extends StatelessWidget {
     required this.onSearch,
     required this.onAvatar,
     this.userName,
+    this.avatarUrl,
     this.unread = 0,
     this.onBell,
     this.unreadMessages = 0,
@@ -21,6 +22,8 @@ class HomeTopBar extends StatelessWidget {
 
   // Null when signed out: a person icon instead of initials.
   final String? userName;
+  // The signed-in user's photo, when they have one.
+  final String? avatarUrl;
   final String searchHint;
   final VoidCallback onSearch;
   final VoidCallback onAvatar;
@@ -54,7 +57,7 @@ class HomeTopBar extends StatelessWidget {
                       color: Colors.white,
                     ),
                   )
-                : AppAvatar(name: userName!, size: 42),
+                : AppAvatar(name: userName!, imageUrl: avatarUrl, size: 42),
           ),
         ),
         const SizedBox(width: Space.sm),

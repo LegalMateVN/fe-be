@@ -253,6 +253,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get seeAll => 'See all';
 
   @override
+  String get homeAllServices => 'All services';
+
+  @override
   String get allAreas => 'All areas';
 
   @override

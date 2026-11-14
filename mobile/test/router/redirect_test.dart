@@ -68,4 +68,14 @@ void main() {
       expect(redirectFor(signedOut, path), Routes.login);
     }
   });
+
+  test('the reset link opens whoever is signed in', () {
+    expect(redirectFor(signedOut, Routes.resetPassword), isNull);
+    expect(redirectFor(client, Routes.resetPassword), isNull);
+    expect(redirectFor(lawyer, Routes.resetPassword), isNull);
+    expect(
+      redirectFor(const AuthRestoring(), Routes.resetPassword),
+      Routes.splash,
+    );
+  });
 }

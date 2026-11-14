@@ -4,8 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'services/deep_links.dart';
 import 'services/push_background.dart';
 import 'services/push_messaging.dart';
+import 'state/deep_link_state.dart';
 import 'state/preferences_state.dart';
 import 'state/push_state.dart';
 
@@ -23,6 +25,9 @@ Future<void> main() async {
       overrides: [
         sharedPreferencesProvider.overrideWithValue(preferences),
         pushMessagingProvider.overrideWithValue(push),
+        // Listened to from the first frame, so the link that launched the
+        // app is not missed.
+        deepLinksProvider.overrideWithValue(PlatformDeepLinks()),
       ],
       child: const LegalMateApp(),
     ),

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'l10n/generated/app_localizations.dart';
 import 'router/app_router.dart';
+import 'state/deep_link_state.dart';
 import 'state/preferences_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/call/incoming_call_overlay.dart';
@@ -15,6 +16,8 @@ class LegalMateApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
+    // Links from outside the app (emails, the gateways) open their page.
+    ref.watch(deepLinkHandlerProvider);
     return MaterialApp.router(
       title: 'LegalMateVN',
       debugShowCheckedModeBanner: false,

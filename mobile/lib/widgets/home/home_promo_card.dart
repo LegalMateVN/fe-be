@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
+import '../../theme/tokens/images.dart';
 import '../ui/app_card.dart';
 import '../ui/app_chip.dart';
 
@@ -14,7 +15,8 @@ class PromoAction {
 }
 
 // The big card on the home header (Tammi's "Dịch vụ gói gọn trong 1
-// chạm"): a two-line promise, a large mark, and pill shortcuts under it.
+// chạm"): a two-line promise, a photo with the app's mark on it, and pill
+// shortcuts under it.
 class HomePromoCard extends StatelessWidget {
   const HomePromoCard({
     super.key,
@@ -26,6 +28,8 @@ class HomePromoCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final List<PromoAction> actions;
+
+  static const _photoSize = 92.0;
 
   @override
   Widget build(BuildContext context) {
@@ -50,23 +54,55 @@ class HomePromoCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Container(
-                margin: const EdgeInsets.only(right: Space.lg, left: Space.sm),
-                width: 84,
-                height: 84,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [p.brand, p.brandDark],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
+              Padding(
+                padding: const EdgeInsets.only(right: Space.lg, left: Space.sm),
+                child: SizedBox(
+                  width: _photoSize,
+                  height: _photoSize,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(Radii.lg),
+                            boxShadow: Shadows.floating,
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(Radii.lg),
+                            child: Image.asset(
+                              AppImages.justice,
+                              fit: BoxFit.cover,
+                              // The scales, not the wall beside them.
+                              alignment: const Alignment(-0.25, 0),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // The app's mark as a badge on the photo's corner.
+                      Positioned(
+                        right: -Space.xs,
+                        bottom: -Space.xs,
+                        child: Container(
+                          padding: const EdgeInsets.all(Space.xxs + 2),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [p.brand, p.brandDark],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: p.surface, width: 2),
+                          ),
+                          child: Icon(
+                            Icons.balance_rounded,
+                            color: p.onBrand,
+                            size: 18,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  borderRadius: BorderRadius.circular(Radii.lg),
-                  boxShadow: Shadows.floating,
-                ),
-                child: const Icon(
-                  Icons.balance_rounded,
-                  color: Colors.white,
-                  size: 46,
                 ),
               ),
             ],

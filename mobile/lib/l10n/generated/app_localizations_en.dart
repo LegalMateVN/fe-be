@@ -2478,5 +2478,32 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pushChannelCalls => 'Incoming calls';
 
   @override
+  String get resetPasswordTitle => 'Reset password';
+
+  @override
+  String get resetPasswordHeading => 'Create a new password';
+
+  @override
+  String get resetPasswordSubtitle => 'Enter a new password for your account.';
+
+  @override
+  String get resetPasswordSubmit => 'Reset password';
+
+  @override
+  String get resetPasswordInvalidLink =>
+      'This reset link is invalid. Please request a new one from the forgot-password page.';
+
+  @override
+  String get resetPasswordFailed =>
+      'Unable to reset the password. Please try again later.';
+
+  @override
+  String get resetPasswordDone =>
+      'Password reset successfully. Redirecting to the login page...';
+
+  @override
+  String get emailConfirmedNotice => 'Your email is confirmed. Please sign in.';
+
+  @override
   String get zzBlockHungEnd => '';
 }

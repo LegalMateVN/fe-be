@@ -2437,5 +2437,34 @@ class AppLocalizationsVi extends AppLocalizations {
   String get pushChannelCalls => 'Cuộc gọi đến';
 
   @override
+  String get resetPasswordTitle => 'Đặt lại mật khẩu';
+
+  @override
+  String get resetPasswordHeading => 'Tạo mật khẩu mới';
+
+  @override
+  String get resetPasswordSubtitle =>
+      'Nhập mật khẩu mới cho tài khoản của bạn.';
+
+  @override
+  String get resetPasswordSubmit => 'Đặt lại mật khẩu';
+
+  @override
+  String get resetPasswordInvalidLink =>
+      'Liên kết đặt lại mật khẩu không hợp lệ. Vui lòng yêu cầu lại từ trang quên mật khẩu.';
+
+  @override
+  String get resetPasswordFailed =>
+      'Không thể đặt lại mật khẩu. Vui lòng thử lại sau.';
+
+  @override
+  String get resetPasswordDone =>
+      'Đặt lại mật khẩu thành công. Đang chuyển đến trang đăng nhập...';
+
+  @override
+  String get emailConfirmedNotice =>
+      'Email đã được xác nhận. Mời bạn đăng nhập.';
+
+  @override
   String get zzBlockHungEnd => '';
 }

@@ -24,6 +24,26 @@
 	<string>????</string>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<!-- Deep links (step 10): the app's scheme, legalmate://, opens its page
+	     through app_links and the router (state/deep_link_state.dart). The
+	     in-app payment browser (ASWebAuthenticationSession) catches
+	     legalmate://topup-result/... by itself; this is for the links opened
+	     anywhere else. The web's own https links need Universal Links
+	     (Associated Domains) once the web has its domain (mobile-app.md §7). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>vn.legalmate.legalmate</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>legalmate</string>
+			</array>
+		</dict>
+	</array>
+	<!-- Links go through app_links, not Flutter's own deep linking. -->
+	<key>FlutterDeepLinkingEnabled</key>
+	<false/>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<!-- The local backend is plain HTTP (http://localhost:23000 from the

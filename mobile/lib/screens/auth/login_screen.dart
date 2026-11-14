@@ -21,9 +21,12 @@ import '../../widgets/ui/password_field.dart';
 
 // One sign-in screen for clients and lawyers; the router then opens the
 // area of the account's role. Admins are turned away with a pointer to the
-// web.
+// web. The link in the confirmation email ends here with ?verified=1
+// (router/routes/deep_link_routes.dart), which shows that it worked.
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.verified = false});
+
+  final bool verified;
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -36,6 +39,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _submitting = false;
   String? _error;
   bool _emailNotVerified = false;
+  late bool _verified = widget.verified;
 
   @override
   void initState() {
@@ -43,6 +47,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     // Why the app signed out on its own (session expired, account locked).
     final auth = ref.read(authControllerProvider);
     if (auth is SignedOut) _error = auth.notice;
+  }
+
+  // Opened again from another confirmation link while on this screen.
+  @override
+  void didUpdateWidget(LoginScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.verified && !oldWidget.verified) _verified = true;
   }
 
   @override
@@ -59,6 +70,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       _submitting = true;
       _error = null;
       _emailNotVerified = false;
+      _verified = false;
     });
     try {
       await ref
@@ -130,6 +142,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       child: Text(l10n.forgotPassword),
                     ),
                   ),
+                  if (_verified) ...[
+                    FormBanner.success(l10n.emailConfirmedNotice),
+                    const SizedBox(height: Space.md),
+                  ],
                   if (_error != null) ...[
                     FormBanner.error(
                       _error!,

@@ -542,6 +542,12 @@ abstract class AppLocalizations {
   /// **'Xem tất cả'**
   String get seeAll;
 
+  /// No description provided for @homeAllServices.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả dịch vụ'**
+  String get homeAllServices;
+
   /// No description provided for @allAreas.
   ///
   /// In vi, this message translates to:

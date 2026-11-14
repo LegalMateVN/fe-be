@@ -10,6 +10,7 @@ import '../../utils/format.dart';
 import '../ui/app_button.dart';
 import '../ui/app_card.dart';
 import '../ui/info_row.dart';
+import 'provider_logo.dart';
 
 // What became of one top-up, as the web's result page: paid, still being
 // confirmed (spinner while polling, "check again" after), declined by the
@@ -146,6 +147,7 @@ class TopupResultView extends StatelessWidget {
               InfoRow(
                 label: l10n.topupMethodLabel,
                 value: l10n.providerLabel(order.provider),
+                valueLeading: ProviderLogo(provider: order.provider, size: 24),
               ),
               InfoRow(label: l10n.topupOrderCode, value: '${order.orderCode}'),
               InfoRow(

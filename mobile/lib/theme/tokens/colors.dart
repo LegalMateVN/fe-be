@@ -120,3 +120,13 @@ class AppPalette extends ThemeExtension<AppPalette> {
 extension PaletteContext on BuildContext {
   AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
 }
+
+// The payment gateways' own brand colours, for their wordmark tiles
+// (widgets/wallet/provider_logo.dart, like the web's payment-logo.tsx).
+// The same in both themes: they are the gateways' marks, not ours.
+abstract final class ProviderColors {
+  // payOS green (the web's emerald-600).
+  static const payos = Color(0xFF059669);
+  static const momo = Color(0xFFA50064);
+  static const onProvider = Color(0xFFFFFFFF);
+}

@@ -7,6 +7,7 @@ import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../utils/format.dart';
 import '../ui/app_button.dart';
+import 'provider_logo.dart';
 
 // A top-up started but not paid yet (typically the user closed the
 // gateway's page): finish it or cancel it instead of starting over.
@@ -36,8 +37,8 @@ class PendingTopupBanner extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.schedule_rounded, color: p.warning, size: 20),
-              const SizedBox(width: Space.xs),
+              ProviderLogo(provider: order.provider, size: 28),
+              const SizedBox(width: Space.sm),
               Expanded(
                 child: Text(
                   l10n.topupPendingBanner(

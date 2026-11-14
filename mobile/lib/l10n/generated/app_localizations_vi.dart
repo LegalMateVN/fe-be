@@ -249,6 +249,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get seeAll => 'Xem tất cả';
 
   @override
+  String get homeAllServices => 'Tất cả dịch vụ';
+
+  @override
   String get allAreas => 'Tất cả lĩnh vực';
 
   @override

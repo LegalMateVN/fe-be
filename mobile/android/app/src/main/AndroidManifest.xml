@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Release builds talk to the backend over HTTPS only (no cleartext);
-         debug builds allow HTTP for the local backend, see src/debug. -->
+    <!-- Plain HTTP to the backend only where usesCleartextTraffic says so:
+         debug builds, or a release built with -PallowCleartext=true
+         (android/app/build.gradle.kts). Otherwise HTTPS only. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Voice input in the AI assistant (speech_to_text) and calls. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -22,6 +23,7 @@
     <application
         android:label="LegalMateVN"
         android:name="${applicationName}"
+        android:usesCleartextTraffic="${usesCleartextTraffic}"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"

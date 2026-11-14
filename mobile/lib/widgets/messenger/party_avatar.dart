@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../config/env.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/conversation.dart';
 import '../ui/app_avatar.dart';
@@ -18,10 +17,9 @@ class PartyAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final url = party.avatarUrl;
     return AppAvatar(
       name: partyName(AppLocalizations.of(context), party),
-      imageUrl: url == null || party.isDeleted ? null : Env.reachable(url),
+      imageUrl: party.isDeleted ? null : party.avatarUrl,
       size: size,
     );
   }

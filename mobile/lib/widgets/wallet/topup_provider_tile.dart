@@ -7,6 +7,7 @@ import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../ui/app_card.dart';
 import '../ui/status_pill.dart';
+import 'provider_logo.dart';
 
 // One gateway to pick: its mark, name, a "test" pill for a sandbox, and
 // how it pays (or that it isn't set up). Red outline when chosen.
@@ -27,10 +28,6 @@ class TopupProviderTile extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final theme = Theme.of(context);
-    final icon = switch (option.provider) {
-      PaymentProvider.payos => Icons.qr_code_2_rounded,
-      PaymentProvider.momo => Icons.account_balance_wallet_rounded,
-    };
     return Opacity(
       opacity: option.enabled ? 1 : 0.5,
       child: Container(
@@ -47,15 +44,7 @@ class TopupProviderTile extends StatelessWidget {
           color: selected ? p.brandSoft : null,
           child: Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(Space.xs),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(Radii.sm),
-                  border: Border.all(color: p.border),
-                ),
-                child: Icon(icon, color: p.brand),
-              ),
+              ProviderLogo(provider: option.provider, size: 40),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: Column(

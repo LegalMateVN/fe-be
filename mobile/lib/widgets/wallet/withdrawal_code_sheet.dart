@@ -26,6 +26,7 @@ class WithdrawalCodeSheet extends ConsumerStatefulWidget {
     required this.amount,
     required this.summary,
     required this.sent,
+    this.leading,
   });
 
   final int bankAccountId;
@@ -33,6 +34,8 @@ class WithdrawalCodeSheet extends ConsumerStatefulWidget {
   // "Rút 500.000 ₫ về Vietcombank ••••5678."
   final String summary;
   final WithdrawalCodeSent sent;
+  // The bank's logo before the summary.
+  final Widget? leading;
 
   // The backend's one-code-a-minute limit (WithdrawalCodeService).
   static const resendCooldown = 60;
@@ -43,6 +46,7 @@ class WithdrawalCodeSheet extends ConsumerStatefulWidget {
     required int amount,
     required String summary,
     required WithdrawalCodeSent sent,
+    Widget? leading,
   }) => showModalBottomSheet<Withdrawal>(
     context: context,
     useRootNavigator: true,
@@ -52,6 +56,7 @@ class WithdrawalCodeSheet extends ConsumerStatefulWidget {
       amount: amount,
       summary: summary,
       sent: sent,
+      leading: leading,
     ),
   );
 
@@ -170,7 +175,20 @@ class _WithdrawalCodeSheetState extends ConsumerState<WithdrawalCodeSheet> {
                 style: theme.textTheme.headlineSmall,
               ),
               const SizedBox(height: Space.xxs),
-              Text(widget.summary, style: theme.textTheme.bodyMedium),
+              Row(
+                children: [
+                  if (widget.leading != null) ...[
+                    widget.leading!,
+                    const SizedBox(width: Space.sm),
+                  ],
+                  Expanded(
+                    child: Text(
+                      widget.summary,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: Space.sm),
               Container(
                 padding: const EdgeInsets.all(Space.sm),

@@ -9,16 +9,24 @@ class InfoRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.icon,
+    this.valueLeading,
   });
 
   final String label;
   final String? value;
   final IconData? icon;
+  // A small mark before the value (the gateway's logo before its name).
+  final Widget? valueLeading;
 
   @override
   Widget build(BuildContext context) {
     if (value == null || value!.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
+    final valueText = Text(
+      value!,
+      textAlign: TextAlign.end,
+      style: theme.textTheme.titleSmall,
+    );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
@@ -40,11 +48,16 @@ class InfoRow extends StatelessWidget {
           const SizedBox(width: Space.sm),
           Expanded(
             flex: 7,
-            child: Text(
-              value!,
-              textAlign: TextAlign.end,
-              style: theme.textTheme.titleSmall,
-            ),
+            child: valueLeading == null
+                ? valueText
+                : Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      valueLeading!,
+                      const SizedBox(width: Space.xs),
+                      Flexible(child: valueText),
+                    ],
+                  ),
           ),
         ],
       ),

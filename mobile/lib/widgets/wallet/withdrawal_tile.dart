@@ -6,6 +6,7 @@ import '../../theme/tokens/dimens.dart';
 import '../../utils/banks.dart';
 import '../../utils/format.dart';
 import '../ui/app_button.dart';
+import 'bank_logo.dart';
 import 'withdrawal_status_pill.dart';
 
 // One withdrawal request: amount and bank as sent, when, the transfer
@@ -30,6 +31,8 @@ class WithdrawalTile extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          BankLogo(bankCode: w.bankCode, bankName: w.bankName, size: 40),
+          const SizedBox(width: Space.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,

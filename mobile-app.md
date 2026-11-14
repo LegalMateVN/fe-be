@@ -159,6 +159,34 @@ chép logo, mascot hay hình minh hoạ của Viettel.
   đáy, tự né bàn phím.
 - **ChatScaffold**: thanh trên kiểu chat, danh sách tin, ô nhập ghim đáy.
 
+### 4.4 Dải dịch vụ cong, logo, ảnh (Hùng yêu cầu 2026-11-14)
+
+- **Dải dịch vụ cong** trên trang chủ khách (`widgets/home/arc_service_carousel.dart`),
+  học bố cục trang chủ Tammi, không dùng hình của Tammi: một dải tràn hết bề
+  ngang, mép trên là cung lồi (cao giữa, thấp hai bên) có gò tròn sau mục ở
+  giữa (`arc_band_painter.dart`, màu `background` nên chạy cả sáng/tối), đặt
+  ở chỗ gradient đỏ nhạt dần (`gradientHeight` của trang chủ 540). Các mục
+  chạy theo cung trong `PageView` vòng tròn vô hạn, mục giữa to hơn, giếng
+  icon đỏ, nhãn đậm; vuốt thì dừng đúng mục; bấm mục nào chạy mục đó. Dưới
+  dải là "Xem tất cả >" đỏ mở bảng lưới mọi dịch vụ (`all_services_sheet.dart`).
+  Thứ tự: Tư vấn ngay (giữa lúc đầu), Đặt lịch hẹn, Trợ lý AI, Lịch hẹn, Tin
+  nhắn, Ví của tôi. Khu luật sư vẫn dùng hàng icon `QuickActionsCard`.
+- **Logo cổng thanh toán và ngân hàng** như `frontend/components/wallet/payment-logo.tsx`:
+  `ProviderLogo` vẽ chữ "payOS" / "MoMo" trắng trên màu của cổng (token
+  `ProviderColors`, giống nhau ở sáng/tối vì là nhãn của cổng), dùng ở chọn
+  cổng, lệnh nạp gần đây, dải nhắc lệnh chưa trả, màn kết quả; `BankLogo`
+  (logo VietQR, lỗi thì chữ viết tắt) ở tài khoản ngân hàng, lệnh rút và bảng
+  nhập mã rút tiền.
+- **Ảnh đại diện**: `AppAvatar` tự đổi link `localhost` của backend sang địa
+  chỉ thiết bị tới được (`Env.reachable`), nên mọi chỗ có `avatarUrl` đều hiện
+  ảnh trên emulator; header trang chủ khách hiện ảnh của người đang đăng nhập.
+- **Ảnh minh hoạ**: ảnh Unsplash của web (`frontend/public/images`) thu về
+  900 px, JPEG 80 trong `assets/images/` (nguồn ở `assets/images/SOURCES.md`,
+  tên ở `theme/tokens/images.dart`). `hero-justice.jpg` thay ô cân đỏ ở thẻ
+  trang chủ (mark của app thành huy hiệu tròn ở góc ảnh), `hero-consultation.jpg`
+  sau lời chào ở màn đăng nhập, phủ gradient đỏ để chữ trắng đọc được. Không
+  thêm ảnh ở chỗ khác để màn không rối.
+
 ## 5. Cấu trúc code (bắt buộc)
 
 ### 5.1 Cây thư mục `lib/` (soi theo `frontend/`)
@@ -408,6 +436,7 @@ mục Tiến độ của `phase2-data-model.md`.
 | 10 (deep link) | ✅ PR #68 | Phần đầu của B5, không sửa backend. `app_links`: link đặt lại mật khẩu mở màn đặt lại mật khẩu trên app (như `/reset-password` của web), trang đăng nhập `?verified=1` mà Keycloak chuyển về sau khi xác nhận email hiện thông báo, kết quả nạp tiền mở ngoài in-app browser vào màn kết quả; nhận cả link web (App Links, host Gradle `webLinkHost`; debug thêm `localhost:23001`) và `legalmate://`. `PaymentCallbackActivity` chỉ giao `topup-result` cho in-app browser đang chờ, link khác chuyển sang `MainActivity`. iOS khai báo scheme `legalmate`. Chi tiết và kết quả thử trên emulator ở §7 "Deep link". Còn lại: `assetlinks.json` / Universal Links khi web có tên miền |
 | 10 (icon, splash, release) | ✅ PR #69 | Phần hai của B5, không sửa backend. Icon (cả icon thích ứng, icon theo chủ đề Android 13, bộ AppIcon iOS) và splash native (Android trước 12, Android 12+, iOS, sáng/tối) từ mark của app trên đỏ của header, xem §6 "Icon + splash". Ký release bằng upload key ngoài git, cờ `allowCleartext` cho bản demo. Đã thử APK release x86_64 trên emulator (2026-11-14): icon trên launcher, splash đỏ có mark, mở trang chủ với backend local, `legalmate://login?verified=1` hiện thông báo, đăng nhập được, logcat không có crash. Bỏ qua phần chỉ iOS cần tài khoản Apple Developer (Universal Links, APNs): Hùng không có tài khoản cá nhân (2026-11-14) |
 | 10 (iOS Simulator) | ✅ merge thẳng vào `develop` (không có PR: gh trên MacBook không thấy repo) | Phần cuối của B5, không sửa backend. Chạy `develop` (sau PR #69) trên MacBook, iPhone 17 Pro iOS 26.5, `flutter run` debug, backend Docker trên Mac (`localhost:23000`); ảnh chụp ở `~/LegalMateVN/ios-sim-check/` trên MacBook. `pub get` + `pod install` qua không cần sửa (pod mới: app_links, Firebase; `pre_install` xoá `aosl.xcframework` trong AgoraRtm vẫn đúng). **Qua**: icon LegalMateVN trên màn hình chính, splash đỏ có mark rồi màn chào; đăng xuất / đăng nhập khách (`client01`); trang chủ; tìm luật sư theo tên, hồ sơ luật sư; ví (số dư, lịch sử); hộp thư và phòng chat (phòng khoá khi không có phiên, mở khi phiên đang diễn ra; gửi tin; luật sư thấy chấm chưa đọc và trả lời được); tab Lịch hẹn (phiên hiện ở Đang diễn ra); push bằng `xcrun simctl push`: đang ở đúng phòng thì không có banner, app mở ở màn khác thì banner riêng của app, app ở nền thì banner hệ thống; deep link `legalmate://topup-result/<mã>` (màn kết quả, lệnh hết hạn), `legalmate://reset-password?token=` (màn đặt lại mật khẩu, token sai thì báo lỗi của backend), `legalmate://login?verified=1` (thông báo đã xác nhận email); đăng nhập luật sư, Tổng quan, Lịch hẹn, Tin nhắn; chuyển sáng/tối. **Sửa ở PR này**: icon thanh trạng thái trắng (gần như không thấy) trên các tab nền sáng (Tìm luật sư, Trợ lý AI, Lịch hẹn, Tin nhắn, Tài khoản khi chưa đăng nhập) sau khi mở một màn đầu đỏ, vì `ListPageScaffold` không đặt kiểu thanh trạng thái nên giữ kiểu `light` của `HeroScaffold`; giờ `ListPageScaffold` tự đặt icon đậm ở giao diện sáng, trắng ở giao diện tối. **Không thử được trên Simulator**: Trợ lý AI trả lời (dịch vụ AI không chạy trên Mac, chưa có `.env`/key; app hiện đúng câu "Hệ thống AI đang gặp sự cố"); bấm thông báo để mở phòng (chạm giả lập của công cụ không mở được thông báo trên màn hình khoá; đã thử tay ngày 2026-11-13 ở PR #67); gọi thoại/video (cần phía kia và Agora). Ghi chú: banner thông báo trên Simulator vẫn dùng icon Flutter cũ dù màn hình chính đã có icon mới, do Simulator lưu icon của thông báo từ bản cài trước (gỡ app rồi cài lại là hết); tab Thu nhập của luật sư vẫn là màn giữ chỗ (H6 của Hoàng) |
+| Giao diện trang chủ + ví | ✅ nhánh `feat/mobile-home-arc-logos` (chờ Hùng duyệt giao diện) | Không sửa backend. Dải dịch vụ cong trên trang chủ khách thay hàng 4 icon, thêm Tin nhắn và Ví của tôi, "Xem tất cả" mở bảng lưới; logo payOS/MoMo và logo ngân hàng; ảnh đại diện thật ở header trang chủ, `AppAvatar` tự đổi link localhost; ảnh của web ở thẻ trang chủ và màn đăng nhập (chi tiết §4.4). Widget test cho dải cong (cả giao diện iOS) và cho logo. Chụp trước/sau trên iPhone 17 Pro Simulator (`~/LegalMateVN/ios-sim-check/arc/`), sáng và tối. Chưa chụp được lệnh rút có logo ngân hàng: backend Docker trên Mac gửi mã email tới `127.0.0.1:1025` trong container nên không tạo được lệnh rút (widget test có kiểm) |
 | 8, 10 | ⏳ | Chia cho hai người từ 2026-11-11, xem §11. Hoàng tiếp theo H4 (bước 8b). B5 của Hùng xong (Android và iOS Simulator); Universal Links và push iOS thật chờ tài khoản Apple Developer |
 
 ## 11. Chia việc: Hùng và Hoàng làm song song (từ 2026-11-11)

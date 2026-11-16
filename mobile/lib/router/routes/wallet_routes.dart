@@ -8,20 +8,21 @@ import '../../screens/wallet/topup_screen.dart';
 import '../../screens/wallet/wallet_screen.dart';
 import '../../screens/wallet/withdraw_screen.dart';
 import '../routes.dart';
+import '../slide_route.dart';
 
 // Hùng (mobile-app.md §11): the wallet pages, for both roles (/me/*).
 final walletRoutes = <RouteBase>[
-  GoRoute(path: Routes.wallet, builder: (_, _) => const WalletScreen()),
-  GoRoute(path: Routes.walletTopup, builder: (_, _) => const TopupScreen()),
-  GoRoute(
+  slideRoute(path: Routes.wallet, builder: (_, _) => const WalletScreen()),
+  slideRoute(path: Routes.walletTopup, builder: (_, _) => const TopupScreen()),
+  slideRoute(
     path: Routes.topupResultPattern,
     builder: (_, state) => TopupResultScreen(
       orderCode: state.pathParameters['orderCode']!,
       gatewayQuery: state.uri.queryParameters,
     ),
   ),
-  GoRoute(path: Routes.withdraw, builder: (_, _) => const WithdrawScreen()),
-  GoRoute(
+  slideRoute(path: Routes.withdraw, builder: (_, _) => const WithdrawScreen()),
+  slideRoute(
     path: Routes.bankAccounts,
     builder: (_, _) => const BankAccountsScreen(),
   ),

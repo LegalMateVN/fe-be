@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../models/lawyer.dart';
 import '../../state/lawyer_state.dart';
 import '../../theme/tokens/dimens.dart';
 import '../lawyers/lawyer_card.dart';
@@ -9,8 +10,10 @@ import '../ui/app_chip.dart';
 import '../ui/section_header.dart';
 import '../ui/state_views.dart';
 
-// "Top-rated lawyers" by practice area, with "See all".
-class TopLawyersSection extends ConsumerWidget {
+// "Top-rated lawyers" by practice area, with "See all". Picking another area
+// keeps the current list on screen (dimmed) until the new one arrives, so the
+// page neither jumps nor flashes a spinner; height changes are animated.
+class TopLawyersSection extends ConsumerStatefulWidget {
   const TopLawyersSection({
     super.key,
     required this.area,
@@ -24,8 +27,19 @@ class TopLawyersSection extends ConsumerWidget {
   final VoidCallback onSeeAll;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TopLawyersSection> createState() => _TopLawyersSectionState();
+}
+
+class _TopLawyersSectionState extends ConsumerState<TopLawyersSection> {
+  // The last list shown, for any area.
+  List<LawyerSummary>? _shown;
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final area = widget.area;
+    final onAreaChanged = widget.onAreaChanged;
+    final onSeeAll = widget.onSeeAll;
     final areas = ref.watch(practiceAreasProvider).value ?? const [];
     final lawyers = ref.watch(topLawyersProvider(area));
     return Column(
@@ -63,32 +77,58 @@ class TopLawyersSection extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: Space.sm),
-        ...lawyers.when(
-          data: (items) => items.isEmpty
-              ? [
-                  EmptyState(
-                    compact: true,
-                    icon: Icons.person_search_outlined,
-                    title: l10n.lawyersEmptyArea,
-                  ),
-                ]
-              : [
-                  for (final lawyer in items) ...[
-                    LawyerCard(lawyer: lawyer),
-                    const SizedBox(height: Space.sm),
-                  ],
-                ],
-          error: (error, _) => [
-            ErrorState(
-              compact: true,
-              error: error,
-              fallback: l10n.lawyersError,
-              onRetry: () => ref.invalidate(topLawyersProvider(area)),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          alignment: Alignment.topCenter,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: lawyers.when(
+              data: (items) {
+                _shown = items;
+                return _list(items, l10n);
+              },
+              error: (error, _) => [
+                ErrorState(
+                  compact: true,
+                  error: error,
+                  fallback: l10n.lawyersError,
+                  onRetry: () => ref.invalidate(topLawyersProvider(area)),
+                ),
+              ],
+              loading: () => _shown == null
+                  ? const [LoadingView(compact: true)]
+                  : [
+                      Opacity(
+                        opacity: 0.5,
+                        child: IgnorePointer(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: _list(_shown!, l10n),
+                          ),
+                        ),
+                      ),
+                    ],
             ),
-          ],
-          loading: () => const [LoadingView(compact: true)],
+          ),
         ),
       ],
     );
   }
+
+  List<Widget> _list(List<LawyerSummary> items, AppLocalizations l10n) =>
+      items.isEmpty
+      ? [
+          EmptyState(
+            compact: true,
+            icon: Icons.person_search_outlined,
+            title: l10n.lawyersEmptyArea,
+          ),
+        ]
+      : [
+          for (final lawyer in items) ...[
+            LawyerCard(lawyer: lawyer),
+            const SizedBox(height: Space.sm),
+          ],
+        ];
 }

@@ -32,6 +32,7 @@ import 'routes/lawyer_area_routes.dart';
 import 'routes/messaging_routes.dart';
 import 'routes/wallet_routes.dart';
 import 'routes.dart';
+import '../widgets/layout/sliding_branches.dart';
 
 extension CurrentPath on GoRouter {
   // The path of the page on top. currentConfiguration.uri keeps the
@@ -100,8 +101,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...walletRoutes,
       ...messagingRoutes,
       ...deepLinkRoutes,
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (_, _, shell) => ClientShell(shell: shell),
+        navigatorContainerBuilder: _slidingTabs,
         branches: [
           _branch(Routes.home, const ClientHomeScreen()),
           _branch(Routes.lawyers, const LawyerSearchScreen()),
@@ -110,8 +112,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           _branch(Routes.account, const AccountScreen()),
         ],
       ),
-      StatefulShellRoute.indexedStack(
+      StatefulShellRoute(
         builder: (_, _, shell) => LawyerShell(shell: shell),
+        navigatorContainerBuilder: _slidingTabs,
         branches: [
           _branch(Routes.lawyerHome, const LawyerHomeScreen()),
           _branch(
@@ -131,6 +134,13 @@ final routerProvider = Provider<GoRouter>((ref) {
   });
   return router;
 });
+
+// Tabs switch with a sideways slide, like pushed pages (SlidingBranches).
+Widget _slidingTabs(
+  BuildContext context,
+  StatefulNavigationShell shell,
+  List<Widget> children,
+) => SlidingBranches(currentIndex: shell.currentIndex, children: children);
 
 StatefulShellBranch _branch(String path, Widget screen) => StatefulShellBranch(
   routes: [GoRoute(path: path, builder: (_, _) => screen)],

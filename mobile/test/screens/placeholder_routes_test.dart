@@ -6,7 +6,8 @@ import '../support/fakes.dart';
 
 // The pages of steps 4-10 are wired before they exist (mobile-app.md
 // §11.2): every account menu entry and tab opens its placeholder, or its
-// page once built (the wallet, step 5; messages, step 6).
+// page once built (the wallet, step 5; messages, step 6; the lawyer's
+// bookings, step 8a, and earnings, step 8d).
 void main() {
   late FakeBackend backend;
   late MemorySessionStore store;
@@ -88,9 +89,10 @@ void main() {
       find.byKey(const Key('lawyerConsultations.tab.requests')),
       findsOneWidget,
     );
+    // So is the earnings tab (step 8d).
     await tester.tap(find.byKey(const Key('nav.Earnings')));
     await tester.pumpAndSettle();
-    expect(find.text('On its way'), findsOneWidget);
+    expect(find.byKey(const Key('earnings.list')), findsOneWidget);
     await tester.tap(find.byKey(const Key('nav.Messages')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('inbox.search')), findsOneWidget);

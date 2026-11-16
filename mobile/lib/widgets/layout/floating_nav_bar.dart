@@ -113,14 +113,22 @@ class _NavButton extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            Text(
-              item.label,
-              maxLines: 1,
-              overflow: TextOverflow.fade,
-              softWrap: false,
-              style: textStyle?.copyWith(
-                color: color,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            // Five tabs on a narrow phone (354dp) leave ~67dp each: a long
+            // label ("Tổng quan", "Tài khoản") shrinks to fit instead of
+            // being cut, and keeps a gap from its neighbours.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: Space.xxs),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: textStyle?.copyWith(
+                    color: color,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
               ),
             ),
           ],

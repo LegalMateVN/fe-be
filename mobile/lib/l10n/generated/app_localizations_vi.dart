@@ -2050,6 +2050,75 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lawyerPreviewLoadError => 'Không tải được trang xem trước.';
 
   @override
+  String get lawyerEarningsLoadError =>
+      'Không tải được thu nhập. Vui lòng thử lại.';
+
+  @override
+  String get lawyerEarningsAvailableHint =>
+      'Đã qua thời hạn khiếu nại, rút bất cứ lúc nào.';
+
+  @override
+  String get lawyerEarningsPendingHint =>
+      'Thu nhập còn trong thời hạn khiếu nại của khách.';
+
+  @override
+  String get lawyerEarningsTotalEarned => 'Tổng thu nhập';
+
+  @override
+  String lawyerEarningsTotalEarnedHint(int count) {
+    return 'Từ $count phiên đã hoàn thành';
+  }
+
+  @override
+  String get lawyerEarningsTotalFee => 'Phí nền tảng đã trả';
+
+  @override
+  String get lawyerEarningsTotalFeeHint => 'Đã trừ sẵn trong các phiên trên';
+
+  @override
+  String get lawyerEarningsEmpty => 'Chưa có phiên tư vấn nào ở mục này.';
+
+  @override
+  String get lawyerEarningsTabAll => 'Tất cả';
+
+  @override
+  String get lawyerEarningsTabSettled => 'Đã nhận';
+
+  @override
+  String get lawyerEarningsTabReleased => 'Đang chờ';
+
+  @override
+  String get lawyerEarningsTabHeld => 'Đang giữ';
+
+  @override
+  String get lawyerEarningsTabDisputed => 'Bị hoàn một phần';
+
+  @override
+  String get lawyerEarningsStateHeld => 'Đang giữ';
+
+  @override
+  String get lawyerEarningsStateReleased => 'Chờ hết hạn khiếu nại';
+
+  @override
+  String get lawyerEarningsStateSettled => 'Đã vào ví';
+
+  @override
+  String get lawyerEarningsStateRefunded => 'Đã hoàn khách';
+
+  @override
+  String get lawyerEarningsStatePartiallyRefunded => 'Hoàn một phần';
+
+  @override
+  String lawyerEarningsSettleOn(String date) {
+    return 'Về ví $date';
+  }
+
+  @override
+  String lawyerEarningsBreakdown(String price, String fee) {
+    return 'Giá $price · phí $fee';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

@@ -519,6 +519,22 @@ function buildAnswerMarkdownComponents(
       const badgeClassName =
         "ml-1 inline-flex h-4 min-w-4 -translate-y-[1px] items-center justify-center rounded-full px-1 align-middle text-[10px] font-semibold leading-none no-underline transition-colors";
 
+      if (citation?.url) {
+        // A web search result (see Citation.source_type) — no document
+        // to open in the side panel, so link to the original page.
+        return (
+          <a
+            href={citation.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={citation.site ?? citation.document_title ?? undefined}
+            className={`${badgeClassName} cursor-pointer bg-amber-500/15 text-amber-700 hover:bg-amber-500/25 dark:text-amber-300`}
+          >
+            {displayNumber}
+          </a>
+        );
+      }
+
       if (!citation || !citation.document_id) {
         return (
           <span className={`${badgeClassName} bg-muted text-muted-foreground`}>
@@ -579,6 +595,32 @@ function AnswerSources({
               citation.text ||
               citation.document_title ||
               translate(answerLocale, "chat.citationFallback");
+
+            if (citation.url) {
+              // A web search result — opens the original page in a new
+              // tab, tagged so it isn't mistaken for LegalMateVN's own
+              // legal document store.
+              return (
+                <p
+                  key={cIdx}
+                  className="leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-foreground"
+                >
+                  <span className="mr-1 text-muted-foreground">{cIdx + 1}.</span>
+                  <span className="mr-1.5 inline-flex -translate-y-[1px] items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold leading-none text-amber-700 dark:text-amber-300">
+                    {translate(answerLocale, "chat.webSource")}
+                  </span>
+                  <a
+                    href={citation.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={translate(answerLocale, "chat.webSourceHint")}
+                    className="text-primary underline underline-offset-2"
+                  >
+                    {label}
+                  </a>
+                </p>
+              );
+            }
 
             // No longer repeats "Nguồn:" before every line — the collapse
             // button above already makes it clear this is the source list

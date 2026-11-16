@@ -113,6 +113,13 @@ export interface Citation {
   // only uses it as a fallback for scanned PDFs, which have no text
   // layer to search for the exact passage — see pdf-citation-viewer.tsx.
   page: number | null;
+  // "web" when the AI service found nothing in the legal document store
+  // and answered from a web search — such a citation has no document_id
+  // and carries the page's url/site instead. Missing on citations saved
+  // before web search existed (treat as "internal").
+  source_type?: 'internal' | 'web';
+  url?: string | null;
+  site?: string | null;
 }
 
 export interface AskResult {

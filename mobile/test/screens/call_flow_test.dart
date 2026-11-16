@@ -7,10 +7,6 @@ import '../support/fakes_messaging.dart';
 
 // Calls (step 7) through the app on a fake backend and a fake Agora: the
 // room's call buttons and bar, the call screen, and the ringer.
-// The call screen slides in (~500 ms) like any page; it can't
-// pumpAndSettle while the call's timers run.
-const slideIn = Duration(milliseconds: 600);
-
 void main() {
   late FakeBackend backend;
   late MemorySessionStore store;
@@ -83,7 +79,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key('call.start')));
     await tester.pump();
-    await tester.pump(slideIn);
+    // Long enough for the call screen to finish sliding over the room.
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const Key('call.screen')), findsOneWidget);
     expect(backend.requestsTo('POST $callPath'), hasLength(1));
     expect(medias.single.credential, isNotNull);
@@ -109,7 +106,7 @@ void main() {
     await openRoom(tester);
     await tester.tap(find.byKey(const Key('call.startVideo')));
     await tester.pump();
-    await tester.pump(slideIn);
+    await tester.pump(const Duration(milliseconds: 300));
     expect(medias.single.cameraOn, isTrue);
     expect(find.byKey(const Key('call.selfView')), findsOneWidget);
     expect(find.byKey(const Key('call.flip')), findsOneWidget);
@@ -144,7 +141,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('call.ringerAnswer')));
     await tester.pump();
-    await tester.pump(slideIn);
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.byKey(const Key('call.screen')), findsOneWidget);
     expect(find.byKey(const Key('call.ringer')), findsNothing);
     expect(ringtone.playing, isFalse);

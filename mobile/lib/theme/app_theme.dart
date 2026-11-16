@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:flutter/cupertino.dart' show CupertinoRouteTransitionMixin;
 import 'package:flutter/material.dart';
 
 import 'tokens/colors.dart';
@@ -35,13 +35,12 @@ abstract final class AppTheme {
       dividerColor: p.border,
       extensions: [p],
       splashFactory: InkSparkle.splashFactory,
-      // Pushed pages slide in from the right on both platforms, with the
-      // edge swipe back (Android's default zoom/fade felt abrupt next to
-      // iOS, Hoàng 2026-11-16).
+      // Every pushed page slides in from the right and back out to the
+      // right (swipe from the left edge to go back), on Android as on iOS.
       pageTransitionsTheme: const PageTransitionsTheme(
         builders: {
-          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.android: _SlidePageTransitions(),
+          TargetPlatform.iOS: _SlidePageTransitions(),
         },
       ),
       appBarTheme: AppBarTheme(
@@ -102,4 +101,26 @@ abstract final class AppTheme {
       ),
     );
   }
+}
+
+// The iOS page slide (with its swipe back from the left edge) for every
+// platform. Written out rather than using CupertinoPageTransitionsBuilder,
+// which moved between Flutter versions.
+class _SlidePageTransitions extends PageTransitionsBuilder {
+  const _SlidePageTransitions();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) => CupertinoRouteTransitionMixin.buildPageTransitions(
+    route,
+    context,
+    animation,
+    secondaryAnimation,
+    child,
+  );
 }

@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/lawyer.dart';
@@ -22,16 +20,11 @@ final provincesProvider = FutureProvider<List<Province>>(
   (ref) => ref.watch(lawyerDirectoryServiceProvider).provinces(),
 );
 
-// The home page's best-rated lawyers, of one area (slug) or all. Each
-// area's list is kept for [topLawyersCacheFor] after it was loaded, so going
-// back to an area shows it at once; pull-to-refresh reloads it.
-const topLawyersCacheFor = Duration(minutes: 5);
-
+// The home page's best-rated lawyers, of one area (slug) or all. Always
+// fetched fresh; TopLawyersSection shows the last list it had for the area
+// meanwhile.
 final topLawyersProvider = FutureProvider.autoDispose
     .family<List<LawyerSummary>, String?>((ref, area) async {
-      final link = ref.keepAlive();
-      final timer = Timer(topLawyersCacheFor, link.close);
-      ref.onDispose(timer.cancel);
       final page = await ref
           .watch(lawyerDirectoryServiceProvider)
           .search(LawyerQuery(practiceArea: area), limit: 6);

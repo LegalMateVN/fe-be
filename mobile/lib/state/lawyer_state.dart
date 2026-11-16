@@ -20,7 +20,9 @@ final provincesProvider = FutureProvider<List<Province>>(
   (ref) => ref.watch(lawyerDirectoryServiceProvider).provinces(),
 );
 
-// The home page's best-rated lawyers, of one area (slug) or all.
+// The home page's best-rated lawyers, of one area (slug) or all. Always
+// fetched fresh; TopLawyersSection shows the last list it had for the area
+// meanwhile.
 final topLawyersProvider = FutureProvider.autoDispose
     .family<List<LawyerSummary>, String?>((ref, area) async {
       final page = await ref

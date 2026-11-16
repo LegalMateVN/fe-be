@@ -674,6 +674,202 @@
   "lawyerInstantAccept": "Nhận và bắt đầu",
   "lawyerConsultationCallClient": "Gọi khách",
   "lawyerConsultationProblemTitle": "Vấn đề cần tư vấn",
+  "lawyerServicesSubtitle": "Các gói tư vấn khách hàng chọn khi đặt lịch trên trang hồ sơ của bạn.",
+  "lawyerServicesLoadError": "Không tải được danh sách dịch vụ.",
+  "lawyerServicesNotListed": "Hồ sơ chưa được duyệt nên khách hàng chưa thấy dịch vụ của bạn. Bạn vẫn có thể chuẩn bị trước.",
+  "lawyerServicesRules": "Giá từ {min} đến {max}, thời lượng theo bước {step} phút. Nền tảng thu phí {fee}% trên mỗi phiên.",
+  "@lawyerServicesRules": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "step": {
+        "type": "int"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServicesAdd": "Thêm dịch vụ",
+  "lawyerServicesEmpty": "Bạn chưa có dịch vụ nào. Thêm ít nhất một dịch vụ để khách hàng đặt lịch được.",
+  "lawyerServicesNoAreas": "Hãy chọn lĩnh vực hành nghề trong Hồ sơ hành nghề trước khi thêm dịch vụ.",
+  "lawyerServicesInactive": "Đã tắt",
+  "lawyerServicesToggle": "Nhận đặt dịch vụ này",
+  "lawyerServicesToggleError": "Không đổi được trạng thái dịch vụ.",
+  "lawyerServiceAddTitle": "Thêm dịch vụ",
+  "lawyerServiceEditTitle": "Sửa dịch vụ",
+  "lawyerServiceFormHint": "Tên và giá được chốt vào từng lượt đặt, nên sửa sau này không ảnh hưởng các lịch đã đặt.",
+  "lawyerServiceName": "Tên dịch vụ",
+  "lawyerServiceNameHint": "VD: Tư vấn tranh chấp đất đai",
+  "lawyerServiceArea": "Lĩnh vực",
+  "lawyerServiceChannel": "Hình thức",
+  "lawyerServiceCall": "Cho phép gọi điện",
+  "lawyerServiceCallHint": "Khách luôn nhắn tin được; bật mục này thì họ có thể chọn gọi điện khi đặt lịch.",
+  "lawyerServiceDuration": "Thời lượng",
+  "lawyerServicePrice": "Giá (VNĐ)",
+  "lawyerServicePriceHint": "Từ {min} đến {max}",
+  "@lawyerServicePriceHint": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceEarningHint": "Bạn nhận khoảng {amount} sau phí nền tảng {fee}%",
+  "@lawyerServiceEarningHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceModes": "Cách khách đặt",
+  "lawyerServiceScheduled": "Đặt lịch hẹn",
+  "lawyerServiceScheduledHint": "Khách chọn giờ trong lịch rảnh của bạn",
+  "lawyerServiceInstant": "Tư vấn ngay",
+  "lawyerServiceInstantHint": "Khách gửi yêu cầu khi bạn bật Sẵn sàng tư vấn ngay",
+  "lawyerServiceDescription": "Mô tả (không bắt buộc)",
+  "lawyerServiceDescriptionHint": "Nội dung tư vấn, giấy tờ khách nên chuẩn bị...",
+  "lawyerServiceSave": "Lưu dịch vụ",
+  "lawyerServiceRequired": "Vui lòng nhập tên dịch vụ, chọn lĩnh vực và nhập giá.",
+  "lawyerServiceModeError": "Chọn ít nhất một cách đặt.",
+  "lawyerServicePriceError": "Giá phải từ {min} đến {max}.",
+  "@lawyerServicePriceError": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceSaveError": "Không lưu được dịch vụ, vui lòng thử lại.",
+  "lawyerServiceEdit": "Sửa",
+  "lawyerServiceDelete": "Xoá",
+  "lawyerServiceDeleteTitle": "Xoá dịch vụ này?",
+  "lawyerServiceDeleteBody": "{name}. Chỉ xoá được dịch vụ chưa có ai đặt. Dịch vụ đã có lượt đặt thì hãy tắt để khách không đặt thêm.",
+  "@lawyerServiceDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceDeleteConfirm": "Xoá dịch vụ",
+  "lawyerServiceDeleteError": "Không xoá được dịch vụ.",
+  "lawyerServiceNotFound": "Không tìm thấy dịch vụ này.",
+  "lawyerScheduleSubtitle": "Mở các khung giờ bạn nhận tư vấn. Khách chỉ đặt được giờ nằm trong các khung này.",
+  "lawyerScheduleLoadError": "Không tải được lịch rảnh.",
+  "lawyerScheduleNotListed": "Hồ sơ chưa được duyệt nên khách hàng chưa thấy lịch của bạn.",
+  "lawyerScheduleAddTitle": "Mở khung giờ",
+  "lawyerScheduleRules": "Giờ theo bước {step} phút, trong {days} ngày tới.",
+  "@lawyerScheduleRules": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerSchedulePickDays": "Chọn ngày",
+  "lawyerSchedulePickDaysHint": "Chọn nhiều ngày (có thể qua tháng sau) để mở cùng một khung giờ.",
+  "lawyerScheduleWeekdays": "Thứ 2 – Thứ 6",
+  "lawyerScheduleClearDays": "Bỏ chọn",
+  "lawyerScheduleToday": "Hôm nay",
+  "lawyerScheduleFrom": "Từ",
+  "lawyerScheduleTo": "Đến",
+  "lawyerScheduleAddOne": "Mở khung giờ",
+  "lawyerScheduleAddMany": "Mở cho {count} ngày",
+  "@lawyerScheduleAddMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleNoDays": "Chọn ít nhất một ngày.",
+  "lawyerScheduleRangeError": "Giờ kết thúc phải sau giờ bắt đầu.",
+  "lawyerScheduleSaveError": "Không mở được khung giờ.",
+  "lawyerScheduleAdded": "Đã mở khung giờ cho {count} ngày.",
+  "@lawyerScheduleAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleUpcoming": "Các khung giờ đã mở",
+  "lawyerScheduleEmpty": "Bạn chưa mở khung giờ nào trong {days} ngày tới.",
+  "@lawyerScheduleEmpty": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleDayEmpty": "Chưa mở",
+  "lawyerScheduleBooked": "{count} lịch hẹn",
+  "@lawyerScheduleBooked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleDelete": "Xoá khung giờ",
+  "lawyerScheduleDeleteBooked": "Xoá khung giờ và huỷ các lịch hẹn bên trong",
+  "lawyerScheduleDeleteError": "Không xoá được khung giờ.",
+  "lawyerScheduleForceTitle": "Xoá khung giờ có lịch hẹn",
+  "lawyerScheduleForceDescription": "Khung giờ {label} có {count} lịch hẹn. Yêu cầu chưa trả lời sẽ bị từ chối, lịch đã nhận sẽ bị huỷ và tính vào số lần huỷ của bạn. Khách được hoàn 100% và nhận lý do dưới đây.",
+  "@lawyerScheduleForceDescription": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleForceReason": "Lý do (gửi cho khách)",
+  "lawyerScheduleForceConfirm": "Huỷ {count} lịch hẹn và xoá",
+  "@lawyerScheduleForceConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleForceItemLocked": "Không huỷ được nữa",
+  "lawyerScheduleForceLocked": "Có lịch hẹn đã bắt đầu hoặc đã quá hạn huỷ nên chưa xoá được khung giờ này.",
+  "lawyerScheduleForceDone": "Đã xoá khung giờ và huỷ {count} lịch hẹn, khách đã được hoàn tiền.",
+  "@lawyerScheduleForceDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleWeekHeader": "T2,T3,T4,T5,T6,T7,CN",
+  "lawyerSchedulePrevMonth": "Tháng trước",
+  "lawyerScheduleNextMonth": "Tháng sau",
+  "lawyerScheduleLegendOpen": "Chọn được",
+  "lawyerScheduleLegendPicked": "Đang chọn",
+  "lawyerScheduleLegendClosed": "Không chọn được",
+  "lawyerScheduleLegendHasHours": "Đã có khung giờ",
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

@@ -45,7 +45,10 @@ class BookingNotice extends StatelessWidget {
           ),
           const SizedBox(width: Space.xs),
           Expanded(
+            // Min: as a page's bottom bar it would otherwise take the
+            // whole screen.
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(

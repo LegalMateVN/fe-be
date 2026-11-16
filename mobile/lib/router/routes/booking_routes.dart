@@ -6,19 +6,20 @@ import '../../models/booking.dart';
 import '../../screens/booking/booking_screen.dart';
 import '../../screens/consultations/consultation_detail_screen.dart';
 import '../routes.dart';
+import '../slide_route.dart';
 
 // Hoàng (mobile-app.md §11): the client's booking and consultation pages,
 // pushed over the client tabs. The consultations tab itself is a branch in
 // app_router.dart showing ConsultationsScreen.
 final bookingRoutes = <RouteBase>[
-  GoRoute(
+  slideRoute(
     path: Routes.bookingPattern,
     builder: (_, state) => BookingScreen(
       slug: state.pathParameters['slug']!,
       prefill: BookingPrefill.fromQuery(state.uri.queryParameters),
     ),
   ),
-  GoRoute(
+  slideRoute(
     path: Routes.consultationPattern,
     builder: (_, state) =>
         ConsultationDetailScreen(slug: state.pathParameters['slug']!),

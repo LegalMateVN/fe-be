@@ -35,6 +35,17 @@ class LawyerProfileScreen extends ConsumerWidget {
     final l10n = AppLocalizations.of(context);
     final profile = ref.watch(lawyerProfileProvider(slug));
     final lawyer = profile.value;
+    if (lawyer == null && !profile.hasError) {
+      // Same red header as the loaded page, so nothing changes look when
+      // the profile arrives.
+      return HeroScaffold(
+        gradientHeight: 240,
+        children: [
+          HeroTopBar(title: l10n.lawyerProfileTitle),
+          const LoadingView(),
+        ],
+      );
+    }
     if (lawyer == null) {
       return DetailScaffold(
         title: l10n.tabLawyers,

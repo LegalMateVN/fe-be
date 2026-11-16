@@ -4,6 +4,7 @@ import '../../models/chat.dart';
 import '../../theme/tokens/dimens.dart';
 
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../router/routes.dart';
@@ -46,6 +47,24 @@ class CitationSheet extends StatelessWidget {
             '[${citation.index}] ${citation.documentTitle ?? ''}',
             style: theme.textTheme.titleLarge,
           ),
+          if (citation.isWeb) ...[
+            const SizedBox(height: Space.xs),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: StatusPill(
+                label: [
+                  AppLocalizations.of(context).webSource,
+                  if (citation.site != null) citation.site!,
+                ].join(' · '),
+                tone: StatusTone.warning,
+              ),
+            ),
+            const SizedBox(height: Space.xs),
+            Text(
+              AppLocalizations.of(context).webSourceNote,
+              style: theme.textTheme.bodySmall,
+            ),
+          ],
           if (where.isNotEmpty) ...[
             const SizedBox(height: Space.xs),
             Align(
@@ -55,7 +74,19 @@ class CitationSheet extends StatelessWidget {
           ],
           const SizedBox(height: Space.md),
           SelectableText(citation.content, style: theme.textTheme.bodyMedium),
-          if (citation.documentId != null) ...[
+          if (citation.isWeb) ...[
+            const SizedBox(height: Space.lg),
+            AppButton(
+              key: const Key('citation.openWebSource'),
+              label: AppLocalizations.of(context).openWebSource,
+              icon: Icons.open_in_new,
+              variant: AppButtonVariant.outline,
+              onPressed: () => launchUrl(
+                Uri.parse(citation.url!),
+                mode: LaunchMode.externalApplication,
+              ),
+            ),
+          ] else if (citation.documentId != null) ...[
             const SizedBox(height: Space.lg),
             AppButton(
               key: const Key('citation.openDocument'),

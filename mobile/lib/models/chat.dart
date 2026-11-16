@@ -62,6 +62,8 @@ class Citation {
     this.point,
     this.documentId,
     this.page,
+    this.url,
+    this.site,
   });
 
   final int index;
@@ -74,6 +76,12 @@ class Citation {
   final int? documentId;
   // 1-based page the chunk starts on; null for old or non-PDF documents.
   final int? page;
+  // Set when the answer came from a web search (the legal document store
+  // had nothing): the original page to open instead of a document.
+  final String? url;
+  final String? site;
+
+  bool get isWeb => url != null && url!.isNotEmpty;
 
   factory Citation.fromJson(Map<String, dynamic> json) => Citation(
     index: (json['index'] as num?)?.toInt() ?? 0,
@@ -84,6 +92,8 @@ class Citation {
     point: json['point'] as String?,
     documentId: (json['document_id'] as num?)?.toInt(),
     page: (json['page'] as num?)?.toInt(),
+    url: json['url'] as String?,
+    site: json['site'] as String?,
   );
 }
 

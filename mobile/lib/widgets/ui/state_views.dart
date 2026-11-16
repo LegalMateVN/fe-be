@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/generated/app_localizations.dart';
@@ -118,9 +120,48 @@ class LoadingView extends StatelessWidget {
 
   final bool compact;
 
+  // A load faster than this shows no spinner at all, so pages that open
+  // with data a moment away don't flash one (the "blink" on fast loads).
+  static const delay = Duration(milliseconds: 300);
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.all(compact ? Space.md : Space.xxl),
-    child: const Center(child: CircularProgressIndicator(strokeWidth: 2.6)),
+    child: const Center(child: _DelayedSpinner()),
+  );
+}
+
+class _DelayedSpinner extends StatefulWidget {
+  const _DelayedSpinner();
+
+  @override
+  State<_DelayedSpinner> createState() => _DelayedSpinnerState();
+}
+
+class _DelayedSpinnerState extends State<_DelayedSpinner> {
+  bool _show = false;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer(LoadingView.delay, () => setState(() => _show = true));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+    opacity: _show ? 1 : 0,
+    duration: const Duration(milliseconds: 200),
+    // Keeps its size while hidden, so nothing moves when it fades in.
+    child: const SizedBox.square(
+      dimension: 36,
+      child: CircularProgressIndicator(strokeWidth: 2.6),
+    ),
   );
 }

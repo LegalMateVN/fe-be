@@ -2,11 +2,12 @@ import 'package:go_router/go_router.dart';
 
 import '../../screens/auth/reset_password_screen.dart';
 import '../routes.dart';
+import '../slide_route.dart';
 
 // Hùng (mobile-app.md §11, step 10): the pages links from outside the app
 // open (state/deep_link_state.dart hands them to the router).
 final deepLinkRoutes = <RouteBase>[
-  GoRoute(
+  slideRoute(
     path: Routes.resetPassword,
     builder: (_, state) =>
         ResetPasswordScreen(token: state.uri.queryParameters['token'] ?? ''),

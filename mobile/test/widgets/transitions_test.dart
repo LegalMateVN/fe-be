@@ -6,8 +6,9 @@ import 'package:legalmate/screens/lawyer/lawyer_consultation_detail_screen.dart'
 import '../support/app_harness.dart';
 import '../support/fakes_lawyer_area.dart';
 
-// Pages opened in the app slide in (Android too, like iOS), and switching
-// tabs fades the new one in (both were instant, Hoàng 2026-11-16).
+// A page opened in the app slides in (Android too, like iOS): go_router
+// alone fell back to NoTransitionPage, see router/slide_route.dart. Tabs
+// are covered by sliding_branches_test.dart.
 void main() {
   setUp(resetTestPreferences);
 
@@ -64,23 +65,4 @@ void main() {
     await tester.pumpAndSettle();
     expect(route.animation!.value, 1);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
-
-  testWidgets('switching tabs fades the new one in', (tester) async {
-    final backend = lawyerBackend();
-    final store = MemorySessionStore();
-    signedInAs(backend, store, userJson(role: 'lawyer'));
-    await pumpTestApp(tester, backend, store);
-
-    double opacity() => tester
-        .widget<FadeTransition>(find.byKey(const Key('shell.tabSwitch')))
-        .opacity
-        .value;
-    expect(opacity(), 1);
-    await tester.tap(find.byKey(const Key('nav.Earnings')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
-    expect(opacity(), inExclusiveRange(0, 1));
-    await tester.pumpAndSettle();
-    expect(opacity(), 1);
-  });
 }

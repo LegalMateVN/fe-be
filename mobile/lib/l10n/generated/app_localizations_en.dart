@@ -2493,6 +2493,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openSourceDocument => 'Open the source document';
 
   @override
+  String get webSource => 'Web source';
+
+  @override
+  String get openWebSource => 'Open the original page';
+
+  @override
+  String get webSourceNote =>
+      'This comes from a web search, not from LegalMateVN\'s legal document database. Check that the document is still in force before relying on it.';
+
+  @override
   String get sourceDocument => 'Source document';
 
   @override

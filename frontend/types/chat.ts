@@ -57,6 +57,14 @@ export interface Citation {
   // PdfCitationViewer to search — see citationHints() in
   // chat-interface.tsx and pdf-citation-viewer.tsx.
   page: number | null;
+  // "web" when the AI service found nothing in the legal document store
+  // and answered from a web search instead — such a citation has no
+  // document_id; the FE opens `url` in a new tab and labels it as a web
+  // source. Missing on messages saved before web search existed.
+  source_type?: "internal" | "web";
+  url?: string | null;
+  // Host of `url` without "www." (e.g. "thuvienphapluat.vn").
+  site?: string | null;
 }
 
 // Metadata for a file/image already uploaded to Minio via

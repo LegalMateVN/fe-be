@@ -2714,6 +2714,924 @@ abstract class AppLocalizations {
   /// **'Đã có khung giờ'**
   String get lawyerScheduleLegendHasHours;
 
+  /// No description provided for @practiceLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể tải hồ sơ hành nghề.'**
+  String get practiceLoadError;
+
+  /// No description provided for @practiceIntro.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn thiện hồ sơ hành nghề và gửi để quản trị viên kiểm duyệt.'**
+  String get practiceIntro;
+
+  /// No description provided for @practicePreviewAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem trang công khai'**
+  String get practicePreviewAction;
+
+  /// No description provided for @practiceStatusTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trạng thái hồ sơ'**
+  String get practiceStatusTitle;
+
+  /// No description provided for @practiceStatusDraft.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nháp'**
+  String get practiceStatusDraft;
+
+  /// No description provided for @practiceStatusPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ duyệt'**
+  String get practiceStatusPending;
+
+  /// No description provided for @practiceStatusApproved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã duyệt'**
+  String get practiceStatusApproved;
+
+  /// No description provided for @practiceStatusRejected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bị từ chối'**
+  String get practiceStatusRejected;
+
+  /// No description provided for @practiceStatusDraftBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ chưa được gửi. Hoàn thành các mục bên dưới rồi bấm \"Gửi duyệt\".'**
+  String get practiceStatusDraftBody;
+
+  /// No description provided for @practiceStatusPendingBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ đang được quản trị viên kiểm duyệt. Bạn chưa thể chỉnh sửa trong thời gian này.'**
+  String get practiceStatusPendingBody;
+
+  /// No description provided for @practiceStatusApprovedBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ đã được duyệt. Người dùng có thể tìm thấy và thuê bạn.'**
+  String get practiceStatusApprovedBody;
+
+  /// No description provided for @practiceStatusRejectedBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ bị từ chối. Hãy chỉnh sửa theo lý do bên dưới rồi gửi duyệt lại.'**
+  String get practiceStatusRejectedBody;
+
+  /// No description provided for @practiceSubmittedAt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi lúc {time}'**
+  String practiceSubmittedAt(String time);
+
+  /// No description provided for @practiceRejectionReason.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lý do: {reason}'**
+  String practiceRejectionReason(String reason);
+
+  /// No description provided for @practiceChecklistTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cần hoàn thành trước khi gửi duyệt'**
+  String get practiceChecklistTitle;
+
+  /// No description provided for @practiceChecklistComplete.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ đã đủ thông tin, bạn có thể gửi duyệt'**
+  String get practiceChecklistComplete;
+
+  /// No description provided for @practiceSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi duyệt'**
+  String get practiceSubmit;
+
+  /// No description provided for @practiceResubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi duyệt lại'**
+  String get practiceResubmit;
+
+  /// No description provided for @practiceSubmitError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể gửi hồ sơ, vui lòng thử lại.'**
+  String get practiceSubmitError;
+
+  /// No description provided for @practiceSubmitted.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã gửi hồ sơ, quản trị viên sẽ kiểm duyệt sớm.'**
+  String get practiceSubmitted;
+
+  /// No description provided for @practiceRequirementBio.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giới thiệu bản thân'**
+  String get practiceRequirementBio;
+
+  /// No description provided for @practiceRequirementYears.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số năm kinh nghiệm'**
+  String get practiceRequirementYears;
+
+  /// No description provided for @practiceRequirementLicenseNumber.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số chứng chỉ hành nghề'**
+  String get practiceRequirementLicenseNumber;
+
+  /// No description provided for @practiceRequirementBarAssociation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đoàn luật sư'**
+  String get practiceRequirementBarAssociation;
+
+  /// No description provided for @practiceRequirementAreas.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ít nhất 1 lĩnh vực'**
+  String get practiceRequirementAreas;
+
+  /// No description provided for @practiceRequirementLicenseDocument.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh/bản scan chứng chỉ hành nghề'**
+  String get practiceRequirementLicenseDocument;
+
+  /// No description provided for @practiceRequirementBarCardDocument.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh/bản scan thẻ luật sư'**
+  String get practiceRequirementBarCardDocument;
+
+  /// No description provided for @practiceInfoTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin hành nghề'**
+  String get practiceInfoTitle;
+
+  /// No description provided for @practiceInfoSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin này hiển thị trên hồ sơ công khai sau khi được duyệt.'**
+  String get practiceInfoSubtitle;
+
+  /// No description provided for @practiceInfoLocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ đang chờ duyệt nên tạm khóa chỉnh sửa.'**
+  String get practiceInfoLocked;
+
+  /// No description provided for @practiceLicenseNumber.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số chứng chỉ hành nghề'**
+  String get practiceLicenseNumber;
+
+  /// No description provided for @practiceBarAssociationHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'VD: Đoàn Luật sư TP. Hồ Chí Minh'**
+  String get practiceBarAssociationHint;
+
+  /// No description provided for @practiceSensitiveLocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số chứng chỉ và đoàn luật sư đã được duyệt. Muốn thay đổi, hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ bên dưới.'**
+  String get practiceSensitiveLocked;
+
+  /// No description provided for @practiceYears.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số năm kinh nghiệm'**
+  String get practiceYears;
+
+  /// No description provided for @practiceYearsInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số năm kinh nghiệm phải là số nguyên từ 0 đến 70'**
+  String get practiceYearsInvalid;
+
+  /// No description provided for @practiceProvince.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tỉnh/thành phố'**
+  String get practiceProvince;
+
+  /// No description provided for @practiceProvinceHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'VD: TP. Hồ Chí Minh'**
+  String get practiceProvinceHint;
+
+  /// No description provided for @practiceLawFirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Văn phòng/công ty luật'**
+  String get practiceLawFirm;
+
+  /// No description provided for @practiceLawFirmHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không bắt buộc'**
+  String get practiceLawFirmHint;
+
+  /// No description provided for @practiceBio.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giới thiệu'**
+  String get practiceBio;
+
+  /// No description provided for @practiceBioHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kinh nghiệm, thế mạnh và các vụ việc tiêu biểu của bạn...'**
+  String get practiceBioHint;
+
+  /// No description provided for @practiceBioCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count}/{max} ký tự'**
+  String practiceBioCount(int count, int max);
+
+  /// No description provided for @practiceAreasLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lĩnh vực tư vấn'**
+  String get practiceAreasLabel;
+
+  /// No description provided for @practiceAreasHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn tối đa {max} lĩnh vực.'**
+  String practiceAreasHint(int max);
+
+  /// No description provided for @practiceSave.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu thông tin'**
+  String get practiceSave;
+
+  /// No description provided for @practiceSaved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu thông tin hành nghề.'**
+  String get practiceSaved;
+
+  /// No description provided for @practiceSaveError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể lưu thông tin, vui lòng thử lại.'**
+  String get practiceSaveError;
+
+  /// No description provided for @practiceExperienceTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Học vấn & công tác'**
+  String get practiceExperienceTitle;
+
+  /// No description provided for @practiceExperienceSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quá trình đào tạo và làm việc hiển thị trên hồ sơ.'**
+  String get practiceExperienceSubtitle;
+
+  /// No description provided for @practiceExperienceEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có mục nào.'**
+  String get practiceExperienceEmpty;
+
+  /// No description provided for @practiceExperienceAdd.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm'**
+  String get practiceExperienceAdd;
+
+  /// No description provided for @practiceExperienceAddTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm học vấn/công tác'**
+  String get practiceExperienceAddTitle;
+
+  /// No description provided for @practiceExperienceEditTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sửa học vấn/công tác'**
+  String get practiceExperienceEditTitle;
+
+  /// No description provided for @practiceExperienceEdit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sửa'**
+  String get practiceExperienceEdit;
+
+  /// No description provided for @practiceExperienceDelete.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa'**
+  String get practiceExperienceDelete;
+
+  /// No description provided for @practiceExperienceFormHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ trống ngày kết thúc nếu bạn vẫn đang học/làm việc tại đây.'**
+  String get practiceExperienceFormHint;
+
+  /// No description provided for @practiceExperienceEducation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Học vấn'**
+  String get practiceExperienceEducation;
+
+  /// No description provided for @practiceExperienceWork.
+  ///
+  /// In vi, this message translates to:
+  /// **'Công tác'**
+  String get practiceExperienceWork;
+
+  /// No description provided for @practiceExperienceDegree.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bằng cấp'**
+  String get practiceExperienceDegree;
+
+  /// No description provided for @practiceExperiencePosition.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chức danh'**
+  String get practiceExperiencePosition;
+
+  /// No description provided for @practiceExperienceSchool.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trường/cơ sở đào tạo'**
+  String get practiceExperienceSchool;
+
+  /// No description provided for @practiceExperienceOrganization.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nơi công tác'**
+  String get practiceExperienceOrganization;
+
+  /// No description provided for @practiceExperienceFrom.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ ngày'**
+  String get practiceExperienceFrom;
+
+  /// No description provided for @practiceExperienceTo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đến ngày'**
+  String get practiceExperienceTo;
+
+  /// No description provided for @practiceExperienceToHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Để trống nếu đang tiếp tục'**
+  String get practiceExperienceToHint;
+
+  /// No description provided for @practiceExperienceRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập đủ tên và nơi học/công tác.'**
+  String get practiceExperienceRequired;
+
+  /// No description provided for @practiceExperienceDateRange.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày kết thúc phải sau ngày bắt đầu.'**
+  String get practiceExperienceDateRange;
+
+  /// No description provided for @practiceExperienceSave.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu'**
+  String get practiceExperienceSave;
+
+  /// No description provided for @practiceExperienceSaveError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể lưu, vui lòng thử lại.'**
+  String get practiceExperienceSaveError;
+
+  /// No description provided for @practiceExperienceDeleteTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa mục này?'**
+  String get practiceExperienceDeleteTitle;
+
+  /// No description provided for @practiceExperienceDeleteBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'{title} — {organization}'**
+  String practiceExperienceDeleteBody(String title, String organization);
+
+  /// No description provided for @practiceExperienceDeleteError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể xóa, vui lòng thử lại.'**
+  String get practiceExperienceDeleteError;
+
+  /// No description provided for @practiceExperienceAddress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Địa chỉ nơi công tác'**
+  String get practiceExperienceAddress;
+
+  /// No description provided for @practiceExperienceAddressHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố'**
+  String get practiceExperienceAddressHint;
+
+  /// No description provided for @practiceExperienceAddressRequiredHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bắt buộc với nơi bạn đang công tác. Quản trị viên sẽ kiểm tra và có thể liên hệ để xác minh.'**
+  String get practiceExperienceAddressRequiredHint;
+
+  /// No description provided for @practiceExperienceAddressOptionalHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không bắt buộc với nơi đã nghỉ.'**
+  String get practiceExperienceAddressOptionalHint;
+
+  /// No description provided for @practiceExperienceAddressRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập địa chỉ nơi bạn đang công tác.'**
+  String get practiceExperienceAddressRequired;
+
+  /// No description provided for @practiceExperienceLocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Học vấn và công tác đã được duyệt. Muốn thêm, sửa hoặc gỡ, hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ bên dưới.'**
+  String get practiceExperienceLocked;
+
+  /// No description provided for @practiceDocumentsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giấy tờ hành nghề'**
+  String get practiceDocumentsTitle;
+
+  /// No description provided for @practiceDocumentsSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ quản trị viên và bạn xem được các giấy tờ này.'**
+  String get practiceDocumentsSubtitle;
+
+  /// No description provided for @practiceDocumentsLocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giấy tờ chỉ thay đổi được khi hồ sơ ở trạng thái nháp hoặc bị từ chối.'**
+  String get practiceDocumentsLocked;
+
+  /// No description provided for @practiceDocumentRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bắt buộc'**
+  String get practiceDocumentRequired;
+
+  /// No description provided for @practiceDocumentLicense.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chứng chỉ hành nghề'**
+  String get practiceDocumentLicense;
+
+  /// No description provided for @practiceDocumentBarCard.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thẻ luật sư'**
+  String get practiceDocumentBarCard;
+
+  /// No description provided for @practiceDocumentIdCard.
+  ///
+  /// In vi, this message translates to:
+  /// **'CCCD'**
+  String get practiceDocumentIdCard;
+
+  /// No description provided for @practiceDocumentDegree.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bằng cấp'**
+  String get practiceDocumentDegree;
+
+  /// No description provided for @practiceDocumentOther.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giấy tờ khác'**
+  String get practiceDocumentOther;
+
+  /// No description provided for @practiceDocumentUpload.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải lên'**
+  String get practiceDocumentUpload;
+
+  /// No description provided for @practiceDocumentUploadTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải lên: {type}'**
+  String practiceDocumentUploadTitle(String type);
+
+  /// No description provided for @practiceDocumentPickFile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn tệp PDF hoặc ảnh'**
+  String get practiceDocumentPickFile;
+
+  /// No description provided for @practiceDocumentTakePhoto.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chụp ảnh'**
+  String get practiceDocumentTakePhoto;
+
+  /// No description provided for @practiceDocumentFormatHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'PDF, JPEG, PNG hoặc WEBP, tối đa 10MB mỗi file.'**
+  String get practiceDocumentFormatHint;
+
+  /// No description provided for @practiceDocumentTypeNotAllowed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ chấp nhận file PDF, JPEG, PNG hoặc WEBP.'**
+  String get practiceDocumentTypeNotAllowed;
+
+  /// No description provided for @practiceDocumentTooLarge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kích thước file không được vượt quá 10MB.'**
+  String get practiceDocumentTooLarge;
+
+  /// No description provided for @practiceDocumentEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'File rỗng, vui lòng chọn file khác.'**
+  String get practiceDocumentEmpty;
+
+  /// No description provided for @practiceDocumentUploadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể tải file lên, vui lòng thử lại.'**
+  String get practiceDocumentUploadError;
+
+  /// No description provided for @practiceDocumentUploaded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã tải lên {name}.'**
+  String practiceDocumentUploaded(String name);
+
+  /// No description provided for @practiceDocumentView.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem'**
+  String get practiceDocumentView;
+
+  /// No description provided for @practiceDocumentViewError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể mở file, vui lòng thử lại.'**
+  String get practiceDocumentViewError;
+
+  /// No description provided for @practiceDocumentDelete.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa'**
+  String get practiceDocumentDelete;
+
+  /// No description provided for @practiceDocumentDeleteTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa giấy tờ này?'**
+  String get practiceDocumentDeleteTitle;
+
+  /// No description provided for @practiceDocumentDeleteError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể xóa giấy tờ, vui lòng thử lại.'**
+  String get practiceDocumentDeleteError;
+
+  /// No description provided for @practiceDocumentMeta.
+  ///
+  /// In vi, this message translates to:
+  /// **'{size} · {date}'**
+  String practiceDocumentMeta(String size, String date);
+
+  /// No description provided for @practiceDocumentPreviousTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giấy tờ cũ đã được thay thế'**
+  String get practiceDocumentPreviousTitle;
+
+  /// No description provided for @practiceDocumentPreviousHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vẫn được lưu lại để đối chiếu, không còn hiệu lực trên hồ sơ.'**
+  String get practiceDocumentPreviousHint;
+
+  /// No description provided for @practiceDocumentReplacedOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'{name} · thay thế ngày {date}'**
+  String practiceDocumentReplacedOn(String name, String date);
+
+  /// No description provided for @credentialUpdateTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cập nhật chứng chỉ, giấy tờ'**
+  String get credentialUpdateTitle;
+
+  /// No description provided for @credentialUpdateSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thay đổi số chứng chỉ, đoàn luật sư, học vấn, công tác hoặc giấy tờ hành nghề. Hồ sơ hiện tại giữ nguyên cho đến khi quản trị viên duyệt.'**
+  String get credentialUpdateSubtitle;
+
+  /// No description provided for @credentialUpdateStart.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo yêu cầu cập nhật'**
+  String get credentialUpdateStart;
+
+  /// No description provided for @credentialUpdateActionError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể thực hiện, vui lòng thử lại.'**
+  String get credentialUpdateActionError;
+
+  /// No description provided for @credentialUpdateLastRejected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu cập nhật gần nhất bị từ chối: {reason}'**
+  String credentialUpdateLastRejected(String reason);
+
+  /// No description provided for @credentialUpdateLastApproved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu cập nhật gần nhất đã được duyệt lúc {time}'**
+  String credentialUpdateLastApproved(String time);
+
+  /// No description provided for @credentialUpdatePending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu đang chờ quản trị viên duyệt. Gửi lúc {time}'**
+  String credentialUpdatePending(String time);
+
+  /// No description provided for @credentialUpdateNewLicense.
+  ///
+  /// In vi, this message translates to:
+  /// **'Số chứng chỉ hành nghề mới'**
+  String get credentialUpdateNewLicense;
+
+  /// No description provided for @credentialUpdateNewBar.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đoàn luật sư mới'**
+  String get credentialUpdateNewBar;
+
+  /// No description provided for @credentialUpdateCurrentValue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hiện tại: {value}'**
+  String credentialUpdateCurrentValue(String value);
+
+  /// No description provided for @credentialUpdateCurrent.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hiện tại'**
+  String get credentialUpdateCurrent;
+
+  /// No description provided for @credentialUpdateProposed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đề xuất'**
+  String get credentialUpdateProposed;
+
+  /// No description provided for @credentialUpdateBefore.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cũ'**
+  String get credentialUpdateBefore;
+
+  /// No description provided for @credentialUpdateAfter.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mới'**
+  String get credentialUpdateAfter;
+
+  /// No description provided for @credentialUpdateUnchanged.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không đổi'**
+  String get credentialUpdateUnchanged;
+
+  /// No description provided for @credentialUpdateSaveFields.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu thay đổi'**
+  String get credentialUpdateSaveFields;
+
+  /// No description provided for @credentialUpdateCurrentDocuments.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giấy tờ đang có hiệu lực'**
+  String get credentialUpdateCurrentDocuments;
+
+  /// No description provided for @credentialUpdateReplaceHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh dấu giấy tờ cần thay. Sau khi được duyệt, giấy tờ cũ vẫn được lưu lại làm bản cũ.'**
+  String get credentialUpdateReplaceHint;
+
+  /// No description provided for @credentialUpdateReplace.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thay thế'**
+  String get credentialUpdateReplace;
+
+  /// No description provided for @credentialUpdateNewDocuments.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giấy tờ mới'**
+  String get credentialUpdateNewDocuments;
+
+  /// No description provided for @credentialUpdateNoNewDocuments.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có giấy tờ mới.'**
+  String get credentialUpdateNoNewDocuments;
+
+  /// No description provided for @credentialUpdateReplacedDocuments.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giấy tờ được thay thế'**
+  String get credentialUpdateReplacedDocuments;
+
+  /// No description provided for @credentialUpdateNoReplacedDocuments.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thay giấy tờ nào.'**
+  String get credentialUpdateNoReplacedDocuments;
+
+  /// No description provided for @credentialUpdateNewBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mới'**
+  String get credentialUpdateNewBadge;
+
+  /// No description provided for @credentialUpdateOldBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bản cũ · vẫn được lưu'**
+  String get credentialUpdateOldBadge;
+
+  /// No description provided for @credentialUpdateDocumentType.
+  ///
+  /// In vi, this message translates to:
+  /// **'Loại giấy tờ'**
+  String get credentialUpdateDocumentType;
+
+  /// No description provided for @credentialUpdateUploadNew.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải giấy tờ mới'**
+  String get credentialUpdateUploadNew;
+
+  /// No description provided for @credentialUpdateWouldMiss.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sau khi cập nhật, hồ sơ sẽ thiếu: {items}'**
+  String credentialUpdateWouldMiss(String items);
+
+  /// No description provided for @credentialUpdateSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi duyệt cập nhật'**
+  String get credentialUpdateSubmit;
+
+  /// No description provided for @credentialUpdateCancel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hủy yêu cầu'**
+  String get credentialUpdateCancel;
+
+  /// No description provided for @credentialUpdateCancelTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hủy yêu cầu cập nhật?'**
+  String get credentialUpdateCancelTitle;
+
+  /// No description provided for @credentialUpdateCancelBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các giấy tờ mới trong yêu cầu sẽ bị xóa. Hồ sơ hiện tại không thay đổi.'**
+  String get credentialUpdateCancelBody;
+
+  /// No description provided for @credentialUpdateCurrentExperiences.
+  ///
+  /// In vi, this message translates to:
+  /// **'Học vấn & công tác đang hiển thị'**
+  String get credentialUpdateCurrentExperiences;
+
+  /// No description provided for @credentialUpdateExperienceHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bấm Sửa để đề xuất bản mới (mục cũ được gỡ khi yêu cầu được duyệt), hoặc đánh dấu Gỡ để bỏ một mục. Nên tải kèm bằng cấp hoặc giấy tờ chứng minh ở phần giấy tờ mới.'**
+  String get credentialUpdateExperienceHint;
+
+  /// No description provided for @credentialUpdateRemove.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gỡ'**
+  String get credentialUpdateRemove;
+
+  /// No description provided for @credentialUpdateAddExperience.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm học vấn/công tác'**
+  String get credentialUpdateAddExperience;
+
+  /// No description provided for @credentialUpdateEditExperienceTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đề xuất bản mới'**
+  String get credentialUpdateEditExperienceTitle;
+
+  /// No description provided for @credentialUpdateExperienceFormHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục này chỉ hiển thị trên hồ sơ sau khi quản trị viên duyệt yêu cầu. Bỏ trống ngày kết thúc nếu bạn vẫn đang học/làm việc tại đây.'**
+  String get credentialUpdateExperienceFormHint;
+
+  /// No description provided for @credentialUpdateNewExperiences.
+  ///
+  /// In vi, this message translates to:
+  /// **'Học vấn & công tác mới'**
+  String get credentialUpdateNewExperiences;
+
+  /// No description provided for @credentialUpdateNoNewExperiences.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thêm mục nào.'**
+  String get credentialUpdateNoNewExperiences;
+
+  /// No description provided for @credentialUpdateRemovedExperiences.
+  ///
+  /// In vi, this message translates to:
+  /// **'Học vấn & công tác được gỡ'**
+  String get credentialUpdateRemovedExperiences;
+
+  /// No description provided for @credentialUpdateRemovedBadge.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gỡ khỏi hồ sơ · vẫn được lưu'**
+  String get credentialUpdateRemovedBadge;
+
+  /// No description provided for @credentialUpdateNoRemovedExperiences.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không gỡ mục nào.'**
+  String get credentialUpdateNoRemovedExperiences;
+
+  /// No description provided for @lawyerPreviewBanner.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đang xem trang của mình như khách hàng thấy'**
+  String get lawyerPreviewBanner;
+
+  /// No description provided for @lawyerPreviewNotListed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ chưa được duyệt nên khách hàng chưa thấy trang này. Đây là bản xem trước.'**
+  String get lawyerPreviewNotListed;
+
+  /// No description provided for @lawyerPreviewBookingNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bản xem trước: khách hàng chọn dịch vụ, thời gian và gửi yêu cầu tư vấn tại đây.'**
+  String get lawyerPreviewBookingNotice;
+
+  /// No description provided for @lawyerPreviewLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được trang xem trước.'**
+  String get lawyerPreviewLoadError;
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

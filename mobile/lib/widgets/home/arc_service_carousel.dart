@@ -31,7 +31,7 @@ class ArcServiceCarousel extends StatefulWidget {
 
   // Each service's share of the screen width.
   static const viewportFraction = 0.23;
-  static const height = 196.0;
+  static const height = 200.0;
 
   @override
   State<ArcServiceCarousel> createState() => _ArcServiceCarouselState();
@@ -49,7 +49,7 @@ class _ArcServiceCarouselState extends State<ArcServiceCarousel> {
   // hump by _lift.
   static const _belowArc = 42.0;
   static const _lift = 30.0;
-  static const _seeAllTop = 136.0;
+  static const _seeAllTop = 164.0;
 
   late final PageController _controller = PageController(
     viewportFraction: ArcServiceCarousel.viewportFraction,

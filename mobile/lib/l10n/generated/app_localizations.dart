@@ -3632,6 +3632,126 @@ abstract class AppLocalizations {
   /// **'Không tải được trang xem trước.'**
   String get lawyerPreviewLoadError;
 
+  /// No description provided for @lawyerEarningsLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được thu nhập. Vui lòng thử lại.'**
+  String get lawyerEarningsLoadError;
+
+  /// No description provided for @lawyerEarningsAvailableHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã qua thời hạn khiếu nại, rút bất cứ lúc nào.'**
+  String get lawyerEarningsAvailableHint;
+
+  /// No description provided for @lawyerEarningsPendingHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu nhập còn trong thời hạn khiếu nại của khách.'**
+  String get lawyerEarningsPendingHint;
+
+  /// No description provided for @lawyerEarningsTotalEarned.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tổng thu nhập'**
+  String get lawyerEarningsTotalEarned;
+
+  /// No description provided for @lawyerEarningsTotalEarnedHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ {count} phiên đã hoàn thành'**
+  String lawyerEarningsTotalEarnedHint(int count);
+
+  /// No description provided for @lawyerEarningsTotalFee.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phí nền tảng đã trả'**
+  String get lawyerEarningsTotalFee;
+
+  /// No description provided for @lawyerEarningsTotalFeeHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã trừ sẵn trong các phiên trên'**
+  String get lawyerEarningsTotalFeeHint;
+
+  /// No description provided for @lawyerEarningsEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có phiên tư vấn nào ở mục này.'**
+  String get lawyerEarningsEmpty;
+
+  /// No description provided for @lawyerEarningsTabAll.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả'**
+  String get lawyerEarningsTabAll;
+
+  /// No description provided for @lawyerEarningsTabSettled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã nhận'**
+  String get lawyerEarningsTabSettled;
+
+  /// No description provided for @lawyerEarningsTabReleased.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ'**
+  String get lawyerEarningsTabReleased;
+
+  /// No description provided for @lawyerEarningsTabHeld.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang giữ'**
+  String get lawyerEarningsTabHeld;
+
+  /// No description provided for @lawyerEarningsTabDisputed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bị hoàn một phần'**
+  String get lawyerEarningsTabDisputed;
+
+  /// No description provided for @lawyerEarningsStateHeld.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang giữ'**
+  String get lawyerEarningsStateHeld;
+
+  /// No description provided for @lawyerEarningsStateReleased.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ hết hạn khiếu nại'**
+  String get lawyerEarningsStateReleased;
+
+  /// No description provided for @lawyerEarningsStateSettled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã vào ví'**
+  String get lawyerEarningsStateSettled;
+
+  /// No description provided for @lawyerEarningsStateRefunded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hoàn khách'**
+  String get lawyerEarningsStateRefunded;
+
+  /// No description provided for @lawyerEarningsStatePartiallyRefunded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn một phần'**
+  String get lawyerEarningsStatePartiallyRefunded;
+
+  /// No description provided for @lawyerEarningsSettleOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Về ví {date}'**
+  String lawyerEarningsSettleOn(String date);
+
+  /// No description provided for @lawyerEarningsBreakdown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giá {price} · phí {fee}'**
+  String lawyerEarningsBreakdown(String price, String fee);
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

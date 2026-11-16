@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 import 'tokens/colors.dart';
@@ -34,6 +35,15 @@ abstract final class AppTheme {
       dividerColor: p.border,
       extensions: [p],
       splashFactory: InkSparkle.splashFactory,
+      // Pushed pages slide in from the right on both platforms, with the
+      // edge swipe back (Android's default zoom/fade felt abrupt next to
+      // iOS, Hoàng 2026-11-16).
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       appBarTheme: AppBarTheme(
         backgroundColor: p.background,
         foregroundColor: p.textPrimary,

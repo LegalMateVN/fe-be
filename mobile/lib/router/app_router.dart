@@ -31,6 +31,7 @@ import 'routes/deep_link_routes.dart';
 import 'routes/lawyer_area_routes.dart';
 import 'routes/messaging_routes.dart';
 import 'routes/wallet_routes.dart';
+import 'material_pages.dart';
 import 'routes.dart';
 
 extension CurrentPath on GoRouter {
@@ -54,7 +55,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshListenable: auth,
     redirect: (context, state) =>
         redirectFor(auth.value, state.matchedLocation),
-    routes: [
+    routes: withMaterialPages([
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
       GoRoute(
         path: Routes.login,
@@ -123,7 +124,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           _branch(Routes.lawyerAccount, const AccountScreen()),
         ],
       ),
-    ],
+    ]),
   );
   ref.onDispose(() {
     router.dispose();

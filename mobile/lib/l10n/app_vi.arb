@@ -1036,6 +1036,50 @@
   "lawyerPreviewNotListed": "Hồ sơ chưa được duyệt nên khách hàng chưa thấy trang này. Đây là bản xem trước.",
   "lawyerPreviewBookingNotice": "Bản xem trước: khách hàng chọn dịch vụ, thời gian và gửi yêu cầu tư vấn tại đây.",
   "lawyerPreviewLoadError": "Không tải được trang xem trước.",
+  "lawyerEarningsLoadError": "Không tải được thu nhập. Vui lòng thử lại.",
+  "lawyerEarningsAvailableHint": "Đã qua thời hạn khiếu nại, rút bất cứ lúc nào.",
+  "lawyerEarningsPendingHint": "Thu nhập còn trong thời hạn khiếu nại của khách.",
+  "lawyerEarningsTotalEarned": "Tổng thu nhập",
+  "lawyerEarningsTotalEarnedHint": "Từ {count} phiên đã hoàn thành",
+  "@lawyerEarningsTotalEarnedHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerEarningsTotalFee": "Phí nền tảng đã trả",
+  "lawyerEarningsTotalFeeHint": "Đã trừ sẵn trong các phiên trên",
+  "lawyerEarningsEmpty": "Chưa có phiên tư vấn nào ở mục này.",
+  "lawyerEarningsTabAll": "Tất cả",
+  "lawyerEarningsTabSettled": "Đã nhận",
+  "lawyerEarningsTabReleased": "Đang chờ",
+  "lawyerEarningsTabHeld": "Đang giữ",
+  "lawyerEarningsTabDisputed": "Bị hoàn một phần",
+  "lawyerEarningsStateHeld": "Đang giữ",
+  "lawyerEarningsStateReleased": "Chờ hết hạn khiếu nại",
+  "lawyerEarningsStateSettled": "Đã vào ví",
+  "lawyerEarningsStateRefunded": "Đã hoàn khách",
+  "lawyerEarningsStatePartiallyRefunded": "Hoàn một phần",
+  "lawyerEarningsSettleOn": "Về ví {date}",
+  "@lawyerEarningsSettleOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerEarningsBreakdown": "Giá {price} · phí {fee}",
+  "@lawyerEarningsBreakdown": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

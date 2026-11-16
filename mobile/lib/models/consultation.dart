@@ -57,6 +57,11 @@ enum SettlementStatus {
   refunded,
   partiallyRefunded;
 
+  String get value => switch (this) {
+    partiallyRefunded => 'partially_refunded',
+    _ => name,
+  };
+
   static SettlementStatus parse(Object? value) => switch (value) {
     'released' => released,
     'settled' => settled,

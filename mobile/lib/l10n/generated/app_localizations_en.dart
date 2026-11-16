@@ -1559,6 +1559,539 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lawyerScheduleLegendHasHours => 'Has hours';
 
   @override
+  String get practiceLoadError => 'Could not load your practice profile.';
+
+  @override
+  String get practiceIntro =>
+      'Complete your professional profile and submit it for administrator review.';
+
+  @override
+  String get practicePreviewAction => 'View public page';
+
+  @override
+  String get practiceStatusTitle => 'Profile status';
+
+  @override
+  String get practiceStatusDraft => 'Draft';
+
+  @override
+  String get practiceStatusPending => 'Pending';
+
+  @override
+  String get practiceStatusApproved => 'Approved';
+
+  @override
+  String get practiceStatusRejected => 'Rejected';
+
+  @override
+  String get practiceStatusDraftBody =>
+      'Your profile hasn\'t been submitted. Complete the items below, then tap \"Submit for review\".';
+
+  @override
+  String get practiceStatusPendingBody =>
+      'An administrator is reviewing your profile. It can\'t be edited in the meantime.';
+
+  @override
+  String get practiceStatusApprovedBody =>
+      'Your profile is approved. Users can now find and hire you.';
+
+  @override
+  String get practiceStatusRejectedBody =>
+      'Your profile was rejected. Update it based on the reason below and submit it again.';
+
+  @override
+  String practiceSubmittedAt(String time) {
+    return 'Submitted $time';
+  }
+
+  @override
+  String practiceRejectionReason(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String get practiceChecklistTitle => 'To complete before submitting';
+
+  @override
+  String get practiceChecklistComplete =>
+      'Your profile is complete and ready to submit';
+
+  @override
+  String get practiceSubmit => 'Submit for review';
+
+  @override
+  String get practiceResubmit => 'Submit again';
+
+  @override
+  String get practiceSubmitError =>
+      'Could not submit your profile, please try again.';
+
+  @override
+  String get practiceSubmitted =>
+      'Profile submitted, an administrator will review it soon.';
+
+  @override
+  String get practiceRequirementBio => 'About you';
+
+  @override
+  String get practiceRequirementYears => 'Years of experience';
+
+  @override
+  String get practiceRequirementLicenseNumber =>
+      'Practising certificate number';
+
+  @override
+  String get practiceRequirementBarAssociation => 'Bar association';
+
+  @override
+  String get practiceRequirementAreas => 'At least 1 practice area';
+
+  @override
+  String get practiceRequirementLicenseDocument =>
+      'Photo/scan of your practising certificate';
+
+  @override
+  String get practiceRequirementBarCardDocument =>
+      'Photo/scan of your bar card';
+
+  @override
+  String get practiceInfoTitle => 'Professional information';
+
+  @override
+  String get practiceInfoSubtitle =>
+      'Shown on your public profile once approved.';
+
+  @override
+  String get practiceInfoLocked =>
+      'Your profile is under review, so editing is locked.';
+
+  @override
+  String get practiceLicenseNumber => 'Practising certificate number';
+
+  @override
+  String get practiceBarAssociationHint =>
+      'e.g. Ho Chi Minh City Bar Association';
+
+  @override
+  String get practiceSensitiveLocked =>
+      'Your certificate number and bar association are approved. To change them, send a request from the credential update section below.';
+
+  @override
+  String get practiceYears => 'Years of experience';
+
+  @override
+  String get practiceYearsInvalid =>
+      'Years of experience must be a whole number from 0 to 70';
+
+  @override
+  String get practiceProvince => 'Province/city';
+
+  @override
+  String get practiceProvinceHint => 'e.g. Ho Chi Minh City';
+
+  @override
+  String get practiceLawFirm => 'Law firm';
+
+  @override
+  String get practiceLawFirmHint => 'Optional';
+
+  @override
+  String get practiceBio => 'About';
+
+  @override
+  String get practiceBioHint =>
+      'Your experience, strengths and notable cases...';
+
+  @override
+  String practiceBioCount(int count, int max) {
+    return '$count/$max characters';
+  }
+
+  @override
+  String get practiceAreasLabel => 'Practice areas';
+
+  @override
+  String practiceAreasHint(int max) {
+    return 'Pick up to $max areas.';
+  }
+
+  @override
+  String get practiceSave => 'Save';
+
+  @override
+  String get practiceSaved => 'Professional information saved.';
+
+  @override
+  String get practiceSaveError => 'Could not save, please try again.';
+
+  @override
+  String get practiceExperienceTitle => 'Education & work';
+
+  @override
+  String get practiceExperienceSubtitle =>
+      'Your education and work history, shown on your profile.';
+
+  @override
+  String get practiceExperienceEmpty => 'Nothing added yet.';
+
+  @override
+  String get practiceExperienceAdd => 'Add';
+
+  @override
+  String get practiceExperienceAddTitle => 'Add education/work';
+
+  @override
+  String get practiceExperienceEditTitle => 'Edit education/work';
+
+  @override
+  String get practiceExperienceEdit => 'Edit';
+
+  @override
+  String get practiceExperienceDelete => 'Delete';
+
+  @override
+  String get practiceExperienceFormHint =>
+      'Leave the end date empty if it\'s ongoing.';
+
+  @override
+  String get practiceExperienceEducation => 'Education';
+
+  @override
+  String get practiceExperienceWork => 'Work';
+
+  @override
+  String get practiceExperienceDegree => 'Degree';
+
+  @override
+  String get practiceExperiencePosition => 'Position';
+
+  @override
+  String get practiceExperienceSchool => 'School';
+
+  @override
+  String get practiceExperienceOrganization => 'Organization';
+
+  @override
+  String get practiceExperienceFrom => 'From';
+
+  @override
+  String get practiceExperienceTo => 'To';
+
+  @override
+  String get practiceExperienceToHint => 'Leave empty if ongoing';
+
+  @override
+  String get practiceExperienceRequired =>
+      'Please fill in both the title and the organization.';
+
+  @override
+  String get practiceExperienceDateRange =>
+      'The end date must be after the start date.';
+
+  @override
+  String get practiceExperienceSave => 'Save';
+
+  @override
+  String get practiceExperienceSaveError => 'Could not save, please try again.';
+
+  @override
+  String get practiceExperienceDeleteTitle => 'Delete this entry?';
+
+  @override
+  String practiceExperienceDeleteBody(String title, String organization) {
+    return '$title — $organization';
+  }
+
+  @override
+  String get practiceExperienceDeleteError =>
+      'Could not delete, please try again.';
+
+  @override
+  String get practiceExperienceAddress => 'Workplace address';
+
+  @override
+  String get practiceExperienceAddressHint =>
+      'Street address, ward, district, province/city';
+
+  @override
+  String get practiceExperienceAddressRequiredHint =>
+      'Required for where you work now. An administrator checks it and may contact you to confirm it.';
+
+  @override
+  String get practiceExperienceAddressOptionalHint =>
+      'Optional for a past workplace.';
+
+  @override
+  String get practiceExperienceAddressRequired =>
+      'Please enter the address of your current workplace.';
+
+  @override
+  String get practiceExperienceLocked =>
+      'Your education and work history are approved. To add, edit or remove an entry, send a request from the credential update section below.';
+
+  @override
+  String get practiceDocumentsTitle => 'Credential documents';
+
+  @override
+  String get practiceDocumentsSubtitle =>
+      'Only you and administrators can see these documents.';
+
+  @override
+  String get practiceDocumentsLocked =>
+      'Documents can only be changed while your profile is a draft or rejected.';
+
+  @override
+  String get practiceDocumentRequired => 'Required';
+
+  @override
+  String get practiceDocumentLicense => 'Practising certificate';
+
+  @override
+  String get practiceDocumentBarCard => 'Bar card';
+
+  @override
+  String get practiceDocumentIdCard => 'ID card';
+
+  @override
+  String get practiceDocumentDegree => 'Degree';
+
+  @override
+  String get practiceDocumentOther => 'Other document';
+
+  @override
+  String get practiceDocumentUpload => 'Upload';
+
+  @override
+  String practiceDocumentUploadTitle(String type) {
+    return 'Upload: $type';
+  }
+
+  @override
+  String get practiceDocumentPickFile => 'Choose a PDF or image';
+
+  @override
+  String get practiceDocumentTakePhoto => 'Take a photo';
+
+  @override
+  String get practiceDocumentFormatHint =>
+      'PDF, JPEG, PNG or WEBP, up to 10MB each.';
+
+  @override
+  String get practiceDocumentTypeNotAllowed =>
+      'Only PDF, JPEG, PNG or WEBP files are accepted.';
+
+  @override
+  String get practiceDocumentTooLarge => 'The file must not exceed 10MB.';
+
+  @override
+  String get practiceDocumentEmpty =>
+      'The file is empty, please choose another one.';
+
+  @override
+  String get practiceDocumentUploadError =>
+      'Could not upload the file, please try again.';
+
+  @override
+  String practiceDocumentUploaded(String name) {
+    return '$name uploaded.';
+  }
+
+  @override
+  String get practiceDocumentView => 'View';
+
+  @override
+  String get practiceDocumentViewError =>
+      'Could not open the file, please try again.';
+
+  @override
+  String get practiceDocumentDelete => 'Delete';
+
+  @override
+  String get practiceDocumentDeleteTitle => 'Delete this document?';
+
+  @override
+  String get practiceDocumentDeleteError =>
+      'Could not delete the document, please try again.';
+
+  @override
+  String practiceDocumentMeta(String size, String date) {
+    return '$size · $date';
+  }
+
+  @override
+  String get practiceDocumentPreviousTitle => 'Replaced documents';
+
+  @override
+  String get practiceDocumentPreviousHint =>
+      'Kept for reference; no longer part of the profile.';
+
+  @override
+  String practiceDocumentReplacedOn(String name, String date) {
+    return '$name · replaced on $date';
+  }
+
+  @override
+  String get credentialUpdateTitle => 'Credential update';
+
+  @override
+  String get credentialUpdateSubtitle =>
+      'Change your certificate number, bar association, education, work history or credential documents. Your current profile stays as is until an administrator approves.';
+
+  @override
+  String get credentialUpdateStart => 'Start an update request';
+
+  @override
+  String get credentialUpdateActionError =>
+      'Something went wrong, please try again.';
+
+  @override
+  String credentialUpdateLastRejected(String reason) {
+    return 'Your latest update request was rejected: $reason';
+  }
+
+  @override
+  String credentialUpdateLastApproved(String time) {
+    return 'Your latest update request was approved on $time';
+  }
+
+  @override
+  String credentialUpdatePending(String time) {
+    return 'Waiting for an administrator to review. Submitted $time';
+  }
+
+  @override
+  String get credentialUpdateNewLicense => 'New certificate number';
+
+  @override
+  String get credentialUpdateNewBar => 'New bar association';
+
+  @override
+  String credentialUpdateCurrentValue(String value) {
+    return 'Current: $value';
+  }
+
+  @override
+  String get credentialUpdateCurrent => 'Current';
+
+  @override
+  String get credentialUpdateProposed => 'Proposed';
+
+  @override
+  String get credentialUpdateBefore => 'Before';
+
+  @override
+  String get credentialUpdateAfter => 'After';
+
+  @override
+  String get credentialUpdateUnchanged => 'Unchanged';
+
+  @override
+  String get credentialUpdateSaveFields => 'Save changes';
+
+  @override
+  String get credentialUpdateCurrentDocuments => 'Documents in effect';
+
+  @override
+  String get credentialUpdateReplaceHint =>
+      'Tick the documents to replace. Once approved, they are kept as old versions.';
+
+  @override
+  String get credentialUpdateReplace => 'Replace';
+
+  @override
+  String get credentialUpdateNewDocuments => 'New documents';
+
+  @override
+  String get credentialUpdateNoNewDocuments => 'No new documents.';
+
+  @override
+  String get credentialUpdateReplacedDocuments => 'Documents replaced';
+
+  @override
+  String get credentialUpdateNoReplacedDocuments => 'No documents replaced.';
+
+  @override
+  String get credentialUpdateNewBadge => 'New';
+
+  @override
+  String get credentialUpdateOldBadge => 'Old version · kept';
+
+  @override
+  String get credentialUpdateDocumentType => 'Document type';
+
+  @override
+  String get credentialUpdateUploadNew => 'Upload a new document';
+
+  @override
+  String credentialUpdateWouldMiss(String items) {
+    return 'After this update the profile would miss: $items';
+  }
+
+  @override
+  String get credentialUpdateSubmit => 'Submit update';
+
+  @override
+  String get credentialUpdateCancel => 'Cancel request';
+
+  @override
+  String get credentialUpdateCancelTitle => 'Cancel this update request?';
+
+  @override
+  String get credentialUpdateCancelBody =>
+      'The new documents in it are deleted. Your current profile doesn\'t change.';
+
+  @override
+  String get credentialUpdateCurrentExperiences => 'Education & work shown now';
+
+  @override
+  String get credentialUpdateExperienceHint =>
+      'Tap Edit to propose a new version (the old entry is removed once the request is approved), or tick Remove to drop an entry. Attach your degree or other proof in the new documents below.';
+
+  @override
+  String get credentialUpdateRemove => 'Remove';
+
+  @override
+  String get credentialUpdateAddExperience => 'Add education/work';
+
+  @override
+  String get credentialUpdateEditExperienceTitle => 'Propose a new version';
+
+  @override
+  String get credentialUpdateExperienceFormHint =>
+      'This entry shows on your profile only after an administrator approves the request. Leave the end date empty if you still study/work there.';
+
+  @override
+  String get credentialUpdateNewExperiences => 'New education & work';
+
+  @override
+  String get credentialUpdateNoNewExperiences => 'No entries added.';
+
+  @override
+  String get credentialUpdateRemovedExperiences => 'Education & work removed';
+
+  @override
+  String get credentialUpdateRemovedBadge =>
+      'Removed from profile · still kept';
+
+  @override
+  String get credentialUpdateNoRemovedExperiences => 'No entries removed.';
+
+  @override
+  String get lawyerPreviewBanner =>
+      'You\'re viewing your page the way clients see it';
+
+  @override
+  String get lawyerPreviewNotListed =>
+      'Your profile isn\'t approved yet, so clients can\'t see this page. This is a preview.';
+
+  @override
+  String get lawyerPreviewBookingNotice =>
+      'Preview: clients pick a service and a time and send their request here.';
+
+  @override
+  String get lawyerPreviewLoadError => 'Could not load the preview.';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

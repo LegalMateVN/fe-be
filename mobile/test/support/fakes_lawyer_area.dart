@@ -103,6 +103,25 @@ Map<String, dynamic> earningsSummaryJson({
   'upcomingCount': upcomingCount,
 };
 
+// A row of GET /lawyer/earnings (backend toEarningsRow).
+Map<String, dynamic> earningsRowJson({
+  String slug = 'c-1',
+  String settlementStatus = 'settled',
+  String? clientName = 'Tran Thi B',
+  DateTime? settleAt,
+}) => {
+  'consultationSlug': slug,
+  'serviceName': 'Quick criminal question',
+  'clientName': clientName,
+  'startAt': _iso(DateTime(2026, 11, 10, 9)),
+  'completedAt': _iso(DateTime(2026, 11, 10, 9, 30)),
+  'price': 300000,
+  'platformFee': 30000,
+  'lawyerEarning': 270000,
+  'settlementStatus': settlementStatus,
+  'settleAt': settleAt == null ? null : _iso(settleAt),
+};
+
 // Answers GET /lawyer/consultations by its tab (and mode=instant for the
 // incoming-request dialog) from what the test sets.
 class LawyerConsultationsStub {

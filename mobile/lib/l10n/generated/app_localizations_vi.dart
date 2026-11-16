@@ -2452,6 +2452,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get openSourceDocument => 'Mở văn bản gốc';
 
   @override
+  String get webSource => 'Nguồn web';
+
+  @override
+  String get openWebSource => 'Mở trang gốc';
+
+  @override
+  String get webSourceNote =>
+      'Thông tin này được tìm trên web, không phải từ cơ sở dữ liệu văn bản luật của LegalMateVN. Hãy kiểm tra lại hiệu lực văn bản trước khi áp dụng.';
+
+  @override
   String get sourceDocument => 'Văn bản nguồn';
 
   @override

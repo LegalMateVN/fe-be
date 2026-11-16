@@ -654,6 +654,24 @@ void main() {
       }
     });
 
+    test('opens the practice page for profile review answers', () {
+      for (final type in [
+        'verification_approved',
+        'verification_rejected',
+        'credential_update_approved',
+        'credential_update_rejected',
+      ]) {
+        expect(
+          lawyerAreaNotificationTarget(
+            notification(type, const {}),
+            UserRole.lawyer,
+          ),
+          Routes.lawyerPractice,
+          reason: type,
+        );
+      }
+    });
+
     test('leaves messages to the room unless the row predates it', () {
       expect(
         lawyerAreaNotificationTarget(

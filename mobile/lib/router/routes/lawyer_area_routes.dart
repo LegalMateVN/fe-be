@@ -50,7 +50,7 @@ final lawyerAreaRoutes = <RouteBase>[
 // The types that open the lawyer's consultation, as the web's bell: a
 // message or a missed call opens the room instead (Hùng's
 // messagingNotificationTarget), unless the row is older than its
-// conversationSlug. Profile review types open the practice page in step 8c.
+// conversationSlug.
 const _consultationTypes = {
   'instant_request_incoming',
   'report_resolved',
@@ -59,13 +59,23 @@ const _consultationTypes = {
   'review_updated',
 };
 
-// Where tapping a consultation / review / dispute notification goes for a
-// lawyer, or null to leave it to the other workstreams' files.
+// The profile review's answers open the practice page, as the web's bell.
+const _practiceTypes = {
+  'verification_approved',
+  'verification_rejected',
+  'credential_update_approved',
+  'credential_update_rejected',
+};
+
+// Where tapping a consultation / review / dispute / profile review
+// notification goes for a lawyer, or null to leave it to the other
+// workstreams' files.
 String? lawyerAreaNotificationTarget(
   AppNotification notification,
   UserRole role,
 ) {
   final type = notification.type;
+  if (_practiceTypes.contains(type)) return Routes.lawyerPractice;
   final data = notification.data;
   final slug = data['consultationSlug'];
   final room = data['conversationSlug'];

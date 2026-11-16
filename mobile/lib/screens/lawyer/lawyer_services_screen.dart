@@ -79,6 +79,12 @@ class _LawyerServicesScreenState extends ConsumerState<LawyerServicesScreen> {
       title: l10n.lawyerServicesTitle,
       actions: [
         CircleIconButton(
+          key: const Key('services.preview'),
+          icon: Icons.visibility_outlined,
+          tooltip: l10n.practicePreviewAction,
+          onPressed: () => context.push(Routes.lawyerPreview),
+        ),
+        CircleIconButton(
           key: const Key('services.add'),
           icon: Icons.add_rounded,
           tooltip: l10n.lawyerServicesAdd,

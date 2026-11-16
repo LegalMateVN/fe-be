@@ -1525,6 +1525,535 @@ class AppLocalizationsVi extends AppLocalizations {
   String get lawyerScheduleLegendHasHours => 'Đã có khung giờ';
 
   @override
+  String get practiceLoadError => 'Không thể tải hồ sơ hành nghề.';
+
+  @override
+  String get practiceIntro =>
+      'Hoàn thiện hồ sơ hành nghề và gửi để quản trị viên kiểm duyệt.';
+
+  @override
+  String get practicePreviewAction => 'Xem trang công khai';
+
+  @override
+  String get practiceStatusTitle => 'Trạng thái hồ sơ';
+
+  @override
+  String get practiceStatusDraft => 'Nháp';
+
+  @override
+  String get practiceStatusPending => 'Chờ duyệt';
+
+  @override
+  String get practiceStatusApproved => 'Đã duyệt';
+
+  @override
+  String get practiceStatusRejected => 'Bị từ chối';
+
+  @override
+  String get practiceStatusDraftBody =>
+      'Hồ sơ chưa được gửi. Hoàn thành các mục bên dưới rồi bấm \"Gửi duyệt\".';
+
+  @override
+  String get practiceStatusPendingBody =>
+      'Hồ sơ đang được quản trị viên kiểm duyệt. Bạn chưa thể chỉnh sửa trong thời gian này.';
+
+  @override
+  String get practiceStatusApprovedBody =>
+      'Hồ sơ đã được duyệt. Người dùng có thể tìm thấy và thuê bạn.';
+
+  @override
+  String get practiceStatusRejectedBody =>
+      'Hồ sơ bị từ chối. Hãy chỉnh sửa theo lý do bên dưới rồi gửi duyệt lại.';
+
+  @override
+  String practiceSubmittedAt(String time) {
+    return 'Gửi lúc $time';
+  }
+
+  @override
+  String practiceRejectionReason(String reason) {
+    return 'Lý do: $reason';
+  }
+
+  @override
+  String get practiceChecklistTitle => 'Cần hoàn thành trước khi gửi duyệt';
+
+  @override
+  String get practiceChecklistComplete =>
+      'Hồ sơ đã đủ thông tin, bạn có thể gửi duyệt';
+
+  @override
+  String get practiceSubmit => 'Gửi duyệt';
+
+  @override
+  String get practiceResubmit => 'Gửi duyệt lại';
+
+  @override
+  String get practiceSubmitError => 'Không thể gửi hồ sơ, vui lòng thử lại.';
+
+  @override
+  String get practiceSubmitted =>
+      'Đã gửi hồ sơ, quản trị viên sẽ kiểm duyệt sớm.';
+
+  @override
+  String get practiceRequirementBio => 'Giới thiệu bản thân';
+
+  @override
+  String get practiceRequirementYears => 'Số năm kinh nghiệm';
+
+  @override
+  String get practiceRequirementLicenseNumber => 'Số chứng chỉ hành nghề';
+
+  @override
+  String get practiceRequirementBarAssociation => 'Đoàn luật sư';
+
+  @override
+  String get practiceRequirementAreas => 'Ít nhất 1 lĩnh vực';
+
+  @override
+  String get practiceRequirementLicenseDocument =>
+      'Ảnh/bản scan chứng chỉ hành nghề';
+
+  @override
+  String get practiceRequirementBarCardDocument => 'Ảnh/bản scan thẻ luật sư';
+
+  @override
+  String get practiceInfoTitle => 'Thông tin hành nghề';
+
+  @override
+  String get practiceInfoSubtitle =>
+      'Thông tin này hiển thị trên hồ sơ công khai sau khi được duyệt.';
+
+  @override
+  String get practiceInfoLocked =>
+      'Hồ sơ đang chờ duyệt nên tạm khóa chỉnh sửa.';
+
+  @override
+  String get practiceLicenseNumber => 'Số chứng chỉ hành nghề';
+
+  @override
+  String get practiceBarAssociationHint => 'VD: Đoàn Luật sư TP. Hồ Chí Minh';
+
+  @override
+  String get practiceSensitiveLocked =>
+      'Số chứng chỉ và đoàn luật sư đã được duyệt. Muốn thay đổi, hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ bên dưới.';
+
+  @override
+  String get practiceYears => 'Số năm kinh nghiệm';
+
+  @override
+  String get practiceYearsInvalid =>
+      'Số năm kinh nghiệm phải là số nguyên từ 0 đến 70';
+
+  @override
+  String get practiceProvince => 'Tỉnh/thành phố';
+
+  @override
+  String get practiceProvinceHint => 'VD: TP. Hồ Chí Minh';
+
+  @override
+  String get practiceLawFirm => 'Văn phòng/công ty luật';
+
+  @override
+  String get practiceLawFirmHint => 'Không bắt buộc';
+
+  @override
+  String get practiceBio => 'Giới thiệu';
+
+  @override
+  String get practiceBioHint =>
+      'Kinh nghiệm, thế mạnh và các vụ việc tiêu biểu của bạn...';
+
+  @override
+  String practiceBioCount(int count, int max) {
+    return '$count/$max ký tự';
+  }
+
+  @override
+  String get practiceAreasLabel => 'Lĩnh vực tư vấn';
+
+  @override
+  String practiceAreasHint(int max) {
+    return 'Chọn tối đa $max lĩnh vực.';
+  }
+
+  @override
+  String get practiceSave => 'Lưu thông tin';
+
+  @override
+  String get practiceSaved => 'Đã lưu thông tin hành nghề.';
+
+  @override
+  String get practiceSaveError => 'Không thể lưu thông tin, vui lòng thử lại.';
+
+  @override
+  String get practiceExperienceTitle => 'Học vấn & công tác';
+
+  @override
+  String get practiceExperienceSubtitle =>
+      'Quá trình đào tạo và làm việc hiển thị trên hồ sơ.';
+
+  @override
+  String get practiceExperienceEmpty => 'Chưa có mục nào.';
+
+  @override
+  String get practiceExperienceAdd => 'Thêm';
+
+  @override
+  String get practiceExperienceAddTitle => 'Thêm học vấn/công tác';
+
+  @override
+  String get practiceExperienceEditTitle => 'Sửa học vấn/công tác';
+
+  @override
+  String get practiceExperienceEdit => 'Sửa';
+
+  @override
+  String get practiceExperienceDelete => 'Xóa';
+
+  @override
+  String get practiceExperienceFormHint =>
+      'Bỏ trống ngày kết thúc nếu bạn vẫn đang học/làm việc tại đây.';
+
+  @override
+  String get practiceExperienceEducation => 'Học vấn';
+
+  @override
+  String get practiceExperienceWork => 'Công tác';
+
+  @override
+  String get practiceExperienceDegree => 'Bằng cấp';
+
+  @override
+  String get practiceExperiencePosition => 'Chức danh';
+
+  @override
+  String get practiceExperienceSchool => 'Trường/cơ sở đào tạo';
+
+  @override
+  String get practiceExperienceOrganization => 'Nơi công tác';
+
+  @override
+  String get practiceExperienceFrom => 'Từ ngày';
+
+  @override
+  String get practiceExperienceTo => 'Đến ngày';
+
+  @override
+  String get practiceExperienceToHint => 'Để trống nếu đang tiếp tục';
+
+  @override
+  String get practiceExperienceRequired =>
+      'Vui lòng nhập đủ tên và nơi học/công tác.';
+
+  @override
+  String get practiceExperienceDateRange =>
+      'Ngày kết thúc phải sau ngày bắt đầu.';
+
+  @override
+  String get practiceExperienceSave => 'Lưu';
+
+  @override
+  String get practiceExperienceSaveError => 'Không thể lưu, vui lòng thử lại.';
+
+  @override
+  String get practiceExperienceDeleteTitle => 'Xóa mục này?';
+
+  @override
+  String practiceExperienceDeleteBody(String title, String organization) {
+    return '$title — $organization';
+  }
+
+  @override
+  String get practiceExperienceDeleteError =>
+      'Không thể xóa, vui lòng thử lại.';
+
+  @override
+  String get practiceExperienceAddress => 'Địa chỉ nơi công tác';
+
+  @override
+  String get practiceExperienceAddressHint =>
+      'Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố';
+
+  @override
+  String get practiceExperienceAddressRequiredHint =>
+      'Bắt buộc với nơi bạn đang công tác. Quản trị viên sẽ kiểm tra và có thể liên hệ để xác minh.';
+
+  @override
+  String get practiceExperienceAddressOptionalHint =>
+      'Không bắt buộc với nơi đã nghỉ.';
+
+  @override
+  String get practiceExperienceAddressRequired =>
+      'Vui lòng nhập địa chỉ nơi bạn đang công tác.';
+
+  @override
+  String get practiceExperienceLocked =>
+      'Học vấn và công tác đã được duyệt. Muốn thêm, sửa hoặc gỡ, hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ bên dưới.';
+
+  @override
+  String get practiceDocumentsTitle => 'Giấy tờ hành nghề';
+
+  @override
+  String get practiceDocumentsSubtitle =>
+      'Chỉ quản trị viên và bạn xem được các giấy tờ này.';
+
+  @override
+  String get practiceDocumentsLocked =>
+      'Giấy tờ chỉ thay đổi được khi hồ sơ ở trạng thái nháp hoặc bị từ chối.';
+
+  @override
+  String get practiceDocumentRequired => 'Bắt buộc';
+
+  @override
+  String get practiceDocumentLicense => 'Chứng chỉ hành nghề';
+
+  @override
+  String get practiceDocumentBarCard => 'Thẻ luật sư';
+
+  @override
+  String get practiceDocumentIdCard => 'CCCD';
+
+  @override
+  String get practiceDocumentDegree => 'Bằng cấp';
+
+  @override
+  String get practiceDocumentOther => 'Giấy tờ khác';
+
+  @override
+  String get practiceDocumentUpload => 'Tải lên';
+
+  @override
+  String practiceDocumentUploadTitle(String type) {
+    return 'Tải lên: $type';
+  }
+
+  @override
+  String get practiceDocumentPickFile => 'Chọn tệp PDF hoặc ảnh';
+
+  @override
+  String get practiceDocumentTakePhoto => 'Chụp ảnh';
+
+  @override
+  String get practiceDocumentFormatHint =>
+      'PDF, JPEG, PNG hoặc WEBP, tối đa 10MB mỗi file.';
+
+  @override
+  String get practiceDocumentTypeNotAllowed =>
+      'Chỉ chấp nhận file PDF, JPEG, PNG hoặc WEBP.';
+
+  @override
+  String get practiceDocumentTooLarge =>
+      'Kích thước file không được vượt quá 10MB.';
+
+  @override
+  String get practiceDocumentEmpty => 'File rỗng, vui lòng chọn file khác.';
+
+  @override
+  String get practiceDocumentUploadError =>
+      'Không thể tải file lên, vui lòng thử lại.';
+
+  @override
+  String practiceDocumentUploaded(String name) {
+    return 'Đã tải lên $name.';
+  }
+
+  @override
+  String get practiceDocumentView => 'Xem';
+
+  @override
+  String get practiceDocumentViewError =>
+      'Không thể mở file, vui lòng thử lại.';
+
+  @override
+  String get practiceDocumentDelete => 'Xóa';
+
+  @override
+  String get practiceDocumentDeleteTitle => 'Xóa giấy tờ này?';
+
+  @override
+  String get practiceDocumentDeleteError =>
+      'Không thể xóa giấy tờ, vui lòng thử lại.';
+
+  @override
+  String practiceDocumentMeta(String size, String date) {
+    return '$size · $date';
+  }
+
+  @override
+  String get practiceDocumentPreviousTitle => 'Giấy tờ cũ đã được thay thế';
+
+  @override
+  String get practiceDocumentPreviousHint =>
+      'Vẫn được lưu lại để đối chiếu, không còn hiệu lực trên hồ sơ.';
+
+  @override
+  String practiceDocumentReplacedOn(String name, String date) {
+    return '$name · thay thế ngày $date';
+  }
+
+  @override
+  String get credentialUpdateTitle => 'Cập nhật chứng chỉ, giấy tờ';
+
+  @override
+  String get credentialUpdateSubtitle =>
+      'Thay đổi số chứng chỉ, đoàn luật sư, học vấn, công tác hoặc giấy tờ hành nghề. Hồ sơ hiện tại giữ nguyên cho đến khi quản trị viên duyệt.';
+
+  @override
+  String get credentialUpdateStart => 'Tạo yêu cầu cập nhật';
+
+  @override
+  String get credentialUpdateActionError =>
+      'Không thể thực hiện, vui lòng thử lại.';
+
+  @override
+  String credentialUpdateLastRejected(String reason) {
+    return 'Yêu cầu cập nhật gần nhất bị từ chối: $reason';
+  }
+
+  @override
+  String credentialUpdateLastApproved(String time) {
+    return 'Yêu cầu cập nhật gần nhất đã được duyệt lúc $time';
+  }
+
+  @override
+  String credentialUpdatePending(String time) {
+    return 'Yêu cầu đang chờ quản trị viên duyệt. Gửi lúc $time';
+  }
+
+  @override
+  String get credentialUpdateNewLicense => 'Số chứng chỉ hành nghề mới';
+
+  @override
+  String get credentialUpdateNewBar => 'Đoàn luật sư mới';
+
+  @override
+  String credentialUpdateCurrentValue(String value) {
+    return 'Hiện tại: $value';
+  }
+
+  @override
+  String get credentialUpdateCurrent => 'Hiện tại';
+
+  @override
+  String get credentialUpdateProposed => 'Đề xuất';
+
+  @override
+  String get credentialUpdateBefore => 'Cũ';
+
+  @override
+  String get credentialUpdateAfter => 'Mới';
+
+  @override
+  String get credentialUpdateUnchanged => 'Không đổi';
+
+  @override
+  String get credentialUpdateSaveFields => 'Lưu thay đổi';
+
+  @override
+  String get credentialUpdateCurrentDocuments => 'Giấy tờ đang có hiệu lực';
+
+  @override
+  String get credentialUpdateReplaceHint =>
+      'Đánh dấu giấy tờ cần thay. Sau khi được duyệt, giấy tờ cũ vẫn được lưu lại làm bản cũ.';
+
+  @override
+  String get credentialUpdateReplace => 'Thay thế';
+
+  @override
+  String get credentialUpdateNewDocuments => 'Giấy tờ mới';
+
+  @override
+  String get credentialUpdateNoNewDocuments => 'Không có giấy tờ mới.';
+
+  @override
+  String get credentialUpdateReplacedDocuments => 'Giấy tờ được thay thế';
+
+  @override
+  String get credentialUpdateNoReplacedDocuments => 'Không thay giấy tờ nào.';
+
+  @override
+  String get credentialUpdateNewBadge => 'Mới';
+
+  @override
+  String get credentialUpdateOldBadge => 'Bản cũ · vẫn được lưu';
+
+  @override
+  String get credentialUpdateDocumentType => 'Loại giấy tờ';
+
+  @override
+  String get credentialUpdateUploadNew => 'Tải giấy tờ mới';
+
+  @override
+  String credentialUpdateWouldMiss(String items) {
+    return 'Sau khi cập nhật, hồ sơ sẽ thiếu: $items';
+  }
+
+  @override
+  String get credentialUpdateSubmit => 'Gửi duyệt cập nhật';
+
+  @override
+  String get credentialUpdateCancel => 'Hủy yêu cầu';
+
+  @override
+  String get credentialUpdateCancelTitle => 'Hủy yêu cầu cập nhật?';
+
+  @override
+  String get credentialUpdateCancelBody =>
+      'Các giấy tờ mới trong yêu cầu sẽ bị xóa. Hồ sơ hiện tại không thay đổi.';
+
+  @override
+  String get credentialUpdateCurrentExperiences =>
+      'Học vấn & công tác đang hiển thị';
+
+  @override
+  String get credentialUpdateExperienceHint =>
+      'Bấm Sửa để đề xuất bản mới (mục cũ được gỡ khi yêu cầu được duyệt), hoặc đánh dấu Gỡ để bỏ một mục. Nên tải kèm bằng cấp hoặc giấy tờ chứng minh ở phần giấy tờ mới.';
+
+  @override
+  String get credentialUpdateRemove => 'Gỡ';
+
+  @override
+  String get credentialUpdateAddExperience => 'Thêm học vấn/công tác';
+
+  @override
+  String get credentialUpdateEditExperienceTitle => 'Đề xuất bản mới';
+
+  @override
+  String get credentialUpdateExperienceFormHint =>
+      'Mục này chỉ hiển thị trên hồ sơ sau khi quản trị viên duyệt yêu cầu. Bỏ trống ngày kết thúc nếu bạn vẫn đang học/làm việc tại đây.';
+
+  @override
+  String get credentialUpdateNewExperiences => 'Học vấn & công tác mới';
+
+  @override
+  String get credentialUpdateNoNewExperiences => 'Không thêm mục nào.';
+
+  @override
+  String get credentialUpdateRemovedExperiences => 'Học vấn & công tác được gỡ';
+
+  @override
+  String get credentialUpdateRemovedBadge => 'Gỡ khỏi hồ sơ · vẫn được lưu';
+
+  @override
+  String get credentialUpdateNoRemovedExperiences => 'Không gỡ mục nào.';
+
+  @override
+  String get lawyerPreviewBanner =>
+      'Bạn đang xem trang của mình như khách hàng thấy';
+
+  @override
+  String get lawyerPreviewNotListed =>
+      'Hồ sơ chưa được duyệt nên khách hàng chưa thấy trang này. Đây là bản xem trước.';
+
+  @override
+  String get lawyerPreviewBookingNotice =>
+      'Bản xem trước: khách hàng chọn dịch vụ, thời gian và gửi yêu cầu tư vấn tại đây.';
+
+  @override
+  String get lawyerPreviewLoadError => 'Không tải được trang xem trước.';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

@@ -8,6 +8,7 @@ import '../../state/lawyer_area_state.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../ui/app_card.dart';
+import '../ui/app_switch.dart';
 
 // "Sẵn sàng tư vấn ngay", the web's availability-toggle.tsx. Disabled while
 // the lawyer is offline (no device connected yet), with why. Hidden until
@@ -87,10 +88,9 @@ class _AvailableNowCardState extends ConsumerState<AvailableNowCard> {
             ),
           ),
           const SizedBox(width: Space.xs),
-          Switch.adaptive(
+          AppSwitch(
             key: const Key('lawyer.availableNow.switch'),
             value: status == AvailabilityStatus.availableNow,
-            activeTrackColor: p.success,
             onChanged: _saving || offline ? null : _change,
           ),
         ],

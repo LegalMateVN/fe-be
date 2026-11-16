@@ -6,6 +6,7 @@ import '../../screens/lawyer/lawyer_consultation_detail_screen.dart';
 import '../../screens/lawyer/lawyer_practice_screen.dart';
 import '../../screens/lawyer/lawyer_preview_screen.dart';
 import '../../screens/lawyer/lawyer_schedule_screen.dart';
+import '../../screens/lawyer/lawyer_service_form_screen.dart';
 import '../../screens/lawyer/lawyer_services_screen.dart';
 import '../routes.dart';
 
@@ -21,6 +22,16 @@ final lawyerAreaRoutes = <RouteBase>[
   GoRoute(
     path: Routes.lawyerServices,
     builder: (_, _) => const LawyerServicesScreen(),
+  ),
+  GoRoute(
+    path: Routes.lawyerServiceNew,
+    builder: (_, _) => const LawyerServiceFormScreen(),
+  ),
+  GoRoute(
+    path: Routes.lawyerServiceEditPattern,
+    builder: (_, state) => LawyerServiceFormScreen(
+      serviceId: int.tryParse(state.pathParameters['id'] ?? ''),
+    ),
   ),
   GoRoute(
     path: Routes.lawyerSchedule,

@@ -935,6 +935,50 @@
   "lawyerPreviewNotListed": "Your profile isn't approved yet, so clients can't see this page. This is a preview.",
   "lawyerPreviewBookingNotice": "Preview: clients pick a service and a time and send their request here.",
   "lawyerPreviewLoadError": "Could not load the preview.",
+  "lawyerEarningsLoadError": "Couldn't load your earnings. Please try again.",
+  "lawyerEarningsAvailableHint": "Past the dispute window; yours to withdraw any time.",
+  "lawyerEarningsPendingHint": "Earnings still inside the client's dispute window.",
+  "lawyerEarningsTotalEarned": "Earned in total",
+  "lawyerEarningsTotalEarnedHint": "From {count} completed consultation(s)",
+  "@lawyerEarningsTotalEarnedHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerEarningsTotalFee": "Platform fee paid",
+  "lawyerEarningsTotalFeeHint": "Already taken out of the consultations above",
+  "lawyerEarningsEmpty": "No consultations here yet.",
+  "lawyerEarningsTabAll": "All",
+  "lawyerEarningsTabSettled": "Received",
+  "lawyerEarningsTabReleased": "Waiting",
+  "lawyerEarningsTabHeld": "Held",
+  "lawyerEarningsTabDisputed": "Partly refunded",
+  "lawyerEarningsStateHeld": "Held",
+  "lawyerEarningsStateReleased": "Dispute window running",
+  "lawyerEarningsStateSettled": "In your wallet",
+  "lawyerEarningsStateRefunded": "Refunded to the client",
+  "lawyerEarningsStatePartiallyRefunded": "Partly refunded",
+  "lawyerEarningsSettleOn": "Arrives {date}",
+  "@lawyerEarningsSettleOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerEarningsBreakdown": "Price {price} · fee {fee}",
+  "@lawyerEarningsBreakdown": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
   "zzBlockHoangEnd": "",
   "minutes": "{n} min",
   "channelChatOnly": "Chat only",

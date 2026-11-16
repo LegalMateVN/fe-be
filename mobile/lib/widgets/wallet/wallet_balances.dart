@@ -44,13 +44,7 @@ class WalletBalances extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (showPending)
-          Row(
-            children: [
-              Expanded(child: available),
-              const SizedBox(width: Space.sm),
-              Expanded(child: pending),
-            ],
-          )
+          StatCardRow(cards: [available, pending])
         else
           available,
         const SizedBox(height: Space.xs),

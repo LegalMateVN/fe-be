@@ -30,27 +30,22 @@ class EarningsOverview extends ConsumerWidget {
       key: const Key('lawyer.earnings'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: StatCard(
-                key: const Key('lawyer.earnings.available'),
-                icon: Icons.account_balance_wallet_rounded,
-                label: l10n.lawyerEarningsAvailable,
-                value: money(summary?.available),
-                onTap: open,
-              ),
+        StatCardRow(
+          cards: [
+            StatCard(
+              key: const Key('lawyer.earnings.available'),
+              icon: Icons.account_balance_wallet_rounded,
+              label: l10n.lawyerEarningsAvailable,
+              value: money(summary?.available),
+              onTap: open,
             ),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: StatCard(
-                key: const Key('lawyer.earnings.pending'),
-                icon: Icons.schedule_rounded,
-                label: l10n.lawyerEarningsPending,
-                value: money(summary?.pending),
-                color: p.warning,
-                onTap: open,
-              ),
+            StatCard(
+              key: const Key('lawyer.earnings.pending'),
+              icon: Icons.schedule_rounded,
+              label: l10n.lawyerEarningsPending,
+              value: money(summary?.pending),
+              color: p.warning,
+              onTap: open,
             ),
           ],
         ),

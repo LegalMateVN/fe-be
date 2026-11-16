@@ -4490,6 +4490,24 @@ abstract class AppLocalizations {
   /// **'Mở văn bản gốc'**
   String get openSourceDocument;
 
+  /// No description provided for @webSource.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nguồn web'**
+  String get webSource;
+
+  /// No description provided for @openWebSource.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở trang gốc'**
+  String get openWebSource;
+
+  /// No description provided for @webSourceNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin này được tìm trên web, không phải từ cơ sở dữ liệu văn bản luật của LegalMateVN. Hãy kiểm tra lại hiệu lực văn bản trước khi áp dụng.'**
+  String get webSourceNote;
+
   /// No description provided for @sourceDocument.
   ///
   /// In vi, this message translates to:

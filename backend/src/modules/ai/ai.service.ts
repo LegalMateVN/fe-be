@@ -54,6 +54,12 @@ export interface AskChatTurn {
   // markers it copies into the reformatted text have nothing to point to
   // and render as plain, unclickable numbers on the FE.
   citations?: Citation[];
+  // The AI service's status for THIS past assistant answer ("answered",
+  // "unsafe", "out_of_scope"...; see ChatMessage.status) — only on
+  // role="assistant" turns. Lets the AI service see how many times in a
+  // row the user got the same kind of refusal, so it can answer a repeated
+  // harmful/off-topic question more fully instead of repeating itself.
+  status?: string;
 }
 
 // A reference to a file already uploaded to Minio (not bytes) — the AI

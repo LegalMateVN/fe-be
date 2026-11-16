@@ -10,9 +10,11 @@ import '../ui/app_chip.dart';
 import '../ui/section_header.dart';
 import '../ui/state_views.dart';
 
-// "Top-rated lawyers" by practice area, with "See all". Picking another area
-// keeps the current list on screen (dimmed) until the new one arrives, so the
-// page neither jumps nor flashes a spinner; height changes are animated.
+// "Top-rated lawyers" by practice area, with "See all". The list is always
+// fetched fresh, but never leaves a gap: an area seen before shows its last
+// list at once while the new one loads in the background; a new area keeps
+// the current list on screen, dimmed. So the page neither jumps nor flashes
+// a spinner, and height changes are animated.
 class TopLawyersSection extends ConsumerStatefulWidget {
   const TopLawyersSection({
     super.key,
@@ -31,6 +33,8 @@ class TopLawyersSection extends ConsumerStatefulWidget {
 }
 
 class _TopLawyersSectionState extends ConsumerState<TopLawyersSection> {
+  // The last list loaded for each area (null key = every area).
+  final _byArea = <String?, List<LawyerSummary>>{};
   // The last list shown, for any area.
   List<LawyerSummary>? _shown;
 
@@ -85,7 +89,7 @@ class _TopLawyersSectionState extends ConsumerState<TopLawyersSection> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: lawyers.when(
               data: (items) {
-                _shown = items;
+                _shown = _byArea[area] = items;
                 return _list(items, l10n);
               },
               error: (error, _) => [
@@ -96,7 +100,9 @@ class _TopLawyersSectionState extends ConsumerState<TopLawyersSection> {
                   onRetry: () => ref.invalidate(topLawyersProvider(area)),
                 ),
               ],
-              loading: () => _shown == null
+              loading: () => _byArea[area] != null
+                  ? _list(_byArea[area]!, l10n)
+                  : _shown == null
                   ? const [LoadingView(compact: true)]
                   : [
                       Opacity(

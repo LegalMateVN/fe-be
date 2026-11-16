@@ -101,6 +101,7 @@
   "tabAssistant": "Trợ lý AI",
   "loadError": "Không tải được dữ liệu.",
   "seeAll": "Xem tất cả",
+  "homeAllServices": "Tất cả dịch vụ",
   "allAreas": "Tất cả lĩnh vực",
   "allProvinces": "Tất cả khu vực",
   "homeHeroBody": "Hỏi Trợ lý AI để tra cứu quy định kèm trích dẫn, hoặc chọn luật sư phù hợp để được tư vấn.",
@@ -1472,6 +1473,14 @@
   "pushChannelMessages": "Tin nhắn",
   "pushChannelUrgent": "Yêu cầu tư vấn ngay",
   "pushChannelCalls": "Cuộc gọi đến",
+  "resetPasswordTitle": "Đặt lại mật khẩu",
+  "resetPasswordHeading": "Tạo mật khẩu mới",
+  "resetPasswordSubtitle": "Nhập mật khẩu mới cho tài khoản của bạn.",
+  "resetPasswordSubmit": "Đặt lại mật khẩu",
+  "resetPasswordInvalidLink": "Liên kết đặt lại mật khẩu không hợp lệ. Vui lòng yêu cầu lại từ trang quên mật khẩu.",
+  "resetPasswordFailed": "Không thể đặt lại mật khẩu. Vui lòng thử lại sau.",
+  "resetPasswordDone": "Đặt lại mật khẩu thành công. Đang chuyển đến trang đăng nhập...",
+  "emailConfirmedNotice": "Email đã được xác nhận. Mời bạn đăng nhập.",
   "zzBlockHungEnd": "",
   "@zzBlockHungEnd": {
     "description": "Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line."

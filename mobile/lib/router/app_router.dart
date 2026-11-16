@@ -27,6 +27,7 @@ import '../widgets/layout/client_shell.dart';
 import '../widgets/layout/lawyer_shell.dart';
 import 'redirect.dart';
 import 'routes/booking_routes.dart';
+import 'routes/deep_link_routes.dart';
 import 'routes/lawyer_area_routes.dart';
 import 'routes/messaging_routes.dart';
 import 'routes/wallet_routes.dart';
@@ -55,7 +56,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         redirectFor(auth.value, state.matchedLocation),
     routes: [
       GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
-      GoRoute(path: Routes.login, builder: (_, _) => const LoginScreen()),
+      GoRoute(
+        path: Routes.login,
+        builder: (_, state) =>
+            LoginScreen(verified: state.uri.queryParameters['verified'] == '1'),
+      ),
       GoRoute(path: Routes.register, builder: (_, _) => const RegisterScreen()),
       GoRoute(
         path: Routes.forgotPassword,
@@ -94,6 +99,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ...lawyerAreaRoutes,
       ...walletRoutes,
       ...messagingRoutes,
+      ...deepLinkRoutes,
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => ClientShell(shell: shell),
         branches: [

@@ -542,6 +542,12 @@ abstract class AppLocalizations {
   /// **'Xem tất cả'**
   String get seeAll;
 
+  /// No description provided for @homeAllServices.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả dịch vụ'**
+  String get homeAllServices;
+
   /// No description provided for @allAreas.
   ///
   /// In vi, this message translates to:
@@ -4921,6 +4927,54 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Cuộc gọi đến'**
   String get pushChannelCalls;
+
+  /// No description provided for @resetPasswordTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lại mật khẩu'**
+  String get resetPasswordTitle;
+
+  /// No description provided for @resetPasswordHeading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo mật khẩu mới'**
+  String get resetPasswordHeading;
+
+  /// No description provided for @resetPasswordSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập mật khẩu mới cho tài khoản của bạn.'**
+  String get resetPasswordSubtitle;
+
+  /// No description provided for @resetPasswordSubmit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lại mật khẩu'**
+  String get resetPasswordSubmit;
+
+  /// No description provided for @resetPasswordInvalidLink.
+  ///
+  /// In vi, this message translates to:
+  /// **'Liên kết đặt lại mật khẩu không hợp lệ. Vui lòng yêu cầu lại từ trang quên mật khẩu.'**
+  String get resetPasswordInvalidLink;
+
+  /// No description provided for @resetPasswordFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thể đặt lại mật khẩu. Vui lòng thử lại sau.'**
+  String get resetPasswordFailed;
+
+  /// No description provided for @resetPasswordDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lại mật khẩu thành công. Đang chuyển đến trang đăng nhập...'**
+  String get resetPasswordDone;
+
+  /// No description provided for @emailConfirmedNotice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Email đã được xác nhận. Mời bạn đăng nhập.'**
+  String get emailConfirmedNotice;
 
   /// Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line.
   ///

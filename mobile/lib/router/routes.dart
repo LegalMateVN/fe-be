@@ -120,5 +120,13 @@ abstract final class Routes {
       path == '/me/call/$conversationSlug' ||
       path == '/me/call/${Uri.encodeComponent(conversationSlug)}';
 
+  // Opened from the links in emails (router/routes/deep_link_routes.dart):
+  // a new password from the reset link, and the sign-in screen with the
+  // "email confirmed" notice the confirmation link ends on.
+  static const resetPassword = '/reset-password';
+  static String resetPasswordWith(String token) =>
+      Uri(path: resetPassword, queryParameters: {'token': token}).toString();
+  static const loginVerified = '$login?verified=1';
+
   // (Hùng: new paths above this line.)
 }

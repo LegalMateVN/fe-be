@@ -13,6 +13,7 @@ import '../../widgets/lawyer_page/experience_list.dart';
 import '../../widgets/lawyer_page/lawyer_hero_card.dart';
 import '../../widgets/lawyer_page/reviews_card.dart';
 import '../../widgets/lawyer_page/service_card.dart';
+import '../../widgets/booking/booking_notice.dart';
 import '../../widgets/layout/detail_scaffold.dart';
 import '../../widgets/layout/hero_scaffold.dart';
 import '../../widgets/layout/hero_top_bar.dart';
@@ -53,14 +54,32 @@ class LawyerProfileScreen extends ConsumerWidget {
             : const LoadingView(),
       );
     }
-    return _ProfileBody(lawyer: lawyer);
+    return LawyerPageBody(
+      lawyer: lawyer,
+      onRefresh: () =>
+          ref.refresh(lawyerProfileProvider(slug).future).then((_) {}),
+    );
   }
 }
 
-class _ProfileBody extends ConsumerWidget {
-  const _ProfileBody({required this.lawyer});
+// The page itself, also shown to the lawyer as a preview of their own
+// (screens/lawyer/lawyer_preview_screen.dart): `preview` swaps the
+// "Book" bar for a note and puts `notice` under the title.
+class LawyerPageBody extends ConsumerWidget {
+  const LawyerPageBody({
+    super.key,
+    required this.lawyer,
+    required this.onRefresh,
+    this.title,
+    this.preview = false,
+    this.notice,
+  });
 
   final LawyerProfile lawyer;
+  final Future<void> Function() onRefresh;
+  final String? title;
+  final bool preview;
+  final Widget? notice;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -77,12 +96,17 @@ class _ProfileBody extends ConsumerWidget {
     ];
     return HeroScaffold(
       gradientHeight: 240,
-      bottomBar: BookingBar(lawyer: lawyer),
-      onRefresh: () =>
-          ref.refresh(lawyerProfileProvider(lawyer.slug).future).then((_) {}),
+      bottomBar: preview
+          ? BookingNotice(
+              key: const Key('preview.bookingNote'),
+              message: l10n.lawyerPreviewBookingNotice,
+            )
+          : BookingBar(lawyer: lawyer),
+      onRefresh: onRefresh,
       children: [
-        HeroTopBar(title: l10n.lawyerProfileTitle),
+        HeroTopBar(title: title ?? l10n.lawyerProfileTitle),
         const SizedBox(height: Space.sm),
+        if (notice != null) ...[notice!, const SizedBox(height: Space.sm)],
         LawyerHeroCard(lawyer: lawyer),
         gap,
         Row(

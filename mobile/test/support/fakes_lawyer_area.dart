@@ -7,6 +7,10 @@ library;
 
 export 'fakes.dart';
 
+import 'dart:typed_data';
+
+import 'package:legalmate/services/device_input_service.dart';
+
 import 'fakes.dart';
 
 String _iso(DateTime local) => local.toUtc().toIso8601String();
@@ -199,3 +203,188 @@ Map<String, dynamic> myAvailabilityJson({
   'rules': {'slotStepMinutes': 30, 'scheduleHorizonDays': horizonDays},
   'isListed': isListed,
 };
+
+// ---- Practice profile (step 8c) ----
+
+Map<String, dynamic> lawyerDocumentJson({
+  int id = 11,
+  String type = 'license',
+  String fileName = 'chung-chi.pdf',
+  String mimeType = 'application/pdf',
+  int size = 204800,
+  String? supersededAt,
+}) => {
+  'id': id,
+  'type': type,
+  'fileName': fileName,
+  'mimeType': mimeType,
+  'size': size,
+  'createdAt': '2026-11-01T03:00:00.000Z',
+  'supersededAt': ?supersededAt,
+};
+
+Map<String, dynamic> experienceJson({
+  int id = 21,
+  String type = 'work',
+  String title = 'Partner',
+  String organization = 'Nam Law Firm',
+  String? address = '12 Le Loi, District 1, HCMC',
+  String? fromDate = '2018-03-01',
+  String? toDate,
+}) => {
+  'id': id,
+  'type': type,
+  'title': title,
+  'organization': organization,
+  'address': address,
+  'fromDate': fromDate,
+  'toDate': toDate,
+};
+
+// The permissions the backend works out for each review status
+// (lawyer-verification.rules.ts).
+Map<String, bool> practicePermissionsJson(
+  String status, {
+  bool canRequestCredentialUpdate = true,
+}) {
+  final open = status == 'draft' || status == 'rejected';
+  return {
+    'canEditProfile': status != 'pending',
+    'canEditSensitiveFields': open,
+    'canManageDocuments': open,
+    'canManageExperiences': open,
+    'canSubmitForReview': open,
+    'canRequestCredentialUpdate':
+        status == 'approved' && canRequestCredentialUpdate,
+  };
+}
+
+// GET /lawyers/me in full, as the practice page reads it (a superset of
+// myLawyerJson, so the overview reads it too).
+Map<String, dynamic> practiceProfileJson({
+  String verificationStatus = 'draft',
+  String? rejectionReason,
+  String? bio = 'Ten years of land and family cases.',
+  int? yearsOfExperience = 10,
+  String? licenseNumber = '12345/TP/LS-CCHN',
+  String? barAssociation = 'Ho Chi Minh City Bar',
+  List<Map<String, dynamic>>? practiceAreas,
+  List<Map<String, dynamic>>? experiences,
+  List<Map<String, dynamic>>? documents,
+  List<Map<String, dynamic>> previousDocuments = const [],
+  List<String> missingRequirements = const [],
+  Map<String, dynamic>? credentialUpdate,
+  bool canRequestCredentialUpdate = true,
+}) => {
+  'id': 7,
+  'slug': 'lawyer-a',
+  'verificationStatus': verificationStatus,
+  'rejectionReason': rejectionReason,
+  'submittedAt': verificationStatus == 'pending'
+      ? '2026-11-15T02:00:00.000Z'
+      : null,
+  'approvedAt': null,
+  'bio': bio,
+  'yearsOfExperience': yearsOfExperience,
+  'licenseNumber': licenseNumber,
+  'barAssociation': barAssociation,
+  'lawFirm': 'Nam Law Firm',
+  'province': 'Ho Chi Minh City',
+  'availabilityStatus': 'online',
+  'practiceAreas': practiceAreas ?? [areaJson(1, 'Land law', 'land')],
+  'experiences': experiences ?? [experienceJson()],
+  'documents':
+      documents ??
+      [
+        lawyerDocumentJson(),
+        lawyerDocumentJson(
+          id: 12,
+          type: 'bar_card',
+          fileName: 'the-luat-su.jpg',
+          mimeType: 'image/jpeg',
+        ),
+      ],
+  'previousDocuments': previousDocuments,
+  'missingRequirements': missingRequirements,
+  'credentialUpdate': credentialUpdate,
+  'permissions': practicePermissionsJson(
+    verificationStatus,
+    canRequestCredentialUpdate:
+        canRequestCredentialUpdate &&
+        (credentialUpdate == null ||
+            !const {'draft', 'pending'}.contains(credentialUpdate['status'])),
+  ),
+};
+
+Map<String, dynamic> credentialUpdateJson({
+  String status = 'draft',
+  String? licenseNumber = '12345/TP/LS-CCHN',
+  String? barAssociation = 'Ho Chi Minh City Bar',
+  List<Map<String, dynamic>> supersededDocuments = const [],
+  List<Map<String, dynamic>> newDocuments = const [],
+  List<Map<String, dynamic>> supersededExperiences = const [],
+  List<Map<String, dynamic>> newExperiences = const [],
+  bool hasChanges = false,
+  List<String> missingRequirements = const [],
+  String? reason,
+}) => {
+  'id': 31,
+  'status': status,
+  'previous': {
+    'licenseNumber': '12345/TP/LS-CCHN',
+    'barAssociation': 'Ho Chi Minh City Bar',
+  },
+  'proposed': {
+    'licenseNumber': licenseNumber,
+    'barAssociation': barAssociation,
+  },
+  'supersededDocuments': supersededDocuments,
+  'newDocuments': newDocuments,
+  'supersededExperiences': supersededExperiences,
+  'newExperiences': newExperiences,
+  'reason': reason,
+  'submittedAt': '2026-11-15T02:00:00.000Z',
+  'reviewedAt': status == 'approved' || status == 'rejected'
+      ? '2026-11-16T02:00:00.000Z'
+      : null,
+  'hasChanges': hasChanges,
+  'missingRequirements': missingRequirements,
+};
+
+// GET /lawyers/me/preview: the public page and whether clients find it.
+Map<String, dynamic> lawyerPreviewJson({bool isListed = false}) => {
+  ...lawyerJson(),
+  'barAssociation': 'Ho Chi Minh City Bar',
+  'isAcceptingRequests': true,
+  'memberSince': '2026-10-01T00:00:00.000Z',
+  'experiences': [experienceJson()],
+  'services': const [],
+  'ratingBreakdown': {'1': 0, '2': 0, '3': 0, '4': 0, '5': 0},
+  'isListed': isListed,
+};
+
+// Hands the practice page a file instead of the phone's picker.
+class FakeDocumentPicker implements AttachmentPicker {
+  FakeDocumentPicker({this.documents = const [], this.photo});
+
+  List<PickedFile> documents;
+  PickedFile? photo;
+  List<String>? askedExtensions;
+
+  @override
+  Future<List<PickedFile>> pickDocuments({
+    List<String> extensions = assistantDocumentExtensions,
+  }) async {
+    askedExtensions = extensions;
+    return documents;
+  }
+
+  @override
+  Future<List<PickedFile>> pickImages() async => [?photo];
+
+  @override
+  Future<PickedFile?> takePhoto() async => photo;
+}
+
+PickedFile documentFile(String name, [int size = 4]) =>
+    (name: name, bytes: Uint8List(size));

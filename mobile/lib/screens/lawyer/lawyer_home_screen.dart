@@ -18,7 +18,6 @@ import '../../widgets/lawyer/verification_banner.dart';
 import '../../widgets/layout/hero_scaffold.dart';
 import '../../widgets/layout/hero_top_bar.dart';
 import '../../widgets/ui/circle_icon_button.dart';
-import '../../widgets/ui/dialogs.dart';
 
 // The lawyer's overview (mobile-app.md §8.3): profile review status, the
 // "ready for an instant consultation" switch, what is waiting for them,
@@ -33,7 +32,6 @@ class LawyerHomeScreen extends ConsumerWidget {
     final name = auth is SignedIn ? auth.user.name : '';
     final overview = ref.watch(myLawyerOverviewProvider).value;
     final unread = ref.watch(unreadNotificationsProvider).value ?? 0;
-    void soon() => showToast(context, l10n.comingSoon);
 
     return HeroScaffold(
       gradientHeight: 300,
@@ -60,7 +58,10 @@ class LawyerHomeScreen extends ConsumerWidget {
         ),
         const SizedBox(height: Space.md),
         if (overview != null) ...[
-          VerificationBanner(overview: overview, onTap: soon),
+          VerificationBanner(
+            overview: overview,
+            onTap: () => context.push(Routes.lawyerPractice),
+          ),
           const SizedBox(height: Space.md),
         ],
         const AvailableNowCard(),

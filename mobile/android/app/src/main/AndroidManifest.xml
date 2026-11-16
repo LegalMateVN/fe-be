@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Release builds talk to the backend over HTTPS only (no cleartext);
-         debug builds allow HTTP for the local backend, see src/debug. -->
+    <!-- Plain HTTP to the backend only where usesCleartextTraffic says so:
+         debug builds, or a release built with -PallowCleartext=true
+         (android/app/build.gradle.kts). Otherwise HTTPS only. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Voice input in the AI assistant (speech_to_text) and calls. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
@@ -22,6 +23,7 @@
     <application
         android:label="LegalMateVN"
         android:name="${applicationName}"
+        android:usesCleartextTraffic="${usesCleartextTraffic}"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
@@ -45,12 +47,37 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Links open their page through app_links and the router
+                 (state/deep_link_state.dart), not Flutter's own deep
+                 linking, which would push the bare path. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
+            <!-- App Links: the web's pages the emails and the gateways link
+                 to open in the app (step 10). The host is the web's domain,
+                 the Gradle property webLinkHost (android/app/build.gradle.kts).
+                 Verified only once that domain serves
+                 /.well-known/assetlinks.json with the release key's SHA-256;
+                 until then the links open in the browser (mobile-app.md §7).
+                 Debug builds also take the local web, see src/debug. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${webLinkHost}" />
+                <data android:path="/reset-password" />
+                <data android:path="/login" />
+                <data android:path="/lawyer/login" />
+                <data android:pathPrefix="/wallet/topups/" />
+            </intent-filter>
         </activity>
-        <!-- Catches legalmate://topup-result/:orderCode, where PayOS / MoMo
-             send the user back after paying (the backend's
-             APP_TOPUP_RETURN_URL), hands it to flutter_web_auth_2
-             (services/payment_browser.dart) and brings the app back over
-             the in-app browser. Replaces the plugin's CallbackActivity,
+        <!-- Catches the app's scheme, legalmate://: the gateways' return
+             (legalmate://topup-result/:orderCode, the backend's
+             APP_TOPUP_RETURN_URL) goes to flutter_web_auth_2
+             (services/payment_browser.dart) while the in-app browser waits
+             for it, any other link on to MainActivity, then the app comes
+             back over the browser. Replaces the plugin's CallbackActivity,
              which leaves a Custom Tab on screen on Android 15+. -->
         <activity
             android:name=".PaymentCallbackActivity"

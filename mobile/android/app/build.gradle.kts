@@ -1,9 +1,21 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // Firebase Cloud Messaging (push, step 9): reads google-services.json.
     id("com.google.gms.google-services")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// The release signing key (mobile-app.md §6 "APK release"): android/key.properties,
+// kept out of git with the keystore it points to. Without it a release
+// build is signed with the debug key, which installs but can't be updated by
+// a properly signed build later.
+val keystoreProperties = Properties().apply {
+    val file = rootProject.file("key.properties")
+    if (file.exists()) FileInputStream(file).use { load(it) }
 }
 
 android {
@@ -31,13 +43,37 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // The web's domain, whose links open in the app (App Links, the
+        // manifest's MainActivity). `flutter build apk -PwebLinkHost=...`
+        // for another one.
+        manifestPlaceholders["webLinkHost"] =
+            (project.findProperty("webLinkHost") as String?) ?: "legalmate.vn"
+        // Plain HTTP to the backend: always in debug builds; in a release
+        // build only with -PallowCleartext=true, for a demo build against a
+        // local backend (mobile-app.md §6). Production stays HTTPS only.
+        manifestPlaceholders["usesCleartextTraffic"] =
+            (project.findProperty("allowCleartext") as String?) ?: "false"
+    }
+
+    signingConfigs {
+        create("release") {
+            if (keystoreProperties.isNotEmpty()) {
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
+        }
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(
+                if (keystoreProperties.isNotEmpty()) "release" else "debug",
+            )
             // Keeps Agora Signaling (agora_rtm) intact through R8.
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

@@ -10,6 +10,8 @@ import '../../state/auth_state.dart';
 import '../../state/lawyer_state.dart';
 import '../../state/messaging_state.dart';
 import '../../theme/tokens/dimens.dart';
+import '../../widgets/home/all_services_sheet.dart';
+import '../../widgets/home/arc_service_carousel.dart';
 import '../../widgets/home/home_promo_card.dart';
 import '../../widgets/home/home_top_bar.dart';
 import '../../widgets/home/quick_actions_card.dart';
@@ -17,7 +19,8 @@ import '../../widgets/home/top_lawyers_section.dart';
 import '../../widgets/layout/hero_scaffold.dart';
 
 // The client home page, laid out like Tammi's: top bar on the red, the
-// promise card with shortcuts, the service icons, then top-rated lawyers.
+// promise card with shortcuts, the services on a curve, then top-rated
+// lawyers.
 class ClientHomeScreen extends ConsumerStatefulWidget {
   const ClientHomeScreen({super.key});
 
@@ -34,6 +37,48 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     context.go(Routes.lawyers);
   }
 
+  // What the curved carousel and its "See all" sheet offer, in order; the
+  // first is in the middle at first. Messages and the wallet need a
+  // signed-in user: the router sends guests to sign in.
+  List<QuickAction> _services(AppLocalizations l10n) => [
+    QuickAction(
+      key: const Key('home.service.instant'),
+      icon: Icons.bolt_rounded,
+      label: l10n.homeInstantTitle,
+      onTap: () => _openSearch(const LawyerQuery(availableNow: true)),
+    ),
+    QuickAction(
+      key: const Key('home.service.book'),
+      icon: Icons.event_available_rounded,
+      label: l10n.homeBookTitle,
+      onTap: () => _openSearch(const LawyerQuery()),
+    ),
+    QuickAction(
+      key: const Key('home.service.assistant'),
+      icon: Icons.auto_awesome_rounded,
+      label: l10n.tabAssistant,
+      onTap: () => context.go(Routes.assistant),
+    ),
+    QuickAction(
+      key: const Key('home.service.consultations'),
+      icon: Icons.event_note_rounded,
+      label: l10n.tabConsultationsShort,
+      onTap: () => context.go(Routes.consultations),
+    ),
+    QuickAction(
+      key: const Key('home.service.messages'),
+      icon: Icons.forum_rounded,
+      label: l10n.tabMessages,
+      onTap: () => context.push(Routes.messages),
+    ),
+    QuickAction(
+      key: const Key('home.service.wallet'),
+      icon: Icons.account_balance_wallet_rounded,
+      label: l10n.walletTitle,
+      onTap: () => context.push(Routes.wallet),
+    ),
+  ];
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -41,9 +86,12 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
     final user = auth is SignedIn ? auth.user : null;
     final unread = ref.watch(unreadNotificationsProvider).value ?? 0;
     final unreadMessages = ref.watch(unreadMessagesProvider).value ?? 0;
+    final services = _services(l10n);
+    void openAll() => AllServicesSheet.show(context, services);
 
     return HeroScaffold(
-      gradientHeight: 360,
+      // Tall enough that the carousel's arc sits on the fading red.
+      gradientHeight: 540,
       onRefresh: () async {
         ref.invalidate(practiceAreasProvider);
         ref.invalidate(unreadNotificationsProvider);
@@ -52,6 +100,7 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
       children: [
         HomeTopBar(
           userName: user?.name,
+          avatarUrl: user?.avatarUrl,
           searchHint: l10n.homeSearchHint,
           unread: unread,
           onSearch: () => _openSearch(const LawyerQuery()),
@@ -103,31 +152,8 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
           ],
         ),
         const SizedBox(height: Space.md),
-        QuickActionsCard(
-          actions: [
-            QuickAction(
-              icon: Icons.bolt_rounded,
-              label: l10n.homeInstantTitle,
-              onTap: () => _openSearch(const LawyerQuery(availableNow: true)),
-            ),
-            QuickAction(
-              icon: Icons.event_available_rounded,
-              label: l10n.homeBookTitle,
-              onTap: () => _openSearch(const LawyerQuery()),
-            ),
-            QuickAction(
-              icon: Icons.auto_awesome_rounded,
-              label: l10n.tabAssistant,
-              onTap: () => context.go(Routes.assistant),
-            ),
-            QuickAction(
-              icon: Icons.event_note_rounded,
-              label: l10n.tabConsultationsShort,
-              onTap: () => context.go(Routes.consultations),
-            ),
-          ],
-        ),
-        const SizedBox(height: Space.xl),
+        ArcServiceCarousel(actions: services, onSeeAll: openAll),
+        const SizedBox(height: Space.md),
         TopLawyersSection(
           area: _area,
           onAreaChanged: (area) => setState(() => _area = area),

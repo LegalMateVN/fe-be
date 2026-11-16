@@ -1276,6 +1276,293 @@ class AppLocalizationsEn extends AppLocalizations {
       'What the client needs advice on';
 
   @override
+  String get lawyerServicesSubtitle =>
+      'The packages clients pick when booking you on your profile page.';
+
+  @override
+  String get lawyerServicesLoadError => 'Could not load your services.';
+
+  @override
+  String get lawyerServicesNotListed =>
+      'Your profile isn\'t approved yet, so clients can\'t see your services. You can still prepare them.';
+
+  @override
+  String lawyerServicesRules(String min, String max, int step, String fee) {
+    return 'Prices from $min to $max, durations in $step-minute steps. The platform takes a $fee% fee per consultation.';
+  }
+
+  @override
+  String get lawyerServicesAdd => 'Add service';
+
+  @override
+  String get lawyerServicesEmpty =>
+      'You have no services yet. Add at least one so clients can book you.';
+
+  @override
+  String get lawyerServicesNoAreas =>
+      'Pick your practice areas in your practice profile before adding a service.';
+
+  @override
+  String get lawyerServicesInactive => 'Switched off';
+
+  @override
+  String get lawyerServicesToggle => 'Accept bookings for this service';
+
+  @override
+  String get lawyerServicesToggleError =>
+      'Could not change the service\'s status.';
+
+  @override
+  String get lawyerServiceAddTitle => 'Add a service';
+
+  @override
+  String get lawyerServiceEditTitle => 'Edit service';
+
+  @override
+  String get lawyerServiceFormHint =>
+      'The name and price are fixed on each booking, so later edits never change existing bookings.';
+
+  @override
+  String get lawyerServiceName => 'Service name';
+
+  @override
+  String get lawyerServiceNameHint => 'E.g. Land dispute consultation';
+
+  @override
+  String get lawyerServiceArea => 'Practice area';
+
+  @override
+  String get lawyerServiceChannel => 'Format';
+
+  @override
+  String get lawyerServiceCall => 'Allow calls';
+
+  @override
+  String get lawyerServiceCallHint =>
+      'Clients can always write; turn this on and they may also choose a call when booking.';
+
+  @override
+  String get lawyerServiceDuration => 'Duration';
+
+  @override
+  String get lawyerServicePrice => 'Price (VND)';
+
+  @override
+  String lawyerServicePriceHint(String min, String max) {
+    return 'From $min to $max';
+  }
+
+  @override
+  String lawyerServiceEarningHint(String amount, String fee) {
+    return 'You receive about $amount after the $fee% platform fee';
+  }
+
+  @override
+  String get lawyerServiceModes => 'How clients book';
+
+  @override
+  String get lawyerServiceScheduled => 'Scheduled';
+
+  @override
+  String get lawyerServiceScheduledHint =>
+      'Clients pick a time within your open hours';
+
+  @override
+  String get lawyerServiceInstant => 'Instant';
+
+  @override
+  String get lawyerServiceInstantHint =>
+      'Clients send a request while you\'re available for instant consultations';
+
+  @override
+  String get lawyerServiceDescription => 'Description (optional)';
+
+  @override
+  String get lawyerServiceDescriptionHint =>
+      'What the consultation covers, documents to prepare...';
+
+  @override
+  String get lawyerServiceSave => 'Save service';
+
+  @override
+  String get lawyerServiceRequired =>
+      'Please enter a name, pick a practice area and enter a price.';
+
+  @override
+  String get lawyerServiceModeError => 'Pick at least one way to book.';
+
+  @override
+  String lawyerServicePriceError(String min, String max) {
+    return 'The price must be from $min to $max.';
+  }
+
+  @override
+  String get lawyerServiceSaveError =>
+      'Could not save the service, please try again.';
+
+  @override
+  String get lawyerServiceEdit => 'Edit';
+
+  @override
+  String get lawyerServiceDelete => 'Delete';
+
+  @override
+  String get lawyerServiceDeleteTitle => 'Delete this service?';
+
+  @override
+  String lawyerServiceDeleteBody(String name) {
+    return '$name. Only a service nobody has booked can be deleted. Switch off a booked service so no one books it again.';
+  }
+
+  @override
+  String get lawyerServiceDeleteConfirm => 'Delete service';
+
+  @override
+  String get lawyerServiceDeleteError => 'Could not delete the service.';
+
+  @override
+  String get lawyerServiceNotFound => 'This service was not found.';
+
+  @override
+  String get lawyerScheduleSubtitle =>
+      'Open the time windows you take consultations in. Clients can only book times inside them.';
+
+  @override
+  String get lawyerScheduleLoadError => 'Could not load your open hours.';
+
+  @override
+  String get lawyerScheduleNotListed =>
+      'Your profile isn\'t approved yet, so clients can\'t see your hours.';
+
+  @override
+  String get lawyerScheduleAddTitle => 'Open hours';
+
+  @override
+  String lawyerScheduleRules(int step, int days) {
+    return 'Times in $step-minute steps, within the next $days days.';
+  }
+
+  @override
+  String get lawyerSchedulePickDays => 'Pick days';
+
+  @override
+  String get lawyerSchedulePickDaysHint =>
+      'Pick several days (next month too) to open the same hours on each.';
+
+  @override
+  String get lawyerScheduleWeekdays => 'Mon – Fri';
+
+  @override
+  String get lawyerScheduleClearDays => 'Clear';
+
+  @override
+  String get lawyerScheduleToday => 'Today';
+
+  @override
+  String get lawyerScheduleFrom => 'From';
+
+  @override
+  String get lawyerScheduleTo => 'To';
+
+  @override
+  String get lawyerScheduleAddOne => 'Open hours';
+
+  @override
+  String lawyerScheduleAddMany(int count) {
+    return 'Open on $count days';
+  }
+
+  @override
+  String get lawyerScheduleNoDays => 'Pick at least one day.';
+
+  @override
+  String get lawyerScheduleRangeError =>
+      'The end time must be after the start time.';
+
+  @override
+  String get lawyerScheduleSaveError => 'Could not open these hours.';
+
+  @override
+  String lawyerScheduleAdded(int count) {
+    return 'Opened hours on $count day(s).';
+  }
+
+  @override
+  String get lawyerScheduleUpcoming => 'Your open hours';
+
+  @override
+  String lawyerScheduleEmpty(int days) {
+    return 'You haven\'t opened any hours in the next $days days.';
+  }
+
+  @override
+  String get lawyerScheduleDayEmpty => 'Closed';
+
+  @override
+  String lawyerScheduleBooked(int count) {
+    return '$count booked';
+  }
+
+  @override
+  String get lawyerScheduleDelete => 'Remove hours';
+
+  @override
+  String get lawyerScheduleDeleteBooked =>
+      'Remove these hours and cancel the bookings in them';
+
+  @override
+  String get lawyerScheduleDeleteError => 'Could not remove these hours.';
+
+  @override
+  String get lawyerScheduleForceTitle => 'Remove hours that have bookings';
+
+  @override
+  String lawyerScheduleForceDescription(String label, int count) {
+    return '$label has $count booking(s). Unanswered requests will be declined and accepted bookings cancelled, which counts towards your cancellations. Clients get a full refund and the reason below.';
+  }
+
+  @override
+  String get lawyerScheduleForceReason => 'Reason (sent to the clients)';
+
+  @override
+  String lawyerScheduleForceConfirm(int count) {
+    return 'Cancel $count booking(s) and remove';
+  }
+
+  @override
+  String get lawyerScheduleForceItemLocked => 'Can no longer be cancelled';
+
+  @override
+  String get lawyerScheduleForceLocked =>
+      'A booking has started or is past the cancellation deadline, so these hours can\'t be removed yet.';
+
+  @override
+  String lawyerScheduleForceDone(int count) {
+    return 'Hours removed and $count booking(s) cancelled; the clients have been refunded.';
+  }
+
+  @override
+  String get lawyerScheduleWeekHeader => 'Mo,Tu,We,Th,Fr,Sa,Su';
+
+  @override
+  String get lawyerSchedulePrevMonth => 'Previous month';
+
+  @override
+  String get lawyerScheduleNextMonth => 'Next month';
+
+  @override
+  String get lawyerScheduleLegendOpen => 'Can pick';
+
+  @override
+  String get lawyerScheduleLegendPicked => 'Picked';
+
+  @override
+  String get lawyerScheduleLegendClosed => 'Not available';
+
+  @override
+  String get lawyerScheduleLegendHasHours => 'Has hours';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

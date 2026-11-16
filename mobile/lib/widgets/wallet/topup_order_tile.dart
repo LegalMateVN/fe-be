@@ -6,6 +6,7 @@ import '../../models/topup.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../utils/format.dart';
+import 'provider_logo.dart';
 import 'topup_status_pill.dart';
 
 // A past top-up: amount, gateway, when, its status; opens its result.
@@ -29,6 +30,8 @@ class TopupOrderTile extends StatelessWidget {
         ),
         child: Row(
           children: [
+            ProviderLogo(provider: order.provider),
+            const SizedBox(width: Space.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

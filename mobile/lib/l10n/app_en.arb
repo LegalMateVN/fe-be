@@ -73,6 +73,7 @@
   "tabAssistant": "AI assistant",
   "loadError": "Couldn't load this.",
   "seeAll": "See all",
+  "homeAllServices": "All services",
   "allAreas": "All areas",
   "allProvinces": "All regions",
   "homeHeroBody": "Ask the AI assistant for the rules with their sources, or pick a lawyer to advise you.",
@@ -1143,5 +1144,13 @@
   "pushChannelMessages": "Messages",
   "pushChannelUrgent": "Instant consultation requests",
   "pushChannelCalls": "Incoming calls",
+  "resetPasswordTitle": "Reset password",
+  "resetPasswordHeading": "Create a new password",
+  "resetPasswordSubtitle": "Enter a new password for your account.",
+  "resetPasswordSubmit": "Reset password",
+  "resetPasswordInvalidLink": "This reset link is invalid. Please request a new one from the forgot-password page.",
+  "resetPasswordFailed": "Unable to reset the password. Please try again later.",
+  "resetPasswordDone": "Password reset successfully. Redirecting to the login page...",
+  "emailConfirmedNotice": "Your email is confirmed. Please sign in.",
   "zzBlockHungEnd": ""
 }

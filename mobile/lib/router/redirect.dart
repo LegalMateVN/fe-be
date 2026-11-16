@@ -10,6 +10,9 @@ String? redirectFor(AuthState auth, String location) {
     return location == Routes.splash ? null : Routes.splash;
   }
 
+  // The reset link works whoever is signed in, as on the web.
+  if (location == Routes.resetPassword) return null;
+
   final inLawyerArea =
       location == Routes.lawyerArea ||
       location.startsWith('${Routes.lawyerArea}/');

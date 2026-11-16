@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../config/env.dart';
 import '../../theme/tokens/colors.dart';
 import '../../utils/format.dart';
 
-// A round photo, or the initials on a soft brand disc.
+// A round photo, or the initials on a soft brand disc. Photo links the
+// local backend built (localhost) are pointed where this device reaches it.
 class AppAvatar extends StatelessWidget {
   const AppAvatar({
     super.key,
@@ -26,7 +28,9 @@ class AppAvatar extends StatelessWidget {
     return CircleAvatar(
       radius: size / 2,
       backgroundColor: solid ? p.brand : p.brandSoft,
-      foregroundImage: url == null ? null : NetworkImage(url),
+      foregroundImage: url == null || url.isEmpty
+          ? null
+          : NetworkImage(Env.reachable(url)),
       child: Text(
         nameInitials(name),
         style: TextStyle(

@@ -19,6 +19,7 @@ import '../../widgets/ui/state_views.dart';
 import '../../widgets/ui/titled_card.dart';
 import '../../widgets/wallet/amount_input.dart';
 import '../../widgets/wallet/bank_account_picker.dart';
+import '../../widgets/wallet/bank_logo.dart';
 import '../../widgets/wallet/bank_account_sheet.dart';
 import '../../widgets/wallet/withdrawal_code_sheet.dart';
 import '../../widgets/wallet/withdrawal_tile.dart';
@@ -108,6 +109,11 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
           '${maskAccountNumber(account.accountNumber)}',
         ),
         sent: sent,
+        leading: BankLogo(
+          bankCode: account.bankCode,
+          bankName: account.bankName,
+          size: 36,
+        ),
       );
       if (request == null || !mounted) return;
       _amount.clear();

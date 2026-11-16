@@ -635,6 +635,8 @@ export class ChatMessagesService {
       // AskChatTurn.citations comment: a later reformat-only turn needs
       // these to re-attach sources to the markers it copies forward.
       citations: message.citations?.length ? message.citations : undefined,
+      // Resend this past answer's status (if any) — see AskChatTurn.status.
+      status: message.status ?? undefined,
     }));
   }
 

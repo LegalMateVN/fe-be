@@ -78,10 +78,11 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     embedding_characters: 0,
   };
 
-  function setup(askStream: jest.Mock) {
-    const { model, saved } = fakeMessageModel([
-      { role: 'user', content: 'câu hỏi trước' },
-    ]);
+  function setup(
+    askStream: jest.Mock,
+    history: Row[] = [{ role: 'user', content: 'câu hỏi trước' }],
+  ) {
+    const { model, saved } = fakeMessageModel(history);
     const service = new ChatMessagesService(
       {
         getSessionForUser: jest.fn().mockResolvedValue({}),
@@ -155,6 +156,38 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
         practiceArea: 'dat-dai',
       }),
     );
+  });
+
+  it('resends each past answer status with the history', async () => {
+    const askStream = jest
+      .fn()
+      .mockResolvedValue(
+        aiStream(
+          { type: 'chunk', text: 'Mình không thể giúp việc đó…' },
+          { type: 'done', status: 'unsafe', token_usage: tokenUsage },
+        ),
+      );
+    // find().sort({ createdAt: -1 }) returns newest first.
+    const { service } = setup(askStream, [
+      { role: 'assistant', content: 'Mình không thể giúp…', status: 'unsafe' },
+      { role: 'user', content: 'tôi muốn trả thù', status: null },
+    ]);
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'tôi vẫn muốn trả thù' },
+      fakeResponse().res,
+    );
+
+    const askArgs = askStream.mock.calls[0] as Parameters<
+      AiService['askStream']
+    >;
+    const history = askArgs[1] as unknown as Row[];
+    expect(history).toEqual([
+      expect.objectContaining({ role: 'user', status: undefined }),
+      expect.objectContaining({ role: 'assistant', status: 'unsafe' }),
+    ]);
   });
 
   it('stores no practice area when the AI service does not send one', async () => {

@@ -32,7 +32,8 @@ void _lawyerConsultationsChanged(Ref ref) => ref
   ..invalidate(lawyerConsultationsProvider)
   ..invalidate(lawyerTodoProvider)
   ..invalidate(instantRequestsProvider)
-  ..invalidate(earningsSummaryProvider);
+  ..invalidate(earningsSummaryProvider)
+  ..invalidate(earningsRowsProvider);
 
 // ---------------------------------------------------------------------
 // "Ready for an instant consultation"

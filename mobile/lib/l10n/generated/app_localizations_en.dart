@@ -2092,6 +2092,76 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lawyerPreviewLoadError => 'Could not load the preview.';
 
   @override
+  String get lawyerEarningsLoadError =>
+      'Couldn\'t load your earnings. Please try again.';
+
+  @override
+  String get lawyerEarningsAvailableHint =>
+      'Past the dispute window; yours to withdraw any time.';
+
+  @override
+  String get lawyerEarningsPendingHint =>
+      'Earnings still inside the client\'s dispute window.';
+
+  @override
+  String get lawyerEarningsTotalEarned => 'Earned in total';
+
+  @override
+  String lawyerEarningsTotalEarnedHint(int count) {
+    return 'From $count completed consultation(s)';
+  }
+
+  @override
+  String get lawyerEarningsTotalFee => 'Platform fee paid';
+
+  @override
+  String get lawyerEarningsTotalFeeHint =>
+      'Already taken out of the consultations above';
+
+  @override
+  String get lawyerEarningsEmpty => 'No consultations here yet.';
+
+  @override
+  String get lawyerEarningsTabAll => 'All';
+
+  @override
+  String get lawyerEarningsTabSettled => 'Received';
+
+  @override
+  String get lawyerEarningsTabReleased => 'Waiting';
+
+  @override
+  String get lawyerEarningsTabHeld => 'Held';
+
+  @override
+  String get lawyerEarningsTabDisputed => 'Partly refunded';
+
+  @override
+  String get lawyerEarningsStateHeld => 'Held';
+
+  @override
+  String get lawyerEarningsStateReleased => 'Dispute window running';
+
+  @override
+  String get lawyerEarningsStateSettled => 'In your wallet';
+
+  @override
+  String get lawyerEarningsStateRefunded => 'Refunded to the client';
+
+  @override
+  String get lawyerEarningsStatePartiallyRefunded => 'Partly refunded';
+
+  @override
+  String lawyerEarningsSettleOn(String date) {
+    return 'Arrives $date';
+  }
+
+  @override
+  String lawyerEarningsBreakdown(String price, String fee) {
+    return 'Price $price · fee $fee';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

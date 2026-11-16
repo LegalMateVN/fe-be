@@ -1,5 +1,7 @@
 // Mirrors frontend/types/earnings.ts (backend earnings.mapper.ts).
 
+import 'consultation.dart' show SettlementStatus;
+
 DateTime? _date(Object? value) =>
     value is String ? DateTime.tryParse(value) : null;
 
@@ -29,4 +31,46 @@ class EarningsSummary {
   // Held for consultations under way: not earned yet.
   final int upcomingEarning;
   final int upcomingCount;
+}
+
+// A row of GET /lawyer/earnings: what one consultation paid the lawyer and
+// where that money sits now.
+class EarningsRow {
+  EarningsRow.fromJson(Map<String, dynamic> json)
+    : consultationSlug = json['consultationSlug'] as String,
+      serviceName = json['serviceName'] as String? ?? '',
+      clientName = json['clientName'] as String?,
+      startAt = _date(json['startAt']) ?? DateTime.now(),
+      completedAt = _date(json['completedAt']),
+      price = _int(json['price']),
+      platformFee = _int(json['platformFee']),
+      lawyerEarning = _int(json['lawyerEarning']),
+      settlementStatus = SettlementStatus.parse(json['settlementStatus']),
+      settleAt = _date(json['settleAt']);
+
+  final String consultationSlug;
+  final String serviceName;
+  final String? clientName;
+  final DateTime startAt;
+  final DateTime? completedAt;
+  final int price;
+  final int platformFee;
+  final int lawyerEarning;
+  final SettlementStatus settlementStatus;
+  // Only for a released earning: the day it becomes withdrawable.
+  final DateTime? settleAt;
+}
+
+// The filters of the web's earnings page, by where the money sits; "all"
+// keeps every state together, newest first.
+enum EarningsTab {
+  all(null),
+  settled(SettlementStatus.settled),
+  released(SettlementStatus.released),
+  held(SettlementStatus.held),
+  partiallyRefunded(SettlementStatus.partiallyRefunded);
+
+  const EarningsTab(this.status);
+
+  final SettlementStatus? status;
 }

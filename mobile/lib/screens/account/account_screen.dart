@@ -66,28 +66,23 @@ class AccountScreen extends ConsumerWidget {
           onAction: () => context.go(Routes.assistant),
         ),
         const SizedBox(height: Space.md),
-        Row(
-          children: [
-            Expanded(
-              child: StatCard(
-                key: const Key('account.wallet'),
-                icon: Icons.account_balance_wallet_rounded,
-                label: l10n.walletBalance,
-                value: wallet == null
-                    ? '—'
-                    : formatVnd(wallet.balance, l10n.localeName),
-                onTap: () => context.push(Routes.wallet),
-              ),
+        StatCardRow(
+          cards: [
+            StatCard(
+              key: const Key('account.wallet'),
+              icon: Icons.account_balance_wallet_rounded,
+              label: l10n.walletBalance,
+              value: wallet == null
+                  ? '—'
+                  : formatVnd(wallet.balance, l10n.localeName),
+              onTap: () => context.push(Routes.wallet),
             ),
-            const SizedBox(width: Space.sm),
-            Expanded(
-              child: StatCard(
-                icon: Icons.notifications_rounded,
-                label: l10n.notifications,
-                value: unread == null ? '—' : '$unread',
-                color: p.warning,
-                onTap: () => context.push(Routes.notifications),
-              ),
+            StatCard(
+              icon: Icons.notifications_rounded,
+              label: l10n.notifications,
+              value: unread == null ? '—' : '$unread',
+              color: p.warning,
+              onTap: () => context.push(Routes.notifications),
             ),
           ],
         ),

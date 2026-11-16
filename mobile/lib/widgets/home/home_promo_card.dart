@@ -99,9 +99,7 @@ class HomePromoCard extends StatelessWidget {
                   widthFactor: 0.64,
                   child: Text(
                     banner.title,
-                    style: theme.textTheme.headlineSmall?.copyWith(
-                      color: _ink,
-                    ),
+                    style: theme.textTheme.headlineSmall?.copyWith(color: _ink),
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -119,14 +117,17 @@ class HomePromoCard extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                // No scrolling here: a sideways drag swipes the deck.
-                ClipRect(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const NeverScrollableScrollPhysics(),
+                // No scrolling here (a sideways drag swipes the deck): the
+                // row shrinks to fit when its pills are wider than the card.
+                Padding(
+                  padding: const EdgeInsets.only(right: Space.lg),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
                     child: Row(
                       children: [
                         for (var i = 0; i < banner.actions.length; i++) ...[
+                          if (i > 0) const SizedBox(width: Space.xs),
                           _GlassChip(
                             key: banner.actions[i].key,
                             label: banner.actions[i].label,
@@ -134,7 +135,6 @@ class HomePromoCard extends StatelessWidget {
                             color: c,
                             onTap: banner.actions[i].onTap,
                           ),
-                          const SizedBox(width: Space.xs),
                         ],
                       ],
                     ),

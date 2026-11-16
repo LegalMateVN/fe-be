@@ -79,7 +79,8 @@ void main() {
 
     await tester.tap(find.byKey(const Key('call.start')));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    // Long enough for the call screen to finish sliding over the room.
+    await tester.pump(const Duration(milliseconds: 600));
     expect(find.byKey(const Key('call.screen')), findsOneWidget);
     expect(backend.requestsTo('POST $callPath'), hasLength(1));
     expect(medias.single.credential, isNotNull);

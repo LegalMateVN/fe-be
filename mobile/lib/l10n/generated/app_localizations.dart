@@ -560,12 +560,6 @@ abstract class AppLocalizations {
   /// **'Tất cả khu vực'**
   String get allProvinces;
 
-  /// No description provided for @homeHeroBody.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hỏi Trợ lý AI để tra cứu quy định kèm trích dẫn, hoặc chọn luật sư phù hợp để được tư vấn.'**
-  String get homeHeroBody;
-
   /// No description provided for @homeInstantTitle.
   ///
   /// In vi, this message translates to:
@@ -3085,6 +3079,66 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Lấy lại mật khẩu'**
   String get forgotPasswordHeading;
+
+  /// No description provided for @homeBannerAiTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hỏi luật cùng AI\nTrích dẫn rõ ràng'**
+  String get homeBannerAiTitle;
+
+  /// No description provided for @homeBannerAiBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trợ lý AI trả lời 24/7, dẫn đúng điều luật để bạn tự kiểm chứng.'**
+  String get homeBannerAiBody;
+
+  /// No description provided for @homeBannerLawyersTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư uy tín\nLuôn đồng hành'**
+  String get homeBannerLawyersTitle;
+
+  /// No description provided for @homeBannerLegalBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hỏi AI tra cứu luật hoặc chọn luật sư phù hợp để được tư vấn.'**
+  String get homeBannerLegalBody;
+
+  /// No description provided for @homeBannerLawyersBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư đã xác minh, có đánh giá thật từ khách hàng.'**
+  String get homeBannerLawyersBody;
+
+  /// No description provided for @homeBannerCallTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tư vấn qua video\nRiêng tư, an toàn'**
+  String get homeBannerCallTitle;
+
+  /// No description provided for @homeBannerBookTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lịch hẹn\nChủ động thời gian'**
+  String get homeBannerBookTitle;
+
+  /// No description provided for @homeBannerBookBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn giờ trống của luật sư, nhận nhắc lịch và xác nhận ngay trong app.'**
+  String get homeBannerBookBody;
+
+  /// No description provided for @homeBannerCallBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lịch, nhắn tin và gọi video ngay trong ứng dụng, thanh toán qua ví.'**
+  String get homeBannerCallBody;
+
+  /// No description provided for @homeBannerFindLawyer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm luật sư'**
+  String get homeBannerFindLawyer;
 
   /// No description provided for @homePromoTitle.
   ///

@@ -258,10 +258,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get allProvinces => 'Tất cả khu vực';
 
   @override
-  String get homeHeroBody =>
-      'Hỏi Trợ lý AI để tra cứu quy định kèm trích dẫn, hoặc chọn luật sư phù hợp để được tư vấn.';
-
-  @override
   String get homeInstantTitle => 'Tư vấn ngay';
 
   @override
@@ -1725,6 +1721,41 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get forgotPasswordHeading => 'Lấy lại mật khẩu';
+
+  @override
+  String get homeBannerAiTitle => 'Hỏi luật cùng AI\nTrích dẫn rõ ràng';
+
+  @override
+  String get homeBannerAiBody =>
+      'Trợ lý AI trả lời 24/7, dẫn đúng điều luật để bạn tự kiểm chứng.';
+
+  @override
+  String get homeBannerLawyersTitle => 'Luật sư uy tín\nLuôn đồng hành';
+
+  @override
+  String get homeBannerLegalBody =>
+      'Hỏi AI tra cứu luật hoặc chọn luật sư phù hợp để được tư vấn.';
+
+  @override
+  String get homeBannerLawyersBody =>
+      'Luật sư đã xác minh, có đánh giá thật từ khách hàng.';
+
+  @override
+  String get homeBannerCallTitle => 'Tư vấn qua video\nRiêng tư, an toàn';
+
+  @override
+  String get homeBannerBookTitle => 'Đặt lịch hẹn\nChủ động thời gian';
+
+  @override
+  String get homeBannerBookBody =>
+      'Chọn giờ trống của luật sư, nhận nhắc lịch và xác nhận ngay trong app.';
+
+  @override
+  String get homeBannerCallBody =>
+      'Đặt lịch, nhắn tin và gọi video ngay trong ứng dụng, thanh toán qua ví.';
+
+  @override
+  String get homeBannerFindLawyer => 'Tìm luật sư';
 
   @override
   String get homePromoTitle => 'Tư vấn pháp lý\ngọn trong 1 chạm';

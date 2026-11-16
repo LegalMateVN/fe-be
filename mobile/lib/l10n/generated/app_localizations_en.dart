@@ -262,10 +262,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get allProvinces => 'All regions';
 
   @override
-  String get homeHeroBody =>
-      'Ask the AI assistant for the rules with their sources, or pick a lawyer to advise you.';
-
-  @override
   String get homeInstantTitle => 'Consult now';
 
   @override
@@ -1762,6 +1758,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get forgotPasswordHeading => 'Reset your password';
+
+  @override
+  String get homeBannerAiTitle => 'Ask AI about the law\nWith clear sources';
+
+  @override
+  String get homeBannerAiBody =>
+      'The AI assistant answers 24/7 and cites the exact article so you can check it.';
+
+  @override
+  String get homeBannerLawyersTitle => 'Trusted lawyers\nReady to help';
+
+  @override
+  String get homeBannerLegalBody =>
+      'Ask the AI about the law, or pick the right lawyer to advise you.';
+
+  @override
+  String get homeBannerLawyersBody =>
+      'Verified lawyers with real reviews from clients.';
+
+  @override
+  String get homeBannerCallTitle => 'Advice over video\nPrivate and secure';
+
+  @override
+  String get homeBannerBookTitle => 'Book a meeting\nOn your schedule';
+
+  @override
+  String get homeBannerBookBody =>
+      'Pick a free slot with a lawyer, get reminders and a confirmation in the app.';
+
+  @override
+  String get homeBannerCallBody =>
+      'Book, chat and video call inside the app, and pay from your wallet.';
+
+  @override
+  String get homeBannerFindLawyer => 'Find a lawyer';
 
   @override
   String get homePromoTitle => 'Legal advice\nin one tap';

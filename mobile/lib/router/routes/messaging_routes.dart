@@ -6,20 +6,21 @@ import '../../screens/call/call_screen.dart';
 import '../../screens/messages/conversation_screen.dart';
 import '../../screens/messages/inbox_screen.dart';
 import '../routes.dart';
+import '../slide_route.dart';
 
 // Hùng (mobile-app.md §11): messages and calls, for both roles (/me/*).
 // The lawyer's inbox is also the lawyerMessages tab in app_router.dart.
 final messagingRoutes = <RouteBase>[
-  GoRoute(
+  slideRoute(
     path: Routes.messages,
     builder: (_, _) => const InboxScreen(pushed: true),
   ),
-  GoRoute(
+  slideRoute(
     path: Routes.conversationPattern,
     builder: (_, state) =>
         ConversationScreen(slug: state.pathParameters['slug']!),
   ),
-  GoRoute(
+  slideRoute(
     path: Routes.callPattern,
     builder: (_, state) => CallScreen(
       conversationSlug: state.pathParameters['slug']!,

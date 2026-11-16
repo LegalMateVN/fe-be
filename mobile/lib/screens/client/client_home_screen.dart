@@ -11,7 +11,9 @@ import '../../state/lawyer_state.dart';
 import '../../state/messaging_state.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../widgets/home/all_services_sheet.dart';
+import '../../theme/tokens/images.dart';
 import '../../widgets/home/arc_service_carousel.dart';
+import '../../widgets/home/home_banner_deck.dart';
 import '../../widgets/home/home_promo_card.dart';
 import '../../widgets/home/home_top_bar.dart';
 import '../../widgets/home/quick_actions_card.dart';
@@ -19,7 +21,7 @@ import '../../widgets/home/top_lawyers_section.dart';
 import '../../widgets/layout/hero_scaffold.dart';
 
 // The client home page, laid out like Tammi's: top bar on the red, the
-// promise card with shortcuts, the services on a curve, then top-rated
+// deck of banners with shortcuts, the services on a curve, then top-rated
 // lawyers.
 class ClientHomeScreen extends ConsumerStatefulWidget {
   const ClientHomeScreen({super.key});
@@ -124,36 +126,117 @@ class _ClientHomeScreenState extends ConsumerState<ClientHomeScreen> {
                   ?.copyWith(color: Colors.white),
             ),
           ),
-        HomePromoCard(
-          title: l10n.homePromoTitle,
-          subtitle: user == null ? l10n.homeGuestBody : l10n.homeHeroBody,
-          actions: [
-            PromoAction(
-              l10n.homeInstantTitle,
-              () => _openSearch(const LawyerQuery(availableNow: true)),
-              key: const Key('home.instant'),
+        HomeBannerDeck(
+          banners: [
+            HomeBanner(
+              title: l10n.homePromoTitle,
+              subtitle: user == null
+                  ? l10n.homeGuestBody
+                  : l10n.homeBannerLegalBody,
+              image: AppImages.banners[0],
+              color: const Color(0xFFD81B3C),
+              background: const Color(0xFFFDC2E6),
+              actions: [
+                PromoAction(
+                  l10n.homeInstantTitle,
+                  () => _openSearch(const LawyerQuery(availableNow: true)),
+                  key: const Key('home.instant'),
+                ),
+                PromoAction(
+                  l10n.homeBookTitle,
+                  () => _openSearch(const LawyerQuery()),
+                  key: const Key('home.book'),
+                ),
+                PromoAction(
+                  l10n.homeAiTitle,
+                  () => context.go(Routes.assistant),
+                  key: const Key('home.assistant'),
+                ),
+                if (user == null)
+                  PromoAction(
+                    l10n.signIn,
+                    () => context.push(Routes.login),
+                    key: const Key('home.signIn'),
+                  ),
+              ],
             ),
-            PromoAction(
-              l10n.homeBookTitle,
-              () => _openSearch(const LawyerQuery()),
-              key: const Key('home.book'),
+            HomeBanner(
+              title: l10n.homeBannerAiTitle,
+              subtitle: l10n.homeBannerAiBody,
+              image: AppImages.banners[1],
+              color: const Color(0xFF6A4BE0),
+              background: const Color(0xFFD9BEFC),
+              actions: [
+                PromoAction(
+                  l10n.homeAiTitle,
+                  () => context.go(Routes.assistant),
+                ),
+                PromoAction(
+                  l10n.homeBannerFindLawyer,
+                  () => _openSearch(const LawyerQuery()),
+                ),
+              ],
             ),
-            PromoAction(
-              l10n.homeAiTitle,
-              () => context.go(Routes.assistant),
-              key: const Key('home.assistant'),
+            HomeBanner(
+              title: l10n.homeBannerLawyersTitle,
+              subtitle: l10n.homeBannerLawyersBody,
+              image: AppImages.banners[2],
+              color: const Color(0xFF1E9E62),
+              background: const Color(0xFFBCF0C4),
+              actions: [
+                PromoAction(
+                  l10n.homeBannerFindLawyer,
+                  () => _openSearch(const LawyerQuery()),
+                ),
+                PromoAction(
+                  l10n.homeInstantTitle,
+                  () => _openSearch(const LawyerQuery(availableNow: true)),
+                ),
+              ],
             ),
-            if (user == null)
-              PromoAction(
-                l10n.signIn,
-                () => context.push(Routes.login),
-                key: const Key('home.signIn'),
-              ),
+            HomeBanner(
+              title: l10n.homeBannerCallTitle,
+              subtitle: l10n.homeBannerCallBody,
+              image: AppImages.banners[3],
+              color: const Color(0xFFF0700F),
+              background: const Color(0xFFFCDAB9),
+              actions: [
+                PromoAction(
+                  l10n.tabConsultationsShort,
+                  () => context.go(Routes.consultations),
+                ),
+                PromoAction(
+                  l10n.tabMessages,
+                  () => context.push(Routes.messages),
+                ),
+                PromoAction(
+                  l10n.walletTitle,
+                  () => context.push(Routes.wallet),
+                ),
+              ],
+            ),
+            HomeBanner(
+              title: l10n.homeBannerBookTitle,
+              subtitle: l10n.homeBannerBookBody,
+              image: AppImages.banners[4],
+              color: const Color(0xFF1F6FE0),
+              background: const Color(0xFFD2E6FC),
+              actions: [
+                PromoAction(
+                  l10n.homeBookTitle,
+                  () => _openSearch(const LawyerQuery()),
+                ),
+                PromoAction(
+                  l10n.tabConsultationsShort,
+                  () => context.go(Routes.consultations),
+                ),
+              ],
+            ),
           ],
         ),
         const SizedBox(height: Space.md),
         ArcServiceCarousel(actions: services, onSeeAll: openAll),
-        const SizedBox(height: Space.md),
+        const SizedBox(height: Space.xs),
         TopLawyersSection(
           area: _area,
           onAreaChanged: (area) => setState(() => _area = area),

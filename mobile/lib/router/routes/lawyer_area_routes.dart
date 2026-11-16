@@ -9,39 +9,40 @@ import '../../screens/lawyer/lawyer_schedule_screen.dart';
 import '../../screens/lawyer/lawyer_service_form_screen.dart';
 import '../../screens/lawyer/lawyer_services_screen.dart';
 import '../routes.dart';
+import '../slide_route.dart';
 
 // Hoàng (mobile-app.md §11): the lawyer area's pushed pages. Its tabs are
 // branches in app_router.dart (LawyerConsultationsScreen,
 // LawyerEarningsScreen).
 final lawyerAreaRoutes = <RouteBase>[
-  GoRoute(
+  slideRoute(
     path: Routes.lawyerConsultationPattern,
     builder: (_, state) =>
         LawyerConsultationDetailScreen(slug: state.pathParameters['slug']!),
   ),
-  GoRoute(
+  slideRoute(
     path: Routes.lawyerServices,
     builder: (_, _) => const LawyerServicesScreen(),
   ),
-  GoRoute(
+  slideRoute(
     path: Routes.lawyerServiceNew,
     builder: (_, _) => const LawyerServiceFormScreen(),
   ),
-  GoRoute(
+  slideRoute(
     path: Routes.lawyerServiceEditPattern,
     builder: (_, state) => LawyerServiceFormScreen(
       serviceId: int.tryParse(state.pathParameters['id'] ?? ''),
     ),
   ),
-  GoRoute(
+  slideRoute(
     path: Routes.lawyerSchedule,
     builder: (_, _) => const LawyerScheduleScreen(),
   ),
-  GoRoute(
+  slideRoute(
     path: Routes.lawyerPractice,
     builder: (_, _) => const LawyerPracticeScreen(),
   ),
-  GoRoute(
+  slideRoute(
     path: Routes.lawyerPreview,
     builder: (_, _) => const LawyerPreviewScreen(),
   ),

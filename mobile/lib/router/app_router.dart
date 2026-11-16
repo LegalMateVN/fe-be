@@ -33,6 +33,7 @@ import 'routes/messaging_routes.dart';
 import 'routes/wallet_routes.dart';
 import 'routes.dart';
 import '../widgets/layout/sliding_branches.dart';
+import 'slide_route.dart';
 
 extension CurrentPath on GoRouter {
   // The path of the page on top. currentConfiguration.uri keeps the
@@ -56,32 +57,41 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) =>
         redirectFor(auth.value, state.matchedLocation),
     routes: [
-      GoRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
-      GoRoute(
+      slideRoute(path: Routes.splash, builder: (_, _) => const SplashScreen()),
+      slideRoute(
         path: Routes.login,
         builder: (_, state) =>
             LoginScreen(verified: state.uri.queryParameters['verified'] == '1'),
       ),
-      GoRoute(path: Routes.register, builder: (_, _) => const RegisterScreen()),
-      GoRoute(
+      slideRoute(
+        path: Routes.register,
+        builder: (_, _) => const RegisterScreen(),
+      ),
+      slideRoute(
         path: Routes.forgotPassword,
         builder: (_, _) => const ForgotPasswordScreen(),
       ),
-      GoRoute(path: Routes.profile, builder: (_, _) => const ProfileScreen()),
-      GoRoute(
+      slideRoute(
+        path: Routes.profile,
+        builder: (_, _) => const ProfileScreen(),
+      ),
+      slideRoute(
         path: Routes.changePassword,
         builder: (_, _) => const ChangePasswordScreen(),
       ),
-      GoRoute(
+      slideRoute(
         path: Routes.deleteAccount,
         builder: (_, _) => const DeleteAccountScreen(),
       ),
-      GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
-      GoRoute(
+      slideRoute(
+        path: Routes.settings,
+        builder: (_, _) => const SettingsScreen(),
+      ),
+      slideRoute(
         path: Routes.notifications,
         builder: (_, _) => const NotificationsScreen(),
       ),
-      GoRoute(
+      slideRoute(
         path: Routes.documentViewer,
         builder: (_, state) => DocumentViewerScreen(
           documentId: int.parse(state.pathParameters['id']!),
@@ -89,7 +99,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           title: state.uri.queryParameters['title'],
         ),
       ),
-      GoRoute(
+      slideRoute(
         path: '${Routes.lawyers}/:slug',
         builder: (_, state) =>
             LawyerProfileScreen(slug: state.pathParameters['slug']!),
@@ -143,5 +153,5 @@ Widget _slidingTabs(
 ) => SlidingBranches(currentIndex: shell.currentIndex, children: children);
 
 StatefulShellBranch _branch(String path, Widget screen) => StatefulShellBranch(
-  routes: [GoRoute(path: path, builder: (_, _) => screen)],
+  routes: [slideRoute(path: path, builder: (_, _) => screen)],
 );

@@ -10,6 +10,7 @@ import '../../state/messaging_state.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../assistant/attach_sheet.dart';
+import '../layout/keyboard_dismiss.dart';
 import '../ui/circle_icon_button.dart';
 import '../ui/dialogs.dart';
 import '../ui/state_views.dart';
@@ -103,123 +104,132 @@ class _MessageComposerState extends ConsumerState<MessageComposer> {
 
     // The send and attach buttons keep the keyboard up for the next
     // message (see DismissKeyboardOnTapOutside).
-    return TextFieldTapRegion(
-      child: Container(
-        padding: EdgeInsets.fromLTRB(
-          Space.page,
-          Space.xs,
-          Space.page,
-          Space.xs + MediaQuery.paddingOf(context).bottom,
-        ),
-        decoration: BoxDecoration(
-          color: p.surface,
-          border: Border(top: BorderSide(color: p.border)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (!room.canSend)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: Space.xs),
-                child: Text(
-                  _blockedText(l10n, room),
-                  key: const Key('chat.blocked'),
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: p.textSecondary,
-                  ),
-                ),
-              )
-            else ...[
-              if (state.drafts.isNotEmpty)
-                DraftFiles(
-                  files: state.drafts,
-                  enabled: !state.sending,
-                  onRemove: _room.removeDraft,
-                ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
-                    child: CircleIconButton(
-                      key: const Key('chat.attach'),
-                      icon: Icons.add_rounded,
-                      tooltip: l10n.attach,
-                      size: 40,
-                      onPressed:
-                          state.sending ||
-                              state.drafts.length >= maxMessageFiles
-                          ? null
-                          : _attach,
+    return SwipeDownToDismissKeyboard(
+      child: TextFieldTapRegion(
+        child: Container(
+          padding: EdgeInsets.fromLTRB(
+            Space.page,
+            Space.xs,
+            Space.page,
+            Space.xs + MediaQuery.paddingOf(context).bottom,
+          ),
+          decoration: BoxDecoration(
+            color: p.surface,
+            border: Border(top: BorderSide(color: p.border)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!room.canSend)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.xs),
+                  child: Text(
+                    _blockedText(l10n, room),
+                    key: const Key('chat.blocked'),
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: p.textSecondary,
                     ),
                   ),
-                  const SizedBox(width: Space.xs),
-                  Expanded(
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: Space.md),
-                      decoration: BoxDecoration(
-                        color: p.background,
-                        borderRadius: BorderRadius.circular(Radii.lg),
-                        border: Border.all(color: p.border),
+                )
+              else ...[
+                if (state.drafts.isNotEmpty)
+                  DraftFiles(
+                    files: state.drafts,
+                    enabled: !state.sending,
+                    onRemove: _room.removeDraft,
+                  ),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: CircleIconButton(
+                        key: const Key('chat.attach'),
+                        icon: Icons.add_rounded,
+                        tooltip: l10n.attach,
+                        size: 40,
+                        onPressed:
+                            state.sending ||
+                                state.drafts.length >= maxMessageFiles
+                            ? null
+                            : _attach,
                       ),
-                      child: TextField(
-                        key: const Key('chat.input'),
-                        controller: _text,
-                        minLines: 1,
-                        maxLines: 5,
-                        inputFormatters: [
-                          LengthLimitingTextInputFormatter(maxMessageLength),
-                        ],
-                        textCapitalization: TextCapitalization.sentences,
-                        textInputAction: TextInputAction.newline,
-                        style: theme.textTheme.bodyLarge,
-                        decoration: InputDecoration(
-                          border: InputBorder.none,
-                          hintText: l10n.chatPlaceholder,
-                          hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                            color: p.textSecondary,
+                    ),
+                    const SizedBox(width: Space.xs),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.md,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.background,
+                          borderRadius: BorderRadius.circular(Radii.lg),
+                          border: Border.all(color: p.border),
+                        ),
+                        child: TextField(
+                          key: const Key('chat.input'),
+                          controller: _text,
+                          minLines: 1,
+                          maxLines: 5,
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(maxMessageLength),
+                          ],
+                          textCapitalization: TextCapitalization.sentences,
+                          textInputAction: TextInputAction.newline,
+                          style: theme.textTheme.bodyLarge,
+                          decoration: InputDecoration(
+                            border: InputBorder.none,
+                            hintText: l10n.chatPlaceholder,
+                            hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                              color: p.textSecondary,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: Space.xs),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: state.sending
-                        ? const SizedBox.square(
-                            dimension: 46,
-                            child: Padding(
-                              padding: EdgeInsets.all(12),
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
+                    const SizedBox(width: Space.xs),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: state.sending
+                          ? const SizedBox.square(
+                              dimension: 46,
+                              child: Padding(
+                                padding: EdgeInsets.all(12),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.4,
+                                ),
                               ),
+                            )
+                          : CircleIconButton(
+                              key: const Key('chat.send'),
+                              icon: Icons.arrow_upward_rounded,
+                              tone: CircleIconTone.brand,
+                              tooltip: l10n.send,
+                              size: 46,
+                              onPressed: canSend
+                                  ? _send
+                                  // Pressed with nothing to send: puts the
+                                  // keyboard away, like a tap outside.
+                                  : () => FocusManager.instance.primaryFocus
+                                        ?.unfocus(),
                             ),
-                          )
-                        : CircleIconButton(
-                            key: const Key('chat.send'),
-                            icon: Icons.arrow_upward_rounded,
-                            tone: CircleIconTone.brand,
-                            tooltip: l10n.send,
-                            size: 46,
-                            onPressed: canSend ? _send : null,
-                          ),
-                  ),
-                ],
-              ),
-            ],
-            for (final error in [?draftError, ?sendError])
-              Padding(
-                padding: const EdgeInsets.only(top: Space.xxs),
-                child: Text(
-                  error,
-                  key: const Key('chat.error'),
-                  style: theme.textTheme.bodySmall?.copyWith(color: p.brand),
+                    ),
+                  ],
                 ),
-              ),
-          ],
+              ],
+              for (final error in [?draftError, ?sendError])
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.xxs),
+                  child: Text(
+                    error,
+                    key: const Key('chat.error'),
+                    style: theme.textTheme.bodySmall?.copyWith(color: p.brand),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

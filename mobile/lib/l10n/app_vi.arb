@@ -1153,6 +1153,7 @@
   },
   "delete": "Xoá",
   "thinking": "Đang suy nghĩ...",
+  "answering": "Đang trả lời...",
   "answerError": "Không nhận được câu trả lời. Vui lòng thử lại.",
   "sources": "Nguồn",
   "suggestAreaTitle": "Luật sư {area} có thể giúp bạn",

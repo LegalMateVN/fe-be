@@ -68,6 +68,10 @@ class AnswerBubble extends StatelessWidget {
     final p = context.palette;
     final theme = Theme.of(context);
     final isError = message.status == AnswerStatus.error;
+    // Nothing to show (an answer stopped before its first word).
+    if (!message.pending && !isError && message.content.trim().isEmpty) {
+      return const SizedBox.shrink();
+    }
 
     final Widget body;
     if (message.pending && message.content.isEmpty) {

@@ -46,6 +46,12 @@ const _channelUrgent = 'urgent';
 // once created.
 const _channelCalls = 'calls_v1';
 
+// The status bar icon: the logo as a white silhouette
+// (res/drawable-*/ic_notification.png, drawn by tool/app_icon.py), in the
+// brand red where Android colors it (theme/tokens/colors.dart).
+const _smallIcon = 'ic_notification';
+const _accent = Color(0xFFC8102E);
+
 // Android's FLAG_INSISTENT: the ringtone repeats until the call is
 // answered, refused or times out, as a phone call does.
 const _flagInsistent = 4;
@@ -59,7 +65,7 @@ class LocalPushNotifier implements PushNotifier {
   Future<void> init({PushTap? onTap}) async {
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings(_smallIcon),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
@@ -119,6 +125,8 @@ class LocalPushNotifier implements PushNotifier {
                   ? Priority.defaultPriority
                   : Priority.high,
               styleInformation: const BigTextStyleInformation(''),
+              icon: _smallIcon,
+              color: _accent,
             ),
             iOS: const DarwinNotificationDetails(),
           ),
@@ -142,6 +150,8 @@ class LocalPushNotifier implements PushNotifier {
           importance: Importance.max,
           priority: Priority.max,
           category: AndroidNotificationCategory.call,
+          icon: _smallIcon,
+          color: _accent,
           fullScreenIntent: true,
           ongoing: true,
           autoCancel: false,

@@ -12,6 +12,7 @@ import { UserModule } from '../user/user.module';
 import { ChatAttachmentController } from './chat-attachment.controller';
 import { ChatAttachmentPublicController } from './chat-attachment-public.controller';
 import { ChatAttachmentService } from './chat-attachment.service';
+import { ChatHistoryMemoryService } from './chat-history-memory.service';
 import { ChatMessageExportPublicController } from './chat-message-export-public.controller';
 import { ChatMessageExportService } from './chat-message-export.service';
 import { ChatMessagesController } from './chat-messages.controller';
@@ -62,6 +63,7 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
   ],
   providers: [
     ChatMessagesService,
+    ChatHistoryMemoryService,
     ChatAttachmentService,
     ChatMessageExportService,
   ],

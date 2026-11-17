@@ -178,6 +178,11 @@ export interface AskBookingDraft {
   problem_description: string;
 }
 
+export interface SummarizeHistoryResult {
+  summary: string;
+  token_usage: TokenUsage;
+}
+
 export interface GenerateTitleResult {
   title: string;
   token_usage: TokenUsage;
@@ -245,6 +250,7 @@ export class AiService {
     geminiProvider?: GeminiProvider,
     geminiModel?: string,
     practiceAreas?: AskPracticeArea[],
+    historySummary?: string | null,
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -259,6 +265,7 @@ export class AiService {
         gemini_provider: geminiProvider,
         gemini_model: geminiModel,
         practice_areas: practiceAreas,
+        history_summary: historySummary ?? null,
       }),
     );
 
@@ -318,6 +325,7 @@ export class AiService {
     geminiProvider?: GeminiProvider,
     geminiModel?: string,
     practiceAreas?: AskPracticeArea[],
+    historySummary?: string | null,
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -334,6 +342,7 @@ export class AiService {
           gemini_provider: geminiProvider,
           gemini_model: geminiModel,
           practice_areas: practiceAreas,
+          history_summary: historySummary ?? null,
         },
         { responseType: 'stream' },
       ),
@@ -362,6 +371,32 @@ export class AiService {
           gemini_model: geminiModel,
         },
         { responseType: 'stream' },
+      ),
+    );
+
+    return response.data;
+  }
+
+  // Folds turns that left a session's recent window into its rolling
+  // summary (see ChatHistoryMemoryService) — the AI service always uses its
+  // lite model for this. Rejects (HTTP 502) when Gemini fails.
+  async summarizeHistory(
+    oldSummary: string | null,
+    turns: AskChatTurn[],
+    language?: string,
+    geminiProvider?: GeminiProvider,
+  ): Promise<SummarizeHistoryResult> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.post<SummarizeHistoryResult>(
+        `${baseUrl}/summarize-history`,
+        {
+          old_summary: oldSummary,
+          turns,
+          language,
+          gemini_provider: geminiProvider,
+        },
       ),
     );
 

@@ -370,7 +370,10 @@ class AssistantController extends Notifier<AssistantState> {
     );
   }
 
-  // Stops reading the answer; the backend keeps what was written.
+  // Stops reading the answer; the backend keeps what was written. An
+  // answer stopped before any text came in (only "thinking" or a status
+  // line) is dropped: it showed as an empty white card, and the backend
+  // saves nothing for it either, so a reload doesn't show it.
   void stop() {
     _streaming?.cancel();
     _streaming = null;
@@ -378,7 +381,10 @@ class AssistantController extends Notifier<AssistantState> {
       sending: false,
       messages: [
         for (final m in state.messages)
-          m.pending ? m.copyWith(pending: false, placeholder: false) : m,
+          if (!m.pending)
+            m
+          else if (m.content.trim().isNotEmpty && !m.placeholder)
+            m.copyWith(pending: false),
       ],
     );
   }

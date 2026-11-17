@@ -2281,6 +2281,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get thinking => 'Thinking...';
 
   @override
+  String get answering => 'Answering...';
+
+  @override
   String get answerError => 'No answer came back. Please try again.';
 
   @override

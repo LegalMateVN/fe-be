@@ -2239,6 +2239,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get thinking => 'Đang suy nghĩ...';
 
   @override
+  String get answering => 'Đang trả lời...';
+
+  @override
   String get answerError => 'Không nhận được câu trả lời. Vui lòng thử lại.';
 
   @override

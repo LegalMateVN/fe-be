@@ -145,9 +145,10 @@ void main() {
     backend.on(
       'GET /chats/sessions/2/messages',
       (_) => FakeResponse.ok({
+        // Oldest first, as the backend really sends them.
         'messages': [
-          {'_id': 'b', 'role': 'assistant', 'content': 'Trả lời'},
           {'_id': 'a', 'role': 'user', 'content': 'Câu hỏi'},
+          {'_id': 'b', 'role': 'assistant', 'content': 'Trả lời'},
         ],
         'nextCursor': null,
       }),
@@ -160,6 +161,41 @@ void main() {
     controller().newChat();
     expect(state().session, isNull);
     expect(state().messages, isEmpty);
+  });
+
+  test('older pages go above the loaded ones, all oldest first', () async {
+    backend.on('GET /chats/sessions/2/messages', (request) {
+      final cursor = request.queryParameters['cursor'];
+      return FakeResponse.ok(
+        cursor == null
+            ? {
+                'messages': [
+                  {'_id': 'c', 'role': 'user', 'content': 'Câu 2'},
+                  {'_id': 'd', 'role': 'assistant', 'content': 'Đáp 2'},
+                ],
+                'nextCursor': 'c',
+              }
+            : {
+                'messages': [
+                  {'_id': 'a', 'role': 'user', 'content': 'Câu 1'},
+                  {'_id': 'b', 'role': 'assistant', 'content': 'Đáp 1'},
+                ],
+                'nextCursor': null,
+              },
+      );
+    });
+    await started();
+
+    await controller().openSession(state().sessions.last);
+    await controller().loadOlder();
+
+    expect(state().messages.map((m) => m.content), [
+      'Câu 1',
+      'Đáp 1',
+      'Câu 2',
+      'Đáp 2',
+    ]);
+    expect(state().olderCursor, isNull);
   });
 
   test('starts over when the user signs out', () async {

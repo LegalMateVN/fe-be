@@ -229,7 +229,7 @@ class AssistantController extends Notifier<AssistantState> {
       final page = await _service.messages(session.id);
       if (state.session?.id != session.id) return;
       state = state.copyWith(
-        messages: page.messages.reversed.toList(),
+        messages: page.messages,
         olderCursor: () => page.nextCursor,
         messagesLoading: false,
       );
@@ -248,7 +248,7 @@ class AssistantController extends Notifier<AssistantState> {
       final page = await _service.messages(session.id, cursor: cursor);
       if (state.session?.id != session.id) return;
       state = state.copyWith(
-        messages: [...page.messages.reversed, ...state.messages],
+        messages: [...page.messages, ...state.messages],
         olderCursor: () => page.nextCursor,
         loadingOlder: false,
       );

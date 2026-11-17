@@ -168,7 +168,8 @@ class ChatService {
   Future<void> deleteSession(int id) =>
       guardApi(() => _dio.delete<void>('/chats/sessions/$id'));
 
-  // Newest first; pass the previous page's nextCursor for older ones.
+  // The newest page, oldest first; pass the previous page's nextCursor for
+  // the page before it.
   Future<ChatMessagesPage> messages(int sessionId, {String? cursor}) =>
       guardApi(() async {
         final response = await _dio.get<Map<String, dynamic>>(

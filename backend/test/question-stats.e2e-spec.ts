@@ -8,6 +8,9 @@ import { ChatMessage } from 'src/modules/chat-messages/schemas/chat-message.sche
 import { PracticeArea } from 'src/modules/practice-area/entities/practice-area.entity';
 import { QuestionStatsModule } from 'src/modules/question-stats/question-stats.module';
 import { QuestionStatsService } from 'src/modules/question-stats/question-stats.service';
+import { Role } from 'src/global/globalEnum';
+import { ChatSession } from 'src/modules/chat-session/entities/chat-session.entity';
+import { User } from 'src/modules/user/entities/user.entity';
 import { DataSource } from 'typeorm';
 
 const MINUTE_MS = 60_000;
@@ -113,6 +116,33 @@ describe('Question statistics (database)', () => {
     await messages.db.dropDatabase();
     await moduleRef.close();
   });
+
+  // A real lawyer account with one chat session, removed again at the end
+  // (the session goes with the user, ON DELETE CASCADE).
+  async function staffSession(): Promise<{
+    id: number;
+    cleanUp: () => Promise<void>;
+  }> {
+    const manager = moduleRef.get(DataSource).manager;
+    const lawyer = await manager.save(User, {
+      name: 'Luật sư Thống Kê',
+      email: `question-stats-${Date.now()}@example.com`,
+      phone: '0912345678',
+      password: 'not-a-hash',
+      dateOfBirth: new Date('1990-01-01'),
+      role: Role.LAWYER,
+    });
+    const chat = await manager.save(ChatSession, {
+      user: { id: lawyer.id },
+      title: 'Thu nhập',
+    });
+    return {
+      id: chat.id,
+      cleanUp: async () => {
+        await manager.delete(User, lawyer.id);
+      },
+    };
+  }
 
   beforeEach(async () => {
     await messages.deleteMany({});
@@ -300,5 +330,26 @@ describe('Question statistics (database)', () => {
       scanned: 0,
     });
     await expect(stats.getUnanswered(1)).resolves.toEqual([]);
+  });
+
+  it("leaves out a lawyer's questions about their own data", async () => {
+    const staff = await staffSession();
+    try {
+      await turn(staff.id, 'Thu nhập tháng này của tôi là bao nhiêu', {
+        status: 'staff_data',
+      });
+      await turn(staff.id, 'Mức phạt vượt đèn đỏ', { status: 'no_context' });
+      await turn(-1, 'Thủ tục ly hôn đơn phương', { status: 'no_context' });
+
+      const result = await stats.getStats();
+      expect(result.questions).toBe(1);
+      expect(result.answers).toEqual([{ status: 'no_context', count: 1 }]);
+      const unanswered = await stats.getUnanswered();
+      expect(unanswered.map((row) => row.question)).toEqual([
+        'Thủ tục ly hôn đơn phương',
+      ]);
+    } finally {
+      await staff.cleanUp();
+    }
   });
 });

@@ -398,6 +398,13 @@ const vi = {
   'call.unavailable': 'Tính năng gọi điện chưa được bật',
   'call.notACallService': 'Dịch vụ của phiên này không bao gồm gọi điện',
   'call.notInProgress': 'Chỉ gọi được trong lúc phiên tư vấn đang diễn ra',
+
+  // assistant data — dữ liệu trợ lý AI đọc cho luật sư/admin
+  'assistantData.invalidToken': 'Token dữ liệu không hợp lệ hoặc đã hết hạn',
+  'assistantData.wrongRole': 'Token dữ liệu không dành cho vai này',
+  'assistantData.badDate': 'Ngày phải có dạng YYYY-MM-DD',
+  'assistantData.badRange': 'Ngày bắt đầu phải trước ngày kết thúc',
+  'assistantData.rangeTooLong': 'Khoảng thời gian tối đa là 366 ngày',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -804,6 +811,12 @@ const en: Record<keyof typeof vi, string> = {
   'call.unavailable': 'Calling is not enabled',
   'call.notACallService': 'This consultation was not hired as a call',
   'call.notInProgress': 'Calls are only possible while the consultation runs',
+
+  'assistantData.invalidToken': 'The data token is invalid or has expired',
+  'assistantData.wrongRole': 'This data token is not for this role',
+  'assistantData.badDate': 'Dates must look like YYYY-MM-DD',
+  'assistantData.badRange': 'The start date must come before the end date',
+  'assistantData.rangeTooLong': 'A range can be at most 366 days',
 };
 
 export type MessageKey = keyof typeof vi;

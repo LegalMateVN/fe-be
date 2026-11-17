@@ -21,6 +21,7 @@ import { UserService } from '../user/user.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
 import { t } from '../../i18n/messages';
 import { ChatAttachmentService } from './chat-attachment.service';
+import { ChatHistoryMemoryService } from './chat-history-memory.service';
 import {
   ChatBookingDraft,
   ChatMessage,
@@ -58,22 +59,14 @@ const toChatBookingDraft = (
       }
     : null;
 
-const HISTORY_LIMIT = 10;
-// Used instead of HISTORY_LIMIT when the question looks like a request to
-// summarize the WHOLE conversation (see looksLikeFullConversationSummaryRequest)
-// — the AI service's reformat node needs to actually see the whole thing
-// in that case, not just the last few turns. Matches
-// settings.full_history_summary_max_turns on the ai repo side (that's the
-// AI service's own hard ceiling — kept in sync so this fetch isn't bigger
-// than what the AI service will actually use).
-const FULL_HISTORY_SUMMARY_LIMIT = 40;
 const MESSAGES_PAGE_SIZE = 30;
 
 // A heuristic, NOT the authoritative decision (the AI service's own intent
 // guard — see ai/src/prompts/intent_guard/guard.md — decides that for
 // real). Its only job is deciding how much history to FETCH before
 // calling the AI service, since that decision has to happen before the
-// guard classifies the question. Safe when wrong either way: a false
+// guard classifies the question — and only for a session that has no
+// rolling summary yet (see ChatHistoryMemoryService.buildAskHistory). Safe when wrong either way: a false
 // positive just fetches more messages than needed (harmless, the guard
 // still won't treat it as a full-conversation summary if it isn't one); a
 // false negative just means the AI service falls back to summarizing
@@ -129,6 +122,7 @@ export class ChatMessagesService {
     private readonly practiceAreaService: PracticeAreaService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
+    private readonly historyMemory: ChatHistoryMemoryService,
   ) {}
 
   // Lazy-loaded: by default returns the MOST RECENT page (the user always
@@ -175,12 +169,11 @@ export class ChatMessagesService {
       await this.userService.ensureWithinTokenQuota(userId);
     }
 
-    const historyLimit = looksLikeFullConversationSummaryRequest(
-      createMessageDto.content,
-    )
-      ? FULL_HISTORY_SUMMARY_LIMIT
-      : HISTORY_LIMIT;
-    const history = await this.getRecentHistory(sessionId, historyLimit);
+    const { history, historySummary } =
+      await this.historyMemory.buildAskHistory(
+        sessionId,
+        looksLikeFullConversationSummaryRequest(createMessageDto.content),
+      );
 
     // MUST commit (move out of staging) BEFORE saving the message/calling
     // the AI service — see the full explanation in
@@ -209,7 +202,7 @@ export class ChatMessagesService {
       return userMessage;
     }
 
-    const isFirstMessage = history.length === 0;
+    const isFirstMessage = history.length === 0 && !historySummary;
     // 2 independent lookups (neither depends on the other's result) — run
     // in parallel instead of sequentially to save a few dozen ms before
     // calling the AI service, see latency-optimization-notes.md in the
@@ -232,6 +225,7 @@ export class ChatMessagesService {
       userId,
       createMessageDto.content,
       history,
+      historySummary,
       isFirstMessage,
       thinkingLevel,
       geminiProvider,
@@ -257,12 +251,11 @@ export class ChatMessagesService {
       await this.userService.ensureWithinTokenQuota(userId);
     }
 
-    const historyLimit = looksLikeFullConversationSummaryRequest(
-      createMessageDto.content,
-    )
-      ? FULL_HISTORY_SUMMARY_LIMIT
-      : HISTORY_LIMIT;
-    const history = await this.getRecentHistory(sessionId, historyLimit);
+    const { history, historySummary } =
+      await this.historyMemory.buildAskHistory(
+        sessionId,
+        looksLikeFullConversationSummaryRequest(createMessageDto.content),
+      );
 
     // See the matching comment in addMessage() — same reason, same
     // handling. An error here propagates OUTSIDE this function (caught by
@@ -303,7 +296,7 @@ export class ChatMessagesService {
       return;
     }
 
-    const isFirstMessage = history.length === 0;
+    const isFirstMessage = history.length === 0 && !historySummary;
     // 2 independent lookups (neither depends on the other's result) — run
     // in parallel instead of sequentially to save a few dozen ms before
     // calling the AI service, see latency-optimization-notes.md in the
@@ -326,6 +319,7 @@ export class ChatMessagesService {
       userId,
       createMessageDto.content,
       history,
+      historySummary,
       isFirstMessage,
       thinkingLevel,
       geminiProvider,
@@ -341,6 +335,7 @@ export class ChatMessagesService {
     userId: number,
     question: string,
     history: AskChatTurn[],
+    historySummary: string | null,
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
     geminiProvider: GeminiProvider,
@@ -382,6 +377,7 @@ export class ChatMessagesService {
         geminiProvider,
         geminiModel,
         practiceAreas,
+        historySummary,
       );
 
       const onClientClose = () => {
@@ -463,6 +459,13 @@ export class ChatMessagesService {
         responseTimeMs: Date.now() - startedAt,
       });
       const savedMessage = await assistantMessage.save();
+      // Background, never awaited — see ChatHistoryMemoryService.
+      this.historyMemory.scheduleSummary(
+        sessionId,
+        userId,
+        language,
+        geminiProvider,
+      );
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
       await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
 
@@ -606,40 +609,6 @@ export class ChatMessagesService {
     }
   }
 
-  private async getRecentHistory(
-    sessionId: number,
-    limit: number = HISTORY_LIMIT,
-  ): Promise<AskChatTurn[]> {
-    const messages = await this.chatMessageModel
-      .find({ sessionId })
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .exec();
-
-    return messages.reverse().map((message) => ({
-      role: message.role as 'user' | 'assistant',
-      content: message.content,
-      // Resend this past turn's attachments (if any) — see the
-      // AskChatTurn.attachments comment for why: without this, a
-      // follow-up question in the same session that doesn't re-attach
-      // the file has no way to see it again.
-      attachments: message.attachments?.length
-        ? message.attachments.map((attachment) => ({
-            objectKey: attachment.objectKey,
-            fileName: attachment.fileName,
-            mimeType: attachment.mimeType,
-            extractedText: attachment.extractedText ?? undefined,
-          }))
-        : undefined,
-      // Resend this past turn's citations (if any) — see the
-      // AskChatTurn.citations comment: a later reformat-only turn needs
-      // these to re-attach sources to the markers it copies forward.
-      citations: message.citations?.length ? message.citations : undefined,
-      // Resend this past answer's status (if any) — see AskChatTurn.status.
-      status: message.status ?? undefined,
-    }));
-  }
-
   // The active practice areas, sent with every question so the AI service
   // can tag which one it belongs to (see AskResult.practice_area).
   private async getAskPracticeAreas(): Promise<AskPracticeArea[]> {
@@ -652,6 +621,7 @@ export class ChatMessagesService {
     userId: number,
     question: string,
     history: AskChatTurn[],
+    historySummary: string | null,
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
     geminiProvider: GeminiProvider,
@@ -671,6 +641,7 @@ export class ChatMessagesService {
         geminiProvider,
         geminiModel,
         practiceAreas,
+        historySummary,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 
@@ -692,6 +663,13 @@ export class ChatMessagesService {
       });
 
       const savedMessage = await assistantMessage.save();
+      // Background, never awaited — see ChatHistoryMemoryService.
+      this.historyMemory.scheduleSummary(
+        sessionId,
+        userId,
+        aiResult.language,
+        geminiProvider,
+      );
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
       await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
 

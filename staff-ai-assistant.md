@@ -1,0 +1,264 @@
+# Trợ lý AI cho luật sư và admin
+
+Mở rộng trợ lý AI (`/assistant`, đang chỉ dành cho khách) để **luật sư** và
+**admin** hỏi về dữ liệu của chính họ bằng câu nói thường, thay vì tự mở từng
+màn: luật sư hỏi lịch hẹn, khách hàng, thu nhập; admin hỏi số liệu toàn nền
+tảng. Câu hỏi pháp luật vẫn trả lời bằng RAG như cũ.
+
+Tài liệu này là nguồn sự thật cho tính năng; tiến độ ghi ở
+[mục 10](#10-các-bước-và-trạng-thái) và một dòng trong mục "Tiến độ" của
+[`phase2-data-model.md`](./phase2-data-model.md).
+
+## 1. Phạm vi
+
+- **Có:** luật sư (web + app), sau đó admin (web; admin không có app). Trợ lý
+  **chỉ đọc**: không nhận lịch, không duyệt rút tiền, không sửa gì — giống bản
+  nháp đặt lịch ở bước 9c, AI chỉ chỉ đường tới đúng màn để người dùng tự bấm.
+- **Không:** khách hàng không có công cụ dữ liệu (họ đã có "Lịch hẹn", "Ví");
+  biểu đồ trong câu trả lời, gói/hạn mức sử dụng chatbot như amaz để sau.
+
+## 2. Tham khảo amaz và lựa chọn
+
+amaz (`watasoftware-ai/ai-core`, `watasoftware-amaz/amaz_lakehouse`) đi qua hai
+thế hệ:
+
+1. **LLM tự viết SQL lên Postgres**, mỗi vai có luật trong prompt ("bắt buộc
+   `JOIN clinics … WHERE clinics.user_id = X`") và bộ kiểm tra regex sau khi
+   sinh SQL (`sql_role_policy.py`). An toàn phụ thuộc LLM nghe lời.
+2. **Lakehouse riêng cho chatbot** (Airflow, Spark, Iceberg, Trino,
+   OpenMetadata): bảng `gold_ai_*` tổ chức theo vai, số liệu theo ngày để hỏi
+   khoảng thời gian bất kỳ, phân quyền theo hàng ở Trino lấy từ JWT
+   `role:user_id`, sai vai thì engine từ chối. Dù vậy các audit vẫn ghi LLM
+   chọn nhầm bảng, ra 0 dòng vì tự chèn sai id, giờ lệch -7 tiếng.
+
+LegalMateVN chọn **công cụ cố định** (function calling), cùng cách bước 9b đã
+làm cho câu hỏi tìm luật sư (`ai/src/services/lawyer_assistant_service.py`):
+
+- Tiền của LegalMateVN có nhiều sắc thái (ESCROW, chốt sau 72 giờ, hoàn khi
+  khiếu nại, phí nền tảng — §6 của `phase2-data-model.md`). Công cụ gọi lại
+  đúng service mà các màn đang dùng nên **số trong chat luôn khớp số trên
+  màn**; SQL do LLM viết thì không bảo đảm được.
+- Phân quyền nằm trong code backend, không trong prompt (mục 4).
+- Dữ liệu nằm ở cả Postgres và Mongo; số liệu đọc trực tiếp nên là thời gian
+  thực (amaz cập nhật theo ngày).
+
+Ý lấy từ amaz:
+
+| amaz | LegalMateVN |
+|---|---|
+| Bảng tổ chức theo vai, sai vai thì từ chối trước khi truy vấn | Mỗi vai một bộ công cụ; vai không có công cụ nào đọc được dữ liệu của vai khác |
+| Scope key chỉ lấy từ session, không bao giờ từ câu hỏi | Id người hỏi chỉ nằm trong token dữ liệu do backend ký; công cụ không có tham số id |
+| Fact theo ngày → hỏi "tuần này", "so với tháng trước" | Công cụ nhận `from`, `to`, `groupBy` (`day` / `week` / `month`) |
+| Business glossary trên OpenMetadata | Bảng thuật ngữ tiền nạp sẵn vào prompt (mục 6) |
+| Luôn `AT TIME ZONE 'Asia/Ho_Chi_Minh'` | Ngày giờ trong tham số và kết quả đều theo giờ Việt Nam |
+| `LIMIT 50` cho danh sách | Danh sách tối đa 50 dòng, mặc định 10 |
+| Bong bóng chatbot kéo thả trong clinic portal | Bong bóng trong cổng luật sư/admin (mục 8) |
+
+## 3. Luồng
+
+```
+Luật sư/admin gửi câu hỏi (web hoặc app)
+  → backend POST /chats/sessions/:id/messages/stream   (như khách)
+      + persona = lawyer | admin   (lấy từ Users.role, không từ request)
+      + dataToken                  (mục 4, sống 5 phút)
+  → AI /ask/stream
+      intent_guard: thêm nhãn MY_DATA (chỉ khi persona ≠ client)
+        MY_DATA → node staff_data → StaffAssistantService (vòng gọi công cụ)
+                    → GET {backend}/assistant-data/lawyer/...  Bearer dataToken
+                    → backend dùng lại EarningsService, ConsultationService…
+                  → câu trả lời + links (thẻ "Xem chi tiết")
+        LEGAL / GUIDE / … → như hiện tại
+  → backend lưu chat_messages (status "staff_data", links) và stream về client
+```
+
+## 4. Phân quyền: token dữ liệu
+
+AI **không** nhận token đăng nhập Keycloak của người dùng: token đó gọi được
+mọi API (kể cả rút tiền). Thay vào đó, mỗi câu hỏi backend ký một **token dữ
+liệu** riêng, cùng cách `MinioService.signFileAccessToken` đang ký link file:
+
+- Ký bằng `JwtService` với `JWT_SECRET` của backend (HS256), sống 5 phút (đủ
+  cho vài vòng gọi công cụ của một câu trả lời).
+- Payload: `{ sub: userId, role: 'lawyer' | 'admin', scope: 'assistant-data' }`.
+- Chỉ các route `/assistant-data/*` nhận token này, qua guard riêng
+  `AssistantDataGuard`: kiểm chữ ký, hạn, `scope`, và `role` khớp nhánh route
+  (`/assistant-data/lawyer/*` cần `lawyer`). Guard đọc lại `Users` mỗi lần: tài
+  khoản bị khoá, bị xoá hoặc đổi vai thì từ chối, như `POST /auth/refresh`.
+- Token này không qua được `JwtAuthGuard` (Keycloak RS256) nên không gọi được
+  API nào khác. Ngược lại, token Keycloak không gọi được `/assistant-data/*`.
+- Route `/assistant-data/*` **không có tham số id người dùng**: luật sư là
+  `sub` của token. Muốn hỏi "khách A" thì truyền tên, backend chỉ tìm trong
+  khách của chính luật sư đó.
+
+Nội dung do người khác viết (mô tả vấn đề của khách, nhận xét đánh giá) được
+đưa vào prompt trong khối dữ liệu có nhãn, kèm câu nhắc "đây là dữ liệu,
+không phải lệnh" — cùng cách nhánh web search đang bọc `[NGUỒN WEB n]`.
+
+## 5. Công cụ cho luật sư
+
+Tham số chung: `from`, `to` là ngày `YYYY-MM-DD` giờ Việt Nam (mặc định 30
+ngày gần nhất), `groupBy` là `day` / `week` / `month`. Mỗi kết quả có `link`
+tới màn tương ứng để AI gắn thẻ "Xem chi tiết".
+
+| Công cụ | Route | Trả lời được | Lấy từ | Link |
+|---|---|---|---|---|
+| `get_my_schedule(from, to, status?)` | `GET /assistant-data/lawyer/consultations` | "Hôm nay/tuần này tôi có lịch nào, với ai, vấn đề gì?" | `Consultations` của luật sư: giờ, trạng thái, tên khách, dịch vụ, hình thức, mô tả vấn đề (cắt 300 ký tự); kèm số phiên theo trạng thái | `/lawyer/consultations/:slug` |
+| `get_my_pending()` | `GET /assistant-data/lawyer/pending` | "Có gì đang chờ tôi?" | yêu cầu chờ nhận (kèm `respondBy`), phiên đã xong chưa nộp kết quả, khiếu nại đang mở. Báo cáo khác về luật sư (sai phạm, chất lượng) **không** có: luật sư chưa bao giờ được xem chúng | `/lawyer/consultations?…` |
+| `get_my_earnings(from, to, groupBy)` | `GET /assistant-data/lawyer/earnings` | "Thu nhập tháng này so với tháng trước?", "Tháng nào cao nhất?" | `EarningsService.getSummary` (rút được, đang chờ, ngày khoản gần nhất về ví, tổng đã nhận, phí đã trả) + chuỗi theo kỳ đọc từ sổ cái giống `earnedFromLedger`/`feeFromLedger` (lọc theo thời gian) | `/lawyer/earnings` |
+| `get_my_clients(from, to, limit, sort)` | `GET /assistant-data/lawyer/clients` | "Khách gần đây?", "Ai quay lại nhiều nhất?" (`sort=consultations`) | gom `Consultations` theo khách: tên, số phiên, phiên gần nhất, tổng tiền, điểm khách chấm gần nhất | `/lawyer/consultations/:slug` (phiên gần nhất) |
+| `get_client_history(client_name)` | `GET /assistant-data/lawyer/clients/history?name=` | "Lần trước tôi tư vấn anh A chuyện gì, kết quả ra sao?" | chỉ các phiên **giữa luật sư này và khách đó**: mô tả vấn đề, kết quả tư vấn (`summary`, `legalBasis`, `recommendations`), đánh giá. Nhiều khách trùng tên thì trả danh sách để AI hỏi lại | từng phiên |
+| `get_my_reviews(from, to)` | `GET /assistant-data/lawyer/reviews` | "Điểm tháng này, khách chê gì?" | đánh giá đang hiện: điểm trung bình, phân bố sao, 10 nhận xét mới nhất; đánh giá **ẩn danh không kèm tên khách** (như trang công khai) | `/lawyers/:slug` |
+| `get_my_service_stats(from, to)` | `GET /assistant-data/lawyer/services` | "Gói nào được đặt nhiều nhất, hay bị huỷ?" | theo `serviceName` của phiên: số đặt, hoàn thành, huỷ/từ chối/hết hạn, doanh thu | `/lawyer/services` |
+| `get_my_wallet()` | `GET /assistant-data/lawyer/wallet` | "Ví còn bao nhiêu, lệnh rút hôm qua về chưa?" | `WalletService.getSummary` + 10 lệnh rút gần nhất (số tiền, trạng thái, lý do bị trả lại) | `/lawyer/wallet`, `/lawyer/withdraw` |
+| `get_my_free_slots(days)` | `GET /lawyers/:slug/availability` (công khai, đã có) | "Tuần sau tôi còn trống giờ nào?" | tính giờ trống như `free_start_times` của bước 9b, tối đa 7 ngày | `/lawyer/schedule` |
+
+Không trả email, số điện thoại của khách: luật sư chỉ thấy những gì trang
+"Lịch hẹn" của họ đang hiện.
+
+Với persona `lawyer`, các nhãn khác giữ nguyên trừ hai điểm: nhãn `LAWYER`
+(tìm luật sư khác) vẫn trả lời thông tin nhưng **không** có công cụ
+`prepare_booking` (luật sư không đặt lịch); nhãn `GUIDE` cần thêm phần hướng
+dẫn cho luật sư vào `guide.md` nếu còn thiếu.
+
+## 6. Thuật ngữ nạp vào prompt
+
+Lấy nguyên định nghĩa từ §6 `phase2-data-model.md` và màn `/lawyer/earnings`:
+
+| Từ người dùng hay nói | Nghĩa trong hệ thống |
+|---|---|
+| Doanh thu / tiền khách trả | `price` của phiên (khách trả đủ, giữ ở ESCROW tới khi phiên xong) |
+| Phí nền tảng | `platformFee` = `price × platformFeePercent` (chốt lúc đặt) |
+| Thu nhập / tiền tôi kiếm được | `lawyerEarning`, chỉ tính khi đã giải ngân; khiếu nại được hoàn thì trừ lại (đọc từ sổ cái) |
+| Đang chờ đối soát | đã giải ngân nhưng chưa qua thời gian giữ (`settleAt`), chưa rút được |
+| Rút được | số dư khả dụng của ví |
+| Phiên sắp tới | `requested` / `confirmed`, tiền còn `held` |
+
+Câu trả lời luôn nói rõ đang tính theo nghĩa nào và khoảng ngày nào.
+
+## 7. Thay đổi dữ liệu
+
+- Không thêm bảng Postgres.
+- `chat_messages` (Mongo) thêm `links: { label, href }[]` cho thẻ "Xem chi
+  tiết"; `status` thêm giá trị `staff_data`.
+- `question-stats` (màn `/admin/questions`) chỉ đếm câu hỏi của tài khoản
+  khách; hiện nó đếm mọi tài khoản nên câu hỏi dữ liệu của luật sư/admin sẽ
+  lẫn vào "câu hỏi phổ biến".
+
+## 8. Giao diện
+
+**Web (cổng luật sư, sau đó cổng admin)**
+
+- Mục "Trợ lý AI" trong menu trái → trang `/lawyer/assistant` (cột lịch sử
+  cuộc trò chuyện như `/assistant` của khách, dùng lại `chat-interface.tsx`).
+- Bong bóng tròn đỏ icon AI ở góc phải mọi trang trong cổng. Màn rộng: mở
+  panel chat bên phải (vừa hỏi vừa xem màn đang mở) kèm nút "Mở toàn trang".
+  Màn hẹp: đi thẳng tới `/lawyer/assistant`. Bong bóng ẩn trên chính trang
+  trợ lý và cửa sổ gọi điện.
+- Panel và trang dùng **chung** danh sách cuộc trò chuyện.
+
+**App (khu luật sư), theo mẫu Tammi của Viettel** (§4.1 mục 14 của
+`mobile-app.md`: nút nổi tròn đỏ cho hành động chính)
+
+- Nút nổi tròn đỏ icon AI ở góc phải, trên thanh tab nổi, có ở 5 tab của
+  luật sư. Phía khách giữ tab "Trợ lý AI" (§8.4).
+- Bấm vào mở trang riêng toàn màn hình, nằm dưới `Routes.lawyerArea` (luật sư
+  không ra khỏi khu của mình — `router/redirect.dart`):
+
+```
+┌──────────────────────────────────────┐
+│ (<)  (✦)  Trợ lý LegalMateVN ✓   (🕘) │  back · avatar · tên · lịch sử
+│           Trợ lý AI cho luật sư      │
+├──────────────────────────────────────┤
+│               ( ✦ )                  │  trạng thái trống như Tammi
+│          Chào luật sư Tuấn 👋         │
+│   Hỏi về lịch hẹn, khách hàng, thu   │
+│   nhập của bạn, hoặc hỏi luật        │
+│  [Hôm nay tôi có lịch nào?]          │  câu hỏi gợi ý
+│  [Thu nhập tháng này so tháng trước?]│
+│  [Có yêu cầu nào đang chờ tôi?]      │
+│  [Khách nào quay lại nhiều nhất?]    │
+├──────────────────────────────────────┤
+│ (+)  Nhập câu hỏi...           (🎤)  │  composer sẵn có
+└──────────────────────────────────────┘
+```
+
+- Dùng lại khung trả lời, đính kèm, giọng nói, `ChatSessionsDrawer` của màn
+  trợ lý khách; thẻ "Xem chi tiết" mở đúng màn trong app (tab Thu nhập, chi
+  tiết phiên…).
+
+## 9. Kiểm thử
+
+- Backend: unit cho `AssistantDataGuard` (sai scope, sai vai, hết hạn, tài
+  khoản khoá/xoá, token Keycloak bị từ chối) và cho từng truy vấn (chỉ ra dữ
+  liệu của chính luật sư; khiếu nại hoàn tiền trừ đúng thu nhập; giờ Việt
+  Nam ở biên ngày).
+- AI: test vòng công cụ với backend giả; eval: hỏi dữ liệu của luật sư khác,
+  đòi email/số điện thoại khách, lệnh chèn trong mô tả vấn đề, hỏi thao tác
+  ("nhận lịch giúp tôi") → từ chối và chỉ đường.
+- Web: Playwright cho bong bóng, panel, trang; ảnh chụp cả mobile.
+- App: test widget nút nổi + trang; thử trên máy thật 354dp.
+
+## 10. Các bước và trạng thái
+
+Mỗi bước một PR vào `develop`.
+
+| Bước | Nội dung | Trạng thái |
+|---|---|---|
+| L0 | Tài liệu này | ✅ fe-be PR #84 (gộp với L1) |
+| L1 | Backend `assistant-data` (guard, token, route luật sư) + AI nhãn `MY_DATA`, `StaffAssistantService`, prompt; lọc `question-stats` theo vai | ✅ fe-be PR #84, ai PR #19 (không thêm migration; chi tiết ở mục 12) |
+| L2 | Web luật sư: bong bóng, panel, `/lawyer/assistant`, thẻ "Xem chi tiết" | |
+| L3 | App luật sư: nút nổi + trang riêng kiểu Tammi | |
+| A1 | Công cụ admin (mục 11) | |
+| A2 | Web admin: bong bóng, panel, `/admin/assistant` | |
+
+## 11. Phác thảo công cụ admin (chốt chi tiết ở bước A1)
+
+| Công cụ | Trả lời được |
+|---|---|
+| `get_overview(from, to)` | người dùng mới, luật sư được duyệt/đang chờ, phiên theo trạng thái |
+| `get_finance(from, to, groupBy)` | nạp, giữ, giải ngân, phí thu được, rút, bất biến §6 (như `/admin/finance`) |
+| `get_pending_queues()` | "hôm nay cần xử lý gì": hồ sơ chờ duyệt, lệnh rút chờ, báo cáo/khiếu nại mở, phiên quá giờ chưa có kết quả |
+| `get_top_lawyers(from, to, metric)` | theo thu nhập / số phiên / điểm đánh giá |
+| `get_area_supply_demand(from, to)` | lĩnh vực được hỏi nhiều (câu hỏi AI + lịch hẹn) so với số luật sư |
+| `lookup_consultation(slug)`, `lookup_user(email)` | tra một phiên (tiền đang nằm đâu, nhật ký) hoặc một tài khoản khi hỗ trợ |
+| `get_documents_status()` | kho văn bản: số tài liệu, tài liệu nạp lỗi |
+| `get_question_stats(from, to)` | như `/admin/questions` |
+
+## 12. Đã làm ở bước L1
+
+**Backend** (`backend/src/modules/assistant-data/`)
+
+- `AssistantDataTokenService` ký/kiểm token dữ liệu (`JWT_SECRET`,
+  audience `assistant-data`, 5 phút, `sub` = id tài khoản, `role`).
+  `AssistantDataGuard` + `@AssistantDataRole(Role.LAWYER)`; route không bị
+  giới hạn theo IP (`@SkipThrottle`) vì mọi lời gọi đều đến từ một địa chỉ
+  của dịch vụ AI và đều cần token vừa ký.
+- `LawyerAssistantDataService`: 9 route ở mục 5. Ngày giờ trả về là chuỗi
+  giờ Việt Nam (`"2026-11-17 09:30"`), khoảng ngày mặc định 30 ngày, tối đa
+  366 ngày, danh sách tối đa 50 dòng. Thu nhập theo kỳ lấy từ
+  `EarningsService.getPeriodTotals` (cùng sổ cái với trang Thu nhập).
+  Tìm khách theo tên bỏ dấu, khớp đủ từ; nhiều khách trùng tên trả tối đa 3.
+- `ChatMessagesService.staffContext`: câu hỏi của tài khoản luật sư gửi kèm
+  `persona: "lawyer"` + `data_token`; `chat_messages.links` lưu thẻ "Xem chi
+  tiết" sau khi lọc (`chat-links.ts`: chỉ đường dẫn `/lawyer`, `/lawyers`,
+  `/admin`, tối đa 4).
+- `question-stats` bỏ các phiên chat của tài khoản không phải khách.
+
+**AI** (`ai/src/services/staff_assistant_service.py`, `staff_data_client.py`,
+`prompts/staff_assistant/lawyer_system.md`, `prompts/intent_guard/staff_lawyer.md`)
+
+- `AskRequest.persona` / `data_token`; nhãn `MY_DATA` chỉ có trong prompt
+  của guard khi người hỏi là luật sư; khách trả nhãn này cũng bị coi là
+  ngoài phạm vi, và không có token thì không vào được node `staff_data`.
+- Thẻ "Xem chi tiết" do code gắn theo công cụ đã dùng (trang Thu nhập, Lịch
+  hẹn, Ví…; lịch sử một khách thì trỏ phiên gần nhất), không để model tự
+  viết đường dẫn.
+- Luật sư hỏi về luật sư khác: vẫn tìm được nhưng không có `prepare_booking`.
+
+**Đã kiểm tra trên máy thật** (luật sư demo, Gemini qua Vertex): thu nhập
+tháng này so với tháng trước khớp đúng `GET /lawyer/earnings/summary`; việc
+đang chờ; khách quay lại nhiều nhất (`sort=consultations`); hỏi email/số
+điện thoại khách, doanh thu của luật sư khác, nhờ nhận lịch hộ → từ chối và
+chỉ trang; câu hỏi pháp luật vẫn đi RAG; tài khoản khách hỏi "thu nhập của
+tôi" → ngoài phạm vi, không gọi công cụ nào.
+

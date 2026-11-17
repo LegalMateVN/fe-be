@@ -2,8 +2,10 @@ import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
 import { Model } from 'mongoose';
 import { Readable } from 'stream';
+import { Role } from '../../global/globalEnum';
 import { formatSseEvent } from '../../global/sse';
 import { AiService } from '../ai/ai.service';
+import { AssistantDataTokenService } from '../assistant-data/assistant-data-token.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
@@ -84,6 +86,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     askStream: jest.Mock,
     history: Row[] = [{ role: 'user', content: 'câu hỏi trước' }],
     memory: { historySummary: string | null } = { historySummary: null },
+    role: Role = Role.USER,
   ) {
     const { model, saved } = fakeMessageModel(history);
     const chatSessionService = {
@@ -121,6 +124,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
       {
         ensureWithinTokenQuota: jest.fn().mockResolvedValue(undefined),
         recordTokenUsage: jest.fn().mockResolvedValue(undefined),
+        findOne: jest.fn().mockResolvedValue({ id: 3, role }),
       } as unknown as UserService,
       {
         findActive: jest
@@ -131,6 +135,11 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
       } as unknown as PracticeAreaService,
       model as unknown as Model<ChatMessage>,
       historyMemory,
+      {
+        sign: jest.fn(
+          (userId: number, signedRole: Role) => `token:${userId}:${signedRole}`,
+        ),
+      } as unknown as AssistantDataTokenService,
     );
     return { service, saved, scheduleSummary };
   }
@@ -375,5 +384,67 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     );
 
     expect(scheduleSummary).not.toHaveBeenCalled();
+  });
+
+  it('sends no staff context with a client question', async () => {
+    const askStream = jest
+      .fn()
+      .mockResolvedValue(
+        aiStream({ type: 'done', status: 'answered', token_usage: tokenUsage }),
+      );
+    const { service } = setup(askStream);
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'doanh thu tháng này của tôi' },
+      fakeResponse().res,
+    );
+
+    const askArgs = askStream.mock.calls[0] as Parameters<
+      AiService['askStream']
+    >;
+    expect(askArgs[10]).toBeNull();
+  });
+
+  it('signs a data token for a lawyer and keeps the cleaned links', async () => {
+    const askStream = jest.fn().mockResolvedValue(
+      aiStream(
+        { type: 'chunk', text: 'Tháng này bạn nhận 2.700.000đ…' },
+        {
+          type: 'done',
+          status: 'staff_data',
+          token_usage: tokenUsage,
+          links: [
+            { label: 'Thu nhập', href: '/lawyer/earnings' },
+            { label: 'Lừa đảo', href: 'https://evil.example' },
+          ],
+        },
+      ),
+    );
+    const { service, saved } = setup(askStream, [], undefined, Role.LAWYER);
+    const { res, events } = fakeResponse();
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'thu nhập tháng này của tôi' },
+      res,
+    );
+
+    const askArgs = askStream.mock.calls[0] as Parameters<
+      AiService['askStream']
+    >;
+    expect(askArgs[10]).toEqual({
+      persona: 'lawyer',
+      dataToken: 'token:3:lawyer',
+    });
+    const links = [{ label: 'Thu nhập', href: '/lawyer/earnings' }];
+    expect(
+      saved.find((row) => row.role === MessageRole.ASSISTANT),
+    ).toMatchObject({ status: 'staff_data', links });
+    expect(
+      events.find((event) => event.type === 'message_saved'),
+    ).toMatchObject({ status: 'staff_data', links });
   });
 });

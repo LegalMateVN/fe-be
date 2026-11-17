@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legalmate/models/auth.dart';
@@ -118,6 +120,24 @@ void main() {
       expect(state().messages.first.content, 'Ai được hưởng thừa kế?');
     },
   );
+
+  test('stopping before the first word drops the empty answer', () async {
+    final reply = Completer<FakeResponse>();
+    backend.on('POST /chats/sessions/9/messages/stream', (_) => reply.future);
+    await started();
+
+    final sent = controller().send('Thừa kế thế nào?');
+    await pumpEventQueue();
+    expect(state().messages.last.pending, isTrue);
+
+    controller().stop();
+
+    expect(state().sending, isFalse);
+    expect(state().messages.map((m) => m.role), [ChatRole.user]);
+    reply.complete(const FakeResponse.sse([]));
+    await sent;
+    expect(state().messages.map((m) => m.role), [ChatRole.user]);
+  });
 
   test('an error event or a failed request shows as an error answer', () async {
     backend.on(

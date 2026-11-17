@@ -144,129 +144,138 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     final words = wordCount(widget.controller.text);
     final canSend = widget.controller.text.trim().isNotEmpty && !uploading;
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        Space.page,
-        Space.xs,
-        Space.page,
-        Space.xs + bottomInset(context),
-      ),
-      decoration: BoxDecoration(
-        color: p.background,
-        border: Border(top: BorderSide(color: p.border)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const ComposerAttachments(),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: CircleIconButton(
-                  key: const Key('assistant.attach'),
-                  icon: Icons.add_rounded,
-                  tooltip: l10n.attach,
-                  size: 40,
-                  onPressed: attachments.length >= maxAttachments
-                      ? null
-                      : _attach,
-                ),
-              ),
-              const SizedBox(width: Space.xs),
-              Expanded(
-                child: Container(
-                  padding: const EdgeInsets.only(left: Space.md),
-                  decoration: BoxDecoration(
-                    color: p.surface,
-                    borderRadius: BorderRadius.circular(Radii.lg),
-                    border: Border.all(color: _listening ? p.brand : p.border),
+    // Taps on the composer's own buttons don't count as tapping outside
+    // the question box (see DismissKeyboardOnTapOutside); sending puts the
+    // keyboard away itself.
+    return TextFieldTapRegion(
+      child: Container(
+        padding: EdgeInsets.fromLTRB(
+          Space.page,
+          Space.xs,
+          Space.page,
+          Space.xs + bottomInset(context),
+        ),
+        decoration: BoxDecoration(
+          color: p.background,
+          border: Border(top: BorderSide(color: p.border)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const ComposerAttachments(),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: CircleIconButton(
+                    key: const Key('assistant.attach'),
+                    icon: Icons.add_rounded,
+                    tooltip: l10n.attach,
+                    size: 40,
+                    onPressed: attachments.length >= maxAttachments
+                        ? null
+                        : _attach,
                   ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          key: const Key('assistant.input'),
-                          controller: widget.controller,
-                          minLines: 1,
-                          maxLines: 5,
-                          textInputAction: TextInputAction.newline,
-                          style: theme.textTheme.bodyLarge,
-                          decoration: InputDecoration(
-                            border: InputBorder.none,
-                            hintText: _listening
-                                ? l10n.voiceListening
-                                : l10n.assistantPlaceholder,
-                            hintStyle: theme.textTheme.bodyLarge?.copyWith(
-                              color: p.textSecondary,
+                ),
+                const SizedBox(width: Space.xs),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.only(left: Space.md),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(Radii.lg),
+                      border: Border.all(
+                        color: _listening ? p.brand : p.border,
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            key: const Key('assistant.input'),
+                            controller: widget.controller,
+                            minLines: 1,
+                            maxLines: 5,
+                            textInputAction: TextInputAction.newline,
+                            style: theme.textTheme.bodyLarge,
+                            decoration: InputDecoration(
+                              border: InputBorder.none,
+                              hintText: _listening
+                                  ? l10n.voiceListening
+                                  : l10n.assistantPlaceholder,
+                              hintStyle: theme.textTheme.bodyLarge?.copyWith(
+                                color: p.textSecondary,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      IconButton(
-                        key: const Key('assistant.mic'),
-                        tooltip: _listening ? l10n.voiceStop : l10n.voiceStart,
-                        onPressed: _toggleVoice,
-                        icon: Icon(
-                          _listening
-                              ? Icons.stop_circle_rounded
-                              : Icons.mic_none_rounded,
-                          color: _listening ? p.brand : p.textSecondary,
+                        IconButton(
+                          key: const Key('assistant.mic'),
+                          tooltip: _listening
+                              ? l10n.voiceStop
+                              : l10n.voiceStart,
+                          onPressed: _toggleVoice,
+                          icon: Icon(
+                            _listening
+                                ? Icons.stop_circle_rounded
+                                : Icons.mic_none_rounded,
+                            color: _listening ? p.brand : p.textSecondary,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(width: Space.xs),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 2),
-                child: widget.sending
-                    ? CircleIconButton(
-                        key: const Key('assistant.stop'),
-                        icon: Icons.stop_rounded,
-                        tone: CircleIconTone.dark,
-                        tooltip: l10n.stopAnswer,
-                        size: 46,
-                        onPressed: widget.onStop,
-                      )
-                    : CircleIconButton(
-                        key: const Key('assistant.send'),
-                        icon: Icons.arrow_upward_rounded,
-                        tone: CircleIconTone.brand,
-                        tooltip: l10n.send,
-                        size: 46,
-                        onPressed: canSend ? _send : null,
-                      ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              const ThinkingLevelButton(),
-              const Spacer(),
-              // Shown once something is typed, like the web's counter.
-              if (words > 0)
-                Text(
-                  '$words/$maxQuestionWords',
-                  key: const Key('assistant.wordCount'),
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: words >= maxQuestionWords ? p.brand : null,
-                  ),
+                const SizedBox(width: Space.xs),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: widget.sending
+                      ? CircleIconButton(
+                          key: const Key('assistant.stop'),
+                          icon: Icons.stop_rounded,
+                          tone: CircleIconTone.dark,
+                          tooltip: l10n.stopAnswer,
+                          size: 46,
+                          onPressed: widget.onStop,
+                        )
+                      : CircleIconButton(
+                          key: const Key('assistant.send'),
+                          icon: Icons.arrow_upward_rounded,
+                          tone: CircleIconTone.brand,
+                          tooltip: l10n.send,
+                          size: 46,
+                          onPressed: canSend ? _send : null,
+                        ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            l10n.aiDisclaimer,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.labelSmall,
-          ),
-        ],
+              ],
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const ThinkingLevelButton(),
+                const Spacer(),
+                // Shown once something is typed, like the web's counter.
+                if (words > 0)
+                  Text(
+                    '$words/$maxQuestionWords',
+                    key: const Key('assistant.wordCount'),
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: words >= maxQuestionWords ? p.brand : null,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.aiDisclaimer,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.labelSmall,
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -8,6 +8,7 @@ import 'state/deep_link_state.dart';
 import 'state/preferences_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/call/incoming_call_overlay.dart';
+import 'widgets/layout/keyboard_dismiss.dart';
 import 'widgets/messenger/realtime_scope.dart';
 
 class LegalMateApp extends ConsumerWidget {
@@ -25,10 +26,13 @@ class LegalMateApp extends ConsumerWidget {
       darkTheme: AppTheme.dark(),
       themeMode: settings.themeMode,
       routerConfig: ref.watch(routerProvider),
+      scrollBehavior: const AppScrollBehavior(),
       // Chat's realtime connection lives as long as the app does, and an
-      // incoming call rings over whatever screen is open.
-      builder: (_, child) =>
-          RealtimeScope(child: IncomingCallOverlay(child: child!)),
+      // incoming call rings over whatever screen is open. A tap outside a
+      // text field puts the keyboard away.
+      builder: (_, child) => DismissKeyboardOnTapOutside(
+        child: RealtimeScope(child: IncomingCallOverlay(child: child!)),
+      ),
       // The language chosen in Settings, else the phone's: English if it is
       // English, else Vietnamese (the web's default). Requests carry the
       // same language, so the backend's messages match.

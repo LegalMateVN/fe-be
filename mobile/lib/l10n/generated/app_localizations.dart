@@ -3962,6 +3962,12 @@ abstract class AppLocalizations {
   /// **'Đang suy nghĩ...'**
   String get thinking;
 
+  /// No description provided for @answering.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang trả lời...'**
+  String get answering;
+
   /// No description provided for @answerError.
   ///
   /// In vi, this message translates to:

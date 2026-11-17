@@ -73,11 +73,22 @@ class AnswerBubble extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final Widget body;
-    if (message.pending && message.content.isEmpty) {
-      body = _Progress(key: const Key('answer.typing'), text: l10n.thinking);
-    } else if (message.placeholder) {
-      body = _Progress(text: message.content);
+    // While the answer streams, a progress line sits outside the card: on
+    // its own before the first word ("thinking", or the backend's status
+    // such as searching the web), then under the growing card.
+    final hasText = !message.placeholder && message.content.trim().isNotEmpty;
+    final Widget? progress = !message.pending
+        ? null
+        : !hasText
+        ? _Progress(
+            key: const Key('answer.typing'),
+            text: message.placeholder ? message.content : l10n.thinking,
+          )
+        : _Progress(key: const Key('answer.answering'), text: l10n.answering);
+
+    final Widget? body;
+    if (!hasText && message.pending) {
+      body = null;
     } else if (isError) {
       body = Text(
         message.content.isEmpty ? l10n.answerError : message.content,
@@ -114,22 +125,31 @@ class AnswerBubble extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 6),
-          Container(
-            key: Key('answer.${message.id}'),
-            width: double.infinity,
-            padding: const EdgeInsets.all(Space.md),
-            decoration: BoxDecoration(
-              color: isError ? p.brandSoft : p.surface,
-              borderRadius: const BorderRadius.only(
-                topLeft: Radius.circular(Radii.xs),
-                topRight: Radius.circular(Radii.lg),
-                bottomLeft: Radius.circular(Radii.lg),
-                bottomRight: Radius.circular(Radii.lg),
+          if (body != null)
+            Container(
+              key: Key('answer.${message.id}'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(Space.md),
+              decoration: BoxDecoration(
+                color: isError ? p.brandSoft : p.surface,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(Radii.xs),
+                  topRight: Radius.circular(Radii.lg),
+                  bottomLeft: Radius.circular(Radii.lg),
+                  bottomRight: Radius.circular(Radii.lg),
+                ),
+                border: Border.all(color: p.border),
               ),
-              border: Border.all(color: p.border),
+              child: body,
             ),
-            child: body,
-          ),
+          if (progress != null)
+            Padding(
+              padding: EdgeInsets.only(
+                left: Space.xs,
+                top: body == null ? 2 : Space.xs,
+              ),
+              child: progress,
+            ),
           if (message.citations.isNotEmpty && !message.pending)
             Padding(
               padding: const EdgeInsets.only(top: Space.xs),
@@ -176,14 +196,24 @@ class _Progress extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      const SizedBox.square(
-        dimension: 16,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      ),
-      const SizedBox(width: Space.xs),
-      Expanded(child: Text(text)),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        const SizedBox.square(
+          dimension: 14,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+        const SizedBox(width: Space.xs),
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: context.palette.textSecondary,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }

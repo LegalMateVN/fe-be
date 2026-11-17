@@ -50,6 +50,21 @@ export class ChatSession {
   @Column({ type: 'int', default: 0 })
   totalTokens: number;
 
+  // Rolling summary of the older turns of this conversation — internal
+  // memory for the AI, never shown to the user. Each question sends it to
+  // the AI service with only the recent turns verbatim (see
+  // ChatHistoryMemoryService). Updated in the background after an answer
+  // once enough turns have left the recent window; null until then.
+  // select: false keeps it (and the id below) out of the session lists
+  // the FE loads — read them through ChatSessionService.getHistoryMemory.
+  @Column({ type: 'text', nullable: true, select: false })
+  historySummary: string | null;
+
+  // Mongo _id of the last ChatMessage folded into historySummary. Messages
+  // after it are the ones still sent verbatim.
+  @Column({ type: 'varchar', length: 24, nullable: true, select: false })
+  summarizedUpToMessageId: string | null;
+
   @CreateDateColumn()
   createdAt: Date;
 

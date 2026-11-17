@@ -78,9 +78,12 @@ flutter:
         - asset: assets/fonts/BeVietnamPro-Bold.ttf
           weight: 700
 
-# Launcher icon and native splash (step 10), cut from assets/branding (drawn
-# by tool/brand_assets.py): `dart run flutter_launcher_icons` and
-# `dart run flutter_native_splash:create` after changing them.
+# Launcher icon: the red LM logo (assets/branding/logo_mark.png).
+# tool/app_icon.py draws every iOS and Android size and the notification
+# icon from it directly; flutter_launcher_icons below reads the same
+# sources, but rewrites project.pbxproj (mobile-app.md §6).
+# Native splash (step 10), drawn by tool/brand_assets.py:
+# `dart run flutter_native_splash:create` after changing it.
 flutter_launcher_icons:
   android: true
   ios: true

@@ -316,7 +316,9 @@ List<Citation> citationsFromJson(Object? json) => (json as List? ?? const [])
 class ChatMessagesPage {
   const ChatMessagesPage({required this.messages, this.nextCursor});
 
-  // Newest first, as the backend sends them.
+  // Oldest first, as the backend sends them (it fetches the newest page
+  // and reverses it, see ChatMessagesService.getSessionMessages);
+  // nextCursor is the oldest message's id, for the page before it.
   final List<ChatMessage> messages;
   final String? nextCursor;
 }

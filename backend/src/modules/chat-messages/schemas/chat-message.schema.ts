@@ -57,6 +57,12 @@ export class ChatBookingDraft {
   problemDescription: string;
 }
 
+// See ChatMessage.links.
+export interface ChatLink {
+  label: string;
+  href: string;
+}
+
 @Schema({ timestamps: true })
 export class ChatMessage extends Document {
   // Points to the ChatSessions table on the Postgres side (no real FK,
@@ -113,6 +119,12 @@ export class ChatMessage extends Document {
   // See ChatBookingDraft — null on every answer that didn't pre-fill one.
   @Prop({ type: Object, required: false, default: null })
   bookingDraft: ChatBookingDraft | null;
+
+  // Portal pages a "staff_data" answer (a lawyer's or admin's question
+  // about their own data, staff-ai-assistant.md) links to, in order —
+  // { label, href } with the web portal's path. null on every other answer.
+  @Prop({ type: [Object], required: false, default: null })
+  links: ChatLink[] | null;
 
   @Prop({ type: Object, required: false, default: null })
   tokenUsage: TokenUsage | null;

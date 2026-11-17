@@ -11,6 +11,7 @@ import { AppThrottlerGuard, throttleLimit } from './guards/throttler.guard';
 import { LocaleMiddleware } from './i18n/locale.middleware';
 import { AccountPurgeModule } from './modules/account-purge/account-purge.module';
 import { AiModule } from './modules/ai/ai.module';
+import { AssistantDataModule } from './modules/assistant-data/assistant-data.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatMessagesModule } from './modules/chat-messages/chat-messages.module';
 import { ChatSessionModule } from './modules/chat-session/chat-session.module';
@@ -118,6 +119,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
     RealtimeModule,
     ConsultationMessagesModule,
     ConsultationCallModule,
+    AssistantDataModule,
   ],
   controllers: [AppController],
   providers: [

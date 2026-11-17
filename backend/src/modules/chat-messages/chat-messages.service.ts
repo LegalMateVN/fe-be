@@ -7,10 +7,13 @@ import {
   AskAttachment,
   AskBookingDraft,
   AskChatTurn,
+  AskLink,
   AskPracticeArea,
+  AskStaffContext,
   Citation,
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
+import { AssistantDataTokenService } from '../assistant-data/assistant-data-token.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
@@ -19,11 +22,14 @@ import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity'
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { UserService } from '../user/user.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
+import { Role } from '../../global/globalEnum';
 import { t } from '../../i18n/messages';
 import { ChatAttachmentService } from './chat-attachment.service';
+import { toChatLinks } from './chat-links';
 import { ChatHistoryMemoryService } from './chat-history-memory.service';
 import {
   ChatBookingDraft,
+  ChatLink,
   ChatMessage,
   TokenUsage,
 } from './schemas/chat-message.schema';
@@ -123,6 +129,7 @@ export class ChatMessagesService {
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
     private readonly historyMemory: ChatHistoryMemoryService,
+    private readonly dataTokens: AssistantDataTokenService,
   ) {}
 
   // Lazy-loaded: by default returns the MOST RECENT page (the user always
@@ -212,12 +219,14 @@ export class ChatMessagesService {
       thinkingLevel,
       { provider: geminiProvider, model: geminiModel },
       practiceAreas,
+      staff,
     ] = await Promise.all([
       this.thinkingLevelService.resolveForRequest(
         createMessageDto.thinkingLevelId,
       ),
       this.geminiProviderService.getCurrentConfig(),
       this.getAskPracticeAreas(),
+      this.staffContext(userId),
     ]);
 
     return this.replyWithAi(
@@ -231,6 +240,7 @@ export class ChatMessagesService {
       geminiProvider,
       geminiModel,
       practiceAreas,
+      staff,
       attachments,
     );
   }
@@ -306,12 +316,14 @@ export class ChatMessagesService {
       thinkingLevel,
       { provider: geminiProvider, model: geminiModel },
       practiceAreas,
+      staff,
     ] = await Promise.all([
       this.thinkingLevelService.resolveForRequest(
         createMessageDto.thinkingLevelId,
       ),
       this.geminiProviderService.getCurrentConfig(),
       this.getAskPracticeAreas(),
+      this.staffContext(userId),
     ]);
 
     await this.streamAiReply(
@@ -325,6 +337,7 @@ export class ChatMessagesService {
       geminiProvider,
       geminiModel,
       practiceAreas,
+      staff,
       res,
       attachments,
     );
@@ -341,6 +354,7 @@ export class ChatMessagesService {
     geminiProvider: GeminiProvider,
     geminiModel: string,
     practiceAreas: AskPracticeArea[],
+    staff: AskStaffContext | null,
     res: Response,
     attachments?: AskAttachment[],
   ): Promise<void> {
@@ -351,6 +365,7 @@ export class ChatMessagesService {
     let practiceArea: string | null = null;
     let lawyers: string[] | null = null;
     let bookingDraft: ChatBookingDraft | null = null;
+    let links: ChatLink[] | null = null;
     let tokenUsage: TokenUsage = {
       promptTokens: 0,
       answerTokens: 0,
@@ -378,6 +393,7 @@ export class ChatMessagesService {
         geminiModel,
         practiceAreas,
         historySummary,
+        staff,
       );
 
       const onClientClose = () => {
@@ -427,10 +443,12 @@ export class ChatMessagesService {
               practice_area?: string | null;
               lawyers?: string[];
               booking?: AskBookingDraft | null;
+              links?: AskLink[];
             };
             practiceArea = done.practice_area ?? null;
             lawyers = done.lawyers?.length ? done.lawyers : null;
             bookingDraft = toChatBookingDraft(done.booking);
+            links = toChatLinks(done.links);
           }
         }
       } finally {
@@ -452,6 +470,7 @@ export class ChatMessagesService {
         practiceArea,
         lawyers,
         bookingDraft,
+        links,
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
@@ -478,6 +497,7 @@ export class ChatMessagesService {
           practiceArea,
           lawyers,
           bookingDraft,
+          links,
         }),
       );
 
@@ -611,6 +631,19 @@ export class ChatMessagesService {
 
   // The active practice areas, sent with every question so the AI service
   // can tag which one it belongs to (see AskResult.practice_area).
+  // A lawyer's question goes with a data token, so the AI can read the
+  // lawyer's own consultations, clients and earnings to answer it
+  // (staff-ai-assistant.md §4). Admins get theirs at step A1; a client's
+  // question carries none.
+  private async staffContext(userId: number): Promise<AskStaffContext | null> {
+    const user = await this.userService.findOne(userId);
+    if (user?.role !== Role.LAWYER) return null;
+    return {
+      persona: 'lawyer',
+      dataToken: this.dataTokens.sign(user.id, Role.LAWYER),
+    };
+  }
+
   private async getAskPracticeAreas(): Promise<AskPracticeArea[]> {
     const areas = await this.practiceAreaService.findActive();
     return areas.map(({ slug, name }) => ({ slug, name }));
@@ -627,6 +660,7 @@ export class ChatMessagesService {
     geminiProvider: GeminiProvider,
     geminiModel: string,
     practiceAreas: AskPracticeArea[],
+    staff: AskStaffContext | null,
     attachments?: AskAttachment[],
   ) {
     const startedAt = Date.now();
@@ -642,6 +676,7 @@ export class ChatMessagesService {
         geminiModel,
         practiceAreas,
         historySummary,
+        staff,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 
@@ -655,6 +690,7 @@ export class ChatMessagesService {
         practiceArea: aiResult.practice_area ?? null,
         lawyers: aiResult.lawyers?.length ? aiResult.lawyers : null,
         bookingDraft: toChatBookingDraft(aiResult.booking),
+        links: toChatLinks(aiResult.links),
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,

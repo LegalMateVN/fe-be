@@ -26,7 +26,6 @@ class LegalMateApp extends ConsumerWidget {
       darkTheme: AppTheme.dark(),
       themeMode: settings.themeMode,
       routerConfig: ref.watch(routerProvider),
-      scrollBehavior: const AppScrollBehavior(),
       // Chat's realtime connection lives as long as the app does, and an
       // incoming call rings over whatever screen is open. A tap outside a
       // text field puts the keyboard away.

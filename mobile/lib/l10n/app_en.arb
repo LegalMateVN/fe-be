@@ -1014,6 +1014,7 @@
   "deleteChatBody": "\"{title}\" will be deleted for good.",
   "delete": "Delete",
   "thinking": "Thinking...",
+  "answering": "Answering...",
   "answerError": "No answer came back. Please try again.",
   "sources": "Sources",
   "suggestAreaTitle": "{area} lawyers who can help",

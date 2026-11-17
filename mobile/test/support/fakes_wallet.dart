@@ -7,7 +7,6 @@ library;
 
 import 'package:legalmate/services/payment_browser.dart';
 
-
 export 'fakes.dart';
 
 const _created = '2026-11-10T08:30:00.000Z';

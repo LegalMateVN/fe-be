@@ -64,8 +64,6 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       composer.clear();
       _input.clear();
     }
-    // The answer needs the room the keyboard takes.
-    FocusManager.instance.primaryFocus?.unfocus();
     if (_scroll.hasClients) _scroll.jumpTo(0);
   }
 

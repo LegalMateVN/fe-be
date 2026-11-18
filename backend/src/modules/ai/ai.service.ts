@@ -15,6 +15,11 @@ export interface DocumentValidityPayload {
   expiredDate?: string | null;
   validityStatus?: string | null;
   replacedBy?: string | null;
+  // Links to other documents of the store, as labels ("title (số
+  // hiệu)"). An empty list clears. See document/document-relations.ts.
+  replaces?: string[];
+  amends?: string[];
+  amendedBy?: string[];
 }
 
 export interface IngestDocumentPayload extends DocumentValidityPayload {

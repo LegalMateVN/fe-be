@@ -5,6 +5,7 @@ import { Repository } from 'typeorm';
 import { AiService } from '../ai/ai.service';
 import { MinioService } from '../minio/minio.service';
 import { DocumentConversionService } from './document-conversion.service';
+import { DocumentRelationService } from './document-relation.service';
 import { pickValidity, validityPayload } from './document-validity';
 import { DocumentService } from './document.service';
 import { CreateDocumentDto } from './dtos/create-document.dto';
@@ -93,6 +94,22 @@ describe('pickValidity / validityPayload', () => {
   });
 });
 
+// No links: the relation side is covered in document-relations.spec.ts.
+function relationServiceStub() {
+  return {
+    validate: jest.fn().mockResolvedValue(undefined),
+    setRelations: jest.fn().mockResolvedValue([]),
+    outgoingTargetIds: jest.fn().mockResolvedValue([]),
+    neighbourIds: jest.fn().mockResolvedValue([]),
+    recomputeTargets: jest.fn().mockResolvedValue(undefined),
+    pushMetadata: jest.fn().mockResolvedValue(undefined),
+    attachLinks: jest.fn((documents: Document[]) => Promise.resolve(documents)),
+    relationPayload: jest
+      .fn()
+      .mockResolvedValue({ replaces: [], amends: [], amendedBy: [] }),
+  };
+}
+
 describe('DocumentService.updateDocument', () => {
   function setup(existing: Partial<Document>) {
     const repository = {
@@ -113,6 +130,7 @@ describe('DocumentService.updateDocument', () => {
       aiService as unknown as AiService,
       {} as DocumentConversionService,
       {} as ConfigService,
+      relationServiceStub() as unknown as DocumentRelationService,
     );
     return { service, repository, aiService };
   }
@@ -147,6 +165,9 @@ describe('DocumentService.updateDocument', () => {
       expiredDate: '2024-08-01',
       validityStatus: 'expired',
       replacedBy: 'Luật Đất đai 2024',
+      replaces: [],
+      amends: [],
+      amendedBy: [],
     });
   });
 
@@ -205,6 +226,9 @@ describe('DocumentService.updateDocument', () => {
       expiredDate: null,
       validityStatus: 'in_force',
       replacedBy: null,
+      replaces: [],
+      amends: [],
+      amendedBy: [],
     });
   });
 });

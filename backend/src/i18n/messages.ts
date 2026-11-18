@@ -153,6 +153,12 @@ const vi = {
     'Tài liệu này chưa có bản nội dung đã chuẩn hóa',
   'document.restoreFileMissing':
     'Không thể khôi phục: file gốc không còn tồn tại trên hệ thống lưu trữ.',
+  'document.relationSelf': 'Không thể liên kết một văn bản với chính nó',
+  'document.relationDuplicate': 'Mỗi văn bản cũ chỉ được liên kết một lần',
+  'document.relationTargetMissing':
+    'Văn bản cũ được liên kết không tồn tại hoặc đã bị xóa',
+  'document.relationCycle':
+    'Văn bản cũ này đang liên kết ngược lại văn bản hiện tại',
 
   // thinking level
   'thinkingLevel.keyRequired': 'Key là bắt buộc',
@@ -549,6 +555,12 @@ const en: Record<keyof typeof vi, string> = {
     'Normalized content is not available for this document yet',
   'document.restoreFileMissing':
     'Cannot restore: the original file no longer exists in storage.',
+  'document.relationSelf': 'A document cannot be linked to itself',
+  'document.relationDuplicate': 'Each older document can only be linked once',
+  'document.relationTargetMissing':
+    'The linked older document does not exist or has been deleted',
+  'document.relationCycle':
+    'This older document already links back to the current document',
 
   'thinkingLevel.keyRequired': 'Key is required',
   'thinkingLevel.keyFormat':

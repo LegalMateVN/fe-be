@@ -27,6 +27,11 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import {
+  DocumentRelationsField,
+  documentLabel,
+  type DocumentRelationRow,
+} from "@/components/document-relations-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -170,6 +175,31 @@ function validityPayloadOf(form: ValidityForm): DocumentValidity {
     replacedBy: form.replacedBy.trim() || null,
   };
 }
+
+function relationRowsOf(doc: LegalDocument): DocumentRelationRow[] {
+  return [
+    ...(doc.links?.replaces ?? []).map((document) => ({
+      type: "replaces" as const,
+      document,
+    })),
+    ...(doc.links?.amends ?? []).map((document) => ({
+      type: "amends" as const,
+      document,
+    })),
+  ];
+}
+
+// Shown under the title in the table: "Thay thế: X", "Bị sửa đổi, bổ sung
+// bởi: Y"...
+const LINK_LABEL_KEY = [
+  ["replaces", "adminDocuments.linkReplaces"],
+  ["amends", "adminDocuments.linkAmends"],
+  ["replacedBy", "adminDocuments.linkReplacedBy"],
+  ["amendedBy", "adminDocuments.linkAmendedBy"],
+] as const satisfies readonly (readonly [
+  keyof NonNullable<LegalDocument["links"]>,
+  TranslationKey,
+])[];
 
 const FILE_TYPE_CLASS: Record<string, string> = {
   PDF: "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300",
@@ -399,6 +429,7 @@ export default function DocumentsManagementPage() {
   );
   const [title, setTitle] = useState("");
   const [validity, setValidity] = useState<ValidityForm>(EMPTY_VALIDITY);
+  const [relations, setRelations] = useState<DocumentRelationRow[]>([]);
   const setValidityField = <K extends keyof ValidityForm>(
     field: K,
     value: ValidityForm[K],
@@ -505,6 +536,7 @@ export default function DocumentsManagementPage() {
     setEditingDocument(null);
     setTitle("");
     setValidity(EMPTY_VALIDITY);
+    setRelations([]);
     setFile(null);
     setFormError(null);
     setUploadPercent(null);
@@ -516,6 +548,7 @@ export default function DocumentsManagementPage() {
     setEditingDocument(doc);
     setTitle(doc.title);
     setValidity(validityFormOf(doc));
+    setRelations(relationRowsOf(doc));
     setFile(null);
     setFormError(null);
     setUploadPercent(null);
@@ -527,12 +560,17 @@ export default function DocumentsManagementPage() {
     setIsSubmitting(true);
     setFormError(null);
     setUploadPercent(null);
+    const relationInputs = relations.map((row) => ({
+      documentId: row.document.id,
+      type: row.type,
+    }));
 
     try {
       if (editingDocument) {
         await documentService.updateDocument(editingDocument.id, {
           title,
           ...validityPayloadOf(validity),
+          relations: relationInputs,
         });
       } else {
         if (!file) {
@@ -550,7 +588,12 @@ export default function DocumentsManagementPage() {
         // tracked via trackProcessingDocument() below instead of being
         // kept in the page's state.
         const uploadedDocument = await documentService.uploadDocument(
-          { title, file, ...validityPayloadOf(validity) },
+          {
+            title,
+            file,
+            ...validityPayloadOf(validity),
+            relations: relationInputs,
+          },
           {
             onUploadProgress: ({ percent }) => {
               if (percent !== null) setUploadPercent(percent);
@@ -887,6 +930,21 @@ export default function DocumentsManagementPage() {
                 </div>
               </fieldset>
 
+              <fieldset className="min-w-0 space-y-3 rounded-lg border p-3">
+                <legend className="px-1 text-sm font-medium">
+                  {t("adminDocuments.relationsSection")}
+                </legend>
+                <p className="text-xs text-muted-foreground">
+                  {t("adminDocuments.relationsHint")}
+                </p>
+                <DocumentRelationsField
+                  value={relations}
+                  onChange={setRelations}
+                  excludeId={editingDocument?.id}
+                  disabled={isSubmitting}
+                />
+              </fieldset>
+
               {!editingDocument && (
                 <div className="space-y-2">
                   <Label htmlFor="file">{t("adminDocuments.fileLabel")}</Label>
@@ -1076,6 +1134,22 @@ export default function DocumentsManagementPage() {
                           {t(VALIDITY_LABEL_KEY[doc.validityStatus])}
                         </Badge>
                       )}
+                      {LINK_LABEL_KEY.map(([key, labelKey]) => {
+                        const linked = doc.links?.[key] ?? [];
+                        if (linked.length === 0) return null;
+                        const text = `${t(labelKey)}: ${linked
+                          .map(documentLabel)
+                          .join("; ")}`;
+                        return (
+                          <div
+                            key={key}
+                            className="truncate text-xs font-normal text-muted-foreground"
+                            title={text}
+                          >
+                            {text}
+                          </div>
+                        );
+                      })}
                     </TableCell>
                     <TableCell
                       className="truncate text-muted-foreground"

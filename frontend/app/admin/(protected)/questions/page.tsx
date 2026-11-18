@@ -70,14 +70,15 @@ const STATUS_COLORS: Record<string, string> = {
   guide: SERIES.guide,
 };
 
-// The statuses with a line of their own; everything else (out_of_scope,
-// unsafe, prompt_injection, error, service_unavailable, unknown) is
-// named by its own label but drawn in the grey slot.
+// The statuses with a line of their own; everything else (clarify,
+// out_of_scope, unsafe, prompt_injection, error, service_unavailable,
+// unknown) is named by its own label but drawn in the grey slot.
 const STATUS_LABELS: Record<string, TranslationKey> = {
   answered: "adminQuestions.statusAnswered",
   no_context: "adminQuestions.statusNoContext",
   lawyer_info: "adminQuestions.statusLawyerInfo",
   guide: "adminQuestions.statusGuide",
+  clarify: "adminQuestions.statusClarify",
   out_of_scope: "adminQuestions.statusOutOfScope",
   unsafe: "adminQuestions.statusUnsafe",
   prompt_injection: "adminQuestions.statusPromptInjection",

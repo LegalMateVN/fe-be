@@ -223,6 +223,9 @@ abstract final class AnswerStatus {
   // A question about lawyers: their cards follow the answer.
   static const lawyerInfo = 'lawyer_info';
   static const error = 'error';
+  // One short question back instead of an answer (shown as a normal
+  // message; the user's reply is answered, never asked again).
+  static const clarify = 'clarify';
 }
 
 // The user's own 👍/👎 on an answer (backend ChatMessageFeedback). The

@@ -47,6 +47,10 @@ import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 
+import {
+  AnswerFeedback,
+  canRateMessage,
+} from "@/components/answer-feedback";
 import { BookingDraftCard } from "@/components/booking-draft-card";
 import { ChatAttachmentViewer } from "@/components/chat-attachment-viewer";
 import { DocumentCitationViewer } from "@/components/document-citation-viewer";
@@ -3184,6 +3188,15 @@ export default function ChatInterface({
                               <Copy className="w-3.5 h-3.5" />
                             )}
                           </Button>
+                          {activeSessionId &&
+                            msg.status !== "error" &&
+                            canRateMessage(msg.id) && (
+                              <AnswerFeedback
+                                sessionId={activeSessionId}
+                                messageId={msg.id as string}
+                                feedback={msg.feedback}
+                              />
+                            )}
                           {idx === messages.length - 1 && (
                             <Button
                               type="button"

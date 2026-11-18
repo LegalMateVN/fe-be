@@ -2560,6 +2560,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moreOptions => 'More options';
 
   @override
+  String get feedbackGood => 'Good answer';
+
+  @override
+  String get feedbackBad => 'Bad answer';
+
+  @override
+  String get feedbackReasonTitle => 'What was wrong with this answer?';
+
+  @override
+  String get feedbackReasonDescription =>
+      'Optional. It helps the assistant answer better.';
+
+  @override
+  String get feedbackReasonWrong => 'Incorrect';
+
+  @override
+  String get feedbackReasonOutdated => 'Outdated law';
+
+  @override
+  String get feedbackReasonIncomplete => 'Incomplete';
+
+  @override
+  String get feedbackReasonOffTopic => 'Didn\'t answer my question';
+
+  @override
+  String get feedbackReasonHardToRead => 'Hard to understand';
+
+  @override
+  String get feedbackReasonOther => 'Other';
+
+  @override
+  String get feedbackReasonPlaceholder => 'Add details (optional)';
+
+  @override
+  String get feedbackSkip => 'Skip';
+
+  @override
+  String get feedbackSend => 'Send';
+
+  @override
+  String get feedbackError => 'Couldn\'t save your rating. Please try again.';
+
+  @override
   String get noChatResults => 'No conversations found.';
 
   @override

@@ -143,6 +143,13 @@ export class ChatMessage extends Document {
   // existed, or a message saved partway when the user hit Stop.
   @Prop({ type: Number, required: false, default: null })
   responseTimeMs: number | null;
+
+  // The AI service's request_id for this answer (AskResult.request_id) —
+  // the key to look the turn up in the AI's node_metrics.jsonl and logs,
+  // copied onto 👍/👎 feedback (see ChatFeedbackService). null for user
+  // messages, stopped answers and answers from before this field.
+  @Prop({ type: String, required: false, default: null })
+  requestId: string | null;
 }
 
 export const ChatMessageSchema = SchemaFactory.createForClass(ChatMessage);

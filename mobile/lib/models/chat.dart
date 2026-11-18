@@ -225,6 +225,42 @@ abstract final class AnswerStatus {
   static const error = 'error';
 }
 
+// The user's own 👍/👎 on an answer (backend ChatMessageFeedback). The
+// reason only goes with "down".
+abstract final class FeedbackRating {
+  static const up = 'up';
+  static const down = 'down';
+}
+
+// The preset reasons under 👎, as the backend's FeedbackReasonCode.
+const feedbackReasonCodes = [
+  'wrong',
+  'outdated',
+  'incomplete',
+  'off_topic',
+  'hard_to_read',
+  'other',
+];
+
+class MessageFeedback {
+  const MessageFeedback({required this.rating, this.reasonCode, this.reason});
+
+  final String rating;
+  final String? reasonCode;
+  final String? reason;
+
+  static MessageFeedback? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final rating = json['rating'] as String?;
+    if (rating == null) return null;
+    return MessageFeedback(
+      rating: rating,
+      reasonCode: json['reasonCode'] as String?,
+      reason: json['reason'] as String?,
+    );
+  }
+}
+
 class ChatMessage {
   const ChatMessage({
     required this.id,
@@ -238,6 +274,7 @@ class ChatMessage {
     this.bookingDraft,
     this.attachments = const [],
     this.language,
+    this.feedback,
     this.pending = false,
     this.placeholder = false,
   });
@@ -258,6 +295,8 @@ class ChatMessage {
   // The language the AI answered in ("Vietnamese", "English"): the
   // "Sources" label follows it, not the app's language.
   final String? language;
+  // The current user's 👍/👎, null when not rated.
+  final MessageFeedback? feedback;
   // An answer still streaming in.
   final bool pending;
   // `content` is a progress note ("Reading the attachment..."), not the
@@ -276,6 +315,7 @@ class ChatMessage {
     BookingDraft? Function()? bookingDraft,
     List<ChatAttachment>? attachments,
     String? Function()? language,
+    MessageFeedback? Function()? feedback,
     bool? pending,
     bool? placeholder,
   }) => ChatMessage(
@@ -290,6 +330,7 @@ class ChatMessage {
     bookingDraft: bookingDraft != null ? bookingDraft() : this.bookingDraft,
     attachments: attachments ?? this.attachments,
     language: language != null ? language() : this.language,
+    feedback: feedback != null ? feedback() : this.feedback,
     pending: pending ?? this.pending,
     placeholder: placeholder ?? this.placeholder,
   );
@@ -306,6 +347,7 @@ class ChatMessage {
     bookingDraft: BookingDraft.fromJson(json['bookingDraft']),
     attachments: attachmentsFromJson(json['attachments']),
     language: json['language'] as String?,
+    feedback: MessageFeedback.fromJson(json['feedback']),
   );
 }
 

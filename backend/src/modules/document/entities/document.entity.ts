@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 import { DocumentIngestionStatus } from '../enums/documentIngestionStatus.enum';
 import { DocumentValidityStatus } from '../enums/documentValidityStatus.enum';
+import type { DocumentLinks, LinkedValidity } from '../document-relations';
 
 @Entity('documents')
 export class Document {
@@ -119,6 +120,18 @@ export class Document {
   // đai 2024 (31/2024/QH15)") — it may not be in the store at all.
   @Column({ type: 'varchar', length: 255, nullable: true })
   replacedBy: string | null;
+
+  // Which of validityStatus / expiredDate / replacedBy were set by links
+  // from newer documents (DocumentRelation), with the value each had
+  // before. A field stays "owned" by the links only while it still holds
+  // the value they wrote: once the admin types something else by hand it
+  // is left alone. See document-relations.ts.
+  @Column({ type: 'jsonb', nullable: true })
+  linkedValidity: LinkedValidity | null;
+
+  // Not a column: the links to / from other documents, attached by
+  // DocumentRelationService.attachLinks for the admin screens.
+  links?: DocumentLinks;
 
   @Column({ default: false })
   isDeleted: boolean;

@@ -5,11 +5,27 @@ import { firstValueFrom } from 'rxjs';
 import { Readable } from 'stream';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 
-export interface IngestDocumentPayload {
+// Validity of a legal document (see Document.validityStatus), in the
+// shape the AI service's IngestDocumentRequest/UpdateDocumentMetadataRequest
+// accept. Optional on both sides, so either service can be deployed first.
+export interface DocumentValidityPayload {
+  documentNumber?: string | null;
+  issuedDate?: string | null;
+  effectiveDate?: string | null;
+  expiredDate?: string | null;
+  validityStatus?: string | null;
+  replacedBy?: string | null;
+}
+
+export interface IngestDocumentPayload extends DocumentValidityPayload {
   documentId: number;
   objectKey: string;
   originalFileName: string;
   title: string;
+}
+
+export interface UpdateDocumentMetadataPayload extends DocumentValidityPayload {
+  title?: string;
 }
 
 export interface IngestDocumentResult {
@@ -31,7 +47,7 @@ export interface DeleteDocumentChunksResult {
 
 export interface UpdateDocumentMetadataResult {
   document_id: number;
-  title: string;
+  title: string | null;
   postgres_updated: number;
   elasticsearch_updated: number;
 }
@@ -224,16 +240,18 @@ export class AiService {
     return response.data;
   }
 
+  // Only the fields in `payload` change on the AI side (a missing field is
+  // left as is, null clears it).
   async updateDocumentMetadata(
     documentId: number,
-    title: string,
+    payload: UpdateDocumentMetadataPayload,
   ): Promise<UpdateDocumentMetadataResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
       this.httpService.patch<UpdateDocumentMetadataResult>(
         `${baseUrl}/ingestions/documents/${documentId}/metadata`,
-        { title },
+        payload,
       ),
     );
 

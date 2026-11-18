@@ -5,7 +5,21 @@ export type DocumentIngestionStatus =
   | "failed"
   | "cancelled";
 
-export interface LegalDocument {
+// Whether the law still applies (ai-upgrade-plan.md Phần 4, mục E) — the
+// AI ranks expired documents lower and says so when it cites one.
+export type DocumentValidityStatus = "in_force" | "expired" | "partially_expired";
+
+export interface DocumentValidity {
+  documentNumber: string | null;
+  // Calendar dates, "YYYY-MM-DD".
+  issuedDate: string | null;
+  effectiveDate: string | null;
+  expiredDate: string | null;
+  validityStatus: DocumentValidityStatus;
+  replacedBy: string | null;
+}
+
+export interface LegalDocument extends DocumentValidity {
   id: number;
   // Used to route "/documents/:slug/view" instead of exposing `id` in the
   // URL.
@@ -28,13 +42,13 @@ export interface LegalDocument {
   updatedAt: string;
 }
 
-export interface UploadDocumentPayload {
+export interface UploadDocumentPayload extends Partial<DocumentValidity> {
   title: string;
   file: File;
 }
 
-export interface UpdateDocumentPayload {
-  title: string;
+export interface UpdateDocumentPayload extends Partial<DocumentValidity> {
+  title?: string;
 }
 
 export interface DocumentViewUrl {

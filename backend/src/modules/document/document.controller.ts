@@ -279,11 +279,11 @@ export class DocumentController {
 
   @Patch(':id')
   @ApiUpdateDocumentTitle()
-  async updateTitle(
+  async updateDocument(
     @Param('id', ParseIntPipe) id: number,
     @Body() updateDocumentDto: UpdateDocumentDto,
   ): Promise<ResponseData<Document>> {
-    const document = await this.documentService.updateTitle(
+    const document = await this.documentService.updateDocument(
       id,
       updateDocumentDto,
     );

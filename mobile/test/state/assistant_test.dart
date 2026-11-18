@@ -183,6 +183,61 @@ void main() {
     expect(state().messages, isEmpty);
   });
 
+  test(
+    '👍/👎: loads the stored rating, re-rates, and reverts on failure',
+    () async {
+      backend.on(
+        'GET /chats/sessions/2/messages',
+        (_) => FakeResponse.ok({
+          'messages': [
+            {'_id': 'a', 'role': 'user', 'content': 'Câu hỏi'},
+            {
+              '_id': 'b',
+              'role': 'assistant',
+              'content': 'Trả lời',
+              'feedback': {'rating': 'up', 'reasonCode': null, 'reason': null},
+            },
+          ],
+          'nextCursor': null,
+        }),
+      );
+      backend.on(
+        'POST /chats/messages/b/feedback',
+        (request) => FakeResponse.ok(
+          (request.data as Map)['rating'] == null ? null : request.data,
+        ),
+      );
+      await started();
+      await controller().openSession(state().sessions.last);
+      expect(state().messages.last.feedback?.rating, 'up');
+
+      expect(
+        await controller().rateAnswer(
+          'b',
+          const MessageFeedback(
+            rating: 'down',
+            reasonCode: 'outdated',
+            reason: 'Luật đã sửa',
+          ),
+        ),
+        isTrue,
+      );
+      expect(backend.requestsTo('POST /chats/messages/b/feedback').last.data, {
+        'rating': 'down',
+        'reasonCode': 'outdated',
+        'reason': 'Luật đã sửa',
+      });
+      expect(state().messages.last.feedback?.reasonCode, 'outdated');
+
+      backend.on(
+        'POST /chats/messages/b/feedback',
+        (_) => FakeResponse.error(500, 'down'),
+      );
+      expect(await controller().rateAnswer('b', null), isFalse);
+      expect(state().messages.last.feedback?.rating, 'down');
+    },
+  );
+
   test('older pages go above the loaded ones, all oldest first', () async {
     backend.on('GET /chats/sessions/2/messages', (request) {
       final cursor = request.queryParameters['cursor'];

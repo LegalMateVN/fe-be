@@ -690,8 +690,12 @@ export default function DocumentsManagementPage() {
           >
             <Plus className="w-4 h-4 mr-2" /> {t("adminDocuments.uploadButton")}
           </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
+          {/* The form grew past the viewport once the validity section was
+              added, cutting off the title and the footer buttons. Cap the
+              dialog at the viewport height, keep header/footer fixed and let
+              only the form body scroll. */}
+          <DialogContent className="flex max-h-[min(90dvh,calc(100dvh-2rem))] flex-col sm:max-w-xl">
+            <DialogHeader className="shrink-0 pr-8">
               <DialogTitle>
                 {editingDocument
                   ? t("adminDocuments.editTitle")
@@ -717,7 +721,10 @@ export default function DocumentsManagementPage() {
               // it) visually overflowed the dialog's bounds no matter how
               // much min-w-0/flex-1 was added further down — this is the
               // actual boundary that needed to allow shrinking.
-              className="min-w-0 space-y-4"
+              // min-h-0 + overflow-y-auto make this the scrolling region
+              // inside the height-capped flex column; the negative margin /
+              // padding pair keeps focus rings from being clipped.
+              className="-mx-4 min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto px-4 py-1"
             >
               {!editingDocument && (
                 // Only on the upload path (not the rename-only edit path,
@@ -794,8 +801,8 @@ export default function DocumentsManagementPage() {
                 <p className="text-xs text-muted-foreground">
                   {t("adminDocuments.validityHint")}
                 </p>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div className="space-y-1.5">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-6">
+                  <div className="space-y-1.5 sm:col-span-3">
                     <Label htmlFor="documentNumber">
                       {t("adminDocuments.documentNumberLabel")}
                     </Label>
@@ -810,7 +817,7 @@ export default function DocumentsManagementPage() {
                       placeholder={t("adminDocuments.documentNumberPlaceholder")}
                     />
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-1.5 sm:col-span-3">
                     <Label htmlFor="validityStatus">
                       {t("adminDocuments.validityStatusLabel")}
                     </Label>
@@ -849,7 +856,7 @@ export default function DocumentsManagementPage() {
                       ["expiredDate", "adminDocuments.expiredDateLabel"],
                     ] as const
                   ).map(([field, labelKey]) => (
-                    <div key={field} className="space-y-1.5">
+                    <div key={field} className="space-y-1.5 sm:col-span-2">
                       <Label htmlFor={field}>{t(labelKey)}</Label>
                       <Input
                         id={field}
@@ -862,7 +869,7 @@ export default function DocumentsManagementPage() {
                       />
                     </div>
                   ))}
-                  <div className="space-y-1.5 sm:col-span-2">
+                  <div className="space-y-1.5 sm:col-span-6">
                     <Label htmlFor="replacedBy">
                       {t("adminDocuments.replacedByLabel")}
                     </Label>
@@ -893,7 +900,7 @@ export default function DocumentsManagementPage() {
               )}
             </form>
 
-            <DialogFooter>
+            <DialogFooter className="shrink-0">
               <Button
                 type="button"
                 variant="outline"

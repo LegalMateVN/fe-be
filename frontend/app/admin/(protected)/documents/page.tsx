@@ -57,6 +57,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useDocumentTitle } from "@/hooks/use-document-title";
@@ -70,6 +77,8 @@ import { useDocumentProcessingStore } from "@/store/document-processing-store";
 import {
   isDocxMimeType,
   type DocumentIngestionStatus,
+  type DocumentValidity,
+  type DocumentValidityStatus,
   type LegalDocument,
 } from "@/types/document";
 
@@ -107,6 +116,60 @@ const STATUS_CLASS: Partial<Record<DocumentIngestionStatus, string>> = {
   cancelled:
     "border-slate-300 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300",
 };
+
+// Validity of the document (ai-upgrade-plan.md Phần 4, mục E) — see
+// DocumentValidity.
+const VALIDITY_LABEL_KEY: Record<DocumentValidityStatus, TranslationKey> = {
+  in_force: "adminDocuments.validityInForce",
+  expired: "adminDocuments.validityExpired",
+  partially_expired: "adminDocuments.validityPartiallyExpired",
+};
+
+const VALIDITY_CLASS: Partial<Record<DocumentValidityStatus, string>> = {
+  expired:
+    "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300",
+  partially_expired:
+    "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300",
+};
+
+// The form keeps every field as a string ("" = empty) for the inputs.
+type ValidityForm = {
+  [K in keyof DocumentValidity]: K extends "validityStatus"
+    ? DocumentValidityStatus
+    : string;
+};
+
+const EMPTY_VALIDITY: ValidityForm = {
+  documentNumber: "",
+  issuedDate: "",
+  effectiveDate: "",
+  expiredDate: "",
+  validityStatus: "in_force",
+  replacedBy: "",
+};
+
+function validityFormOf(doc: LegalDocument): ValidityForm {
+  return {
+    documentNumber: doc.documentNumber ?? "",
+    issuedDate: doc.issuedDate?.slice(0, 10) ?? "",
+    effectiveDate: doc.effectiveDate?.slice(0, 10) ?? "",
+    expiredDate: doc.expiredDate?.slice(0, 10) ?? "",
+    validityStatus: doc.validityStatus ?? "in_force",
+    replacedBy: doc.replacedBy ?? "",
+  };
+}
+
+// Empty inputs become null, which clears the field on edit.
+function validityPayloadOf(form: ValidityForm): DocumentValidity {
+  return {
+    documentNumber: form.documentNumber.trim() || null,
+    issuedDate: form.issuedDate || null,
+    effectiveDate: form.effectiveDate || null,
+    expiredDate: form.expiredDate || null,
+    validityStatus: form.validityStatus,
+    replacedBy: form.replacedBy.trim() || null,
+  };
+}
 
 const FILE_TYPE_CLASS: Record<string, string> = {
   PDF: "border-red-200 bg-red-50 text-red-700 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300",
@@ -335,6 +398,11 @@ export default function DocumentsManagementPage() {
     null,
   );
   const [title, setTitle] = useState("");
+  const [validity, setValidity] = useState<ValidityForm>(EMPTY_VALIDITY);
+  const setValidityField = <K extends keyof ValidityForm>(
+    field: K,
+    value: ValidityForm[K],
+  ) => setValidity((current) => ({ ...current, [field]: value }));
   const [file, setFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -436,6 +504,7 @@ export default function DocumentsManagementPage() {
   const handleOpenUpload = () => {
     setEditingDocument(null);
     setTitle("");
+    setValidity(EMPTY_VALIDITY);
     setFile(null);
     setFormError(null);
     setUploadPercent(null);
@@ -446,6 +515,7 @@ export default function DocumentsManagementPage() {
   const handleOpenEdit = (doc: LegalDocument) => {
     setEditingDocument(doc);
     setTitle(doc.title);
+    setValidity(validityFormOf(doc));
     setFile(null);
     setFormError(null);
     setUploadPercent(null);
@@ -460,8 +530,9 @@ export default function DocumentsManagementPage() {
 
     try {
       if (editingDocument) {
-        await documentService.updateDocumentTitle(editingDocument.id, {
+        await documentService.updateDocument(editingDocument.id, {
           title,
+          ...validityPayloadOf(validity),
         });
       } else {
         if (!file) {
@@ -479,7 +550,7 @@ export default function DocumentsManagementPage() {
         // tracked via trackProcessingDocument() below instead of being
         // kept in the page's state.
         const uploadedDocument = await documentService.uploadDocument(
-          { title, file },
+          { title, file, ...validityPayloadOf(validity) },
           {
             onUploadProgress: ({ percent }) => {
               if (percent !== null) setUploadPercent(percent);
@@ -716,6 +787,99 @@ export default function DocumentsManagementPage() {
                 />
               </div>
 
+              <fieldset className="space-y-3 rounded-lg border p-3">
+                <legend className="px-1 text-sm font-medium">
+                  {t("adminDocuments.validitySection")}
+                </legend>
+                <p className="text-xs text-muted-foreground">
+                  {t("adminDocuments.validityHint")}
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="documentNumber">
+                      {t("adminDocuments.documentNumberLabel")}
+                    </Label>
+                    <Input
+                      id="documentNumber"
+                      maxLength={100}
+                      value={validity.documentNumber}
+                      onChange={(e) =>
+                        setValidityField("documentNumber", e.target.value)
+                      }
+                      disabled={isSubmitting}
+                      placeholder={t("adminDocuments.documentNumberPlaceholder")}
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label htmlFor="validityStatus">
+                      {t("adminDocuments.validityStatusLabel")}
+                    </Label>
+                    <Select
+                      value={validity.validityStatus}
+                      onValueChange={(value) =>
+                        setValidityField(
+                          "validityStatus",
+                          value as DocumentValidityStatus,
+                        )
+                      }
+                      disabled={isSubmitting}
+                    >
+                      <SelectTrigger id="validityStatus" className="w-full">
+                        <SelectValue>
+                          {t(VALIDITY_LABEL_KEY[validity.validityStatus])}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(
+                          Object.keys(
+                            VALIDITY_LABEL_KEY,
+                          ) as DocumentValidityStatus[]
+                        ).map((status) => (
+                          <SelectItem key={status} value={status}>
+                            {t(VALIDITY_LABEL_KEY[status])}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  {(
+                    [
+                      ["issuedDate", "adminDocuments.issuedDateLabel"],
+                      ["effectiveDate", "adminDocuments.effectiveDateLabel"],
+                      ["expiredDate", "adminDocuments.expiredDateLabel"],
+                    ] as const
+                  ).map(([field, labelKey]) => (
+                    <div key={field} className="space-y-1.5">
+                      <Label htmlFor={field}>{t(labelKey)}</Label>
+                      <Input
+                        id={field}
+                        type="date"
+                        value={validity[field]}
+                        onChange={(e) =>
+                          setValidityField(field, e.target.value)
+                        }
+                        disabled={isSubmitting}
+                      />
+                    </div>
+                  ))}
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="replacedBy">
+                      {t("adminDocuments.replacedByLabel")}
+                    </Label>
+                    <Input
+                      id="replacedBy"
+                      maxLength={255}
+                      value={validity.replacedBy}
+                      onChange={(e) =>
+                        setValidityField("replacedBy", e.target.value)
+                      }
+                      disabled={isSubmitting}
+                      placeholder={t("adminDocuments.replacedByPlaceholder")}
+                    />
+                  </div>
+                </div>
+              </fieldset>
+
               {!editingDocument && (
                 <div className="space-y-2">
                   <Label htmlFor="file">{t("adminDocuments.fileLabel")}</Label>
@@ -894,6 +1058,17 @@ export default function DocumentsManagementPage() {
                       title={doc.title}
                     >
                       {doc.title}
+                      {doc.validityStatus && VALIDITY_CLASS[doc.validityStatus] && (
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "ml-2 align-middle text-xs",
+                            VALIDITY_CLASS[doc.validityStatus],
+                          )}
+                        >
+                          {t(VALIDITY_LABEL_KEY[doc.validityStatus])}
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell
                       className="truncate text-muted-foreground"

@@ -16,6 +16,7 @@ import { t } from 'src/i18n/messages';
 import { AiService } from '../ai/ai.service';
 import { MinioService } from '../minio/minio.service';
 import { DocumentConversionService } from './document-conversion.service';
+import { pickValidity, validityPayload } from './document-validity';
 import { CreateDocumentDto } from './dtos/create-document.dto';
 import {
   DocumentDeletedFilter,
@@ -26,6 +27,7 @@ import {
 import { UpdateDocumentDto } from './dtos/update-document.dto';
 import { Document } from './entities/document.entity';
 import { DocumentIngestionStatus } from './enums/documentIngestionStatus.enum';
+import { DocumentValidityStatus } from './enums/documentValidityStatus.enum';
 
 const ALLOWED_MIME_TYPES = [
   'application/pdf',
@@ -109,6 +111,9 @@ export class DocumentService {
     }
 
     const document = this.documentRepository.create({
+      ...pickValidity(createDocumentDto),
+      validityStatus:
+        createDocumentDto.validityStatus ?? DocumentValidityStatus.IN_FORCE,
       title: createDocumentDto.title,
       slug: randomUUID(),
       originalFileName: file.originalname,
@@ -145,6 +150,7 @@ export class DocumentService {
         objectKey: document.objectKey,
         originalFileName: document.originalFileName,
         title: document.title,
+        ...validityPayload(document),
       });
 
       if (result.cancelled) {
@@ -198,7 +204,7 @@ export class DocumentService {
     // The admin needs to see soft-deleted documents too (with a badge +
     // restore button on the FE), so this management list doesn't filter
     // by isDeleted — edit/delete/view operations still block a deleted
-    // document in findOne/updateTitle/softDelete/getViewUrl.
+    // document in findOne/updateDocument/softDelete/getViewUrl.
     const qb = this.documentRepository.createQueryBuilder('document');
 
     if (query.search?.trim()) {
@@ -407,7 +413,12 @@ export class DocumentService {
     return this.minioService.getObjectStream(document.normalizedObjectKey);
   }
 
-  async updateTitle(
+  // Edits the title and/or validity (only the fields sent), then copies
+  // the change into the AI service's chunk metadata so retrieval and the
+  // answer use it right away, without re-ingesting. Best effort like
+  // before: an AI-side failure is logged, the edit is kept, and the next
+  // edit or a re-ingest (restore) brings the chunks up to date.
+  async updateDocument(
     id: number,
     updateDocumentDto: UpdateDocumentDto,
   ): Promise<Document | null> {
@@ -422,14 +433,22 @@ export class DocumentService {
       return null;
     }
 
-    document.title = updateDocumentDto.title;
+    if (updateDocumentDto.title !== undefined) {
+      document.title = updateDocumentDto.title;
+    }
+    const validity = pickValidity(updateDocumentDto);
+    Object.assign(document, validity);
+    // null means "back to the default" for the one non-nullable column.
+    if (validity.validityStatus === null) {
+      document.validityStatus = DocumentValidityStatus.IN_FORCE;
+    }
 
     const updatedDocument = await this.documentRepository.save(document);
 
     try {
       const metadataResult = await this.aiService.updateDocumentMetadata(
         updatedDocument.id,
-        updatedDocument.title,
+        { title: updatedDocument.title, ...validityPayload(updatedDocument) },
       );
 
       this.logger.log(

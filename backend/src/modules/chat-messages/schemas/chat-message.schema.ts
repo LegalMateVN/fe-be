@@ -88,7 +88,8 @@ export class ChatMessage extends Document {
   @Prop({ type: String, required: false, default: null })
   language: string | null;
 
-  // The AI service's status for this answer ("answered", "no_context",
+  // The AI service's status for this answer ("answered", "clarify" — one
+  // short question back instead of an answer, "no_context",
   // "out_of_scope", "error"...) — only on role="assistant" messages, null
   // for user messages, an answer the user stopped mid-way, and messages
   // predating this field. Kept so a reloaded session still shows what

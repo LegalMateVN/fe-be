@@ -183,6 +183,47 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     );
   });
 
+  it('stores a clarifying question as status clarify and resends it next turn', async () => {
+    const askStream = jest
+      .fn()
+      .mockResolvedValue(
+        aiStream(
+          { type: 'citations', citations: [] },
+          { type: 'chunk', text: 'Bạn ký hợp đồng lao động loại nào?' },
+          { type: 'done', status: 'clarify', token_usage: tokenUsage },
+        ),
+      );
+    const { service, saved } = setup(askStream, [
+      {
+        role: 'assistant',
+        content: 'Bạn ký hợp đồng lao động loại nào?',
+        status: 'clarify',
+      },
+      { role: 'user', content: 'Công ty cho tôi nghỉ việc có đúng không?' },
+    ]);
+    const { res, events } = fakeResponse();
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'Không xác định thời hạn' },
+      res,
+    );
+
+    const askArgs = askStream.mock.calls[0] as Parameters<
+      AiService['askStream']
+    >;
+    expect(askArgs[1]).toContainEqual(
+      expect.objectContaining({ role: 'assistant', status: 'clarify' }),
+    );
+    expect(
+      saved.find((row) => row.role === MessageRole.ASSISTANT),
+    ).toMatchObject({ status: 'clarify', citations: [] });
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'message_saved', status: 'clarify' }),
+    );
+  });
+
   it('resends each past answer status with the history', async () => {
     const askStream = jest
       .fn()

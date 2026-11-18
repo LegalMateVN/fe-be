@@ -6,6 +6,9 @@ import type {
   ChatMessageDto,
   ChatSessionDto,
   Citation,
+  FeedbackRating,
+  FeedbackReasonCode,
+  MessageFeedback,
   GetMessagesPage,
   GetSessionsPage,
   UploadedAttachment,
@@ -101,6 +104,25 @@ export async function getMessageExportUrl(
     `/chats/sessions/${sessionId}/messages/${messageId}/export-url`,
   );
   return response.data.data.url;
+}
+
+// 👍/👎 on an AI answer (only the chat's owner, only assistant messages).
+// rating=null clears it. Returns the rating now stored (null if cleared).
+export async function setMessageFeedback(
+  messageId: string | number,
+  rating: FeedbackRating | null,
+  reasonCode?: FeedbackReasonCode | null,
+  reason?: string | null,
+): Promise<MessageFeedback | null> {
+  const response = await apiClient.post<ApiEnvelope<MessageFeedback | null>>(
+    `/chats/messages/${messageId}/feedback`,
+    {
+      rating,
+      ...(reasonCode !== undefined ? { reasonCode } : {}),
+      ...(reason !== undefined ? { reason } : {}),
+    },
+  );
+  return response.data.data;
 }
 
 export async function sendMessage(

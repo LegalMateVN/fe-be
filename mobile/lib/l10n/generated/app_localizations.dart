@@ -4484,6 +4484,90 @@ abstract class AppLocalizations {
   /// **'Tuỳ chọn khác'**
   String get moreOptions;
 
+  /// No description provided for @feedbackGood.
+  ///
+  /// In vi, this message translates to:
+  /// **'Câu trả lời tốt'**
+  String get feedbackGood;
+
+  /// No description provided for @feedbackBad.
+  ///
+  /// In vi, this message translates to:
+  /// **'Câu trả lời chưa tốt'**
+  String get feedbackBad;
+
+  /// No description provided for @feedbackReasonTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Câu trả lời chưa tốt ở đâu?'**
+  String get feedbackReasonTitle;
+
+  /// No description provided for @feedbackReasonDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không bắt buộc. Góp ý giúp trợ lý trả lời tốt hơn.'**
+  String get feedbackReasonDescription;
+
+  /// No description provided for @feedbackReasonWrong.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sai thông tin'**
+  String get feedbackReasonWrong;
+
+  /// No description provided for @feedbackReasonOutdated.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật đã cũ'**
+  String get feedbackReasonOutdated;
+
+  /// No description provided for @feedbackReasonIncomplete.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thiếu ý'**
+  String get feedbackReasonIncomplete;
+
+  /// No description provided for @feedbackReasonOffTopic.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không đúng câu hỏi'**
+  String get feedbackReasonOffTopic;
+
+  /// No description provided for @feedbackReasonHardToRead.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khó hiểu'**
+  String get feedbackReasonHardToRead;
+
+  /// No description provided for @feedbackReasonOther.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khác'**
+  String get feedbackReasonOther;
+
+  /// No description provided for @feedbackReasonPlaceholder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm chi tiết (tuỳ chọn)'**
+  String get feedbackReasonPlaceholder;
+
+  /// No description provided for @feedbackSkip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ qua'**
+  String get feedbackSkip;
+
+  /// No description provided for @feedbackSend.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi'**
+  String get feedbackSend;
+
+  /// No description provided for @feedbackError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không lưu được đánh giá. Vui lòng thử lại.'**
+  String get feedbackError;
+
   /// No description provided for @noChatResults.
   ///
   /// In vi, this message translates to:

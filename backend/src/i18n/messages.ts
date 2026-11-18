@@ -194,6 +194,8 @@ const vi = {
     'File "{fileName}" đã hết hạn (đính kèm quá lâu mà chưa gửi), vui lòng xoá và đính kèm lại file này.',
   'chat.contentTooLong':
     'Nội dung tin nhắn quá dài, vui lòng rút gọn hoặc gửi dưới dạng file đính kèm.',
+  'chat.messageNotFound': 'Không tìm thấy tin nhắn',
+  'chat.feedbackOnlyAssistant': 'Chỉ có thể đánh giá câu trả lời của trợ lý AI',
   'chat.tokenQuotaExceeded':
     'Bạn đã dùng hết giới hạn token trong khung giờ hiện tại. Vui lòng thử lại sau khoảng {minutes} phút.',
 
@@ -594,6 +596,9 @@ const en: Record<keyof typeof vi, string> = {
     'File "{fileName}" has expired (it was attached too long before sending) — please remove it and attach the file again.',
   'chat.contentTooLong':
     'The message content is too long — please shorten it or send it as an attachment instead.',
+  'chat.messageNotFound': 'Message not found',
+  'chat.feedbackOnlyAssistant':
+    'Only answers from the AI assistant can be rated',
   'chat.tokenQuotaExceeded':
     'You have used up your token quota for the current window. Please try again in about {minutes} minute(s).',
 

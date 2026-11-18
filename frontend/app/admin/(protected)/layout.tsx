@@ -10,6 +10,7 @@ import {
   Flag,
   BrainCircuit,
   HelpCircle,
+  ThumbsDown,
   ChevronsUpDown,
   LayoutDashboard,
   Scale,
@@ -256,6 +257,16 @@ export default function AdminLayout({
                   >
                     <HelpCircle />
                     <span>{t("adminLayout.navQuestions")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/chat-feedback"}
+                    render={<Link href="/admin/chat-feedback" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <ThumbsDown />
+                    <span>{t("adminLayout.navChatFeedback")}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>

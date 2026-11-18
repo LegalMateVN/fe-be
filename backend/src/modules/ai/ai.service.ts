@@ -170,6 +170,9 @@ export interface AskResult {
   // The booking a "lawyer_info" answer pre-filled, if the user asked to
   // book — see AskBookingDraft.
   booking?: AskBookingDraft | null;
+  // The AI service's id for this turn — the key of its node_metrics.jsonl
+  // rows and log lines. Absent from an AI service older than this field.
+  request_id?: string | null;
 }
 
 // A practice area the AI service's intent guard may tag the question with

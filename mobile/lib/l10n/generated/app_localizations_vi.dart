@@ -2518,6 +2518,49 @@ class AppLocalizationsVi extends AppLocalizations {
   String get moreOptions => 'Tuỳ chọn khác';
 
   @override
+  String get feedbackGood => 'Câu trả lời tốt';
+
+  @override
+  String get feedbackBad => 'Câu trả lời chưa tốt';
+
+  @override
+  String get feedbackReasonTitle => 'Câu trả lời chưa tốt ở đâu?';
+
+  @override
+  String get feedbackReasonDescription =>
+      'Không bắt buộc. Góp ý giúp trợ lý trả lời tốt hơn.';
+
+  @override
+  String get feedbackReasonWrong => 'Sai thông tin';
+
+  @override
+  String get feedbackReasonOutdated => 'Luật đã cũ';
+
+  @override
+  String get feedbackReasonIncomplete => 'Thiếu ý';
+
+  @override
+  String get feedbackReasonOffTopic => 'Không đúng câu hỏi';
+
+  @override
+  String get feedbackReasonHardToRead => 'Khó hiểu';
+
+  @override
+  String get feedbackReasonOther => 'Khác';
+
+  @override
+  String get feedbackReasonPlaceholder => 'Thêm chi tiết (tuỳ chọn)';
+
+  @override
+  String get feedbackSkip => 'Bỏ qua';
+
+  @override
+  String get feedbackSend => 'Gửi';
+
+  @override
+  String get feedbackError => 'Không lưu được đánh giá. Vui lòng thử lại.';
+
+  @override
   String get noChatResults => 'Không tìm thấy cuộc trò chuyện nào.';
 
   @override

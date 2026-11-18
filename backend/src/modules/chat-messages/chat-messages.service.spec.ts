@@ -4,6 +4,7 @@ import { Model } from 'mongoose';
 import { Readable } from 'stream';
 import { formatSseEvent } from '../../global/sse';
 import { AiService } from '../ai/ai.service';
+import { ChatFeedbackService } from '../chat-feedback/chat-feedback.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
@@ -131,6 +132,9 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
       } as unknown as PracticeAreaService,
       model as unknown as Model<ChatMessage>,
       historyMemory,
+      {
+        getMyFeedback: jest.fn().mockResolvedValue(new Map()),
+      } as unknown as ChatFeedbackService,
     );
     return { service, saved, scheduleSummary };
   }
@@ -146,6 +150,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
           token_usage: tokenUsage,
           language: 'Vietnamese',
           practice_area: 'dat-dai',
+          request_id: 'req-abc',
         },
       ),
     );
@@ -167,6 +172,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     expect(answer).toMatchObject({
       status: 'no_context',
       practiceArea: 'dat-dai',
+      requestId: 'req-abc',
     });
     expect(events).toContainEqual(
       expect.objectContaining({

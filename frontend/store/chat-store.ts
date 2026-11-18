@@ -8,6 +8,7 @@ import type {
   Citation,
   ComposerAttachment,
   Message,
+  MessageFeedback,
 } from "@/types/chat";
 import { translate } from "@/lib/i18n/translations";
 import { useLocaleStore } from "@/store/locale-store";
@@ -102,6 +103,13 @@ interface ChatState {
     attachments?: AttachmentPayload[],
   ) => Promise<void>;
   stopGenerating: (sessionId: number) => void;
+  // Patches the user's 👍/👎 on one answer in local state (the caller
+  // has already sent it, or is about to — see AnswerFeedback).
+  setMessageFeedback: (
+    sessionId: number,
+    messageId: string | number,
+    feedback: MessageFeedback | null,
+  ) => void;
 }
 
 // "11:40": hours and minutes, like every other time in the app (the
@@ -122,6 +130,7 @@ const toMessage = (dto: ChatMessageDto, index: number): Message => ({
   practiceArea: dto.practiceArea ?? undefined,
   lawyers: dto.lawyers ?? undefined,
   bookingDraft: dto.bookingDraft ?? undefined,
+  feedback: dto.feedback ?? null,
 });
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -793,6 +802,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
         };
       });
     }
+  },
+
+  setMessageFeedback: (sessionId, messageId, feedback) => {
+    set((state) => ({
+      messagesBySession: {
+        ...state.messagesBySession,
+        [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
+          m.id === messageId ? { ...m, feedback } : m,
+        ),
+      },
+    }));
   },
 
   stopGenerating: (sessionId) => {

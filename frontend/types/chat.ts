@@ -145,6 +145,23 @@ export interface ChatBookingDraft {
   problemDescription: string;
 }
 
+// 👍/👎 on an AI answer — FeedbackRating / FeedbackReasonCode on the BE
+// (chat-message-feedback.entity.ts). The reason only goes with "down".
+export type FeedbackRating = "up" | "down";
+export type FeedbackReasonCode =
+  | "wrong"
+  | "outdated"
+  | "incomplete"
+  | "off_topic"
+  | "hard_to_read"
+  | "other";
+
+export interface MessageFeedback {
+  rating: FeedbackRating;
+  reasonCode: FeedbackReasonCode | null;
+  reason: string | null;
+}
+
 export interface Message {
   id: number | string;
   role: "user" | "assistant";
@@ -176,6 +193,8 @@ export interface Message {
   // spinner similar to the AI "thinking" state. The first real content
   // chunk clears this flag (see onStatus/onChunk in chat-store.ts).
   isStatusPlaceholder?: boolean;
+  // The current user's own 👍/👎 on this answer (null = not rated).
+  feedback?: MessageFeedback | null;
 }
 
 export interface ChatHistoryItem {
@@ -213,6 +232,7 @@ export interface ChatMessageDto {
   practiceArea?: string | null;
   lawyers?: string[] | null;
   bookingDraft?: ChatBookingDraft | null;
+  feedback?: MessageFeedback | null;
 }
 
 // GET .../messages returns pages, newest first — see

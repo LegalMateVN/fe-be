@@ -235,6 +235,22 @@ class ChatService {
     return (response.data!['data'] as Map<String, dynamic>)['url'] as String;
   });
 
+  // 👍/👎 on an answer; rating null clears it. Returns what is now stored.
+  Future<MessageFeedback?> setFeedback(
+    String messageId,
+    MessageFeedback? feedback,
+  ) => guardApi(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/chats/messages/$messageId/feedback',
+      data: {
+        'rating': feedback?.rating,
+        'reasonCode': feedback?.reasonCode,
+        'reason': feedback?.reason,
+      },
+    );
+    return MessageFeedback.fromJson(response.data!['data']);
+  });
+
   // A 60-minute link to the answer as a .docx (download, or view through
   // the Office viewer).
   Future<String> exportUrl(int sessionId, String messageId) => guardApi(

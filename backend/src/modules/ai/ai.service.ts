@@ -76,10 +76,12 @@ export interface AskChatTurn {
   // and render as plain, unclickable numbers on the FE.
   citations?: Citation[];
   // The AI service's status for THIS past assistant answer ("answered",
-  // "unsafe", "out_of_scope"...; see ChatMessage.status) — only on
-  // role="assistant" turns. Lets the AI service see how many times in a
+  // "clarify", "unsafe", "out_of_scope"...; see ChatMessage.status) — only
+  // on role="assistant" turns. Lets the AI service see how many times in a
   // row the user got the same kind of refusal, so it can answer a repeated
-  // harmful/off-topic question more fully instead of repeating itself.
+  // harmful/off-topic question more fully instead of repeating itself, and
+  // that the last answer was a clarifying question ("clarify"): the user is
+  // now replying to it, and the AI must answer instead of asking again.
   status?: string;
 }
 

@@ -69,6 +69,9 @@ export async function uploadDocument(
     const value = payload[field];
     if (value) formData.append(field, value);
   }
+  if (payload.relations?.length) {
+    formData.append("relations", JSON.stringify(payload.relations));
+  }
   formData.append("file", payload.file);
 
   const response = await apiClient.post<ApiEnvelope<LegalDocument>>(

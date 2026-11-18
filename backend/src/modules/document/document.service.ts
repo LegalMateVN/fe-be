@@ -16,6 +16,7 @@ import { t } from 'src/i18n/messages';
 import { AiService } from '../ai/ai.service';
 import { MinioService } from '../minio/minio.service';
 import { DocumentConversionService } from './document-conversion.service';
+import { DocumentRelationService } from './document-relation.service';
 import { pickValidity, validityPayload } from './document-validity';
 import { CreateDocumentDto } from './dtos/create-document.dto';
 import {
@@ -58,6 +59,7 @@ export class DocumentService {
     private readonly aiService: AiService,
     private readonly documentConversionService: DocumentConversionService,
     private readonly configService: ConfigService,
+    private readonly relationService: DocumentRelationService,
   ) {}
 
   async uploadDocument(
@@ -75,6 +77,10 @@ export class DocumentService {
     if (file.size > MAX_FILE_SIZE) {
       throw new BadRequestException(t('document.fileTooLarge'));
     }
+
+    // Bad links are rejected before the file is stored anywhere.
+    const relations = createDocumentDto.relations ?? [];
+    await this.relationService.validate(null, relations);
 
     const extension = extname(file.originalname).toLowerCase();
     const objectKey = `documents/${randomUUID()}${extension}`;
@@ -129,6 +135,17 @@ export class DocumentService {
 
     this.logger.log(`Document uploaded title=${savedDocument.title}`);
 
+    // "Liên kết văn bản cũ": the older documents' validity follows right
+    // away. This document's own chunks get the links at ingest time.
+    if (relations.length > 0) {
+      const targetIds = await this.relationService.setRelations(
+        savedDocument.id,
+        relations,
+      );
+      await this.relationService.recomputeTargets(targetIds);
+      await this.relationService.pushMetadata(targetIds);
+    }
+
     savedDocument.ingestionStatus = DocumentIngestionStatus.PROCESSING;
     savedDocument.ingestionError = undefined;
     await this.documentRepository.save(savedDocument);
@@ -151,6 +168,7 @@ export class DocumentService {
         originalFileName: document.originalFileName,
         title: document.title,
         ...validityPayload(document),
+        ...(await this.relationService.relationPayload(document.id)),
       });
 
       if (result.cancelled) {
@@ -198,6 +216,17 @@ export class DocumentService {
       ingestionError: document.ingestionError,
       cancelRequested: document.cancelRequested,
     });
+
+    // A link made (or changed) while this document was still being
+    // ingested reached the AI service before its chunks existed, so the
+    // chunks were written with the links as of ingest start: send the
+    // current ones again.
+    if (
+      document.ingestionStatus === DocumentIngestionStatus.COMPLETED &&
+      (await this.relationService.neighbourIds(document.id)).length > 0
+    ) {
+      await this.relationService.pushMetadata([document.id]);
+    }
   }
 
   async findAll(query: QueryDocumentDto): Promise<Paginated<Document>> {
@@ -237,13 +266,17 @@ export class DocumentService {
       query.sortOrder ?? SortOrder.DESC,
     );
 
-    return paginate(qb, query);
+    const page = await paginate(qb, query);
+    await this.relationService.attachLinks(page.items);
+    return page;
   }
 
   async findOne(id: number): Promise<Document | null> {
-    return this.documentRepository.findOne({
+    const document = await this.documentRepository.findOne({
       where: { id, isDeleted: false },
     });
+    if (document) await this.relationService.attachLinks([document]);
+    return document;
   }
 
   // Looked up once when the FE opens the /documents/:slug/view URL
@@ -445,10 +478,31 @@ export class DocumentService {
 
     const updatedDocument = await this.documentRepository.save(document);
 
+    // "Liên kết văn bản cũ": the older documents this one links to (the
+    // ones just unlinked included) follow the new links, and every linked
+    // document gets fresh chunk metadata (a new title or số hiệu changes
+    // the label the others show).
+    const changedTargets =
+      updateDocumentDto.relations !== undefined
+        ? await this.relationService.setRelations(
+            id,
+            updateDocumentDto.relations,
+          )
+        : [];
+    const targets = [
+      ...changedTargets,
+      ...(await this.relationService.outgoingTargetIds(id)),
+    ];
+    await this.relationService.recomputeTargets(targets);
+
     try {
       const metadataResult = await this.aiService.updateDocumentMetadata(
         updatedDocument.id,
-        { title: updatedDocument.title, ...validityPayload(updatedDocument) },
+        {
+          title: updatedDocument.title,
+          ...validityPayload(updatedDocument),
+          ...(await this.relationService.relationPayload(id)),
+        },
       );
 
       this.logger.log(
@@ -461,6 +515,12 @@ export class DocumentService {
       );
     }
 
+    await this.relationService.pushMetadata([
+      ...changedTargets,
+      ...(await this.relationService.neighbourIds(id)),
+    ]);
+
+    await this.relationService.attachLinks([updatedDocument]);
     return updatedDocument;
   }
 
@@ -592,7 +652,15 @@ export class DocumentService {
       );
     }
 
+    // The links go with the row (ON DELETE CASCADE): the older documents
+    // it replaced / amended get their validity back (see
+    // document-relations.ts) and every linked document drops its label.
+    const linked = await this.relationService.linkedBeforeDelete(document.id);
+
     await this.documentRepository.delete(document.id);
+
+    await this.relationService.recomputeTargets(linked.targetIds);
+    await this.relationService.pushMetadata(linked.neighbourIds);
 
     this.logger.log(`Document permanently deleted id=${document.id}`);
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, Check, Copy, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
+import { AlertCircle, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useCallback, useState } from "react";
 
 import { Pagination } from "@/components/ui/pagination";
@@ -8,8 +8,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
-import { formatDateTime } from "@/lib/lawyer";
+import type { TranslationKey } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import { getAdminChatFeedback } from "@/services/chat-feedback-admin.service";
 import type { FeedbackRating, FeedbackReasonCode } from "@/types/chat";
@@ -26,17 +25,34 @@ const REASON_LABELS: Record<FeedbackReasonCode, TranslationKey> = {
   other: "chat.feedbackReasonOther",
 };
 
+// Plain words for the AI's answer status. "answered" needs no note, and a
+// status not listed here is not shown: the page is for a non-technical admin.
+const ANSWER_STATUS_LABELS: Record<string, TranslationKey> = {
+  clarify: "adminChatFeedback.statusClarify",
+  no_context: "adminChatFeedback.statusNoContext",
+  out_of_scope: "adminChatFeedback.statusOutOfScope",
+  error: "adminChatFeedback.statusError",
+};
+
+// "18/11/2026 14:30", the same in both languages.
+function formatFeedbackDate(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(date.getDate())}/${pad(date.getMonth() + 1)}/${date.getFullYear()} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 // Answers longer than this start folded.
 const ANSWER_PREVIEW_CHARS = 600;
 // "[[n]]" citation markers mean nothing outside the chat.
 const CITATION_MARKER_RE = /\s?\[\[\d+\]\]/g;
 
-// 👍/👎 users gave the AI's answers, 👎 first: the bad answers to read and
-// turn into eval cases (ai/scripts/feedback_to_eval_cases.py). There is no
-// admin view of a user's AI chat, so a row shows the question and answer
-// itself, plus the AI request_id to trace the turn.
+// 👍/👎 users gave the AI's answers, 👎 first. There is no admin view of a
+// user's AI chat, so a row shows the question and answer itself. The page is
+// for a non-technical admin: ids (request, message, session) and raw status
+// values stay in the API response but are not shown.
 export default function AdminChatFeedbackPage() {
-  const { t, locale } = useTranslation();
+  const { t } = useTranslation();
   useDocumentTitle(`${t("adminChatFeedback.title")} · LegalMateVN Admin`);
   const [tab, setTab] = useState<Tab>("down");
   const [counts, setCounts] = useState<AdminChatFeedbackCounts | null>(null);
@@ -114,7 +130,7 @@ export default function AdminChatFeedbackPage() {
         ) : (
           <ul className="divide-y">
             {items.map((item) => (
-              <FeedbackRow key={item.id} item={item} locale={locale} />
+              <FeedbackRow key={item.id} item={item} />
             ))}
           </ul>
         )}
@@ -135,25 +151,15 @@ export default function AdminChatFeedbackPage() {
   );
 }
 
-function FeedbackRow({ item, locale }: { item: AdminChatFeedback; locale: "vi" | "en" }) {
+function FeedbackRow({ item }: { item: AdminChatFeedback }) {
   const { t } = useTranslation();
   const [expanded, setExpanded] = useState(false);
-  const [copied, setCopied] = useState(false);
   const answer = (item.answer ?? "").replace(CITATION_MARKER_RE, "");
   const isLong = answer.length > ANSWER_PREVIEW_CHARS;
   const shownAnswer =
     isLong && !expanded ? `${answer.slice(0, ANSWER_PREVIEW_CHARS).trimEnd()}…` : answer;
-
-  const copyRequestId = async () => {
-    if (!item.requestId) return;
-    try {
-      await navigator.clipboard.writeText(item.requestId);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    } catch {
-      // Clipboard blocked: the id is still visible to select by hand.
-    }
-  };
+  const statusLabel = item.answerStatus ? ANSWER_STATUS_LABELS[item.answerStatus] : undefined;
+  const userName = item.user?.name?.trim() || item.user?.email;
 
   return (
     <li data-testid="admin-chat-feedback" className="space-y-3 px-5 py-4">
@@ -174,19 +180,26 @@ function FeedbackRow({ item, locale }: { item: AdminChatFeedback; locale: "vi" |
             {t(REASON_LABELS[item.reasonCode])}
           </span>
         )}
-        <span className="text-xs text-muted-foreground">
-          {formatDateTime(item.updatedAt, locale)}
+        <span className="ml-auto text-xs text-muted-foreground">
+          {userName ?? t("adminChatFeedback.unknownUser")}
+          {" · "}
+          {formatFeedbackDate(item.updatedAt)}
         </span>
       </div>
 
       {item.reason && (
-        <p className="rounded-md border-l-2 border-destructive/50 bg-muted/40 px-3 py-2 text-sm whitespace-pre-line">
-          {item.reason}
-        </p>
+        <div className="space-y-1">
+          <p className="text-xs font-medium text-muted-foreground">
+            {t("adminChatFeedback.userReason")}
+          </p>
+          <p className="rounded-md border-l-2 border-destructive/50 bg-muted/40 px-3 py-2 text-sm whitespace-pre-line">
+            {item.reason}
+          </p>
+        </div>
       )}
 
       <div className="space-y-1">
-        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <p className="text-xs font-medium text-muted-foreground">
           {t("adminChatFeedback.question")}
         </p>
         <p className="text-sm font-medium whitespace-pre-line">
@@ -195,11 +208,9 @@ function FeedbackRow({ item, locale }: { item: AdminChatFeedback; locale: "vi" |
       </div>
 
       <div className="space-y-1">
-        <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+        <p className="text-xs font-medium text-muted-foreground">
           {t("adminChatFeedback.answer")}
-          {item.answerStatus && item.answerStatus !== "answered" && (
-            <span className="ml-2 normal-case">({item.answerStatus})</span>
-          )}
+          {statusLabel && <span className="ml-2">({t(statusLabel)})</span>}
         </p>
         {item.answer === null ? (
           <p className="text-sm text-muted-foreground italic">{t("adminChatFeedback.missing")}</p>
@@ -216,31 +227,6 @@ function FeedbackRow({ item, locale }: { item: AdminChatFeedback; locale: "vi" |
           </button>
         )}
       </div>
-
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-        <span>{item.user ? `${item.user.name} · ${item.user.email}` : "—"}</span>
-        <span>·</span>
-        <span>{interpolate(t("adminChatFeedback.session"), { id: item.sessionId })}</span>
-        <span>·</span>
-        <span className="inline-flex items-center gap-1">
-          request_id:{" "}
-          {item.requestId ? (
-            <>
-              <code className="rounded bg-muted px-1 py-0.5 font-mono">{item.requestId}</code>
-              <button
-                type="button"
-                title={t("chat.copy")}
-                onClick={copyRequestId}
-                className="rounded p-0.5 hover:bg-muted hover:text-foreground"
-              >
-                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
-              </button>
-            </>
-          ) : (
-            "—"
-          )}
-        </span>
-      </p>
     </li>
   );
 }

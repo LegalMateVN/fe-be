@@ -1,6 +1,7 @@
 import type { FeedbackRating, FeedbackReasonCode } from "@/types/chat";
 
-// One row of GET /admin/chat-feedback — AdminFeedbackItemDto on the BE.
+// One row of GET /admin/chat-feedback — AdminFeedbackItemDto on the BE. The
+// admin page does not show the ids or the raw answerStatus.
 export interface AdminChatFeedback {
   id: number;
   rating: FeedbackRating;

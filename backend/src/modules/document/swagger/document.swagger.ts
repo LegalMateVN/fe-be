@@ -35,6 +35,16 @@ export function ApiUploadDocument() {
             format: 'binary',
             description: 'PDF, DOCX, or TXT file. Maximum size: 10MB.',
           },
+          documentNumber: { type: 'string', example: '45/2013/QH13' },
+          issuedDate: { type: 'string', format: 'date' },
+          effectiveDate: { type: 'string', format: 'date' },
+          expiredDate: { type: 'string', format: 'date' },
+          validityStatus: {
+            type: 'string',
+            enum: ['in_force', 'expired', 'partially_expired'],
+            default: 'in_force',
+          },
+          replacedBy: { type: 'string' },
         },
       },
     }),
@@ -200,8 +210,9 @@ export function ApiGetDocumentNormalizedContent() {
 export function ApiUpdateDocumentTitle() {
   return applyDecorators(
     ApiOperation({
-      summary: 'Update document title',
-      description: 'Update the display title of a legal document.',
+      summary: 'Update document title and validity',
+      description:
+        'Update the display title and/or validity (number, dates, status, replaced by) of a legal document. Only the fields sent change; the AI chunk metadata is updated too, without re-ingesting.',
     }),
     ApiParam({
       name: 'id',
@@ -210,7 +221,7 @@ export function ApiUpdateDocumentTitle() {
       description: 'Document ID',
     }),
     ApiBody({ type: UpdateDocumentDto }),
-    ApiOkResponse({ description: 'Document title updated successfully' }),
+    ApiOkResponse({ description: 'Document updated successfully' }),
     ApiBadRequestResponse({ description: 'Invalid update payload' }),
     ApiNotFoundResponse({ description: 'Document not found' }),
   );

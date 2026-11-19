@@ -1,10 +1,11 @@
 "use client";
 
-import { Banknote, BriefcaseBusiness, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, User as UserIcon, UserRound, Wallet } from "lucide-react";
+import { Banknote, BotMessageSquare, BriefcaseBusiness, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, User as UserIcon, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { ChatWidget } from "@/components/chat-widget";
 import { HeaderMenu } from "@/components/header-menu";
 import { IncomingInstantRequest } from "@/components/lawyer/incoming-instant-request";
 import { ChatDock } from "@/components/messenger/chat-dock";
@@ -68,6 +69,7 @@ const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
     items: [
       { href: "/lawyer/consultations", label: "lawyerNav.consultations", icon: CalendarCheck },
       { href: "/lawyer/messages", label: "chat.inboxTitle", icon: MessageSquare, unread: true },
+      { href: "/lawyer/assistant", label: "site.navAssistant", icon: BotMessageSquare },
     ],
   },
   {
@@ -111,6 +113,9 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
 
   const userName = user.name || t("common.user");
   const onMessages = pathname.startsWith("/lawyer/messages");
+  // The AI assistant's full page is, like the messenger, an app screen:
+  // the height of the viewport under the header, scrolling inside.
+  const onAssistant = pathname.startsWith("/lawyer/assistant");
 
   return (
     <SidebarProvider style={{ "--sidebar-width": "17rem" } as React.CSSProperties}>
@@ -221,6 +226,8 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
             and it scrolls inside instead of growing the page. */}
         {onMessages ? (
           <div className="min-h-0 flex-1">{children}</div>
+        ) : onAssistant ? (
+          <div className="h-[calc(100svh-3.5rem)] min-h-0">{children}</div>
         ) : (
           <div className="flex-1 p-4 sm:p-6">
             <div className="mx-auto w-full max-w-5xl">{children}</div>
@@ -228,9 +235,11 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
         )}
       </SidebarInset>
       <IncomingInstantRequest />
-      {/* Everywhere but the messages screen, which is this dock full
-          size. */}
-      {onMessages ? null : <ChatDock />}
+      {/* The AI bubble and the messages dock: everywhere but the screens
+          that are their full-size versions. Both leave the assistant's
+          page alone, where they would sit on its composer. */}
+      {onAssistant ? null : <ChatWidget basePath="/lawyer/assistant" />}
+      {onMessages || onAssistant ? null : <ChatDock />}
 
       <AlertDialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
         <AlertDialogContent>

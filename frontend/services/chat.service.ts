@@ -3,6 +3,7 @@ import { getAccessToken } from "@/lib/auth-session";
 import type {
   AttachmentPayload,
   ChatBookingDraft,
+  ChatLink,
   ChatMessageDto,
   ChatSessionDto,
   Citation,
@@ -173,6 +174,7 @@ export interface SavedAnswer {
   practiceArea: string | null;
   lawyers: string[] | null;
   bookingDraft: ChatBookingDraft | null;
+  links: ChatLink[] | null;
 }
 
 // Sends a message and receives the AI's answer as SSE (server-sent
@@ -256,6 +258,7 @@ interface StreamEvent {
   practiceArea?: string | null;
   lawyers?: string[] | null;
   bookingDraft?: ChatBookingDraft | null;
+  links?: ChatLink[] | null;
   attachments?: AttachmentPayload[];
 }
 
@@ -284,6 +287,7 @@ function dispatchStreamEvent(
         practiceArea: event.practiceArea ?? null,
         lawyers: event.lawyers ?? null,
         bookingDraft: event.bookingDraft ?? null,
+        links: event.links ?? null,
       });
       break;
     case "title_chunk":

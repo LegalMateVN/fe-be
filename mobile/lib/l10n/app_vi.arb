@@ -1080,6 +1080,51 @@
       }
     }
   },
+  "lawyerAssistantName": "LegalMateVN AI",
+  "@lawyerAssistantName": {
+    "description": "Name in the lawyer's AI assistant header"
+  },
+  "lawyerAssistantSubtitle": "Trợ lý AI cho luật sư",
+  "@lawyerAssistantSubtitle": {
+    "description": "Under the name in the lawyer's AI assistant header"
+  },
+  "lawyerAssistantOpen": "Hỏi Trợ lý AI",
+  "@lawyerAssistantOpen": {
+    "description": "Tooltip of the round AI button over the lawyer tabs"
+  },
+  "lawyerAssistantGreeting": "Chào luật sư {name} 👋",
+  "@lawyerAssistantGreeting": {
+    "description": "Greeting on a new conversation of the lawyer's AI assistant",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerAssistantWelcome": "Hỏi về lịch hẹn, khách hàng, thu nhập của bạn, hoặc hỏi luật.",
+  "@lawyerAssistantWelcome": {
+    "description": "Under the greeting of the lawyer's AI assistant"
+  },
+  "lawyerAssistantQSchedule": "Hôm nay tôi có lịch nào?",
+  "@lawyerAssistantQSchedule": {
+    "description": "Suggested question"
+  },
+  "lawyerAssistantQEarnings": "Thu nhập tháng này so với tháng trước thế nào?",
+  "@lawyerAssistantQEarnings": {
+    "description": "Suggested question"
+  },
+  "lawyerAssistantQPending": "Có yêu cầu nào đang chờ tôi không?",
+  "@lawyerAssistantQPending": {
+    "description": "Suggested question"
+  },
+  "lawyerAssistantQClients": "Khách nào quay lại nhiều nhất?",
+  "@lawyerAssistantQClients": {
+    "description": "Suggested question"
+  },
+  "answerSeeDetails": "Xem chi tiết",
+  "@answerSeeDetails": {
+    "description": "Above the page cards under a lawyer's data answer"
+  },
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

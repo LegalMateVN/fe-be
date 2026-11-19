@@ -424,6 +424,7 @@ class AssistantController extends Notifier<AssistantState> {
             practiceArea: () => event.practiceArea,
             lawyers: event.lawyers,
             bookingDraft: () => event.bookingDraft,
+            links: event.links,
           ),
         );
         return savedId;

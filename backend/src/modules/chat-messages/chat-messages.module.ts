@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AiModule } from '../ai/ai.module';
+import { AssistantDataModule } from '../assistant-data/assistant-data.module';
 import { ChatFeedbackModule } from '../chat-feedback/chat-feedback.module';
 import { ChatSessionModule } from '../chat-session/chat-session.module';
 import { DocumentModule } from '../document/document.module';
@@ -23,6 +24,9 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
 @Module({
   imports: [
     ChatSessionModule,
+    // Only for AssistantDataTokenService — the data token a lawyer's
+    // question carries (see ChatMessagesService.staffContext).
+    AssistantDataModule,
     // ChatFeedbackService.getMyFeedback — each loaded answer carries the
     // user's own 👍/👎.
     ChatFeedbackModule,

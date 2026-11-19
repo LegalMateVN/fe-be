@@ -29,7 +29,7 @@ const DEFAULT_SUMMARY_MIN_PAIRS = 2;
 // past in one prompt.
 const MAX_PAIRS_PER_SUMMARY = 10;
 // Matches settings.full_history_summary_max_turns in the ai repo — see
-// buildAskHistory's recap fallback.
+// buildAskHistory's whole-conversation branch.
 const FULL_HISTORY_SUMMARY_LIMIT = 40;
 // Answers that are not real content: the AI service was down or failed.
 const ERROR_STATUSES = new Set(['error', 'service_unavailable']);
@@ -158,22 +158,33 @@ export class ChatHistoryMemoryService {
 
   // The memory sent with a question: the session's summary and the pairs
   // it doesn't cover yet (at most window + the pairs one batch can leave
-  // pending). A recap request ("tóm tắt cả cuộc trò chuyện") on a session
-  // with no summary yet still reads the last FULL_HISTORY_SUMMARY_LIMIT
-  // messages, as before.
+  // pending).
+  //
+  // A question that needs the whole conversation — a recap ("tóm tắt cả
+  // cuộc trò chuyện") or a pointer at an older answer ("dịch câu trả lời
+  // đầu tiên") — reads the last FULL_HISTORY_SUMMARY_LIMIT messages word
+  // for word instead: the summary is lossy and written in the background,
+  // so it can lag behind fast questions and drop whole topics from a
+  // recap, and an older answer can't be re-presented from it. The summary
+  // still goes along when the session is longer than that, to stand for
+  // the part left out.
   async buildAskHistory(
     sessionId: number,
-    isFullConversationRecap: boolean,
+    wholeConversation: boolean,
   ): Promise<AskHistory> {
     const { historySummary, summarizedUpToMessageId } =
       await this.chatSessionService.getHistoryMemory(sessionId);
 
-    if (isFullConversationRecap && !historySummary) {
+    if (wholeConversation) {
       const messages = await this.findLatest(
         { sessionId },
-        FULL_HISTORY_SUMMARY_LIMIT,
+        FULL_HISTORY_SUMMARY_LIMIT + 1,
       );
-      return { history: messages.map(toAskChatTurn), historySummary: null };
+      const complete = messages.length <= FULL_HISTORY_SUMMARY_LIMIT;
+      return {
+        history: (complete ? messages : messages.slice(1)).map(toAskChatTurn),
+        historySummary: complete ? null : historySummary || null,
+      };
     }
 
     const pairs = this.windowPairs + this.summaryMinPairs - 1;

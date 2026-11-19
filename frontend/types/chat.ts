@@ -156,6 +156,14 @@ export type FeedbackReasonCode =
   | "hard_to_read"
   | "other";
 
+// A portal page a "staff_data" answer (a lawyer asking about their own
+// data, staff-ai-assistant.md) points to — ChatLink on the BE, already
+// limited there to portal paths. Shown as a "Xem chi tiết" card.
+export interface ChatLink {
+  label: string;
+  href: string;
+}
+
 export interface MessageFeedback {
   rating: FeedbackRating;
   reasonCode: FeedbackReasonCode | null;
@@ -179,6 +187,7 @@ export interface Message {
   // is shown for each (AnswerLawyers in lawyer-suggestions.tsx).
   lawyers?: string[] | null;
   bookingDraft?: ChatBookingDraft | null;
+  links?: ChatLink[] | null;
   citations?: Citation[];
   // The language the AI detected for THIS ANSWER (e.g. "Vietnamese",
   // "English") — used to show the right "Nguồn"/"Source" word matching
@@ -232,6 +241,7 @@ export interface ChatMessageDto {
   practiceArea?: string | null;
   lawyers?: string[] | null;
   bookingDraft?: ChatBookingDraft | null;
+  links?: ChatLink[] | null;
   feedback?: MessageFeedback | null;
 }
 

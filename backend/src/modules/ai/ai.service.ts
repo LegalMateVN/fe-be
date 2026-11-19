@@ -175,6 +175,25 @@ export interface AskResult {
   // The AI service's id for this turn — the key of its node_metrics.jsonl
   // rows and log lines. Absent from an AI service older than this field.
   request_id?: string | null;
+  // Pages a "staff_data" answer points to ("Xem chi tiết"), see AskLink.
+  links?: AskLink[];
+}
+
+// Who asks, when it isn't a client: a lawyer (later an admin) asking about
+// their own data (staff-ai-assistant.md). The AI service reads that data
+// with `dataToken` — signed by AssistantDataTokenService for this account,
+// good only for /assistant-data/* — never with the user's login token.
+export interface AskStaffContext {
+  persona: 'lawyer' | 'admin';
+  dataToken: string;
+}
+
+// A portal page a "staff_data" answer links to, e.g.
+// { label: 'Thu nhập', href: '/lawyer/earnings' }. The paths are the web
+// portal's; the app maps them to its own screens.
+export interface AskLink {
+  label: string;
+  href: string;
 }
 
 // A practice area the AI service's intent guard may tag the question with
@@ -212,6 +231,12 @@ export interface SummarizeHistoryResult {
 export interface GenerateTitleResult {
   title: string;
   token_usage: TokenUsage;
+}
+
+// A client's question sends neither field: the AI service then answers as
+// for a client, with no data tools.
+function staffFields(staff: AskStaffContext | null | undefined) {
+  return staff ? { persona: staff.persona, data_token: staff.dataToken } : {};
 }
 
 @Injectable()
@@ -279,6 +304,7 @@ export class AiService {
     geminiModel?: string,
     practiceAreas?: AskPracticeArea[],
     historySummary?: string | null,
+    staff?: AskStaffContext | null,
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -294,6 +320,7 @@ export class AiService {
         gemini_model: geminiModel,
         practice_areas: practiceAreas,
         history_summary: historySummary ?? null,
+        ...staffFields(staff),
       }),
     );
 
@@ -354,6 +381,7 @@ export class AiService {
     geminiModel?: string,
     practiceAreas?: AskPracticeArea[],
     historySummary?: string | null,
+    staff?: AskStaffContext | null,
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -371,6 +399,7 @@ export class AiService {
           gemini_model: geminiModel,
           practice_areas: practiceAreas,
           history_summary: historySummary ?? null,
+          ...staffFields(staff),
         },
         { responseType: 'stream' },
       ),

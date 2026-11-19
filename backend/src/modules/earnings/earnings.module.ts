@@ -16,5 +16,7 @@ import { EarningsService } from './earnings.service';
   ],
   controllers: [EarningsController],
   providers: [EarningsService],
+  // The AI assistant's lawyer data (AssistantDataModule).
+  exports: [EarningsService],
 })
 export class EarningsModule {}

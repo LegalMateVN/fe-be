@@ -260,3 +260,68 @@ describe('ChatHistoryMemoryService.summarize', () => {
     expect(await service.summarize(7, 3, 'Vietnamese')).toBe(true);
   });
 });
+
+describe('ChatHistoryMemoryService.buildAskHistory', () => {
+  // Answers find() like Mongo: newest first, limited.
+  function setup(messages: HistoryMessage[], historySummary: string | null) {
+    const model = {
+      find: () => {
+        let limit = Infinity;
+        const chain = {
+          sort: () => chain,
+          limit: (value: number) => {
+            limit = value;
+            return chain;
+          },
+          exec: () => Promise.resolve([...messages].reverse().slice(0, limit)),
+        };
+        return chain;
+      },
+    };
+    const chatSessionService = {
+      getHistoryMemory: jest.fn().mockResolvedValue({
+        historySummary,
+        summarizedUpToMessageId: historySummary ? 'a4' : null,
+      }),
+    };
+    return new ChatHistoryMemoryService(
+      chatSessionService as unknown as ChatSessionService,
+      {} as AiService,
+      {} as UserService,
+      { get: () => undefined } as unknown as ConfigService,
+      model as unknown as Model<ChatMessage>,
+    );
+  }
+
+  const contents = (history: { content: string }[]) =>
+    history.map((turn) => turn.content);
+
+  it('sends the summary and the recent pairs for an ordinary question', async () => {
+    const service = setup(pairs(8), '- Tóm tắt');
+
+    const { history, historySummary } = await service.buildAskHistory(1, false);
+
+    expect(historySummary).toBe('- Tóm tắt');
+    expect(contents(history)[0]).toBe('Câu hỏi 5');
+  });
+
+  it('sends the whole conversation word for word, without the summary', async () => {
+    const service = setup(pairs(8), '- Tóm tắt');
+
+    const { history, historySummary } = await service.buildAskHistory(1, true);
+
+    expect(historySummary).toBeNull();
+    expect(history).toHaveLength(16);
+    expect(contents(history)[1]).toBe('Trả lời 1');
+  });
+
+  it('keeps the summary for the part a very long session leaves out', async () => {
+    const service = setup(pairs(25), '- Tóm tắt');
+
+    const { history, historySummary } = await service.buildAskHistory(1, true);
+
+    expect(historySummary).toBe('- Tóm tắt');
+    expect(history).toHaveLength(40);
+    expect(contents(history)[0]).toBe('Câu hỏi 6');
+  });
+});

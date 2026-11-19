@@ -7,10 +7,13 @@ import {
   AskAttachment,
   AskBookingDraft,
   AskChatTurn,
+  AskLink,
   AskPracticeArea,
+  AskStaffContext,
   Citation,
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
+import { AssistantDataTokenService } from '../assistant-data/assistant-data-token.service';
 import { ChatFeedbackService } from '../chat-feedback/chat-feedback.service';
 import { MyFeedbackDto } from '../chat-feedback/dto/set-feedback.dto';
 import { ChatSessionService } from '../chat-session/chat-session.service';
@@ -21,11 +24,14 @@ import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity'
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { UserService } from '../user/user.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
+import { Role } from '../../global/globalEnum';
 import { t } from '../../i18n/messages';
 import { ChatAttachmentService } from './chat-attachment.service';
+import { toChatLinks } from './chat-links';
 import { ChatHistoryMemoryService } from './chat-history-memory.service';
 import {
   ChatBookingDraft,
+  ChatLink,
   ChatMessage,
   TokenUsage,
 } from './schemas/chat-message.schema';
@@ -67,8 +73,9 @@ const MESSAGES_PAGE_SIZE = 30;
 // guard — see ai/src/prompts/intent_guard/guard.md — decides that for
 // real). Its only job is deciding how much history to FETCH before
 // calling the AI service, since that decision has to happen before the
-// guard classifies the question — and only for a session that has no
-// rolling summary yet (see ChatHistoryMemoryService.buildAskHistory). Safe when wrong either way: a false
+// guard classifies the question: the whole conversation word for word, or
+// the usual summary + recent window (see
+// ChatHistoryMemoryService.buildAskHistory). Safe when wrong either way: a false
 // positive just fetches more messages than needed (harmless, the guard
 // still won't treat it as a full-conversation summary if it isn't one); a
 // false negative just means the AI service falls back to summarizing
@@ -93,6 +100,25 @@ function looksLikeFullConversationSummaryRequest(content: string): boolean {
   const normalized = stripDiacritics(content);
   return (
     SUMMARY_VERB_RE.test(normalized) && CONVERSATION_NOUN_RE.test(normalized)
+  );
+}
+
+// "Dịch câu trả lời đầu tiên", "câu trước nữa cơ": a pointer at an answer
+// that may have left the recent window. Same kind of heuristic as above —
+// a false positive only fetches more messages.
+const ANSWER_NOUN_RE = /\bcau\b|tra loi|tin nhan|answer|reply|message/;
+const EARLIER_RE =
+  /dau tien|ban dau|luc dau|truoc nua|truoc do nua|\bfirst\b|\bearlier\b/;
+
+function pointsAtAnEarlierAnswer(content: string): boolean {
+  const normalized = stripDiacritics(content);
+  return ANSWER_NOUN_RE.test(normalized) && EARLIER_RE.test(normalized);
+}
+
+export function needsWholeConversation(content: string): boolean {
+  return (
+    looksLikeFullConversationSummaryRequest(content) ||
+    pointsAtAnEarlierAnswer(content)
   );
 }
 
@@ -131,6 +157,7 @@ export class ChatMessagesService {
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
     private readonly historyMemory: ChatHistoryMemoryService,
+    private readonly dataTokens: AssistantDataTokenService,
     private readonly chatFeedbackService: ChatFeedbackService,
   ) {}
 
@@ -190,7 +217,7 @@ export class ChatMessagesService {
     const { history, historySummary } =
       await this.historyMemory.buildAskHistory(
         sessionId,
-        looksLikeFullConversationSummaryRequest(createMessageDto.content),
+        needsWholeConversation(createMessageDto.content),
       );
 
     // MUST commit (move out of staging) BEFORE saving the message/calling
@@ -230,12 +257,14 @@ export class ChatMessagesService {
       thinkingLevel,
       { provider: geminiProvider, model: geminiModel },
       practiceAreas,
+      staff,
     ] = await Promise.all([
       this.thinkingLevelService.resolveForRequest(
         createMessageDto.thinkingLevelId,
       ),
       this.geminiProviderService.getCurrentConfig(),
       this.getAskPracticeAreas(),
+      this.staffContext(userId),
     ]);
 
     return this.replyWithAi(
@@ -249,6 +278,7 @@ export class ChatMessagesService {
       geminiProvider,
       geminiModel,
       practiceAreas,
+      staff,
       attachments,
     );
   }
@@ -272,7 +302,7 @@ export class ChatMessagesService {
     const { history, historySummary } =
       await this.historyMemory.buildAskHistory(
         sessionId,
-        looksLikeFullConversationSummaryRequest(createMessageDto.content),
+        needsWholeConversation(createMessageDto.content),
       );
 
     // See the matching comment in addMessage() — same reason, same
@@ -324,12 +354,14 @@ export class ChatMessagesService {
       thinkingLevel,
       { provider: geminiProvider, model: geminiModel },
       practiceAreas,
+      staff,
     ] = await Promise.all([
       this.thinkingLevelService.resolveForRequest(
         createMessageDto.thinkingLevelId,
       ),
       this.geminiProviderService.getCurrentConfig(),
       this.getAskPracticeAreas(),
+      this.staffContext(userId),
     ]);
 
     await this.streamAiReply(
@@ -343,6 +375,7 @@ export class ChatMessagesService {
       geminiProvider,
       geminiModel,
       practiceAreas,
+      staff,
       res,
       attachments,
     );
@@ -359,6 +392,7 @@ export class ChatMessagesService {
     geminiProvider: GeminiProvider,
     geminiModel: string,
     practiceAreas: AskPracticeArea[],
+    staff: AskStaffContext | null,
     res: Response,
     attachments?: AskAttachment[],
   ): Promise<void> {
@@ -369,6 +403,7 @@ export class ChatMessagesService {
     let practiceArea: string | null = null;
     let lawyers: string[] | null = null;
     let bookingDraft: ChatBookingDraft | null = null;
+    let links: ChatLink[] | null = null;
     let requestId: string | null = null;
     let tokenUsage: TokenUsage = {
       promptTokens: 0,
@@ -397,6 +432,7 @@ export class ChatMessagesService {
         geminiModel,
         practiceAreas,
         historySummary,
+        staff,
       );
 
       const onClientClose = () => {
@@ -446,12 +482,14 @@ export class ChatMessagesService {
               practice_area?: string | null;
               lawyers?: string[];
               booking?: AskBookingDraft | null;
+              links?: AskLink[];
               request_id?: string | null;
             };
             practiceArea = done.practice_area ?? null;
             requestId = done.request_id ?? null;
             lawyers = done.lawyers?.length ? done.lawyers : null;
             bookingDraft = toChatBookingDraft(done.booking);
+            links = toChatLinks(done.links);
           }
         }
       } finally {
@@ -473,6 +511,7 @@ export class ChatMessagesService {
         practiceArea,
         lawyers,
         bookingDraft,
+        links,
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
@@ -500,6 +539,7 @@ export class ChatMessagesService {
           practiceArea,
           lawyers,
           bookingDraft,
+          links,
         }),
       );
 
@@ -633,6 +673,19 @@ export class ChatMessagesService {
 
   // The active practice areas, sent with every question so the AI service
   // can tag which one it belongs to (see AskResult.practice_area).
+  // A lawyer's question goes with a data token, so the AI can read the
+  // lawyer's own consultations, clients and earnings to answer it
+  // (staff-ai-assistant.md §4). Admins get theirs at step A1; a client's
+  // question carries none.
+  private async staffContext(userId: number): Promise<AskStaffContext | null> {
+    const user = await this.userService.findOne(userId);
+    if (user?.role !== Role.LAWYER) return null;
+    return {
+      persona: 'lawyer',
+      dataToken: this.dataTokens.sign(user.id, Role.LAWYER),
+    };
+  }
+
   private async getAskPracticeAreas(): Promise<AskPracticeArea[]> {
     const areas = await this.practiceAreaService.findActive();
     return areas.map(({ slug, name }) => ({ slug, name }));
@@ -649,6 +702,7 @@ export class ChatMessagesService {
     geminiProvider: GeminiProvider,
     geminiModel: string,
     practiceAreas: AskPracticeArea[],
+    staff: AskStaffContext | null,
     attachments?: AskAttachment[],
   ) {
     const startedAt = Date.now();
@@ -664,6 +718,7 @@ export class ChatMessagesService {
         geminiModel,
         practiceAreas,
         historySummary,
+        staff,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 
@@ -677,6 +732,7 @@ export class ChatMessagesService {
         practiceArea: aiResult.practice_area ?? null,
         lawyers: aiResult.lawyers?.length ? aiResult.lawyers : null,
         bookingDraft: toChatBookingDraft(aiResult.booking),
+        links: toChatLinks(aiResult.links),
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,

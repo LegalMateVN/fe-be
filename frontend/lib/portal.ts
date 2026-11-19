@@ -36,6 +36,8 @@ export function ownAreaPathFor(role: Exclude<Role, "user">, pathname: string): s
     if (pathname === "/wallet/withdraw") return "/lawyer/withdraw";
     // The wallet and its top-up pages: a lawyer's wallet has no top-up.
     if (/^\/wallet(\/|$)/.test(pathname)) return "/lawyer/wallet";
+    // The AI assistant and its conversations (the same sessions).
+    if (/^\/assistant(\/|$)/.test(pathname)) return `/lawyer${pathname}`;
   }
   return homePathFor(role);
 }

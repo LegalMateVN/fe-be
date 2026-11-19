@@ -3,7 +3,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model } from 'mongoose';
 import { Repository } from 'typeorm';
+import { Role } from 'src/global/globalEnum';
 import { ChatMessage } from '../chat-messages/schemas/chat-message.schema';
+import { ChatSession } from '../chat-session/entities/chat-session.entity';
 import { PracticeArea } from '../practice-area/entities/practice-area.entity';
 import {
   AnswerStatusCountDto,
@@ -35,6 +37,13 @@ const DEFAULT_UNANSWERED = 20;
 // silently as "answered".
 const UNKNOWN_STATUS = 'unknown';
 
+// The part of every query that picks which messages count: the range, and
+// clients' sessions only (see clientScope).
+interface MessageScope {
+  createdAt?: { $gte: Date };
+  sessionId?: { $nin: number[] };
+}
+
 // Read-only statistics over the AI assistant's messages for the admin:
 // what people ask, which practice areas they ask about, and what the
 // assistant could not answer (the last one is the list to grow the
@@ -48,17 +57,19 @@ export class QuestionStatsService {
     private readonly messages: Model<ChatMessage>,
     @InjectRepository(PracticeArea)
     private readonly areas: Repository<PracticeArea>,
+    @InjectRepository(ChatSession)
+    private readonly sessions: Repository<ChatSession>,
   ) {}
 
   async getStats(days?: number): Promise<QuestionStatsDto> {
-    const since = startOf(days);
+    const scope = await this.clientScope(startOf(days));
     const [questions, sessions, answers, areaRows, scanned] = await Promise.all(
       [
-        this.countQuestions(since),
-        this.countSessions(since),
-        this.countByStatus(since),
-        this.countByArea(since),
-        this.recentQuestions(since, SCAN_LIMIT),
+        this.countQuestions(scope),
+        this.countSessions(scope),
+        this.countByStatus(scope),
+        this.countByArea(scope),
+        this.recentQuestions(scope, SCAN_LIMIT),
       ],
     );
 
@@ -81,13 +92,13 @@ export class QuestionStatsService {
     days?: number,
     limit = DEFAULT_UNANSWERED,
   ): Promise<UnansweredQuestionDto[]> {
-    const since = startOf(days);
+    const scope = await this.clientScope(startOf(days));
     const answers = await this.messages
       .find(
         {
           role: 'assistant',
           status: { $in: UNANSWERED_STATUSES },
-          ...(since ? { createdAt: { $gte: since } } : {}),
+          ...scope,
         },
         { sessionId: 1, status: 1, practiceArea: 1, createdAt: 1 },
       )
@@ -132,21 +143,34 @@ export class QuestionStatsService {
     }));
   }
 
-  private countQuestions(since: Date | null): Promise<number> {
-    return this.messages.countDocuments({
-      role: 'user',
+  // Only clients' questions: a lawyer or admin asking the assistant about
+  // their own data ("thu nhập tháng này") is not what the public asks,
+  // and would crowd the tables (staff-ai-assistant.md §7). Messages carry
+  // only their session id, so the few staff sessions are looked up and
+  // left out.
+  private async clientScope(since: Date | null): Promise<MessageScope> {
+    const staff = await this.sessions
+      .createQueryBuilder('session')
+      .withDeleted()
+      .innerJoin('session.user', 'owner')
+      .where('owner.role != :client', { client: Role.USER })
+      .select('session.id', 'id')
+      .getRawMany<{ id: number }>();
+    return {
       ...(since ? { createdAt: { $gte: since } } : {}),
-    });
+      ...(staff.length
+        ? { sessionId: { $nin: staff.map((row) => Number(row.id)) } }
+        : {}),
+    };
   }
 
-  private async countSessions(since: Date | null): Promise<number> {
+  private countQuestions(scope: MessageScope): Promise<number> {
+    return this.messages.countDocuments({ role: 'user', ...scope });
+  }
+
+  private async countSessions(scope: MessageScope): Promise<number> {
     const [row] = await this.messages.aggregate<{ sessions: number }>([
-      {
-        $match: {
-          role: 'user',
-          ...(since ? { createdAt: { $gte: since } } : {}),
-        },
-      },
+      { $match: { role: 'user', ...scope } },
       { $group: { _id: '$sessionId' } },
       { $count: 'sessions' },
     ]);
@@ -154,18 +178,13 @@ export class QuestionStatsService {
   }
 
   private async countByStatus(
-    since: Date | null,
+    scope: MessageScope,
   ): Promise<AnswerStatusCountDto[]> {
     const rows = await this.messages.aggregate<{
       _id: string | null;
       count: number;
     }>([
-      {
-        $match: {
-          role: 'assistant',
-          ...(since ? { createdAt: { $gte: since } } : {}),
-        },
-      },
+      { $match: { role: 'assistant', ...scope } },
       { $group: { _id: '$status', count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]);
@@ -175,7 +194,7 @@ export class QuestionStatsService {
     }));
   }
 
-  private async countByArea(since: Date | null): Promise<
+  private async countByArea(scope: MessageScope): Promise<
     {
       slug: string;
       count: number;
@@ -191,7 +210,7 @@ export class QuestionStatsService {
         $match: {
           role: 'assistant',
           practiceArea: { $ne: null },
-          ...(since ? { createdAt: { $gte: since } } : {}),
+          ...scope,
         },
       },
       {
@@ -217,12 +236,12 @@ export class QuestionStatsService {
   // Newest first, because that is the slice worth reading when there are
   // more questions than SCAN_LIMIT.
   private async recentQuestions(
-    since: Date | null,
+    scope: MessageScope,
     limit: number,
   ): Promise<AskedQuestion[]> {
     return this.messages
       .find(
-        { role: 'user', ...(since ? { createdAt: { $gte: since } } : {}) },
+        { role: 'user', ...scope },
         { sessionId: 1, content: 1, createdAt: 1 },
       )
       .sort({ createdAt: -1 })

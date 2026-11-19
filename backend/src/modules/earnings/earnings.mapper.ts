@@ -52,3 +52,16 @@ export function toEarningsRow(consultation: Consultation): EarningsRow {
     settleAt: consultation.settleAt,
   };
 }
+
+// A calendar unit the per-period totals are grouped by (Postgres
+// date_trunc names).
+export type EarningsPeriod = 'day' | 'week' | 'month';
+
+// What the ledger says one period earned: `earned` and `fee` are net of the
+// part a dispute gave back, like EarningsSummary.totalEarned / totalFee.
+export interface EarningsPeriodTotal {
+  period: string;
+  earned: number;
+  fee: number;
+  releasedCount: number;
+}

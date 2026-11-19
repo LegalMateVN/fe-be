@@ -69,7 +69,12 @@ import { LawyerScheduleController } from './lawyer-schedule.controller';
     LawyerAvailabilityService,
   ],
   // AuthModule uses LawyerProfileService.registerLawyer; RealtimeModule
-  // keeps a lawyer online from their tabs' heartbeat.
-  exports: [LawyerProfileService, LawyerPresenceService],
+  // keeps a lawyer online from their tabs' heartbeat; AssistantDataModule
+  // reads a lawyer's own open hours.
+  exports: [
+    LawyerProfileService,
+    LawyerPresenceService,
+    LawyerDirectoryService,
+  ],
 })
 export class LawyerModule {}

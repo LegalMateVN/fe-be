@@ -2119,6 +2119,40 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get lawyerAssistantName => 'LegalMateVN AI';
+
+  @override
+  String get lawyerAssistantSubtitle => 'Trợ lý AI cho luật sư';
+
+  @override
+  String get lawyerAssistantOpen => 'Hỏi Trợ lý AI';
+
+  @override
+  String lawyerAssistantGreeting(String name) {
+    return 'Chào luật sư $name 👋';
+  }
+
+  @override
+  String get lawyerAssistantWelcome =>
+      'Hỏi về lịch hẹn, khách hàng, thu nhập của bạn, hoặc hỏi luật.';
+
+  @override
+  String get lawyerAssistantQSchedule => 'Hôm nay tôi có lịch nào?';
+
+  @override
+  String get lawyerAssistantQEarnings =>
+      'Thu nhập tháng này so với tháng trước thế nào?';
+
+  @override
+  String get lawyerAssistantQPending => 'Có yêu cầu nào đang chờ tôi không?';
+
+  @override
+  String get lawyerAssistantQClients => 'Khách nào quay lại nhiều nhất?';
+
+  @override
+  String get answerSeeDetails => 'Xem chi tiết';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

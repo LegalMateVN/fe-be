@@ -42,9 +42,25 @@ function useTicker(active: boolean): number {
   return now;
 }
 
+// Why the call buttons do nothing right now, in the words the backend's
+// callBlockedReason maps to (§4, "Gọi điện trong phiên").
+const CALL_BLOCKED_TEXT: Record<
+  CallBlockedReason,
+  "call.blockedNotACallService" | "call.notInProgress" | "call.unavailable"
+> = {
+  not_a_call_service: "call.blockedNotACallService",
+  not_in_progress: "call.notInProgress",
+  calls_unavailable: "call.unavailable",
+};
+
 // The two ways to start a call, where a chat app puts them: at the right
 // end of the row with the other person's name. Voice and video are the
 // same call — the second one simply turns the camera on as it joins.
+//
+// Always there while no call is running, the way a chat app keeps them:
+// a room that cannot call right now (no call in the hired service, not
+// its time yet, no Agora account) shows them dimmed, and pressing one
+// says why instead of hiding the feature altogether.
 export function CallHeaderButtons({
   canCall,
   blockedReason,
@@ -61,34 +77,41 @@ export function CallHeaderButtons({
   onCall: (withVideo: boolean) => void;
 }) {
   const { t } = useTranslation();
+  const [hint, setHint] = useState<string | null>(null);
+  useEffect(() => {
+    if (!hint) return;
+    const timer = setTimeout(() => setHint(null), 4000);
+    return () => clearTimeout(timer);
+  }, [hint]);
 
   // A call is already running: its strip is below, so the header stays
   // out of the way.
   if (activeCall) return null;
-  if (!canCall) {
-    // The one case worth a word: this consultation could be called, the
-    // deployment just has no Agora account.
-    return blockedReason === "calls_unavailable" ? (
-      <span
-        data-testid="call-unavailable"
-        className="text-xs text-muted-foreground"
-      >
-        {t("call.unavailable")}
-      </span>
-    ) : null;
-  }
+
+  const reason = canCall
+    ? null
+    : t(CALL_BLOCKED_TEXT[blockedReason ?? "not_in_progress"]);
+  const press = (withVideo: boolean) => {
+    if (reason) {
+      setHint(reason);
+      return;
+    }
+    onCall(withVideo);
+  };
 
   return (
-    <span className="flex items-center gap-1">
+    <span className="relative flex items-center gap-1">
       <Button
         type="button"
         size="icon"
         variant="ghost"
-        onClick={() => onCall(false)}
+        onClick={() => press(false)}
         disabled={busy}
         aria-label={t("call.start")}
-        title={t("call.start")}
+        title={reason ?? t("call.start")}
         data-testid="call-start"
+        data-blocked={canCall ? undefined : "true"}
+        className={cn(!canCall && "text-muted-foreground/60 hover:text-muted-foreground")}
       >
         <Phone />
       </Button>
@@ -96,14 +119,25 @@ export function CallHeaderButtons({
         type="button"
         size="icon"
         variant="ghost"
-        onClick={() => onCall(true)}
+        onClick={() => press(true)}
         disabled={busy}
         aria-label={t("call.startVideo")}
-        title={t("call.startVideo")}
+        title={reason ?? t("call.startVideo")}
         data-testid="call-start-video"
+        data-blocked={canCall ? undefined : "true"}
+        className={cn(!canCall && "text-muted-foreground/60 hover:text-muted-foreground")}
       >
         <Video />
       </Button>
+      {hint ? (
+        <span
+          role="status"
+          data-testid="call-blocked-hint"
+          className="absolute top-full right-0 z-20 mt-1 w-60 rounded-md border bg-popover px-3 py-2 text-xs text-popover-foreground shadow-md"
+        >
+          {hint}
+        </span>
+      ) : null}
     </span>
   );
 }

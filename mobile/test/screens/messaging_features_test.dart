@@ -1,0 +1,305 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:legalmate/services/voice_clip_service.dart';
+import 'package:legalmate/state/composer_state.dart';
+
+import '../support/app_harness.dart';
+import '../support/fakes_messaging.dart';
+
+// The chat features on top of step 6 (phase2-data-model.md §3.2): call
+// buttons that stay in the header, replies, reactions, unsending, "Seen",
+// day lines, emoji, and voice messages — on a fake backend.
+void main() {
+  late FakeBackend backend;
+  late MemorySessionStore store;
+  late FakeVoiceRecorder recorder;
+  late FakeClipPlayer player;
+  const path = '/conversations/$conversationSlug';
+  final now = DateTime.now().toUtc();
+  final recent = now.subtract(const Duration(minutes: 5)).toIso8601String();
+  final earlier = now.subtract(const Duration(minutes: 6)).toIso8601String();
+
+  setUp(() async {
+    await resetTestPreferences();
+    recorder = FakeVoiceRecorder();
+    player = FakeClipPlayer();
+    backend = FakeBackend()
+      ..on(
+        'GET /notifications/unread-count',
+        (_) => FakeResponse.ok({'count': 0}),
+      )
+      ..on(
+        'GET /wallets/me',
+        (_) => FakeResponse.ok({'balance': 0, 'pendingBalance': 0}),
+      )
+      ..on('GET /conversations', (_) => FakeResponse.ok([threadJson()]));
+    stubCatalog(backend);
+    stubRoom(
+      backend,
+      messages: [
+        messageJson(
+          'm2',
+          content: 'Có, anh gửi hợp đồng nhé',
+          createdAt: recent,
+          replyTo: {
+            'messageId': 'm1',
+            'mine': true,
+            'excerpt': 'Em cần công chứng không?',
+            'hasAttachments': false,
+            'type': 'text',
+            'recalled': false,
+          },
+          reactions: [
+            {'emoji': '👍', 'mine': true},
+          ],
+        ),
+        messageJson(
+          'm1',
+          content: 'Em cần công chứng không?',
+          mine: true,
+          createdAt: earlier,
+          readAt: recent,
+        ),
+        messageJson(
+          'm0',
+          content: 'Tin hôm trước',
+          createdAt: '2026-01-02T08:00:00.000Z',
+        ),
+      ],
+    );
+    store = MemorySessionStore();
+  });
+
+  Future<void> start(WidgetTester tester) async {
+    signedInAs(backend, store, userJson());
+    await pumpTestApp(
+      tester,
+      backend,
+      store,
+      height: 1200,
+      overrides: [
+        voiceRecorderProvider.overrideWithValue(recorder),
+        clipPlayerFactoryProvider.overrideWithValue(() => player),
+      ],
+    );
+    await tester.tap(find.byKey(const Key('home.messages')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inbox.thread.$conversationSlug')));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('shows the quote, reactions, Seen and a line between days', (
+    tester,
+  ) async {
+    await start(tester);
+    expect(find.byKey(const Key('message.quote.m2')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('message.quote.m2')),
+        matching: find.text('You'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('message.reaction.m2.👍')), findsOneWidget);
+    // Under my newest message only.
+    expect(find.byKey(const Key('message.readStatus')), findsOneWidget);
+    expect(find.textContaining('Seen'), findsOneWidget);
+    // Two days in the thread: two lines, "Today" being one.
+    expect(find.byKey(const Key('chat.dateLine')), findsNWidgets(2));
+    expect(find.text('Today'), findsOneWidget);
+  });
+
+  testWidgets('replies from the long-press menu, sending replyToId', (
+    tester,
+  ) async {
+    backend.on(
+      'POST $path/messages',
+      (request) => FakeResponse.ok(
+        messageJson(
+          'm3',
+          content: (request.data as Map)['content'] as String,
+          mine: true,
+          createdAt: now.toIso8601String(),
+        ),
+      ),
+    );
+    await start(tester);
+    await tester.longPress(find.byKey(const Key('message.m2')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('message.menu.reply')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('chat.replyBar')), findsOneWidget);
+    expect(find.text('Replying to Luật sư Trần B'), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('chat.input')), 'Vâng ạ');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('chat.send')));
+    await tester.pumpAndSettle();
+    final sent = backend.requestsTo('POST $path/messages').single;
+    expect((sent.data as Map)['replyToId'], 'm2');
+    expect(find.byKey(const Key('chat.replyBar')), findsNothing);
+  });
+
+  testWidgets('swiping a message right starts a reply', (tester) async {
+    await start(tester);
+    await tester.drag(find.byKey(const Key('message.m2')), const Offset(90, 0));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('chat.replyBar')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('chat.replyCancel')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('chat.replyBar')), findsNothing);
+  });
+
+  testWidgets('reacts, and taking my reaction off sends a DELETE', (
+    tester,
+  ) async {
+    backend
+      ..on(
+        'PUT $path/messages/m1/reaction',
+        (_) => FakeResponse.ok(
+          messageJson(
+            'm1',
+            content: 'Em cần công chứng không?',
+            mine: true,
+            createdAt: earlier,
+            readAt: recent,
+            reactions: [
+              {'emoji': '❤️', 'mine': true},
+            ],
+            changedAt: now.toIso8601String(),
+          ),
+        ),
+      )
+      ..on(
+        'DELETE $path/messages/m2/reaction',
+        (_) => FakeResponse.ok(
+          messageJson(
+            'm2',
+            content: 'Có, anh gửi hợp đồng nhé',
+            createdAt: recent,
+            changedAt: now.toIso8601String(),
+          ),
+        ),
+      );
+    await start(tester);
+    await tester.longPress(find.byKey(const Key('message.m1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('message.react.❤️')));
+    await tester.pumpAndSettle();
+    expect(
+      (backend.requestsTo('PUT $path/messages/m1/reaction').single.data
+          as Map)['emoji'],
+      '❤️',
+    );
+    expect(find.byKey(const Key('message.reaction.m1.❤️')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('message.reaction.m2.👍')));
+    await tester.pumpAndSettle();
+    expect(
+      backend.requestsTo('DELETE $path/messages/m2/reaction'),
+      hasLength(1),
+    );
+    expect(find.byKey(const Key('message.reaction.m2.👍')), findsNothing);
+  });
+
+  testWidgets('unsends my message after confirming', (tester) async {
+    backend.on(
+      'POST $path/messages/m1/recall',
+      (_) => FakeResponse.ok(
+        messageJson(
+          'm1',
+          content: '',
+          mine: true,
+          createdAt: earlier,
+          recalled: true,
+          changedAt: now.toIso8601String(),
+        ),
+      ),
+    );
+    await start(tester);
+    await tester.longPress(find.byKey(const Key('message.m1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('message.menu.recall')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('dialog.confirm')));
+    await tester.pumpAndSettle();
+    expect(backend.requestsTo('POST $path/messages/m1/recall'), hasLength(1));
+    expect(find.byKey(const Key('message.recalled.m1')), findsOneWidget);
+    expect(find.text('This message was unsent'), findsOneWidget);
+  });
+
+  testWidgets("the other side's message cannot be unsent", (tester) async {
+    await start(tester);
+    await tester.longPress(find.byKey(const Key('message.m2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('message.menu.recall')), findsNothing);
+    expect(find.byKey(const Key('message.menu.copy')), findsOneWidget);
+  });
+
+  testWidgets('the emoji panel inserts at the caret', (tester) async {
+    await start(tester);
+    await tester.enterText(find.byKey(const Key('chat.input')), 'Cảm ơn');
+    await tester.tap(find.byKey(const Key('chat.emoji')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('chat.emojiPanel')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('chat.emoji.😊')));
+    await tester.pump();
+    expect(find.text('Cảm ơn😊'), findsOneWidget);
+  });
+
+  testWidgets('records and sends a voice message, or discards it', (
+    tester,
+  ) async {
+    backend.on(
+      'POST $path/messages/voice',
+      (_) => FakeResponse.ok(
+        messageJson(
+          'v1',
+          content: '',
+          mine: true,
+          type: 'voice',
+          createdAt: now.toIso8601String(),
+          attachments: [
+            attachmentJson(
+              fileName: 'voice.m4a',
+              mimeType: 'audio/mp4',
+              size: 16,
+              durationMs: 3000,
+            ),
+          ],
+        ),
+      ),
+    );
+    await start(tester);
+    // Nothing typed: the send button records instead.
+    expect(find.byKey(const Key('chat.send')), findsNothing);
+    await tester.tap(find.byKey(const Key('chat.record')));
+    await tester.pump();
+    expect(find.byKey(const Key('chat.recording')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('chat.recordingCancel')));
+    await tester.pump();
+    expect(recorder.cancelled, isTrue);
+    expect(backend.requestsTo('POST $path/messages/voice'), isEmpty);
+
+    await tester.tap(find.byKey(const Key('chat.record')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('chat.recordingSend')));
+    await tester.pumpAndSettle();
+    expect(backend.requestsTo('POST $path/messages/voice'), hasLength(1));
+    expect(find.byKey(const Key('message.voice')), findsOneWidget);
+    expect(find.text('0:03'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('message.voicePlay')));
+    await tester.pump();
+    expect(player.played.single, contains('raw-file'));
+  });
+
+  testWidgets('says the microphone was refused', (tester) async {
+    recorder.error = RecorderError.permissionDenied;
+    await start(tester);
+    await tester.tap(find.byKey(const Key('chat.record')));
+    await tester.pump();
+    expect(find.byKey(const Key('chat.recording')), findsNothing);
+    expect(find.textContaining('Microphone access was denied'), findsOneWidget);
+  });
+}

@@ -3485,5 +3485,91 @@ class AppLocalizationsEn extends AppLocalizations {
   String get emailConfirmedNotice => 'Your email is confirmed. Please sign in.';
 
   @override
+  String get callBlockedNotACallService =>
+      'This consultation was booked as chat only, without calls.';
+
+  @override
+  String get chatReply => 'Reply';
+
+  @override
+  String chatReplyingTo(String name) {
+    return 'Replying to $name';
+  }
+
+  @override
+  String get chatReplyingToSelf => 'Replying to yourself';
+
+  @override
+  String get chatCancelReply => 'Cancel reply';
+
+  @override
+  String get chatQuoteYou => 'You';
+
+  @override
+  String get chatQuoteAttachment => 'Attachment';
+
+  @override
+  String get chatQuoteVoice => 'Voice message';
+
+  @override
+  String get chatCopy => 'Copy';
+
+  @override
+  String get chatCopied => 'Copied';
+
+  @override
+  String get chatRecall => 'Unsend';
+
+  @override
+  String get chatRecallConfirm =>
+      'Unsend this message? Both of you will only see \"This message was unsent\".';
+
+  @override
+  String get chatRecalled => 'This message was unsent';
+
+  @override
+  String get chatActionFailed => 'That didn\'t work. Please try again.';
+
+  @override
+  String get chatSeen => 'Seen';
+
+  @override
+  String get chatSent => 'Sent';
+
+  @override
+  String get chatToday => 'Today';
+
+  @override
+  String get chatYesterday => 'Yesterday';
+
+  @override
+  String get chatEmoji => 'Emoji';
+
+  @override
+  String get chatRecordVoice => 'Record a voice message';
+
+  @override
+  String get chatVoiceRecording => 'Recording';
+
+  @override
+  String get chatVoiceCancel => 'Discard recording';
+
+  @override
+  String get chatVoiceSend => 'Send voice message';
+
+  @override
+  String get chatVoicePlay => 'Play';
+
+  @override
+  String get chatVoicePause => 'Pause';
+
+  @override
+  String get chatVoiceDenied =>
+      'Microphone access was denied. Allow the microphone for the app and try again.';
+
+  @override
+  String get chatVoiceFailed => 'Could not record. Please try again.';
+
+  @override
   String get zzBlockHungEnd => '';
 }

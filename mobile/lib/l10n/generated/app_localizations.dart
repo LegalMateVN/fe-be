@@ -6176,6 +6176,168 @@ abstract class AppLocalizations {
   /// **'Email đã được xác nhận. Mời bạn đăng nhập.'**
   String get emailConfirmedNotice;
 
+  /// No description provided for @callBlockedNotACallService.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gói tư vấn này chỉ có nhắn tin, không bao gồm gọi điện.'**
+  String get callBlockedNotACallService;
+
+  /// No description provided for @chatReply.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trả lời'**
+  String get chatReply;
+
+  /// No description provided for @chatReplyingTo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang trả lời {name}'**
+  String chatReplyingTo(String name);
+
+  /// No description provided for @chatReplyingToSelf.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang trả lời chính bạn'**
+  String get chatReplyingToSelf;
+
+  /// No description provided for @chatCancelReply.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ trả lời'**
+  String get chatCancelReply;
+
+  /// No description provided for @chatQuoteYou.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn'**
+  String get chatQuoteYou;
+
+  /// No description provided for @chatQuoteAttachment.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tệp đính kèm'**
+  String get chatQuoteAttachment;
+
+  /// No description provided for @chatQuoteVoice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tin nhắn thoại'**
+  String get chatQuoteVoice;
+
+  /// No description provided for @chatCopy.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sao chép'**
+  String get chatCopy;
+
+  /// No description provided for @chatCopied.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã sao chép'**
+  String get chatCopied;
+
+  /// No description provided for @chatRecall.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu hồi'**
+  String get chatRecall;
+
+  /// No description provided for @chatRecallConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu hồi tin nhắn này? Cả hai bên sẽ chỉ còn thấy \"Tin nhắn đã được thu hồi\".'**
+  String get chatRecallConfirm;
+
+  /// No description provided for @chatRecalled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tin nhắn đã được thu hồi'**
+  String get chatRecalled;
+
+  /// No description provided for @chatActionFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thực hiện được. Vui lòng thử lại.'**
+  String get chatActionFailed;
+
+  /// No description provided for @chatSeen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xem'**
+  String get chatSeen;
+
+  /// No description provided for @chatSent.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã gửi'**
+  String get chatSent;
+
+  /// No description provided for @chatToday.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hôm nay'**
+  String get chatToday;
+
+  /// No description provided for @chatYesterday.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hôm qua'**
+  String get chatYesterday;
+
+  /// No description provided for @chatEmoji.
+  ///
+  /// In vi, this message translates to:
+  /// **'Biểu tượng cảm xúc'**
+  String get chatEmoji;
+
+  /// No description provided for @chatRecordVoice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghi âm tin nhắn thoại'**
+  String get chatRecordVoice;
+
+  /// No description provided for @chatVoiceRecording.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang ghi âm'**
+  String get chatVoiceRecording;
+
+  /// No description provided for @chatVoiceCancel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ ghi âm'**
+  String get chatVoiceCancel;
+
+  /// No description provided for @chatVoiceSend.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi tin nhắn thoại'**
+  String get chatVoiceSend;
+
+  /// No description provided for @chatVoicePlay.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phát'**
+  String get chatVoicePlay;
+
+  /// No description provided for @chatVoicePause.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạm dừng'**
+  String get chatVoicePause;
+
+  /// No description provided for @chatVoiceDenied.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có quyền dùng micro. Hãy cấp quyền micro cho ứng dụng rồi thử lại.'**
+  String get chatVoiceDenied;
+
+  /// No description provided for @chatVoiceFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không ghi âm được. Vui lòng thử lại.'**
+  String get chatVoiceFailed;
+
   /// Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line.
   ///
   /// In vi, this message translates to:

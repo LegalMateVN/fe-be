@@ -55,14 +55,18 @@ class MessageAttachment {
     required this.mimeType,
     required this.size,
     required this.url,
+    this.durationMs,
   });
 
   final String fileName;
   final String mimeType;
   final int size;
   final String url;
+  // A voice clip's length; null on any other file.
+  final int? durationMs;
 
   bool get isImage => mimeType.startsWith('image/');
+  bool get isAudio => mimeType.startsWith('audio/');
   bool get isPdf => mimeType == 'application/pdf';
 
   factory MessageAttachment.fromJson(Map<String, dynamic> json) =>
@@ -71,12 +75,66 @@ class MessageAttachment {
         mimeType: json['mimeType'] as String? ?? '',
         size: (json['size'] as num?)?.toInt() ?? 0,
         url: json['url'] as String? ?? '',
+        durationMs: (json['durationMs'] as num?)?.toInt(),
       );
+}
+
+// The reactions a message can get (MESSAGE_REACTIONS on the backend).
+const messageReactions = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
+
+class MessageReaction {
+  const MessageReaction({required this.emoji, required this.mine});
+
+  final String emoji;
+  final bool mine;
+
+  factory MessageReaction.fromJson(Map<String, dynamic> json) =>
+      MessageReaction(
+        emoji: json['emoji'] as String? ?? '',
+        mine: json['mine'] as bool? ?? false,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is MessageReaction && other.emoji == emoji && other.mine == mine;
+
+  @override
+  int get hashCode => Object.hash(emoji, mine);
+}
+
+// The message a reply quotes. `excerpt` is empty when the original was
+// recalled or only carried files.
+class MessageReplyTo {
+  const MessageReplyTo({
+    required this.messageId,
+    required this.mine,
+    required this.excerpt,
+    required this.hasAttachments,
+    required this.type,
+    required this.recalled,
+  });
+
+  final String messageId;
+  final bool mine;
+  final String excerpt;
+  final bool hasAttachments;
+  final MessageType type;
+  final bool recalled;
+
+  factory MessageReplyTo.fromJson(Map<String, dynamic> json) => MessageReplyTo(
+    messageId: json['messageId'] as String? ?? '',
+    mine: json['mine'] as bool? ?? false,
+    excerpt: json['excerpt'] as String? ?? '',
+    hasAttachments: json['hasAttachments'] as bool? ?? false,
+    type: MessageType.parse(json['type']),
+    recalled: json['recalled'] as bool? ?? false,
+  );
 }
 
 enum MessageType {
   text,
   file,
+  voice,
   system;
 
   static MessageType parse(Object? value) =>
@@ -100,6 +158,10 @@ class ConversationMessage {
     required this.createdAt,
     this.consultationSlug,
     this.readAt,
+    this.replyTo,
+    this.reactions = const [],
+    this.recalled = false,
+    this.changedAt,
   });
 
   final String id;
@@ -110,6 +172,58 @@ class ConversationMessage {
   final String? consultationSlug;
   final DateTime? readAt;
   final DateTime createdAt;
+  final MessageReplyTo? replyTo;
+  final List<MessageReaction> reactions;
+  // The sender took it back: content and files are withheld.
+  final bool recalled;
+  // When what we see of it last changed (sent, read, reacted, recalled).
+  final DateTime? changedAt;
+
+  MessageReaction? get myReaction =>
+      reactions.where((reaction) => reaction.mine).firstOrNull;
+
+  // Whether what the reader sees of it differs from `other` (the same
+  // message read again): every read mints new file links, so an otherwise
+  // unchanged message keeps the object on screen.
+  bool looksLike(ConversationMessage other) =>
+      readAt == other.readAt &&
+      recalled == other.recalled &&
+      changedAt == other.changedAt &&
+      _sameReactions(reactions, other.reactions);
+
+  static bool _sameReactions(List<MessageReaction> a, List<MessageReaction> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  // The same message with the file links of `previous` when its files are
+  // the same, so pictures already on screen do not reload.
+  ConversationMessage keepingFilesOf(ConversationMessage previous) {
+    final same =
+        attachments.length == previous.attachments.length &&
+        [
+          for (var i = 0; i < attachments.length; i++)
+            attachments[i].fileName == previous.attachments[i].fileName,
+        ].every((ok) => ok);
+    if (!same) return this;
+    return ConversationMessage(
+      id: id,
+      type: type,
+      content: content,
+      attachments: previous.attachments,
+      mine: mine,
+      createdAt: createdAt,
+      consultationSlug: consultationSlug,
+      readAt: readAt,
+      replyTo: replyTo,
+      reactions: reactions,
+      recalled: recalled,
+      changedAt: changedAt,
+    );
+  }
 
   // The text to show beside the files (all of it for a text message).
   String get caption {
@@ -133,6 +247,15 @@ class ConversationMessage {
         consultationSlug: json['consultationSlug'] as String?,
         readAt: DateTime.tryParse(json['readAt'] as String? ?? ''),
         createdAt: DateTime.parse(json['createdAt'] as String),
+        replyTo: json['replyTo'] is Map<String, dynamic>
+            ? MessageReplyTo.fromJson(json['replyTo'] as Map<String, dynamic>)
+            : null,
+        reactions: [
+          for (final reaction in json['reactions'] as List? ?? const [])
+            MessageReaction.fromJson(reaction as Map<String, dynamic>),
+        ],
+        recalled: json['recalled'] as bool? ?? false,
+        changedAt: DateTime.tryParse(json['changedAt'] as String? ?? ''),
       );
 }
 

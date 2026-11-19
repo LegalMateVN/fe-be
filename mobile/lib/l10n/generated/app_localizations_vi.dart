@@ -3439,5 +3439,91 @@ class AppLocalizationsVi extends AppLocalizations {
       'Email đã được xác nhận. Mời bạn đăng nhập.';
 
   @override
+  String get callBlockedNotACallService =>
+      'Gói tư vấn này chỉ có nhắn tin, không bao gồm gọi điện.';
+
+  @override
+  String get chatReply => 'Trả lời';
+
+  @override
+  String chatReplyingTo(String name) {
+    return 'Đang trả lời $name';
+  }
+
+  @override
+  String get chatReplyingToSelf => 'Đang trả lời chính bạn';
+
+  @override
+  String get chatCancelReply => 'Huỷ trả lời';
+
+  @override
+  String get chatQuoteYou => 'Bạn';
+
+  @override
+  String get chatQuoteAttachment => 'Tệp đính kèm';
+
+  @override
+  String get chatQuoteVoice => 'Tin nhắn thoại';
+
+  @override
+  String get chatCopy => 'Sao chép';
+
+  @override
+  String get chatCopied => 'Đã sao chép';
+
+  @override
+  String get chatRecall => 'Thu hồi';
+
+  @override
+  String get chatRecallConfirm =>
+      'Thu hồi tin nhắn này? Cả hai bên sẽ chỉ còn thấy \"Tin nhắn đã được thu hồi\".';
+
+  @override
+  String get chatRecalled => 'Tin nhắn đã được thu hồi';
+
+  @override
+  String get chatActionFailed => 'Không thực hiện được. Vui lòng thử lại.';
+
+  @override
+  String get chatSeen => 'Đã xem';
+
+  @override
+  String get chatSent => 'Đã gửi';
+
+  @override
+  String get chatToday => 'Hôm nay';
+
+  @override
+  String get chatYesterday => 'Hôm qua';
+
+  @override
+  String get chatEmoji => 'Biểu tượng cảm xúc';
+
+  @override
+  String get chatRecordVoice => 'Ghi âm tin nhắn thoại';
+
+  @override
+  String get chatVoiceRecording => 'Đang ghi âm';
+
+  @override
+  String get chatVoiceCancel => 'Huỷ ghi âm';
+
+  @override
+  String get chatVoiceSend => 'Gửi tin nhắn thoại';
+
+  @override
+  String get chatVoicePlay => 'Phát';
+
+  @override
+  String get chatVoicePause => 'Tạm dừng';
+
+  @override
+  String get chatVoiceDenied =>
+      'Không có quyền dùng micro. Hãy cấp quyền micro cho ứng dụng rồi thử lại.';
+
+  @override
+  String get chatVoiceFailed => 'Không ghi âm được. Vui lòng thử lại.';
+
+  @override
   String get zzBlockHungEnd => '';
 }

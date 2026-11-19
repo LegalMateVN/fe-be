@@ -212,7 +212,7 @@ nhánh `feat/lawyer-ai-assistant`; số PR ghi khi mở (số #84 / ai #19 dự
 | L0 | Tài liệu này | ✅ commit cùng L1 |
 | L1 | Backend `assistant-data` (guard, token, route luật sư) + AI nhãn `MY_DATA`, `StaffAssistantService`, prompt; lọc `question-stats` theo vai | ✅ commit trên nhánh (không thêm migration; chi tiết ở mục 12) |
 | L2 | Web luật sư: bong bóng, panel, `/lawyer/assistant`, thẻ "Xem chi tiết" | ✅ commit trên nhánh (chi tiết ở mục 13) |
-| L3 | App luật sư: nút nổi + trang riêng kiểu Tammi | |
+| L3 | App luật sư: nút nổi + trang riêng kiểu Tammi | ✅ commit trên nhánh (chi tiết ở mục 14) |
 | A1 | Công cụ admin (mục 11) | |
 | A2 | Web admin: bong bóng, panel, `/admin/assistant` | |
 
@@ -337,3 +337,38 @@ lời đầu tiên" với Gemini qua Vertex: lời chào dành cho luật sư, c
 dịch đúng câu. Đã
 thử thật với Gemini qua Vertex: "Thu nhập tháng này so với tháng trước"
 trả số khớp trang Thu nhập kèm thẻ "Thu nhập"; ảnh chụp desktop và 390px.
+
+## 14. Đã làm ở bước L3
+
+**App** (`mobile/`, khu luật sư)
+
+- Nút AI nổi tròn đỏ (`widgets/lawyer/assistant_fab.dart`) trên cả 5 tab,
+  qua tham số `floatingActionButton` mới của `AreaShell`; `BottomInset` cộng
+  thêm chỗ của nút để dòng cuối danh sách cuộn ra khỏi nó (`Sizes.fab`).
+- Trang `/lawyer/assistant` (`screens/lawyer/lawyer_assistant_screen.dart`)
+  toàn màn hình kiểu Tammi: quay lại · dấu AI · "LegalMateVN AI" + tick ·
+  "Trợ lý AI cho luật sư" · lịch sử (drawer bên phải, có "Cuộc trò chuyện
+  mới"); trạng thái trống có dấu AI lớn, lời chào và 4 câu gợi ý về dữ liệu
+  của luật sư. Dùng chung danh sách cuộc trò chuyện với web.
+- Phần hội thoại (danh sách tin + ô nhập) tách thành
+  `widgets/assistant/assistant_conversation.dart`, dùng cho cả tab Trợ lý AI
+  của khách và trang của luật sư.
+- Thẻ "Xem chi tiết" (`widgets/assistant/answer_links.dart`); đường dẫn web
+  đổi sang màn của app ở `router/lawyer_links.dart` (tab Thu nhập/Lịch
+  hẹn/… thì chuyển tab, chi tiết phiên/Ví/Dịch vụ/Lịch rảnh/Xem trước thì mở
+  đè lên trang trợ lý, quay lại về đúng câu trả lời). Link `/lawyer/...`
+  trong câu trả lời (hướng dẫn sử dụng) cũng mở trong app.
+- Luật sư không thấy thẻ gợi ý luật sư, thẻ hồ sơ luật sư hay form đặt lịch
+  điền sẵn dưới câu trả lời (`AnswerExtras`).
+- Sửa chung cho cả khách khi thử trên emulator: phần dưới câu trả lời (thẻ
+  luật sư, "Xem chi tiết"…) nằm ngay dưới ô trả lời, trước hàng nút
+  copy/👍/👎 như web; bảng markdown rộng theo nội dung (tối đa 180px mỗi
+  cột, chữ dài xuống dòng) và cuộn ngang thay vì ép mỗi cột vài chữ; thanh
+  trạng thái Android trong suốt (`main.dart`), trước đây có lớp đen mờ 25%.
+
+**Kiểm thử:** `test/router/lawyer_links_test.dart`,
+`test/screens/lawyer_assistant_test.dart` (nút nổi trên các tab, trang
+trợ lý, lịch sử, câu gợi ý gửi đúng câu, thẻ mở chi tiết phiên rồi quay
+lại, thẻ chuyển tab Thu nhập, không gợi ý luật sư); 333 test app qua. Ảnh
+chụp golden 354dp (không lưu vào repo).
+

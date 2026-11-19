@@ -385,6 +385,7 @@ Cột "API" là endpoint backend app dùng (đã có, trừ chỗ ghi **mới**)
 | Thu nhập: rút được, đang chờ, đã nhận, phí; danh sách theo phiên | Thu nhập | `GET /lawyer/earnings`, `/summary` |
 | Ví và rút tiền | như khách (không có nạp) | như khách |
 | Tài khoản | như khách | như khách |
+| Trợ lý AI cho luật sư (`staff-ai-assistant.md`): hỏi lịch hẹn, khách, thu nhập, ví… của mình và hỏi luật; thẻ "Xem chi tiết" mở đúng màn | Nút AI nổi trên 5 tab → trang Trợ lý toàn màn hình kiểu Tammi (`/lawyer/assistant`) | như trợ lý của khách; câu trả lời `staff_data` có `links` |
 
 ### 8.4 Thanh tab
 
@@ -395,6 +396,8 @@ Cột "API" là endpoint backend app dùng (đã có, trừ chỗ ghi **mới**)
   nổi.
 - Luật sư: **Tổng quan · Lịch hẹn · Tin nhắn · Thu nhập · Tài khoản**. Dịch
   vụ, lịch rảnh, hồ sơ hành nghề, ví nằm trong Tài khoản (thẻ menu kiểu Tammi).
+  Trợ lý AI là **nút nổi tròn đỏ** trên thanh tab (§4.1 mục 14), mở trang
+  riêng toàn màn hình (Hoàng, 2026-11-19, bước L3 của `staff-ai-assistant.md`).
 
 ## 9. Lộ trình (mỗi bước một PR vào `develop`)
 

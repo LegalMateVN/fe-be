@@ -33,6 +33,8 @@ abstract final class Sizes {
   static const search = 48.0;
   static const circleButton = 44.0;
   static const navBar = 68.0;
+  // A round floating button over the tab bar.
+  static const fab = 56.0;
 }
 
 abstract final class Shadows {

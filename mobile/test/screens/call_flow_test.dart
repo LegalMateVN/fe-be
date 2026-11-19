@@ -186,15 +186,29 @@ void main() {
     expect(backend.requestsTo('POST $callPath/end'), hasLength(1));
   });
 
-  testWidgets('says calling is off instead of offering a button', (
+  testWidgets('keeps the buttons when calling is off and says why on a tap', (
     tester,
   ) async {
     room = roomJson(callBlockedReason: 'calls_unavailable');
     await start(tester);
     await openRoom(tester);
-    expect(find.byKey(const Key('call.start')), findsNothing);
-    await tester.tap(find.byKey(const Key('call.unavailable')));
+    expect(find.byKey(const Key('call.start')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('call.start')));
     await tester.pump();
     expect(find.text('Calling is not enabled'), findsOneWidget);
+    // Nothing was placed.
+    expect(backend.requestsTo('POST $callPath'), isEmpty);
+  });
+
+  testWidgets('says a chat-only consultation has no calls', (tester) async {
+    room = roomJson(callBlockedReason: 'not_a_call_service');
+    await start(tester);
+    await openRoom(tester);
+    await tester.tap(find.byKey(const Key('call.startVideo')));
+    await tester.pump();
+    expect(
+      find.text('This consultation was booked as chat only, without calls.'),
+      findsOneWidget,
+    );
   });
 }

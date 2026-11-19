@@ -451,6 +451,163 @@ test.describe.serial("chatting inside a consultation", () => {
     await expect(badge).toHaveCount(0);
   });
 
+  let questionId = "";
+
+  // §3.2: a reply quotes the message it answers, and pressing the quote
+  // takes the reader back to it.
+  test("the lawyer replies to a message and the quote leads back to it", async () => {
+    await openThread(clientPage, "client");
+    await clientPage.getByTestId("chat-input").fill("Câu hỏi cần trả lời riêng.");
+    await clientPage.getByTestId("chat-send").click();
+
+    await openThread(lawyerPage, "lawyer");
+    const panel = lawyerPage.getByTestId("chat-panel");
+    // By id: once answered, the reply quotes the same words.
+    questionId = (await panel
+      .getByTestId("chat-message")
+      .filter({ hasText: "Câu hỏi cần trả lời riêng." })
+      .last()
+      .getAttribute("data-message-id"))!;
+    const original = panel.locator(`[data-message-id="${questionId}"]`);
+    await original.hover();
+    await original.getByTestId("chat-action-reply").click();
+    await expect(lawyerPage.getByTestId("chat-reply-bar")).toContainText(
+      `Đang trả lời ${clientName}`,
+    );
+    await lawyerPage.getByTestId("chat-input").fill("Đây là câu trả lời.");
+    await lawyerPage.getByTestId("chat-send").click();
+    await expect(lawyerPage.getByTestId("chat-reply-bar")).toHaveCount(0);
+    const reply = panel
+      .getByTestId("chat-message")
+      .filter({ hasText: "Đây là câu trả lời." })
+      .last();
+    await expect(reply.getByTestId("chat-quote")).toContainText(
+      "Câu hỏi cần trả lời riêng.",
+    );
+
+    // The client gets the quote with the answer, and it is "Bạn" there.
+    const clientReply = clientPage
+      .getByTestId("chat-message")
+      .filter({ hasText: "Đây là câu trả lời." })
+      .last();
+    await expect(clientReply.getByTestId("chat-quote")).toContainText("Bạn", {
+      timeout: SYNC_TIMEOUT_MS,
+    });
+    await clientReply.getByTestId("chat-quote").click();
+    await expect(
+      clientPage.locator(`[data-message-id="${questionId}"]`),
+    ).toHaveClass(/ring-4/);
+  });
+
+  test("a reaction reaches the other side, and a second one replaces it", async () => {
+    const panel = lawyerPage.getByTestId("chat-panel");
+    const message = panel.locator(`[data-message-id="${questionId}"]`);
+    await message.hover();
+    await message.getByTestId("chat-action-react").click();
+    await message.getByTestId("chat-reaction-option").filter({ hasText: "👍" }).click();
+    await expect(message.getByTestId("chat-reaction-chip")).toHaveText("👍");
+
+    // One reaction per person: another one replaces it.
+    await message.hover();
+    await message.getByTestId("chat-action-react").click();
+    await message.getByTestId("chat-reaction-option").filter({ hasText: "❤️" }).click();
+    await expect(message.getByTestId("chat-reaction-chip")).toHaveText("❤️");
+
+    const onClient = clientPage.locator(`[data-message-id="${questionId}"]`);
+    await expect(onClient.getByTestId("chat-reaction-chip")).toHaveText("❤️", {
+      timeout: SYNC_TIMEOUT_MS,
+    });
+  });
+
+  test("the emoji picker puts an emoji where the caret is", async () => {
+    const input = clientPage.getByTestId("chat-input");
+    await input.fill("Cảm ơn luật sư");
+    await clientPage.getByTestId("chat-emoji").click();
+    await clientPage
+      .getByTestId("chat-emoji-option")
+      .filter({ hasText: "🙏" })
+      .click();
+    await expect(input).toHaveValue("Cảm ơn luật sư🙏");
+    await clientPage.getByTestId("chat-send").click();
+    await expect(clientPage.getByTestId("chat-panel")).toContainText(
+      "Cảm ơn luật sư🙏",
+    );
+  });
+
+  // "Đã xem" hangs off the readAt the backend already keeps.
+  test("my newest message says when the other side has seen it", async () => {
+    const status = clientPage.getByTestId("chat-read-status");
+    await expect(status).toHaveCount(1);
+    await openThread(lawyerPage, "lawyer");
+    await expect(status).toContainText("Đã xem", { timeout: SYNC_TIMEOUT_MS });
+  });
+
+  test("the client unsends a message, and both sides only see that it was", async () => {
+    await clientPage.getByTestId("chat-input").fill("Tin gửi nhầm phòng.");
+    await clientPage.getByTestId("chat-send").click();
+    const mine = clientPage
+      .getByTestId("chat-message")
+      .filter({ hasText: "Tin gửi nhầm phòng." })
+      .last();
+    const id = await mine.getAttribute("data-message-id");
+    await mine.hover();
+    await mine.getByTestId("chat-action-more").click();
+    await clientPage.getByTestId("chat-action-recall").click();
+    await clientPage.getByTestId("chat-recall-confirm").click();
+    const recalled = clientPage.locator(`[data-message-id="${id}"]`);
+    await expect(recalled.getByTestId("chat-recalled")).toHaveText(
+      "Tin nhắn đã được thu hồi",
+    );
+    await expect(clientPage.getByTestId("chat-panel")).not.toContainText(
+      "Tin gửi nhầm phòng.",
+    );
+
+    const onLawyer = lawyerPage.locator(`[data-message-id="${id}"]`);
+    await expect(onLawyer.getByTestId("chat-recalled")).toBeVisible({
+      timeout: SYNC_TIMEOUT_MS,
+    });
+    await expect(lawyerPage.getByTestId("chat-panel")).not.toContainText(
+      "Tin gửi nhầm phòng.",
+    );
+  });
+
+  // Recorded with Chromium's fake microphone (playwright.config.ts): the
+  // clip goes up as a voice message and plays from the bubble.
+  test("the client records and sends a voice message", async () => {
+    await clientPage.context().grantPermissions(["microphone"]);
+    await clientPage.getByTestId("chat-record").click();
+    // The first microphone of a browser can take a moment to open.
+    await expect(clientPage.getByTestId("chat-recording")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(clientPage.getByTestId("chat-recording-time")).toHaveText(
+      "0:02",
+      { timeout: 10_000 },
+    );
+    await clientPage.getByTestId("chat-recording-send").click();
+    const clip = clientPage.getByTestId("chat-voice").last();
+    await expect(clip).toBeVisible();
+    await expect(clip.getByTestId("chat-voice-duration")).toHaveText(/0:0[2-4]/);
+
+    const onLawyer = lawyerPage.getByTestId("chat-voice").last();
+    await expect(onLawyer).toBeVisible({ timeout: SYNC_TIMEOUT_MS });
+    const src = await onLawyer.locator("audio").getAttribute("src");
+    const served = await lawyerPage.request.get(src!, {
+      headers: { Range: "bytes=0-1" },
+    });
+    expect(served.status()).toBe(206);
+    expect(served.headers()["content-type"]).toMatch(/^audio\//);
+  });
+
+  // A chat-only service: the call buttons stay in the header, dimmed,
+  // and pressing one says why.
+  test("the call buttons are there and say why this one cannot call", async () => {
+    await clientPage.getByTestId("call-start").click();
+    await expect(clientPage.getByTestId("call-blocked-hint")).toContainText(
+      "chỉ có nhắn tin",
+    );
+  });
+
   test("the room opens before the start, and says it has not started yet", async () => {
     // Inside the 5-minute window of §1: the client may write ahead.
     await confirmConsultationStartingIn(slug, 3);

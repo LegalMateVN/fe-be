@@ -8,6 +8,8 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { DocumentIngestionStatus } from '../enums/documentIngestionStatus.enum';
+import { DocumentValidityStatus } from '../enums/documentValidityStatus.enum';
+import type { DocumentLinks, LinkedValidity } from '../document-relations';
 
 @Entity('documents')
 export class Document {
@@ -90,6 +92,46 @@ export class Document {
   // DocumentService.getDisplayContentStream).
   @Column({ nullable: true })
   displayObjectKey?: string;
+
+  // Validity of the document (ai-upgrade-plan.md Phần 4, mục E), entered
+  // by the admin and copied into the AI service's chunk metadata (on
+  // ingest and on every edit — see DocumentService.updateDocument). Dates
+  // are calendar dates ("YYYY-MM-DD"), no time zone.
+  @Column({ type: 'varchar', length: 100, nullable: true })
+  documentNumber: string | null;
+
+  @Column({ type: 'date', nullable: true })
+  issuedDate: string | null;
+
+  @Column({ type: 'date', nullable: true })
+  effectiveDate: string | null;
+
+  @Column({ type: 'date', nullable: true })
+  expiredDate: string | null;
+
+  @Column({
+    type: 'enum',
+    enum: DocumentValidityStatus,
+    default: DocumentValidityStatus.IN_FORCE,
+  })
+  validityStatus: DocumentValidityStatus;
+
+  // Free text naming the document that replaced this one (e.g. "Luật Đất
+  // đai 2024 (31/2024/QH15)") — it may not be in the store at all.
+  @Column({ type: 'varchar', length: 255, nullable: true })
+  replacedBy: string | null;
+
+  // Which of validityStatus / expiredDate / replacedBy were set by links
+  // from newer documents (DocumentRelation), with the value each had
+  // before. A field stays "owned" by the links only while it still holds
+  // the value they wrote: once the admin types something else by hand it
+  // is left alone. See document-relations.ts.
+  @Column({ type: 'jsonb', nullable: true })
+  linkedValidity: LinkedValidity | null;
+
+  // Not a column: the links to / from other documents, attached by
+  // DocumentRelationService.attachLinks for the admin screens.
+  links?: DocumentLinks;
 
   @Column({ default: false })
   isDeleted: boolean;

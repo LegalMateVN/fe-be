@@ -21,6 +21,7 @@ import { ConsultationCallModule } from './modules/consultation-call/consultation
 import { ConversationModule } from './modules/conversation/conversation.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { QuestionStatsModule } from './modules/question-stats/question-stats.module';
+import { ChatFeedbackModule } from './modules/chat-feedback/chat-feedback.module';
 import { DocumentModule } from './modules/document/document.module';
 import { DocumentChunkModule } from './modules/document_chunk/document-chunk.module';
 import { GeminiModelModule } from './modules/gemini-model/gemini-model.module';
@@ -99,6 +100,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
     AiModule,
     DashboardModule,
     QuestionStatsModule,
+    ChatFeedbackModule,
     ThinkingLevelModule,
     GeminiProviderModule,
     GeminiModelModule,

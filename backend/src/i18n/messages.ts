@@ -153,6 +153,12 @@ const vi = {
     'Tài liệu này chưa có bản nội dung đã chuẩn hóa',
   'document.restoreFileMissing':
     'Không thể khôi phục: file gốc không còn tồn tại trên hệ thống lưu trữ.',
+  'document.relationSelf': 'Không thể liên kết một văn bản với chính nó',
+  'document.relationDuplicate': 'Mỗi văn bản cũ chỉ được liên kết một lần',
+  'document.relationTargetMissing':
+    'Văn bản cũ được liên kết không tồn tại hoặc đã bị xóa',
+  'document.relationCycle':
+    'Văn bản cũ này đang liên kết ngược lại văn bản hiện tại',
 
   // thinking level
   'thinkingLevel.keyRequired': 'Key là bắt buộc',
@@ -188,6 +194,8 @@ const vi = {
     'File "{fileName}" đã hết hạn (đính kèm quá lâu mà chưa gửi), vui lòng xoá và đính kèm lại file này.',
   'chat.contentTooLong':
     'Nội dung tin nhắn quá dài, vui lòng rút gọn hoặc gửi dưới dạng file đính kèm.',
+  'chat.messageNotFound': 'Không tìm thấy tin nhắn',
+  'chat.feedbackOnlyAssistant': 'Chỉ có thể đánh giá câu trả lời của trợ lý AI',
   'chat.tokenQuotaExceeded':
     'Bạn đã dùng hết giới hạn token trong khung giờ hiện tại. Vui lòng thử lại sau khoảng {minutes} phút.',
 
@@ -390,6 +398,16 @@ const vi = {
   'message.invalidFileToken': 'Liên kết file không hợp lệ hoặc đã hết hạn',
   'message.recipient_deleted': 'Bạn không thể nhắn cho tài khoản này nữa',
   'message.recipient_inactive': 'Tài khoản tạm thời không hoạt động',
+  'message.voiceSent': 'Tin nhắn thoại',
+  'message.voiceTypeNotAllowed': 'Tệp ghi âm không hợp lệ',
+  'message.voiceDurationInvalid': 'Tin nhắn thoại dài tối đa 5 phút',
+  'message.notFound': 'Không tìm thấy tin nhắn',
+  'message.replyNotFound': 'Không tìm thấy tin nhắn được trả lời',
+  'message.recalled': 'Tin nhắn đã được thu hồi',
+  'message.recallNotMine': 'Chỉ thu hồi được tin nhắn của chính bạn',
+  'message.recallExpired': 'Chỉ thu hồi được tin nhắn trong vòng {hours} giờ',
+  'message.reactionNotAllowed': 'Biểu cảm không hợp lệ',
+  'message.cannotActOnRecalled': 'Tin nhắn đã được thu hồi',
   'realtime.deviceRequired': 'Thiếu mã thiết bị',
   'realtime.deviceNotRegistered': 'Thiết bị chưa được đăng ký',
   'realtime.unavailable': 'Chưa bật kết nối realtime',
@@ -556,6 +574,12 @@ const en: Record<keyof typeof vi, string> = {
     'Normalized content is not available for this document yet',
   'document.restoreFileMissing':
     'Cannot restore: the original file no longer exists in storage.',
+  'document.relationSelf': 'A document cannot be linked to itself',
+  'document.relationDuplicate': 'Each older document can only be linked once',
+  'document.relationTargetMissing':
+    'The linked older document does not exist or has been deleted',
+  'document.relationCycle':
+    'This older document already links back to the current document',
 
   'thinkingLevel.keyRequired': 'Key is required',
   'thinkingLevel.keyFormat':
@@ -589,6 +613,9 @@ const en: Record<keyof typeof vi, string> = {
     'File "{fileName}" has expired (it was attached too long before sending) — please remove it and attach the file again.',
   'chat.contentTooLong':
     'The message content is too long — please shorten it or send it as an attachment instead.',
+  'chat.messageNotFound': 'Message not found',
+  'chat.feedbackOnlyAssistant':
+    'Only answers from the AI assistant can be rated',
   'chat.tokenQuotaExceeded':
     'You have used up your token quota for the current window. Please try again in about {minutes} minute(s).',
 
@@ -804,6 +831,16 @@ const en: Record<keyof typeof vi, string> = {
   'message.invalidFileToken': 'This file link is invalid or has expired',
   'message.recipient_deleted': 'You can no longer message this account',
   'message.recipient_inactive': 'This account is temporarily inactive',
+  'message.voiceSent': 'Voice message',
+  'message.voiceTypeNotAllowed': 'This recording is not a valid audio file',
+  'message.voiceDurationInvalid': 'A voice message can be at most 5 minutes',
+  'message.notFound': 'Message not found',
+  'message.replyNotFound': 'The message being replied to was not found',
+  'message.recalled': 'This message was unsent',
+  'message.recallNotMine': 'You can only unsend your own messages',
+  'message.recallExpired': 'Messages can only be unsent within {hours} hours',
+  'message.reactionNotAllowed': 'This reaction is not available',
+  'message.cannotActOnRecalled': 'This message was unsent',
   'realtime.deviceRequired': 'Device id is required',
   'realtime.deviceNotRegistered': 'This device is not registered',
   'realtime.unavailable': 'Realtime is not enabled',

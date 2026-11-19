@@ -6,6 +6,7 @@ import { Role } from '../../global/globalEnum';
 import { formatSseEvent } from '../../global/sse';
 import { AiService } from '../ai/ai.service';
 import { AssistantDataTokenService } from '../assistant-data/assistant-data-token.service';
+import { ChatFeedbackService } from '../chat-feedback/chat-feedback.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
@@ -140,6 +141,9 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
           (userId: number, signedRole: Role) => `token:${userId}:${signedRole}`,
         ),
       } as unknown as AssistantDataTokenService,
+      {
+        getMyFeedback: jest.fn().mockResolvedValue(new Map()),
+      } as unknown as ChatFeedbackService,
     );
     return { service, saved, scheduleSummary };
   }
@@ -155,6 +159,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
           token_usage: tokenUsage,
           language: 'Vietnamese',
           practice_area: 'dat-dai',
+          request_id: 'req-abc',
         },
       ),
     );
@@ -176,6 +181,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     expect(answer).toMatchObject({
       status: 'no_context',
       practiceArea: 'dat-dai',
+      requestId: 'req-abc',
     });
     expect(events).toContainEqual(
       expect.objectContaining({
@@ -183,6 +189,47 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
         status: 'no_context',
         practiceArea: 'dat-dai',
       }),
+    );
+  });
+
+  it('stores a clarifying question as status clarify and resends it next turn', async () => {
+    const askStream = jest
+      .fn()
+      .mockResolvedValue(
+        aiStream(
+          { type: 'citations', citations: [] },
+          { type: 'chunk', text: 'Bạn ký hợp đồng lao động loại nào?' },
+          { type: 'done', status: 'clarify', token_usage: tokenUsage },
+        ),
+      );
+    const { service, saved } = setup(askStream, [
+      {
+        role: 'assistant',
+        content: 'Bạn ký hợp đồng lao động loại nào?',
+        status: 'clarify',
+      },
+      { role: 'user', content: 'Công ty cho tôi nghỉ việc có đúng không?' },
+    ]);
+    const { res, events } = fakeResponse();
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'Không xác định thời hạn' },
+      res,
+    );
+
+    const askArgs = askStream.mock.calls[0] as Parameters<
+      AiService['askStream']
+    >;
+    expect(askArgs[1]).toContainEqual(
+      expect.objectContaining({ role: 'assistant', status: 'clarify' }),
+    );
+    expect(
+      saved.find((row) => row.role === MessageRole.ASSISTANT),
+    ).toMatchObject({ status: 'clarify', citations: [] });
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'message_saved', status: 'clarify' }),
     );
   });
 

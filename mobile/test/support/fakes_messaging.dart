@@ -19,6 +19,7 @@ import 'package:legalmate/services/push_messaging.dart';
 import 'package:legalmate/services/push_notifier.dart';
 import 'package:legalmate/services/device_input_service.dart';
 import 'package:legalmate/services/realtime_signaling.dart';
+import 'package:legalmate/services/voice_clip_service.dart';
 
 import 'fakes.dart';
 
@@ -92,6 +93,11 @@ Map<String, dynamic> messageJson(
   String type = 'text',
   List<Map<String, dynamic>>? attachments,
   String createdAt = '2026-11-10T08:30:00.000Z',
+  String? readAt,
+  Map<String, dynamic>? replyTo,
+  List<Map<String, dynamic>> reactions = const [],
+  bool recalled = false,
+  String? changedAt,
 }) => {
   'id': id,
   'conversationSlug': conversationSlug,
@@ -100,18 +106,24 @@ Map<String, dynamic> messageJson(
   'content': content,
   'attachments': attachments,
   'mine': mine,
-  'readAt': null,
+  'readAt': readAt,
   'createdAt': createdAt,
+  'replyTo': replyTo,
+  'reactions': reactions,
+  'recalled': recalled,
+  'changedAt': changedAt ?? createdAt,
 };
 
 Map<String, dynamic> attachmentJson({
   String fileName = 'hop-dong.pdf',
   String mimeType = 'application/pdf',
   int size = 204800,
+  int? durationMs,
 }) => {
   'fileName': fileName,
   'mimeType': mimeType,
   'size': size,
+  'durationMs': durationMs,
   'url': 'http://localhost:23000/conversations/attachments/raw-file?token=t',
 };
 
@@ -416,3 +428,68 @@ Map<String, dynamic> callPushJson({String event = 'ringing'}) => {
       .toUtc()
       .toIso8601String(),
 };
+
+// ---------------------------------------------------------------------------
+// Voice messages: a microphone and a speaker that only record what they
+// were asked.
+
+class FakeVoiceRecorder implements VoiceRecorder {
+  FakeVoiceRecorder({this.error, this.clip});
+
+  RecorderError? error;
+  RecordedClip? clip;
+  bool recording = false;
+  bool cancelled = false;
+
+  @override
+  Future<RecorderError?> start() async {
+    if (error != null) return error;
+    recording = true;
+    return null;
+  }
+
+  @override
+  Future<RecordedClip?> stop() async {
+    recording = false;
+    return clip ??
+        (bytes: List<int>.filled(16, 1), duration: const Duration(seconds: 3));
+  }
+
+  @override
+  Future<void> cancel() async {
+    recording = false;
+    cancelled = true;
+  }
+}
+
+class FakeClipPlayer implements ClipPlayer {
+  final played = <String>[];
+  final _playing = StreamController<bool>.broadcast();
+  final _position = StreamController<Duration>.broadcast();
+  final _completed = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get completed => _completed.stream;
+
+  @override
+  Stream<bool> get playing => _playing.stream;
+
+  @override
+  Stream<Duration> get position => _position.stream;
+
+  @override
+  Future<void> play(String url) async {
+    played.add(url);
+    _playing.add(true);
+  }
+
+  @override
+  Future<void> pause() async => _playing.add(false);
+
+  @override
+  Future<void> dispose() async {
+    await _playing.close();
+    await _position.close();
+    await _completed.close();
+  }
+}

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/chat.dart';
 import '../services/core/api_exception.dart';
 import '../services/device_input_service.dart';
+import '../services/voice_clip_service.dart';
 import 'assistant_state.dart';
 
 // The backend's MAX_ATTACHMENTS_PER_MESSAGE and the web composer's word
@@ -215,3 +216,12 @@ final attachmentPickerProvider = Provider<AttachmentPicker>(
 );
 
 final voiceInputProvider = Provider<VoiceInput>((ref) => DeviceVoiceInput());
+
+final voiceRecorderProvider = Provider<VoiceRecorder>(
+  (ref) => DeviceVoiceRecorder(),
+);
+
+// A fresh player per voice bubble.
+final clipPlayerFactoryProvider = Provider<ClipPlayer Function()>(
+  (ref) => DeviceClipPlayer.new,
+);

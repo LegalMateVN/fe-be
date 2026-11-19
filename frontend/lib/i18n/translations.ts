@@ -1933,6 +1933,15 @@ export const vi = {
   "lawyerPage.rebookPrefilled":
     "Đã chọn sẵn gói dịch vụ và hình thức của phiên trước. Bạn chỉ cần chọn giờ rồi bấm đặt.",
   "aiSuggest.prefillSlotGone": "Giờ trợ lý AI chọn không còn trống, bạn chọn giờ khác nhé.",
+
+  // AI assistant for lawyers — questions about their own data (staff-ai-assistant.md)
+  "staffAssistant.welcome": "Chào luật sư {name}! Tôi là Trợ lý AI của LegalMateVN. Bạn có thể hỏi về lịch hẹn, khách hàng, thu nhập của mình, hoặc hỏi luật.",
+  "staffAssistant.subtitle": "Hỏi về lịch hẹn, khách hàng, thu nhập của bạn, hoặc hỏi luật.",
+  "staffAssistant.qSchedule": "Hôm nay tôi có lịch nào?",
+  "staffAssistant.qEarnings": "Thu nhập tháng này so với tháng trước thế nào?",
+  "staffAssistant.qPending": "Có yêu cầu nào đang chờ tôi không?",
+  "staffAssistant.qClients": "Khách nào quay lại nhiều nhất?",
+  "staffAssistant.seeDetails": "Xem chi tiết",
 } as const;
 
 export const en: Record<keyof typeof vi, string> = {
@@ -3853,6 +3862,15 @@ export const en: Record<keyof typeof vi, string> = {
   "lawyerPage.rebookPrefilled":
     "The package and the channel of your last consultation are already picked. Choose a time and book.",
   "aiSuggest.prefillSlotGone": "The time the AI assistant picked is no longer free — please pick another.",
+
+  // AI assistant for lawyers — questions about their own data (staff-ai-assistant.md)
+  "staffAssistant.welcome": "Hi {name}! I'm LegalMateVN's AI assistant. Ask me about your consultations, clients and earnings, or ask a legal question.",
+  "staffAssistant.subtitle": "Ask about your consultations, clients and earnings, or ask a legal question.",
+  "staffAssistant.qSchedule": "What consultations do I have today?",
+  "staffAssistant.qEarnings": "How do this month's earnings compare with last month?",
+  "staffAssistant.qPending": "Is anything waiting for me?",
+  "staffAssistant.qClients": "Which clients come back the most?",
+  "staffAssistant.seeDetails": "See details",
 };
 
 export type Locale = "vi" | "en";

@@ -119,6 +119,19 @@ export class LawyerAssistantDataService {
     };
   }
 
+  // Who is asking, for the AI's lawyer search: it leaves the lawyer out of
+  // "who is good at X" and talks to them as a colleague, not a client.
+  async me(lawyerUserId: number) {
+    const profile = await this.profileRepository.findOne({
+      where: { userId: lawyerUserId },
+      relations: { user: true },
+    });
+    if (!profile) {
+      throw new NotFoundException(t('lawyer.profileNotFound'));
+    }
+    return { name: profile.user.name, slug: profile.slug };
+  }
+
   // What is waiting on the lawyer now: requests to answer (soonest
   // deadline first), finished consultations without an outcome, and
   // disputes on them. Other reports about the lawyer are the admin's (the
@@ -380,7 +393,9 @@ export class LawyerAssistantDataService {
         service: review.consultation.serviceName,
         createdAt: vietnamDate(review.createdAt),
       })),
-      link: `/lawyers/${profile.slug}`,
+      // The portal's preview of the public page: a lawyer who opens
+      // /lawyers/:slug is sent back to their own area (lib/portal.ts).
+      link: '/lawyer/preview',
     };
   }
 

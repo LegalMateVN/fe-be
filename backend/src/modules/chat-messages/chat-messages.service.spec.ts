@@ -15,7 +15,10 @@ import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { UserService } from '../user/user.service';
 import { ChatAttachmentService } from './chat-attachment.service';
 import { ChatHistoryMemoryService } from './chat-history-memory.service';
-import { ChatMessagesService } from './chat-messages.service';
+import {
+  ChatMessagesService,
+  needsWholeConversation,
+} from './chat-messages.service';
 import { MessageRole } from './dto/create-message.dto';
 import { ChatMessage } from './schemas/chat-message.schema';
 
@@ -493,5 +496,26 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     expect(
       events.find((event) => event.type === 'message_saved'),
     ).toMatchObject({ status: 'staff_data', links });
+  });
+});
+
+describe('needsWholeConversation', () => {
+  it.each([
+    'Tóm tắt lại cuộc trò chuyện',
+    'tom tat doan chat nay',
+    'Dịch câu trả lời đầu tiên sang tiếng Anh',
+    'câu trả lời đầu tiên',
+    'cau truoc nua co',
+    'translate your first answer',
+  ])('fetches the whole conversation for "%s"', (content) => {
+    expect(needsWholeConversation(content)).toBe(true);
+  });
+
+  it.each([
+    'Thu nhập tháng này so với tháng trước?',
+    'Lần đầu tiên vi phạm nồng độ cồn bị phạt bao nhiêu?',
+    'dịch sang tiếng Anh',
+  ])('keeps the usual window for "%s"', (content) => {
+    expect(needsWholeConversation(content)).toBe(false);
   });
 });

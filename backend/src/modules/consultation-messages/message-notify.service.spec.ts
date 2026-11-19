@@ -132,6 +132,23 @@ describe('MessageNotifyService.freshNotify', () => {
 });
 
 describe('MessageNotifyService.dispatch', () => {
+  // A reaction or a recall re-arms an existing message's hint for whoever
+  // did not act — which may be the message's own sender.
+  it('sends a re-armed hint to its target rather than the recipient', async () => {
+    const rows = [
+      pending('m1', {
+        ...MessageNotifyService.freshNotify(7),
+        availableAt: new Date(0),
+      }),
+    ];
+    const publish = jest
+      .fn()
+      .mockResolvedValue({ done: true, permanent: false });
+    const { service } = serviceWith(rows, publish);
+    await service.dispatch(1);
+    expect(publish).toHaveBeenCalledWith(rows[0].notify.eventId, 7);
+  });
+
   it('publishes each due hint once and marks it published', async () => {
     const rows = [pending('m1'), pending('m2')];
     const publish = jest

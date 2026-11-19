@@ -10,6 +10,7 @@ import '../layout/bottom_inset.dart';
 import '../layout/keyboard_dismiss.dart';
 import '../ui/circle_icon_button.dart';
 import '../ui/dialogs.dart';
+import '../ui/dictation.dart';
 import 'attach_sheet.dart';
 import 'composer_attachments.dart';
 import 'thinking_level_button.dart';
@@ -36,10 +37,9 @@ class ChatComposer extends ConsumerStatefulWidget {
   ConsumerState<ChatComposer> createState() => _ChatComposerState();
 }
 
-class _ChatComposerState extends ConsumerState<ChatComposer> {
-  bool _listening = false;
-  // The text before dictation started; recognized words go after it.
-  String _voiceBase = '';
+class _ChatComposerState extends ConsumerState<ChatComposer>
+    with DictationMixin {
+  bool get _listening => listening;
 
   @override
   void initState() {
@@ -50,7 +50,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
   @override
   void dispose() {
     widget.controller.removeListener(_enforceWordLimit);
-    if (_listening) ref.read(voiceInputProvider).stop();
+    stopDictation();
     super.dispose();
   }
 
@@ -88,48 +88,10 @@ class _ChatComposerState extends ConsumerState<ChatComposer> {
     }
   }
 
-  Future<void> _toggleVoice() async {
-    final l10n = AppLocalizations.of(context);
-    final voice = ref.read(voiceInputProvider);
-    if (_listening) {
-      await voice.stop();
-      setState(() => _listening = false);
-      return;
-    }
-    _voiceBase = widget.controller.text.trimRight();
-    final error = await voice.start(
-      languageCode: l10n.localeName,
-      onText: (words) {
-        final text = [_voiceBase, words].where((s) => s.isNotEmpty).join(' ');
-        widget.controller.value = TextEditingValue(
-          text: text,
-          selection: TextSelection.collapsed(offset: text.length),
-        );
-      },
-      onStopped: () {
-        if (mounted) setState(() => _listening = false);
-      },
-    );
-    if (!mounted) return;
-    if (error != null) {
-      showToast(
-        context,
-        error == VoiceError.permissionDenied
-            ? l10n.voicePermissionDenied
-            : error == VoiceError.unavailable
-            ? l10n.voiceUnavailable
-            : l10n.voiceError,
-      );
-      return;
-    }
-    setState(() => _listening = true);
-  }
+  Future<void> _toggleVoice() => toggleDictation(widget.controller);
 
   void _send() {
-    if (_listening) {
-      ref.read(voiceInputProvider).stop();
-      _listening = false;
-    }
+    stopDictation();
     widget.onSend();
   }
 

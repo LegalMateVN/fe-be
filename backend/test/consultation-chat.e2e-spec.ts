@@ -1,6 +1,10 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import { randomUUID } from 'crypto';
 import { Role } from 'src/global/globalEnum';
 import { ConsultationBookingService } from 'src/modules/consultation/consultation-booking.service';
@@ -827,5 +831,331 @@ describe('ConsultationMessagesService (database)', () => {
     await expect(lifecycle.cancelNoShow(room.consultation.id)).resolves.toBe(
       false,
     );
+  });
+  describe('replies, reactions, unsending and voice (§3.2)', () => {
+    // An Ogg page header is all the signature check reads.
+    const OGG = Buffer.from('4f676753000200000000', 'hex');
+    const voice = (buffer = OGG): Express.Multer.File =>
+      ({
+        buffer,
+        originalname: 'voice.ogg',
+        size: buffer.length,
+        mimetype: 'audio/ogg',
+      }) as Express.Multer.File;
+
+    it('quotes the message replied to, and refuses one from another thread', async () => {
+      const room = await openRoom();
+      const original = await messages.send(
+        asClient(room),
+        room.conversation.slug,
+        'Hợp đồng thuê nhà có cần công chứng không?',
+        randomUUID(),
+      );
+      const reply = await messages.send(
+        asLawyer(room),
+        room.conversation.slug,
+        'Có, nếu thời hạn từ 6 tháng trở lên.',
+        randomUUID(),
+        original.id,
+      );
+      expect(reply.replyTo).toEqual({
+        messageId: original.id,
+        mine: false,
+        excerpt: 'Hợp đồng thuê nhà có cần công chứng không?',
+        hasAttachments: false,
+        type: 'text',
+        recalled: false,
+      });
+      // The client sees the same quote as their own message.
+      const forClient = await messages.history(
+        asClient(room),
+        room.conversation.slug,
+        undefined,
+        10,
+      );
+      expect(
+        forClient.messages.find((message) => message.id === reply.id)?.replyTo
+          ?.mine,
+      ).toBe(true);
+
+      const elsewhere = await openRoom();
+      const stranger = await messages.send(
+        asClient(elsewhere),
+        elsewhere.conversation.slug,
+        'Tin của phòng khác',
+        randomUUID(),
+      );
+      await expect(
+        messages.send(
+          asLawyer(room),
+          room.conversation.slug,
+          'Trả lời nhầm phòng',
+          randomUUID(),
+          stranger.id,
+        ),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('keeps one reaction per person, replaces and removes it, and wakes the other side', async () => {
+      const room = await openRoom();
+      const sent = await messages.send(
+        asClient(room),
+        room.conversation.slug,
+        'Cảm ơn luật sư',
+        randomUUID(),
+      );
+      // Delivered: the hint of the message itself is done.
+      await messageModel.updateOne(
+        { _id: sent.id },
+        { $set: { 'notify.state': 'published' } },
+      );
+
+      const liked = await messages.react(
+        asLawyer(room),
+        room.conversation.slug,
+        sent.id,
+        '👍',
+      );
+      expect(liked.reactions).toEqual([{ emoji: '👍', mine: true }]);
+      // The lawyer reacted to the client's message: the knock goes to the
+      // client, who is the message's sender, not its recipient.
+      const stored = await messageModel.findById(sent.id).lean();
+      expect(stored?.notify.state).toBe('pending');
+      expect(stored?.notify.targetUserId).toBe(room.client.id);
+
+      const replaced = await messages.react(
+        asLawyer(room),
+        room.conversation.slug,
+        sent.id,
+        '❤️',
+      );
+      expect(replaced.reactions).toEqual([{ emoji: '❤️', mine: true }]);
+      const both = await messages.react(
+        asClient(room),
+        room.conversation.slug,
+        sent.id,
+        '🙏',
+      );
+      expect(both.reactions).toEqual([
+        { emoji: '❤️', mine: false },
+        { emoji: '🙏', mine: true },
+      ]);
+      const removed = await messages.react(
+        asLawyer(room),
+        room.conversation.slug,
+        sent.id,
+        null,
+      );
+      expect(removed.reactions).toEqual([{ emoji: '🙏', mine: false }]);
+
+      await expect(
+        messages.react(asLawyer(room), room.conversation.slug, sent.id, '🔥'),
+      ).rejects.toThrow(BadRequestException);
+      const outsider = await openRoom();
+      await expect(
+        messages.react(
+          asClient(outsider),
+          room.conversation.slug,
+          sent.id,
+          '👍',
+        ),
+      ).rejects.toThrow();
+    });
+
+    it('reports what changed after a moment, for a room scrolled up past the newest page', async () => {
+      const room = await openRoom();
+      const old = await messages.send(
+        asClient(room),
+        room.conversation.slug,
+        'Tin cũ',
+        randomUUID(),
+      );
+      const since = old.changedAt;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      await messages.react(
+        asLawyer(room),
+        room.conversation.slug,
+        old.id,
+        '😮',
+      );
+      const changed = await messages.changes(
+        asClient(room),
+        room.conversation.slug,
+        since,
+        10,
+      );
+      expect(changed.messages.map((message) => message.id)).toEqual([old.id]);
+      expect(changed.messages[0].reactions).toEqual([
+        { emoji: '😮', mine: false },
+      ]);
+    });
+
+    it('unsends my own message for both sides but keeps it for the admin', async () => {
+      const room = await openRoom();
+      const sent = await messages.sendFile(
+        asClient(room),
+        room.conversation.slug,
+        [upload('ảnh nhầm.png')],
+        'Gửi nhầm',
+        randomUUID(),
+      );
+      const quoted = await messages.send(
+        asLawyer(room),
+        room.conversation.slug,
+        'Ảnh gì vậy?',
+        randomUUID(),
+        sent.id,
+      );
+      const token = new URL(sent.attachments![0].url).searchParams.get(
+        'token',
+      )!;
+
+      // Only the sender may take it back.
+      await expect(
+        messages.recall(asLawyer(room), room.conversation.slug, sent.id),
+      ).rejects.toThrow(ForbiddenException);
+
+      const recalled = await messages.recall(
+        asClient(room),
+        room.conversation.slug,
+        sent.id,
+      );
+      expect(recalled).toMatchObject({
+        recalled: true,
+        content: '',
+        attachments: null,
+        reactions: [],
+      });
+
+      const forLawyer = await messages.history(
+        asLawyer(room),
+        room.conversation.slug,
+        undefined,
+        10,
+      );
+      const seen = forLawyer.messages.find((message) => message.id === sent.id);
+      expect(seen).toMatchObject({ recalled: true, content: '' });
+      // The quote of it stops showing what was taken back.
+      const reply = forLawyer.messages.find(
+        (message) => message.id === quoted.id,
+      );
+      expect(reply?.replyTo).toMatchObject({ recalled: true, excerpt: '' });
+      // Its file stops being served, even on a link minted before.
+      await expect(attachments.contentForToken(token)).rejects.toThrow(
+        ForbiddenException,
+      );
+      // The inbox says so too.
+      const [thread] = (await messages.inbox(asLawyer(room))).filter(
+        (candidate) => candidate.conversationSlug === room.conversation.slug,
+      );
+      expect(thread.lastMessage?.content).toBe('Ảnh gì vậy?');
+      // Nobody can answer or react to it any more.
+      await expect(
+        messages.react(asLawyer(room), room.conversation.slug, sent.id, '👍'),
+      ).rejects.toThrow(BadRequestException);
+
+      // The record keeps everything for a dispute.
+      const stored = await messageModel.findById(sent.id).lean();
+      expect(stored?.content).toBe('Gửi nhầm');
+      expect(stored?.attachments).toHaveLength(1);
+      expect(stored?.recalledAt).toBeInstanceOf(Date);
+    });
+
+    it('refuses to unsend once the window has passed', async () => {
+      const room = await openRoom();
+      const sent = await messages.send(
+        asClient(room),
+        room.conversation.slug,
+        'Tin hôm qua',
+        randomUUID(),
+      );
+      // Straight on the collection: Mongoose keeps createdAt immutable.
+      await messageModel.collection.updateOne(
+        { _id: new Types.ObjectId(sent.id) },
+        { $set: { createdAt: new Date(Date.now() - 25 * 3_600_000) } },
+      );
+      await expect(
+        messages.recall(asClient(room), room.conversation.slug, sent.id),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('sends a voice message with its length, and refuses what is not audio', async () => {
+      const room = await openRoom();
+      const sent = await messages.sendVoice(
+        asClient(room),
+        room.conversation.slug,
+        voice(),
+        4200,
+        randomUUID(),
+      );
+      expect(sent.type).toBe('voice');
+      expect(sent.content).toBe('');
+      expect(sent.attachments).toHaveLength(1);
+      expect(sent.attachments![0]).toMatchObject({
+        mimeType: 'audio/ogg',
+        durationMs: 4200,
+      });
+      const [thread] = (await messages.inbox(asLawyer(room))).filter(
+        (candidate) => candidate.conversationSlug === room.conversation.slug,
+      );
+      expect(thread.lastMessage?.content).toBe('Tin nhắn thoại');
+
+      await expect(
+        messages.sendVoice(
+          asClient(room),
+          room.conversation.slug,
+          voice(PNG),
+          1000,
+          randomUUID(),
+        ),
+      ).rejects.toThrow(BadRequestException);
+      await expect(
+        messages.sendVoice(
+          asClient(room),
+          room.conversation.slug,
+          voice(),
+          10 * 60_000,
+          randomUUID(),
+        ),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('shows the admin the original, the quote and the reactions of an unsent message', async () => {
+      const room = await openRoom();
+      const first = await messages.send(
+        asClient(room),
+        room.conversation.slug,
+        'Nội dung gốc',
+        randomUUID(),
+      );
+      await messages.react(
+        asLawyer(room),
+        room.conversation.slug,
+        first.id,
+        '👍',
+      );
+      const reply = await messages.send(
+        asLawyer(room),
+        room.conversation.slug,
+        'Đã nhận',
+        randomUUID(),
+        first.id,
+      );
+      await messages.recall(asClient(room), room.conversation.slug, first.id);
+      // Past its time with no outcome: the admin may read it (§7).
+      await expireRoom(room);
+      const transcript = await consultations.findTranscriptForAdmin(
+        room.consultation.slug,
+      );
+      const original = transcript.find((message) => message.id === first.id);
+      expect(original).toMatchObject({
+        content: 'Nội dung gốc',
+        reactions: [{ emoji: '👍', by: 'lawyer' }],
+      });
+      expect(original?.recalledAt).toBeInstanceOf(Date);
+      expect(
+        transcript.find((message) => message.id === reply.id)?.replyTo,
+      ).toMatchObject({ sender: 'client', excerpt: 'Nội dung gốc' });
+    });
   });
 });

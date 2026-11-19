@@ -8,7 +8,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'crypto';
 import { Model } from 'mongoose';
-import { detectMimeType } from 'src/common/file-signature';
+import { detectAudioMimeType, detectMimeType } from 'src/common/file-signature';
 import { t } from '../../i18n/messages';
 import {
   CONSULTATION_ATTACHMENT_PREFIX,
@@ -32,6 +32,17 @@ const EXTENSION_BY_MIME_TYPE: Record<string, string> = {
   'image/png': '.png',
   'image/webp': '.webp',
 };
+
+// A voice clip (detectAudioMimeType). Smaller than a document: five
+// minutes of Opus or AAC at speech bitrates is well under this.
+const EXTENSION_BY_AUDIO_TYPE: Record<string, string> = {
+  'audio/webm': '.webm',
+  'audio/ogg': '.ogg',
+  'audio/mp4': '.m4a',
+  'audio/wav': '.wav',
+  'audio/mpeg': '.mp3',
+};
+export const MAX_VOICE_DURATION_MS = 5 * 60_000;
 
 const VIEW_URL_TTL_SECONDS = 5 * 60;
 
@@ -80,9 +91,52 @@ export class ConsultationAttachmentService {
     return { objectKey, fileName, mimeType, size: valid.size };
   }
 
+  // A voice clip: the same checks, against audio signatures instead, and
+  // its length kept on the snapshot so the bubble can show it before the
+  // file is fetched (a MediaRecorder WebM carries no duration header).
+  async storeVoice(
+    conversationId: number,
+    file: Express.Multer.File | undefined,
+    durationMs: number,
+  ): Promise<MessageAttachment> {
+    const mimeType = this.validate(
+      file,
+      detectAudioMimeType,
+      'message.voiceTypeNotAllowed',
+    );
+    const valid = file as Express.Multer.File;
+    if (
+      !Number.isFinite(durationMs) ||
+      durationMs < 1 ||
+      durationMs > MAX_VOICE_DURATION_MS
+    ) {
+      throw new BadRequestException(t('message.voiceDurationInvalid'));
+    }
+    const extension = EXTENSION_BY_AUDIO_TYPE[mimeType];
+    const objectKey = `${CONSULTATION_ATTACHMENT_PREFIX}${conversationId}/${randomUUID()}${extension}`;
+    await this.minio.uploadBuffer({
+      objectKey,
+      buffer: valid.buffer,
+      mimeType,
+    });
+    return {
+      objectKey,
+      fileName: `voice${extension}`,
+      mimeType,
+      size: valid.size,
+      durationMs: Math.round(durationMs),
+    };
+  }
+
   // Size and content checks; returns the MIME type the content actually
   // is, never the one the client declared.
-  private validate(file: Express.Multer.File | undefined): string {
+  private validate(
+    file: Express.Multer.File | undefined,
+    detect: (buffer: Buffer) => string | null = detectMimeType,
+    typeError:
+      | 'message.attachmentTypeNotAllowed'
+      | 'message.voiceTypeNotAllowed' = 'message.attachmentTypeNotAllowed',
+  ): string {
     if (!file) {
       throw new BadRequestException(t('validation.fileRequired'));
     }
@@ -95,9 +149,9 @@ export class ConsultationAttachmentService {
     // Judged by the leading bytes, not the client-declared type — a
     // renamed HTML file would otherwise be stored and later opened by the
     // other side.
-    const mimeType = detectMimeType(file.buffer);
+    const mimeType = detect(file.buffer);
     if (!mimeType) {
-      throw new BadRequestException(t('message.attachmentTypeNotAllowed'));
+      throw new BadRequestException(t(typeError));
     }
     return mimeType;
   }
@@ -136,11 +190,18 @@ export class ConsultationAttachmentService {
     }
     const objectKey = payload.objectKey;
     const message = await this.messages
-      .findOne({ 'attachments.objectKey': objectKey }, { attachments: 1 })
+      .findOne(
+        { 'attachments.objectKey': objectKey },
+        { attachments: 1, recalledAt: 1 },
+      )
       .exec();
-    const attachment = message?.attachments?.find(
-      (candidate) => candidate.objectKey === objectKey,
-    );
+    // A recalled message's files stop being served at once, even on a
+    // link minted a minute before the recall.
+    const attachment = message?.recalledAt
+      ? undefined
+      : message?.attachments?.find(
+          (candidate) => candidate.objectKey === objectKey,
+        );
     if (!attachment) {
       throw new ForbiddenException(t('message.invalidFileToken'));
     }

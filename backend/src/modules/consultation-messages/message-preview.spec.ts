@@ -41,4 +41,10 @@ describe('previewOfAttachments', () => {
   it.each([null, []])('has nothing to say about %p attachments', (files) => {
     expect(previewOfAttachments('', files)).toBe('');
   });
+
+  it('calls a voice clip a voice message', () => {
+    expect(previewOfAttachments('', [file('voice.webm', 'audio/webm')])).toBe(
+      'Tin nhắn thoại',
+    );
+  });
 });

@@ -204,9 +204,38 @@ export function toAdminConsultationMessage(
       consultation.lawyerProfile.userId,
       message.senderId,
     ),
+    // The original, even when recalled: the transcript is the evidence
+    // in a dispute (§7), and a recall only hides it from the two parties.
     content: message.content,
     readAt: message.readAt,
     createdAt: message.createdAt,
+    recalledAt: message.recalledAt ?? null,
+    attachments: (message.attachments ?? []).map((attachment) => ({
+      fileName: attachment.fileName,
+      mimeType: attachment.mimeType,
+      size: attachment.size,
+      durationMs: attachment.durationMs ?? null,
+    })),
+    replyTo: message.replyTo
+      ? {
+          messageId: message.replyTo.messageId,
+          sender: actorOf(
+            consultation,
+            consultation.lawyerProfile.userId,
+            message.replyTo.senderId,
+          ),
+          excerpt: message.replyTo.excerpt,
+          hasAttachments: message.replyTo.hasAttachments,
+        }
+      : null,
+    reactions: (message.reactions ?? []).map((reaction) => ({
+      emoji: reaction.emoji,
+      by: actorOf(
+        consultation,
+        consultation.lawyerProfile.userId,
+        reaction.userId,
+      ),
+    })),
   };
 }
 

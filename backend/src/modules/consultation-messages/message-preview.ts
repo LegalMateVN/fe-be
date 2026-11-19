@@ -17,6 +17,9 @@ export function previewOfAttachments(
   if (content) return content;
   const files = attachments ?? [];
   if (files.length === 0) return '';
+  if (files.every((file) => file.mimeType.startsWith('audio/'))) {
+    return t('message.voiceSent');
+  }
   // "Ảnh" only when every file is one: a message carrying a photo and a
   // contract is "2 tệp", which covers both, rather than claiming two
   // photos.

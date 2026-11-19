@@ -73,8 +73,9 @@ const MESSAGES_PAGE_SIZE = 30;
 // guard — see ai/src/prompts/intent_guard/guard.md — decides that for
 // real). Its only job is deciding how much history to FETCH before
 // calling the AI service, since that decision has to happen before the
-// guard classifies the question — and only for a session that has no
-// rolling summary yet (see ChatHistoryMemoryService.buildAskHistory). Safe when wrong either way: a false
+// guard classifies the question: the whole conversation word for word, or
+// the usual summary + recent window (see
+// ChatHistoryMemoryService.buildAskHistory). Safe when wrong either way: a false
 // positive just fetches more messages than needed (harmless, the guard
 // still won't treat it as a full-conversation summary if it isn't one); a
 // false negative just means the AI service falls back to summarizing
@@ -99,6 +100,25 @@ function looksLikeFullConversationSummaryRequest(content: string): boolean {
   const normalized = stripDiacritics(content);
   return (
     SUMMARY_VERB_RE.test(normalized) && CONVERSATION_NOUN_RE.test(normalized)
+  );
+}
+
+// "Dịch câu trả lời đầu tiên", "câu trước nữa cơ": a pointer at an answer
+// that may have left the recent window. Same kind of heuristic as above —
+// a false positive only fetches more messages.
+const ANSWER_NOUN_RE = /\bcau\b|tra loi|tin nhan|answer|reply|message/;
+const EARLIER_RE =
+  /dau tien|ban dau|luc dau|truoc nua|truoc do nua|\bfirst\b|\bearlier\b/;
+
+function pointsAtAnEarlierAnswer(content: string): boolean {
+  const normalized = stripDiacritics(content);
+  return ANSWER_NOUN_RE.test(normalized) && EARLIER_RE.test(normalized);
+}
+
+export function needsWholeConversation(content: string): boolean {
+  return (
+    looksLikeFullConversationSummaryRequest(content) ||
+    pointsAtAnEarlierAnswer(content)
   );
 }
 
@@ -197,7 +217,7 @@ export class ChatMessagesService {
     const { history, historySummary } =
       await this.historyMemory.buildAskHistory(
         sessionId,
-        looksLikeFullConversationSummaryRequest(createMessageDto.content),
+        needsWholeConversation(createMessageDto.content),
       );
 
     // MUST commit (move out of staging) BEFORE saving the message/calling
@@ -282,7 +302,7 @@ export class ChatMessagesService {
     const { history, historySummary } =
       await this.historyMemory.buildAskHistory(
         sessionId,
-        looksLikeFullConversationSummaryRequest(createMessageDto.content),
+        needsWholeConversation(createMessageDto.content),
       );
 
     // See the matching comment in addMessage() — same reason, same

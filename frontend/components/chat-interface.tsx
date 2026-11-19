@@ -51,6 +51,7 @@ import {
   AnswerFeedback,
   canRateMessage,
 } from "@/components/answer-feedback";
+import { AnswerLinks } from "@/components/answer-links";
 import { BookingDraftCard } from "@/components/booking-draft-card";
 import { ChatAttachmentViewer } from "@/components/chat-attachment-viewer";
 import { DocumentCitationViewer } from "@/components/document-citation-viewer";
@@ -94,7 +95,11 @@ import { useTranslation } from "@/hooks/use-translation";
 import { useVoiceInput, VOICE_INPUT_ERROR_KEY } from "@/hooks/use-voice-input";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { CitationHints } from "@/lib/document-viewer/citation-match";
-import { interpolate, translate } from "@/lib/i18n/translations";
+import {
+  interpolate,
+  translate,
+  type TranslationKey,
+} from "@/lib/i18n/translations";
 import { buildOfficeViewerUrl } from "@/lib/office-viewer-url";
 import { stripDiacritics } from "@/lib/utils";
 import * as chatService from "@/services/chat.service";
@@ -114,8 +119,18 @@ import { usePathname, useRouter } from "next/navigation";
 
 const SEARCH_DEBOUNCE_MS = 500;
 
-// The full-page assistant; "/" is the public home page.
+// The client's full-page assistant; "/" is the public home page. The
+// lawyer portal has its own (/lawyer/assistant), see ChatInterfaceProps.
 const ASSISTANT_PATH = "/assistant";
+
+// What a lawyer's assistant suggests on a new conversation: their own data,
+// one question per kind of tool (staff-ai-assistant.md §5).
+const LAWYER_SUGGESTIONS: TranslationKey[] = [
+  "staffAssistant.qSchedule",
+  "staffAssistant.qEarnings",
+  "staffAssistant.qPending",
+  "staffAssistant.qClients",
+];
 
 
 // Source-viewer panel width (px) — default matches the old "sm:w-150"
@@ -979,11 +994,16 @@ interface ChatInterfaceProps {
   // overlay the chat instead of pushing it, and switching sessions never
   // changes the URL.
   variant?: "page" | "widget";
+  // Where the full page lives: "/assistant" for clients, "/lawyer/assistant"
+  // in the lawyer portal. Sessions open at `${basePath}/sessions/[slug]`,
+  // and the widget's expand button goes there.
+  basePath?: string;
 }
 
 export default function ChatInterface({
   routeSessionId,
   variant = "page",
+  basePath = ASSISTANT_PATH,
 }: ChatInterfaceProps) {
   const isWidget = variant === "widget";
   const messages = useChatStore(
@@ -1423,6 +1443,17 @@ export default function ChatInterface({
   }, [isNewConversation]);
 
   const userName = user?.name || t("common.user");
+  // A lawyer asks about their own work too (staff-ai-assistant.md): their
+  // own greeting and suggestions, and "Xem chi tiết" cards under answers.
+  const isLawyer = user?.role === "lawyer";
+  const suggestedQuestions = isLawyer
+    ? LAWYER_SUGGESTIONS.map((key) => t(key))
+    : undefined;
+  // On a phone the widget covers the whole page, so following a card to a
+  // portal page minimizes it; beside the page it stays open.
+  const handleAnswerLinkClick = () => {
+    if (isWidget && window.innerWidth < 640) closeWidget();
+  };
 
   useEffect(() => {
     fetchSessions();
@@ -1506,7 +1537,7 @@ export default function ChatInterface({
       return;
     }
     if (!id || id <= 0) {
-      if (pathname !== ASSISTANT_PATH) router.replace(ASSISTANT_PATH);
+      if (pathname !== basePath) router.replace(basePath);
       return;
     }
     // A session that was just created/selected always already exists
@@ -1519,7 +1550,7 @@ export default function ChatInterface({
     const slug = useChatStore
       .getState()
       .chatHistory.find((chat) => chat.id === id)?.slug;
-    const target = `${ASSISTANT_PATH}/sessions/${slug ?? id}`;
+    const target = `${basePath}/sessions/${slug ?? id}`;
     if (pathname !== target) router.replace(target);
   };
 
@@ -1532,9 +1563,7 @@ export default function ChatInterface({
   const handleExpandWidget = () => {
     closeWidget();
     router.push(
-      routeSessionId
-        ? `${ASSISTANT_PATH}/sessions/${routeSessionId}`
-        : ASSISTANT_PATH,
+      routeSessionId ? `${basePath}/sessions/${routeSessionId}` : basePath,
     );
   };
   // Sends, then shows the session the message went to. The page changes
@@ -2833,10 +2862,14 @@ export default function ChatInterface({
                   <Scale className="size-4" />
                 </span>
                 <div className="rounded-2xl rounded-tl-sm bg-muted px-4 py-3 text-sm leading-relaxed text-foreground">
-                  {interpolate(t("chatWidget.welcome"), { name: userName })}
+                  {interpolate(
+                    t(isLawyer ? "staffAssistant.welcome" : "chatWidget.welcome"),
+                    { name: userName },
+                  )}
                 </div>
               </div>
               <SuggestedQuestions
+                questions={suggestedQuestions}
                 className="pl-11"
                 title={t("chatWidget.suggestions")}
                 disabled={isGenerating}
@@ -2856,7 +2889,7 @@ export default function ChatInterface({
                 {t("chat.greeting")}, {userName}
               </h1>
               <p className="text-muted-foreground text-sm sm:text-base">
-                {t("chat.welcomeSubtitle")}
+                {t(isLawyer ? "staffAssistant.subtitle" : "chat.welcomeSubtitle")}
               </p>
             </div>
 
@@ -2865,6 +2898,7 @@ export default function ChatInterface({
               {composer}
               {disclaimer}
               <SuggestedQuestions
+                questions={suggestedQuestions}
                 className="mt-6"
                 columns={2}
                 title={t("chatWidget.suggestions")}
@@ -3014,14 +3048,25 @@ export default function ChatInterface({
                           onOpenCitation={handleOpenCitation}
                         />
                       )}
-                      {msg.status === "no_context" && (
+                      {/* Cards that send a client to other lawyers' public
+                          pages: a lawyer is never told to find a lawyer,
+                          and the public site isn't theirs (lib/portal.ts). */}
+                      {msg.status === "no_context" && !isLawyer && (
                         <LawyerSuggestions practiceArea={msg.practiceArea} />
                       )}
                       {msg.status === "lawyer_info" && msg.bookingDraft && (
                         <BookingDraftCard draft={msg.bookingDraft} />
                       )}
-                      {msg.status === "lawyer_info" && msg.lawyers?.length ? (
+                      {msg.status === "lawyer_info" &&
+                      !isLawyer &&
+                      msg.lawyers?.length ? (
                         <AnswerLawyers slugs={msg.lawyers} />
+                      ) : null}
+                      {msg.status === "staff_data" && msg.links?.length ? (
+                        <AnswerLinks
+                          links={msg.links}
+                          onNavigate={handleAnswerLinkClick}
+                        />
                       ) : null}
                       {msg.content.trim() && (
                         <div

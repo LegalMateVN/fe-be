@@ -104,6 +104,15 @@ describe('LawyerAssistantDataService (database)', () => {
     await lifecycle.submitSummary(lawyer.user.id, slug, OUTCOME);
   }
 
+  it('names the asking lawyer and their public slug', async () => {
+    const lawyer = await fixtures.createLawyer();
+
+    expect(await data.me(lawyer.user.id)).toEqual({
+      name: lawyer.user.name,
+      slug: lawyer.profile.slug,
+    });
+  });
+
   it("lists only the lawyer's own schedule, in Vietnam time", async () => {
     const lawyer = await fixtures.createLawyer();
     const other = await fixtures.createLawyer();

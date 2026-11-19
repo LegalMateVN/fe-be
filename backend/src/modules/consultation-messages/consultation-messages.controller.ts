@@ -1,18 +1,21 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
+  Put,
   Query,
+  UploadedFile,
   UploadedFiles,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { FilesInterceptor } from '@nestjs/platform-express';
+import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -41,11 +44,15 @@ import {
   MAX_ATTACHMENTS_PER_MESSAGE,
   MessageView,
   MessageViewer,
+  RECALL_WINDOW_HOURS,
 } from './consultation-messages.service';
 import {
+  MessageChangesQueryDto,
   MessageHistoryQueryDto,
+  ReactDto,
   SendFileDto,
   SendMessageDto,
+  SendVoiceDto,
 } from './dto/message.dto';
 
 const conversationSlugPipe = new ParseUUIDPipe({
@@ -129,6 +136,25 @@ export class ConsultationMessagesController {
     return new ResponseData(page, HttpStatus.OK, HttpMessage.OK);
   }
 
+  @Get(':slug/messages/changes')
+  @ApiOperation({
+    summary:
+      'Messages of this conversation changed (read, reacted to, unsent) after a moment',
+  })
+  async changes(
+    @CurrentUser() user: User,
+    @Param('slug', conversationSlugPipe) slug: string,
+    @Query() query: MessageChangesQueryDto,
+  ): Promise<ResponseData<{ messages: MessageView[] }>> {
+    const page = await this.messages.changes(
+      viewer(user),
+      slug,
+      new Date(query.since),
+      query.limit ?? 0,
+    );
+    return new ResponseData(page, HttpStatus.OK, HttpMessage.OK);
+  }
+
   @Post(':slug/open')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
@@ -156,8 +182,92 @@ export class ConsultationMessagesController {
       slug,
       dto.content,
       dto.clientMessageId,
+      dto.replyToId ?? null,
     );
     return new ResponseData(message, HttpStatus.CREATED, HttpMessage.CREATED);
+  }
+
+  // A voice clip, uploaded and sent in one request like a file.
+  @Post(':slug/messages/voice')
+  @Throttle(UPLOAD_RATE_LIMIT)
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file', 'durationMs', 'clientMessageId'],
+      properties: {
+        file: { type: 'string', format: 'binary' },
+        durationMs: { type: 'integer' },
+        clientMessageId: { type: 'string', format: 'uuid' },
+        replyToId: { type: 'string' },
+      },
+    },
+  })
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: MAX_CONSULTATION_ATTACHMENT_SIZE + 1 },
+    }),
+  )
+  @ApiOperation({
+    summary: 'Send a voice message (only while a consultation is in progress)',
+  })
+  async sendVoice(
+    @CurrentUser() user: User,
+    @Param('slug', conversationSlugPipe) slug: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() dto: SendVoiceDto,
+  ): Promise<ResponseData<MessageView>> {
+    const message = await this.messages.sendVoice(
+      viewer(user),
+      slug,
+      file,
+      dto.durationMs,
+      dto.clientMessageId,
+      dto.replyToId ?? null,
+    );
+    return new ResponseData(message, HttpStatus.CREATED, HttpMessage.CREATED);
+  }
+
+  @Put(':slug/messages/:id/reaction')
+  @ApiOperation({ summary: 'React to a message (replaces my earlier one)' })
+  async react(
+    @CurrentUser() user: User,
+    @Param('slug', conversationSlugPipe) slug: string,
+    @Param('id') id: string,
+    @Body() dto: ReactDto,
+  ): Promise<ResponseData<MessageView>> {
+    const message = await this.messages.react(
+      viewer(user),
+      slug,
+      id,
+      dto.emoji,
+    );
+    return new ResponseData(message, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Delete(':slug/messages/:id/reaction')
+  @ApiOperation({ summary: 'Take my reaction off a message' })
+  async unreact(
+    @CurrentUser() user: User,
+    @Param('slug', conversationSlugPipe) slug: string,
+    @Param('id') id: string,
+  ): Promise<ResponseData<MessageView>> {
+    const message = await this.messages.react(viewer(user), slug, id, null);
+    return new ResponseData(message, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Post(':slug/messages/:id/recall')
+  @ApiOperation({
+    summary: `Unsend my own message (within ${RECALL_WINDOW_HOURS} hours); it stays on record`,
+  })
+  async recall(
+    @CurrentUser() user: User,
+    @Param('slug', conversationSlugPipe) slug: string,
+    @Param('id') id: string,
+  ): Promise<ResponseData<MessageView>> {
+    const message = await this.messages.recall(viewer(user), slug, id);
+    return new ResponseData(message, HttpStatus.OK, HttpMessage.OK);
   }
 
   // One request uploads the file and sends the message
@@ -205,6 +315,7 @@ export class ConsultationMessagesController {
       files,
       dto.caption ?? '',
       dto.clientMessageId,
+      dto.replyToId ?? null,
     );
     return new ResponseData(message, HttpStatus.CREATED, HttpMessage.CREATED);
   }

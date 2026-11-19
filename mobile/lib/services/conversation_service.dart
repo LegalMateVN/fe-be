@@ -62,11 +62,16 @@ class ConversationService {
   Future<ConversationMessage> send(
     String slug,
     String content,
-    String clientMessageId,
-  ) => guardApi(() async {
+    String clientMessageId, {
+    String? replyToId,
+  }) => guardApi(() async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/conversations/${Uri.encodeComponent(slug)}/messages',
-      data: {'content': content, 'clientMessageId': clientMessageId},
+      data: {
+        'content': content,
+        'clientMessageId': clientMessageId,
+        'replyToId': ?replyToId,
+      },
     );
     return _message(response.data!);
   });
@@ -77,11 +82,13 @@ class ConversationService {
     String slug,
     List<OutgoingFile> files,
     String caption,
-    String clientMessageId,
-  ) => guardApi(() async {
+    String clientMessageId, {
+    String? replyToId,
+  }) => guardApi(() async {
     final form = FormData()
       ..fields.add(MapEntry('caption', caption))
       ..fields.add(MapEntry('clientMessageId', clientMessageId));
+    if (replyToId != null) form.fields.add(MapEntry('replyToId', replyToId));
     for (final file in files) {
       form.files.add(
         MapEntry(
@@ -100,6 +107,81 @@ class ConversationService {
     );
     return _message(response.data!);
   });
+
+  // A recorded voice clip (M4A from the phone's recorder) and how long it
+  // plays, uploaded and sent in one request like a file.
+  Future<ConversationMessage> sendVoice(
+    String slug,
+    List<int> bytes,
+    int durationMs,
+    String clientMessageId, {
+    String? replyToId,
+  }) => guardApi(() async {
+    final form = FormData()
+      ..fields.add(MapEntry('durationMs', '${durationMs < 1 ? 1 : durationMs}'))
+      ..fields.add(MapEntry('clientMessageId', clientMessageId));
+    if (replyToId != null) form.fields.add(MapEntry('replyToId', replyToId));
+    form.files.add(
+      MapEntry(
+        'file',
+        MultipartFile.fromBytes(
+          bytes,
+          filename: 'voice.m4a',
+          contentType: DioMediaType.parse('audio/mp4'),
+        ),
+      ),
+    );
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/conversations/${Uri.encodeComponent(slug)}/messages/voice',
+      data: form,
+    );
+    return _message(response.data!);
+  });
+
+  // One reaction per person and message: another replaces it, null takes
+  // it off.
+  Future<ConversationMessage> react(
+    String slug,
+    String messageId,
+    String? emoji,
+  ) => guardApi(() async {
+    final path =
+        '/conversations/${Uri.encodeComponent(slug)}/messages/${Uri.encodeComponent(messageId)}/reaction';
+    final response = emoji == null
+        ? await _dio.delete<Map<String, dynamic>>(path)
+        : await _dio.put<Map<String, dynamic>>(path, data: {'emoji': emoji});
+    return _message(response.data!);
+  });
+
+  // Unsends my own message (within 24 hours); it stays on record for an
+  // admin reading a dispute.
+  Future<ConversationMessage> recall(
+    String slug,
+    String messageId,
+  ) => guardApi(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/conversations/${Uri.encodeComponent(slug)}/messages/${Uri.encodeComponent(messageId)}/recall',
+    );
+    return _message(response.data!);
+  });
+
+  // What changed in the thread after `since`, for a room scrolled up past
+  // the newest page.
+  Future<List<ConversationMessage>> changes(String slug, DateTime since) =>
+      guardApi(() async {
+        final response = await _dio.get<Map<String, dynamic>>(
+          '/conversations/${Uri.encodeComponent(slug)}/messages/changes',
+          queryParameters: {
+            'since': since.toUtc().toIso8601String(),
+            'limit': 100,
+          },
+        );
+        final data = response.data!['data'] as Map<String, dynamic>;
+        return [
+          for (final json in data['messages'] as List? ?? const [])
+            ConversationMessage.fromJson(json as Map<String, dynamic>),
+        ];
+      });
 
   ConversationMessage _message(Map<String, dynamic> body) =>
       ConversationMessage.fromJson(body['data'] as Map<String, dynamic>);

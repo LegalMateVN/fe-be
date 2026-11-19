@@ -47,6 +47,10 @@ import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 
+import {
+  AnswerFeedback,
+  canRateMessage,
+} from "@/components/answer-feedback";
 import { BookingDraftCard } from "@/components/booking-draft-card";
 import { ChatAttachmentViewer } from "@/components/chat-attachment-viewer";
 import { DocumentCitationViewer } from "@/components/document-citation-viewer";
@@ -87,6 +91,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
+import { useVoiceInput, VOICE_INPUT_ERROR_KEY } from "@/hooks/use-voice-input";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { CitationHints } from "@/lib/document-viewer/citation-match";
 import { interpolate, translate } from "@/lib/i18n/translations";
@@ -1176,161 +1181,19 @@ export default function ChatInterface({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
-  // Voice input via the browser's built-in Web Speech API (Chrome:
-  // webkitSpeechRecognition — does NOT need calling any external API/
-  // library, recognition runs directly on the user's machine through the
-  // browser). Safari/Firefox don't fully support it yet, so its existence
-  // is always checked before use, treated as a "use it if available"
-  // feature rather than a requirement.
-  const [isVoiceListening, setIsVoiceListening] = useState(false);
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
-  // The "committed" portion of text (including anything typed by hand
-  // before clicking the mic) — the current recognition pass's interim
-  // (not-yet-isFinal) result is APPENDED here on every re-render of the
-  // input, NEVER overwritten, so existing text is never lost.
-  const voiceBaseTextRef = useRef<string>("");
-
-  const stopVoiceInput = () => {
-    const recognition = recognitionRef.current;
-    if (!recognition) return;
-
-    // Removes the handlers BEFORE stopping — stop() doesn't cancel
-    // instantly, the browser still finishes processing the buffered audio
-    // segment and fires additional onresult/onend events afterward
-    // (asynchronously). Without removing them, this delayed result would
-    // still land in the input via handleInputChange — even after the
-    // input was already cleared to send the message right after clicking
-    // stop (a bug that actually happened: after sending, the text was
-    // still sitting in the input, because a delayed onresult overwrote it
-    // right after setInputValue("")).
-    recognition.onresult = null;
-    recognition.onerror = null;
-    recognition.onend = null;
-    recognitionRef.current = null;
-    setIsVoiceListening(false);
-
-    try {
-      recognition.stop();
-    } catch (err) {
-      // The instance may already be in a broken/invalid state — the state
-      // above has already been cleaned up so this has no effect, just log
-      // it for awareness.
-      console.error("SpeechRecognition stop failed", err);
-    }
-  };
-
-  const startVoiceInput = () => {
-    const SpeechRecognitionCtor =
-      window.SpeechRecognition ?? window.webkitSpeechRecognition;
-
-    if (!SpeechRecognitionCtor) {
-      setVoiceError(t("chat.voiceInputUnsupported"));
-      return;
-    }
-
-    // Guards against clicking to start again while the PREVIOUS session
-    // hasn't finished cleaning up yet (Chrome sometimes takes a beat
-    // between calling stop() and actually releasing the old recording
-    // session) — start()-ing a NEW instance at that moment easily throws
-    // "already started"/InvalidStateError. Proactively abort() the old
-    // instance first, without waiting for its onend anymore.
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.abort();
-      } catch {
-        // Already in a broken state, so just ignore it.
-      }
-      recognitionRef.current = null;
-    }
-
-    setVoiceError(null);
-    const recognition = new SpeechRecognitionCtor();
-    recognition.lang = locale === "vi" ? "vi-VN" : "en-US";
-    recognition.continuous = true;
-    recognition.interimResults = true;
-
-    voiceBaseTextRef.current = inputValue ? `${inputValue.trimEnd()} ` : "";
-
-    recognition.onresult = (event) => {
-      let finalTranscript = "";
-      let interimTranscript = "";
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const transcript = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          finalTranscript += transcript;
-        } else {
-          interimTranscript += transcript;
-        }
-      }
-      if (finalTranscript) {
-        voiceBaseTextRef.current += `${finalTranscript} `;
-      }
-      handleInputChange(
-        `${voiceBaseTextRef.current}${interimTranscript}`.trimEnd(),
-      );
-    };
-
-    // "no-speech" (silence for too long) happens frequently and
-    // naturally, whenever the user pauses mid-sentence to think — NOT
-    // treated as an error to report to the user, just lets onend (always
-    // fires right after onerror per spec) return the mic button to its
-    // resting state on its own.
-    recognition.onerror = (event) => {
-      if (event.error === "no-speech" || event.error === "aborted") return;
-      setVoiceError(
-        event.error === "not-allowed" || event.error === "service-not-allowed"
-          ? t("chat.voiceInputPermissionDenied")
-          : t("chat.voiceInputError"),
-      );
-    };
-
-    // Compares identity against the exact instance created in THIS call
-    // before clearing state — if the user clicks to restart very quickly,
-    // the OLD instance's onend event (already replaced by a new instance
-    // in recognitionRef.current) can arrive late and wrongly overwrite
-    // the state of the NEW session that's now running.
-    recognition.onend = () => {
-      if (recognitionRef.current === recognition) {
-        recognitionRef.current = null;
-        setIsVoiceListening(false);
-      }
-    };
-
-    try {
-      recognitionRef.current = recognition;
-      recognition.start();
-      setIsVoiceListening(true);
-    } catch (err) {
-      console.error("SpeechRecognition start failed", err);
-      recognitionRef.current = null;
-      setIsVoiceListening(false);
-      setVoiceError(t("chat.voiceInputError"));
-    }
-  };
-
-  const handleMicClick = () => {
-    if (isVoiceListening) {
-      stopVoiceInput();
-    } else {
-      startVoiceInput();
-    }
-  };
-
-  // Stops recording if the component unmounts partway through (switching
-  // session/route) — recognition.onend already sets isVoiceListening =
-  // false in the normal case, but this effect ensures the mic is actually
-  // turned off (not just the state) when leaving the page.
-  useEffect(() => {
-    return () => {
-      try {
-        recognitionRef.current?.abort();
-      } catch {
-        // The component is unmounting, no one reads the state anymore —
-        // ignore it.
-      }
-    };
-  }, []);
+  // Voice input via the browser's built-in Web Speech API, shared with the
+  // consultation chat's composer (hooks/use-voice-input.ts).
+  const voiceInput = useVoiceInput({
+    locale,
+    text: inputValue,
+    onText: handleInputChange,
+  });
+  const isVoiceListening = voiceInput.listening;
+  const voiceError = voiceInput.error
+    ? t(VOICE_INPUT_ERROR_KEY[voiceInput.error])
+    : null;
+  const stopVoiceInput = voiceInput.stop;
+  const handleMicClick = voiceInput.toggle;
   const [copiedMessageId, setCopiedMessageId] = useState<
     string | number | null
   >(null);
@@ -3184,6 +3047,15 @@ export default function ChatInterface({
                               <Copy className="w-3.5 h-3.5" />
                             )}
                           </Button>
+                          {activeSessionId &&
+                            msg.status !== "error" &&
+                            canRateMessage(msg.id) && (
+                              <AnswerFeedback
+                                sessionId={activeSessionId}
+                                messageId={msg.id as string}
+                                feedback={msg.feedback}
+                              />
+                            )}
                           {idx === messages.length - 1 && (
                             <Button
                               type="button"

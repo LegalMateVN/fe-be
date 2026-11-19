@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AiModule } from '../ai/ai.module';
 import { AssistantDataModule } from '../assistant-data/assistant-data.module';
+import { ChatFeedbackModule } from '../chat-feedback/chat-feedback.module';
 import { ChatSessionModule } from '../chat-session/chat-session.module';
 import { DocumentModule } from '../document/document.module';
 import { GeminiProviderModule } from '../gemini-provider/gemini-provider.module';
@@ -26,6 +27,9 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
     // Only for AssistantDataTokenService — the data token a lawyer's
     // question carries (see ChatMessagesService.staffContext).
     AssistantDataModule,
+    // ChatFeedbackService.getMyFeedback — each loaded answer carries the
+    // user's own 👍/👎.
+    ChatFeedbackModule,
     AiModule,
     ThinkingLevelModule,
     GeminiProviderModule,

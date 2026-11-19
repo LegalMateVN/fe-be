@@ -453,6 +453,24 @@ class AssistantController extends Notifier<AssistantState> {
     return answerId;
   }
 
+  // 👍/👎 (null clears): shown at once, put back if the call fails.
+  // Returns whether it was saved.
+  Future<bool> rateAnswer(String messageId, MessageFeedback? feedback) async {
+    final before = state.messages
+        .where((m) => m.id == messageId)
+        .firstOrNull
+        ?.feedback;
+    _updateAnswer(messageId, (m) => m.copyWith(feedback: () => feedback));
+    try {
+      final stored = await _service.setFeedback(messageId, feedback);
+      _updateAnswer(messageId, (m) => m.copyWith(feedback: () => stored));
+      return true;
+    } on Object {
+      _updateAnswer(messageId, (m) => m.copyWith(feedback: () => before));
+      return false;
+    }
+  }
+
   void _updateAnswer(String id, ChatMessage Function(ChatMessage) update) {
     state = state.copyWith(
       messages: [for (final m in state.messages) m.id == id ? update(m) : m],

@@ -147,6 +147,64 @@ phòng chat ra khỏi trang phiên tư vấn:
   mục "Tin nhắn" mang badge lấy từ `selectUnreadMessages`, cùng con số với dock
   và tắt ngay khi đọc phòng (trạng thái lạc quan ở `readThreads`).
 
+**Tính năng chat kiểu messenger — nhánh `feat/chat-messenger-features`, đã
+xong (web và mobile).** Không có migration: mọi trường mới nằm trên document
+Mongo `consultation_messages` (§3.2).
+
+- ✅ **Nút gọi thoại và gọi video luôn ở header**, bên phải tên người kia.
+  Trước đây `CallHeaderButtons` (web và app) không vẽ gì khi `canCall = false`,
+  nên ngoài lúc phiên gói gọi đang diễn ra người dùng không thấy nút nào. Nay
+  nút luôn hiện (trừ khi đang có cuộc gọi, lúc đó là thanh cuộc gọi), mờ đi khi
+  không gọi được, bấm thì báo đúng lý do theo `callBlockedReason`
+  (`not_a_call_service` → "Gói tư vấn này chỉ có nhắn tin…", `not_in_progress`,
+  `calls_unavailable`). Quy tắc gọi ở backend giữ nguyên: chỉ phiên
+  `in_progress` thuê kênh `call`.
+- ✅ **Trả lời tin nhắn**: `replyToId` trên cả tin chữ, file và tin thoại; backend
+  kiểm tin gốc cùng cuộc trò chuyện (khác phòng là 404, không nói gì về phòng
+  khác) và chụp lại `replyTo` (160 ký tự đầu). Bấm trích dẫn thì cuộn về tin
+  gốc (web nạp thêm tối đa 5 trang cũ nếu cần). Web: nút trên thanh thao tác
+  khi rê chuột; app: nhấn giữ → "Trả lời", hoặc vuốt tin sang phải.
+- ✅ **Thả cảm xúc** từ bộ cố định 👍 ❤️ 😂 😮 😢 🙏, mỗi người một cảm xúc mỗi tin
+  (chọn cái khác là thay, chọn lại là gỡ): `PUT/DELETE
+  /conversations/:slug/messages/:id/reaction`. Thả được cả sau khi phiên đã
+  xong — nó không nói gì mới nên quy tắc đóng ô nhập không áp dụng.
+- ✅ **Thu hồi tin nhắn của chính mình** trong 24 giờ
+  (`POST …/messages/:id/recall`, `RECALL_WINDOW_HOURS`): hai bên chỉ thấy "Tin
+  nhắn đã được thu hồi", file ngừng phục vụ ngay cả với link vừa phát, trích
+  dẫn của nó cũng ẩn nội dung, hộp thư xem trước đổi theo. **Document giữ
+  nguyên nội dung và file** vì là bằng chứng tranh chấp (§7): transcript admin
+  vẫn đọc bản gốc, kèm dòng "Người gửi đã thu hồi lúc …".
+- ✅ **Tin nhắn thoại**: `POST …/messages/voice` (một file + `durationMs` ≤ 5
+  phút), kiểm magic bytes bằng `detectAudioMimeType` riêng (WebM, Ogg, MP4/M4A,
+  WAV, MP3) — `detectMimeType` của giấy tờ và chat không nhận âm thanh. Web ghi
+  bằng `MediaRecorder` (ưu tiên AAC/MP4 để iPhone phát được, rơi về WebM/Opus),
+  app ghi M4A/AAC bằng gói `record`, phát bằng `audioplayers`. Route file trả
+  `Range`/206 vì Safari và AVPlayer chỉ phát âm thanh khi server trả được byte
+  range.
+- ✅ **Nói để nhập chữ** dùng đúng cơ chế của trợ lý AI: web tách thành hook
+  chung `hooks/use-voice-input.ts` (Web Speech API) cho cả `chat-interface.tsx`
+  và phòng chat; app tách `DictationMixin` (`widgets/ui/dictation.dart`) cho cả
+  ô hỏi AI và ô nhắn tin.
+- ✅ **Biểu tượng cảm xúc trong ô nhập**: lưới dựng sẵn (~90 emoji, cùng danh
+  sách ở web và app), chèn đúng chỗ con trỏ — không thêm gói picker.
+- ✅ **"Đã xem / Đã gửi"** dưới tin mới nhất của mình (từ `readAt` có sẵn),
+  **dòng ngăn ngày** (Hôm nay / Hôm qua / ngày), **sao chép** nội dung tin.
+- ⏭️ **Đang soạn tin (typing)**: bỏ qua. Theo thiết kế hint (§4), Agora chỉ gõ
+  cửa còn nội dung luôn lấy từ backend; "đang soạn" là trạng thái thoáng qua
+  theo từng phím, muốn đúng thiết kế phải ghi xuống backend mỗi vài giây (Mongo
+  chạy một node, không có Redis) rồi gửi hint, và khi tắt Agora thì nhịp poll
+  3 giây đã trễ hơn chính cái nó muốn báo. Làm sau nếu có kênh tạm thời riêng.
+- **Đồng bộ chỉnh sửa trên tin cũ.** Phòng refetch trang mới nhất sau mỗi hint,
+  nhưng trước đây giữ nguyên object của tin đã thấy (để ảnh không nháy) nên
+  `readAt`, cảm xúc, thu hồi không bao giờ hiện ra. Nay so `changedAt` (trường
+  mới, đổi khi gửi/đọc/thả cảm xúc/thu hồi; không dùng `updatedAt` vì worker
+  hint bump nó mỗi lần gửi): khác thì lấy bản mới nhưng giữ link file cũ. Tin
+  nằm trên trang mới nhất (đã cuộn lên) thì hỏi thêm
+  `GET …/messages/changes?since=<changedAt mới nhất đang giữ>`. Cảm xúc và thu
+  hồi đánh thức bên kia bằng cách **nạp lại hint của chính tin đó**
+  (`notify = freshNotify(targetUserId)`, `targetUserId` là người không thao
+  tác — có khi là người gửi tin), nên vẫn là một document, không thêm bảng.
+
 Theo đúng convention hiện có của `backend/`: bảng PascalCase số nhiều, `id`
 integer tự tăng, cột `slug` uuid cho những gì lộ ra URL, cột camelCase, enum là
 Postgres enum, migration SQL viết tay đánh số tiếp từ `1700000000029`, tin nhắn
@@ -564,9 +622,14 @@ chồng lên phiên đã đặt lịch. Ngoài ra, code kiểm tra giờ đặt 
   luật sư.
 - MongoDB, collection `consultation_messages` (cùng Mongo với tin nhắn chat AI
   cho đồng bộ, nhưng tách collection): `conversationId`, `consultationId`,
-  `senderId`, `recipientId`, `type` (text / file / system), `content`,
-  `attachments[]` (`objectKey`, `fileName`, `mimeType`, `size`), `clientMessageId`,
-  `readAt`, `createdAt`. Index (`conversationId`, `_id`), (`recipientId`, `readAt`).
+  `senderId`, `recipientId`, `type` (text / file / voice / system), `content`,
+  `attachments[]` (`objectKey`, `fileName`, `mimeType`, `size`, `durationMs` của
+  tin thoại), `clientMessageId`, `readAt`, `replyTo` (`messageId`, `senderId`,
+  `excerpt`, `hasAttachments`, `type` — chụp lúc gửi), `reactions[]` (`userId`,
+  `emoji`, `createdAt`; mỗi người tối đa một), `recalledAt` (thu hồi: hai bên
+  không thấy nội dung, document giữ nguyên làm bằng chứng), `changedAt` (lần
+  cuối thứ hai bên thấy đổi: gửi, đọc, cảm xúc, thu hồi), `createdAt`. Index
+  (`conversationId`, `_id`), (`conversationId`, `changedAt`), (`recipientId`, `readAt`).
   Mỗi document còn mang luôn **trạng thái gửi hint** của chính nó (`notify`, xem
   §4 phần realtime) thay vì một bảng outbox riêng như amaz: Mongo local chạy một
   node, không có transaction nhiều document, nên gộp vào một `insertOne` là cách
@@ -580,7 +643,8 @@ chồng lên phiên đã đặt lịch. Ngoài ra, code kiểm tra giờ đặt 
   Nhờ vậy mỗi object dưới `consultation-attachments/{conversationId}/` luôn
   thuộc về một tin nhắn có thật, không cần staging. Kiểm tra theo đúng thứ tự:
   được phép nhắn trong phòng (giống tin nhắn chữ) → rỗng/quá 10MB → magic bytes
-  (`common/file-signature.ts`, nhận PDF/JPG/PNG/WEBP) → mới tải lên, nên file bị
+  (`common/file-signature.ts`, nhận PDF/JPG/PNG/WEBP; tin thoại dùng
+  `detectAudioMimeType` riêng) → mới tải lên, nên file bị
   từ chối không để lại gì. Không có chú thích thì `content` là tên file, để hộp
   thư có cái mà xem trước.
   **Quyền xem theo cuộc trò chuyện, không theo người tải lên**: chat AI suy ra

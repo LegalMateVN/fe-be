@@ -5,11 +5,32 @@ import { firstValueFrom } from 'rxjs';
 import { Readable } from 'stream';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 
-export interface IngestDocumentPayload {
+// Validity of a legal document (see Document.validityStatus), in the
+// shape the AI service's IngestDocumentRequest/UpdateDocumentMetadataRequest
+// accept. Optional on both sides, so either service can be deployed first.
+export interface DocumentValidityPayload {
+  documentNumber?: string | null;
+  issuedDate?: string | null;
+  effectiveDate?: string | null;
+  expiredDate?: string | null;
+  validityStatus?: string | null;
+  replacedBy?: string | null;
+  // Links to other documents of the store, as labels ("title (số
+  // hiệu)"). An empty list clears. See document/document-relations.ts.
+  replaces?: string[];
+  amends?: string[];
+  amendedBy?: string[];
+}
+
+export interface IngestDocumentPayload extends DocumentValidityPayload {
   documentId: number;
   objectKey: string;
   originalFileName: string;
   title: string;
+}
+
+export interface UpdateDocumentMetadataPayload extends DocumentValidityPayload {
+  title?: string;
 }
 
 export interface IngestDocumentResult {
@@ -31,7 +52,7 @@ export interface DeleteDocumentChunksResult {
 
 export interface UpdateDocumentMetadataResult {
   document_id: number;
-  title: string;
+  title: string | null;
   postgres_updated: number;
   elasticsearch_updated: number;
 }
@@ -55,10 +76,12 @@ export interface AskChatTurn {
   // and render as plain, unclickable numbers on the FE.
   citations?: Citation[];
   // The AI service's status for THIS past assistant answer ("answered",
-  // "unsafe", "out_of_scope"...; see ChatMessage.status) — only on
-  // role="assistant" turns. Lets the AI service see how many times in a
+  // "clarify", "unsafe", "out_of_scope"...; see ChatMessage.status) — only
+  // on role="assistant" turns. Lets the AI service see how many times in a
   // row the user got the same kind of refusal, so it can answer a repeated
-  // harmful/off-topic question more fully instead of repeating itself.
+  // harmful/off-topic question more fully instead of repeating itself, and
+  // that the last answer was a clarifying question ("clarify"): the user is
+  // now replying to it, and the AI must answer instead of asking again.
   status?: string;
 }
 
@@ -149,6 +172,9 @@ export interface AskResult {
   // The booking a "lawyer_info" answer pre-filled, if the user asked to
   // book — see AskBookingDraft.
   booking?: AskBookingDraft | null;
+  // The AI service's id for this turn — the key of its node_metrics.jsonl
+  // rows and log lines. Absent from an AI service older than this field.
+  request_id?: string | null;
   // Pages a "staff_data" answer points to ("Xem chi tiết"), see AskLink.
   links?: AskLink[];
 }
@@ -249,16 +275,18 @@ export class AiService {
     return response.data;
   }
 
+  // Only the fields in `payload` change on the AI side (a missing field is
+  // left as is, null clears it).
   async updateDocumentMetadata(
     documentId: number,
-    title: string,
+    payload: UpdateDocumentMetadataPayload,
   ): Promise<UpdateDocumentMetadataResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
       this.httpService.patch<UpdateDocumentMetadataResult>(
         `${baseUrl}/ingestions/documents/${documentId}/metadata`,
-        { title },
+        payload,
       ),
     );
 

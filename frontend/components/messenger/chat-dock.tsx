@@ -51,9 +51,6 @@ export function ChatDock() {
   if (role !== "user" && role !== "lawyer") return null;
 
   const basePath = role === "lawyer" ? "/lawyer/messages" : "/messages";
-  // Only the client's pages carry the floating AI assistant, so only
-  // there does this have to sit above something.
-  const aboveAssistant = role === "user";
   const fullPageHref = activeSlug ? `${basePath}/${activeSlug}` : basePath;
 
   return (
@@ -168,11 +165,10 @@ export function ChatDock() {
         className={cn(
           "fixed right-4 z-50 size-14 rounded-full shadow-lg sm:right-6",
           "hover:bg-primary/90 [&_svg:not([class*='size-'])]:size-6",
-          // Above the AI assistant's launcher where there is one, so the
-          // two stack instead of sitting on top of each other.
-          aboveAssistant
-            ? "bottom-[5.25rem] sm:bottom-[5.75rem]"
-            : "bottom-4 sm:bottom-6",
+          // Above the AI assistant's launcher — both the client's pages
+          // and the lawyer portal carry one — so the two stack instead of
+          // sitting on top of each other.
+          "bottom-[5.25rem] sm:bottom-[5.75rem]",
           // The open sheet fills a phone's screen and has its own close
           // button. So does the AI assistant's, and this would sit on its
           // send button.

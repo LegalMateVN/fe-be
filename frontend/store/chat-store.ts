@@ -130,6 +130,7 @@ const toMessage = (dto: ChatMessageDto, index: number): Message => ({
   practiceArea: dto.practiceArea ?? undefined,
   lawyers: dto.lawyers ?? undefined,
   bookingDraft: dto.bookingDraft ?? undefined,
+  links: dto.links ?? undefined,
   feedback: dto.feedback ?? null,
 });
 
@@ -717,6 +718,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           practiceArea,
           lawyers,
           bookingDraft,
+          links,
         }) => {
           set((state) => ({
             messagesBySession: {
@@ -731,6 +733,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                       practiceArea,
                       lawyers,
                       bookingDraft,
+                      links,
                     }
                   : m,
               ),

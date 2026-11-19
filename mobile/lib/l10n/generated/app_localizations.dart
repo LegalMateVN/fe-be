@@ -3752,6 +3752,66 @@ abstract class AppLocalizations {
   /// **'Giá {price} · phí {fee}'**
   String lawyerEarningsBreakdown(String price, String fee);
 
+  /// Name in the lawyer's AI assistant header
+  ///
+  /// In vi, this message translates to:
+  /// **'LegalMateVN AI'**
+  String get lawyerAssistantName;
+
+  /// Under the name in the lawyer's AI assistant header
+  ///
+  /// In vi, this message translates to:
+  /// **'Trợ lý AI cho luật sư'**
+  String get lawyerAssistantSubtitle;
+
+  /// Tooltip of the round AI button over the lawyer tabs
+  ///
+  /// In vi, this message translates to:
+  /// **'Hỏi Trợ lý AI'**
+  String get lawyerAssistantOpen;
+
+  /// Greeting on a new conversation of the lawyer's AI assistant
+  ///
+  /// In vi, this message translates to:
+  /// **'Chào luật sư {name} 👋'**
+  String lawyerAssistantGreeting(String name);
+
+  /// Under the greeting of the lawyer's AI assistant
+  ///
+  /// In vi, this message translates to:
+  /// **'Hỏi về lịch hẹn, khách hàng, thu nhập của bạn, hoặc hỏi luật.'**
+  String get lawyerAssistantWelcome;
+
+  /// Suggested question
+  ///
+  /// In vi, this message translates to:
+  /// **'Hôm nay tôi có lịch nào?'**
+  String get lawyerAssistantQSchedule;
+
+  /// Suggested question
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu nhập tháng này so với tháng trước thế nào?'**
+  String get lawyerAssistantQEarnings;
+
+  /// Suggested question
+  ///
+  /// In vi, this message translates to:
+  /// **'Có yêu cầu nào đang chờ tôi không?'**
+  String get lawyerAssistantQPending;
+
+  /// Suggested question
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách nào quay lại nhiều nhất?'**
+  String get lawyerAssistantQClients;
+
+  /// Above the page cards under a lawyer's data answer
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem chi tiết'**
+  String get answerSeeDetails;
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

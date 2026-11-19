@@ -138,6 +138,24 @@ class BookingDraft {
   }
 }
 
+// A portal page a "staff_data" answer (a lawyer asking about their own
+// data, staff-ai-assistant.md) points to, as the web's path — the app opens
+// its own screen for it (lawyerAppRouteFor).
+class ChatLink {
+  const ChatLink({required this.label, required this.href});
+
+  final String label;
+  final String href;
+
+  static List<ChatLink> listFromJson(Object? json) => [
+    for (final link in json as List? ?? const [])
+      if (link is Map<String, dynamic> &&
+          link['label'] is String &&
+          link['href'] is String)
+        ChatLink(label: link['label'] as String, href: link['href'] as String),
+  ];
+}
+
 // A file or image sent with a question (a reference to MinIO, not the
 // file itself).
 class ChatAttachment {
@@ -222,6 +240,8 @@ abstract final class AnswerStatus {
   static const noContext = 'no_context';
   // A question about lawyers: their cards follow the answer.
   static const lawyerInfo = 'lawyer_info';
+  // A lawyer's question about their own data: "see details" cards follow.
+  static const staffData = 'staff_data';
   static const error = 'error';
   // One short question back instead of an answer (shown as a normal
   // message; the user's reply is answered, never asked again).
@@ -275,6 +295,7 @@ class ChatMessage {
     this.practiceArea,
     this.lawyers = const [],
     this.bookingDraft,
+    this.links = const [],
     this.attachments = const [],
     this.language,
     this.feedback,
@@ -293,6 +314,8 @@ class ChatMessage {
   // Slugs of the lawyers a lawyer_info answer names, in order.
   final List<String> lawyers;
   final BookingDraft? bookingDraft;
+  // The pages a staff_data answer came from, in order.
+  final List<ChatLink> links;
   // Files and images sent with a question.
   final List<ChatAttachment> attachments;
   // The language the AI answered in ("Vietnamese", "English"): the
@@ -316,6 +339,7 @@ class ChatMessage {
     String? Function()? practiceArea,
     List<String>? lawyers,
     BookingDraft? Function()? bookingDraft,
+    List<ChatLink>? links,
     List<ChatAttachment>? attachments,
     String? Function()? language,
     MessageFeedback? Function()? feedback,
@@ -331,6 +355,7 @@ class ChatMessage {
     practiceArea: practiceArea != null ? practiceArea() : this.practiceArea,
     lawyers: lawyers ?? this.lawyers,
     bookingDraft: bookingDraft != null ? bookingDraft() : this.bookingDraft,
+    links: links ?? this.links,
     attachments: attachments ?? this.attachments,
     language: language != null ? language() : this.language,
     feedback: feedback != null ? feedback() : this.feedback,
@@ -348,6 +373,7 @@ class ChatMessage {
     practiceArea: json['practiceArea'] as String?,
     lawyers: [...(json['lawyers'] as List? ?? const []).cast<String>()],
     bookingDraft: BookingDraft.fromJson(json['bookingDraft']),
+    links: ChatLink.listFromJson(json['links']),
     attachments: attachmentsFromJson(json['attachments']),
     language: json['language'] as String?,
     feedback: MessageFeedback.fromJson(json['feedback']),

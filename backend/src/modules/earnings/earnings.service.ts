@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { SettlementStatus } from '../consultation/enums/consultation.enums';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
@@ -12,7 +12,13 @@ import {
 } from '../wallet/enums/wallet.enums';
 import { WalletService } from '../wallet/wallet.service';
 import { QueryEarningsDto } from './dto/earnings.dto';
-import { EarningsRow, EarningsSummary, toEarningsRow } from './earnings.mapper';
+import {
+  EarningsPeriod,
+  EarningsPeriodTotal,
+  EarningsRow,
+  EarningsSummary,
+  toEarningsRow,
+} from './earnings.mapper';
 
 // Money still held for a consultation that hasn't finished — the client's
 // until it does, so it is reported apart from what was earned.
@@ -84,6 +90,92 @@ export class EarningsService {
 
     const { items, meta } = await paginate(qb, query);
     return { items: items.map(toEarningsRow), meta };
+  }
+
+  // The same two sums as the summary (earned, fee), per day, week or month
+  // of the ledger rows inside [start, end), so the AI assistant can answer
+  // "this month against last month" with the numbers the page would show
+  // (staff-ai-assistant.md §5). Periods are Vietnam-time calendar days,
+  // ISO weeks (starting Monday) or months, keyed "YYYY-MM-DD" / "YYYY-MM".
+  async getPeriodTotals(
+    lawyerUserId: number,
+    start: Date,
+    end: Date,
+    groupBy: EarningsPeriod,
+  ): Promise<EarningsPeriodTotal[]> {
+    const period = `to_char(date_trunc('${groupBy}', row.createdAt AT TIME ZONE 'Asia/Ho_Chi_Minh'), '${groupBy === 'month' ? 'YYYY-MM' : 'YYYY-MM-DD'}')`;
+    const inRange = (qb: SelectQueryBuilder<WalletTransaction>) =>
+      qb
+        .andWhere('row.createdAt >= :start', { start })
+        .andWhere('row.createdAt < :end', { end })
+        .select(period, 'period')
+        .groupBy('period');
+
+    const mine = this.baseQuery(lawyerUserId).select('consultation.id');
+    const [earnedRows, feeRows] = await Promise.all([
+      inRange(this.ledgerQuery())
+        .innerJoin('wallet.user', 'owner')
+        .andWhere('owner.id = :lawyerUserId', { lawyerUserId })
+        .addSelect(
+          `COALESCE(SUM(CASE
+             WHEN row.type = :release AND row.direction = :credit THEN row.amount
+             WHEN row.type = :refund AND row.direction = :debit THEN -row.amount
+             ELSE 0 END), 0)`,
+          'earned',
+        )
+        .addSelect(
+          'COUNT(*) FILTER (WHERE row.type = :release AND row.direction = :credit)',
+          'count',
+        )
+        .setParameters({
+          release: WalletTransactionType.CONSULTATION_RELEASE,
+          refund: WalletTransactionType.CONSULTATION_REFUND,
+          credit: TransactionDirection.CREDIT,
+          debit: TransactionDirection.DEBIT,
+        })
+        .getRawMany<{ period: string; earned: string; count: string }>(),
+      inRange(this.ledgerQuery())
+        .andWhere('wallet.code = :revenue', {
+          revenue: SystemWalletCode.PLATFORM_REVENUE,
+        })
+        .andWhere(`row.refId IN (${mine.getQuery()})`)
+        .addSelect(
+          `COALESCE(SUM(CASE
+             WHEN row.type = :fee AND row.direction = :credit THEN row.amount
+             WHEN row.type = :refund AND row.direction = :debit THEN -row.amount
+             ELSE 0 END), 0)`,
+          'fee',
+        )
+        .setParameters({
+          ...mine.getParameters(),
+          fee: WalletTransactionType.PLATFORM_FEE,
+          refund: WalletTransactionType.CONSULTATION_REFUND,
+          credit: TransactionDirection.CREDIT,
+          debit: TransactionDirection.DEBIT,
+        })
+        .getRawMany<{ period: string; fee: string }>(),
+    ]);
+
+    const totals = new Map<string, EarningsPeriodTotal>();
+    const at = (period: string) => {
+      let total = totals.get(period);
+      if (!total) {
+        total = { period, earned: 0, fee: 0, releasedCount: 0 };
+        totals.set(period, total);
+      }
+      return total;
+    };
+    for (const row of earnedRows) {
+      const total = at(row.period);
+      total.earned = Number(row.earned);
+      total.releasedCount = Number(row.count);
+    }
+    for (const row of feeRows) {
+      at(row.period).fee = Number(row.fee);
+    }
+    return [...totals.values()].sort((a, b) =>
+      a.period.localeCompare(b.period),
+    );
   }
 
   // What the lawyer has actually been paid, read off their own ledger

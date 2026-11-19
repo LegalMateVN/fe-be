@@ -51,10 +51,12 @@ export async function sendFileMessage(
   files: File[],
   caption: string,
   clientMessageId: string,
+  replyToId: string | null = null,
 ): Promise<ChatMessage> {
   const form = new FormData();
   form.append("caption", caption);
   form.append("clientMessageId", clientMessageId);
+  if (replyToId) form.append("replyToId", replyToId);
   for (const file of files) form.append("files", file);
   const response = await apiClient.post<ApiEnvelope<ChatMessage>>(
     `/conversations/${slug}/messages/file`,
@@ -70,10 +72,80 @@ export async function sendMessage(
   slug: string,
   content: string,
   clientMessageId: string,
+  replyToId: string | null = null,
 ): Promise<ChatMessage> {
   const response = await apiClient.post<ApiEnvelope<ChatMessage>>(
     `/conversations/${slug}/messages`,
-    { content, clientMessageId },
+    replyToId
+      ? { content, clientMessageId, replyToId }
+      : { content, clientMessageId },
   );
   return response.data.data;
+}
+
+// A recorded voice clip and how long it plays, uploaded and sent in one
+// request like a file.
+export async function sendVoiceMessage(
+  slug: string,
+  clip: Blob,
+  durationMs: number,
+  clientMessageId: string,
+  replyToId: string | null = null,
+): Promise<ChatMessage> {
+  const form = new FormData();
+  form.append("durationMs", String(Math.max(1, Math.round(durationMs))));
+  form.append("clientMessageId", clientMessageId);
+  if (replyToId) form.append("replyToId", replyToId);
+  const extension = clip.type.includes("mp4")
+    ? "m4a"
+    : clip.type.includes("ogg")
+      ? "ogg"
+      : "webm";
+  form.append("file", clip, `voice.${extension}`);
+  const response = await apiClient.post<ApiEnvelope<ChatMessage>>(
+    `/conversations/${slug}/messages/voice`,
+    form,
+    { headers: { "Content-Type": "multipart/form-data" } },
+  );
+  return response.data.data;
+}
+
+// One reaction per person and message: setting another replaces it, null
+// takes it off.
+export async function setReaction(
+  slug: string,
+  messageId: string,
+  emoji: string | null,
+): Promise<ChatMessage> {
+  const url = `/conversations/${slug}/messages/${messageId}/reaction`;
+  const response =
+    emoji === null
+      ? await apiClient.delete<ApiEnvelope<ChatMessage>>(url)
+      : await apiClient.put<ApiEnvelope<ChatMessage>>(url, { emoji });
+  return response.data.data;
+}
+
+// Unsends my own message (within 24 hours). It stays on record for an
+// admin reading a dispute.
+export async function recallMessage(
+  slug: string,
+  messageId: string,
+): Promise<ChatMessage> {
+  const response = await apiClient.post<ApiEnvelope<ChatMessage>>(
+    `/conversations/${slug}/messages/${messageId}/recall`,
+  );
+  return response.data.data;
+}
+
+// What changed in the thread after `since` (read, reacted to, unsent),
+// for a room that has scrolled up past the newest page.
+export async function getMessageChanges(
+  slug: string,
+  since: string,
+): Promise<ChatMessage[]> {
+  const response = await apiClient.get<ApiEnvelope<{ messages: ChatMessage[] }>>(
+    `/conversations/${slug}/messages/changes`,
+    { params: { since, limit: 100 } },
+  );
+  return response.data.data.messages;
 }

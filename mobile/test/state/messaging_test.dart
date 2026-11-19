@@ -151,6 +151,80 @@ void main() {
       );
     });
 
+    // A reaction, an unsend or a read mark on a message already shown
+    // takes the new state; one far above the newest page arrives through
+    // `changed`.
+    test('a sync picks up what changed on messages already shown', () {
+      ConversationMessage at(
+        String id, {
+        List<Map<String, dynamic>> reactions = const [],
+        bool recalled = false,
+        String? readAt,
+      }) => ConversationMessage.fromJson(
+        messageJson(
+          id,
+          reactions: reactions,
+          recalled: recalled,
+          readAt: readAt,
+        ),
+      );
+      final current = [at('a'), at('b'), at('c')];
+      final merged = mergeNewestPage(
+        current,
+        [
+          at(
+            'b',
+            reactions: [
+              {'emoji': '👍', 'mine': false},
+            ],
+          ),
+          at('c', readAt: '2026-11-10T09:00:00.000Z'),
+        ],
+        changed: [at('a', recalled: true)],
+      );
+      expect(merged[0].recalled, isTrue);
+      expect(merged[1].reactions.single.emoji, '👍');
+      expect(merged[2].readAt, isNotNull);
+      // Unchanged ones keep their object.
+      final again = mergeNewestPage(merged, [
+        at(
+          'b',
+          reactions: [
+            {'emoji': '👍', 'mine': false},
+          ],
+        ),
+      ]);
+      expect(identical(again[1], merged[1]), isTrue);
+    });
+
+    test('reads replies, reactions and voice clips', () {
+      final message = ConversationMessage.fromJson(
+        messageJson(
+          'v',
+          type: 'voice',
+          attachments: [
+            attachmentJson(mimeType: 'audio/webm', durationMs: 4200),
+          ],
+          replyTo: {
+            'messageId': 'a',
+            'mine': true,
+            'excerpt': '',
+            'hasAttachments': true,
+            'type': 'file',
+            'recalled': true,
+          },
+          reactions: [
+            {'emoji': '❤️', 'mine': true},
+          ],
+        ),
+      );
+      expect(message.type, MessageType.voice);
+      expect(message.attachments.single.isAudio, isTrue);
+      expect(message.attachments.single.durationMs, 4200);
+      expect(message.replyTo!.recalled, isTrue);
+      expect(message.myReaction!.emoji, '❤️');
+    });
+
     test('a message or missed call opens the room', () {
       AppNotification note(String type, Map<String, dynamic> data) =>
           AppNotification(

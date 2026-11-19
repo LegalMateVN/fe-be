@@ -40,8 +40,12 @@ export class MessageNotifyService {
 
   // The initial state written with a new message, inside the same
   // insertOne.
-  static freshNotify(): MessageNotify {
+  //
+  // `targetUserId` re-arms the hint of an existing message for someone
+  // other than its recipient (a reaction or a recall, see MessageNotify).
+  static freshNotify(targetUserId: number | null = null): MessageNotify {
     return {
+      ...(targetUserId === null ? {} : { targetUserId }),
       eventId: randomUUID(),
       state: NotifyState.PENDING,
       attempts: 0,
@@ -86,7 +90,7 @@ export class MessageNotifyService {
       const messageId = String(claimed._id);
       const outcome = await this.publisher.publish(
         notify.eventId,
-        claimed.recipientId,
+        notify.targetUserId ?? claimed.recipientId,
       );
       if (outcome.done) {
         await this.markPublished(messageId, notify.leaseId!);

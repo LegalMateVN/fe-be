@@ -20,13 +20,34 @@ export interface ChatAttachment {
   mimeType: string;
   size: number;
   url: string;
+  // A voice clip's length; null on any other file.
+  durationMs?: number | null;
+}
+
+// The reactions a message can get (MESSAGE_REACTIONS on the backend).
+export const MESSAGE_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
+
+export interface ChatReaction {
+  emoji: string;
+  mine: boolean;
+}
+
+// The message a reply quotes. `excerpt` is empty when the original was
+// recalled or only carried files.
+export interface ChatReplyTo {
+  messageId: string;
+  mine: boolean;
+  excerpt: string;
+  hasAttachments: boolean;
+  type: string;
+  recalled: boolean;
 }
 
 export interface ChatMessage {
   id: string;
   conversationSlug: string;
   consultationSlug: string | null;
-  type: "text" | "file" | "system";
+  type: "text" | "file" | "voice" | "system";
   content: string;
   // null on a message that carries no file.
   attachments: ChatAttachment[] | null;
@@ -34,6 +55,13 @@ export interface ChatMessage {
   mine: boolean;
   readAt: string | null;
   createdAt: string;
+  // Absent on a message from an older backend.
+  replyTo?: ChatReplyTo | null;
+  reactions?: ChatReaction[];
+  // The sender took it back: content and files are withheld.
+  recalled?: boolean;
+  // When what we see of it last changed (sent, read, reacted, recalled).
+  changedAt?: string;
 }
 
 // ── Calls (phase2-data-model.md §4, "Gọi điện trong phiên") ──

@@ -60,6 +60,8 @@ class ConversationState {
     this.loadError,
     this.sendError,
     this.draftError,
+    this.replyTo,
+    this.actionFailed = false,
   });
 
   final ChatRoom? room;
@@ -75,6 +77,10 @@ class ConversationState {
   final ApiException? loadError;
   final ApiException? sendError;
   final DraftFileError? draftError;
+  // The message the next send answers (§3.2), shown above the composer.
+  final ConversationMessage? replyTo;
+  // Reacting or unsending did not go through.
+  final bool actionFailed;
 
   // The errors are this update's only: copyWith clears them unless given.
   ConversationState copyWith({
@@ -88,6 +94,8 @@ class ConversationState {
     ApiException? loadError,
     ApiException? sendError,
     DraftFileError? draftError,
+    ConversationMessage? Function()? replyTo,
+    bool? actionFailed,
   }) => ConversationState(
     room: room ?? this.room,
     messages: messages ?? this.messages,
@@ -99,7 +107,22 @@ class ConversationState {
     loadError: loadError,
     sendError: sendError,
     draftError: draftError,
+    replyTo: replyTo == null ? this.replyTo : replyTo(),
+    actionFailed: actionFailed ?? false,
   );
+}
+
+// A message read again: the object on screen when nothing the reader sees
+// changed, otherwise the new one with the old file links when the files
+// are the same (each read mints new links, and replacing them made the
+// pictures reload).
+ConversationMessage reconcileMessage(
+  ConversationMessage? previous,
+  ConversationMessage next,
+) {
+  if (previous == null) return next;
+  if (previous.looksLike(next)) return previous;
+  return next.keepingFilesOf(previous);
 }
 
 // The newest page, fetched again, put after what the reader already has:
@@ -108,15 +131,38 @@ class ConversationState {
 // scrolled up for stays above. When the page no longer overlaps what is
 // held (more than a page arrived meanwhile) the room starts again from it,
 // rather than leave a hole (the web's ChatPanel.load).
+//
+// `changed` are messages above the newest page that changed since (a
+// reaction, a recall), for a room that has scrolled up.
 List<ConversationMessage> mergeNewestPage(
   List<ConversationMessage> current,
-  List<ConversationMessage> newest,
-) {
+  List<ConversationMessage> newest, {
+  List<ConversationMessage> changed = const [],
+}) {
   final seen = {for (final message in current) message.id: message};
-  final fresh = [for (final message in newest) seen[message.id] ?? message];
-  if (fresh.isEmpty) return current.isEmpty ? fresh : current;
+  final changedById = {for (final message in changed) message.id: message};
+  final fresh = [
+    for (final message in newest) reconcileMessage(seen[message.id], message),
+  ];
+  final older = [
+    for (final message in current)
+      changedById.containsKey(message.id)
+          ? reconcileMessage(message, changedById[message.id]!)
+          : message,
+  ];
+  if (fresh.isEmpty) return current.isEmpty ? fresh : older;
   final overlap = current.indexWhere((message) => message.id == fresh.first.id);
-  return overlap == -1 ? fresh : [...current.take(overlap), ...fresh];
+  return overlap == -1 ? fresh : [...older.take(overlap), ...fresh];
+}
+
+// The newest changedAt the room holds.
+DateTime? newestChange(List<ConversationMessage> messages) {
+  DateTime? newest;
+  for (final message in messages) {
+    final stamp = message.changedAt ?? message.createdAt;
+    if (newest == null || stamp.isAfter(newest)) newest = stamp;
+  }
+  return newest;
 }
 
 final conversationProvider = NotifierProvider.autoDispose
@@ -161,11 +207,24 @@ class ConversationController extends Notifier<ConversationState> {
       if (!ref.mounted) return;
       final room = results[0] as ChatRoom;
       final page = results[1] as MessagePage;
+      // Scrolled up past the newest page: a reaction or an unsend on a
+      // message up there only arrives by asking what changed.
+      final since = _pagedUp ? newestChange(state.messages) : null;
+      var changed = const <ConversationMessage>[];
+      if (since != null) {
+        try {
+          changed = await _service.changes(slug, since);
+        } on ApiException {
+          // The next sync asks again.
+        }
+        if (!ref.mounted) return;
+      }
       state = state.copyWith(
         room: room,
         messages: mergeNewestPage(
           state.messages,
           page.messages.reversed.toList(),
+          changed: changed,
         ),
         olderCursor: _pagedUp ? null : () => page.nextBefore,
         loading: false,
@@ -262,10 +321,22 @@ class ConversationController extends Notifier<ConversationState> {
     state = state.copyWith(sending: true);
     // Made here, so a retry after a lost answer can't store it twice.
     final clientMessageId = uuidV4();
+    final replyToId = state.replyTo?.id;
     try {
       final sent = files.isEmpty
-          ? await _service.send(slug, content, clientMessageId)
-          : await _service.sendFiles(slug, files, content, clientMessageId);
+          ? await _service.send(
+              slug,
+              content,
+              clientMessageId,
+              replyToId: replyToId,
+            )
+          : await _service.sendFiles(
+              slug,
+              files,
+              content,
+              clientMessageId,
+              replyToId: replyToId,
+            );
       if (!ref.mounted) return true;
       state = state.copyWith(
         messages: state.messages.any((message) => message.id == sent.id)
@@ -273,6 +344,7 @@ class ConversationController extends Notifier<ConversationState> {
             : [...state.messages, sent],
         drafts: const [],
         sending: false,
+        replyTo: () => null,
       );
       // Nobody hints us about our own message: refresh the inbox preview.
       ref.invalidate(inboxProvider);
@@ -283,5 +355,75 @@ class ConversationController extends Notifier<ConversationState> {
       await _load();
       return false;
     }
+  }
+
+  // A recorded voice clip, sent as a message of its own.
+  Future<bool> sendVoice(List<int> bytes, int durationMs) async {
+    if (state.sending || bytes.isEmpty) return false;
+    state = state.copyWith(sending: true);
+    try {
+      final sent = await _service.sendVoice(
+        slug,
+        bytes,
+        durationMs,
+        uuidV4(),
+        replyToId: state.replyTo?.id,
+      );
+      if (!ref.mounted) return true;
+      state = state.copyWith(
+        messages: state.messages.any((message) => message.id == sent.id)
+            ? state.messages
+            : [...state.messages, sent],
+        sending: false,
+        replyTo: () => null,
+      );
+      ref.invalidate(inboxProvider);
+      return true;
+    } on ApiException catch (error) {
+      if (!ref.mounted) return false;
+      state = state.copyWith(sending: false, sendError: error);
+      return false;
+    }
+  }
+
+  void startReply(ConversationMessage message) =>
+      state = state.copyWith(replyTo: () => message);
+
+  void cancelReply() => state = state.copyWith(replyTo: () => null);
+
+  // One reaction per person: picking mine again takes it off.
+  Future<void> react(ConversationMessage message, String? emoji) async {
+    try {
+      _replace(await _service.react(slug, message.id, emoji));
+    } on ApiException {
+      if (ref.mounted) state = state.copyWith(actionFailed: true);
+    }
+  }
+
+  Future<void> recall(ConversationMessage message) async {
+    try {
+      _replace(await _service.recall(slug, message.id));
+      if (!ref.mounted) return;
+      if (state.replyTo?.id == message.id) {
+        state = state.copyWith(replyTo: () => null);
+      }
+      ref.invalidate(inboxProvider);
+    } on ApiException {
+      if (ref.mounted) state = state.copyWith(actionFailed: true);
+    }
+  }
+
+  void _replace(ConversationMessage updated) {
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      messages: [
+        for (final message in state.messages)
+          message.id == updated.id
+              ? reconcileMessage(message, updated)
+              : message,
+      ],
+      sendError: state.sendError,
+      draftError: state.draftError,
+    );
   }
 }

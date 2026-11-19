@@ -184,9 +184,25 @@ export interface AdminConsultationMessage {
   id: string;
   type: string;
   sender: ConsultationActor;
+  // The original, even when the sender unsent it.
   content: string;
   readAt: string | null;
   createdAt: string;
+  // Absent from an older backend.
+  recalledAt?: string | null;
+  attachments?: {
+    fileName: string;
+    mimeType: string;
+    size: number;
+    durationMs: number | null;
+  }[];
+  replyTo?: {
+    messageId: string;
+    sender: ConsultationActor;
+    excerpt: string;
+    hasAttachments: boolean;
+  } | null;
+  reactions?: { emoji: string; by: ConsultationActor }[];
 }
 
 export interface AdminConsultationFilters {

@@ -1,16 +1,21 @@
 "use client";
 
 import {
+  AudioLines,
+  CornerUpLeft,
   FileText,
   Loader2,
+  Mic,
   Paperclip,
   Plus,
   SendHorizontal,
+  Trash2,
   WifiOff,
   X,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import {
+  Fragment,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -20,11 +25,31 @@ import {
 } from "react";
 
 import { CallBar, CallHeaderButtons } from "@/components/consultation/call-panel";
-import { ChatAttachmentView } from "@/components/consultation/chat-attachment";
+import {
+  ChatMessageRow,
+  DateSeparator,
+  captionOf,
+} from "@/components/consultation/chat-message";
+import { EmojiPicker } from "@/components/consultation/emoji-picker";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
+import { VOICE_INPUT_ERROR_KEY, useVoiceInput } from "@/hooks/use-voice-input";
+import {
+  formatClipDuration,
+  useVoiceRecorder,
+  type RecorderError,
+} from "@/hooks/use-voice-recorder";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import { openCallWindow } from "@/lib/call-window";
 import { interpolate } from "@/lib/i18n/translations";
@@ -33,6 +58,47 @@ import * as callService from "@/services/call.service";
 import * as conversationService from "@/services/conversation.service";
 import { useRealtimeStore } from "@/store/realtime-store";
 import type { ChatMessage, ChatRoom, SendBlockedReason } from "@/types/conversation";
+
+const RECORDER_ERROR_KEY: Record<
+  RecorderError,
+  "chat.voiceUnsupported" | "chat.voiceDenied" | "chat.voiceFailed"
+> = {
+  unsupported: "chat.voiceUnsupported",
+  denied: "chat.voiceDenied",
+  failed: "chat.voiceFailed",
+};
+
+// Whether what the reader sees of a message changed between two reads.
+// Every read mints new signed attachment URLs, so a message that is
+// otherwise the same keeps the object already on screen — replacing it
+// changed every <img src> on each sync and the pictures flickered. One
+// that did change (read, reacted to, unsent) takes the new one, but keeps
+// the old attachment links when the files are the same.
+function reconcile(previous: ChatMessage | undefined, next: ChatMessage): ChatMessage {
+  if (!previous) return next;
+  const same =
+    previous.readAt === next.readAt &&
+    (previous.recalled ?? false) === (next.recalled ?? false) &&
+    (previous.changedAt ?? "") === (next.changedAt ?? "") &&
+    JSON.stringify(previous.reactions ?? []) === JSON.stringify(next.reactions ?? []);
+  if (same) return previous;
+  const sameFiles =
+    (previous.attachments ?? []).map((file) => file.fileName).join("\0") ===
+    (next.attachments ?? []).map((file) => file.fileName).join("\0");
+  return sameFiles && next.attachments
+    ? { ...next, attachments: previous.attachments }
+    : next;
+}
+
+// The newest changedAt among what the room holds.
+function newestChange(messages: ChatMessage[]): string | null {
+  let newest: string | null = null;
+  for (const message of messages) {
+    const stamp = message.changedAt ?? message.createdAt;
+    if (!newest || stamp > newest) newest = stamp;
+  }
+  return newest;
+}
 
 const PAGE_SIZE = 50;
 const MAX_LENGTH = 4000;
@@ -49,51 +115,6 @@ const BLOCKED_TEXT: Record<SendBlockedReason, "chat.blockedNoConsultation" | "ch
   recipient_deleted: "chat.blockedDeleted",
   recipient_inactive: "chat.blockedInactive",
 };
-
-// Anything that looks like a link in a message is one: people paste
-// case files and forms at each other all day, and copying the text out
-// to the address bar is a silly thing to ask.
-const LINK_PATTERN = /(https?:\/\/[^\s]+)/g;
-// A separate, non-global test: calling .test() on the splitter itself
-// would carry lastIndex between calls and flag every other piece.
-const IS_LINK = /^https?:\/\//;
-
-function Linkified({ text, className }: { text: string; className: string }) {
-  return (
-    <>
-      {text.split(LINK_PATTERN).map((part, index) =>
-        IS_LINK.test(part) ? (
-          <a
-            key={index}
-            href={part}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={className}
-          >
-            {part}
-          </a>
-        ) : (
-          <span key={index}>{part}</span>
-        ),
-      )}
-    </>
-  );
-}
-
-// What to print beside a file. New file messages carry only what the
-// person typed, so this is usually just the content; the rule below is
-// for messages stored before that (their content was the file's name).
-// Messages stored before that kept a generated line instead ("2 tệp đính
-// kèm", or the file's own name), which now reads as noise beside the
-// files themselves.
-const GENERATED_FILE_CAPTION = /^\d+ (tệp đính kèm|files)$/;
-
-function captionOf(message: ChatMessage): string {
-  const files = message.attachments ?? [];
-  if (files.length === 0) return message.content;
-  if (files.length === 1 && message.content === files[0].fileName) return "";
-  return GENERATED_FILE_CAPTION.test(message.content) ? "" : message.content;
-}
 
 // The chat room of one consultation, used by both the client's and the
 // lawyer's consultation page (phase2-data-model.md §3.2).
@@ -116,7 +137,7 @@ export function ChatPanel({
   // page has no such column and passes nothing.
   headerAction?: ReactNode;
 }) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const syncTick = useRealtimeStore((state) => state.syncTick);
   const connected = useRealtimeStore((state) => state.connected);
   const realtimeEnabled = useRealtimeStore(
@@ -124,6 +145,11 @@ export function ChatPanel({
   );
   const [room, setRoom] = useState<ChatRoom | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // What load() reads to ask for changes, without depending on messages.
+  const messagesRef = useRef<ChatMessage[]>([]);
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -166,6 +192,22 @@ export function ChatPanel({
     [previews],
   );
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  // The message the next send answers (§3.2), shown above the composer.
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
+  // Briefly marked after a quote was pressed and the thread scrolled to it.
+  const [highlightId, setHighlightId] = useState<string | null>(null);
+  // Reacting or unsending failed; cleared by the next one that works.
+  const [actionError, setActionError] = useState(false);
+  const [recallTarget, setRecallTarget] = useState<ChatMessage | null>(null);
+  // Dictation into the box, the same speech recognition the AI chat uses.
+  const voiceInput = useVoiceInput({
+    locale,
+    text: draft,
+    onText: (next) => setDraft(next.slice(0, MAX_LENGTH)),
+  });
+  // A recorded voice message, sent as a clip of its own.
+  const recorder = useVoiceRecorder();
   const threadRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   // Whether the reader is parked at the newest message. Scrolling up to
@@ -204,13 +246,25 @@ export function ChatPanel({
       setRoom(loadedRoom);
       // The API returns newest first; a thread reads oldest first.
       const fresh = [...page.messages].reverse();
-      // Keep the object already on screen for a message we have seen
-      // before. Every read mints new signed attachment URLs, so replacing
-      // them wholesale changed every <img src> on each sync and the
-      // pictures flickered as they reloaded.
+      // A room that has scrolled up holds messages above the newest page;
+      // a reaction or an unsend on one of them only arrives by asking what
+      // changed since the newest stamp it holds.
+      const since = pagedUpRef.current ? newestChange(messagesRef.current) : null;
+      const changed = since
+        ? await conversationService
+            .getMessageChanges(conversationSlug, since)
+            .catch(() => [] as ChatMessage[])
+        : [];
+      const changedById = new Map(changed.map((message) => [message.id, message]));
       setMessages((current) => {
         const seen = new Map(current.map((message) => [message.id, message]));
-        const newest = fresh.map((message) => seen.get(message.id) ?? message);
+        const newest = fresh.map((message) => reconcile(seen.get(message.id), message));
+        const older = (list: ChatMessage[]) =>
+          list.map((message) =>
+            changedById.has(message.id)
+              ? reconcile(message, changedById.get(message.id)!)
+              : message,
+          );
         // A sync only ever refetches the newest page, so anything the
         // reader scrolled up for has to be carried over. If the page no
         // longer overlaps what we hold — more than a page arrived while
@@ -222,7 +276,7 @@ export function ChatPanel({
         );
         return overlap === -1
           ? newest
-          : [...current.slice(0, overlap), ...newest];
+          : [...older(current.slice(0, overlap)), ...newest];
       });
       if (!pagedUpRef.current) setOlderCursor(page.nextBefore);
       setFailure(null);
@@ -417,12 +471,15 @@ export function ChatPanel({
     // message twice.
     const clientMessageId = crypto.randomUUID();
     try {
+      if (voiceInput.listening) voiceInput.stop();
       const sent = await conversationService.sendMessage(
         conversationSlug,
         content,
         clientMessageId,
+        replyTo?.id ?? null,
       );
       setDraft("");
+      setReplyTo(null);
       setMessages((current) =>
         current.some((message) => message.id === sent.id)
           ? current
@@ -476,9 +533,11 @@ export function ChatPanel({
         files,
         caption,
         clientMessageId,
+        replyTo?.id ?? null,
       );
       setDraft("");
       setAttachments([]);
+      setReplyTo(null);
       setMessages((current) =>
         current.some((message) => message.id === sent.id)
           ? current
@@ -493,6 +552,109 @@ export function ChatPanel({
     } finally {
       setSending(false);
     }
+  };
+
+  // Stops the recorder and sends what it caught as a voice message.
+  const sendVoice = async () => {
+    const clip = await recorder.stop();
+    if (!clip) return;
+    setSending(true);
+    setFileError(null);
+    try {
+      const sent = await conversationService.sendVoiceMessage(
+        conversationSlug,
+        clip.blob,
+        clip.durationMs,
+        crypto.randomUUID(),
+        replyTo?.id ?? null,
+      );
+      setReplyTo(null);
+      setMessages((current) =>
+        current.some((message) => message.id === sent.id)
+          ? current
+          : [...current, sent],
+      );
+      useRealtimeStore.getState().requestSync();
+    } catch (caught) {
+      logStoreError("chat send voice", caught);
+      setFileError(getApiErrorMessage(caught) ?? t("chat.sendFailed"));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  // Puts a message the backend handed back in place of the one shown.
+  const replace = (updated: ChatMessage) =>
+    setMessages((current) =>
+      current.map((message) =>
+        message.id === updated.id ? reconcile(message, updated) : message,
+      ),
+    );
+
+  const react = async (message: ChatMessage, emoji: string | null) => {
+    try {
+      replace(await conversationService.setReaction(conversationSlug, message.id, emoji));
+      setActionError(false);
+    } catch (caught) {
+      logStoreError("chat react", caught);
+      setActionError(true);
+    }
+  };
+
+  const recall = async (message: ChatMessage) => {
+    try {
+      replace(await conversationService.recallMessage(conversationSlug, message.id));
+      setActionError(false);
+      if (replyTo?.id === message.id) setReplyTo(null);
+      // The inbox preview of this thread changes too.
+      useRealtimeStore.getState().requestSync();
+    } catch (caught) {
+      logStoreError("chat recall", caught);
+      setActionError(true);
+    }
+  };
+
+  const startReply = (message: ChatMessage) => {
+    setReplyTo(message);
+    inputRef.current?.focus();
+  };
+
+  // Pressing a quote scrolls to the original, pulling in older pages when
+  // it is above what is loaded (a few at most: a quote of something years
+  // back is not worth reading the whole thread for).
+  const jumpTo = async (messageId: string) => {
+    const find = () =>
+      threadRef.current?.querySelector<HTMLElement>(
+        `[data-message-id="${CSS.escape(messageId)}"]`,
+      );
+    let target = find();
+    for (let tries = 0; !target && tries < 5 && olderCursor; tries += 1) {
+      await loadOlder();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      target = find();
+    }
+    const thread = threadRef.current;
+    if (!target || !thread) return;
+    thread.scrollTop =
+      target.offsetTop - thread.offsetTop - thread.clientHeight / 2 + target.clientHeight / 2;
+    atBottomRef.current = false;
+    selfScrollUntilRef.current = Date.now() + 200;
+    setHighlightId(messageId);
+    setTimeout(() => setHighlightId((current) => (current === messageId ? null : current)), 1600);
+  };
+
+  // An emoji goes in where the caret is, not always at the end.
+  const insertEmoji = (emoji: string) => {
+    const box = inputRef.current;
+    const start = box?.selectionStart ?? draft.length;
+    const end = box?.selectionEnd ?? draft.length;
+    const next = `${draft.slice(0, start)}${emoji}${draft.slice(end)}`.slice(0, MAX_LENGTH);
+    setDraft(next);
+    requestAnimationFrame(() => {
+      box?.focus();
+      const caret = start + emoji.length;
+      box?.setSelectionRange(caret, caret);
+    });
   };
 
   if (loading) {
@@ -518,6 +680,10 @@ export function ChatPanel({
   const partyName = room.otherParty.isDeleted
     ? t("consultation.deletedAccount")
     : (room.otherParty.name ?? "");
+  // "Đã xem" sits under my newest message only, the way a chat app does.
+  const lastMineId =
+    [...messages].reverse().find((message) => message.mine && !message.recalled)?.id ?? null;
+  const replyName = replyTo ? (replyTo.mine ? null : partyName) : null;
 
   return (
     <section
@@ -608,44 +774,35 @@ export function ChatPanel({
             {t("chat.empty")}
           </p>
         ) : (
-          messages.map((message) => (
-            <div
-              key={message.id}
-              className={cn(
-                "flex max-w-[85%] flex-col gap-1.5",
-                message.mine ? "self-end items-end" : "self-start items-start",
-              )}
-            >
-              {/* Pictures and files stand on their own, the way the AI
-                  chat shows them: a coloured bubble around a picture only
-                  gets in the way. */}
-              {message.attachments?.map((attachment) => (
-                <ChatAttachmentView
-                  key={attachment.url}
-                  attachment={attachment}
+          messages.map((message, index) => {
+            const previous = messages[index - 1];
+            const day = new Date(message.createdAt);
+            const newDay =
+              !previous ||
+              new Date(previous.createdAt).toDateString() !== day.toDateString();
+            return (
+              <Fragment key={message.id}>
+                {newDay ? <DateSeparator date={day} locale={locale} /> : null}
+                <ChatMessageRow
+                  message={message}
+                  partyName={partyName}
+                  canReply={room.canSend && !message.recalled}
+                  highlighted={highlightId === message.id}
+                  status={
+                    message.id === lastMineId
+                      ? message.readAt
+                        ? "seen"
+                        : "sent"
+                      : null
+                  }
+                  onReply={() => startReply(message)}
+                  onReact={(emoji) => void react(message, emoji)}
+                  onRecall={() => setRecallTarget(message)}
+                  onJump={(id) => void jumpTo(id)}
                 />
-              ))}
-              {captionOf(message) && (
-                <p
-                  className={cn(
-                    "w-fit rounded-2xl px-3.5 py-2 text-sm whitespace-pre-wrap break-words",
-                    message.mine
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted",
-                  )}
-                >
-                  <Linkified
-                    text={captionOf(message)}
-                    className={
-                      message.mine
-                        ? "underline decoration-primary-foreground/50 underline-offset-2 hover:decoration-primary-foreground"
-                        : "text-primary underline underline-offset-2"
-                    }
-                  />
-                </p>
-              )}
-            </div>
-          ))
+              </Fragment>
+            );
+          })
         )}
         </div>
       </div>
@@ -653,6 +810,36 @@ export function ChatPanel({
       <footer className="border-t px-4 py-3">
         {room.canSend ? (
           <div className="space-y-2">
+            {replyTo ? (
+              <div
+                data-testid="chat-reply-bar"
+                className="flex items-start gap-2 rounded-lg border-l-4 border-primary/60 bg-muted/60 px-3 py-1.5 text-xs"
+              >
+                <CornerUpLeft className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">
+                    {replyName === null
+                      ? t("chat.replyingToSelf")
+                      : interpolate(t("chat.replyingTo"), { name: replyName })}
+                  </span>
+                  <span className="line-clamp-1 text-muted-foreground">
+                    {captionOf(replyTo) ||
+                      (replyTo.type === "voice"
+                        ? t("chat.quoteVoice")
+                        : t("chat.quoteAttachment"))}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setReplyTo(null)}
+                  aria-label={t("chat.cancelReply")}
+                  data-testid="chat-reply-cancel"
+                  className="rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            ) : null}
             {/* Picked, not sent: a row of cards like the AI composer's —
                 an image shows itself, anything else shows what it is, and
                 each can be taken back off. */}
@@ -717,6 +904,41 @@ export function ChatPanel({
                 ) : null}
               </div>
             ) : null}
+          {recorder.recording ? (
+            <div
+              data-testid="chat-recording"
+              className="flex items-center gap-2 rounded-xl border bg-muted/40 px-2 py-1"
+            >
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={recorder.cancel}
+                aria-label={t("chat.voiceCancel")}
+                title={t("chat.voiceCancel")}
+                data-testid="chat-recording-cancel"
+              >
+                <Trash2 className="size-4" />
+              </Button>
+              <span className="size-2.5 animate-pulse rounded-full bg-destructive" />
+              <span className="flex-1 text-sm">
+                {t("chat.voiceRecording")}{" "}
+                <span className="tabular-nums" data-testid="chat-recording-time">
+                  {formatClipDuration(recorder.elapsedMs)}
+                </span>
+              </span>
+              <Button
+                type="button"
+                size="icon"
+                onClick={() => void sendVoice()}
+                aria-label={t("chat.voiceSend")}
+                title={t("chat.voiceSend")}
+                data-testid="chat-recording-send"
+              >
+                <SendHorizontal className="size-4" />
+              </Button>
+            </div>
+          ) : (
           <div className="flex items-end gap-2">
             <input
               ref={fileInputRef}
@@ -743,7 +965,9 @@ export function ChatPanel({
             >
               <Paperclip className="size-4" />
             </Button>
+            <EmojiPicker onPick={insertEmoji} disabled={sending} />
             <Textarea
+              ref={inputRef}
               value={draft}
               onFocus={touched}
               onChange={(event) => setDraft(event.target.value.slice(0, MAX_LENGTH))}
@@ -777,6 +1001,42 @@ export function ChatPanel({
             <Button
               type="button"
               size="icon"
+              variant="ghost"
+              onClick={voiceInput.toggle}
+              disabled={sending}
+              aria-label={
+                voiceInput.listening ? t("chat.voiceInputStop") : t("chat.voiceInputStart")
+              }
+              title={voiceInput.listening ? t("chat.voiceInputStop") : t("chat.voiceInputStart")}
+              aria-pressed={voiceInput.listening}
+              data-testid="chat-dictate"
+              className={cn(
+                voiceInput.listening &&
+                  "animate-pulse bg-destructive/10 text-destructive hover:bg-destructive/20",
+              )}
+            >
+              <AudioLines className="size-4" />
+            </Button>
+            {draft.trim().length === 0 && attachments.length === 0 ? (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={() => {
+                  if (voiceInput.listening) voiceInput.stop();
+                  void recorder.start();
+                }}
+                disabled={sending}
+                aria-label={t("chat.recordVoice")}
+                title={t("chat.recordVoice")}
+                data-testid="chat-record"
+              >
+                {sending ? <Loader2 className="size-4 animate-spin" /> : <Mic className="size-4" />}
+              </Button>
+            ) : (
+            <Button
+              type="button"
+              size="icon"
               onClick={() => void send()}
               disabled={
                 sending || (draft.trim().length === 0 && attachments.length === 0)
@@ -790,7 +1050,9 @@ export function ChatPanel({
                 <SendHorizontal className="size-4" />
               )}
             </Button>
+            )}
           </div>
+          )}
           </div>
         ) : (
           <p
@@ -803,6 +1065,19 @@ export function ChatPanel({
             )}
           </p>
         )}
+        {voiceInput.error ? (
+          <p data-testid="chat-voice-error" className="mt-2 text-sm text-destructive">
+            {t(VOICE_INPUT_ERROR_KEY[voiceInput.error])}
+          </p>
+        ) : null}
+        {recorder.error ? (
+          <p data-testid="chat-record-error" className="mt-2 text-sm text-destructive">
+            {t(RECORDER_ERROR_KEY[recorder.error])}
+          </p>
+        ) : null}
+        {actionError ? (
+          <p className="mt-2 text-sm text-destructive">{t("chat.actionFailed")}</p>
+        ) : null}
         {fileError ? (
           <p data-testid="chat-file-error" className="mt-2 text-sm text-destructive">
             {fileError}
@@ -814,6 +1089,32 @@ export function ChatPanel({
           </p>
         ) : null}
       </footer>
+
+      <AlertDialog
+        open={recallTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRecallTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("chat.recallConfirm")}</AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              data-testid="chat-recall-confirm"
+              onClick={() => {
+                const target = recallTarget;
+                setRecallTarget(null);
+                if (target) void recall(target);
+              }}
+            >
+              {t("chat.recall")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

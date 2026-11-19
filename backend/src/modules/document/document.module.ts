@@ -9,15 +9,26 @@ import { DocumentService } from './document.service';
 import { LegalTopicController } from './legal-topic.controller';
 import { LegalTopicService } from './legal-topic.service';
 import { Document } from './entities/document.entity';
+import { DocumentRelation } from './entities/document-relation.entity';
+import { DocumentRelationService } from './document-relation.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Document]), MinioModule, AiModule],
+  imports: [
+    TypeOrmModule.forFeature([Document, DocumentRelation]),
+    MinioModule,
+    AiModule,
+  ],
   controllers: [
     DocumentController,
     DocumentPublicController,
     LegalTopicController,
   ],
-  providers: [DocumentService, DocumentConversionService, LegalTopicService],
+  providers: [
+    DocumentService,
+    DocumentConversionService,
+    DocumentRelationService,
+    LegalTopicService,
+  ],
   // DocumentConversionService (LibreOffice) is reused by
   // ChatAttachmentService to preview DOCX chat attachments through the
   // same stable PDF pipeline, instead of docx-preview (renders its own

@@ -14,6 +14,8 @@ import {
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
 import { AssistantDataTokenService } from '../assistant-data/assistant-data-token.service';
+import { ChatFeedbackService } from '../chat-feedback/chat-feedback.service';
+import { MyFeedbackDto } from '../chat-feedback/dto/set-feedback.dto';
 import { ChatSessionService } from '../chat-session/chat-session.service';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
@@ -100,8 +102,14 @@ function looksLikeFullConversationSummaryRequest(content: string): boolean {
   );
 }
 
+// A message as GET .../messages returns it: the stored fields plus, on an
+// assistant message the current user rated, their 👍/👎 (null otherwise).
+export type ChatMessageWithFeedback = Record<string, unknown> & {
+  feedback: MyFeedbackDto | null;
+};
+
 export interface GetSessionMessagesResult {
-  messages: ChatMessage[];
+  messages: ChatMessageWithFeedback[];
   // The _id of the oldest message in this page — passed back as the
   // cursor to fetch the next older page. null means the very first
   // message has been reached.
@@ -130,6 +138,7 @@ export class ChatMessagesService {
     private readonly chatMessageModel: Model<ChatMessage>,
     private readonly historyMemory: ChatHistoryMemoryService,
     private readonly dataTokens: AssistantDataTokenService,
+    private readonly chatFeedbackService: ChatFeedbackService,
   ) {}
 
   // Lazy-loaded: by default returns the MOST RECENT page (the user always
@@ -159,9 +168,18 @@ export class ChatMessagesService {
 
     const hasMore = page.length > limit;
     const messages = (hasMore ? page.slice(0, limit) : page).reverse();
+    const feedback = await this.chatFeedbackService.getMyFeedback(
+      userId,
+      messages
+        .filter((message) => message.role === 'assistant')
+        .map((message) => String(message._id)),
+    );
 
     return {
-      messages,
+      messages: messages.map((message) => ({
+        ...(message.toJSON() as unknown as Record<string, unknown>),
+        feedback: feedback.get(String(message._id)) ?? null,
+      })),
       nextCursor: hasMore ? String(messages[0]._id) : null,
     };
   }
@@ -366,6 +384,7 @@ export class ChatMessagesService {
     let lawyers: string[] | null = null;
     let bookingDraft: ChatBookingDraft | null = null;
     let links: ChatLink[] | null = null;
+    let requestId: string | null = null;
     let tokenUsage: TokenUsage = {
       promptTokens: 0,
       answerTokens: 0,
@@ -444,8 +463,10 @@ export class ChatMessagesService {
               lawyers?: string[];
               booking?: AskBookingDraft | null;
               links?: AskLink[];
+              request_id?: string | null;
             };
             practiceArea = done.practice_area ?? null;
+            requestId = done.request_id ?? null;
             lawyers = done.lawyers?.length ? done.lawyers : null;
             bookingDraft = toChatBookingDraft(done.booking);
             links = toChatLinks(done.links);
@@ -476,6 +497,7 @@ export class ChatMessagesService {
         thinkingLevelLabelVi: thinkingLevel.labelVi,
         thinkingLevelLabelEn: thinkingLevel.labelEn,
         responseTimeMs: Date.now() - startedAt,
+        requestId,
       });
       const savedMessage = await assistantMessage.save();
       // Background, never awaited — see ChatHistoryMemoryService.
@@ -696,6 +718,7 @@ export class ChatMessagesService {
         thinkingLevelLabelVi: thinkingLevel.labelVi,
         thinkingLevelLabelEn: thinkingLevel.labelEn,
         responseTimeMs: Date.now() - startedAt,
+        requestId: aiResult.request_id ?? null,
       });
 
       const savedMessage = await assistantMessage.save();

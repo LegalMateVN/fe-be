@@ -9,6 +9,15 @@ import type {
 } from "@/types/document";
 import type { PaginatedResponse } from "@/types/pagination";
 
+const VALIDITY_FIELDS = [
+  "documentNumber",
+  "issuedDate",
+  "effectiveDate",
+  "expiredDate",
+  "validityStatus",
+  "replacedBy",
+] as const;
+
 export interface UploadDocumentProgress {
   loaded: number;
   total?: number;
@@ -56,6 +65,13 @@ export async function uploadDocument(
 ): Promise<LegalDocument> {
   const formData = new FormData();
   formData.append("title", payload.title);
+  for (const field of VALIDITY_FIELDS) {
+    const value = payload[field];
+    if (value) formData.append(field, value);
+  }
+  if (payload.relations?.length) {
+    formData.append("relations", JSON.stringify(payload.relations));
+  }
   formData.append("file", payload.file);
 
   const response = await apiClient.post<ApiEnvelope<LegalDocument>>(
@@ -144,7 +160,8 @@ export async function getNormalizedDocumentContent(
   return response.data;
 }
 
-export async function updateDocumentTitle(
+// Title and/or validity — only the fields sent change.
+export async function updateDocument(
   id: number,
   payload: UpdateDocumentPayload,
 ): Promise<LegalDocument> {

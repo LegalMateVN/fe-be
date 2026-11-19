@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import {
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsMongoId,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
+import { MESSAGE_REACTIONS } from '../schemas/consultation-message.schema';
 
 export class SendMessageDto {
   @ApiProperty({ maxLength: 4000 })
@@ -12,6 +23,12 @@ export class SendMessageDto {
   @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
   @IsUUID()
   clientMessageId: string;
+
+  // The message this one answers, in the same thread.
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId()
+  replyToId?: string;
 }
 
 // Multipart, so every field arrives as a string: `caption` is optional and
@@ -25,6 +42,51 @@ export class SendFileDto {
   @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
   @IsUUID()
   clientMessageId: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId()
+  replyToId?: string;
+}
+
+// Multipart too: the recording, how long it plays, and the usual id.
+export class SendVoiceDto {
+  @ApiProperty({ minimum: 1, maximum: 300000 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(300_000)
+  durationMs: number;
+
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  @IsUUID()
+  clientMessageId: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId()
+  replyToId?: string;
+}
+
+export class ReactDto {
+  @ApiProperty({ enum: MESSAGE_REACTIONS })
+  @IsIn(MESSAGE_REACTIONS)
+  emoji: string;
+}
+
+export class MessageChangesQueryDto {
+  // The newest changedAt the room holds.
+  @ApiProperty()
+  @IsDateString()
+  since: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }
 
 export class MessageHistoryQueryDto {

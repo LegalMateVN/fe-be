@@ -203,16 +203,16 @@ Câu trả lời luôn nói rõ đang tính theo nghĩa nào và khoảng ngày 
 
 ## 10. Các bước và trạng thái
 
-L0–L3 (phần luật sư) gộp **một PR** vào `develop`, mỗi bước một commit trên
-nhánh `feat/lawyer-ai-assistant`; số PR ghi khi mở (số #84 / ai #19 dự
-đoán trước đây đã bị PR khác dùng). A1–A2 (admin) là PR sau.
+L0–L3 (phần luật sư) gộp **một PR** mỗi repo vào `develop` (fe-be PR #92,
+ai PR #26), mỗi bước một commit trên nhánh `feat/lawyer-ai-assistant`.
+A1–A2 (admin) là PR sau.
 
 | Bước | Nội dung | Trạng thái |
 |---|---|---|
-| L0 | Tài liệu này | ✅ commit cùng L1 |
-| L1 | Backend `assistant-data` (guard, token, route luật sư) + AI nhãn `MY_DATA`, `StaffAssistantService`, prompt; lọc `question-stats` theo vai | ✅ commit trên nhánh (không thêm migration; chi tiết ở mục 12) |
-| L2 | Web luật sư: bong bóng, panel, `/lawyer/assistant`, thẻ "Xem chi tiết" | ✅ commit trên nhánh (chi tiết ở mục 13) |
-| L3 | App luật sư: nút nổi + trang riêng kiểu Tammi | ✅ commit trên nhánh (chi tiết ở mục 14) |
+| L0 | Tài liệu này | ✅ fe-be PR #92 (commit cùng L1) |
+| L1 | Backend `assistant-data` (guard, token, route luật sư) + AI nhãn `MY_DATA`, `StaffAssistantService`, prompt; lọc `question-stats` theo vai | ✅ fe-be PR #92, ai PR #26 (không thêm migration; chi tiết ở mục 12) |
+| L2 | Web luật sư: bong bóng, panel, `/lawyer/assistant`, thẻ "Xem chi tiết" | ✅ fe-be PR #92, ai PR #26 (chi tiết ở mục 13) |
+| L3 | App luật sư: nút nổi + trang riêng kiểu Tammi | ✅ fe-be PR #92 (chi tiết ở mục 14) |
 | A1 | Công cụ admin (mục 11) | |
 | A2 | Web admin: bong bóng, panel, `/admin/assistant` | |
 

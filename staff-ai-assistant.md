@@ -107,7 +107,7 @@ tới màn tương ứng để AI gắn thẻ "Xem chi tiết".
 | `get_my_earnings(from, to, groupBy)` | `GET /assistant-data/lawyer/earnings` | "Thu nhập tháng này so với tháng trước?", "Tháng nào cao nhất?" | `EarningsService.getSummary` (rút được, đang chờ, ngày khoản gần nhất về ví, tổng đã nhận, phí đã trả) + chuỗi theo kỳ đọc từ sổ cái giống `earnedFromLedger`/`feeFromLedger` (lọc theo thời gian) | `/lawyer/earnings` |
 | `get_my_clients(from, to, limit, sort)` | `GET /assistant-data/lawyer/clients` | "Khách gần đây?", "Ai quay lại nhiều nhất?" (`sort=consultations`) | gom `Consultations` theo khách: tên, số phiên, phiên gần nhất, tổng tiền, điểm khách chấm gần nhất | `/lawyer/consultations/:slug` (phiên gần nhất) |
 | `get_client_history(client_name)` | `GET /assistant-data/lawyer/clients/history?name=` | "Lần trước tôi tư vấn anh A chuyện gì, kết quả ra sao?" | chỉ các phiên **giữa luật sư này và khách đó**: mô tả vấn đề, kết quả tư vấn (`summary`, `legalBasis`, `recommendations`), đánh giá. Nhiều khách trùng tên thì trả danh sách để AI hỏi lại | từng phiên |
-| `get_my_reviews(from, to)` | `GET /assistant-data/lawyer/reviews` | "Điểm tháng này, khách chê gì?" | đánh giá đang hiện: điểm trung bình, phân bố sao, 10 nhận xét mới nhất; đánh giá **ẩn danh không kèm tên khách** (như trang công khai) | `/lawyers/:slug` |
+| `get_my_reviews(from, to)` | `GET /assistant-data/lawyer/reviews` | "Điểm tháng này, khách chê gì?" | đánh giá đang hiện: điểm trung bình, phân bố sao, 10 nhận xét mới nhất; đánh giá **ẩn danh không kèm tên khách** (như trang công khai) | `/lawyer/preview` (luật sư mở `/lawyers/:slug` sẽ bị đưa về khu của mình) |
 | `get_my_service_stats(from, to)` | `GET /assistant-data/lawyer/services` | "Gói nào được đặt nhiều nhất, hay bị huỷ?" | theo `serviceName` của phiên: số đặt, hoàn thành, huỷ/từ chối/hết hạn, doanh thu | `/lawyer/services` |
 | `get_my_wallet()` | `GET /assistant-data/lawyer/wallet` | "Ví còn bao nhiêu, lệnh rút hôm qua về chưa?" | `WalletService.getSummary` + 10 lệnh rút gần nhất (số tiền, trạng thái, lý do bị trả lại) | `/lawyer/wallet`, `/lawyer/withdraw` |
 | `get_my_free_slots(days)` | `GET /lawyers/:slug/availability` (công khai, đã có) | "Tuần sau tôi còn trống giờ nào?" | tính giờ trống như `free_start_times` của bước 9b, tối đa 7 ngày | `/lawyer/schedule` |
@@ -150,10 +150,13 @@ Câu trả lời luôn nói rõ đang tính theo nghĩa nào và khoảng ngày 
 
 - Mục "Trợ lý AI" trong menu trái → trang `/lawyer/assistant` (cột lịch sử
   cuộc trò chuyện như `/assistant` của khách, dùng lại `chat-interface.tsx`).
-- Bong bóng tròn đỏ icon AI ở góc phải mọi trang trong cổng. Màn rộng: mở
-  panel chat bên phải (vừa hỏi vừa xem màn đang mở) kèm nút "Mở toàn trang".
-  Màn hẹp: đi thẳng tới `/lawyer/assistant`. Bong bóng ẩn trên chính trang
-  trợ lý và cửa sổ gọi điện.
+- Bong bóng tròn đỏ icon AI ở góc phải mọi trang trong cổng (nút tin nhắn
+  xếp ngay trên nó, như phía khách). Màn rộng: mở panel chat ở góc phải
+  (vừa hỏi vừa xem màn đang mở, bấm thẻ "Xem chi tiết" thì trang đổi còn
+  panel vẫn mở) kèm nút "Mở rộng" sang `/lawyer/assistant`. Màn hẹp: panel
+  phủ toàn màn hình như phía khách, bấm thẻ thì panel thu lại để thấy
+  trang. Bong bóng và nút tin nhắn ẩn trên chính trang trợ lý (cửa sổ gọi
+  điện nằm ngoài cổng nên không có).
 - Panel và trang dùng **chung** danh sách cuộc trò chuyện.
 
 **App (khu luật sư), theo mẫu Tammi của Viettel** (§4.1 mục 14 của
@@ -200,13 +203,15 @@ Câu trả lời luôn nói rõ đang tính theo nghĩa nào và khoảng ngày 
 
 ## 10. Các bước và trạng thái
 
-Mỗi bước một PR vào `develop`.
+L0–L3 (phần luật sư) gộp **một PR** vào `develop`, mỗi bước một commit trên
+nhánh `feat/lawyer-ai-assistant`; số PR ghi khi mở (số #84 / ai #19 dự
+đoán trước đây đã bị PR khác dùng). A1–A2 (admin) là PR sau.
 
 | Bước | Nội dung | Trạng thái |
 |---|---|---|
-| L0 | Tài liệu này | ✅ fe-be PR #84 (gộp với L1) |
-| L1 | Backend `assistant-data` (guard, token, route luật sư) + AI nhãn `MY_DATA`, `StaffAssistantService`, prompt; lọc `question-stats` theo vai | ✅ fe-be PR #84, ai PR #19 (không thêm migration; chi tiết ở mục 12) |
-| L2 | Web luật sư: bong bóng, panel, `/lawyer/assistant`, thẻ "Xem chi tiết" | |
+| L0 | Tài liệu này | ✅ commit cùng L1 |
+| L1 | Backend `assistant-data` (guard, token, route luật sư) + AI nhãn `MY_DATA`, `StaffAssistantService`, prompt; lọc `question-stats` theo vai | ✅ commit trên nhánh (không thêm migration; chi tiết ở mục 12) |
+| L2 | Web luật sư: bong bóng, panel, `/lawyer/assistant`, thẻ "Xem chi tiết" | ✅ commit trên nhánh (chi tiết ở mục 13) |
 | L3 | App luật sư: nút nổi + trang riêng kiểu Tammi | |
 | A1 | Công cụ admin (mục 11) | |
 | A2 | Web admin: bong bóng, panel, `/admin/assistant` | |
@@ -262,3 +267,73 @@ tháng này so với tháng trước khớp đúng `GET /lawyer/earnings/summary
 chỉ trang; câu hỏi pháp luật vẫn đi RAG; tài khoản khách hỏi "thu nhập của
 tôi" → ngoài phạm vi, không gọi công cụ nào.
 
+## 13. Đã làm ở bước L2
+
+**Web** (`frontend/`)
+
+- `ChatInterface` nhận `basePath` (`/assistant` của khách, `/lawyer/assistant`
+  của luật sư) để chuyển phiên và nút "Mở rộng" đi đúng trang. Tài khoản luật
+  sư có lời chào riêng và 4 câu hỏi gợi ý về dữ liệu của mình
+  (`SuggestedQuestions` nhận danh sách cố định `questions` thay cho chủ đề
+  luật).
+- Trang `/lawyer/assistant` và `/lawyer/assistant/sessions/[slug]` trong
+  khu luật sư, mục "Trợ lý AI" ở nhóm "Tư vấn" của menu trái; trang cao đúng
+  một màn hình như "Tin nhắn". `ownAreaPathFor` đưa luật sư mở `/assistant…`
+  sang đây.
+- Bong bóng: layout khu luật sư dùng lại `ChatWidget` (`basePath`), cùng
+  `chat-widget-store` nên panel và trang chung cuộc trò chuyện; nút tin nhắn
+  (`ChatDock`) luôn xếp trên bong bóng AI.
+- Thẻ "Xem chi tiết" (`components/answer-links.tsx`) dưới câu trả lời
+  `staff_data`, icon theo trang như menu; `links` đi qua `Message`,
+  sự kiện `message_saved` và lịch sử tin nhắn.
+- Sửa link đánh giá của L1: `get_my_reviews` trỏ `/lawyer/preview` thay vì
+  `/lawyers/:slug` (backend + nhãn "Trang công khai" bên AI).
+
+- Luật sư không bị gợi ý luật sư: web ẩn thẻ gợi ý luật sư dưới câu
+  `no_context` và thẻ hồ sơ dưới câu `lawyer_info` khi người dùng là luật
+  sư (trang công khai không phải của họ).
+
+**AI, sửa sau khi thử thật** (ảnh hưởng cả khách):
+
+- Câu trả lời soạn sẵn (chào hỏi, ngoài phạm vi, không có dữ liệu…) biết
+  người hỏi là luật sư: `prompts/responses/audience_lawyer.md` nối vào
+  system prompt khi `persona = lawyer` — không bảo luật sư đi tìm luật sư,
+  giới thiệu đúng việc dành cho luật sư.
+- Tài liệu tìm được nhưng không trả lời được (`<<NO_CONTEXT>>`) giờ luôn đi
+  qua nhánh web rồi câu "không có dữ liệu" soạn sẵn, kể cả khi tắt web
+  search — trước đây khi không có `TAVILY_API_KEY` thì hiện câu cố định
+  "…tìm kiếm sự hỗ trợ trực tiếp từ các luật sư".
+- Dịch / định dạng lại được **mọi** câu trả lời trước (cả lời chào, lời từ
+  chối), không chỉ câu pháp lý; guard trả thêm `reformat_answer` (1 = câu
+  ngay trước, 2 = trước nữa, 0 = câu đầu tiên) để chọn đúng câu cần dịch;
+  bước trình bày lại thấy thêm 2 tin nhắn trước của người dùng, nên "câu
+  trả lời đầu tiên" sau "dịch câu trước đi" vẫn hiểu là dịch.
+
+**Sửa sau lượt chạy thử 30 câu:**
+
+- Luật sư hỏi về luật sư khác: AI đọc `GET /assistant-data/lawyer/me` (tên,
+  slug, lấy từ token dữ liệu) — kết quả tìm kiếm bỏ chính người hỏi, prompt
+  thêm `lawyer_assistant/asker_lawyer.md`: không mời đặt lịch, không nhắc
+  "bấm thẻ" (luật sư không có thẻ), nói chuyện như đồng nghiệp.
+- Hướng dẫn sử dụng cho luật sư chỉ dùng phần "Dành cho luật sư" và link
+  `/lawyer/...` (`platform_guide/asker_lawyer.md`).
+- Xưng hô thống nhất ở mọi nhánh trả lời cho luật sư: xưng "tôi", gọi
+  "luật sư"/"anh/chị".
+- Câu cần cả cuộc trò chuyện — "tóm tắt cả cuộc trò chuyện" hoặc chỉ một
+  câu trả lời cũ ("câu trả lời đầu tiên", "câu trước nữa") — backend gửi
+  nguyên văn tối đa 40 tin nhắn gần nhất thay vì bản tóm tắt + 3 cặp gần
+  nhất (`needsWholeConversation`, `buildAskHistory`). Trước đây bản tóm tắt
+  chạy nền nên có thể chậm hơn câu hỏi, làm phần tóm tắt thiếu chủ đề, và
+  câu trả lời đầu tiên đã ra khỏi cửa sổ nên dịch nhầm câu. Ảnh hưởng cả
+  khách.
+
+**Kiểm thử:** `e2e/lawyer-assistant.spec.ts` (luật sư demo, câu trả lời AI
+giả lập): bong bóng → gợi ý → thẻ dẫn sang Thu nhập mà panel vẫn mở →
+"Mở rộng" sang trang đầy đủ không có bong bóng/nút tin nhắn; menu và
+`/assistant` dẫn tới trang; trên điện thoại bấm thẻ thì panel thu lại;
+không có thẻ gợi ý luật sư cho luật sư. AI: `tests/test_reformat_and_persona.py`.
+Đã chạy lại hội thoại "how are u" → "dịch qua tiếng việt" → … → "câu trả
+lời đầu tiên" với Gemini qua Vertex: lời chào dành cho luật sư, cả hai lần
+dịch đúng câu. Đã
+thử thật với Gemini qua Vertex: "Thu nhập tháng này so với tháng trước"
+trả số khớp trang Thu nhập kèm thẻ "Thu nhập"; ảnh chụp desktop và 390px.

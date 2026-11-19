@@ -31,6 +31,14 @@ import { LawyerAssistantDataService } from './lawyer-assistant-data.service';
 export class LawyerAssistantDataController {
   constructor(private readonly service: LawyerAssistantDataService) {}
 
+  @Get('me')
+  @ApiOperation({
+    summary: 'Who is asking: my name and public slug',
+  })
+  async me(@CurrentUser() user: User) {
+    return ok(await this.service.me(user.id));
+  }
+
   @Get('consultations')
   @ApiOperation({ summary: 'My consultations starting in a date range' })
   async schedule(@CurrentUser() user: User, @Query() query: ScheduleQueryDto) {

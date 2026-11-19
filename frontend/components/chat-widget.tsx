@@ -19,7 +19,8 @@ import { useChatWidgetStore } from "@/store/chat-widget-store";
 // ChatInterface already remounts on every /assistant route change.
 //
 // For guests (who get a login prompt — the chat API needs a JWT) and
-// clients: it lives in SiteShell, which lawyers and admins never see.
+// clients it lives in SiteShell; the lawyer portal mounts its own, whose
+// expand button goes to /lawyer/assistant (`basePath`, see ChatInterface).
 const OPENED_FROM_CHAT_SELECTOR = [
   "[data-base-ui-inert]",
   '[data-slot="dropdown-menu-content"]',
@@ -31,7 +32,7 @@ const OPENED_FROM_CHAT_SELECTOR = [
   '[data-slot="alert-dialog-overlay"]',
 ].join(",");
 
-export function ChatWidget() {
+export function ChatWidget({ basePath }: { basePath?: string } = {}) {
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const isOpen = useChatWidgetStore((state) => state.isOpen);
@@ -83,6 +84,7 @@ export function ChatWidget() {
             <ChatInterface
               key={mountKey}
               variant="widget"
+              basePath={basePath}
               routeSessionId={sessionSlug}
             />
           ) : (

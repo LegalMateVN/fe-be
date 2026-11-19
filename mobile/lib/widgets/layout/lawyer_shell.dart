@@ -4,11 +4,13 @@ import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../state/messaging_state.dart';
+import '../lawyer/assistant_fab.dart';
 import '../lawyer/instant_request_listener.dart';
 import 'area_shell.dart';
 import 'floating_nav_bar.dart';
 
-// The lawyer tabs (mobile-app.md §8.4), never mixed with the client ones.
+// The lawyer tabs (mobile-app.md §8.4), never mixed with the client ones,
+// with the round AI button over them (the clients have an AI tab instead).
 class LawyerShell extends ConsumerWidget {
   const LawyerShell({super.key, required this.shell});
 
@@ -21,6 +23,7 @@ class LawyerShell extends ConsumerWidget {
     return InstantRequestListener(
       child: AreaShell(
         shell: shell,
+        floatingActionButton: const AssistantFab(),
         items: [
           NavItem(
             icon: Icons.dashboard_outlined,

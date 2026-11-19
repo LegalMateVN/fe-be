@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../models/account.dart';
 import '../../models/auth_user.dart';
+import '../../screens/lawyer/lawyer_assistant_screen.dart';
 import '../../screens/lawyer/lawyer_consultation_detail_screen.dart';
 import '../../screens/lawyer/lawyer_practice_screen.dart';
 import '../../screens/lawyer/lawyer_preview_screen.dart';
@@ -45,6 +46,10 @@ final lawyerAreaRoutes = <RouteBase>[
   slideRoute(
     path: Routes.lawyerPreview,
     builder: (_, _) => const LawyerPreviewScreen(),
+  ),
+  slideRoute(
+    path: Routes.lawyerAssistant,
+    builder: (_, _) => const LawyerAssistantScreen(),
   ),
 ];
 

@@ -27,6 +27,7 @@ sealed class ChatStreamEvent {
           practiceArea: json['practiceArea'] as String?,
           lawyers: [...(json['lawyers'] as List? ?? const []).cast<String>()],
           bookingDraft: BookingDraft.fromJson(json['bookingDraft']),
+          links: ChatLink.listFromJson(json['links']),
         ),
         'title_done' => StreamTitle(json['title'] as String? ?? ''),
         'error' => StreamError(json['message'] as String? ?? ''),
@@ -65,6 +66,7 @@ class StreamSaved extends ChatStreamEvent {
     this.language,
     this.practiceArea,
     this.bookingDraft,
+    this.links = const [],
   });
 
   final String messageId;
@@ -73,6 +75,7 @@ class StreamSaved extends ChatStreamEvent {
   final String? practiceArea;
   final List<String> lawyers;
   final BookingDraft? bookingDraft;
+  final List<ChatLink> links;
 }
 
 // The session's generated title, after its first answer.

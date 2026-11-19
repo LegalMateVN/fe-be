@@ -979,6 +979,16 @@
       }
     }
   },
+  "lawyerAssistantName": "LegalMateVN AI",
+  "lawyerAssistantSubtitle": "AI assistant for lawyers",
+  "lawyerAssistantOpen": "Ask the AI assistant",
+  "lawyerAssistantGreeting": "Hi {name} 👋",
+  "lawyerAssistantWelcome": "Ask about your consultations, clients and earnings, or ask a legal question.",
+  "lawyerAssistantQSchedule": "What consultations do I have today?",
+  "lawyerAssistantQEarnings": "How do this month's earnings compare with last month?",
+  "lawyerAssistantQPending": "Is anything waiting for me?",
+  "lawyerAssistantQClients": "Which clients come back the most?",
+  "answerSeeDetails": "See details",
   "zzBlockHoangEnd": "",
   "minutes": "{n} min",
   "channelChatOnly": "Chat only",

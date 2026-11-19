@@ -16,6 +16,13 @@ Future<void> main() async {
   // Phone layouts only, on both platforms (Info.plist and the manifest say
   // the same).
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  // Android draws a 25% black scrim over the status bar unless told
+  // otherwise: grey over the light pages, dark red over the red headers.
+  // The pages paint behind it themselves (their AnnotatedRegions only pick
+  // light or dark icons and leave the colour alone).
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(statusBarColor: Colors.transparent),
+  );
   final preferences = await SharedPreferences.getInstance();
   // Push (step 9). Without Firebase configured (iOS until its plist is
   // added) the app runs as before, without push.

@@ -2162,6 +2162,40 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get lawyerAssistantName => 'LegalMateVN AI';
+
+  @override
+  String get lawyerAssistantSubtitle => 'AI assistant for lawyers';
+
+  @override
+  String get lawyerAssistantOpen => 'Ask the AI assistant';
+
+  @override
+  String lawyerAssistantGreeting(String name) {
+    return 'Hi $name 👋';
+  }
+
+  @override
+  String get lawyerAssistantWelcome =>
+      'Ask about your consultations, clients and earnings, or ask a legal question.';
+
+  @override
+  String get lawyerAssistantQSchedule => 'What consultations do I have today?';
+
+  @override
+  String get lawyerAssistantQEarnings =>
+      'How do this month\'s earnings compare with last month?';
+
+  @override
+  String get lawyerAssistantQPending => 'Is anything waiting for me?';
+
+  @override
+  String get lawyerAssistantQClients => 'Which clients come back the most?';
+
+  @override
+  String get answerSeeDetails => 'See details';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

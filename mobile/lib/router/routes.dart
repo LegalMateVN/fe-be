@@ -74,6 +74,10 @@ abstract final class Routes {
   static const lawyerPractice = '/lawyer/practice';
   static const lawyerPreview = '/lawyer/preview';
 
+  // The lawyer's AI assistant, full screen over the tabs (opened from the
+  // round AI button): their own data and the law (staff-ai-assistant.md).
+  static const lawyerAssistant = '/lawyer/assistant';
+
   // Adding a service, or editing one of the lawyer's.
   static const lawyerServiceNew = '/lawyer/services/new';
   static const lawyerServiceEditPattern = '/lawyer/services/:id/edit';

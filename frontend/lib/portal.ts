@@ -39,6 +39,10 @@ export function ownAreaPathFor(role: Exclude<Role, "user">, pathname: string): s
     // The AI assistant and its conversations (the same sessions).
     if (/^\/assistant(\/|$)/.test(pathname)) return `/lawyer${pathname}`;
   }
+  // The AI assistant and its conversations, as for a lawyer.
+  if (role === "admin" && /^\/assistant(\/|$)/.test(pathname)) {
+    return `/admin${pathname}`;
+  }
   return homePathFor(role);
 }
 

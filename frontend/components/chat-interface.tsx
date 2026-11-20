@@ -120,17 +120,38 @@ import { usePathname, useRouter } from "next/navigation";
 const SEARCH_DEBOUNCE_MS = 500;
 
 // The client's full-page assistant; "/" is the public home page. The
-// lawyer portal has its own (/lawyer/assistant), see ChatInterfaceProps.
+// lawyer portal and the admin area have their own (/lawyer/assistant,
+// /admin/assistant), see ChatInterfaceProps.
 const ASSISTANT_PATH = "/assistant";
 
-// What a lawyer's assistant suggests on a new conversation: their own data,
-// one question per kind of tool (staff-ai-assistant.md §5).
-const LAWYER_SUGGESTIONS: TranslationKey[] = [
-  "staffAssistant.qSchedule",
-  "staffAssistant.qEarnings",
-  "staffAssistant.qPending",
-  "staffAssistant.qClients",
-];
+// A lawyer or an admin asks about their own work too (staff-ai-assistant.md):
+// their own greeting, and suggestions about their data, one question per
+// kind of tool (§5 for lawyers, §11 for admins).
+const STAFF_COPY: Record<
+  "lawyer" | "admin",
+  { welcome: TranslationKey; subtitle: TranslationKey; questions: TranslationKey[] }
+> = {
+  lawyer: {
+    welcome: "staffAssistant.welcome",
+    subtitle: "staffAssistant.subtitle",
+    questions: [
+      "staffAssistant.qSchedule",
+      "staffAssistant.qEarnings",
+      "staffAssistant.qPending",
+      "staffAssistant.qClients",
+    ],
+  },
+  admin: {
+    welcome: "adminAssistant.welcome",
+    subtitle: "adminAssistant.subtitle",
+    questions: [
+      "adminAssistant.qPending",
+      "adminAssistant.qRevenue",
+      "adminAssistant.qTopLawyers",
+      "adminAssistant.qAreas",
+    ],
+  },
+};
 
 
 // Source-viewer panel width (px) — default matches the old "sm:w-150"
@@ -987,25 +1008,36 @@ interface ChatInterfaceProps {
   // REAL ID is needed must resolve it via resolvedRouteSessionId, not use
   // this value directly.
   routeSessionId?: string;
-  // Both fill their container. "page" = the full /assistant page, under
+  // All fill their container. "page" = the full /assistant page, under
   // the site header (components/site/site-shell.tsx), which also has the
-  // account menu. "widget" = the floating panel on public pages
-  // (components/chat-widget.tsx): the session list and source viewer
-  // overlay the chat instead of pushing it, and switching sessions never
-  // changes the URL.
-  variant?: "page" | "widget";
+  // account menu. "widget" = the floating panel (components/chat-widget.tsx):
+  // the session list and source viewer overlay the chat instead of pushing
+  // it, and switching sessions never changes the URL. "overlay" = laid out
+  // like the page, but over another page of the admin area
+  // (components/assistant-overlay.tsx), so like the widget it never
+  // changes the URL, and it has a close button.
+  variant?: "page" | "widget" | "overlay";
   // Where the full page lives: "/assistant" for clients, "/lawyer/assistant"
-  // in the lawyer portal. Sessions open at `${basePath}/sessions/[slug]`,
-  // and the widget's expand button goes there.
+  // in the lawyer portal, "/admin/assistant" in the admin area. Sessions
+  // open at `${basePath}/sessions/[slug]`, and the widget's expand button
+  // goes there unless `onExpand` is given.
   basePath?: string;
+  // The widget's expand button, when it opens something else than the
+  // full page (the portals' overlay).
+  onExpand?: () => void;
 }
 
 export default function ChatInterface({
   routeSessionId,
   variant = "page",
   basePath = ASSISTANT_PATH,
+  onExpand,
 }: ChatInterfaceProps) {
+  // The small panel's layout.
   const isWidget = variant === "widget";
+  // Shown over another page: the conversation lives in chat-widget-store
+  // rather than in the URL, and the tab title is that page's.
+  const isDetached = variant !== "page";
   const messages = useChatStore(
     (state) =>
       state.messagesBySession[state.activeSessionId ?? NEW_SESSION_KEY] ??
@@ -1074,6 +1106,7 @@ export default function ChatInterface({
     (state) => state.setSessionSlug,
   );
   const closeWidget = useChatWidgetStore((state) => state.close);
+  const collapseOverlay = useChatWidgetStore((state) => state.collapse);
 
   const router = useRouter();
   const pathname = usePathname();
@@ -1398,7 +1431,7 @@ export default function ChatInterface({
     (chat) => chat.id === activeSessionId,
   )?.title;
   // The widget sits on another page, which keeps its own tab title.
-  useDocumentTitle(isWidget ? null : activeSessionTitle || "LegalMateVN AI");
+  useDocumentTitle(isDetached ? null : activeSessionTitle || "LegalMateVN AI");
 
   // The current browser/OS's real scrollbar width (varies by machine, and
   // is 0 when the content isn't tall enough to scroll yet) — measured
@@ -1443,17 +1476,13 @@ export default function ChatInterface({
   }, [isNewConversation]);
 
   const userName = user?.name || t("common.user");
-  // A lawyer asks about their own work too (staff-ai-assistant.md): their
-  // own greeting and suggestions, and "Xem chi tiết" cards under answers.
-  const isLawyer = user?.role === "lawyer";
-  const suggestedQuestions = isLawyer
-    ? LAWYER_SUGGESTIONS.map((key) => t(key))
-    : undefined;
-  // On a phone the widget covers the whole page, so following a card to a
-  // portal page minimizes it; beside the page it stays open.
-  const handleAnswerLinkClick = () => {
-    if (isWidget && window.innerWidth < 640) closeWidget();
-  };
+  // Staff get their own greeting and suggestions, and "Xem chi tiết" cards
+  // under answers about their data; they are never pointed to lawyers.
+  const staffCopy =
+    user?.role === "lawyer" || user?.role === "admin"
+      ? STAFF_COPY[user.role]
+      : null;
+  const suggestedQuestions = staffCopy?.questions.map((key) => t(key));
 
   useEffect(() => {
     fetchSessions();
@@ -1525,7 +1554,7 @@ export default function ChatInterface({
   // above remains the ONLY place writing to the store based on the URL,
   // so there's no longer 2 effects fighting over deciding the URL/store.
   const navigateToSession = (id: number | null) => {
-    if (isWidget) {
+    if (isDetached) {
       // Same effect as a route change, minus the URL: the widget passes
       // sessionSlug back in as routeSessionId.
       const slug =
@@ -1557,10 +1586,14 @@ export default function ChatInterface({
   // The full page tells the widget which conversation is open, so going
   // back to the home page continues it in the widget.
   useEffect(() => {
-    if (!isWidget) setWidgetSessionSlug(routeSessionId);
-  }, [isWidget, routeSessionId, setWidgetSessionSlug]);
+    if (!isDetached) setWidgetSessionSlug(routeSessionId);
+  }, [isDetached, routeSessionId, setWidgetSessionSlug]);
 
   const handleExpandWidget = () => {
+    if (onExpand) {
+      onExpand();
+      return;
+    }
     closeWidget();
     router.push(
       routeSessionId ? `${basePath}/sessions/${routeSessionId}` : basePath,
@@ -1576,7 +1609,7 @@ export default function ChatInterface({
     text: string,
     attachmentsToSend?: AttachmentPayload[],
   ) => {
-    if (!isWidget) {
+    if (!isDetached) {
       await sendMessage(text, attachmentsToSend);
       navigateToSession(useChatStore.getState().activeSessionId);
       return;
@@ -2559,7 +2592,11 @@ export default function ChatInterface({
 
   return (
     <div
-      className={`flex h-full bg-background font-sans text-foreground overflow-hidden w-full relative`}
+      // In the widget the source viewer waits off to the right inside this
+      // box (translated, not removed). "clip" rather than "hidden": a
+      // hidden box can still be scrolled by the browser (focus,
+      // scrollIntoView), which slid the whole chat sideways.
+      className={`flex h-full bg-background font-sans text-foreground w-full relative ${isWidget ? "overflow-clip" : "overflow-hidden"}`}
     >
       {isSidebarOpen && (
         <div
@@ -2774,7 +2811,7 @@ export default function ChatInterface({
         <header
           style={{ width: `calc(100% - ${scrollbarWidth}px)` }}
           className={`bg-background/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center gap-1 z-10 absolute top-0 ${
-            !isWidget && isSidebarOpen ? "md:hidden" : ""
+            variant === "page" && isSidebarOpen ? "md:hidden" : ""
           }`}
         >
           {isWidget ? (
@@ -2801,7 +2838,11 @@ export default function ChatInterface({
               </button>
             </>
           ) : (
-            <>
+            // The overlay keeps its header for the close button; these two
+            // are in the open column already, as on the page.
+            <div
+              className={`flex items-center gap-1 ${isSidebarOpen ? "md:hidden" : ""}`}
+            >
               <Button
                 variant="ghost"
                 size="icon"
@@ -2822,7 +2863,19 @@ export default function ChatInterface({
               >
                 <SquarePen className="w-5 h-5" />
               </Button>
-            </>
+            </div>
+          )}
+          {variant === "overlay" && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="ml-auto text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
+              onClick={collapseOverlay}
+              title={t("staffAssistant.closeOverlay")}
+              aria-label={t("staffAssistant.closeOverlay")}
+            >
+              <X className="w-5 h-5" />
+            </Button>
           )}
           {isWidget && (
             <div className="ml-auto flex items-center gap-0.5">
@@ -2863,7 +2916,7 @@ export default function ChatInterface({
                 </span>
                 <div className="rounded-2xl rounded-tl-sm bg-muted px-4 py-3 text-sm leading-relaxed text-foreground">
                   {interpolate(
-                    t(isLawyer ? "staffAssistant.welcome" : "chatWidget.welcome"),
+                    t(staffCopy?.welcome ?? "chatWidget.welcome"),
                     { name: userName },
                   )}
                 </div>
@@ -2889,7 +2942,7 @@ export default function ChatInterface({
                 {t("chat.greeting")}, {userName}
               </h1>
               <p className="text-muted-foreground text-sm sm:text-base">
-                {t(isLawyer ? "staffAssistant.subtitle" : "chat.welcomeSubtitle")}
+                {t(staffCopy?.subtitle ?? "chat.welcomeSubtitle")}
               </p>
             </div>
 
@@ -3049,24 +3102,21 @@ export default function ChatInterface({
                         />
                       )}
                       {/* Cards that send a client to other lawyers' public
-                          pages: a lawyer is never told to find a lawyer,
-                          and the public site isn't theirs (lib/portal.ts). */}
-                      {msg.status === "no_context" && !isLawyer && (
+                          pages: staff are never told to find a lawyer, and
+                          the public site isn't theirs (lib/portal.ts). */}
+                      {msg.status === "no_context" && !staffCopy && (
                         <LawyerSuggestions practiceArea={msg.practiceArea} />
                       )}
                       {msg.status === "lawyer_info" && msg.bookingDraft && (
                         <BookingDraftCard draft={msg.bookingDraft} />
                       )}
                       {msg.status === "lawyer_info" &&
-                      !isLawyer &&
+                      !staffCopy &&
                       msg.lawyers?.length ? (
                         <AnswerLawyers slugs={msg.lawyers} />
                       ) : null}
                       {msg.status === "staff_data" && msg.links?.length ? (
-                        <AnswerLinks
-                          links={msg.links}
-                          onNavigate={handleAnswerLinkClick}
-                        />
+                        <AnswerLinks links={msg.links} />
                       ) : null}
                       {msg.content.trim() && (
                         <div

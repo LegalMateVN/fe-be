@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import * as documentService from "@/services/document.service";
+import { useChatWidgetStore } from "@/store/chat-widget-store";
 import {
   useDocumentProcessingStore,
   type ProcessingDocument,
@@ -15,19 +16,22 @@ import {
 // Mounted once in the admin layout (not inside the Documents page) — so
 // ingest-progress tracking lives independently of whatever page is being
 // viewed; switching to Users or clicking another document doesn't lose
-// this widget.
+// this widget. It stacks above the AI assistant's bubble, in that corner
+// too, and under its open panel (z-40), which is what the admin is
+// working in then; the assistant over the whole content area hides it.
 export function DocumentProcessingWidget() {
   const items = useDocumentProcessingStore((state) => state.items);
   const dismiss = useDocumentProcessingStore((state) => state.dismiss);
+  const assistantExpanded = useChatWidgetStore((state) => state.isExpanded);
 
   const tasks = Object.values(items);
 
-  if (tasks.length === 0) {
+  if (tasks.length === 0 || assistantExpanded) {
     return null;
   }
 
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2">
+    <div className="fixed right-4 bottom-[5.25rem] z-40 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 sm:right-6 sm:bottom-[5.75rem]">
       {tasks.map((task) => (
         <TaskCard key={task.id} task={task} onDismiss={() => dismiss(task.id)} />
       ))}

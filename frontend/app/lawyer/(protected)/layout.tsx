@@ -238,7 +238,9 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
       {/* The AI bubble and the messages dock: everywhere but the screens
           that are their full-size versions. Both leave the assistant's
           page alone, where they would sit on its composer. */}
-      {onAssistant ? null : <ChatWidget basePath="/lawyer/assistant" />}
+      {onAssistant ? null : (
+        <ChatWidget basePath="/lawyer/assistant" persistent />
+      )}
       {onMessages || onAssistant ? null : <ChatDock />}
 
       <AlertDialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>

@@ -40,10 +40,18 @@ export function ChatDock() {
   // The AI assistant's panel opens in the same corner and is wider than
   // this window, so it would cover it. Whichever was asked for last wins.
   const assistantOpen = useChatWidgetStore((state) => state.isOpen);
+  const closeAssistant = useChatWidgetStore((state) => state.close);
 
   useEffect(() => {
     if (assistantOpen) minimize();
   }, [assistantOpen, minimize]);
+
+  // And the other way round: the lawyer portal's assistant panel stays
+  // open when the page is pressed (ChatWidget `persistent`), so opening
+  // this is what closes it.
+  useEffect(() => {
+    if (isOpen) closeAssistant();
+  }, [isOpen, closeAssistant]);
 
   if (!hasHydrated) return null;
   // Clients and lawyers have conversations; admins and guests have none

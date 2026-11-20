@@ -19,7 +19,8 @@ class QuickAction {
 }
 
 // A row of service icons with labels (Tammi's "Di chuyển · SIM du lịch ·
-// Đặt thuốc").
+// Đặt thuốc"). Five or more get a little smaller, so "Lịch rảnh" still
+// fits on one line of a narrow phone.
 class QuickActionsCard extends StatelessWidget {
   const QuickActionsCard({super.key, required this.actions});
 
@@ -28,6 +29,8 @@ class QuickActionsCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    final compact = actions.length > 4;
+    final label = Theme.of(context).textTheme.labelMedium;
     return AppCard(
       bordered: false,
       shadow: true,
@@ -49,19 +52,25 @@ class QuickActionsCard extends StatelessWidget {
                   child: Column(
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: EdgeInsets.all(compact ? 10 : 12),
                         decoration: BoxDecoration(
                           color: p.brandSoft,
                           borderRadius: BorderRadius.circular(Radii.md),
                         ),
-                        child: Icon(action.icon, color: p.brand, size: 26),
+                        child: Icon(
+                          action.icon,
+                          color: p.brand,
+                          size: compact ? 24 : 26,
+                        ),
                       ),
                       const SizedBox(height: Space.xs),
                       Text(
                         action.label,
                         textAlign: TextAlign.center,
                         maxLines: 2,
-                        style: Theme.of(context).textTheme.labelMedium,
+                        style: compact
+                            ? label?.copyWith(fontSize: 12, letterSpacing: 0)
+                            : label,
                       ),
                     ],
                   ),

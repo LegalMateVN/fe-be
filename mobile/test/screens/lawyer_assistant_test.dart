@@ -4,11 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/app_harness.dart';
 import '../support/fakes_lawyer_area.dart';
 
-// The lawyer's AI assistant (staff-ai-assistant.md step L3): the round AI
-// button over the lawyer tabs, the full-screen page, its questions about
-// the lawyer's own data, the "see details" cards opening the app's
-// screens, and no lawyer suggestions for a lawyer. The test device speaks
-// English.
+// The lawyer's AI assistant (staff-ai-assistant.md step L3): the draggable
+// AI bubble over the lawyer tabs and the overview shortcut, the full-screen
+// page, its questions about the lawyer's own data, the "see details" cards
+// opening the app's screens, and no lawyer suggestions for a lawyer. The
+// test device speaks English.
 void main() {
   late FakeBackend backend;
   late MemorySessionStore store;
@@ -78,7 +78,7 @@ void main() {
 
   Future<void> openAssistant(WidgetTester tester) async {
     await pumpTestApp(tester, backend, store, height: 1400);
-    await tester.tap(find.byKey(const Key('lawyer.assistantFab')));
+    await tester.tap(find.byKey(const Key('lawyer.assistantBubble')));
     await tester.pumpAndSettle();
   }
 
@@ -89,10 +89,10 @@ void main() {
     for (final tab in ['Overview', 'Earnings']) {
       await tester.tap(find.text(tab).last);
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('lawyer.assistantFab')), findsOneWidget);
+      expect(find.byKey(const Key('lawyer.assistantBubble')), findsOneWidget);
     }
 
-    await tester.tap(find.byKey(const Key('lawyer.assistantFab')));
+    await tester.tap(find.byKey(const Key('lawyer.assistantBubble')));
     await tester.pumpAndSettle();
 
     // Tammi's opening: the mark, the name, a greeting, their own questions.
@@ -101,7 +101,7 @@ void main() {
     expect(find.text('Hi Le Hoang Nam 👋'), findsOneWidget);
     expect(find.text('Is anything waiting for me?'), findsOneWidget);
     // Full screen: no tab bar, no second AI button.
-    expect(find.byKey(const Key('lawyer.assistantFab')), findsNothing);
+    expect(find.byKey(const Key('lawyer.assistantBubble')), findsNothing);
 
     // Past conversations, the same as on the web.
     await tester.tap(find.byKey(const Key('assistant.history')));
@@ -112,7 +112,55 @@ void main() {
 
     await tester.tap(find.byKey(const Key('lawyerAssistant.back')));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('lawyer.assistantFab')), findsOneWidget);
+    expect(find.byKey(const Key('lawyer.assistantBubble')), findsOneWidget);
+  });
+
+  testWidgets('the AI bubble drags anywhere, clings to a side, stays put', (
+    tester,
+  ) async {
+    await pumpTestApp(tester, backend, store);
+    final bubble = find.byKey(const Key('lawyer.assistantBubble'));
+    final screen = tester.getSize(find.byType(MaterialApp));
+    final start = tester.getCenter(bubble);
+    // Bottom right, just above the tab bar, at first.
+    expect(start.dx, greaterThan(screen.width / 2));
+
+    // Let go a little left of the middle, higher up: it glides to the left.
+    await tester.drag(
+      bubble,
+      Offset(screen.width / 2 - start.dx - 30, -300),
+      warnIfMissed: false,
+    );
+    await tester.pumpAndSettle();
+    final moved = tester.getCenter(bubble);
+    expect(moved.dx, lessThan(screen.width / 4));
+    expect(moved.dy, closeTo(start.dy - 300, 1));
+
+    // Dragged far past the top: it stops under the status bar.
+    await tester.drag(bubble, const Offset(0, -2000), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(bubble).dy, greaterThanOrEqualTo(0));
+    final top = tester.getCenter(bubble);
+
+    // Still a button, and back from the assistant it is where it was left.
+    await tester.tap(bubble);
+    await tester.pumpAndSettle();
+    expect(find.text('AI assistant for lawyers'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('lawyerAssistant.back')));
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(bubble), top);
+
+    // And the next time the app opens.
+    await tester.pumpWidget(const SizedBox());
+    await pumpTestApp(tester, backend, store);
+    expect(tester.getCenter(bubble), top);
+  });
+
+  testWidgets('the overview has a shortcut to the assistant', (tester) async {
+    await pumpTestApp(tester, backend, store, height: 1400);
+    await tester.tap(find.byKey(const Key('lawyerHome.assistant')));
+    await tester.pumpAndSettle();
+    expect(find.text('AI assistant for lawyers'), findsOneWidget);
   });
 
   testWidgets('a data answer links to the screens the numbers came from', (
@@ -159,7 +207,7 @@ void main() {
     await tester.tap(find.byKey(const Key('answer.link./lawyer/earnings')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('earnings.tab.all')), findsOneWidget);
-    expect(find.byKey(const Key('lawyer.assistantFab')), findsOneWidget);
+    expect(find.byKey(const Key('lawyer.assistantBubble')), findsOneWidget);
   });
 
   testWidgets('a wide table scrolls sideways instead of squeezing', (

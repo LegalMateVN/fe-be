@@ -8,8 +8,13 @@ import { useAuthStore } from "@/store/auth-store";
 // new-conversation screen, like /assistant). Everything else — messages,
 // drafts, in-flight streams — stays in chat-store and is shared with the
 // full page, which is why "expand" can open the exact same conversation.
+//
+// The admin area also shows it over its whole content area
+// (components/assistant-overlay.tsx): `isExpanded`. Only one
+// of the two is ever open, and both show `sessionSlug`.
 interface ChatWidgetState {
   isOpen: boolean;
+  isExpanded: boolean;
   sessionSlug: string | undefined;
   // A question to send as soon as the widget's ChatInterface mounts (see
   // ask), taken with takePendingPrompt so it's sent exactly once.
@@ -20,6 +25,10 @@ interface ChatWidgetState {
   open: () => void;
   close: () => void;
   toggle: () => void;
+  // The overlay: opening it closes the small panel.
+  expand: () => void;
+  collapse: () => void;
+  toggleExpanded: () => void;
   setSessionSlug: (slug: string | undefined) => void;
   ask: (prompt: string) => void;
   takePendingPrompt: () => string | null;
@@ -27,12 +36,18 @@ interface ChatWidgetState {
 
 export const useChatWidgetStore = create<ChatWidgetState>((set, get) => ({
   isOpen: false,
+  isExpanded: false,
   sessionSlug: undefined,
   pendingPrompt: null,
   mountKey: 0,
-  open: () => set({ isOpen: true }),
+  open: () => set({ isOpen: true, isExpanded: false }),
   close: () => set({ isOpen: false }),
-  toggle: () => set((state) => ({ isOpen: !state.isOpen })),
+  toggle: () =>
+    set((state) => ({ isOpen: !state.isOpen, isExpanded: false })),
+  expand: () => set({ isExpanded: true, isOpen: false }),
+  collapse: () => set({ isExpanded: false }),
+  toggleExpanded: () =>
+    set((state) => ({ isExpanded: !state.isExpanded, isOpen: false })),
   setSessionSlug: (slug) => set({ sessionSlug: slug }),
 
   // Opens the widget on a new conversation and sends `prompt` there, e.g.
@@ -42,6 +57,7 @@ export const useChatWidgetStore = create<ChatWidgetState>((set, get) => ({
     const user = useAuthStore.getState().user;
     set((state) => ({
       isOpen: true,
+      isExpanded: false,
       sessionSlug: undefined,
       pendingPrompt: user ? prompt : null,
       mountKey: state.mountKey + 1,

@@ -83,7 +83,7 @@ export function SuggestedQuestions({
   if (items.length === 0) return null;
 
   return (
-    <div className={cn("space-y-2", className)}>
+    <div data-testid="suggested-questions" className={cn("space-y-2", className)}>
       {title && (
         <p
           className={cn(

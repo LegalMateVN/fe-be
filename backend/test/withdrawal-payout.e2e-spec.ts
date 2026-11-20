@@ -161,8 +161,14 @@ describe('WithdrawalService payouts (database)', () => {
       type: WalletTransactionType.WITHDRAWAL_PAYOUT,
     });
 
+  // Oldest first, so `.at(-1)` is the newest: earlier tests leave notices
+  // of the same type, and without an order Postgres may return any of them
+  // last.
   const adminNotices = (type: NotificationType) =>
-    dataSource.manager.findBy(Notification, { userId: adminId, type });
+    dataSource.manager.find(Notification, {
+      where: { userId: adminId, type },
+      order: { id: 'ASC' },
+    });
 
   const paidNotices = (userId: number) =>
     dataSource.manager.findBy(Notification, {

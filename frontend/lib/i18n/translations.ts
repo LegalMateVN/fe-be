@@ -1935,13 +1935,23 @@ export const vi = {
   "aiSuggest.prefillSlotGone": "Giờ trợ lý AI chọn không còn trống, bạn chọn giờ khác nhé.",
 
   // AI assistant for lawyers — questions about their own data (staff-ai-assistant.md)
-  "staffAssistant.welcome": "Chào luật sư {name}! Tôi là Trợ lý AI của LegalMateVN. Bạn có thể hỏi về lịch hẹn, khách hàng, thu nhập của mình, hoặc hỏi luật.",
-  "staffAssistant.subtitle": "Hỏi về lịch hẹn, khách hàng, thu nhập của bạn, hoặc hỏi luật.",
+  "staffAssistant.welcome": "Chào luật sư {name}! Tôi là Trợ lý AI của LegalMateVN. Luật sư có thể hỏi về lịch hẹn, khách hàng, thu nhập của mình, hoặc hỏi luật.",
+  "staffAssistant.subtitle": "Hỏi về lịch hẹn, khách hàng, thu nhập của mình, hoặc hỏi luật.",
   "staffAssistant.qSchedule": "Hôm nay tôi có lịch nào?",
   "staffAssistant.qEarnings": "Thu nhập tháng này so với tháng trước thế nào?",
   "staffAssistant.qPending": "Có yêu cầu nào đang chờ tôi không?",
   "staffAssistant.qClients": "Khách nào quay lại nhiều nhất?",
   "staffAssistant.seeDetails": "Xem chi tiết",
+  "staffAssistant.shortcutHint": "Mở hoặc đóng Trợ lý AI (Ctrl+J)",
+  "staffAssistant.closeOverlay": "Đóng, quay lại trang đang xem",
+
+  // AI assistant for admins — questions about the platform (staff-ai-assistant.md §11)
+  "adminAssistant.welcome": "Chào {name}! Tôi là Trợ lý AI của LegalMateVN. Anh/chị có thể hỏi về số liệu nền tảng, việc cần xử lý, tra một phiên tư vấn hay một tài khoản, hoặc hỏi luật.",
+  "adminAssistant.subtitle": "Hỏi về số liệu nền tảng, việc cần xử lý, tra phiên tư vấn hay tài khoản, hoặc hỏi luật.",
+  "adminAssistant.qPending": "Hôm nay tôi cần xử lý những gì?",
+  "adminAssistant.qRevenue": "Doanh thu nền tảng tháng này so với tháng trước thế nào?",
+  "adminAssistant.qTopLawyers": "Luật sư nào thu nhập cao nhất 30 ngày qua?",
+  "adminAssistant.qAreas": "Lĩnh vực nào đang thiếu luật sư?",
 } as const;
 
 export const en: Record<keyof typeof vi, string> = {
@@ -3871,6 +3881,16 @@ export const en: Record<keyof typeof vi, string> = {
   "staffAssistant.qPending": "Is anything waiting for me?",
   "staffAssistant.qClients": "Which clients come back the most?",
   "staffAssistant.seeDetails": "See details",
+  "staffAssistant.shortcutHint": "Open or close the AI assistant (Ctrl+J)",
+  "staffAssistant.closeOverlay": "Close and go back to the page",
+
+  // AI assistant for admins — questions about the platform (staff-ai-assistant.md §11)
+  "adminAssistant.welcome": "Hi {name}! I'm LegalMateVN's AI assistant. Ask me about platform figures, pending work, a consultation or an account, or ask a legal question.",
+  "adminAssistant.subtitle": "Ask about platform figures, pending work, a consultation or an account, or ask a legal question.",
+  "adminAssistant.qPending": "What do I need to handle today?",
+  "adminAssistant.qRevenue": "How does this month's platform revenue compare with last month?",
+  "adminAssistant.qTopLawyers": "Which lawyers earned the most in the last 30 days?",
+  "adminAssistant.qAreas": "Which practice areas are short of lawyers?",
 };
 
 export type Locale = "vi" | "en";

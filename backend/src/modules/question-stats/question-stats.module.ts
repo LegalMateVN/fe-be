@@ -19,5 +19,7 @@ import { QuestionStatsService } from './question-stats.service';
   ],
   controllers: [QuestionStatsController],
   providers: [QuestionStatsService],
+  // The admin AI assistant reads the same statistics (AssistantDataModule).
+  exports: [QuestionStatsService],
 })
 export class QuestionStatsModule {}

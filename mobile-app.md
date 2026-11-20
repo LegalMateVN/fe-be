@@ -396,8 +396,10 @@ Cột "API" là endpoint backend app dùng (đã có, trừ chỗ ghi **mới**)
   nổi.
 - Luật sư: **Tổng quan · Lịch hẹn · Tin nhắn · Thu nhập · Tài khoản**. Dịch
   vụ, lịch rảnh, hồ sơ hành nghề, ví nằm trong Tài khoản (thẻ menu kiểu Tammi).
-  Trợ lý AI là **nút nổi tròn đỏ** trên thanh tab (§4.1 mục 14), mở trang
-  riêng toàn màn hình (Hoàng, 2026-11-19, bước L3 của `staff-ai-assistant.md`).
+  Trợ lý AI là **bong bóng tròn đỏ** nổi trên các tab (§4.1 mục 14), kéo đi
+  đâu cũng được rồi bám mép như chat head, mở trang riêng toàn màn hình; ô
+  "Trợ lý AI" ở Tổng quan cũng mở trang này (Hoàng, 2026-11-19/20, bước
+  L3/L3b của `staff-ai-assistant.md`).
 
 ## 9. Lộ trình (mỗi bước một PR vào `develop`)
 

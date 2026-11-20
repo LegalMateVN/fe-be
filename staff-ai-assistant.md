@@ -213,6 +213,7 @@ A1–A2 (admin) là PR sau.
 | L1 | Backend `assistant-data` (guard, token, route luật sư) + AI nhãn `MY_DATA`, `StaffAssistantService`, prompt; lọc `question-stats` theo vai | ✅ fe-be PR #92, ai PR #26 (không thêm migration; chi tiết ở mục 12) |
 | L2 | Web luật sư: bong bóng, panel, `/lawyer/assistant`, thẻ "Xem chi tiết" | ✅ fe-be PR #92, ai PR #26 (chi tiết ở mục 13) |
 | L3 | App luật sư: nút nổi + trang riêng kiểu Tammi | ✅ fe-be PR #92 (chi tiết ở mục 14) |
+| L3b | App luật sư: nút AI kéo đi được như bong bóng chat, bóng đổ nổi hơn; ô "Trợ lý AI" ở Tổng quan | ✅ fe-be PR #93 (chi tiết cuối mục 14) |
 | A1 | Công cụ admin (mục 11) | |
 | A2 | Web admin: bong bóng, panel, `/admin/assistant` | |
 
@@ -371,4 +372,29 @@ trả số khớp trang Thu nhập kèm thẻ "Thu nhập"; ảnh chụp desktop
 trợ lý, lịch sử, câu gợi ý gửi đúng câu, thẻ mở chi tiết phiên rồi quay
 lại, thẻ chuyển tab Thu nhập, không gợi ý luật sư); 333 test app qua. Ảnh
 chụp golden 354dp (không lưu vào repo).
+
+**Sau khi dùng thử (L3b, Hoàng 2026-11-20):** nút đứng yên trông lạ và che
+mất một phần giao diện, nên đổi thành bong bóng kéo đi được như chat head
+của Messenger.
+
+- `widgets/lawyer/assistant_bubble.dart` thay `assistant_fab.dart`: kéo tự
+  do trong vùng giữa thanh trạng thái và thanh tab, thả ra thì trượt về mép
+  trái/phải gần hơn (vuốt nhanh thì theo hướng vuốt); chạm vẫn mở trợ lý.
+  Ẩn khi bàn phím đang mở để không che ô nhập.
+- Vị trí (bên nào, cao bao nhiêu theo tỉ lệ) lưu trên máy
+  (`assistantBubbleProvider` trong `state/preferences_state.dart`), mở lại
+  app vẫn ở chỗ cũ; mặc định góc dưới bên phải như trước.
+- Nổi hơn: viền sáng quanh dấu đỏ, bóng đổ màu thương hiệu dưới bóng tối;
+  lúc kéo phóng to 1,1 lần và bóng sâu hơn.
+- `AreaShell` đổi tham số `floatingActionButton` thành `bubble`, đặt đè lên
+  các tab bằng `Stack` (chạm ngoài bong bóng vẫn xuống trang bên dưới);
+  `BottomInset` vẫn chừa chỗ cho vị trí mặc định.
+- Tổng quan có thêm ô "Trợ lý AI" (ô thứ 5 của `QuickActionsCard`); từ 5 ô
+  trở lên icon và chữ nhỏ lại một chút để "Lịch rảnh" vẫn nằm một dòng ở
+  354dp.
+
+**Kiểm thử:** thêm vào `test/screens/lawyer_assistant_test.dart`: kéo rồi
+thả bám mép, không kéo quá mép trên, chạm vẫn mở trợ lý, vị trí giữ sau khi
+quay lại và khi mở lại app; ô "Trợ lý AI" ở Tổng quan. 336 test app qua; ảnh
+golden 354dp sáng/tối (không lưu vào repo).
 

@@ -13,6 +13,10 @@ import { LawyerAvailability } from 'src/modules/lawyer/entities/lawyer-availabil
 import { LawyerProfile } from 'src/modules/lawyer/entities/lawyer-profile.entity';
 import { LawyerService } from 'src/modules/lawyer/entities/lawyer-service.entity';
 import { VerificationStatus } from 'src/modules/lawyer/enums/lawyer.enums';
+import {
+  ConsultationReminderMail,
+  MailService,
+} from 'src/modules/mail/mail.service';
 import { Notification } from 'src/modules/notification/entities/notification.entity';
 import { PlatformSetting } from 'src/modules/platform-settings/entities/platform-setting.entity';
 import { PracticeArea } from 'src/modules/practice-area/entities/practice-area.entity';
@@ -51,6 +55,10 @@ export class ConsultationFixtures {
   moduleRef: TestingModule;
   dataSource: DataSource;
   settings: PlatformSetting;
+  // The reminders the lifecycle mailed, recorded instead of sent: the
+  // local .env may name a real SMTP server, which is slow enough to time
+  // a test out and would mail the made-up test addresses.
+  readonly reminders: { to: string; mail: ConsultationReminderMail }[] = [];
   private practiceAreaId: number;
   private systemWallets: SystemWalletSnapshot;
   private readonly userIds: number[] = [];
@@ -91,7 +99,17 @@ export class ConsultationFixtures {
         ConsultationModule,
         ...this.extraImports,
       ],
-    });
+    })
+      .overrideProvider(MailService)
+      .useValue({
+        sendConsultationReminder: (
+          to: string,
+          mail: ConsultationReminderMail,
+        ) => {
+          this.reminders.push({ to, mail });
+          return Promise.resolve();
+        },
+      });
     this.moduleRef = await (configure ? configure(builder) : builder).compile();
     this.dataSource = this.moduleRef.get(DataSource);
     this.systemWallets = await snapshotSystemWallets(this.dataSource);

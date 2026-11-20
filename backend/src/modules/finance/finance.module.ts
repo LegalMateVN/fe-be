@@ -21,5 +21,7 @@ import { FinanceService } from './finance.service';
   ],
   controllers: [FinanceController],
   providers: [FinanceService],
+  // The admin AI assistant reads the same summary (AssistantDataModule).
+  exports: [FinanceService],
 })
 export class FinanceModule {}

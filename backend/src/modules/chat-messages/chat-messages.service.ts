@@ -13,7 +13,10 @@ import {
   Citation,
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
-import { AssistantDataTokenService } from '../assistant-data/assistant-data-token.service';
+import {
+  AssistantDataTokenService,
+  isDataRole,
+} from '../assistant-data/assistant-data-token.service';
 import { ChatFeedbackService } from '../chat-feedback/chat-feedback.service';
 import { MyFeedbackDto } from '../chat-feedback/dto/set-feedback.dto';
 import { ChatSessionService } from '../chat-session/chat-session.service';
@@ -673,16 +676,17 @@ export class ChatMessagesService {
 
   // The active practice areas, sent with every question so the AI service
   // can tag which one it belongs to (see AskResult.practice_area).
-  // A lawyer's question goes with a data token, so the AI can read the
-  // lawyer's own consultations, clients and earnings to answer it
-  // (staff-ai-assistant.md §4). Admins get theirs at step A1; a client's
+  // A lawyer's or an admin's question goes with a data token, so the AI
+  // can read the lawyer's own consultations, clients and earnings, or the
+  // admin's platform figures, to answer it (staff-ai-assistant.md §4); the
+  // role comes from the account, never from the request. A client's
   // question carries none.
   private async staffContext(userId: number): Promise<AskStaffContext | null> {
     const user = await this.userService.findOne(userId);
-    if (user?.role !== Role.LAWYER) return null;
+    if (!user || !isDataRole(user.role)) return null;
     return {
-      persona: 'lawyer',
-      dataToken: this.dataTokens.sign(user.id, Role.LAWYER),
+      persona: user.role === Role.ADMIN ? 'admin' : 'lawyer',
+      dataToken: this.dataTokens.sign(user.id, user.role),
     };
   }
 

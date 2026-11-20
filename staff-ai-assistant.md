@@ -205,7 +205,8 @@ Câu trả lời luôn nói rõ đang tính theo nghĩa nào và khoảng ngày 
 
 L0–L3 (phần luật sư) gộp **một PR** mỗi repo vào `develop` (fe-be PR #92,
 ai PR #26), mỗi bước một commit trên nhánh `feat/lawyer-ai-assistant`.
-A1–A2 (admin) là PR sau.
+A1–A2 (admin) cũng vậy: fe-be PR #94, ai PR #27, nhánh
+`feat/admin-ai-assistant`.
 
 | Bước | Nội dung | Trạng thái |
 |---|---|---|
@@ -214,21 +215,31 @@ A1–A2 (admin) là PR sau.
 | L2 | Web luật sư: bong bóng, panel, `/lawyer/assistant`, thẻ "Xem chi tiết" | ✅ fe-be PR #92, ai PR #26 (chi tiết ở mục 13) |
 | L3 | App luật sư: nút nổi + trang riêng kiểu Tammi | ✅ fe-be PR #92 (chi tiết ở mục 14) |
 | L3b | App luật sư: nút AI kéo đi được như bong bóng chat, bóng đổ nổi hơn; ô "Trợ lý AI" ở Tổng quan | ✅ fe-be PR #93 (chi tiết cuối mục 14) |
-| A1 | Công cụ admin (mục 11) | |
+| A1 | Backend `assistant-data/admin` + AI công cụ và prompt cho admin (mục 11) | ✅ fe-be PR #94, ai PR #27 (không thêm migration; chi tiết ở mục 15) |
 | A2 | Web admin: bong bóng, panel, `/admin/assistant` | |
 
-## 11. Phác thảo công cụ admin (chốt chi tiết ở bước A1)
+## 11. Công cụ cho admin
 
-| Công cụ | Trả lời được |
-|---|---|
-| `get_overview(from, to)` | người dùng mới, luật sư được duyệt/đang chờ, phiên theo trạng thái |
-| `get_finance(from, to, groupBy)` | nạp, giữ, giải ngân, phí thu được, rút, bất biến §6 (như `/admin/finance`) |
-| `get_pending_queues()` | "hôm nay cần xử lý gì": hồ sơ chờ duyệt, lệnh rút chờ, báo cáo/khiếu nại mở, phiên quá giờ chưa có kết quả |
-| `get_top_lawyers(from, to, metric)` | theo thu nhập / số phiên / điểm đánh giá |
-| `get_area_supply_demand(from, to)` | lĩnh vực được hỏi nhiều (câu hỏi AI + lịch hẹn) so với số luật sư |
-| `lookup_consultation(slug)`, `lookup_user(email)` | tra một phiên (tiền đang nằm đâu, nhật ký) hoặc một tài khoản khi hỗ trợ |
-| `get_documents_status()` | kho văn bản: số tài liệu, tài liệu nạp lỗi |
-| `get_question_stats(from, to)` | như `/admin/questions` |
+Chốt ở bước A1 từ bản phác thảo cũ (Hoàng giữ nguyên 8 công cụ, 2026-11-20).
+Route `GET /assistant-data/admin/*`, chỉ token dữ liệu ký cho tài khoản admin
+mở được. Mỗi số liệu lấy từ đúng service hoặc truy vấn của màn admin mà câu
+trả lời dẫn tới, nên số trong chat khớp số trên màn. Danh sách tối đa 10
+mục mỗi loại, kèm tổng số; văn bản do người dùng viết cắt 300 ký tự.
+
+| Công cụ | Route | Trả lời được | Lấy từ | Thẻ "Xem chi tiết" |
+|---|---|---|---|---|
+| `get_overview(from, to)` | `/overview` | tài khoản mới theo vai, luật sư được duyệt trong khoảng; số tài khoản, luật sư đã duyệt và đang chờ duyệt hiện tại; phiên được đặt trong khoảng (theo trạng thái hiện tại, tổng giá trị) | `Users.created_At`, `LawyerProfiles.approvedAt`, `Consultations.createdAt` | Tổng quan |
+| `get_finance(from, to, groupBy)` | `/finance` | `now` = nguyên `FinanceService.getSummary` (màn Tài chính, kể cả bất biến §6); `inRange`/`periods` = dòng tiền theo kỳ: nạp, giữ khi đặt, giải ngân cho luật sư, phí nền tảng, hoàn cho khách, chi trả rút tiền | sổ cái `WalletTransactions`, mỗi loại chỉ đếm một chiều (bút toán kép) | Tài chính |
+| `get_pending_queues(queue?)` | `/pending` | hồ sơ chờ duyệt, yêu cầu cập nhật chứng chỉ, lệnh rút chờ duyệt (+ số lệnh đang chi qua PayOS), báo cáo/khiếu nại đang mở, phiên quá giờ chưa có kết quả (tiền đang giữ); cũ nhất trước, kèm số ngày chờ | cùng điều kiện với các màn duyệt (`whereAwaitingOutcome` của màn phiên quá giờ) | hàng được hỏi (`queue`, kể cả khi trống) rồi mỗi hàng đang có việc |
+| `get_top_lawyers(from, to, metric, limit)` | `/top-lawyers` | `earnings` = thu nhập về ví trong khoảng (giải ngân trừ phần hoàn khi khiếu nại, như trang Thu nhập); `consultations` = số phiên hoàn thành trong khoảng; `rating` = điểm hiện tại. Kèm `completedAllTime`. Bỏ luật sư đã xoá | sổ cái / `Consultations.completedAt` / `LawyerProfiles.avgRating` | Luật sư + 2 luật sư đầu |
+| `get_area_supply_demand(days)` | `/areas` | mỗi lĩnh vực đang bật: câu hỏi khách gửi AI (và số câu không trả lời được), phiên được đặt, số luật sư đã duyệt nhận lĩnh vực | `QuestionStatsService.getStats(days)` (màn Câu hỏi phổ biến), gói dịch vụ của phiên, `LawyerPracticeAreas` | Câu hỏi phổ biến, Lĩnh vực |
+| `lookup_consultation(slug)` | `/consultations/:slug` | một phiên: hai bên, trạng thái, tiền đang nằm đâu, phí, kết quả, đánh giá (cả khi bị ẩn), báo cáo, nhật ký sự kiện. Dán cả địa chỉ trang cũng được (AI lấy UUID đầu tiên) | `ConsultationService.findOneForAdmin` (màn chi tiết phiên) | Chi tiết phiên, báo cáo đầu tiên |
+| `lookup_user(query)` | `/users?query=` | tài khoản theo email (chính xác, không phân biệt hoa thường) hoặc một phần tên, tối đa 5, cả tài khoản đã xoá: vai trò, khoá/xoá, ngày tham gia, ví, số phiên; luật sư thêm trạng thái duyệt, điểm, số phiên, số lần vắng | `Users`, `Wallets`, `LawyerProfiles` | Người dùng, hoặc hồ sơ luật sư |
+| `get_documents_status()` | `/documents` | tổng tài liệu, theo trạng thái nạp và hiệu lực, 10 tài liệu nạp lỗi gần nhất kèm lỗi, tài liệu đang nạp kèm tiến độ | `Documents` (như biểu đồ của màn Tổng quan) | Tài liệu |
+| `get_question_stats(days)` | `/questions` | như màn Câu hỏi phổ biến: số câu hỏi, cuộc trò chuyện, kết quả trả lời, lĩnh vực, cụm từ, câu lặp lại, 10 câu chưa trả lời được gần nhất | `QuestionStatsService` | Câu hỏi phổ biến |
+
+`get_area_supply_demand` và `get_question_stats` nhận `days` (N ngày gần
+nhất) thay vì `from`/`to` vì màn Câu hỏi phổ biến đếm ngược từ hôm nay.
 
 ## 12. Đã làm ở bước L1
 
@@ -398,3 +409,54 @@ thả bám mép, không kéo quá mép trên, chạm vẫn mở trợ lý, vị 
 quay lại và khi mở lại app; ô "Trợ lý AI" ở Tổng quan. 336 test app qua; ảnh
 golden 354dp sáng/tối (không lưu vào repo).
 
+## 15. Đã làm ở bước A1
+
+**Backend** (`backend/src/modules/assistant-data/`)
+
+- `AdminAssistantDataController` + `AdminAssistantDataService`: 9 route ở
+  mục 11 (tra cứu tách hai route: phiên và tài khoản), cùng
+  `AssistantDataGuard` với `@AssistantDataRole(Role.ADMIN)`; token luật sư
+  không mở được route admin và ngược lại. Ngày giờ trả về theo giờ Việt
+  Nam, khoảng ngày mặc định 30 ngày như phía luật sư.
+- Dùng lại service của màn admin: `FinanceService.getSummary`,
+  `QuestionStatsService.getStats`/`getUnanswered`,
+  `ConsultationService.findOneForAdmin` (`FinanceModule` và
+  `QuestionStatsModule` export service của mình).
+- `ChatMessagesService.staffContext`: câu hỏi của tài khoản admin gửi kèm
+  `persona: "admin"` + `data_token` ký cho admin (vai lấy từ tài khoản,
+  không từ request).
+- Không thêm migration.
+
+**AI** (`ai/src/services/staff_admin_tools.py`,
+`prompts/staff_assistant/admin_system.md`, `prompts/intent_guard/staff_admin.md`)
+
+- `StaffDataClient` đọc `/assistant-data/<persona>`; `StaffAssistantService`
+  chọn bộ công cụ và system prompt theo persona. Thẻ "Xem chi tiết" do từng
+  công cụ tự khai báo (`links`), không để model viết đường dẫn.
+- Thuật ngữ tiền của màn Tài chính nạp vào prompt (tiền giữ khi đặt chưa
+  phải doanh thu; doanh thu = phí nền tảng; `balanced = false` thì phải báo).
+- Admin hỏi về luật sư: thông tin công khai, không có `prepare_booking`, không
+  đọc `/assistant-data/lawyer/me` (`lawyer_assistant/asker_admin.md`). Câu
+  trả lời soạn sẵn (`responses/audience_admin.md`) không bảo admin đi tìm
+  luật sư. Hướng dẫn sử dụng có phần trang quản trị
+  (`platform_guide/asker_admin.md`, tên nút lấy đúng từ giao diện).
+- Luồng stream hiện "Đang xem số liệu nền tảng..." trong lúc gọi công cụ.
+
+**Kiểm thử:** `test/admin-assistant-data.e2e-spec.ts` (database thật: một
+phiên hoàn thành làm tổng quan, dòng tiền, xếp hạng, lĩnh vực đổi đúng số;
+`now` bằng `FinanceService.getSummary`; tra phiên, tra tài khoản theo email
+và tên, cả tài khoản đã xoá, ký tự `%` không thành wildcard; hàng chờ;
+luật sư đã xoá không vào xếp hạng; khớp màn Câu hỏi phổ biến), thêm ca admin
+vào `assistant-data.guard.spec.ts`. AI: `test_staff_assistant_service.py`
+(route admin, thẻ theo hàng chờ, mã phiên lấy từ địa chỉ dán vào),
+`test_ask_service_staff_data.py`, `test_intent_guard_service_staff.py`.
+
+**Đã thử thật** qua backend với Gemini (Vertex), tài khoản admin: chào hỏi;
+"hôm nay cần xử lý gì"; doanh thu tháng này so với tháng trước; luật sư thu
+nhập cao nhất 30 ngày; lĩnh vực thiếu luật sư; tra `client01@…`; tài liệu
+nạp lỗi; câu hỏi khách tuần qua; "duyệt giúp lệnh rút" (từ chối, thẻ Rút
+tiền); cách duyệt hồ sơ luật sư (hướng dẫn đúng tên nút); luật sư giỏi đất
+đai (không mời đặt lịch); tra một phiên theo mã; câu tiếng Anh; số người
+đăng ký tuần này so với tuần trước. Sửa sau lượt thử: thẻ của hàng được hỏi
+luôn có (tham số `queue`), `completedAllTime` để không nhầm số phiên từ
+trước tới nay là số phiên trong khoảng, bỏ luật sư đã xoá khỏi xếp hạng.

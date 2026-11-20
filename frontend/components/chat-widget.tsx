@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import ChatInterface from "@/components/chat-interface";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
+import { followsInPageLink } from "@/lib/in-page-link";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatWidgetStore } from "@/store/chat-widget-store";
@@ -19,8 +20,10 @@ import { useChatWidgetStore } from "@/store/chat-widget-store";
 // ChatInterface already remounts on every /assistant route change.
 //
 // For guests (who get a login prompt — the chat API needs a JWT) and
-// clients it lives in SiteShell; the lawyer portal mounts its own, whose
-// expand button goes to /lawyer/assistant (`basePath`, see ChatInterface).
+// clients it lives in SiteShell. The lawyer portal and the admin area mount
+// their own, `basePath` being their full page; the admin area's expand
+// button opens the assistant over its whole content area instead
+// (`onExpand`, components/assistant-overlay.tsx).
 const OPENED_FROM_CHAT_SELECTOR = [
   "[data-base-ui-inert]",
   '[data-slot="dropdown-menu-content"]',
@@ -32,10 +35,24 @@ const OPENED_FROM_CHAT_SELECTOR = [
   '[data-slot="alert-dialog-overlay"]',
 ].join(",");
 
-export function ChatWidget({ basePath }: { basePath?: string } = {}) {
+export function ChatWidget({
+  basePath,
+  onExpand,
+  persistent = false,
+}: {
+  basePath?: string;
+  onExpand?: () => void;
+  // The lawyer portal and the admin area: a work tool used beside their
+  // pages, so a press outside the panel (the menu, the page) leaves it
+  // open, like a link inside it does; it closes with its own button or
+  // the launcher (staff-ai-assistant.md §8).
+  persistent?: boolean;
+} = {}) {
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const isOpen = useChatWidgetStore((state) => state.isOpen);
+  // The portals' overlay covers this corner, composer included.
+  const isExpanded = useChatWidgetStore((state) => state.isExpanded);
   const sessionSlug = useChatWidgetStore((state) => state.sessionSlug);
   const mountKey = useChatWidgetStore((state) => state.mountKey);
   const toggle = useChatWidgetStore((state) => state.toggle);
@@ -50,7 +67,7 @@ export function ChatWidget({ basePath }: { basePath?: string } = {}) {
   // <body> — including base-ui's invisible backdrop behind an open menu
   // (data-base-ui-inert), where the press should only close that menu.
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || persistent) return;
     const handlePointerDown = (event: PointerEvent) => {
       const target = event.target;
       if (!(target instanceof Element)) return;
@@ -65,15 +82,21 @@ export function ChatWidget({ basePath }: { basePath?: string } = {}) {
     };
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [isOpen, close]);
+  }, [isOpen, persistent, close]);
 
-  if (!hasHydrated) return null;
+  if (!hasHydrated || isExpanded) return null;
 
   return (
     <>
       {isOpen && (
         <div
           ref={panelRef}
+          // On a phone the panel covers the page: following a link out of
+          // it (a card, a link in an answer) minimizes it, so the page it
+          // opens is seen. Beside the page it stays open.
+          onClick={(event) => {
+            if (window.innerWidth < 640 && followsInPageLink(event)) close();
+          }}
           role="dialog"
           aria-label={t("chatWidget.guestTitle")}
           // Beside the launchers, on the same bottom edge as the messages
@@ -85,6 +108,7 @@ export function ChatWidget({ basePath }: { basePath?: string } = {}) {
               key={mountKey}
               variant="widget"
               basePath={basePath}
+              onExpand={onExpand}
               routeSessionId={sessionSlug}
             />
           ) : (

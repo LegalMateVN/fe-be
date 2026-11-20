@@ -20,12 +20,15 @@ test.describe("each role stays in its own area", () => {
   test("an admin is sent from the public site to the admin area", async ({ page }) => {
     await useSession(page, adminSession());
 
-    for (const path of ["/", "/lawyers", "/assistant", "/wallet", "/login"]) {
+    for (const path of ["/", "/lawyers", "/wallet", "/login"]) {
       await page.goto(path);
       await page.waitForURL("**/admin/dashboard");
     }
     await page.goto("/profile");
     await page.waitForURL("**/admin/account");
+    // The admin has an AI assistant of their own (staff-ai-assistant.md).
+    await page.goto("/assistant");
+    await page.waitForURL("**/admin/assistant");
   });
 
   test.describe("a lawyer", () => {

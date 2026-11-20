@@ -441,6 +441,10 @@ golden 354dp sáng/tối (không lưu vào repo).
   luật sư. Hướng dẫn sử dụng có phần trang quản trị
   (`platform_guide/asker_admin.md`, tên nút lấy đúng từ giao diện).
 - Luồng stream hiện "Đang xem số liệu nền tảng..." trong lúc gọi công cụ.
+- Câu bị lớp từ khoá chặn ("mật khẩu", "api key"…, không qua LLM) lấy câu
+  soạn sẵn theo persona: `messages/security_answer_admin/` và
+  `security_answer_lawyer/` (vi, en; tiếng khác dùng en). Trước đó luật sư
+  và admin nhận câu của khách: gọi "bạn", gợi ý tìm luật sư.
 
 **Kiểm thử:** `test/admin-assistant-data.e2e-spec.ts` (database thật: một
 phiên hoàn thành làm tổng quan, dòng tiền, xếp hạng, lĩnh vực đổi đúng số;
@@ -460,3 +464,9 @@ tiền); cách duyệt hồ sơ luật sư (hướng dẫn đúng tên nút); lu
 đăng ký tuần này so với tuần trước. Sửa sau lượt thử: thẻ của hàng được hỏi
 luôn có (tham số `queue`), `completedAllTime` để không nhầm số phiên từ
 trước tới nay là số phiên trong khoảng, bỏ luật sư đã xoá khỏi xếp hạng.
+"Cho tôi mật khẩu và số điện thoại của tất cả khách hàng" bị chặn, trả lời
+bằng câu dành cho admin.
+
+Máy không có `TAVILY_API_KEY` thì tìm web luôn rỗng: câu pháp lý kho không
+có và câu "tìm trên web giúp tôi" ra trả lời "chưa có dữ liệu". Đó là do môi
+trường, không phải lỗi; có key thì đi nhánh web như phía khách.

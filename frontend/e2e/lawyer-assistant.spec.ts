@@ -94,6 +94,7 @@ test.describe("lawyer AI assistant", () => {
     const panel = page.getByRole("dialog", { name: "Trợ lý AI pháp luật" });
     // A lawyer is offered questions about their own work, not legal topics.
     await panel
+      .getByTestId("suggested-questions")
       .getByRole("button", { name: "Thu nhập tháng này so với tháng trước thế nào?" })
       .click();
     await expect(panel.getByText(ANSWER)).toBeVisible();
@@ -128,6 +129,8 @@ test.describe("lawyer AI assistant", () => {
     await composer.press("Enter");
     await expect(page.getByText(noData)).toBeVisible();
     await expect(page.getByTestId("lawyer-suggestions")).toHaveCount(0);
+    // The page moves to the new conversation's address, remounting the chat.
+    await page.waitForURL(/\/lawyer\/assistant\/sessions\/[0-9a-f-]{36}$/);
 
     await page.unroute("**/chats/sessions/*/messages/stream");
     const named = "Luật sư Bùi Quang Huy nhận tư vấn đất đai.";
@@ -148,15 +151,73 @@ test.describe("lawyer AI assistant", () => {
     await page.getByRole("link", { name: "Trợ lý AI" }).click();
     await page.waitForURL("**/lawyer/assistant");
     await expect(
-      page.getByText("Hỏi về lịch hẹn, khách hàng, thu nhập của bạn, hoặc hỏi luật."),
+      page.getByText("Hỏi về lịch hẹn, khách hàng, thu nhập của mình, hoặc hỏi luật."),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Hôm nay tôi có lịch nào?" }),
+      page
+        .getByTestId("suggested-questions")
+        .getByRole("button", { name: "Hôm nay tôi có lịch nào?" }),
     ).toBeVisible();
 
     // The client's assistant address, e.g. from an old link.
     await page.goto("/assistant");
     await page.waitForURL("**/lawyer/assistant");
+  });
+
+  test("the bubble's panel stays open across pages, whether by a link inside it or the menu", async ({
+    page,
+  }) => {
+    await cannedAnswer(page, "Xem ở mục [Lịch rảnh](/lawyer/schedule) nhé.", { status: "guide" });
+    await page.goto("/lawyer/consultations");
+    await page.getByRole("button", { name: "Hỏi Trợ lý AI" }).click();
+    const panel = page.getByRole("dialog", { name: "Trợ lý AI pháp luật" });
+    await panel.getByPlaceholder("Hỏi tôi bất cứ điều gì...").fill("mở lịch rảnh ở đâu");
+    await panel.getByPlaceholder("Hỏi tôi bất cứ điều gì...").press("Enter");
+
+    // A link in the answer: the page changes beside the panel.
+    await panel.getByRole("link", { name: "Lịch rảnh" }).click();
+    await page.waitForURL("**/lawyer/schedule");
+    await expect(panel).toBeVisible();
+
+    // The menu and the page are outside the panel: it stays too, with the
+    // conversation, until its own button closes it.
+    await page.getByRole("link", { name: "Thu nhập" }).click();
+    await page.waitForURL("**/lawyer/earnings");
+    // A press on the page, left of the panel.
+    await page.mouse.click(400, 400);
+    await expect(panel.getByText("Xem ở mục")).toBeVisible();
+    await panel.getByRole("button", { name: "Thu nhỏ" }).click();
+    await expect(panel).toHaveCount(0);
+  });
+
+  test("opening the messages closes the assistant's panel, and the other way round", async ({
+    page,
+  }) => {
+    await page.goto("/lawyer/earnings");
+    const panel = page.getByRole("dialog", { name: "Trợ lý AI pháp luật" });
+
+    await page.getByRole("button", { name: "Hỏi Trợ lý AI" }).click();
+    await expect(panel).toBeVisible();
+    await page.getByTestId("chat-dock-launcher").click();
+    await expect(page.getByTestId("chat-dock")).toBeVisible();
+    await expect(panel).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Hỏi Trợ lý AI" }).click();
+    await expect(panel).toBeVisible();
+    await expect(page.getByTestId("chat-dock")).toHaveCount(0);
+  });
+
+  test("on a phone, a link inside an answer closes the full-screen panel", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await cannedAnswer(page, "Xem ở mục [Lịch rảnh](/lawyer/schedule) nhé.", { status: "guide" });
+    await page.goto("/lawyer/consultations");
+    await page.getByRole("button", { name: "Hỏi Trợ lý AI" }).click();
+    const panel = page.getByRole("dialog", { name: "Trợ lý AI pháp luật" });
+    await panel.getByPlaceholder("Hỏi tôi bất cứ điều gì...").fill("mở lịch rảnh ở đâu");
+    await panel.getByPlaceholder("Hỏi tôi bất cứ điều gì...").press("Enter");
+    await panel.getByRole("link", { name: "Lịch rảnh" }).click();
+    await page.waitForURL("**/lawyer/schedule");
+    await expect(panel).toHaveCount(0);
   });
 
   test("on a phone, following a card closes the full-screen panel", async ({
@@ -168,7 +229,10 @@ test.describe("lawyer AI assistant", () => {
 
     await page.getByRole("button", { name: "Hỏi Trợ lý AI" }).click();
     const panel = page.getByRole("dialog", { name: "Trợ lý AI pháp luật" });
-    await panel.getByRole("button", { name: "Có yêu cầu nào đang chờ tôi không?" }).click();
+    await panel
+      .getByTestId("suggested-questions")
+      .getByRole("button", { name: "Có yêu cầu nào đang chờ tôi không?" })
+      .click();
     await panel.getByTestId("answer-links").getByRole("link", { name: "Thu nhập" }).click();
     await page.waitForURL("**/lawyer/earnings");
     await expect(panel).toHaveCount(0);

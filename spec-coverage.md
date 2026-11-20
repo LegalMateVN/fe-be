@@ -46,6 +46,7 @@ năng: đăng ký webhook nạp tiền PayOS, chỉ làm được khi backend c�
 | Không tìm thấy thì trả lời theo mẫu trong đặc tả | trạng thái `no_context` dùng **đúng nguyên văn** câu trong đặc tả |
 | Cần tư vấn sâu thì chuyển sang tìm và thuê luật sư | dưới câu `no_context` hiện 3 luật sư cùng lĩnh vực + link `/lawyers?area=…`; AI còn điền sẵn form đặt lịch (`prepare_booking`) để người dùng tự bấm đặt |
 | Xem lại lịch sử, tiếp tục hội thoại cũ, quản lý lịch sử | danh sách phiên chat, đổi tên, sắp xếp, xoá; phòng chat đọc ngược từng trang 50 tin; xuất câu trả lời ra file |
+| (Thêm, ngoài đặc tả) Luật sư và admin hỏi dữ liệu của chính họ | bong bóng AI ở mọi trang của hai khu, mục "Trợ lý AI" ở menu trái của luật sư và nút "✦ Trợ lý AI" trên header của admin (trang đầy đủ `/lawyer/assistant`, `/admin/assistant`): lịch hẹn, khách, thu nhập (luật sư); số liệu nền tảng, việc cần xử lý, tra phiên/tài khoản (admin). AI chỉ đọc qua công cụ cố định, thẻ "Xem chi tiết" mở đúng màn ([`staff-ai-assistant.md`](./staff-ai-assistant.md)) |
 
 ## 3.3. Luật sư
 

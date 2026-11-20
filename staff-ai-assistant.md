@@ -146,18 +146,52 @@ Câu trả lời luôn nói rõ đang tính theo nghĩa nào và khoảng ngày 
 
 ## 8. Giao diện
 
-**Web (cổng luật sư, sau đó cổng admin)**
+**Web, khu luật sư** (L2): mục "Trợ lý AI" ở menu trái → trang
+`/lawyer/assistant`; bong bóng tròn góc phải dưới mọi trang (nút tin nhắn
+xếp ngay trên), mở panel cạnh trang và giữ nó khi chuyển trang (từ A2),
+nút "Mở rộng" sang trang đầy đủ; điện thoại thì panel phủ toàn màn hình,
+bấm link thì thu lại. Bong bóng và nút tin
+nhắn ẩn trên chính trang trợ lý. Panel và trang dùng chung cuộc trò chuyện.
+Ở A2 đã thử đổi khu luật sư theo khu admin, Hoàng chọn giữ như cũ.
 
-- Mục "Trợ lý AI" trong menu trái → trang `/lawyer/assistant` (cột lịch sử
-  cuộc trò chuyện như `/assistant` của khách, dùng lại `chat-interface.tsx`).
-- Bong bóng tròn đỏ icon AI ở góc phải mọi trang trong cổng (nút tin nhắn
-  xếp ngay trên nó, như phía khách). Màn rộng: mở panel chat ở góc phải
-  (vừa hỏi vừa xem màn đang mở, bấm thẻ "Xem chi tiết" thì trang đổi còn
-  panel vẫn mở) kèm nút "Mở rộng" sang `/lawyer/assistant`. Màn hẹp: panel
-  phủ toàn màn hình như phía khách, bấm thẻ thì panel thu lại để thấy
-  trang. Bong bóng và nút tin nhắn ẩn trên chính trang trợ lý (cửa sổ gọi
-  điện nằm ngoài cổng nên không có).
-- Panel và trang dùng **chung** danh sách cuộc trò chuyện.
+**Web, khu admin** (A2, 2026-11-20; Hoàng sẽ xem lại). Các hệ thống quản trị
+lớn không đặt trợ lý thành một trang trong menu mà mở nó từ header — Gemini
+Cloud Assist (Google Cloud: icon ✦ trên thanh công cụ, có "Open in full
+page"), Amazon Q (AWS Console), Agentforce (Salesforce), Rovo
+(Jira/Confluence: "Ask Rovo" cạnh avatar, kèm nút tròn góc phải), Sidekick
+(Shopify: có chế độ toàn màn hình vẫn giữ menu trái). Trợ lý là thứ hỏi
+**trong lúc** xem trang khác. Hoàng chọn giữ bong bóng để hỏi nhanh, và cho
+nút header mở trợ lý phủ cả vùng nội dung thay vì một panel hẹp bên phải.
+
+```
+Bong bóng (hỏi nhanh)                Nút header (phủ vùng nội dung)
+┌──────┬──────────────────────┐      ┌──────┬──────────────────────┐
+│ Menu │ ☰ ...  [✦ Trợ lý AI]🔔│      │ Menu │ ☰ ...  [✦ Trợ lý AI]🔔│
+│      ├──────────────────────┤      │      ├────────┬─────────────┤
+│      │ Trang     ┌────────┐ │      │      │Lịch sử │ Xin chào,  ✕│
+│      │ đang xem  │ panel  │ │      │      │cuộc trò│ [Hỏi tôi..] │
+│      │           │  chat  │ │      │      │chuyện  │ [gợi ý][..] │
+│      │           └────────┘ │      │      │        │             │
+│      │                      │      │      │        │             │
+│      │                 (🤖)  │      │      │        │             │
+└──────┴──────────────────────┘      └──────┴────────┴─────────────┘
+```
+
+- **Bong bóng** tròn góc phải dưới mọi trang của khu: panel nhỏ cạnh trang
+  như khu luật sư, bấm thẻ "Xem chi tiết" thì
+  trang đổi còn panel vẫn mở; điện thoại thì panel phủ toàn màn hình, bấm
+  thẻ thì thu lại. Nút "Mở rộng" của panel chuyển sang bản phủ nội dung,
+  cùng cuộc trò chuyện.
+- **Nút "✦ Trợ lý AI" trên header** (điện thoại chỉ còn icon), phím tắt
+  Ctrl+J / ⌘J: trợ lý trượt từ phải vào, phủ cả vùng nội dung (dưới header,
+  cạnh menu trái), bố trí như trang đầy đủ (cột lịch sử, lời chào ở giữa).
+  Trang bên dưới giữ nguyên (bộ lọc, ô tìm kiếm, vị trí cuộn), URL không đổi;
+  đóng bằng ✕, nút header hoặc phím tắt là quay lại đúng chỗ. Bấm thẻ "Xem
+  chi tiết" thì sang trang đó và bản phủ đóng lại. Trong lúc mở, bong bóng
+  và thẻ tiến độ nạp tài liệu ẩn đi (chúng nằm đè ô nhập).
+- Không có mục trong menu trái. Trang `/admin/assistant` vẫn có cho link và
+  `/assistant` của admin; trên trang này không có bong bóng và nút header.
+- Bong bóng, bản phủ và trang dùng **chung** danh sách cuộc trò chuyện.
 
 **App (khu luật sư), theo mẫu Tammi của Viettel** (§4.1 mục 14 của
 `mobile-app.md`: nút nổi tròn đỏ cho hành động chính)
@@ -205,7 +239,7 @@ Câu trả lời luôn nói rõ đang tính theo nghĩa nào và khoảng ngày 
 
 L0–L3 (phần luật sư) gộp **một PR** mỗi repo vào `develop` (fe-be PR #92,
 ai PR #26), mỗi bước một commit trên nhánh `feat/lawyer-ai-assistant`.
-A1–A2 (admin) cũng vậy: fe-be PR #94, ai PR #27, nhánh
+A1–A2 (admin) cũng vậy: fe-be PR #94, ai PR #29, nhánh
 `feat/admin-ai-assistant`.
 
 | Bước | Nội dung | Trạng thái |
@@ -215,8 +249,8 @@ A1–A2 (admin) cũng vậy: fe-be PR #94, ai PR #27, nhánh
 | L2 | Web luật sư: bong bóng, panel, `/lawyer/assistant`, thẻ "Xem chi tiết" | ✅ fe-be PR #92, ai PR #26 (chi tiết ở mục 13) |
 | L3 | App luật sư: nút nổi + trang riêng kiểu Tammi | ✅ fe-be PR #92 (chi tiết ở mục 14) |
 | L3b | App luật sư: nút AI kéo đi được như bong bóng chat, bóng đổ nổi hơn; ô "Trợ lý AI" ở Tổng quan | ✅ fe-be PR #93 (chi tiết cuối mục 14) |
-| A1 | Backend `assistant-data/admin` + AI công cụ và prompt cho admin (mục 11) | ✅ fe-be PR #94, ai PR #27 (không thêm migration; chi tiết ở mục 15) |
-| A2 | Web admin: bong bóng, panel, `/admin/assistant` | |
+| A1 | Backend `assistant-data/admin` + AI công cụ và prompt cho admin (mục 11) | ✅ fe-be PR #94, ai PR #29 (không thêm migration; chi tiết ở mục 15) |
+| A2 | Web admin: bong bóng, nút header mở trợ lý phủ vùng nội dung, `/admin/assistant` | ✅ fe-be PR #94 (chỉ frontend; chi tiết ở mục 16) |
 
 ## 11. Công cụ cho admin
 
@@ -470,3 +504,92 @@ bằng câu dành cho admin.
 Máy không có `TAVILY_API_KEY` thì tìm web luôn rỗng: câu pháp lý kho không
 có và câu "tìm trên web giúp tôi" ra trả lời "chưa có dữ liệu". Đó là do môi
 trường, không phải lỗi; có key thì đi nhánh web như phía khách.
+
+## 16. Đã làm ở bước A2
+
+**Web** (`frontend/`, không sửa backend)
+
+- Trang `/admin/assistant` và `/admin/assistant/sessions/[slug]`, cao đúng
+  một màn hình như phía luật sư. `ownAreaPathFor` đưa admin mở
+  `/assistant…` sang đây.
+- Khu admin (mục 8): bong bóng `ChatWidget` (`basePath`, `onExpand`),
+  `AssistantButton` (header, phím tắt Ctrl+J / ⌘J) và `AssistantOverlay`
+  (trợ lý phủ vùng nội dung) trong `components/assistant-overlay.tsx`.
+  `chat-widget-store` thêm `isExpanded` (mở bản phủ thì panel nhỏ đóng và
+  ngược lại); `ChatInterface` thêm `variant="overlay"` (bố trí như trang,
+  điều hướng như widget: không đổi URL, có nút đóng) và `onExpand` (nút "Mở
+  rộng" của bong bóng mở bản phủ thay vì sang trang). Khu luật sư giữ như L2.
+- `DocumentProcessingWidget` của admin xếp trên bong bóng, ẩn khi bản phủ
+  đang mở.
+- Bản phủ đóng khi có trang khác được mở, bằng bất cứ cách nào: link trong
+  câu trả lời (vd "[Người dùng](/admin/users)" của câu hướng dẫn — trước đây
+  chỉ thẻ "Xem chi tiết" làm được), thẻ, link cùng trang khác bộ lọc
+  (`?tab=overdue`), menu trái, thông báo. Panel bong bóng trên điện thoại
+  cũng thu lại với mọi link nội bộ trong nó (cả phía khách và luật sư).
+  Ctrl/⌘+click hay link mở tab mới thì giữ nguyên. `lib/in-page-link.ts`,
+  lắng nghe ở khung chứa thay cho `onNavigate` của từng thẻ.
+- Panel bong bóng ở khu luật sư và admin (`ChatWidget persistent`) giữ
+  nguyên khi chuyển trang, dù bằng link trong nó hay bằng menu, và khi bấm
+  vào trang — như panel của các hệ thống lớn giữ cuộc trò chuyện khi chuyển
+  trang; chỉ đóng bằng nút của nó hoặc bong bóng (Hoàng chốt 2026-11-20).
+  Trước đây bấm ra ngoài là thu lại, nên link trong chat thì giữ còn menu
+  thì mất. Mở tin nhắn của luật sư thì panel đóng và ngược lại (trước đây
+  nhờ bấm ra ngoài). Trang công khai của khách giữ như cũ (bấm ra ngoài là
+  thu lại). Điện thoại: panel phủ toàn màn hình, mọi link trong nó đều thu
+  lại. Test ở `lawyer-assistant.spec.ts` và `admin-assistant.spec.ts`.
+- `ChatInterface`: lời chào, dòng phụ và 4 câu gợi ý theo vai (`STAFF_COPY`:
+  luật sư như L2; admin hỏi việc cần xử lý, doanh thu, luật sư thu nhập cao,
+  lĩnh vực thiếu luật sư), xưng hô "anh/chị". Admin cũng không có thẻ gợi ý
+  luật sư dưới câu `no_context` và thẻ hồ sơ dưới câu `lawyer_info` (trang
+  công khai không phải khu của admin). Lời chào của luật sư bỏ chữ "bạn".
+  Khung gốc của bản widget dùng `overflow-clip` thay `overflow-hidden`:
+  khung xem nguồn chờ sẵn bên phải trong khung, và trình duyệt từng cuộn
+  ngang khung `hidden` (focus/`scrollIntoView`) làm cả khung chat lệch sang.
+- Thẻ "Xem chi tiết" có icon theo trang admin như menu (`answer-links.tsx`).
+
+**AI** (sau khi gộp `develop` có ai PR #27 của Hùng: phần tĩnh của prompt
+đặt trước để Gemini cache được)
+
+- `StaffAssistantService` (luật sư và admin) chuyển thời điểm hiện tại từ
+  system prompt sang lượt người dùng (`[BÂY GIỜ LÀ]`), như
+  `LawyerAssistantService`: system prompt và khai báo công cụ giống hệt nhau
+  giữa các lần hỏi. Test: `test_system_prompt_does_not_change_with_the_time`.
+- Admin hỏi "Luật sư nào thu nhập cao nhất 30 ngày qua?" bị guard xếp
+  LAWYER (tìm luật sư, chỉ thông tin công khai) 8/8 lần, kể cả với prompt
+  guard trước khi gộp, nên trả lời "không có quyền truy cập số liệu". Nhãn
+  MY_DATA của admin (`intent_guard/staff_admin.md`) thêm quy tắc: câu có chữ
+  "luật sư" nhưng hỏi số liệu vận hành (thu nhập, số phiên, xếp hạng theo
+  các số đó, chờ duyệt, bị khiếu nại) là MY_DATA. Thử lại qua Vertex: câu đó
+  4/4 lần MY_DATA với số đúng; "top 3 luật sư làm nhiều phiên", "luật sư nào
+  bị khiếu nại nhiều nhất", "bao nhiêu luật sư chờ duyệt" ra MY_DATA; "luật
+  sư đất đai nào giỏi ở Hà Nội", "LS Nguyễn Minh Tuấn thứ 5 rảnh giờ nào"
+  vẫn LAWYER.
+- Chạy thử đủ 44 câu cho admin (9 cuộc trò chuyện theo chủ đề) thấy thêm
+  hai chỗ guard xếp nhầm, ảnh hưởng cả luật sư: hỏi CÁCH làm một việc có
+  động từ thao tác ("muốn khoá tài khoản thì làm thế nào") ra MY_DATA và trợ
+  lý dữ liệu tự bịa các bước; "tóm tắt cả cuộc trò chuyện" sau các lượt số
+  liệu ra MY_DATA (quy tắc chung chỉ coi là trình bày lại khi lịch sử đã có
+  câu trả lời pháp lý) nên chỉ tóm tắt 3 lượt cuối. `staff_admin.md` và
+  `staff_lawyer.md` thêm: hỏi cách làm là GUIDE, chỉ nhờ làm thay mới là
+  MY_DATA; dịch/tóm tắt/trình bày lại là LEGAL + `is_reformat_only` dù lịch
+  sử không có câu pháp lý. Thử lại qua Vertex: "khoá thế nào" 3/3 GUIDE,
+  "khoá giúp tôi tài khoản X" vẫn MY_DATA, tóm tắt đủ mọi lượt cho cả admin
+  và luật sư.
+
+**Kiểm thử:** `e2e/admin-assistant.spec.ts` (admin, câu trả lời AI giả lập):
+bong bóng → lời chào và gợi ý của admin → thẻ dẫn sang Rút tiền mà panel vẫn
+mở → "Mở rộng" mở bản phủ cùng câu trả lời, URL không đổi, bong bóng ẩn → ✕
+quay lại; nút header → bản phủ nằm đúng vùng nội dung (dưới header, cạnh
+menu), lời chào và 4 gợi ý, đóng thì ô tìm kiếm của trang vẫn còn chữ,
+Ctrl+J mở lại, bấm thẻ thì sang trang và bản phủ đóng; không có mục menu;
+không có thẻ gợi ý luật sư; `/assistant` dẫn tới trang đầy đủ, ở đó không có
+bong bóng và nút header; điện thoại: bấm thẻ thì panel thu lại; thẻ tiến độ
+nạp tài liệu nằm trên bong bóng, ẩn khi bản phủ mở. `lawyer-assistant.spec.ts`:
+dòng phụ mới, và chờ trang chuyển sang cuộc trò chuyện mới trước khi hỏi câu
+thứ hai (trước đây thỉnh thoảng lỗi vì câu trả lời giả lập về quá nhanh). `role-portals.spec.ts`:
+`/assistant` của admin sang `/admin/assistant`. Câu gợi ý tìm trong
+`data-testid="suggested-questions"` để không nhầm với cuộc trò chuyện cùng
+tên trong lịch sử. Đã thử thật với Gemini qua Vertex (admin: việc cần xử lý,
+số đăng ký tuần này so với tuần trước; luật sư: thu nhập tháng này so với
+tháng trước — ngày tính đúng sau khi chuyển thời điểm sang lượt người dùng);
+ảnh chụp 1440px và 390px.

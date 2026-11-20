@@ -257,6 +257,17 @@ describe('ConsultationLifecycleService (database)', () => {
         fixtures.settings.reminderBeforeMinutes,
       );
     }
+    // And by email, each with a link to their own side of the consultation.
+    const mailed = fixtures.reminders.filter(({ mail }) =>
+      mail.link.endsWith(`/${slug}`),
+    );
+    expect(mailed.map(({ to, mail }) => [to, mail.link])).toEqual([
+      [client.email, expect.stringMatching(`/consultations/${slug}$`)],
+      [
+        lawyer.user.email,
+        expect.stringMatching(`/lawyer/consultations/${slug}$`),
+      ],
+    ]);
 
     expect(await lifecycle.start(id)).toBe(false);
     await startIn(id, -1);

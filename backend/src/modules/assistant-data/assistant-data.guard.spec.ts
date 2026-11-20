@@ -8,7 +8,10 @@ import { JwtService } from '@nestjs/jwt';
 import { Role } from 'src/global/globalEnum';
 import { Repository } from 'typeorm';
 import { User } from '../user/entities/user.entity';
-import { AssistantDataTokenService } from './assistant-data-token.service';
+import {
+  AssistantDataTokenService,
+  isDataRole,
+} from './assistant-data-token.service';
 import { AssistantDataGuard } from './assistant-data.guard';
 
 const SECRET = 'test-secret';
@@ -22,6 +25,7 @@ describe('AssistantDataGuard', () => {
     users = {
       7: { id: 7, email: 'ls@x.vn', role: Role.LAWYER, isActive: true },
       8: { id: 8, email: 'c@x.vn', role: Role.USER, isActive: true },
+      9: { id: 9, email: 'admin@x.vn', role: Role.ADMIN, isActive: true },
     };
   });
 
@@ -88,6 +92,25 @@ describe('AssistantDataGuard', () => {
     await expect(guard(Role.ADMIN).canActivate(ctx)).rejects.toBeInstanceOf(
       ForbiddenException,
     );
+    const admin = context(`Bearer ${tokens.sign(9, Role.ADMIN)}`);
+    await expect(
+      guard(Role.LAWYER).canActivate(admin.ctx),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('lets an admin token into the admin routes', async () => {
+    const { ctx, request } = context(`Bearer ${tokens.sign(9, Role.ADMIN)}`);
+    await expect(guard(Role.ADMIN).canActivate(ctx)).resolves.toBe(true);
+    expect(request.user).toEqual({
+      id: 9,
+      email: 'admin@x.vn',
+      role: Role.ADMIN,
+    });
+  });
+
+  it('never signs a token for a client', () => {
+    expect(isDataRole(Role.USER)).toBe(false);
+    expect(isDataRole(Role.ADMIN)).toBe(true);
   });
 
   it('reads the account again: locked, deleted or no longer a lawyer', async () => {

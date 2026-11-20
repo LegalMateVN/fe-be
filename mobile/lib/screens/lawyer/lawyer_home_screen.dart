@@ -21,7 +21,8 @@ import '../../widgets/ui/circle_icon_button.dart';
 
 // The lawyer's overview (mobile-app.md §8.3): profile review status, the
 // "ready for an instant consultation" switch, what is waiting for them,
-// their earnings in short, shortcuts to the lawyer tabs.
+// their earnings in short, shortcuts to the lawyer tabs and the AI
+// assistant.
 class LawyerHomeScreen extends ConsumerWidget {
   const LawyerHomeScreen({super.key});
 
@@ -96,6 +97,12 @@ class LawyerHomeScreen extends ConsumerWidget {
               icon: Icons.chat_bubble_outline_rounded,
               label: l10n.tabMessages,
               onTap: () => context.go(Routes.lawyerMessages),
+            ),
+            QuickAction(
+              key: const Key('lawyerHome.assistant'),
+              icon: Icons.auto_awesome,
+              label: l10n.tabAssistantShort,
+              onTap: () => context.push(Routes.lawyerAssistant),
             ),
           ],
         ),

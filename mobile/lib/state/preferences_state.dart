@@ -50,3 +50,40 @@ class SettingsController extends Notifier<AppSettings> {
     state = AppSettings(languageCode: state.languageCode, themeMode: mode);
   }
 }
+
+// Where the lawyer left the AI bubble over their tabs (assistant_bubble.dart)
+// on this device: the side of the screen it clings to and how far down,
+// 0 = top … 1 = just above the tab bar. Starts bottom right.
+class BubblePlace {
+  const BubblePlace({this.right = true, this.down = 1});
+
+  final bool right;
+  final double down;
+}
+
+final assistantBubbleProvider =
+    NotifierProvider<AssistantBubbleController, BubblePlace>(
+      AssistantBubbleController.new,
+    );
+
+class AssistantBubbleController extends Notifier<BubblePlace> {
+  static const _rightKey = 'assistantBubble.right';
+  static const _downKey = 'assistantBubble.down';
+
+  SharedPreferences get _prefs => ref.read(sharedPreferencesProvider);
+
+  @override
+  BubblePlace build() {
+    final prefs = ref.watch(sharedPreferencesProvider);
+    return BubblePlace(
+      right: prefs.getBool(_rightKey) ?? true,
+      down: (prefs.getDouble(_downKey) ?? 1).clamp(0, 1),
+    );
+  }
+
+  Future<void> place(BubblePlace place) async {
+    state = place;
+    await _prefs.setBool(_rightKey, place.right);
+    await _prefs.setDouble(_downKey, place.down);
+  }
+}

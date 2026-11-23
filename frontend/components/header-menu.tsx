@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Moon, Sun, MoreVertical, Languages } from "lucide-react";
 import { useTheme } from "next-themes";
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,9 @@ import { useTranslation } from "@/hooks/use-translation";
 import { cn } from "@/lib/utils";
 import type { Locale } from "@/store/locale-store";
 
+// Nothing to subscribe to: only whether this render is on the client.
+const subscribeNothing = () => () => {};
+
 // triggerClassName restyles the button for colored headers (site header).
 export function HeaderMenu({
   triggerClassName,
@@ -27,9 +30,13 @@ export function HeaderMenu({
 } = {}) {
   const { resolvedTheme, setTheme } = useTheme();
   const { t, locale, setLocale } = useTranslation();
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => setMounted(true), []);
+  // The theme is only known in the browser: false on the server and on
+  // hydration, true after, without setting state from an effect.
+  const mounted = useSyncExternalStore(
+    subscribeNothing,
+    () => true,
+    () => false,
+  );
 
   const isDark = mounted && resolvedTheme === "dark";
 

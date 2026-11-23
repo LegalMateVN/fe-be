@@ -71,7 +71,12 @@ test.describe.serial("lawyer verification", () => {
     await page.waitForURL("**/lawyer/profile");
     // The portal's own sidebar, not the public site's header.
     await expect(page.getByRole("link", { name: "Lịch rảnh" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Trợ lý AI" })).toHaveCount(0);
+    // Its assistant is the portal's own page (PR #92), not the public
+    // site's /assistant.
+    await expect(page.getByRole("link", { name: "Trợ lý AI" })).toHaveAttribute(
+      "href",
+      "/lawyer/assistant",
+    );
 
     const banner = page.getByTestId("lawyer-status-banner");
     await expect(banner).toContainText("Nháp");

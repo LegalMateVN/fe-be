@@ -153,7 +153,13 @@ test.describe.serial("lawyer services, open hours and search", () => {
     // The calendar shows a month at a time: turn to the day's month first.
     const pickDay = async (day: Date) => {
       const button = page.getByRole("button", { name: dayLabel.format(day), exact: true });
-      if (!(await button.isVisible())) {
+      // The days only get their labels once the page has loaded its
+      // settings. isVisible() does not wait, so on a busy machine it said
+      // "not this month" too early and the spec turned to the wrong one.
+      const shown = await button
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .then(() => true, () => false);
+      if (!shown) {
         const next = page.getByRole("button", { name: "Tháng sau" });
         await ((await next.isEnabled()) ? next : page.getByRole("button", { name: "Tháng trước" })).click();
       }

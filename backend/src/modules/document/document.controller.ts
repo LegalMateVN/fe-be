@@ -217,7 +217,7 @@ export class DocumentController {
     res.setHeader('Content-Type', document.mimeType);
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="${encodeURIComponent(document.originalFileName)}"`,
+      `inline; filename*=UTF-8''${encodeURIComponent(document.originalFileName)}`,
     );
     stream.pipe(res);
   }
@@ -246,7 +246,7 @@ export class DocumentController {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="${encodeURIComponent(document.originalFileName)}"`,
+      `inline; filename*=UTF-8''${encodeURIComponent(document.originalFileName)}`,
     );
     stream.pipe(res);
   }

@@ -11,7 +11,10 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
-import { ChatMessageExportService } from './chat-message-export.service';
+import {
+  ChatMessageExportService,
+  DOCX_MIME_TYPE,
+} from './chat-message-export.service';
 import { ChatMessagesService } from './chat-messages.service';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { GetMessagesQueryDto } from './dto/get-messages-query.dto';
@@ -41,22 +44,13 @@ export class ChatMessagesController {
     @CurrentUser() user: any,
     @Query() query: GetMessagesQueryDto,
   ) {
-    try {
-      const data = await this.chatMessagesService.getSessionMessages(
-        +sessionId,
-        user.id,
-        query.cursor,
-        query.limit,
-      );
-      return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
-    } catch (error: any) {
-      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
-      return new ResponseData(
-        null,
-        status,
-        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const data = await this.chatMessagesService.getSessionMessages(
+      +sessionId,
+      user.id,
+      query.cursor,
+      query.limit,
+    );
+    return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Post()
@@ -66,21 +60,12 @@ export class ChatMessagesController {
     @CurrentUser() user: any,
     @Body() dto: CreateMessageDto,
   ) {
-    try {
-      const data = await this.chatMessagesService.addMessage(
-        +sessionId,
-        user.id,
-        dto,
-      );
-      return new ResponseData(data, HttpStatus.CREATED, HttpMessage.CREATED);
-    } catch (error: any) {
-      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
-      return new ResponseData(
-        null,
-        status,
-        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const data = await this.chatMessagesService.addMessage(
+      +sessionId,
+      user.id,
+      dto,
+    );
+    return new ResponseData(data, HttpStatus.CREATED, HttpMessage.CREATED);
   }
 
   @Get(':messageId/export-url')
@@ -93,21 +78,41 @@ export class ChatMessagesController {
     @Param('messageId') messageId: string,
     @CurrentUser() user: any,
   ) {
-    try {
-      const url = await this.chatMessageExportService.getExportUrl(
+    const url = await this.chatMessageExportService.getExportUrl(
+      user.id,
+      +sessionId,
+      messageId,
+    );
+    return new ResponseData({ url }, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  // The .docx itself, for the signed-in owner: the mobile app downloads it
+  // through the API it already talks to and opens it on the phone, so it
+  // needs neither BACKEND_PUBLIC_URL (localhost in development, out of a
+  // phone's reach) nor the Office viewer, which only works once the
+  // backend has a public domain.
+  @Get(':messageId/export')
+  @ApiOperation({
+    summary: 'Download an AI answer as a .docx file (signed-in owner only)',
+  })
+  async downloadExport(
+    @Param('sessionId') sessionId: string,
+    @Param('messageId') messageId: string,
+    @CurrentUser() user: any,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { buffer, fileName } =
+      await this.chatMessageExportService.buildExport(
         user.id,
         +sessionId,
         messageId,
       );
-      return new ResponseData({ url }, HttpStatus.OK, HttpMessage.OK);
-    } catch (error: any) {
-      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
-      return new ResponseData(
-        null,
-        status,
-        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    res.setHeader('Content-Type', DOCX_MIME_TYPE);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+    );
+    res.send(buffer);
   }
 
   @Post('stream')

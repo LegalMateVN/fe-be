@@ -30,19 +30,11 @@ export class ChatSessionController {
   @Post()
   @ApiOperation({ summary: 'Create a new chat session' })
   async createSession(@CurrentUser() user: any, @Body() dto: CreateSessionDto) {
-    try {
-      const data = await this.chatSessionService.createSession(
-        user.id,
-        dto.title,
-      );
-      return new ResponseData(data, HttpStatus.CREATED, HttpMessage.CREATED);
-    } catch (error) {
-      return new ResponseData(
-        null,
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const data = await this.chatSessionService.createSession(
+      user.id,
+      dto.title,
+    );
+    return new ResponseData(data, HttpStatus.CREATED, HttpMessage.CREATED);
   }
 
   @Get()
@@ -55,19 +47,8 @@ export class ChatSessionController {
     @CurrentUser() user: any,
     @Query('cursor') cursor?: string,
   ) {
-    try {
-      const data = await this.chatSessionService.getUserSessions(
-        user.id,
-        cursor,
-      );
-      return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
-    } catch (error) {
-      return new ResponseData(
-        null,
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const data = await this.chatSessionService.getUserSessions(user.id, cursor);
+    return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Get('by-slug/:slug')
@@ -80,20 +61,11 @@ export class ChatSessionController {
     @CurrentUser() user: any,
     @Param('slug') slug: string,
   ) {
-    try {
-      const data = await this.chatSessionService.getSessionBySlugForUser(
-        slug,
-        user.id,
-      );
-      return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
-    } catch (error: any) {
-      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
-      return new ResponseData(
-        null,
-        status,
-        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const data = await this.chatSessionService.getSessionBySlugForUser(
+      slug,
+      user.id,
+    );
+    return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Patch(':id')
@@ -103,20 +75,11 @@ export class ChatSessionController {
     @Param('id') id: string,
     @Body() dto: UpdateSessionDto,
   ) {
-    try {
-      const data = await this.chatSessionService.updateSession(+id, user.id, {
-        title: dto.title,
-        isPinned: dto.isPinned,
-      });
-      return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
-    } catch (error: any) {
-      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
-      return new ResponseData(
-        null,
-        status,
-        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const data = await this.chatSessionService.updateSession(+id, user.id, {
+      title: dto.title,
+      isPinned: dto.isPinned,
+    });
+    return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Patch(':id/reorder')
@@ -128,37 +91,19 @@ export class ChatSessionController {
     @Param('id') id: string,
     @Body() dto: ReorderSessionDto,
   ) {
-    try {
-      const data = await this.chatSessionService.reorderSession(
-        +id,
-        user.id,
-        dto.prevSessionId ?? null,
-        dto.nextSessionId ?? null,
-      );
-      return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
-    } catch (error: any) {
-      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
-      return new ResponseData(
-        null,
-        status,
-        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    const data = await this.chatSessionService.reorderSession(
+      +id,
+      user.id,
+      dto.prevSessionId ?? null,
+      dto.nextSessionId ?? null,
+    );
+    return new ResponseData(data, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete a chat session and all of its messages' })
   async deleteSession(@CurrentUser() user: any, @Param('id') id: string) {
-    try {
-      await this.chatSessionService.deleteSession(+id, user.id);
-      return new ResponseData(null, HttpStatus.OK, HttpMessage.OK);
-    } catch (error: any) {
-      const status = error.status || HttpStatus.INTERNAL_SERVER_ERROR;
-      return new ResponseData(
-        null,
-        status,
-        error.message || HttpMessage.INTERNAL_SERVER_ERROR,
-      );
-    }
+    await this.chatSessionService.deleteSession(+id, user.id);
+    return new ResponseData(null, HttpStatus.OK, HttpMessage.OK);
   }
 }

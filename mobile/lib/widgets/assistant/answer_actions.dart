@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/chat.dart';
+import '../../services/core/api_exception.dart';
+import '../../services/file_opener.dart';
 import '../../state/assistant_state.dart';
 import '../../state/thinking_level_state.dart';
 import '../../theme/tokens/colors.dart';
@@ -41,23 +42,33 @@ class _AnswerActionsState extends ConsumerState<AnswerActions> {
     });
   }
 
-  // "download": the backend forces a file download; "view": the same link
-  // through Microsoft's Office viewer, as the web does.
+  // The .docx is downloaded through the API, then "view" shows it in the
+  // phone's viewer (Quick Look on iOS, which can share or save it too) and
+  // "share" opens the share sheet (Save to Files, AirDrop, mail...). The
+  // app used to open the web's link in Safari or the Office viewer, which
+  // a phone cannot reach while the backend runs on localhost.
   Future<void> _export({required bool view}) async {
     final l10n = AppLocalizations.of(context);
     final session = ref.read(assistantProvider).session;
     if (session == null) return;
+    // Where the share sheet points from on an iPad: this row.
+    final box = context.findRenderObject() as RenderBox?;
+    final origin = box == null
+        ? null
+        : box.localToGlobal(Offset.zero) & box.size;
     setState(() => _exporting = true);
     try {
-      final url = await ref
+      final file = await ref
           .read(chatServiceProvider)
-          .exportUrl(session.id, widget.message.id);
-      final target = view
-          ? Uri.https('view.officeapps.live.com', '/op/view.aspx', {
-              'src': '$url${url.contains('?') ? '&' : '?'}disposition=inline',
-            })
-          : Uri.parse(url);
-      await launchUrl(target, mode: LaunchMode.externalApplication);
+          .exportAnswer(session.id, widget.message.id);
+      final opener = ref.read(fileOpenerProvider);
+      if (view) {
+        await opener.open(file.bytes, file.fileName);
+      } else {
+        await opener.share(file.bytes, file.fileName, origin: origin);
+      }
+    } on ApiException catch (error) {
+      if (mounted) showToast(context, error.message ?? l10n.exportError);
     } on Object {
       if (mounted) showToast(context, l10n.exportError);
     } finally {
@@ -164,18 +175,19 @@ class _AnswerActionsState extends ConsumerState<AnswerActions> {
                   onSelected: (view) => _export(view: view),
                   itemBuilder: (_) => [
                     PopupMenuItem(
-                      key: const Key('answer.exportDownload'),
-                      value: false,
+                      key: const Key('answer.exportView'),
+                      value: true,
                       child: ListTile(
-                        leading: const Icon(Icons.download_rounded),
-                        title: Text(l10n.exportDownload),
+                        leading: const Icon(Icons.description_outlined),
+                        title: Text(l10n.exportView),
                       ),
                     ),
                     PopupMenuItem(
-                      value: true,
+                      key: const Key('answer.exportDownload'),
+                      value: false,
                       child: ListTile(
-                        leading: const Icon(Icons.open_in_new_rounded),
-                        title: Text(l10n.exportView),
+                        leading: const Icon(Icons.ios_share_rounded),
+                        title: Text(l10n.exportDownload),
                       ),
                     ),
                   ],

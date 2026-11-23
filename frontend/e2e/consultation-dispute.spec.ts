@@ -72,6 +72,7 @@ test.describe.serial("reports and disputes", () => {
 
     await request.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: clientName,
         email: clientEmail,
         phone: "0912345678",

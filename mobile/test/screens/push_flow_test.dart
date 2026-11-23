@@ -157,10 +157,9 @@ void main() {
     await start(tester);
     await tester.tap(find.text('Account'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.byKey(const Key('account.logout')),
-      300,
-    );
+    // To the end of the page, clear of the floating tab bar.
+    await tester.drag(find.byType(ListView).first, const Offset(0, -800));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('account.logout')));
     await tester.pumpAndSettle();
     final confirm = find.byKey(const Key('dialog.confirm'));

@@ -122,6 +122,7 @@ test.describe("account deletion", () => {
 async function registerUser(request: APIRequestContext, email: string) {
   const response = await request.post(`${API_URL}/auth/register`, {
     data: {
+      acceptTerms: true,
       name: "Người Dùng Kiểm Thử",
       email,
       phone: "0912345678",

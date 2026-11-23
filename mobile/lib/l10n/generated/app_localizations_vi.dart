@@ -2157,6 +2157,41 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không xem được câu trả lời trong ứng dụng lúc này. Bạn vẫn có thể lưu hoặc chia sẻ file Word để mở bằng ứng dụng khác.';
 
   @override
+  String get legalTermsOfUse => 'Điều khoản sử dụng';
+
+  @override
+  String get legalPrivacyPolicy => 'Chính sách bảo mật';
+
+  @override
+  String get legalLawyerTerms => 'Quy định dành cho luật sư';
+
+  @override
+  String get legalSectionTitle => 'Điều khoản & chính sách';
+
+  @override
+  String get legalSectionHint => 'Điều khoản sử dụng, chính sách bảo mật';
+
+  @override
+  String get legalAgreePrefix => 'Tôi đã đọc và đồng ý với';
+
+  @override
+  String get legalAnd => 'và';
+
+  @override
+  String get legalRequired => 'Bạn cần đồng ý với các điều khoản để đăng ký.';
+
+  @override
+  String legalAcceptedOn(String version, String date) {
+    return 'Bạn đã đồng ý phiên bản $version vào ngày $date.';
+  }
+
+  @override
+  String get legalLoadError => 'Không tải được văn bản. Vui lòng thử lại.';
+
+  @override
+  String get legalNotFound => 'Không tìm thấy văn bản này.';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

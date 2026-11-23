@@ -17,7 +17,7 @@ import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
 import { t } from 'src/i18n/messages';
 import { LawyerProfileService } from '../lawyer/lawyer-profile.service';
-import { CreateUserDto } from '../user/dto/createUserRequest.dto';
+import { RegisterUserDto } from './dto/registerUser.dto';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
 import {
@@ -65,7 +65,7 @@ export class AuthController {
     description: 'Registered; the verification email is on its way.',
   })
   async register(
-    @Body() createUserDto: CreateUserDto,
+    @Body() createUserDto: RegisterUserDto,
   ): Promise<ResponseData<User>> {
     const newUser = await this.userService.registerAsUser(createUserDto);
     await this.userService.sendVerificationEmail(newUser);
@@ -89,7 +89,7 @@ export class AuthController {
     description: 'Registered; the verification email is on its way.',
   })
   async registerLawyer(
-    @Body() createUserDto: CreateUserDto,
+    @Body() createUserDto: RegisterUserDto,
   ): Promise<ResponseData<User>> {
     const newUser =
       await this.lawyerProfileService.registerLawyer(createUserDto);

@@ -31,6 +31,10 @@ export interface User {
   // Self-deletions only; deletionNote is the user's own words for "other".
   deletionReason?: DeletionReason | null;
   deletionNote?: string | null;
+  // When this account agreed to the legal documents at sign-up, and to
+  // which version (lib/legal.ts). Null for older accounts and admins.
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
 }
 
 export interface CreateUserPayload {

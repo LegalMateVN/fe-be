@@ -308,6 +308,7 @@ export async function createApprovedLawyer(
 ): Promise<ApprovedLawyer> {
   const register = await request.post(`${API_URL}/auth/register-lawyer`, {
     data: {
+      acceptTerms: true,
       name: lawyer.name,
       email: lawyer.email,
       phone: "0912345678",

@@ -32,6 +32,7 @@ test.describe("email confirmation at sign-up", () => {
     await page.locator('input[type="date"]').fill("1995-05-05");
     await page.locator('input[type="password"]').nth(0).fill(STRONG_PASSWORD);
     await page.locator('input[type="password"]').nth(1).fill(STRONG_PASSWORD);
+    await page.getByTestId("register-accept-terms").check();
     await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
 
     const sent = page.getByTestId("verification-email-sent");

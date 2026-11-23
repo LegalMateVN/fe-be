@@ -1218,8 +1218,8 @@ không lặp dòng. Ô tìm kiếm hỏi server (`q`, `unaccent(LOWER(...)) LIKE
 như các ô tìm tên khác: không phân biệt dấu và hoa thường, "vinh" ra "Vĩnh"; ký
 tự `%` `_` là chữ thường), nên tìm thấy cả hội thoại chưa tải; tài khoản đã xoá không còn tên để khớp. Một lượt đồng bộ chỉ nạp lại trang
 đầu và đặt lên phần đã cuộn tới, giữ nguyên cursor của trang kế. Người bên kia
-của cả trang lấy trong một truy vấn. `GET /conversations` vẫn trả toàn bộ, giữ cho
-các bản app đã cài trên máy người dùng.
+của cả trang lấy trong một truy vấn. Không còn route trả toàn bộ hộp thư
+(`GET /conversations` đã bỏ).
 
 **Đồng bộ** (`GET /realtime/chat-sync?cursor=&limit=`). Quét tin nhắn của chính
 mình, mới nhất trước, phân trang bằng cursor đặc (base64 của `ownerId` +

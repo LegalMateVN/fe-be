@@ -2582,10 +2582,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get copy => 'Copy';
 
   @override
-  String get exportDownload => 'Download as Word';
+  String get exportDownload => 'Save / share as Word';
 
   @override
-  String get exportView => 'View on Microsoft Office';
+  String get exportView => 'View as Word';
 
   @override
   String get exportError => 'Couldn\'t make the Word file. Please try again.';

@@ -196,7 +196,7 @@ export default function LawyerReviewPage() {
 
   if (loadError) {
     return (
-      <div className="mx-auto max-w-5xl">
+      <div>
         {backLink}
         <div className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive">
           <AlertCircle className="size-5" /> {loadError}
@@ -217,7 +217,7 @@ export default function LawyerReviewPage() {
   const isPending = lawyer.verificationStatus === "pending";
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       {backLink}
 
       <div className="mb-5 flex flex-col gap-4 rounded-lg border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">

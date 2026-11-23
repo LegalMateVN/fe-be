@@ -2,7 +2,7 @@
 
 import { Search, X, Zap } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { practiceAreaName } from "@/components/home/home-shared";
 import { LawyerCard } from "@/components/home/lawyers-section";
@@ -15,6 +15,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { formatVnd } from "@/lib/booking-slots";
+import { followsInPageLink } from "@/lib/in-page-link";
 import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import { getLawyerDirectory, getLawyerProvinces } from "@/services/lawyer-directory.service";
@@ -92,8 +93,27 @@ function LawyerSearch() {
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
+  // Set once a link to another page is followed (a lawyer's card, the
+  // header). That page only takes over once it has loaded, and meanwhile a
+  // search still waiting out the debounce would router.replace back to
+  // this list and cancel the navigation: typing a name and clicking the
+  // card within 350 ms sent the client back to the results.
+  const leaving = useRef(false);
   useEffect(() => {
-    if (debouncedSearch === urlQuery) return;
+    const onClick = (event: MouseEvent) => {
+      if (!followsInPageLink(event)) return;
+      const anchor = (event.target as Element).closest("a[href]");
+      const href = anchor?.getAttribute("href") ?? "";
+      if (new URL(href, window.location.origin).pathname !== pathname) {
+        leaving.current = true;
+      }
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (leaving.current || debouncedSearch === urlQuery) return;
     setParams({ q: debouncedSearch });
     // Only reacts to the debounced text; setParams reads the latest URL.
     // eslint-disable-next-line react-hooks/exhaustive-deps

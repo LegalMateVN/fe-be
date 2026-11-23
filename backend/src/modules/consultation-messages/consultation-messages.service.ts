@@ -790,19 +790,10 @@ export class ConsultationMessagesService {
     };
   }
 
-  // Every thread of this person, newest spoken first, with a preview. The
-  // whole list in one go: GET /conversations, which the mobile app reads.
-  async inbox(viewer: MessageViewer): Promise<ChatThread[]> {
-    const threads = await this.conversations.listWithOtherParty(
-      viewer.userId,
-      viewer.isLawyer,
-    );
-    return this.toThreads(viewer, threads);
-  }
-
-  // One page of the same list, for the web's thread column, which loads
-  // more as it scrolls; `search` filters by the other side's name on the
-  // server, so it finds threads not loaded yet.
+  // One page of this person's threads, newest spoken first, with a
+  // preview — the web's thread column and the app's inbox load more as
+  // they scroll; `search` filters by the other side's name on the server,
+  // so it finds threads not loaded yet.
   async inboxPage(
     viewer: MessageViewer,
     options: { cursor?: string; limit?: number; search?: string } = {},

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legalmate/screens/assistant/answer_pdf_screen.dart';
 import 'package:legalmate/services/chat_service.dart';
 import 'package:legalmate/services/core/api_exception.dart';
 import 'package:legalmate/services/file_opener.dart';
@@ -98,6 +99,13 @@ void main() {
           },
         ),
       )
+      ..on(
+        'GET /chats/sessions/4/messages/m1/export/pdf',
+        (_) => FakeResponse.file(
+          utf8.encode('%PDF-1.7'),
+          headers: {'Content-Type': 'application/pdf'},
+        ),
+      )
       ..on('GET /chats/attachments/content', (request) {
         final key = request.queryParameters['objectKey'] as String;
         return key.endsWith('.png')
@@ -136,19 +144,58 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('views the answer as a Word file named after the chat', (
+  // "View" shows the Word file in the app as the PDF the backend made of
+  // it, instead of handing the .docx to the phone: many Android phones have
+  // no app that opens Word files (the PDF itself is checked on a device,
+  // integration_test/assistant_files_test.dart).
+  testWidgets('views the answer in the app as a PDF of the Word file', (
     tester,
   ) async {
     await openConversation(tester);
-    await pickExport(tester, 'answer.exportView');
+    await tester.tap(find.byKey(const Key('answer.more.m1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('answer.exportView')));
+    // Not pumpAndSettle: the screen waits on the temporary directory, a
+    // plugin the widget test doesn't run, so its spinner never settles.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
+    expect(find.byType(AnswerPdfScreen), findsOneWidget);
     expect(
-      backend.requestsTo('GET /chats/sessions/4/messages/m1/export'),
+      backend.requestsTo('GET /chats/sessions/4/messages/m1/export/pdf'),
       hasLength(1),
     );
-    expect(opener.opened.single.$1, 'Thừa kế nhà đất.docx');
-    expect(utf8.decode(opener.opened.single.$2), 'PK docx');
+    expect(
+      backend.requestsTo('GET /chats/sessions/4/messages/m1/export'),
+      isEmpty,
+    );
+    expect(opener.opened, isEmpty);
     expect(opener.shared, isEmpty);
+  });
+
+  testWidgets('when the PDF cannot be made, says so and offers the Word file', (
+    tester,
+  ) async {
+    backend.on(
+      'GET /chats/sessions/4/messages/m1/export/pdf',
+      (_) => FakeResponse.error(
+        503,
+        'Không hiển thị được tài liệu này, vui lòng thử lại sau',
+      ),
+    );
+    await openConversation(tester);
+    await pickExport(tester, 'answer.exportView');
+
+    expect(find.byKey(const Key('answer.pdfFailed')), findsOneWidget);
+    expect(
+      find.text('Không hiển thị được tài liệu này, vui lòng thử lại sau'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('answer.pdfShareWord')));
+    await tester.pumpAndSettle();
+    expect(opener.shared.single.$1, 'Thừa kế nhà đất.docx');
+    expect(utf8.decode(opener.shared.single.$2), 'PK docx');
   });
 
   testWidgets('saves or shares the Word file through the share sheet', (
@@ -170,13 +217,13 @@ void main() {
       ),
     );
     await openConversation(tester);
-    await pickExport(tester, 'answer.exportView');
+    await pickExport(tester, 'answer.exportDownload');
 
     expect(
       find.text('Không tạo được file Word, vui lòng thử lại sau'),
       findsOneWidget,
     );
-    expect(opener.opened, isEmpty);
+    expect(opener.shared, isEmpty);
   });
 
   testWidgets('opens a sent DOCX as the PDF the backend made of it', (

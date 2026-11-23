@@ -307,6 +307,18 @@ class ChatService {
         );
       });
 
+  // The same Word file as a PDF (converted by the backend), shown in the
+  // app's own PDF viewer: an Android phone often has no app that opens
+  // .docx, so "view" can't hand the Word file to the system.
+  Future<Uint8List> exportAnswerPdf(int sessionId, String messageId) =>
+      guardApi(() async {
+        final response = await _dio.get<List<int>>(
+          '/chats/sessions/$sessionId/messages/$messageId/export/pdf',
+          options: Options(responseType: ResponseType.bytes),
+        );
+        return Uint8List.fromList(response.data!);
+      });
+
   // A file attachment, named for the phone's viewer: Quick Look picks it
   // by the extension, so a DOCX served as a PDF is named .pdf.
   Future<DownloadedFile> attachmentContent(ChatAttachment attachment) async {

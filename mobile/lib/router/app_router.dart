@@ -14,6 +14,7 @@ import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
 import '../screens/client/client_home_screen.dart';
 import '../screens/consultations/consultations_screen.dart';
+import '../screens/assistant/answer_pdf_screen.dart';
 import '../screens/assistant/document_viewer_screen.dart';
 import '../screens/common/splash_screen.dart';
 import '../screens/lawyer/lawyer_consultations_screen.dart';
@@ -96,6 +97,14 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => DocumentViewerScreen(
           documentId: int.parse(state.pathParameters['id']!),
           page: int.tryParse(state.uri.queryParameters['page'] ?? ''),
+          title: state.uri.queryParameters['title'],
+        ),
+      ),
+      slideRoute(
+        path: Routes.answerPdfViewer,
+        builder: (_, state) => AnswerPdfScreen(
+          sessionId: int.parse(state.pathParameters['sessionId']!),
+          messageId: state.pathParameters['messageId']!,
           title: state.uri.queryParameters['title'],
         ),
       ),

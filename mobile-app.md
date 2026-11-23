@@ -71,7 +71,11 @@ chia các bước còn lại cho Hùng và Hoàng làm song song (§11).
   tải thẳng qua API (`GET /documents/:id/display-content`,
   `GET /chats/sessions/:id/messages/:id/export`,
   `GET /chats/attachments/content`) rồi mở bằng Quick Look / bảng chia sẻ
-  (`lib/services/file_opener.dart`, gói `open_filex` + `share_plus`).
+  (`lib/services/file_opener.dart`, gói `open_filex` + `share_plus`). Riêng
+  "Xem file Word" hiện bản PDF của chính file Word đó
+  (`…/export/pdf`) trong trình xem PDF của app (`AnswerPdfScreen`): nhiều máy
+  Android không có app mở .docx, đưa file Word cho máy mở thì lỗi; chuyển PDF
+  lỗi thì màn đó vẫn cho lưu / chia sẻ file Word.
 - Xem DOCX/TXT và xuất Word cần LibreOffice trong image backend. Dockerfile
   chọn bản theo kiến trúc máy (x86_64 / aarch64 cho Mac Apple Silicon) và
   dừng build nếu `soffice --version` không chạy; trước đó image trên Mac

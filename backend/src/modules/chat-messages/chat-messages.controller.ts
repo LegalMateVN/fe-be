@@ -116,6 +116,34 @@ export class ChatMessagesController {
     res.send(buffer);
   }
 
+  // The same Word file as a PDF, which the mobile app shows in its own
+  // viewer: an Android phone often has no app that opens .docx, so handing
+  // it the Word file to "view" failed there.
+  @Get(':messageId/export/pdf')
+  @ApiOperation({
+    summary:
+      'An AI answer as a PDF of its Word export, to view in the app (signed-in owner only)',
+  })
+  async viewExportAsPdf(
+    @Param('sessionId') sessionId: string,
+    @Param('messageId') messageId: string,
+    @CurrentUser() user: User,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { buffer, fileName } =
+      await this.chatMessageExportService.buildExportPdf(
+        user.id,
+        +sessionId,
+        messageId,
+      );
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+    );
+    res.send(buffer);
+  }
+
   @Post('stream')
   @ApiOperation({
     summary:

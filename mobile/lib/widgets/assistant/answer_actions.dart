@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/chat.dart';
+import '../../router/routes.dart';
 import '../../services/core/api_exception.dart';
 import '../../services/file_opener.dart';
 import '../../state/assistant_state.dart';
@@ -42,15 +44,22 @@ class _AnswerActionsState extends ConsumerState<AnswerActions> {
     });
   }
 
-  // The .docx is downloaded through the API, then "view" shows it in the
-  // phone's viewer (Quick Look on iOS, which can share or save it too) and
-  // "share" opens the share sheet (Save to Files, AirDrop, mail...). The
-  // app used to open the web's link in Safari or the Office viewer, which
-  // a phone cannot reach while the backend runs on localhost.
+  // "view" opens the Word file in the app as a PDF the backend made of it
+  // (AnswerPdfScreen): handing the .docx to the phone failed on Android
+  // phones with no app that opens Word files. "share" downloads the .docx
+  // through the API and opens the share sheet (Save to Files, AirDrop,
+  // mail...). The app used to open the web's link in Safari or the Office
+  // viewer, which a phone cannot reach while the backend runs on localhost.
   Future<void> _export({required bool view}) async {
     final l10n = AppLocalizations.of(context);
     final session = ref.read(assistantProvider).session;
     if (session == null) return;
+    if (view) {
+      context.push(
+        Routes.answerPdf(session.id, widget.message.id, title: session.title),
+      );
+      return;
+    }
     // Where the share sheet points from on an iPad: this row.
     final box = context.findRenderObject() as RenderBox?;
     final origin = box == null
@@ -61,12 +70,9 @@ class _AnswerActionsState extends ConsumerState<AnswerActions> {
       final file = await ref
           .read(chatServiceProvider)
           .exportAnswer(session.id, widget.message.id);
-      final opener = ref.read(fileOpenerProvider);
-      if (view) {
-        await opener.open(file.bytes, file.fileName);
-      } else {
-        await opener.share(file.bytes, file.fileName, origin: origin);
-      }
+      await ref
+          .read(fileOpenerProvider)
+          .share(file.bytes, file.fileName, origin: origin);
     } on ApiException catch (error) {
       if (mounted) showToast(context, error.message ?? l10n.exportError);
     } on Object {

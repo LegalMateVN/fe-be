@@ -55,7 +55,7 @@ export default function AdminConsultationPage() {
 
   if (loadError) {
     return (
-      <div className="mx-auto max-w-4xl space-y-4">
+      <div className="space-y-4">
         <BackLink href="/admin/consultations" label={t("adminConsultations.title")} />
         <p className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
           <AlertCircle className="size-5" />
@@ -74,7 +74,7 @@ export default function AdminConsultationPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5" data-testid="admin-consultation-detail">
+    <div className="space-y-5" data-testid="admin-consultation-detail">
       <BackLink href="/admin/consultations" label={t("adminConsultations.title")} />
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-1 text-2xl font-bold">{consultation.serviceName}</h1>

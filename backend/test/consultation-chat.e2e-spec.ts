@@ -160,6 +160,10 @@ describe('ConsultationMessagesService (database)', () => {
     });
   }
 
+  // The inbox's first page: every test viewer has only a few threads.
+  const inboxOf = async (viewer: { userId: number; isLawyer: boolean }) =>
+    (await messages.inboxPage(viewer)).threads;
+
   const asClient = (room: Room) => ({
     userId: room.client.id,
     isLawyer: false,
@@ -300,7 +304,7 @@ describe('ConsultationMessagesService (database)', () => {
     // The sender has nothing unread of their own.
     await expect(messages.unreadCount(room.client.id)).resolves.toBe(0);
 
-    const inbox = await messages.inbox(asLawyer(room));
+    const inbox = await inboxOf(asLawyer(room));
     expect(inbox[0].conversationSlug).toBe(room.conversation.slug);
     expect(inbox[0].lastMessage?.content).toBe('Tin thứ nhất');
     expect(inbox[0].lastMessage?.mine).toBe(false);
@@ -346,10 +350,9 @@ describe('ConsultationMessagesService (database)', () => {
       cursor = page.nextCursor;
     }
     expect(seen).toEqual(expected);
-    // The whole list (GET /conversations, the mobile app) is unchanged.
-    const whole = await messages.inbox(viewer);
-    expect(whole.map((thread) => thread.conversationSlug)).toEqual(expected);
-    expect(whole[0].otherParty.name).toMatch(/^Khách Trang 0 /);
+    // The other side of every row comes from one lookup for the page.
+    const firstPage = await messages.inboxPage(viewer, { limit: 2 });
+    expect(firstPage.threads[0].otherParty.name).toMatch(/^Khách Trang 0 /);
 
     // A name not loaded yet is found by the server, case and all.
     const found = await messages.inboxPage(viewer, { search: 'khách trang 3' });
@@ -673,7 +676,7 @@ describe('ConsultationMessagesService (database)', () => {
 
       // The inbox reads the file by kind, not by the name the sender
       // happened to give it.
-      const [thread] = await messages.inbox(asClient(room));
+      const [thread] = await inboxOf(asClient(room));
       expect(thread.lastMessage?.content).toBe('Đã gửi 1 ảnh');
 
       const twoFiles = await messages.sendFile(
@@ -684,7 +687,7 @@ describe('ConsultationMessagesService (database)', () => {
         randomUUID(),
       );
       expect(twoFiles.content).toBe('');
-      const [withFiles] = await messages.inbox(asClient(room));
+      const [withFiles] = await inboxOf(asClient(room));
       expect(withFiles.lastMessage?.content).toBe('Đã gửi 2 ảnh');
     });
 
@@ -1116,7 +1119,7 @@ describe('ConsultationMessagesService (database)', () => {
         ForbiddenException,
       );
       // The inbox says so too.
-      const [thread] = (await messages.inbox(asLawyer(room))).filter(
+      const [thread] = (await inboxOf(asLawyer(room))).filter(
         (candidate) => candidate.conversationSlug === room.conversation.slug,
       );
       expect(thread.lastMessage?.content).toBe('Ảnh gì vậy?');
@@ -1166,7 +1169,7 @@ describe('ConsultationMessagesService (database)', () => {
         mimeType: 'audio/ogg',
         durationMs: 4200,
       });
-      const [thread] = (await messages.inbox(asLawyer(room))).filter(
+      const [thread] = (await inboxOf(asLawyer(room))).filter(
         (candidate) => candidate.conversationSlug === room.conversation.slug,
       );
       expect(thread.lastMessage?.content).toBe('Tin nhắn thoại');

@@ -38,7 +38,6 @@ import { User } from '../user/entities/user.entity';
 import { MAX_CONSULTATION_ATTACHMENT_SIZE } from './consultation-attachment.service';
 import {
   ChatRoom,
-  ChatThread,
   ChatThreadPage,
   ConsultationMessagesService,
   CurrentCallView,
@@ -79,16 +78,8 @@ const UPLOAD_RATE_LIMIT = {
 export class ConsultationMessagesController {
   constructor(private readonly messages: ConsultationMessagesService) {}
 
-  @Get()
-  @ApiOperation({ summary: 'My conversations, newest spoken first' })
-  async inbox(@CurrentUser() user: User): Promise<ResponseData<ChatThread>> {
-    const threads = await this.messages.inbox(viewer(user));
-    return new ResponseData(threads, HttpStatus.OK, HttpMessage.OK);
-  }
-
-  // Declared above :slug, like the routes below. The web's thread column
-  // reads the inbox a page at a time; GET /conversations stays whole for
-  // the mobile app.
+  // Declared above :slug, like the routes below. The web and the app read
+  // the inbox a page at a time.
   @Get('threads')
   @ApiOperation({
     summary: 'One page of my conversations, newest spoken first',

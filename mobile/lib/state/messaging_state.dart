@@ -22,11 +22,154 @@ final unreadMessagesProvider = FutureProvider.autoDispose<int>((ref) async {
   return ref.watch(conversationServiceProvider).unreadCount();
 });
 
-final inboxProvider = FutureProvider.autoDispose<List<ChatThread>>((ref) async {
-  if (ref.watch(chatUserIdProvider) == null) return const [];
-  ref.watch(syncTickProvider);
-  return ref.watch(conversationServiceProvider).inbox();
-});
+// What the inbox holds: the threads loaded so far for one search, and
+// where the next page starts.
+class InboxState {
+  const InboxState({
+    this.search = '',
+    this.threads,
+    this.nextCursor,
+    this.loadingMore = false,
+    this.error,
+  });
+
+  final String search;
+  // Null until the first page of `search` is in.
+  final List<ChatThread>? threads;
+  final String? nextCursor;
+  final bool loadingMore;
+  // Why the first page could not be read; a failed refresh or next page
+  // keeps what is shown.
+  final ApiException? error;
+
+  bool get hasMore => nextCursor != null;
+
+  InboxState copyWith({
+    List<ChatThread>? threads,
+    String? Function()? nextCursor,
+    bool? loadingMore,
+    ApiException? Function()? error,
+  }) => InboxState(
+    search: search,
+    threads: threads ?? this.threads,
+    nextCursor: nextCursor != null ? nextCursor() : this.nextCursor,
+    loadingMore: loadingMore ?? this.loadingMore,
+    error: error != null ? error() : this.error,
+  );
+}
+
+// A fresh first page laid over what is already loaded. Threads only ever
+// move up (a new message), so anything loaded that is not on the fresh
+// page still belongs below it, in the order it had, and the next page
+// still starts where it did (the web's mergeFirstPage).
+List<ChatThread> mergeFirstPage(List<ChatThread> loaded, ChatThreadPage page) {
+  final onPage = {for (final thread in page.threads) thread.conversationSlug};
+  return [
+    ...page.threads,
+    for (final thread in loaded)
+      if (!onPage.contains(thread.conversationSlug)) thread,
+  ];
+}
+
+final inboxProvider = NotifierProvider.autoDispose<InboxController, InboxState>(
+  InboxController.new,
+);
+
+// The inbox (the web's MessengerThreads): a page at a time, the next one
+// as the list scrolls to its end, searched on the server. Every sync
+// reloads the first page only, keeping the pages scrolled to.
+class InboxController extends Notifier<InboxState> {
+  // Bumped by a new search: answers for an older one are dropped.
+  int _generation = 0;
+
+  ConversationService get _service => ref.read(conversationServiceProvider);
+
+  @override
+  InboxState build() {
+    if (ref.watch(chatUserIdProvider) == null) {
+      return const InboxState(threads: []);
+    }
+    ref.listen(syncTickProvider, (_, _) => refresh());
+    Future.microtask(refresh);
+    return const InboxState();
+  }
+
+  // A new search replaces the list (spinner until its first page is in).
+  Future<void> search(String text) {
+    final term = text.trim();
+    if (term == state.search) return Future.value();
+    _generation++;
+    state = InboxState(search: term);
+    return refresh();
+  }
+
+  // The first page of the current search.
+  Future<void> refresh() async {
+    if (ref.read(chatUserIdProvider) == null) return;
+    final generation = _generation;
+    final term = state.search;
+    try {
+      final page = await _service.threads(q: term.isEmpty ? null : term);
+      if (!ref.mounted || generation != _generation) return;
+      final loaded = state.threads;
+      // Only pages scrolled past the first are worth keeping.
+      state =
+          loaded != null && loaded.length > ConversationService.inboxPageSize
+          ? state.copyWith(
+              threads: mergeFirstPage(loaded, page),
+              error: () => null,
+            )
+          : InboxState(
+              search: term,
+              threads: page.threads,
+              nextCursor: page.nextCursor,
+            );
+    } on ApiException catch (error) {
+      if (!ref.mounted || generation != _generation) return;
+      if (state.threads == null) state = state.copyWith(error: () => error);
+    }
+  }
+
+  Future<void> loadMore() async {
+    final cursor = state.nextCursor;
+    if (cursor == null || state.loadingMore || state.threads == null) return;
+    final generation = _generation;
+    final term = state.search;
+    state = state.copyWith(loadingMore: true);
+    try {
+      final page = await _service.threads(
+        cursor: cursor,
+        q: term.isEmpty ? null : term,
+      );
+      if (!ref.mounted || generation != _generation) return;
+      final have = {
+        for (final thread in state.threads!) thread.conversationSlug,
+      };
+      state = state.copyWith(
+        threads: [
+          ...state.threads!,
+          for (final thread in page.threads)
+            if (!have.contains(thread.conversationSlug)) thread,
+        ],
+        nextCursor: () => page.nextCursor,
+        loadingMore: false,
+      );
+    } on ApiException {
+      if (!ref.mounted || generation != _generation) return;
+      // Scrolling on tries again.
+      state = state.copyWith(loadingMore: false);
+    }
+  }
+}
+
+// Asks an open inbox to show what just changed (a message sent, read or
+// unsent) without dropping the pages it has scrolled to. Nothing to do
+// when no inbox is on screen: the next one starts from the first page.
+void refreshInbox(Ref ref) {
+  if (ref.read(inboxProvider.exists)) {
+    ref.read(inboxProvider.notifier).refresh();
+  }
+}
 
 // The newest 100 messages of a room, for its details sheet (files and
 // links), as the web's details column reads them.
@@ -254,7 +397,7 @@ class ConversationController extends Notifier<ConversationState> {
     }
     if (!ref.mounted) return;
     ref.invalidate(unreadMessagesProvider);
-    ref.invalidate(inboxProvider);
+    refreshInbox(ref);
   }
 
   // The page above the oldest message shown, when the reader reaches it.
@@ -347,7 +490,7 @@ class ConversationController extends Notifier<ConversationState> {
         replyTo: () => null,
       );
       // Nobody hints us about our own message: refresh the inbox preview.
-      ref.invalidate(inboxProvider);
+      refreshInbox(ref);
       return true;
     } on ApiException catch (error) {
       if (!ref.mounted) return false;
@@ -377,7 +520,7 @@ class ConversationController extends Notifier<ConversationState> {
         sending: false,
         replyTo: () => null,
       );
-      ref.invalidate(inboxProvider);
+      refreshInbox(ref);
       return true;
     } on ApiException catch (error) {
       if (!ref.mounted) return false;
@@ -407,7 +550,7 @@ class ConversationController extends Notifier<ConversationState> {
       if (state.replyTo?.id == message.id) {
         state = state.copyWith(replyTo: () => null);
       }
-      ref.invalidate(inboxProvider);
+      refreshInbox(ref);
     } on ApiException {
       if (ref.mounted) state = state.copyWith(actionFailed: true);
     }

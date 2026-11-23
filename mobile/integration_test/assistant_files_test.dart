@@ -85,7 +85,9 @@ void main() {
     await hold(tester, 8);
   }, skip: only != 'document');
 
-  testWidgets('the answer as a Word file, in Quick Look', (tester) async {
+  // Shown in the app as the PDF the backend made of the Word file: no app
+  // that opens .docx is needed (many Android phones have none).
+  testWidgets('the answer as a Word file, viewed in the app', (tester) async {
     await harness.start(tester, email: demoClient);
     final answerId = await openConversation(tester);
     await harness.screenshot(tester, '50-assistant-answer');
@@ -93,10 +95,16 @@ void main() {
     await harness.settle(tester);
     step('export-view');
     await tester.tap(find.byKey(const Key('answer.exportView')));
-    await hold(tester, 12);
+    await harness.pumpUntil(
+      tester,
+      () =>
+          harness.shows(const Key('answer.pdf')) ||
+          harness.shows(const Key('answer.pdfFailed')),
+      timeout: const Duration(seconds: 120),
+    );
+    expect(harness.shows(const Key('answer.pdf')), isTrue);
     step('export-view-shown');
-    // A failure would have left a snack bar instead.
-    expect(find.byType(SnackBar), findsNothing);
+    await hold(tester, 8);
   }, skip: only != 'view');
 
   testWidgets('the Word file in the share sheet', (tester) async {

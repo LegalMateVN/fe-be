@@ -1125,6 +1125,10 @@
   "@answerSeeDetails": {
     "description": "Above the page cards under a lawyer's data answer"
   },
+  "answerPdfFallback": "Không xem được câu trả lời trong ứng dụng lúc này. Bạn vẫn có thể lưu hoặc chia sẻ file Word để mở bằng ứng dụng khác.",
+  "@answerPdfFallback": {
+    "description": "When the answer's Word file can't be shown as a PDF in the app, above the save/share button"
+  },
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

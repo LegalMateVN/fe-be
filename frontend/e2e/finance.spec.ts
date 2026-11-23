@@ -270,6 +270,7 @@ const PRICE = 350_000;
 async function registerUser(request: APIRequestContext, email: string) {
   const response = await request.post(`${API_URL}/auth/register`, {
     data: {
+      acceptTerms: true,
       name: "Người Dùng Xoá Cưỡng Bức",
       email,
       phone: "0912345678",

@@ -11,6 +11,7 @@ import '../../state/auth_state.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../widgets/auth/verification_sent_view.dart';
 import '../../widgets/layout/form_scaffold.dart';
+import '../../widgets/legal/terms_agreement_field.dart';
 import '../../widgets/ui/app_button.dart';
 import '../../widgets/ui/app_segmented.dart';
 import '../../widgets/ui/app_text_field.dart';
@@ -39,6 +40,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   UserRole _role = UserRole.user;
   DateTime? _dateOfBirth;
   bool _submitting = false;
+  bool _acceptTerms = false;
   String? _error;
   String? _registeredEmail;
 
@@ -92,6 +94,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       phone: _phone.text.trim(),
       password: _password.text,
       dateOfBirth: DateFormat('yyyy-MM-dd').format(_dateOfBirth!),
+      acceptTerms: _acceptTerms,
     );
     final authService = ref.read(authServiceProvider);
     try {
@@ -230,6 +233,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ? l10n.validationPasswordMismatch
                         : null;
                   },
+                ),
+                const SizedBox(height: Space.md),
+                TermsAgreementField(
+                  value: _acceptTerms,
+                  forLawyer: _role == UserRole.lawyer,
+                  enabled: !_submitting,
+                  onChanged: (value) => setState(() => _acceptTerms = value),
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: Space.md),

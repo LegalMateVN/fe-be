@@ -13,7 +13,8 @@ import { DataSource, Repository } from 'typeorm';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { PracticeAreaService } from '../practice-area/practice-area.service';
-import { CreateUserDto } from '../user/dto/createUserRequest.dto';
+import type { RegisterUserDto } from '../auth/dto/registerUser.dto';
+import { LEGAL_DOCUMENTS_VERSION } from '../legal/legal-documents';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
 import {
@@ -76,12 +77,13 @@ export class LawyerProfileService {
 
   // The Users row and its empty draft profile are created together, so a
   // lawyer account never exists without a profile.
-  registerLawyer(dto: CreateUserDto): Promise<User> {
+  registerLawyer(dto: RegisterUserDto): Promise<User> {
     return this.dataSource.transaction(async (manager) => {
       const user = await this.userService.createWithRole(
         dto,
         Role.LAWYER,
         manager,
+        LEGAL_DOCUMENTS_VERSION,
       );
       await manager.getRepository(LawyerProfile).insert({ userId: user.id });
       return user;

@@ -53,6 +53,7 @@ test.describe.serial("lawyer verification", () => {
     await page.locator('input[type="date"]').fill("1990-05-20");
     await page.locator('input[type="password"]').nth(0).fill(STRONG_PASSWORD);
     await page.locator('input[type="password"]').nth(1).fill(STRONG_PASSWORD);
+    await page.getByTestId("register-accept-terms").check();
     await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
 
     // No sign-in before the email is confirmed (keycloak-auth.md).

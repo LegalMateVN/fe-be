@@ -1129,6 +1129,24 @@
   "@answerPdfFallback": {
     "description": "When the answer's Word file can't be shown as a PDF in the app, above the save/share button"
   },
+  "legalTermsOfUse": "Điều khoản sử dụng",
+  "legalPrivacyPolicy": "Chính sách bảo mật",
+  "legalLawyerTerms": "Quy định dành cho luật sư",
+  "legalSectionTitle": "Điều khoản & chính sách",
+  "legalSectionHint": "Điều khoản sử dụng, chính sách bảo mật",
+  "legalAgreePrefix": "Tôi đã đọc và đồng ý với",
+  "legalAnd": "và",
+  "legalRequired": "Bạn cần đồng ý với các điều khoản để đăng ký.",
+  "legalAcceptedOn": "Bạn đã đồng ý phiên bản {version} vào ngày {date}.",
+  "@legalAcceptedOn": {
+    "description": "Account → Terms & policies: the agreement on record from sign-up",
+    "placeholders": {
+      "version": { "type": "String" },
+      "date": { "type": "String" }
+    }
+  },
+  "legalLoadError": "Không tải được văn bản. Vui lòng thử lại.",
+  "legalNotFound": "Không tìm thấy văn bản này.",
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

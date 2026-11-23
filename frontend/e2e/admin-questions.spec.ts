@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { removeAiChat, seedAiChat, type AiChatMessage } from "./db";
-import { adminSession, useSession } from "./helpers";
+import { adminSession, API_URL, useSession } from "./helpers";
 
 // The admin's popular-question screen (README, Admin features). The
 // questions are written straight into the chat collection, because
@@ -11,26 +11,44 @@ import { adminSession, useSession } from "./helpers";
 // Session ids are the spec's own, far above anything a real chat would
 // reach, so the rows can be removed again without touching the local
 // stack's history. Totals on the screen include that history, so this
-// looks for its own questions rather than counting.
+// looks for its own questions rather than counting — and puts its phrase
+// in enough conversations to make the top-20 phrase table whatever that
+// history holds.
 test.describe.serial("the admin reads what people ask the assistant", () => {
   const sessionIds = [990_101, 990_102, 990_103, 990_104];
+  // The conversations the phrase is said in: two, or more when the stack's
+  // own last 30 days already fill the table with phrases said more often.
+  const phraseSessionIds: number[] = [];
   const question = "Giấy phép xây dựng nhà cấp bốn xin ở đâu";
   const unanswerable = "Nhà xây trước năm 1990 có phải xin giấy phép không";
 
   const minutesAgo = (minutes: number) =>
     new Date(Date.now() - minutes * 60_000);
 
-  test.beforeAll(async () => {
+  test.beforeAll(async ({ request }) => {
+    // The screen opens on the last 30 days.
+    const stats = await request.get(`${API_URL}/question-stats`, {
+      params: { days: 30 },
+      headers: { Authorization: `Bearer ${adminSession().token}` },
+    });
+    expect(stats.ok()).toBe(true);
+    const phrases: { phrase: string; count: number }[] = (await stats.json())
+      .data.phrases;
+    const needed =
+      phrases.length < 20 ? 2 : Math.max(2, phrases[phrases.length - 1].count + 1);
+    phraseSessionIds.push(sessionIds[0], sessionIds[1]);
+    for (let i = 2; i < needed; i++) phraseSessionIds.push(990_200 + i);
+
     const messages: AiChatMessage[] = [];
-    // The same phrase in two conversations, so it reaches the phrase
-    // table (one conversation is not a common phrase).
-    for (const [index, sessionId] of [sessionIds[0], sessionIds[1]].entries()) {
+    // The same phrase in at least two conversations, so it reaches the
+    // phrase table (one conversation is not a common phrase).
+    for (const [index, sessionId] of phraseSessionIds.entries()) {
       messages.push(
         {
           sessionId,
           role: "user",
           content: question,
-          createdAt: minutesAgo(30 - index),
+          createdAt: minutesAgo(30 + 2 * index),
         },
         {
           sessionId,
@@ -38,7 +56,7 @@ test.describe.serial("the admin reads what people ask the assistant", () => {
           content: "Trả lời mẫu",
           status: "answered",
           practiceArea: "dat-dai",
-          createdAt: minutesAgo(29 - index),
+          createdAt: minutesAgo(29 + 2 * index),
         },
       );
     }
@@ -77,7 +95,7 @@ test.describe.serial("the admin reads what people ask the assistant", () => {
   });
 
   test.afterAll(async () => {
-    await removeAiChat(sessionIds);
+    await removeAiChat([...new Set([...sessionIds, ...phraseSessionIds])]);
   });
 
   test("the screen shows what was asked and what went unanswered", async ({

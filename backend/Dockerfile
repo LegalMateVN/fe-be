@@ -65,6 +65,14 @@ ENV NODE_ENV=production
 # 1 số lib này chỉ là runtime dlopen (không khai trong .deb's Depends) nên
 # `apt-get install -f` ở dưới không tự kéo được, phải liệt kê tay.
 #
+# The build matching the machine's architecture: x86_64 on the servers and
+# the Linux machine, aarch64 on an Apple Silicon Mac (Docker runs arm64
+# images there). Fetching only the x86_64 build made dpkg fail on the Mac,
+# and the `|| true` above let the image build anyway with no LibreOffice in
+# it — every document preview, DOCX attachment and Word export then failed
+# with "spawn libreoffice ENOENT". `soffice --version` stops the build
+# instead when LibreOffice did not end up installed and runnable.
+#
 # fonts-noto-core — CHỈ 1 font duy nhất thay Times New Roman (không cài thêm
 # fonts-liberation nữa — xem lịch sử: từng thử Liberation Serif trước vì
 # tương thích số đo tốt hơn, nhưng nó thiếu 1 số ký tự tiếng Việt có dấu, nên
@@ -92,12 +100,18 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         libdbus-glib-1-2 \
         libnss3 \
         libnspr4 \
-    && wget -q "https://download.documentfoundation.org/libreoffice/stable/${LIBREOFFICE_VERSION}/deb/x86_64/LibreOffice_${LIBREOFFICE_VERSION}_Linux_x86-64_deb.tar.gz" \
-    && tar -xzf "LibreOffice_${LIBREOFFICE_VERSION}_Linux_x86-64_deb.tar.gz" \
-    && (dpkg -i LibreOffice_*_Linux_x86-64_deb/DEBS/*.deb || true) \
+    && case "$(dpkg --print-architecture)" in \
+         amd64) LO_DIR=x86_64; LO_ARCH=x86-64 ;; \
+         arm64) LO_DIR=aarch64; LO_ARCH=aarch64 ;; \
+         *) echo "No LibreOffice build for $(dpkg --print-architecture)" >&2; exit 1 ;; \
+       esac \
+    && wget -q "https://download.documentfoundation.org/libreoffice/stable/${LIBREOFFICE_VERSION}/deb/${LO_DIR}/LibreOffice_${LIBREOFFICE_VERSION}_Linux_${LO_ARCH}_deb.tar.gz" \
+    && tar -xzf "LibreOffice_${LIBREOFFICE_VERSION}_Linux_${LO_ARCH}_deb.tar.gz" \
+    && (dpkg -i LibreOffice_*_Linux_${LO_ARCH}_deb/DEBS/*.deb || true) \
     && apt-get install -y -f --no-install-recommends \
     && ln -sf /opt/libreoffice*/program/soffice /usr/bin/soffice \
-    && rm -rf "LibreOffice_${LIBREOFFICE_VERSION}_Linux_x86-64_deb.tar.gz" LibreOffice_*_Linux_x86-64_deb \
+    && soffice --version \
+    && rm -rf "LibreOffice_${LIBREOFFICE_VERSION}_Linux_${LO_ARCH}_deb.tar.gz" LibreOffice_*_Linux_${LO_ARCH}_deb \
     && apt-get purge -y wget \
     && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*

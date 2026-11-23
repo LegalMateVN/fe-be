@@ -60,7 +60,8 @@ test.describe("each role stays in its own area", () => {
       const cases: [string, string][] = [
         ["/", "/lawyer/profile"],
         ["/lawyers", "/lawyer/profile"],
-        ["/assistant", "/lawyer/profile"],
+        // The same AI assistant in the lawyer's own area (PR #92).
+        ["/assistant", "/lawyer/assistant"],
         ["/register", "/lawyer/profile"],
         ["/consultations", "/lawyer/consultations"],
         ["/messages", "/lawyer/messages"],

@@ -989,6 +989,7 @@
   "lawyerAssistantQPending": "Is anything waiting for me?",
   "lawyerAssistantQClients": "Which clients come back the most?",
   "answerSeeDetails": "See details",
+  "answerPdfFallback": "The answer can't be shown in the app right now. You can still save or share the Word file to open it in another app.",
   "zzBlockHoangEnd": "",
   "minutes": "{n} min",
   "channelChatOnly": "Chat only",

@@ -407,7 +407,7 @@ export default function AiManagementPage() {
       vertexAiModelId !== savedVertexAiModelId);
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       <div className="mb-8">
         <h1 className="text-2xl font-bold">{t("adminAiManagement.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">

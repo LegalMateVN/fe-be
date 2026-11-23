@@ -2196,6 +2196,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get answerSeeDetails => 'See details';
 
   @override
+  String get answerPdfFallback =>
+      'The answer can\'t be shown in the app right now. You can still save or share the Word file to open it in another app.';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

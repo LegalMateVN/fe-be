@@ -120,6 +120,23 @@ export class ChatMessageExportService {
     return { buffer, fileName };
   }
 
+  // The same Word file as a PDF, for the mobile app's "View": it shows the
+  // PDF in its own viewer (the one citations use), so viewing needs no app
+  // on the phone that opens .docx — many Android phones have none. Made
+  // from the .docx itself so what is viewed is exactly what is saved.
+  async buildExportPdf(
+    userId: number,
+    sessionId: number,
+    messageId: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const docx = await this.buildExport(userId, sessionId, messageId);
+    const buffer = await this.documentConversionService.convertToPdf(
+      docx.buffer,
+      '.docx',
+    );
+    return { buffer, fileName: docx.fileName.replace(/\.docx$/, '.pdf') };
+  }
+
   // Used by ChatMessageExportPublicController.getRawFile — same reason as
   // ChatAttachmentService.getObjectKeyForToken: the public route has no
   // JwtAuthGuard (a direct browser navigation/Google Docs Viewer fetch

@@ -3812,6 +3812,12 @@ abstract class AppLocalizations {
   /// **'Xem chi tiết'**
   String get answerSeeDetails;
 
+  /// When the answer's Word file can't be shown as a PDF in the app, above the save/share button
+  ///
+  /// In vi, this message translates to:
+  /// **'Không xem được câu trả lời trong ứng dụng lúc này. Bạn vẫn có thể lưu hoặc chia sẻ file Word để mở bằng ứng dụng khác.'**
+  String get answerPdfFallback;
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

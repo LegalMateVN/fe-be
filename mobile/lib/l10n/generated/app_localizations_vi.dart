@@ -2153,6 +2153,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get answerSeeDetails => 'Xem chi tiết';
 
   @override
+  String get answerPdfFallback =>
+      'Không xem được câu trả lời trong ứng dụng lúc này. Bạn vẫn có thể lưu hoặc chia sẻ file Word để mở bằng ứng dụng khác.';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

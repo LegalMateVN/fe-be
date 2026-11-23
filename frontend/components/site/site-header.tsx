@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Bot, CalendarCheck, ChevronDown, CircleHelp, ListOrdered, LogOut, Menu, MessageSquare, Scale, User as UserIcon, UserRoundSearch, Wallet } from "lucide-react";
+import { ArrowRight, Bot, CalendarCheck, ChevronDown, CircleHelp, ListOrdered, LogOut, Menu, MessageSquare, Scale, ScrollText, User as UserIcon, UserRoundSearch, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/sheet";
 import { useTranslation } from "@/hooks/use-translation";
 import { signOut } from "@/lib/auth-session";
+import { LEGAL_INDEX_HREF } from "@/lib/legal";
 import { loginPathFor } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
@@ -308,6 +309,13 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
                   >
                     <Wallet />
                     {t("wallet.title")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push(LEGAL_INDEX_HREF)}
+                    className="h-9"
+                  >
+                    <ScrollText />
+                    {t("legal.sectionTitle")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

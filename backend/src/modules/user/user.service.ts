@@ -34,6 +34,8 @@ import { AccountDeletionCancellations } from './account-deletion.cancellations.s
 import { AccountDeletionGuard } from './account-deletion.guard.service';
 import { DeleteAccountDto } from './dto/deleteAccount.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
+import type { RegisterUserDto } from '../auth/dto/registerUser.dto';
+import { LEGAL_DOCUMENTS_VERSION } from '../legal/legal-documents';
 import { QueryUserDto, UserStatusFilter } from './dto/queryUser.dto';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
@@ -116,10 +118,14 @@ export class UserService {
   // The password goes to Keycloak, never into this table, and the email
   // starts unverified (keycloak-auth.md): the caller sends the verification
   // email once its transaction has committed (sendVerificationEmail).
+  //
+  // `termsVersion`: the legal documents the person agreed to at sign-up
+  // (RegisterUserDto); unset when an admin creates the account.
   async createWithRole(
     createUserDto: CreateUserDto,
     role: Role,
     manager?: EntityManager,
+    termsVersion?: string,
   ): Promise<User> {
     this.logger.log(`Creating ${role} email=${createUserDto.email}`);
     const repository = manager?.getRepository(User) ?? this.userRepository;
@@ -152,6 +158,8 @@ export class UserService {
           password: null,
           keycloakId,
           role,
+          termsAcceptedAt: termsVersion ? new Date() : null,
+          termsVersion: termsVersion ?? null,
         }),
       );
       return this.withAvatarUrl(this.withoutPassword(savedUser));
@@ -284,8 +292,13 @@ export class UserService {
     }
   }
 
-  async registerAsUser(createUserDto: CreateUserDto): Promise<User> {
-    return this.create(createUserDto);
+  async registerAsUser(dto: RegisterUserDto): Promise<User> {
+    return this.createWithRole(
+      dto,
+      Role.USER,
+      undefined,
+      LEGAL_DOCUMENTS_VERSION,
+    );
   }
 
   async findAll(query: QueryUserDto): Promise<Paginated<User>> {

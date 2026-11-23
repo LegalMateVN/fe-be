@@ -142,6 +142,14 @@ class AccountScreen extends ConsumerWidget {
         ),
         gap,
         MenuTile(
+          key: const Key('account.legal'),
+          icon: Icons.gavel_outlined,
+          title: l10n.legalSectionTitle,
+          subtitle: l10n.legalSectionHint,
+          onTap: () => context.push(Routes.legalDocuments),
+        ),
+        gap,
+        MenuTile(
           icon: Icons.settings_outlined,
           title: l10n.settings,
           subtitle: l10n.settingsHint,

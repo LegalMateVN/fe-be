@@ -247,6 +247,21 @@ void main() {
       expect(find.byKey(Key('rule.$rule.true')), findsOneWidget);
     }
 
+    // Not ticked: nothing is sent, and the form says why. A lawyer is
+    // also shown the rules for lawyers.
+    await tester.ensureVisible(find.byKey(const Key('register.acceptTerms')));
+    expect(
+      find.textContaining('Rules for Lawyers', findRichText: true),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('register.submit')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('register.acceptTermsError')), findsOneWidget);
+    expect(backend.requestsTo('POST /auth/register-lawyer'), isEmpty);
+
+    await tester.ensureVisible(find.byKey(const Key('register.acceptTerms')));
+    await tester.tap(find.byKey(const Key('register.acceptTerms')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('register.submit')));
     await tester.pumpAndSettle();
 
@@ -254,6 +269,7 @@ void main() {
         backend.requestsTo('POST /auth/register-lawyer').single.data
             as Map<String, dynamic>;
     expect(body['email'], 'tran.van.c@example.com');
+    expect(body['acceptTerms'], isTrue);
     expect(body['dateOfBirth'], matches(RegExp(r'^\d{4}-\d{2}-15$')));
     expect(find.text('Check your email'), findsOneWidget);
     await tester.pump(const Duration(seconds: 61));

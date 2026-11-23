@@ -25,6 +25,9 @@ export interface RegisterPayload {
   phone: string;
   password: string;
   dateOfBirth: string;
+  // The sign-up checkbox: the legal documents (lib/legal.ts). The backend
+  // refuses a sign-up without it.
+  acceptTerms: boolean;
 }
 
 // The refresh token is not here: the browser gets it as an HttpOnly cookie.

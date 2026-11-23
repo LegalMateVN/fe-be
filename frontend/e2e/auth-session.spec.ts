@@ -34,6 +34,7 @@ async function me(request: APIRequestContext, token: string) {
 async function register(request: APIRequestContext, email: string) {
   const response = await request.post(`${API_URL}/auth/register`, {
     data: {
+      acceptTerms: true,
       name: "Khách Phiên Đăng Nhập",
       email,
       phone: "0912345678",

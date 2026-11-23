@@ -39,6 +39,7 @@ test.describe("each role stays in its own area", () => {
       test.setTimeout(90_000); // apiLogin may wait out the login throttle
       const register = await request.post(`${API_URL}/auth/register-lawyer`, {
         data: {
+          acceptTerms: true,
           name: "Luật sư Cổng Riêng",
           email: lawyerEmail,
           phone: "0912345678",

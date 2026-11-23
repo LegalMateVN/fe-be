@@ -91,6 +91,7 @@ test.describe.serial("removing open hours that have bookings", () => {
 
     const registered = await request.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: `Khách Đóng Lịch ${suffix}`,
         email: clientEmail,
         phone: "0912345678",

@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, BotMessageSquare, BriefcaseBusiness, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, User as UserIcon, UserRound, Wallet } from "lucide-react";
+import { Banknote, BotMessageSquare, BriefcaseBusiness, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, ScrollText, User as UserIcon, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -50,6 +50,7 @@ import type { TranslationKey } from "@/lib/i18n/translations";
 import { signOut } from "@/lib/auth-session";
 import { loginPathFor } from "@/lib/portal";
 import { selectUnreadMessages, useRealtimeStore } from "@/store/realtime-store";
+import { LEGAL_INDEX_HREF } from "@/lib/legal";
 
 // `unread` marks the item that carries the messenger's unread count, so
 // the sidebar says the same thing as the client header's menu and the
@@ -195,6 +196,13 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
                   <DropdownMenuItem onClick={() => router.push("/lawyer/account")} className="h-9">
                     <UserIcon />
                     {t("profile.title")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push(LEGAL_INDEX_HREF)}
+                    className="h-9"
+                  >
+                    <ScrollText />
+                    {t("legal.sectionTitle")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

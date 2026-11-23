@@ -9,7 +9,7 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model, Types } from 'mongoose';
-import { LessThanOrEqual, Repository } from 'typeorm';
+import { In, LessThanOrEqual, Repository } from 'typeorm';
 import { fixMulterFilenameEncoding } from 'src/common/multer-filename.util';
 import { t } from '../../i18n/messages';
 import { Consultation } from '../consultation/entities/consultation.entity';
@@ -26,7 +26,10 @@ import { CallBlockedReason } from '../consultation-call/consultation-call.rules'
 import {
   ConversationParty,
   ConversationService,
+  decodeConversationCursor,
+  encodeConversationCursor,
 } from '../conversation/conversation.service';
+import { Conversation } from '../conversation/entities/conversation.entity';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
@@ -54,6 +57,10 @@ export const RECALL_WINDOW_HOURS = 24;
 // How much of the original a reply quotes.
 const REPLY_EXCERPT_LENGTH = 160;
 const MAX_PAGE = 100;
+// Threads per page of the web inbox: more than a tall screen shows, so the
+// first page fills the column and the next loads as it scrolls.
+export const INBOX_PAGE_SIZE = 20;
+export const MAX_INBOX_PAGE = 50;
 
 // Duplicate key on (senderId, clientMessageId): the same Send arrived
 // twice.
@@ -783,58 +790,97 @@ export class ConsultationMessagesService {
     };
   }
 
-  // Every thread of this person, newest spoken first, with a preview.
+  // Every thread of this person, newest spoken first, with a preview. The
+  // whole list in one go: GET /conversations, which the mobile app reads.
   async inbox(viewer: MessageViewer): Promise<ChatThread[]> {
     const threads = await this.conversations.listWithOtherParty(
       viewer.userId,
       viewer.isLawyer,
     );
+    return this.toThreads(viewer, threads);
+  }
+
+  // One page of the same list, for the web's thread column, which loads
+  // more as it scrolls; `search` filters by the other side's name on the
+  // server, so it finds threads not loaded yet.
+  async inboxPage(
+    viewer: MessageViewer,
+    options: { cursor?: string; limit?: number; search?: string } = {},
+  ): Promise<ChatThreadPage> {
+    const limit = options.limit ?? INBOX_PAGE_SIZE;
+    // One extra row says whether another page exists, without counting.
+    const rows = await this.conversations.listWithOtherParty(
+      viewer.userId,
+      viewer.isLawyer,
+      {
+        limit: limit + 1,
+        after: options.cursor
+          ? decodeConversationCursor(options.cursor)
+          : undefined,
+        search: options.search,
+      },
+    );
+    const page = rows.slice(0, limit);
+    return {
+      threads: await this.toThreads(viewer, page),
+      nextCursor:
+        rows.length > limit
+          ? encodeConversationCursor(page[page.length - 1].conversation)
+          : null,
+    };
+  }
+
+  private async toThreads(
+    viewer: MessageViewer,
+    threads: { conversation: Conversation; otherUserId: number }[],
+  ): Promise<ChatThread[]> {
     const ids = threads.map((thread) => thread.conversation.id);
-    const [unread, last] = await Promise.all([
+    const [unread, last, parties] = await Promise.all([
       this.unreadByConversation(viewer.userId, ids),
       this.lastMessages(ids),
+      this.otherParties(threads.map((thread) => thread.otherUserId)),
     ]);
-    return Promise.all(
-      threads.map(async (thread) => {
-        const preview = last.get(thread.conversation.id) ?? null;
-        return {
-          conversationSlug: thread.conversation.slug,
-          otherParty: await this.otherParty(thread.otherUserId),
-          lastMessage: preview
-            ? {
-                content: preview.recalledAt
-                  ? t('message.recalled')
-                  : previewOfAttachments(preview.content, preview.attachments),
-                mine: preview.senderId === viewer.userId,
-                createdAt: preview.createdAt,
-              }
-            : null,
-          unreadCount: unread.get(thread.conversation.id) ?? 0,
-        };
-      }),
+    return threads.map((thread) => {
+      const preview = last.get(thread.conversation.id) ?? null;
+      return {
+        conversationSlug: thread.conversation.slug,
+        otherParty: parties.get(thread.otherUserId) ?? partyOf(null, ''),
+        lastMessage: preview
+          ? {
+              content: preview.recalledAt
+                ? t('message.recalled')
+                : previewOfAttachments(preview.content, preview.attachments),
+              mine: preview.senderId === viewer.userId,
+              createdAt: preview.createdAt,
+            }
+          : null,
+        unreadCount: unread.get(thread.conversation.id) ?? 0,
+      };
+    });
+  }
+
+  // The other side of many threads in one query, rather than one per row.
+  private async otherParties(
+    userIds: number[],
+  ): Promise<Map<number, ChatParty>> {
+    if (userIds.length === 0) return new Map();
+    const users = await this.users.find({
+      where: { id: In([...new Set(userIds)]) },
+      select: ['id', 'name', 'avatarObjectKey', 'isActive', 'deletedAt'],
+      withDeleted: true,
+    });
+    return new Map(
+      users.map((user) => [user.id, partyOf(user, this.backendPublicUrl)]),
     );
   }
 
-  // A deleted account keeps its threads but not its name — the frontend
-  // shows "Tài khoản đã xoá" (§7). A blocked one keeps both, and only
-  // says it is inactive.
   private async otherParty(userId: number): Promise<ChatParty> {
     const user = await this.users.findOne({
       where: { id: userId },
       select: ['id', 'name', 'avatarObjectKey', 'isActive', 'deletedAt'],
       withDeleted: true,
     });
-    if (!user || user.deletedAt) {
-      return { name: null, avatarUrl: null, isDeleted: true, isActive: false };
-    }
-    return {
-      name: user.name,
-      avatarUrl: user.avatarObjectKey
-        ? `${this.backendPublicUrl}/${user.avatarObjectKey}`
-        : null,
-      isDeleted: false,
-      isActive: user.isActive,
-    };
+    return partyOf(user, this.backendPublicUrl);
   }
 
   async unreadCount(viewerUserId: number): Promise<number> {
@@ -1129,6 +1175,35 @@ export interface ChatThread {
   otherParty: ChatParty;
   lastMessage: { content: string; mine: boolean; createdAt: Date } | null;
   unreadCount: number;
+}
+
+export interface ChatThreadPage {
+  threads: ChatThread[];
+  // Pass back as `cursor` for the next page; null after the last one.
+  nextCursor: string | null;
+}
+
+// A deleted account keeps its threads but not its name — the frontend
+// shows "Tài khoản đã xoá" (§7). A blocked one keeps both, and only says
+// it is inactive.
+function partyOf(
+  user: Pick<
+    User,
+    'name' | 'avatarObjectKey' | 'isActive' | 'deletedAt'
+  > | null,
+  backendPublicUrl: string,
+): ChatParty {
+  if (!user || user.deletedAt) {
+    return { name: null, avatarUrl: null, isDeleted: true, isActive: false };
+  }
+  return {
+    name: user.name,
+    avatarUrl: user.avatarObjectKey
+      ? `${backendPublicUrl}/${user.avatarObjectKey}`
+      : null,
+    isDeleted: false,
+    isActive: user.isActive,
+  };
 }
 
 // An open call, told from the person's side rather than a room's, so the

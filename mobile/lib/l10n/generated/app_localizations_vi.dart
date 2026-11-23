@@ -2540,10 +2540,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get copy => 'Sao chép';
 
   @override
-  String get exportDownload => 'Tải về file Word';
+  String get exportDownload => 'Lưu / chia sẻ file Word';
 
   @override
-  String get exportView => 'Xem trên Microsoft Office';
+  String get exportView => 'Xem file Word';
 
   @override
   String get exportError => 'Không tạo được file Word. Vui lòng thử lại.';

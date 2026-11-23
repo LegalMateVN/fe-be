@@ -89,6 +89,27 @@ class StreamError extends ChatStreamEvent {
   final String message;
 }
 
+// A file downloaded through the API, with the name to save it under.
+class DownloadedFile {
+  const DownloadedFile({required this.bytes, required this.fileName});
+
+  final List<int> bytes;
+  final String fileName;
+}
+
+// The file name in a Content-Disposition header: the RFC 5987
+// `filename*=UTF-8''...` the backend sends, or a plain `filename="..."`.
+String? fileNameFromDisposition(String? header) {
+  if (header == null) return null;
+  final encoded = RegExp(
+    r"filename\*=UTF-8''([^;]+)",
+    caseSensitive: false,
+  ).firstMatch(header);
+  if (encoded != null) return Uri.decodeComponent(encoded.group(1)!.trim());
+  final plain = RegExp(r'filename="([^"]+)"').firstMatch(header);
+  return plain == null ? null : Uri.decodeComponent(plain.group(1)!);
+}
+
 // What POST /chats/attachments answers: the attachment, and whether
 // reading it worked (an unreadable file can still be sent).
 class UploadedAttachment {
@@ -229,14 +250,27 @@ class ChatService {
     );
   });
 
-  // A 5-minute link to show an attachment already sent.
-  Future<String> attachmentViewUrl(String objectKey) => guardApi(() async {
-    final response = await _dio.get<Map<String, dynamic>>(
-      '/chats/attachments/view-url',
+  // An attachment already sent, downloaded through the API: the web's
+  // view-url link points at BACKEND_PUBLIC_URL, which a phone cannot reach
+  // while the backend runs on localhost. Only the sender's own files; a
+  // DOCX comes back as a PDF, as raw-file serves it.
+  Future<({Uint8List bytes, String? contentType})> _attachment(
+    String objectKey,
+  ) => guardApi(() async {
+    final response = await _dio.get<List<int>>(
+      '/chats/attachments/content',
       queryParameters: {'objectKey': objectKey},
+      options: Options(responseType: ResponseType.bytes),
     );
-    return (response.data!['data'] as Map<String, dynamic>)['url'] as String;
+    return (
+      bytes: Uint8List.fromList(response.data!),
+      contentType: response.headers.value('content-type'),
+    );
   });
+
+  // An image's bytes, for its thumbnail and the full-screen view.
+  Future<Uint8List> attachmentBytes(String objectKey) async =>
+      (await _attachment(objectKey)).bytes;
 
   // 👍/👎 on an answer; rating null clears it. Returns what is now stored.
   Future<MessageFeedback?> setFeedback(
@@ -254,16 +288,38 @@ class ChatService {
     return MessageFeedback.fromJson(response.data!['data']);
   });
 
-  // A 60-minute link to the answer as a .docx (download, or view through
-  // the Office viewer).
-  Future<String> exportUrl(int sessionId, String messageId) => guardApi(
-    () async {
-      final response = await _dio.get<Map<String, dynamic>>(
-        '/chats/sessions/$sessionId/messages/$messageId/export-url',
-      );
-      return (response.data!['data'] as Map<String, dynamic>)['url'] as String;
-    },
-  );
+  // The answer as a .docx, downloaded through the API (not the web's
+  // public link, which a phone cannot reach while the backend runs on
+  // localhost), named after the conversation as the backend names it.
+  Future<DownloadedFile> exportAnswer(int sessionId, String messageId) =>
+      guardApi(() async {
+        final response = await _dio.get<List<int>>(
+          '/chats/sessions/$sessionId/messages/$messageId/export',
+          options: Options(responseType: ResponseType.bytes),
+        );
+        return DownloadedFile(
+          bytes: response.data!,
+          fileName:
+              fileNameFromDisposition(
+                response.headers.value('content-disposition'),
+              ) ??
+              'LegalMateVN.docx',
+        );
+      });
+
+  // A file attachment, named for the phone's viewer: Quick Look picks it
+  // by the extension, so a DOCX served as a PDF is named .pdf.
+  Future<DownloadedFile> attachmentContent(ChatAttachment attachment) async {
+    final file = await _attachment(attachment.objectKey);
+    final name = attachment.fileName;
+    final isPdf = file.contentType?.startsWith('application/pdf') ?? false;
+    return DownloadedFile(
+      bytes: file.bytes,
+      fileName: isPdf && !name.toLowerCase().endsWith('.pdf')
+          ? '${name.replaceFirst(RegExp(r'\.[^.]*$'), '')}.pdf'
+          : name,
+    );
+  }
 
   // The quoted document as a PDF (DOCX/TXT converted by the backend), for
   // the source viewer.

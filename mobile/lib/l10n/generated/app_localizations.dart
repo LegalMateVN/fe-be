@@ -4523,13 +4523,13 @@ abstract class AppLocalizations {
   /// No description provided for @exportDownload.
   ///
   /// In vi, this message translates to:
-  /// **'Tải về file Word'**
+  /// **'Lưu / chia sẻ file Word'**
   String get exportDownload;
 
   /// No description provided for @exportView.
   ///
   /// In vi, this message translates to:
-  /// **'Xem trên Microsoft Office'**
+  /// **'Xem file Word'**
   String get exportView;
 
   /// No description provided for @exportError.

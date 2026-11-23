@@ -14,7 +14,7 @@ import { DocumentConversionService } from '../document/document-conversion.servi
 import { CHAT_EXPORT_PREFIX, MinioService } from '../minio/minio.service';
 import { ChatMessage } from './schemas/chat-message.schema';
 
-const DOCX_MIME_TYPE =
+export const DOCX_MIME_TYPE =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 // The model inlines a "[[n]]" marker right at the citation spot so the FE
@@ -58,29 +58,11 @@ export class ChatMessageExportService {
     messageId: string,
     expiresInSeconds = 60 * 60,
   ): Promise<string> {
-    const session = await this.chatSessionService.getSessionForUser(
-      sessionId,
+    const { buffer, fileName } = await this.buildExport(
       userId,
-    );
-
-    const message = await this.chatMessageModel.findOne({
-      _id: messageId,
       sessionId,
-    });
-    if (!message) {
-      throw new NotFoundException('Message not found');
-    }
-    // Only an AI answer can be exported — a user's question has nothing
-    // to "export as a document", this button only appears on
-    // role="assistant" messages on the FE (see chat-interface.tsx).
-    if (message.role !== 'assistant') {
-      throw new BadRequestException('Only AI answers can be exported');
-    }
-
-    const html = this.buildExportHtml(message.content);
-    const buffer = await this.documentConversionService.convertHtmlToDocx(html);
-
-    const fileName = `${this.buildFileNameBase(session.title, message.id)}.docx`;
+      messageId,
+    );
     const objectKey = `${CHAT_EXPORT_PREFIX}${userId}/${randomUUID()}.docx`;
     await this.minioService.uploadBuffer({
       objectKey,
@@ -102,6 +84,40 @@ export class ChatMessageExportService {
     // sniffing leans on more heavily than the Content-Type header alone;
     // without it the URL was just ".../raw-file?token=...", extension-less.
     return `${backendPublicUrl}/chats/messages/export/raw-file/${encodeURIComponent(fileName)}?token=${token}`;
+  }
+
+  // The answer as a .docx, for whoever asks with their own session (the
+  // mobile app's GET .../export): it downloads the bytes through the API
+  // it already talks to, so it needs neither BACKEND_PUBLIC_URL to be
+  // reachable from the phone nor the Office viewer to reach the backend.
+  async buildExport(
+    userId: number,
+    sessionId: number,
+    messageId: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const session = await this.chatSessionService.getSessionForUser(
+      sessionId,
+      userId,
+    );
+
+    const message = await this.chatMessageModel.findOne({
+      _id: messageId,
+      sessionId,
+    });
+    if (!message) {
+      throw new NotFoundException('Message not found');
+    }
+    // Only an AI answer can be exported — a user's question has nothing
+    // to "export as a document", this button only appears on
+    // role="assistant" messages on the FE (see chat-interface.tsx).
+    if (message.role !== 'assistant') {
+      throw new BadRequestException('Only AI answers can be exported');
+    }
+
+    const html = this.buildExportHtml(message.content);
+    const buffer = await this.documentConversionService.convertHtmlToDocx(html);
+    const fileName = `${this.buildFileNameBase(session.title, message.id)}.docx`;
+    return { buffer, fileName };
   }
 
   // Used by ChatMessageExportPublicController.getRawFile — same reason as

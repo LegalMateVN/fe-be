@@ -196,6 +196,20 @@ export class ChatAttachmentService {
     }
   }
 
+  // The same content as the raw-file link, for the signed-in owner (the
+  // mobile app's GET /chats/attachments/content): downloaded through the
+  // API, so no BACKEND_PUBLIC_URL link has to reach the phone.
+  async getOwnedDisplayContent(
+    userId: number,
+    objectKey: string,
+  ): Promise<{ buffer: Buffer; contentType: string }> {
+    if (!objectKey) {
+      throw new BadRequestException('objectKey is required');
+    }
+    this.assertOwnsObjectKey(userId, objectKey);
+    return this.getDisplayContent(objectKey);
+  }
+
   // Used by ChatAttachmentPublicController.getRawFile — DOCX is converted
   // to PDF right at serving time (not cached back to MinIO like
   // DocumentModule's displayObjectKey, since this is a chat attachment

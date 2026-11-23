@@ -155,21 +155,19 @@ export class ConversationService {
     });
   }
 
-  // The inbox: the threads of this person with the account id of the
-  // other side, resolved in one query. Without `limit` it is every thread
-  // (GET /conversations, which the mobile app still reads whole); with it,
-  // one page after `after`, in the same order, so the web list can load
-  // as it scrolls. `search` keeps the threads whose other side's name
-  // contains it, accents and case aside — a deleted account has no name
-  // left to match (§7).
+  // The inbox: one page of this person's threads, `limit` after `after`,
+  // with the account id of the other side, resolved in one query — the
+  // web and the app load the list as it scrolls. `search` keeps the
+  // threads whose other side's name contains it, accents and case aside —
+  // a deleted account has no name left to match (§7).
   async listWithOtherParty(
     viewerUserId: number,
     viewerIsLawyer: boolean,
     options: {
-      limit?: number;
+      limit: number;
       after?: ConversationCursor;
       search?: string;
-    } = {},
+    },
   ): Promise<{ conversation: Conversation; otherUserId: number }[]> {
     const query = this.conversations
       .createQueryBuilder('conversation')
@@ -233,7 +231,7 @@ export class ConversationService {
     query
       .orderBy('conversation."lastMessageAt"', 'DESC', 'NULLS LAST')
       .addOrderBy('conversation."id"', 'DESC');
-    if (options.limit) query.limit(options.limit);
+    query.limit(options.limit);
 
     const rows = await query.getRawAndEntities<{ lawyerUserId: number }>();
     return rows.entities.map((conversation, index) => ({

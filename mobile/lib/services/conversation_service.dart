@@ -21,8 +21,7 @@ class ConversationService {
   // The inbox a page at a time, newest spoken first (the web's
   // getConversationPage). No cursor: the first page. `q` filters by the
   // other side's name on the server, accents and case aside, so it finds
-  // threads not loaded yet. GET /conversations, which returned every
-  // thread at once, stays on the backend for app builds already installed.
+  // threads not loaded yet.
   Future<ChatThreadPage> threads({
     String? cursor,
     String? q,

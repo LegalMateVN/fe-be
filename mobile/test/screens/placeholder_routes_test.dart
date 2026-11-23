@@ -24,7 +24,10 @@ void main() {
         (_) => FakeResponse.ok({'count': 0}),
       )
       ..on('GET /wallets/me/transactions', (_) => pagedResponse(const []))
-      ..on('GET /conversations', (_) => FakeResponse.ok(const []));
+      ..on(
+        'GET /conversations/threads',
+        (_) => FakeResponse.ok({'threads': const [], 'nextCursor': null}),
+      );
     stubCatalog(backend);
     store = MemorySessionStore();
   });

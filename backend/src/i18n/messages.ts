@@ -153,6 +153,8 @@ const vi = {
     'Tài liệu này chưa có bản nội dung đã chuẩn hóa',
   'document.restoreFileMissing':
     'Không thể khôi phục: file gốc không còn tồn tại trên hệ thống lưu trữ.',
+  'document.previewFailed':
+    'Không hiển thị được tài liệu này, vui lòng thử lại sau',
   'document.relationSelf': 'Không thể liên kết một văn bản với chính nó',
   'document.relationDuplicate': 'Mỗi văn bản cũ chỉ được liên kết một lần',
   'document.relationTargetMissing':
@@ -195,6 +197,7 @@ const vi = {
   'chat.contentTooLong':
     'Nội dung tin nhắn quá dài, vui lòng rút gọn hoặc gửi dưới dạng file đính kèm.',
   'chat.messageNotFound': 'Không tìm thấy tin nhắn',
+  'chat.exportFailed': 'Không tạo được file Word, vui lòng thử lại sau',
   'chat.feedbackOnlyAssistant': 'Chỉ có thể đánh giá câu trả lời của trợ lý AI',
   'chat.tokenQuotaExceeded':
     'Bạn đã dùng hết giới hạn token trong khung giờ hiện tại. Vui lòng thử lại sau khoảng {minutes} phút.',
@@ -574,6 +577,8 @@ const en: Record<keyof typeof vi, string> = {
     'Normalized content is not available for this document yet',
   'document.restoreFileMissing':
     'Cannot restore: the original file no longer exists in storage.',
+  'document.previewFailed':
+    'This document cannot be shown right now, please try again later',
   'document.relationSelf': 'A document cannot be linked to itself',
   'document.relationDuplicate': 'Each older document can only be linked once',
   'document.relationTargetMissing':
@@ -614,6 +619,8 @@ const en: Record<keyof typeof vi, string> = {
   'chat.contentTooLong':
     'The message content is too long — please shorten it or send it as an attachment instead.',
   'chat.messageNotFound': 'Message not found',
+  'chat.exportFailed':
+    'The Word file could not be made, please try again later',
   'chat.feedbackOnlyAssistant':
     'Only answers from the AI assistant can be rated',
   'chat.tokenQuotaExceeded':

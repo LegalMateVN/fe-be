@@ -51,6 +51,17 @@ abstract final class Routes {
         queryParameters: {'title': ?title},
       ).toString();
 
+  // A legal document (terms of use, privacy policy, rules for lawyers):
+  // readable by everyone — signed out (the sign-up form links to it), a
+  // client or a lawyer (redirect.dart lets it through any area's rules).
+  static const legalDocumentPattern = '/legal/:slug';
+  static String legalDocument(String slug) =>
+      '/legal/${Uri.encodeComponent(slug)}';
+  static bool isLegalDocument(String location) =>
+      location.startsWith('/legal/');
+  // The documents that apply to the account, from the Account tab.
+  static const legalDocuments = '/me/legal';
+
   // A lawyer's public profile, full screen over the client tabs.
   static String lawyerProfile(String slug) =>
       '$lawyers/${Uri.encodeComponent(slug)}';

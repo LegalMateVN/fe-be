@@ -68,6 +68,7 @@ test.describe("lawyer earnings", () => {
 
     await request.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: `Khách Thu Nhập ${suffix}`,
         email: clientEmail,
         phone: "0912345678",
@@ -174,6 +175,7 @@ test.describe("lawyer earnings", () => {
     const email = `e2e-earnings-${Date.now()}@example.com`;
     const registered = await request.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: "Khách Thu Nhập",
         email,
         phone: "0912345678",

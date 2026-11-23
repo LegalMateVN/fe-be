@@ -16,6 +16,8 @@ import '../screens/client/client_home_screen.dart';
 import '../screens/consultations/consultations_screen.dart';
 import '../screens/assistant/answer_pdf_screen.dart';
 import '../screens/assistant/document_viewer_screen.dart';
+import '../screens/legal/legal_document_screen.dart';
+import '../screens/legal/legal_documents_screen.dart';
 import '../screens/common/splash_screen.dart';
 import '../screens/lawyer/lawyer_consultations_screen.dart';
 import '../screens/lawyer/lawyer_earnings_screen.dart';
@@ -99,6 +101,15 @@ final routerProvider = Provider<GoRouter>((ref) {
           page: int.tryParse(state.uri.queryParameters['page'] ?? ''),
           title: state.uri.queryParameters['title'],
         ),
+      ),
+      slideRoute(
+        path: Routes.legalDocumentPattern,
+        builder: (_, state) =>
+            LegalDocumentScreen(slug: state.pathParameters['slug']!),
+      ),
+      slideRoute(
+        path: Routes.legalDocuments,
+        builder: (_, _) => const LegalDocumentsScreen(),
       ),
       slideRoute(
         path: Routes.answerPdfViewer,

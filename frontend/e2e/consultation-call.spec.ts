@@ -78,6 +78,7 @@ test.describe.serial("calling inside a consultation", () => {
 
     const registered = await request.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: `Khách Gọi Điện ${suffix}`,
         email: clientEmail,
         phone: "0912345678",

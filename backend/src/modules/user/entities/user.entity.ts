@@ -116,6 +116,15 @@ export class User {
   @Column({ type: 'timestamptz', nullable: true })
   anonymizedAt: Date | null;
 
+  // When the account agreed to the legal documents at sign-up, and which
+  // version of them (LEGAL_DOCUMENTS_VERSION, src/modules/legal). Null for
+  // accounts made before sign-up asked, and for admins.
+  @Column({ type: 'timestamptz', nullable: true })
+  termsAcceptedAt: Date | null;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  termsVersion: string | null;
+
   // NOT a DB column — the date the purge job anonymizes this account,
   // attached by UserService.withPurgeDate to deleted accounts only.
   purgeAt?: Date | null;

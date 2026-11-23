@@ -11,10 +11,13 @@ import {
   User,
 } from "lucide-react";
 
+import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { VerificationEmailSent } from "@/components/auth/verification-email";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { legalHref } from "@/lib/legal";
 import {
   getDateOfBirthError,
   getEmailError,
@@ -36,6 +39,7 @@ type FieldErrors = {
   dateOfBirth?: string;
   password?: string;
   confirmPassword?: string;
+  acceptTerms?: string;
 };
 
 // The sign-up form of /register (clients) and /lawyer/register; each page
@@ -55,6 +59,9 @@ export function RegisterForm({
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  // Never ticked in advance: consent has to be the person's own act (Luật
+  // Bảo vệ dữ liệu cá nhân 91/2025, Điều 9).
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The address the confirmation link went to, once signed up.
@@ -93,6 +100,7 @@ export function RegisterForm({
         : confirmPassword !== password
           ? t("common.passwordMismatch")
           : undefined,
+      acceptTerms: acceptTerms ? undefined : t("legal.required"),
     };
 
     return errors;
@@ -119,6 +127,7 @@ export function RegisterForm({
         phone,
         password,
         dateOfBirth,
+        acceptTerms,
       });
       setSentTo(email.trim());
     } catch (err: unknown) {
@@ -275,6 +284,48 @@ export function RegisterForm({
         <FieldError message={fieldErrors.confirmPassword} />
       </div>
 
+      <div>
+        <label className="flex items-start gap-2.5 text-sm text-foreground">
+          <input
+            type="checkbox"
+            data-testid="register-accept-terms"
+            checked={acceptTerms}
+            onChange={(e) => setAcceptTerms(e.target.checked)}
+            disabled={isLoading}
+            aria-invalid={Boolean(fieldErrors.acceptTerms)}
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+          />
+          <span className="leading-relaxed">
+            {t("legal.agreePrefix")}{" "}
+            <TermsLink href={legalHref("terms-of-use")}>
+              {t("legal.termsOfUse")}
+            </TermsLink>
+            {accountType === "lawyer" ? (
+              <>
+                {", "}
+                <TermsLink href={legalHref("privacy-policy")}>
+                  {t("legal.privacyPolicy")}
+                </TermsLink>{" "}
+                {t("legal.and")}{" "}
+                <TermsLink href={legalHref("lawyer-terms")}>
+                  {t("legal.lawyerTerms")}
+                </TermsLink>
+              </>
+            ) : (
+              <>
+                {" "}
+                {t("legal.and")}{" "}
+                <TermsLink href={legalHref("privacy-policy")}>
+                  {t("legal.privacyPolicy")}
+                </TermsLink>
+              </>
+            )}
+            .
+          </span>
+        </label>
+        <FieldError message={fieldErrors.acceptTerms} />
+      </div>
+
       <Button
         type="submit"
         className="w-full h-11 rounded-lg transition-colors"
@@ -290,6 +341,26 @@ export function RegisterForm({
         )}
       </Button>
     </form>
+  );
+}
+
+// A document opens in a new tab so the form keeps what was typed.
+function TermsLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      target="_blank"
+      rel="noopener"
+      className="font-medium text-primary underline underline-offset-2"
+    >
+      {children}
+    </Link>
   );
 }
 

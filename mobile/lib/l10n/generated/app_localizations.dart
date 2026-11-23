@@ -3818,6 +3818,72 @@ abstract class AppLocalizations {
   /// **'Không xem được câu trả lời trong ứng dụng lúc này. Bạn vẫn có thể lưu hoặc chia sẻ file Word để mở bằng ứng dụng khác.'**
   String get answerPdfFallback;
 
+  /// No description provided for @legalTermsOfUse.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điều khoản sử dụng'**
+  String get legalTermsOfUse;
+
+  /// No description provided for @legalPrivacyPolicy.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chính sách bảo mật'**
+  String get legalPrivacyPolicy;
+
+  /// No description provided for @legalLawyerTerms.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quy định dành cho luật sư'**
+  String get legalLawyerTerms;
+
+  /// No description provided for @legalSectionTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điều khoản & chính sách'**
+  String get legalSectionTitle;
+
+  /// No description provided for @legalSectionHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điều khoản sử dụng, chính sách bảo mật'**
+  String get legalSectionHint;
+
+  /// No description provided for @legalAgreePrefix.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tôi đã đọc và đồng ý với'**
+  String get legalAgreePrefix;
+
+  /// No description provided for @legalAnd.
+  ///
+  /// In vi, this message translates to:
+  /// **'và'**
+  String get legalAnd;
+
+  /// No description provided for @legalRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn cần đồng ý với các điều khoản để đăng ký.'**
+  String get legalRequired;
+
+  /// Account → Terms & policies: the agreement on record from sign-up
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã đồng ý phiên bản {version} vào ngày {date}.'**
+  String legalAcceptedOn(String version, String date);
+
+  /// No description provided for @legalLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được văn bản. Vui lòng thử lại.'**
+  String get legalLoadError;
+
+  /// No description provided for @legalNotFound.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy văn bản này.'**
+  String get legalNotFound;
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

@@ -31,6 +31,7 @@ import { LawyerModule } from './modules/lawyer/lawyer.module';
 import { PushModule } from './modules/push/push.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
+import { LegalModule } from './modules/legal/legal.module';
 import { PracticeAreaModule } from './modules/practice-area/practice-area.module';
 import { ReportModule } from './modules/report/report.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
@@ -106,6 +107,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
     GeminiModelModule,
     PracticeAreaModule,
     PlatformSettingsModule,
+    LegalModule,
     NotificationModule,
     PushModule,
     LawyerModule,

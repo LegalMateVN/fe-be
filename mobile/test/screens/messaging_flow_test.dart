@@ -157,6 +157,73 @@ void main() {
     expect(find.byKey(const Key('inbox.loadingMore')), findsNothing);
   });
 
+  // A next page that fails (a flaky network, a 500) is tried once, then
+  // waits for the reader to scroll again. It used to retry on every frame
+  // the list sat at its end: ~20 requests a second, found on a phone.
+  testWidgets('a next page that fails is not retried until the list scrolls', (
+    tester,
+  ) async {
+    final threads = [
+      for (var i = 0; i < 25; i++)
+        threadJson(slug: 'thread-$i', name: 'Khách số $i', last: 'Tin $i'),
+    ];
+    stubThreads(backend, () => threads);
+    final firstPage = backend.handlers['GET /conversations/threads']!;
+    backend.on(
+      'GET /conversations/threads',
+      (request) => request.queryParameters['cursor'] == null
+          ? firstPage(request)
+          : FakeResponse.error(500, 'Lỗi máy chủ'),
+    );
+    int nextPageRequests() => backend
+        .requestsTo('GET /conversations/threads')
+        .where((request) => request.queryParameters['cursor'] != null)
+        .length;
+
+    await start(tester);
+    await tester.tap(find.byKey(const Key('home.messages')));
+    await tester.pumpAndSettle();
+    await tester.drag(
+      find.byKey(const Key('inbox.list')),
+      const Offset(0, -4000),
+    );
+    // The reader stops at the end and waits; frames keep coming.
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(nextPageRequests(), 1);
+
+    // Moving within the end doesn't retry either...
+    await tester.drag(
+      find.byKey(const Key('inbox.list')),
+      const Offset(0, -200),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(nextPageRequests(), 1);
+
+    // ...scrolling back up and down to the end again is what tries again.
+    await tester.drag(
+      find.byKey(const Key('inbox.list')),
+      const Offset(0, 800),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.drag(
+      find.byKey(const Key('inbox.list')),
+      const Offset(0, -4000),
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(nextPageRequests(), 2);
+    final afterScroll = nextPageRequests();
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(nextPageRequests(), afterScroll);
+  });
+
   testWidgets('a room shows the thread and sends a text', (tester) async {
     backend.on(
       'POST $path/messages',

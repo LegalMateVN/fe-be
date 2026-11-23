@@ -132,6 +132,13 @@ export interface ChatThread {
   unreadCount: number;
 }
 
+// One page of the inbox (GET /conversations/threads).
+export interface ChatThreadPage {
+  threads: ChatThread[];
+  // Pass as `cursor` for the next page; null after the last one.
+  nextCursor: string | null;
+}
+
 export interface MessagePage {
   messages: ChatMessage[];
   // Pass as `before` to load older messages; null at the top of the thread.

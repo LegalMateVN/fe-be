@@ -1208,6 +1208,19 @@ Riêng admin đọc bằng chứng tranh chấp thì
 `GET /admin/consultations/:slug/messages` trả **toàn bộ** tin của đúng phiên
 đó, không phân trang.
 
+**Danh sách hội thoại theo trang** (`GET /conversations/threads?cursor=&limit=&q=`).
+Cột hội thoại bên trái của web (trang tin nhắn hai bên và dock) tải 20 dòng
+đầu, cuộn tới cuối thì lấy trang tiếp, như lịch sử trợ lý AI. Thứ tự là
+`lastMessageAt DESC NULLS LAST, id DESC`; cursor là `"<lastMessageAt ISO hoặc
+rỗng>|<id>"` của dòng cuối trang, so khớp chính xác vì `lastMessageAt` ghi từ
+`Date` của JS (mili giây). Một hội thoại có tin mới chỉ đi *lên*, nên trang sau
+không lặp dòng. Ô tìm kiếm hỏi server (`q`, `ILIKE` trên tên người bên kia, không
+phân biệt hoa thường, ký tự `%` `_` là chữ thường), nên tìm thấy cả hội thoại chưa
+tải; tài khoản đã xoá không còn tên để khớp. Một lượt đồng bộ chỉ nạp lại trang
+đầu và đặt lên phần đã cuộn tới, giữ nguyên cursor của trang kế. Người bên kia
+của cả trang lấy trong một truy vấn. `GET /conversations` vẫn trả toàn bộ cho app
+mobile.
+
 **Đồng bộ** (`GET /realtime/chat-sync?cursor=&limit=`). Quét tin nhắn của chính
 mình, mới nhất trước, phân trang bằng cursor đặc (base64 của `ownerId` +
 `_id`): cursor chỉ để đi tiếp, quyền luôn lấy từ token, và cursor của người khác

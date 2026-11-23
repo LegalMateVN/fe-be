@@ -2,13 +2,20 @@ import { apiClient, type ApiEnvelope } from "./api-client";
 import type {
   ChatMessage,
   ChatRoom,
-  ChatThread,
+  ChatThreadPage,
   MessagePage,
 } from "@/types/conversation";
 
-export async function getMyConversations(): Promise<ChatThread[]> {
-  const response =
-    await apiClient.get<ApiEnvelope<ChatThread[]>>("/conversations");
+// The inbox a page at a time, newest spoken first. No cursor -> the first
+// page; pass the previous page's nextCursor for the next one. `q` filters
+// by the other side's name on the server, threads not loaded yet included.
+export async function getConversationPage(
+  params: { cursor?: string; limit?: number; q?: string } = {},
+): Promise<ChatThreadPage> {
+  const response = await apiClient.get<ApiEnvelope<ChatThreadPage>>(
+    "/conversations/threads",
+    { params },
+  );
   return response.data.data;
 }
 

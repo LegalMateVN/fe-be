@@ -8,9 +8,16 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   Max,
+  MaxLength,
   Min,
 } from 'class-validator';
+import { CONVERSATION_CURSOR_PATTERN } from '../../conversation/conversation.service';
+import {
+  INBOX_PAGE_SIZE,
+  MAX_INBOX_PAGE,
+} from '../consultation-messages.service';
 import { MESSAGE_REACTIONS } from '../schemas/consultation-message.schema';
 
 export class SendMessageDto {
@@ -118,4 +125,32 @@ export class ChatSyncQueryDto {
   @Min(1)
   @Max(100)
   limit?: number;
+}
+
+// One page of the web inbox (GET /conversations/threads).
+export class InboxPageQueryDto {
+  // The previous page's nextCursor.
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(CONVERSATION_CURSOR_PATTERN)
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: MAX_INBOX_PAGE,
+    default: INBOX_PAGE_SIZE,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_INBOX_PAGE)
+  limit?: number;
+
+  // Part of the other side's name.
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 }

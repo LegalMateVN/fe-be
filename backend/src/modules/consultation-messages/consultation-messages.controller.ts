@@ -39,6 +39,7 @@ import { MAX_CONSULTATION_ATTACHMENT_SIZE } from './consultation-attachment.serv
 import {
   ChatRoom,
   ChatThread,
+  ChatThreadPage,
   ConsultationMessagesService,
   CurrentCallView,
   MAX_ATTACHMENTS_PER_MESSAGE,
@@ -47,6 +48,7 @@ import {
   RECALL_WINDOW_HOURS,
 } from './consultation-messages.service';
 import {
+  InboxPageQueryDto,
   MessageChangesQueryDto,
   MessageHistoryQueryDto,
   ReactDto,
@@ -82,6 +84,27 @@ export class ConsultationMessagesController {
   async inbox(@CurrentUser() user: User): Promise<ResponseData<ChatThread>> {
     const threads = await this.messages.inbox(viewer(user));
     return new ResponseData(threads, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  // Declared above :slug, like the routes below. The web's thread column
+  // reads the inbox a page at a time; GET /conversations stays whole for
+  // the mobile app.
+  @Get('threads')
+  @ApiOperation({
+    summary: 'One page of my conversations, newest spoken first',
+    description:
+      "Pass the previous response's nextCursor as cursor for the next page; q filters by the other side's name.",
+  })
+  async inboxPage(
+    @CurrentUser() user: User,
+    @Query() query: InboxPageQueryDto,
+  ): Promise<ResponseData<ChatThreadPage>> {
+    const page = await this.messages.inboxPage(viewer(user), {
+      cursor: query.cursor,
+      limit: query.limit,
+      search: query.q,
+    });
+    return new ResponseData(page, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Get('unread-count')

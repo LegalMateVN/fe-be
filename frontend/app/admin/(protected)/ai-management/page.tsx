@@ -286,10 +286,15 @@ export default function AiManagementPage() {
     }
   };
 
+  // queueMicrotask, not a direct call: the loaders set state before their
+  // first await, and setting state straight from an effect body cascades
+  // renders (the same pattern as the other pages).
   useEffect(() => {
-    loadLevels();
-    loadProviderSetting();
-    loadGeminiModels();
+    queueMicrotask(() => {
+      loadLevels();
+      loadProviderSetting();
+      loadGeminiModels();
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

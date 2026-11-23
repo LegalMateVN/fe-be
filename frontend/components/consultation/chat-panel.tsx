@@ -76,6 +76,18 @@ const RECORDER_ERROR_KEY: Record<
 // the old attachment links when the files are the same.
 function reconcile(previous: ChatMessage | undefined, next: ChatMessage): ChatMessage {
   if (!previous) return next;
+  // An older copy never undoes a newer one: a sync that read the thread
+  // just before a reaction, an unsend or a read mark can come back after
+  // it, and the side that made the change gets no hint to fix it — the
+  // reaction vanished until the next sync. Every change bumps changedAt
+  // (ConsultationMessagesService).
+  if (
+    previous.changedAt &&
+    next.changedAt &&
+    Date.parse(next.changedAt) < Date.parse(previous.changedAt)
+  ) {
+    return previous;
+  }
   const same =
     previous.readAt === next.readAt &&
     (previous.recalled ?? false) === (next.recalled ?? false) &&

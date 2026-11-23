@@ -121,7 +121,9 @@ export class DocumentConversionService {
       }
 
       if (lastError) {
-        throw lastError;
+        throw lastError instanceof Error
+          ? lastError
+          : new Error('LibreOffice could not be run', { cause: lastError });
       }
 
       const outputPath = path.join(

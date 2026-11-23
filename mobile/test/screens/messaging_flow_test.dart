@@ -24,19 +24,19 @@ void main() {
       ..on(
         'GET /wallets/me',
         (_) => FakeResponse.ok({'balance': 0, 'pendingBalance': 0}),
-      )
-      ..on(
-        'GET /conversations',
-        (_) => FakeResponse.ok([
-          threadJson(unread: 2),
-          threadJson(
-            slug: 'other',
-            name: 'Lê Văn C',
-            last: 'Cảm ơn luật sư',
-            mine: true,
-          ),
-        ]),
       );
+    stubThreads(
+      backend,
+      () => [
+        threadJson(unread: 2),
+        threadJson(
+          slug: 'other',
+          name: 'Lê Văn C',
+          last: 'Cảm ơn luật sư',
+          mine: true,
+        ),
+      ],
+    );
     stubCatalog(backend);
     stubRoom(
       backend,
@@ -65,6 +65,12 @@ void main() {
       height: 1200,
       overrides: [attachmentPickerProvider.overrideWithValue(picker)],
     );
+  }
+
+  // The inbox asks the server once typing pauses (300 ms).
+  Future<void> waitOutSearch(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
   }
 
   Future<void> openRoom(WidgetTester tester) async {
@@ -97,14 +103,58 @@ void main() {
     );
     expect(find.byKey(const Key('inbox.unread.other')), findsNothing);
 
-    // Searching ignores accents.
+    // The search goes to the server, which ignores accents.
     await tester.enterText(find.byKey(const Key('inbox.search')), 'tran');
-    await tester.pumpAndSettle();
+    await waitOutSearch(tester);
     expect(find.text('Luật sư Trần B'), findsOneWidget);
     expect(find.text('Lê Văn C'), findsNothing);
+    expect(
+      backend
+          .requestsTo('GET /conversations/threads')
+          .last
+          .queryParameters['q'],
+      'tran',
+    );
     await tester.enterText(find.byKey(const Key('inbox.search')), 'xyz');
-    await tester.pumpAndSettle();
+    await waitOutSearch(tester);
     expect(find.text('No conversations found.'), findsOneWidget);
+  });
+
+  testWidgets('the inbox loads the next page as it scrolls', (tester) async {
+    stubThreads(
+      backend,
+      () => [
+        for (var i = 0; i < 25; i++)
+          threadJson(slug: 'thread-$i', name: 'Khách số $i', last: 'Tin $i'),
+      ],
+    );
+    await start(tester);
+    await tester.tap(find.byKey(const Key('home.messages')));
+    await tester.pumpAndSettle();
+    expect(find.text('Khách số 0'), findsOneWidget);
+    // One page so far: the first request had no cursor.
+    final first = backend.requestsTo('GET /conversations/threads');
+    expect(first.first.queryParameters['cursor'], isNull);
+    expect(first.first.queryParameters['limit'], 20);
+
+    await tester.scrollUntilVisible(
+      find.text('Khách số 24'),
+      300,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('inbox.list')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Khách số 24'), findsOneWidget);
+    expect(
+      backend
+          .requestsTo('GET /conversations/threads')
+          .map((request) => request.queryParameters['cursor']),
+      contains('20'),
+    );
+    // Nothing more to load: the spinner at the end is gone.
+    expect(find.byKey(const Key('inbox.loadingMore')), findsNothing);
   });
 
   testWidgets('a room shows the thread and sends a text', (tester) async {

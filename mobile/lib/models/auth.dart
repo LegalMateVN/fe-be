@@ -34,6 +34,7 @@ class RegisterPayload {
     required this.phone,
     required this.password,
     required this.dateOfBirth,
+    required this.acceptTerms,
   });
 
   final String name;
@@ -42,6 +43,9 @@ class RegisterPayload {
   final String password;
   // yyyy-MM-dd.
   final String dateOfBirth;
+  // The sign-up checkbox: the legal documents (models/legal.dart). The
+  // backend refuses a sign-up without it.
+  final bool acceptTerms;
 
   Map<String, dynamic> toJson() => {
     'name': name,
@@ -49,5 +53,6 @@ class RegisterPayload {
     'phone': phone,
     'password': password,
     'dateOfBirth': dateOfBirth,
+    'acceptTerms': acceptTerms,
   };
 }

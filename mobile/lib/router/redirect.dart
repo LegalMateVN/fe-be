@@ -12,6 +12,9 @@ String? redirectFor(AuthState auth, String location) {
 
   // The reset link works whoever is signed in, as on the web.
   if (location == Routes.resetPassword) return null;
+  // So do the legal documents: read before signing up, and by a lawyer
+  // from their own area (the web's /legal pages sit outside every portal).
+  if (Routes.isLegalDocument(location)) return null;
 
   final inLawyerArea =
       location == Routes.lawyerArea ||

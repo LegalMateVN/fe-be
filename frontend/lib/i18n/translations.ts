@@ -1086,6 +1086,22 @@ export const vi = {
   "site.footerDisclaimer": "Thông tin từ Trợ lý AI chỉ mang tính tham khảo, không thay thế ý kiến tư vấn của luật sư cho vụ việc cụ thể.",
   "site.footerRights": "LegalMateVN. Bảo lưu mọi quyền.",
 
+  // legal documents (lib/legal.ts)
+  "legal.termsOfUse": "Điều khoản sử dụng",
+  "legal.privacyPolicy": "Chính sách bảo mật",
+  "legal.lawyerTerms": "Quy định dành cho luật sư",
+  "legal.sectionTitle": "Điều khoản & chính sách",
+  "legal.agreePrefix": "Tôi đã đọc và đồng ý với",
+  "legal.and": "và",
+  "legal.required": "Bạn cần đồng ý với các điều khoản để đăng ký.",
+  "legal.acceptedOn": "Bạn đã đồng ý phiên bản {version} vào ngày {date}.",
+  "legal.loadError": "Không tải được văn bản. Vui lòng thử lại.",
+  "legal.notFound": "Không tìm thấy văn bản này.",
+  "legal.retry": "Thử lại",
+  "legal.sectionSubtitle": "Các văn bản áp dụng cho tài khoản của bạn và việc bạn đã đồng ý khi đăng ký.",
+  "legal.documentsTitle": "Văn bản áp dụng",
+  "legal.overview": "Tổng quan",
+
   // home page
   "home.heroBadge": "Trợ lý AI và luật sư đã xác minh",
   "home.heroTitle": "Giải đáp pháp lý",
@@ -3026,6 +3042,21 @@ export const en: Record<keyof typeof vi, string> = {
   "site.footerLawyerLogin": "Lawyer login",
   "site.footerDisclaimer": "Answers from the AI assistant are for reference only and do not replace a lawyer's advice on your specific case.",
   "site.footerRights": "LegalMateVN. All rights reserved.",
+
+  "legal.termsOfUse": "Terms of Use",
+  "legal.privacyPolicy": "Privacy Policy",
+  "legal.lawyerTerms": "Rules for Lawyers",
+  "legal.sectionTitle": "Terms & policies",
+  "legal.agreePrefix": "I have read and agree to the",
+  "legal.and": "and the",
+  "legal.required": "You need to agree to the terms to sign up.",
+  "legal.acceptedOn": "You agreed to version {version} on {date}.",
+  "legal.loadError": "The document could not be loaded. Please try again.",
+  "legal.notFound": "This document does not exist.",
+  "legal.retry": "Try again",
+  "legal.sectionSubtitle": "The documents that apply to your account, and your agreement at sign-up.",
+  "legal.documentsTitle": "Applicable documents",
+  "legal.overview": "Overview",
 
   // home page
   "home.heroBadge": "AI assistant and verified lawyers",

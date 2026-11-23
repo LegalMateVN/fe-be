@@ -37,6 +37,8 @@ const vi = {
   'auth.notAdmin': 'Tài khoản này không có quyền quản trị',
   'auth.registerCheckEmail':
     'Đăng ký thành công. Hãy mở email chúng tôi vừa gửi để xác nhận tài khoản',
+  'auth.termsRequired':
+    'Bạn cần đồng ý với Điều khoản sử dụng và Chính sách bảo mật để đăng ký',
   'auth.emailNotVerified':
     'Email này chưa được xác nhận. Hãy mở liên kết trong email chúng tôi đã gửi khi bạn đăng ký',
   'auth.verificationEmailSent':
@@ -217,6 +219,9 @@ const vi = {
   'practiceArea.duplicate': 'Tên hoặc slug lĩnh vực đã tồn tại',
   'practiceArea.invalidSelection': 'Có lĩnh vực không tồn tại hoặc đã bị ẩn',
   'practiceArea.slugInvalid': 'Slug chỉ gồm chữ thường, số và dấu gạch ngang',
+
+  // legal documents
+  'legal.notFound': 'Không tìm thấy văn bản này',
 
   // platform settings
   'platformSettings.servicePriceRange':
@@ -461,6 +466,8 @@ const en: Record<keyof typeof vi, string> = {
   'auth.notAdmin': 'This account does not have administrator access',
   'auth.registerCheckEmail':
     'Signed up. Open the email we just sent to confirm your account',
+  'auth.termsRequired':
+    'You need to agree to the Terms of Use and the Privacy Policy to sign up',
   'auth.emailNotVerified':
     'This email address is not confirmed yet. Open the link in the email we sent when you signed up',
   'auth.verificationEmailSent':
@@ -642,6 +649,8 @@ const en: Record<keyof typeof vi, string> = {
     'Some practice areas do not exist or are hidden',
   'practiceArea.slugInvalid':
     'Slug may only contain lowercase letters, digits and hyphens',
+
+  'legal.notFound': 'This document does not exist',
 
   'platformSettings.servicePriceRange':
     'The minimum service price cannot exceed the maximum',

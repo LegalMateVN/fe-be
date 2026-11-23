@@ -6,6 +6,7 @@ import Link from "next/link";
 import { LAWYER_REGISTER_HREF, lawyersHref } from "@/components/site/site-header";
 import { useTranslation } from "@/hooks/use-translation";
 import type { TranslationKey } from "@/lib/i18n/translations";
+import { LEGAL_DOCUMENTS, legalHref } from "@/lib/legal";
 import { loginPathFor } from "@/lib/portal";
 
 const COLUMNS: {
@@ -79,9 +80,25 @@ export function SiteFooter() {
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-red-100/60 sm:px-6 md:flex-row md:items-center md:justify-between">
-          <p>
-            © {new Date().getFullYear()} {t("site.footerRights")}
-          </p>
+          <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-5">
+            <p>
+              © {new Date().getFullYear()} {t("site.footerRights")}
+            </p>
+            <nav
+              aria-label={t("legal.sectionTitle")}
+              className="flex flex-wrap gap-x-4 gap-y-1"
+            >
+              {LEGAL_DOCUMENTS.map((document) => (
+                <Link
+                  key={document.slug}
+                  href={legalHref(document.slug)}
+                  className="transition-colors hover:text-white"
+                >
+                  {t(document.label)}
+                </Link>
+              ))}
+            </nav>
+          </div>
           <p className="md:max-w-xl md:text-right">{t("site.footerDisclaimer")}</p>
         </div>
       </div>

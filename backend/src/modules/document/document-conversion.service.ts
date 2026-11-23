@@ -1,10 +1,15 @@
-import { Injectable, Logger } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { execFile } from 'child_process';
 import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { promisify } from 'util';
+import { t } from '../../i18n/messages';
 
 const execFileAsync = promisify(execFile);
 const CONVERT_TIMEOUT_MS = 60_000;
@@ -140,7 +145,16 @@ export class DocumentConversionService {
         'LibreOffice conversion failed',
         error instanceof Error ? error.stack : String(error),
       );
-      throw error;
+      // What the reader is told, translated, instead of LibreOffice's own
+      // error ("spawn soffice ENOENT") — it was reaching the export button
+      // as the message of a 200 response. The details stay in the log.
+      throw new ServiceUnavailableException(
+        t(
+          targetFormat === 'docx'
+            ? 'chat.exportFailed'
+            : 'document.previewFailed',
+        ),
+      );
     } finally {
       await fs.rm(workDir, { recursive: true, force: true });
     }

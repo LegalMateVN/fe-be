@@ -60,10 +60,13 @@ export class ChatMessageExportPublicController {
     // docs.google.com/viewer (the "view" button), and leaves it unset for
     // the real download button (window.open() directly, still needs
     // "attachment" to force-download with the right name instead of the
-    // browser trying to render raw DOCX bytes).
+    // browser trying to render raw DOCX bytes). The name goes in RFC 5987
+    // form (filename*=UTF-8''...): Safari showed a percent-encoded
+    // filename="..." as is ("Chia%20%C4%91%E1%BA%A5t.docx"), where Chrome
+    // decoded it.
     res.setHeader(
       'Content-Disposition',
-      `${disposition === 'inline' ? 'inline' : 'attachment'}; filename="${encodeURIComponent(fileName)}"`,
+      `${disposition === 'inline' ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(fileName)}`,
     );
     stream.pipe(res);
   }

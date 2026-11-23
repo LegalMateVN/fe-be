@@ -44,7 +44,7 @@ export class DocumentPublicController {
     res.setHeader('Content-Type', responseContentType);
     res.setHeader(
       'Content-Disposition',
-      `inline; filename="${encodeURIComponent(document.originalFileName)}"`,
+      `inline; filename*=UTF-8''${encodeURIComponent(document.originalFileName)}`,
     );
     stream.pipe(res);
   }

@@ -717,7 +717,7 @@ export default function DocumentsManagementPage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto">
+    <div>
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold">{t("adminDocuments.title")}</h1>

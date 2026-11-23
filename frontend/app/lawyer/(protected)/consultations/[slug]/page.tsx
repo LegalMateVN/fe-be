@@ -89,7 +89,7 @@ export default function LawyerConsultationPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="space-y-5">
       <BackLink href="/lawyer/consultations" label={t("lawyerConsultations.title")} />
       {loadError ? (
         <p className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">

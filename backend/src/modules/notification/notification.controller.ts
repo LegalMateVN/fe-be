@@ -16,6 +16,7 @@ import { HttpMessage } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { Notification } from './entities/notification.entity';
 import { NotificationService } from './notification.service';
+import { User } from '../user/entities/user.entity';
 
 // Any logged-in role. Until the realtime gateway lands (step 6) the FE polls
 // unread-count to update the bell badge.
@@ -29,7 +30,7 @@ export class NotificationController {
   @Get()
   @ApiOperation({ summary: 'List my notifications, newest first' })
   async findMine(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Query() query: PageOptionsDto,
   ): Promise<ResponseData<Notification>> {
     const { items, meta } = await this.notificationService.findForUser(
@@ -42,7 +43,7 @@ export class NotificationController {
   @Get('unread-count')
   @ApiOperation({ summary: 'Count my unread notifications' })
   async countUnread(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
   ): Promise<ResponseData<{ count: number }>> {
     const count = await this.notificationService.countUnread(user.id);
     return new ResponseData({ count }, HttpStatus.OK, HttpMessage.OK);
@@ -50,7 +51,7 @@ export class NotificationController {
 
   @Patch('read-all')
   @ApiOperation({ summary: 'Mark all my notifications as read' })
-  async markAllRead(@CurrentUser() user: any): Promise<ResponseData<null>> {
+  async markAllRead(@CurrentUser() user: User): Promise<ResponseData<null>> {
     await this.notificationService.markAllRead(user.id);
     return new ResponseData(null, HttpStatus.OK, HttpMessage.OK);
   }
@@ -58,7 +59,7 @@ export class NotificationController {
   @Patch(':id/read')
   @ApiOperation({ summary: 'Mark one of my notifications as read' })
   async markRead(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<null>> {
     await this.notificationService.markRead(user.id, id);

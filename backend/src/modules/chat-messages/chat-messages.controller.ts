@@ -23,6 +23,7 @@ import { CurrentUser } from 'src/decorators/current-user.decorator';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
 import { formatSseEvent } from 'src/global/sse';
+import { User } from '../user/entities/user.entity';
 
 @ApiTags('Chat Messages')
 @UseGuards(JwtAuthGuard)
@@ -41,7 +42,7 @@ export class ChatMessagesController {
   })
   async getMessages(
     @Param('sessionId') sessionId: string,
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Query() query: GetMessagesQueryDto,
   ) {
     const data = await this.chatMessagesService.getSessionMessages(
@@ -57,7 +58,7 @@ export class ChatMessagesController {
   @ApiOperation({ summary: 'Send a message to a chat session' })
   async addMessage(
     @Param('sessionId') sessionId: string,
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Body() dto: CreateMessageDto,
   ) {
     const data = await this.chatMessagesService.addMessage(
@@ -76,7 +77,7 @@ export class ChatMessagesController {
   async getExportUrl(
     @Param('sessionId') sessionId: string,
     @Param('messageId') messageId: string,
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
   ) {
     const url = await this.chatMessageExportService.getExportUrl(
       user.id,
@@ -98,7 +99,7 @@ export class ChatMessagesController {
   async downloadExport(
     @Param('sessionId') sessionId: string,
     @Param('messageId') messageId: string,
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Res() res: Response,
   ): Promise<void> {
     const { buffer, fileName } =
@@ -122,7 +123,7 @@ export class ChatMessagesController {
   })
   async addMessageStream(
     @Param('sessionId') sessionId: string,
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Body() dto: CreateMessageDto,
     @Res() res: Response,
   ): Promise<void> {
@@ -137,11 +138,13 @@ export class ChatMessagesController {
         dto,
         res,
       );
-    } catch (error: any) {
+    } catch (error: unknown) {
       res.write(
         formatSseEvent({
           type: 'error',
-          message: error.message || HttpMessage.INTERNAL_SERVER_ERROR,
+          message:
+            (error instanceof Error && error.message) ||
+            HttpMessage.INTERNAL_SERVER_ERROR,
         }),
       );
     } finally {

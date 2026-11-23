@@ -386,7 +386,7 @@ export class AiService {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
-      this.httpService.post(
+      this.httpService.post<Readable>(
         `${baseUrl}/ask/stream`,
         {
           question,
@@ -418,7 +418,7 @@ export class AiService {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
-      this.httpService.post(
+      this.httpService.post<Readable>(
         `${baseUrl}/titles/stream`,
         {
           question,

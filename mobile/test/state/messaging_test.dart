@@ -198,6 +198,42 @@ void main() {
       expect(identical(again[1], merged[1]), isTrue);
     });
 
+    // A sync that read the room just before my reaction comes back after
+    // it: its older copy must not take the reaction away (the side that
+    // reacted gets no hint to put it back).
+    test('an older copy from a slow sync does not undo a newer change', () {
+      final reacted = ConversationMessage.fromJson(
+        messageJson(
+          'a',
+          reactions: [
+            {'emoji': '👍', 'mine': true},
+          ],
+          changedAt: '2026-11-10T09:00:05.000Z',
+        ),
+      );
+      final stale = ConversationMessage.fromJson(
+        messageJson('a', changedAt: '2026-11-10T09:00:00.000Z'),
+      );
+      final merged = mergeNewestPage([reacted], [stale]);
+      expect(identical(merged.single, reacted), isTrue);
+      expect(merged.single.reactions.single.emoji, '👍');
+
+      // A newer copy still wins: the other side reacted afterwards.
+      final newer = ConversationMessage.fromJson(
+        messageJson(
+          'a',
+          reactions: [
+            {'emoji': '❤️', 'mine': false},
+          ],
+          changedAt: '2026-11-10T09:00:09.000Z',
+        ),
+      );
+      expect(
+        mergeNewestPage([reacted], [newer]).single.reactions.single.emoji,
+        '❤️',
+      );
+    });
+
     test('reads replies, reactions and voice clips', () {
       final message = ConversationMessage.fromJson(
         messageJson(

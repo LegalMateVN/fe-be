@@ -264,6 +264,15 @@ ConversationMessage reconcileMessage(
   ConversationMessage next,
 ) {
   if (previous == null) return next;
+  // An older copy never undoes a newer one: a sync that read the room just
+  // before a reaction, an unsend or a read mark can come back after it,
+  // and the side that made the change gets no hint to fix it (the web's
+  // ChatPanel reconcile). Every change bumps changedAt.
+  final shownAt = previous.changedAt;
+  final readAt = next.changedAt;
+  if (shownAt != null && readAt != null && readAt.isBefore(shownAt)) {
+    return previous;
+  }
   if (previous.looksLike(next)) return previous;
   return next.keepingFilesOf(previous);
 }

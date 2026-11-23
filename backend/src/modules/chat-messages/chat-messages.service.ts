@@ -43,6 +43,24 @@ import { CreateMessageDto, MessageRole } from './dto/create-message.dto';
 // The AI service returns token_usage in snake_case (raw JSON from
 // FastAPI) — converted to camelCase to match the fields in the
 // ChatMessage schema/ChatSession entity.
+// What the AI service streams back (src/api/ask.py, titles.py), snake_case
+// as FastAPI sends it. Events of another type are ignored.
+type AiStreamEvent =
+  | { type: 'status'; text: string }
+  | { type: 'citations'; citations: Citation[] }
+  | { type: 'chunk'; text: string }
+  | {
+      type: 'done';
+      status?: string;
+      language?: string | null;
+      token_usage?: AiTokenUsage | null;
+      practice_area?: string | null;
+      lawyers?: string[];
+      booking?: AskBookingDraft | null;
+      links?: AskLink[];
+      request_id?: string | null;
+    };
+
 const toMongoTokenUsage = (usage: AiTokenUsage): TokenUsage => ({
   promptTokens: usage.prompt_tokens,
   answerTokens: usage.answer_tokens,
@@ -455,7 +473,7 @@ export class ChatMessagesService {
       res.on('close', onClientClose);
 
       try {
-        for await (const event of parseSseStream(upstream)) {
+        for await (const event of parseSseStream<AiStreamEvent>(upstream)) {
           if (event.type === 'status') {
             // Just relayed verbatim for the FE to show temporarily (e.g.
             // "Đang đọc tệp đính kèm...") while waiting on OCR/parsing —
@@ -474,25 +492,20 @@ export class ChatMessagesService {
               res.write(formatSseEvent({ type: 'chunk', text: event.text }));
             }
           } else if (event.type === 'done') {
-            status = event.status;
+            if (event.status) {
+              status = event.status;
+            }
             if (event.language) {
               language = event.language;
             }
             if (event.token_usage) {
               tokenUsage = toMongoTokenUsage(event.token_usage);
             }
-            const done = event as {
-              practice_area?: string | null;
-              lawyers?: string[];
-              booking?: AskBookingDraft | null;
-              links?: AskLink[];
-              request_id?: string | null;
-            };
-            practiceArea = done.practice_area ?? null;
-            requestId = done.request_id ?? null;
-            lawyers = done.lawyers?.length ? done.lawyers : null;
-            bookingDraft = toChatBookingDraft(done.booking);
-            links = toChatLinks(done.links);
+            practiceArea = event.practice_area ?? null;
+            requestId = event.request_id ?? null;
+            lawyers = event.lawyers?.length ? event.lawyers : null;
+            bookingDraft = toChatBookingDraft(event.booking);
+            links = toChatLinks(event.links);
           }
         }
       } finally {
@@ -647,7 +660,7 @@ export class ChatMessagesService {
         embeddingCharacters: 0,
       };
 
-      for await (const event of parseSseStream(upstream)) {
+      for await (const event of parseSseStream<AiStreamEvent>(upstream)) {
         if (event.type === 'chunk') {
           title += event.text;
           res.write(formatSseEvent({ type: 'title_chunk', text: event.text }));

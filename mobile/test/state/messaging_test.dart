@@ -9,6 +9,7 @@ import 'package:legalmate/router/routes.dart';
 import 'package:legalmate/router/routes/messaging_routes.dart';
 import 'package:legalmate/services/conversation_service.dart';
 import 'package:legalmate/state/messaging_state.dart';
+import 'package:legalmate/state/realtime_state.dart';
 import 'package:legalmate/utils/links.dart';
 import 'package:legalmate/utils/uuid.dart';
 
@@ -358,17 +359,66 @@ void main() {
   });
 
   test('the inbox and the unread count come from the backend', () async {
-    backend
-      ..on(
-        'GET /conversations',
-        (_) => FakeResponse.ok([threadJson(unread: 3)]),
-      )
-      ..on(
-        'GET /conversations/unread-count',
-        (_) => FakeResponse.ok({'count': 3}),
-      );
+    stubThreads(backend, () => [threadJson(unread: 3)]);
+    backend.on(
+      'GET /conversations/unread-count',
+      (_) => FakeResponse.ok({'count': 3}),
+    );
     final service = container.read(conversationServiceProvider);
-    expect((await service.inbox()).single.unreadCount, 3);
+    final page = await service.threads();
+    expect(page.threads.single.unreadCount, 3);
+    expect(page.nextCursor, isNull);
     expect(await service.unreadCount(), 3);
+  });
+
+  group('inbox pages', () {
+    late List<Map<String, dynamic>> threads;
+    late ProviderContainer signedIn;
+
+    setUp(() {
+      threads = [
+        for (var i = 0; i < 25; i++)
+          threadJson(slug: 'thread-$i', name: 'Khách số $i'),
+      ];
+      stubThreads(backend, () => threads);
+      signedIn = ProviderContainer(
+        overrides: [
+          ...testOverrides(backend, MemorySessionStore()),
+          chatUserIdProvider.overrideWithValue('7'),
+        ],
+      );
+      addTearDown(signedIn.dispose);
+      signedIn.listen(inboxProvider, (_, _) {});
+    });
+
+    List<String> slugs() => [
+      for (final thread in signedIn.read(inboxProvider).threads!)
+        thread.conversationSlug,
+    ];
+
+    test('loads the next page, and a refresh keeps it', () async {
+      await pumpEventQueue();
+      expect(slugs(), hasLength(20));
+      expect(signedIn.read(inboxProvider).hasMore, isTrue);
+
+      await signedIn.read(inboxProvider.notifier).loadMore();
+      expect(slugs(), [for (var i = 0; i < 25; i++) 'thread-$i']);
+      expect(signedIn.read(inboxProvider).hasMore, isFalse);
+
+      // A message in the last thread moves it to the top: the refresh
+      // lays the new first page over the rest instead of starting over.
+      threads = [threads.last, ...threads.take(24)];
+      await signedIn.read(inboxProvider.notifier).refresh();
+      expect(slugs(), ['thread-24', for (var i = 0; i < 24; i++) 'thread-$i']);
+    });
+
+    test('a search starts over from its own first page', () async {
+      await pumpEventQueue();
+      await signedIn.read(inboxProvider.notifier).search('KHACH SO 12');
+      expect(signedIn.read(inboxProvider).search, 'KHACH SO 12');
+      expect(slugs(), ['thread-12']);
+      await signedIn.read(inboxProvider.notifier).search('');
+      expect(slugs(), hasLength(20));
+    });
   });
 }

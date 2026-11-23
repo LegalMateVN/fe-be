@@ -33,7 +33,13 @@ void main() {
         'GET /wallets/me',
         (_) => FakeResponse.ok({'balance': 0, 'pendingBalance': 0}),
       )
-      ..on('GET /conversations', (_) => FakeResponse.ok([threadJson()]))
+      ..on(
+        'GET /conversations/threads',
+        (_) => FakeResponse.ok({
+          'threads': [threadJson()],
+          'nextCursor': null,
+        }),
+      )
       ..on('GET /conversations/current-call', (_) => FakeResponse.ok(null))
       ..on('POST /push/tokens', (_) => const FakeResponse(204))
       ..on('POST /push/tokens/remove', (_) => const FakeResponse(204))

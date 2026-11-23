@@ -380,6 +380,23 @@ class ChatThread {
   }
 }
 
+// A page of GET /conversations/threads, newest spoken first. Pass
+// `nextCursor` as `cursor` for the next page; null after the last one.
+class ChatThreadPage {
+  const ChatThreadPage({required this.threads, this.nextCursor});
+
+  final List<ChatThread> threads;
+  final String? nextCursor;
+
+  factory ChatThreadPage.fromJson(Map<String, dynamic> json) => ChatThreadPage(
+    threads: [
+      for (final thread in json['threads'] as List? ?? const [])
+        ChatThread.fromJson(thread as Map<String, dynamic>),
+    ],
+    nextCursor: json['nextCursor'] as String?,
+  );
+}
+
 // A page of GET /conversations/:slug/messages, newest first as the API
 // returns it. Pass `nextBefore` as `before` for the page above; null at
 // the start of the thread.

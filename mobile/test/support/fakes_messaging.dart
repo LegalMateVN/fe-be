@@ -20,6 +20,7 @@ import 'package:legalmate/services/push_notifier.dart';
 import 'package:legalmate/services/device_input_service.dart';
 import 'package:legalmate/services/realtime_signaling.dart';
 import 'package:legalmate/services/voice_clip_service.dart';
+import 'package:legalmate/utils/format.dart';
 
 import 'fakes.dart';
 
@@ -53,6 +54,37 @@ Map<String, dynamic> threadJson({
       : {'content': last, 'mine': mine, 'createdAt': createdAt},
   'unreadCount': unread,
 };
+
+// GET /conversations/threads the way the backend answers it: `q` matched
+// against the other side's name with accents and case aside, `limit`
+// threads after `cursor` (here simply the index to start at), and a
+// nextCursor while more are left. `threads` are in the order the server
+// sorts them. Reads the list on every call, so a test can change it.
+void stubThreads(
+  FakeBackend backend,
+  List<Map<String, dynamic>> Function() threads,
+) {
+  backend.on('GET /conversations/threads', (request) {
+    final query = request.queryParameters;
+    final needle = stripDiacritics((query['q'] as String? ?? '').toLowerCase());
+    final matching = [
+      for (final thread in threads())
+        if (needle.isEmpty ||
+            stripDiacritics(
+              ((thread['otherParty'] as Map)['name'] as String? ?? '')
+                  .toLowerCase(),
+            ).contains(needle))
+          thread,
+    ];
+    final start = int.parse(query['cursor'] as String? ?? '0');
+    final limit = query['limit'] as int? ?? 20;
+    final end = (start + limit).clamp(0, matching.length);
+    return FakeResponse.ok({
+      'threads': matching.sublist(start, end),
+      'nextCursor': end < matching.length ? '$end' : null,
+    });
+  });
+}
 
 Map<String, dynamic> roomJson({
   String slug = conversationSlug,

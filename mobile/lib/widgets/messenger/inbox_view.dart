@@ -28,6 +28,10 @@ class InboxView extends ConsumerStatefulWidget {
 class _InboxViewState extends ConsumerState<InboxView> {
   final _scroll = ScrollController();
   Timer? _debounce;
+  // Whether the list is within 400 px of its end. The next page loads when
+  // it comes into that range, like the web's IntersectionObserver — not on
+  // every scroll tick inside it, which retried a failed page once per tick.
+  bool _nearEnd = false;
 
   InboxController get _controller => ref.read(inboxProvider.notifier);
 
@@ -35,7 +39,9 @@ class _InboxViewState extends ConsumerState<InboxView> {
   void initState() {
     super.initState();
     _scroll.addListener(() {
-      if (_scroll.position.extentAfter < 400) _controller.loadMore();
+      final nearEnd = _scroll.position.extentAfter < 400;
+      if (nearEnd && !_nearEnd) _controller.loadMore();
+      _nearEnd = nearEnd;
     });
   }
 
@@ -59,9 +65,14 @@ class _InboxViewState extends ConsumerState<InboxView> {
     final l10n = AppLocalizations.of(context);
     final inbox = ref.watch(inboxProvider);
     // A first page shorter than the screen has no scroll to wait for:
-    // check again once it is laid out.
-    ref.listen(inboxProvider, (_, next) {
-      if (next.hasMore && !next.loadingMore) {
+    // check again once it is laid out. Only when the list itself changed
+    // (a page arrived): a next page that failed leaves the same threads,
+    // and retrying it from here would run once per frame for as long as
+    // the list sat at its end — scrolling on tries again instead.
+    ref.listen(inboxProvider, (previous, next) {
+      if (next.hasMore &&
+          !next.loadingMore &&
+          !identical(previous?.threads, next.threads)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted || !_scroll.hasClients) return;
           if (_scroll.position.extentAfter < 400) _controller.loadMore();

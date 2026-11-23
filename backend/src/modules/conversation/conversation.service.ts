@@ -160,7 +160,8 @@ export class ConversationService {
   // (GET /conversations, which the mobile app still reads whole); with it,
   // one page after `after`, in the same order, so the web list can load
   // as it scrolls. `search` keeps the threads whose other side's name
-  // contains it — a deleted account has no name left to match (§7).
+  // contains it, accents and case aside — a deleted account has no name
+  // left to match (§7).
   async listWithOtherParty(
     viewerUserId: number,
     viewerIsLawyer: boolean,
@@ -196,9 +197,13 @@ export class ConversationService {
             : 'other."id" = profile."userId"',
         )
         .andWhere('other."deletedAt" IS NULL')
-        .andWhere(`other."name" ILIKE :pattern ESCAPE '\\'`, {
-          pattern: `%${escapeLike(search)}%`,
-        });
+        // Accents and case aside, like the other name searches
+        // (UserService, ConsultationService): "vinh" finds "Vĩnh", which
+        // is how names get typed on a phone.
+        .andWhere(
+          `unaccent(LOWER(other."name")) LIKE unaccent(LOWER(:pattern)) ESCAPE '\\'`,
+          { pattern: `%${escapeLike(search)}%` },
+        );
     }
 
     // Keyset paging on the sort below (lastMessageAt DESC NULLS LAST, id

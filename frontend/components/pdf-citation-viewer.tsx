@@ -231,7 +231,11 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
   // dependency instead of the `hints` object itself (which would re-run
   // the effect on EVERY unrelated re-render if used directly).
   const hintsKey = `${hints.article ?? ""}|${hints.clause ?? ""}|${hints.point ?? ""}|${hints.q ?? ""}|${hints.page ?? ""}`;
-  const [isLoadingDoc, setIsLoadingDoc] = useState(true);
+  // The file whose pdf is in pdfRef. Loading = a different file came in:
+  // derived, so switching files shows the spinner on that very render
+  // instead of setting state from the load effect.
+  const [loadedData, setLoadedData] = useState<ArrayBuffer | null>(null);
+  const isLoadingDoc = loadedData !== data;
   // Progress of the text scan looking for the page containing the citation
   // (Step A below) — null means no scan is in progress. A real legal
   // document (a few hundred pages) scanned for the FIRST TIME (nothing yet
@@ -472,7 +476,6 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
   useEffect(() => {
     let cancelled = false;
     pdfRef.current = null;
-    setIsLoadingDoc(true);
     lastScrolledHintsKeyRef.current = null;
     renderedZoomRef.current = 1;
     zoomAnchorRef.current = null;
@@ -504,7 +507,7 @@ export function PdfCitationViewer({ data, hints, onError }: PdfCitationViewerPro
         pdfRef.current = pdf;
         setZoom(1);
         setRenderZoom(1);
-        setIsLoadingDoc(false);
+        setLoadedData(data);
       } catch (err) {
         if (!cancelled) {
           console.error(err);

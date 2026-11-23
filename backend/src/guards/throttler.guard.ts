@@ -18,14 +18,16 @@ export function throttleLimit(name: string, fallback: number): number {
 
 @Injectable()
 export class AppThrottlerGuard extends ThrottlerGuard {
-  protected async throwThrottlingException(): Promise<void> {
-    throw new HttpException(
-      new ResponseData<null>(
-        null,
+  protected throwThrottlingException(): Promise<void> {
+    return Promise.reject(
+      new HttpException(
+        new ResponseData<null>(
+          null,
+          HttpStatus.TOO_MANY_REQUESTS,
+          HttpMessage.TOO_MANY_REQUESTS,
+        ),
         HttpStatus.TOO_MANY_REQUESTS,
-        HttpMessage.TOO_MANY_REQUESTS,
       ),
-      HttpStatus.TOO_MANY_REQUESTS,
     );
   }
 }

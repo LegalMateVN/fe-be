@@ -5,6 +5,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import type { User } from '../modules/user/entities/user.entity';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { Role } from '../global/globalEnum';
 import { t } from '../i18n/messages';
@@ -23,7 +24,9 @@ export class RolesGuard implements CanActivate {
       return true;
     }
 
-    const { user } = context.switchToHttp().getRequest();
+    const { user } = context
+      .switchToHttp()
+      .getRequest<{ user: Pick<User, 'role'> }>();
 
     const hasRole = requiredRoles.some((role) => user.role === role);
 

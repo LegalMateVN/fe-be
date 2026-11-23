@@ -3,11 +3,14 @@ import { Readable } from 'stream';
 // Reads a Server-Sent Events stream (`data: <json>\n\n` format) and yields
 // each event already parsed as JSON. Buffers input since one chunk from
 // the socket can contain multiple events or just part of one.
-export async function* parseSseStream(stream: Readable): AsyncGenerator<any> {
+// The caller names what the events are (T): this only splits and parses.
+export async function* parseSseStream<T = unknown>(
+  stream: Readable,
+): AsyncGenerator<T> {
   let buffer = '';
 
-  for await (const chunk of stream) {
-    buffer += chunk.toString('utf-8');
+  for await (const chunk of stream as AsyncIterable<Buffer | string>) {
+    buffer += typeof chunk === 'string' ? chunk : chunk.toString('utf-8');
 
     let separatorIndex = buffer.indexOf('\n\n');
     while (separatorIndex !== -1) {
@@ -21,7 +24,7 @@ export async function* parseSseStream(stream: Readable): AsyncGenerator<any> {
       if (dataLine) {
         const jsonText = dataLine.slice('data:'.length).trim();
         if (jsonText) {
-          yield JSON.parse(jsonText);
+          yield JSON.parse(jsonText) as T;
         }
       }
 

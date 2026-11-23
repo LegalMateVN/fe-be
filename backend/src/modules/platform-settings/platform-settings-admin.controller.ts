@@ -16,6 +16,7 @@ import { RolesGuard } from 'src/guards/roles.guard';
 import { UpdatePlatformSettingDto } from './dto/update-platform-setting.dto';
 import { PlatformSetting } from './entities/platform-setting.entity';
 import { PlatformSettingsService } from './platform-settings.service';
+import { User } from '../user/entities/user.entity';
 
 @ApiTags('Platform Settings Admin')
 @Controller('admin/platform-settings')
@@ -37,7 +38,7 @@ export class PlatformSettingsAdminController {
   @Patch()
   @ApiOperation({ summary: 'Update platform business parameters' })
   async update(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @Body() dto: UpdatePlatformSettingDto,
   ): Promise<ResponseData<PlatformSetting>> {
     const setting = await this.platformSettingsService.update(dto, user.id);

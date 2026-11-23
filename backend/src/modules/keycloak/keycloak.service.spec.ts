@@ -155,7 +155,11 @@ describe('KeycloakService', () => {
       expect(form.get('client_secret')).toBe('secret');
     });
 
-    it.each(['Session not active', 'Token is not active', 'Invalid refresh token'])(
+    it.each([
+      'Session not active',
+      'Token is not active',
+      'Invalid refresh token',
+    ])(
       'reports invalid_grant "%s" as a session that has ended',
       async (description) => {
         fetchMock.mockResolvedValueOnce(
@@ -201,9 +205,9 @@ describe('KeycloakService', () => {
       await service().endOtherSessions('abc', 'keep');
 
       expect(call(1).url).toBe(`${ADMIN_URL}/users/abc/sessions`);
-      const deleted = fetchMock.mock.calls
+      const deleted = (fetchMock.mock.calls as [string, RequestInit][])
         .slice(2)
-        .map(([url, init]) => [url, (init as RequestInit).method]);
+        .map(([url, init]) => [url, init.method]);
       expect(deleted).toEqual([
         [`${ADMIN_URL}/sessions/phone`, 'DELETE'],
         [`${ADMIN_URL}/sessions/gone`, 'DELETE'],

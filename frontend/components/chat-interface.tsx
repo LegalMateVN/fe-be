@@ -1256,6 +1256,12 @@ export default function ChatInterface({
   const [exportingMessageId, setExportingMessageId] = useState<
     string | number | null
   >(null);
+  // Why the last export of a message failed, shown under that answer —
+  // it used to fail silently, the spinner just stopping.
+  const [exportError, setExportError] = useState<{
+    messageId: string | number;
+    message: string;
+  } | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const debouncedSearchQuery = useDebouncedValue(
     searchQuery,
@@ -2150,6 +2156,12 @@ export default function ChatInterface({
   ) => {
     if (!activeSessionId) return;
 
+    // Opened right in the click: a window opened after the await below is
+    // no longer part of the tap, and Safari (iPhone and Mac) blocks it as
+    // a pop-up. It gets its address once the file is ready.
+    const viewer = mode === "view" ? window.open("", "_blank") : null;
+    if (viewer) viewer.opener = null;
+    setExportError(null);
     setExportingMessageId(messageId);
     try {
       const url = await chatService.getMessageExportUrl(
@@ -2157,7 +2169,10 @@ export default function ChatInterface({
         messageId,
       );
       if (mode === "download") {
-        window.open(url, "_blank");
+        // This tab, not a new one: the file comes back as an attachment,
+        // so the page stays where it is, and there is no pop-up for a
+        // browser to block.
+        window.location.assign(url);
       } else {
         // "disposition=inline" tells the raw-file route (see
         // ChatMessageExportPublicController.getRawFile) to serve with
@@ -2167,12 +2182,16 @@ export default function ChatInterface({
         // branch above, which needs "attachment" to force-save with the
         // right file name.
         const viewUrl = `${url}${url.includes("?") ? "&" : "?"}disposition=inline`;
-        window.open(buildOfficeViewerUrl(viewUrl), "_blank");
+        const target = buildOfficeViewerUrl(viewUrl);
+        if (viewer) viewer.location.href = target;
+        else window.open(target, "_blank");
       }
-    } catch {
-      // Network loss/LibreOffice error during conversion — ignored
-      // silently just like handleCopyMessage, the spinner turning off
-      // lets the user know to try again.
+    } catch (err) {
+      viewer?.close();
+      setExportError({
+        messageId,
+        message: getApiErrorMessage(err) || t("chat.exportFailed"),
+      });
     } finally {
       setExportingMessageId((current) =>
         current === messageId ? null : current,
@@ -3215,6 +3234,15 @@ export default function ChatInterface({
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>
+                      )}
+                      {exportError?.messageId === msg.id && (
+                        <p
+                          role="alert"
+                          data-testid="chat-export-error"
+                          className="mt-1 text-xs text-destructive"
+                        >
+                          {exportError.message}
+                        </p>
                       )}
                     </div>
                   );

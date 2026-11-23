@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/chat.dart';
+import '../../services/core/api_exception.dart';
+import '../../services/file_opener.dart';
 import '../../state/assistant_extras.dart';
+import '../../state/assistant_state.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../ui/dialogs.dart';
 
 // The files and images sent with a question: image thumbnails (tap for
-// full screen) and file chips (open in the phone's viewer).
+// full screen) and file chips (downloaded, then shown in the phone's
+// viewer — Quick Look on iOS).
 class SentAttachments extends StatelessWidget {
   const SentAttachments({super.key, required this.attachments});
 
@@ -36,10 +39,12 @@ class _SentImage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final p = context.palette;
-    final url = ref.watch(attachmentUrlProvider(attachment.objectKey)).value;
+    final bytes = ref
+        .watch(attachmentBytesProvider(attachment.objectKey))
+        .value;
     return GestureDetector(
       key: Key('sent.${attachment.fileName}'),
-      onTap: url == null
+      onTap: bytes == null
           ? null
           : () => showDialog<void>(
               context: context,
@@ -48,7 +53,9 @@ class _SentImage extends ConsumerWidget {
                 backgroundColor: Colors.black,
                 child: Stack(
                   children: [
-                    InteractiveViewer(child: Center(child: Image.network(url))),
+                    InteractiveViewer(
+                      child: Center(child: Image.memory(bytes)),
+                    ),
                     SafeArea(
                       child: IconButton(
                         color: Colors.white,
@@ -70,53 +77,74 @@ class _SentImage extends ConsumerWidget {
           color: p.surfaceMuted,
           borderRadius: BorderRadius.circular(Radii.sm),
         ),
-        child: url == null
+        child: bytes == null
             ? Icon(Icons.image_outlined, color: p.textSecondary)
-            : Image.network(url, fit: BoxFit.cover),
+            : Image.memory(bytes, fit: BoxFit.cover),
       ),
     );
   }
 }
 
-class _SentFile extends ConsumerWidget {
+class _SentFile extends ConsumerStatefulWidget {
   const _SentFile({required this.attachment});
 
   final ChatAttachment attachment;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SentFile> createState() => _SentFileState();
+}
+
+class _SentFileState extends ConsumerState<_SentFile> {
+  bool _opening = false;
+
+  Future<void> _open() async {
     final l10n = AppLocalizations.of(context);
+    setState(() => _opening = true);
+    try {
+      final file = await ref
+          .read(chatServiceProvider)
+          .attachmentContent(widget.attachment);
+      await ref.read(fileOpenerProvider).open(file.bytes, file.fileName);
+    } on ApiException catch (error) {
+      if (mounted) {
+        showToast(context, error.message ?? l10n.attachmentOpenError);
+      }
+    } on Object {
+      if (mounted) showToast(context, l10n.attachmentOpenError);
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final p = context.palette;
     return Material(
       color: p.brandSoft,
       shape: const StadiumBorder(),
       child: InkWell(
-        key: Key('sent.${attachment.fileName}'),
+        key: Key('sent.${widget.attachment.fileName}'),
         customBorder: const StadiumBorder(),
-        onTap: () async {
-          try {
-            final url = await ref.read(
-              attachmentUrlProvider(attachment.objectKey).future,
-            );
-            await launchUrl(
-              Uri.parse(url),
-              mode: LaunchMode.externalApplication,
-            );
-          } on Object {
-            if (context.mounted) showToast(context, l10n.attachmentOpenError);
-          }
-        },
+        onTap: _opening ? null : _open,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.description_outlined, size: 18, color: p.brand),
+              _opening
+                  ? SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: p.brand,
+                      ),
+                    )
+                  : Icon(Icons.description_outlined, size: 18, color: p.brand),
               const SizedBox(width: 6),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 200),
                 child: Text(
-                  attachment.fileName,
+                  widget.attachment.fileName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.labelMedium,

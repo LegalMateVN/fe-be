@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,15 +9,15 @@ import '../../router/routes.dart';
 import '../../state/messaging_state.dart';
 import '../../state/realtime_state.dart';
 import '../../theme/tokens/dimens.dart';
-import '../../utils/format.dart';
 import '../layout/list_page_scaffold.dart';
 import '../ui/app_search_bar.dart';
 import '../ui/state_views.dart';
-import 'party_avatar.dart';
 import 'thread_tile.dart';
 
-// The inbox (the web's MessengerThreads): a search over names, then every
-// conversation, newest spoken first. Pull down to sync now.
+// The inbox (the web's MessengerThreads): a search over names, then the
+// conversations newest spoken first, a page at a time — the next one loads
+// as the list nears its end. The search goes to the server, accents and
+// case aside, so it finds threads not loaded yet. Pull down to sync now.
 class InboxView extends ConsumerStatefulWidget {
   const InboxView({super.key});
 
@@ -24,13 +26,49 @@ class InboxView extends ConsumerStatefulWidget {
 }
 
 class _InboxViewState extends ConsumerState<InboxView> {
-  String _query = '';
+  final _scroll = ScrollController();
+  Timer? _debounce;
+
+  InboxController get _controller => ref.read(inboxProvider.notifier);
+
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(() {
+      if (_scroll.position.extentAfter < 400) _controller.loadMore();
+    });
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _onSearchChanged(String text) {
+    _debounce?.cancel();
+    _debounce = Timer(
+      const Duration(milliseconds: 300),
+      () => _controller.search(text),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final inbox = ref.watch(inboxProvider);
-    final needle = stripDiacritics(_query.trim().toLowerCase());
+    // A first page shorter than the screen has no scroll to wait for:
+    // check again once it is laid out.
+    ref.listen(inboxProvider, (_, next) {
+      if (next.hasMore && !next.loadingMore) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted || !_scroll.hasClients) return;
+          if (_scroll.position.extentAfter < 400) _controller.loadMore();
+        });
+      }
+    });
+    final threads = inbox.threads;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -44,57 +82,59 @@ class _InboxViewState extends ConsumerState<InboxView> {
           child: AppSearchBar(
             key: const Key('inbox.search'),
             hint: l10n.chatSearchPeople,
-            onChanged: (value) => setState(() => _query = value),
+            onChanged: _onSearchChanged,
           ),
         ),
         Expanded(
-          child: inbox.when(
-            loading: () => const LoadingView(),
-            error: (error, _) => ErrorState(
-              error: error,
-              fallback: l10n.chatLoadError,
-              onRetry: () => ref.invalidate(inboxProvider),
-            ),
-            data: (threads) {
-              final shown = needle.isEmpty
-                  ? threads
-                  : [
-                      for (final thread in threads)
-                        if (stripDiacritics(
-                          partyName(l10n, thread.otherParty).toLowerCase(),
-                        ).contains(needle))
-                          thread,
-                    ];
-              return RefreshIndicator(
-                onRefresh: () async {
-                  ref.read(realtimeProvider.notifier).requestSync();
-                  await ref.read(inboxProvider.future);
-                },
-                child: shown.isEmpty
-                    ? ListView(
-                        children: [
-                          EmptyState(
-                            icon: Icons.chat_bubble_outline_rounded,
-                            title: threads.isEmpty
-                                ? l10n.chatInboxEmpty
-                                : l10n.chatNoSearchResults,
-                          ),
-                        ],
+          child: threads == null
+              ? inbox.error != null
+                    ? ErrorState(
+                        error: inbox.error!,
+                        fallback: l10n.chatLoadError,
+                        onRetry: _controller.refresh,
                       )
-                    : ListView.builder(
-                        key: const Key('inbox.list'),
-                        padding: listPadding(context),
-                        itemCount: shown.length,
-                        itemBuilder: (context, i) => ThreadTile(
-                          thread: shown[i],
-                          onTap: () => context.push(
-                            Routes.conversation(shown[i].conversationSlug),
-                          ),
+                    : const LoadingView()
+              : RefreshIndicator(
+                  onRefresh: () async {
+                    ref.read(realtimeProvider.notifier).requestSync();
+                    await _controller.refresh();
+                  },
+                  child: threads.isEmpty
+                      ? ListView(
+                          children: [
+                            EmptyState(
+                              icon: Icons.chat_bubble_outline_rounded,
+                              title: inbox.search.isEmpty
+                                  ? l10n.chatInboxEmpty
+                                  : l10n.chatNoSearchResults,
+                            ),
+                          ],
+                        )
+                      : ListView.builder(
+                          key: const Key('inbox.list'),
+                          controller: _scroll,
+                          // Pull to refresh even when the page fits.
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: listPadding(context),
+                          itemCount: threads.length + (inbox.hasMore ? 1 : 0),
+                          itemBuilder: (context, i) {
+                            if (i == threads.length) {
+                              return const LoadingView(
+                                key: Key('inbox.loadingMore'),
+                                compact: true,
+                              );
+                            }
+                            return ThreadTile(
+                              thread: threads[i],
+                              onTap: () => context.push(
+                                Routes.conversation(
+                                  threads[i].conversationSlug,
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      ),
-              );
-            },
-          ),
+                ),
         ),
       ],
     );

@@ -32,7 +32,13 @@ void main() {
         'GET /wallets/me',
         (_) => FakeResponse.ok({'balance': 0, 'pendingBalance': 0}),
       )
-      ..on('GET /conversations', (_) => FakeResponse.ok([threadJson()]));
+      ..on(
+        'GET /conversations/threads',
+        (_) => FakeResponse.ok({
+          'threads': [threadJson()],
+          'nextCursor': null,
+        }),
+      );
     stubCatalog(backend);
     stubRoom(
       backend,

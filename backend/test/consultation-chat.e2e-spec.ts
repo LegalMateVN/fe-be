@@ -357,6 +357,11 @@ describe('ConsultationMessagesService (database)', () => {
       threads[3].slug,
     ]);
     expect(found.nextCursor).toBeNull();
+    // Typed without the accents, as on a phone keyboard.
+    const plain = await messages.inboxPage(viewer, { search: 'KHACH TRANG 3' });
+    expect(plain.threads.map((thread) => thread.conversationSlug)).toEqual([
+      threads[3].slug,
+    ]);
     // % and _ are letters here, not patterns.
     const literal = await messages.inboxPage(viewer, { search: '%' });
     expect(literal.threads).toEqual([]);

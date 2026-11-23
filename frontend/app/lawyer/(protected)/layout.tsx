@@ -229,9 +229,9 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
         ) : onAssistant ? (
           <div className="h-[calc(100svh-3.5rem)] min-h-0">{children}</div>
         ) : (
-          <div className="flex-1 p-4 sm:p-6">
-            <div className="mx-auto w-full max-w-5xl">{children}</div>
-          </div>
+          // Full width, like the admin area: tables and cards use the
+          // whole content area instead of a centred column.
+          <div className="min-w-0 flex-1 p-4 sm:p-6">{children}</div>
         )}
       </SidebarInset>
       <IncomingInstantRequest />

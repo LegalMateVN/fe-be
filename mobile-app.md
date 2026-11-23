@@ -363,7 +363,7 @@ Cột "API" là endpoint backend app dùng (đã có, trừ chỗ ghi **mới**)
 | Lịch hẹn của tôi: lọc trạng thái, chi tiết, huỷ, kết quả tư vấn | Tab Lịch hẹn, Chi tiết | `GET /consultations`, `/consultations/:slug`, `POST .../cancel` |
 | Đánh giá (sửa được, ẩn danh) | Chi tiết lịch hẹn | `POST/PATCH /consultations/:slug/review` |
 | Báo cáo luật sư / khiếu nại phiên | Chi tiết lịch hẹn | `POST /consultations/:slug/reports` |
-| Tin nhắn: hộp thư, phòng chat, gửi file, chưa đọc | Tab Tin nhắn, Phòng chat | `GET /conversations`, `/unread-count`, `/:slug`, `/:slug/messages`, `POST .../messages`, `.../messages/file`, `/open`, `GET /realtime/chat-sync` |
+| Tin nhắn: hộp thư (20 dòng một trang, cuộn tải thêm, tìm tên trên server không phân biệt dấu), phòng chat, gửi file, chưa đọc | Tab Tin nhắn, Phòng chat | `GET /conversations/threads`, `/unread-count`, `/:slug`, `/:slug/messages`, `POST .../messages`, `.../messages/file`, `/open`, `GET /realtime/chat-sync` |
 | Gọi thoại / video, chuông cuộc gọi đến | Màn cuộc gọi | `GET /conversations/current-call`, `POST /consultations/:slug/call`, `/call/end`, Agora RTC |
 | Ví: số dư, lịch sử giao dịch | Ví | `GET /wallets/me`, `/transactions` |
 | Nạp tiền PayOS/MoMo, kết quả, huỷ lệnh chờ | Nạp tiền, Kết quả | `GET /wallets/me/topups/options`, `POST /wallets/me/topups`, `GET /topups/:orderCode`, `POST .../cancel` |

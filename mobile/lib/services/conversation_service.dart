@@ -15,12 +15,26 @@ class ConversationService {
   // What the room asks for at a time; the API allows up to 100.
   static const pageSize = 50;
 
-  Future<List<ChatThread>> inbox() => guardApi(() async {
-    final response = await _dio.get<Map<String, dynamic>>('/conversations');
-    return [
-      for (final json in response.data!['data'] as List? ?? const [])
-        ChatThread.fromJson(json as Map<String, dynamic>),
-    ];
+  // Threads per inbox page, as the web's thread column; the API allows 50.
+  static const inboxPageSize = 20;
+
+  // The inbox a page at a time, newest spoken first (the web's
+  // getConversationPage). No cursor: the first page. `q` filters by the
+  // other side's name on the server, accents and case aside, so it finds
+  // threads not loaded yet. GET /conversations, which returned every
+  // thread at once, stays on the backend for app builds already installed.
+  Future<ChatThreadPage> threads({
+    String? cursor,
+    String? q,
+    int limit = inboxPageSize,
+  }) => guardApi(() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/conversations/threads',
+      queryParameters: {'limit': limit, 'cursor': ?cursor, 'q': ?q},
+    );
+    return ChatThreadPage.fromJson(
+      response.data!['data'] as Map<String, dynamic>,
+    );
   });
 
   Future<int> unreadCount() => guardApi(() async {

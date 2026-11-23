@@ -51,7 +51,7 @@ export class ChatAttachmentController {
   @Throttle(UPLOAD_RATE_LIMIT)
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
   async uploadAttachment(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @UploadedFile() file: Express.Multer.File,
   ) {
     // Do NOT catch the error and wrap it in a ResponseData here — doing so
@@ -85,11 +85,8 @@ export class ChatAttachmentController {
     summary:
       'Lấy presigned URL tạm để xem lại 1 file/ảnh đính kèm đã gửi (chỉ file của chính user)',
   })
-  async getViewUrl(
-    @CurrentUser() user: any,
-    @Query('objectKey') objectKey: string,
-  ) {
-    const url = await this.chatAttachmentService.getViewUrl(user.id, objectKey);
+  getViewUrl(@CurrentUser() user: User, @Query('objectKey') objectKey: string) {
+    const url = this.chatAttachmentService.getViewUrl(user.id, objectKey);
     return new ResponseData({ url }, HttpStatus.OK, HttpMessage.OK);
   }
 

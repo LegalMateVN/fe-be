@@ -123,8 +123,10 @@ export class ChatAttachmentService {
       extractedText = resolved.extracted_text;
       isImage = resolved.is_image;
       error = resolved.error;
-    } catch (resolveError: any) {
-      error = resolveError?.message || 'Could not read file content in advance';
+    } catch (resolveError: unknown) {
+      error =
+        (resolveError instanceof Error && resolveError.message) ||
+        'Could not read file content in advance';
     }
 
     return {
@@ -297,8 +299,8 @@ export class ChatAttachmentService {
 
       try {
         await this.minioService.moveObject(attachment.objectKey, destObjectKey);
-      } catch (error: any) {
-        if (error?.code === 'NoSuchKey') {
+      } catch (error: unknown) {
+        if ((error as { code?: unknown } | null)?.code === 'NoSuchKey') {
           throw new BadRequestException(
             t('chat.attachmentExpired', { fileName: attachment.fileName }),
           );

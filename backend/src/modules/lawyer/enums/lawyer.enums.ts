@@ -67,4 +67,3 @@ export enum VerificationRequestType {
   INITIAL = 'initial',
   UPDATE = 'update',
 }
-

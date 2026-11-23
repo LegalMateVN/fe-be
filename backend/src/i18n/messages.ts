@@ -868,7 +868,7 @@ export type MessageKey = keyof typeof vi;
 const dictionaries: Record<Locale, Record<MessageKey, string>> = { vi, en };
 
 function isMessageKey(value: string): value is MessageKey {
-  return Object.prototype.hasOwnProperty.call(vi, value);
+  return Object.hasOwn(vi, value);
 }
 
 const DEFAULT_LOCALE_FALLBACK: Locale = 'vi';

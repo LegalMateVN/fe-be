@@ -44,7 +44,7 @@ describe('ConsultationAttachmentService', () => {
       getObjectBuffer: () => Promise.resolve(PNG),
       signFileAccessToken: (payload: Record<string, unknown>) =>
         JSON.stringify(payload),
-      verifyFileAccessToken: (token: string) => JSON.parse(token),
+      verifyFileAccessToken: (token: string) => JSON.parse(token) as unknown,
     } as unknown as MinioService;
     const messages = {
       findOne: () => ({ exec: () => Promise.resolve(found) }),

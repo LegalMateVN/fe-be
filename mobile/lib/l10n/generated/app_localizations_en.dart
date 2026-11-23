@@ -2200,6 +2200,42 @@ class AppLocalizationsEn extends AppLocalizations {
       'The answer can\'t be shown in the app right now. You can still save or share the Word file to open it in another app.';
 
   @override
+  String get legalTermsOfUse => 'Terms of Use';
+
+  @override
+  String get legalPrivacyPolicy => 'Privacy Policy';
+
+  @override
+  String get legalLawyerTerms => 'Rules for Lawyers';
+
+  @override
+  String get legalSectionTitle => 'Terms & policies';
+
+  @override
+  String get legalSectionHint => 'Terms of use, privacy policy';
+
+  @override
+  String get legalAgreePrefix => 'I have read and agree to the';
+
+  @override
+  String get legalAnd => 'and the';
+
+  @override
+  String get legalRequired => 'You need to agree to the terms to sign up.';
+
+  @override
+  String legalAcceptedOn(String version, String date) {
+    return 'You agreed to version $version on $date.';
+  }
+
+  @override
+  String get legalLoadError =>
+      'The document could not be loaded. Please try again.';
+
+  @override
+  String get legalNotFound => 'This document does not exist.';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

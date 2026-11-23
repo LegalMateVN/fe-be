@@ -67,6 +67,7 @@ test.describe.serial("reviewing a consultation", () => {
 
     await request.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: clientName,
         email: clientEmail,
         phone: "0912345678",

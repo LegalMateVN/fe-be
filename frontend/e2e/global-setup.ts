@@ -25,6 +25,7 @@ export default async function globalSetup() {
     const email = `e2e-shared-${uniqueSuffix()}@example.com`;
     const registered = await context.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: "Người Dùng Chung",
         email,
         phone: "0912345678",

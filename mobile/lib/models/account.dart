@@ -65,6 +65,8 @@ class UserProfile {
     this.avatarUrl,
     this.isActive = true,
     this.createdAt,
+    this.termsAcceptedAt,
+    this.termsVersion,
   });
 
   final String id;
@@ -76,6 +78,10 @@ class UserProfile {
   final String? avatarUrl;
   final bool isActive;
   final DateTime? createdAt;
+  // When this account agreed to the legal documents at sign-up, and to
+  // which version. Null for older accounts.
+  final DateTime? termsAcceptedAt;
+  final String? termsVersion;
 
   factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
     id: '${json['id']}',
@@ -86,6 +92,10 @@ class UserProfile {
     avatarUrl: json['avatarUrl'] as String?,
     isActive: json['isActive'] as bool? ?? true,
     createdAt: DateTime.tryParse(json['created_At'] as String? ?? ''),
+    termsAcceptedAt: DateTime.tryParse(
+      json['termsAcceptedAt'] as String? ?? '',
+    ),
+    termsVersion: json['termsVersion'] as String?,
   );
 }
 

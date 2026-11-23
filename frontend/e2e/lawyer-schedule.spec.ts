@@ -211,6 +211,32 @@ test.describe.serial("lawyer services, open hours and search", () => {
     await expect(guest.getByRole("article")).toContainText(lawyerName);
     await guest.close();
   });
+
+  test("a card clicked right after typing opens the lawyer, not the list again", async ({
+    browser,
+  }) => {
+    const guest = await browser.newPage();
+    await guest.goto(`/lawyers?province=${encodeURIComponent(province)}`);
+    const link = guest.locator(`a[href="/lawyers/${lawyer.slug}"]`).first();
+    await expect(link).toBeVisible();
+    // The lawyer's page takes a moment to load, as on a slow connection, so
+    // the search box's 350 ms debounce runs out while the navigation is
+    // still under way. It used to router.replace back to the list.
+    await guest.route(
+      (url) => url.pathname === `/lawyers/${lawyer.slug}`,
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      },
+    );
+    await guest.getByLabel("Tìm theo tên luật sư...").fill(`Lich ${suffix}`);
+    await link.click();
+    await guest.waitForURL(`**/lawyers/${lawyer.slug}`);
+    // And it stays there once the debounce has long run out.
+    await guest.waitForTimeout(1000);
+    expect(new URL(guest.url()).pathname).toBe(`/lawyers/${lawyer.slug}`);
+    await guest.close();
+  });
 });
 
 test("the home page slides to the next lawyers", async ({ page, request }) => {

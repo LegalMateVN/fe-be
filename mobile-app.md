@@ -62,6 +62,20 @@ chia các bước còn lại cho Hùng và Hoàng làm song song (§11).
   `-no-window -memory 2048`; xong thì `adb emu kill`.
 - Emulator Android thấy máy host là `10.0.2.2`; iOS Simulator thấy
   `localhost`. Máy thật dùng IP LAN qua `--dart-define=API_BASE_URL=...`.
+- **Máy thật: đặt cả `BACKEND_PUBLIC_URL=http://<IP LAN>:23000`** trong
+  `backend/.env` (không commit) rồi `docker compose up -d backend`. Backend
+  ghép biến này vào mọi link file nó trả ra (ảnh đại diện, file trong phòng
+  chat tư vấn, link xem/tải của web); để `localhost` thì điện thoại hiểu là
+  chính nó và không mở được. Các file của trợ lý AI trên app (văn bản nguồn,
+  file Word của câu trả lời, file đính kèm) không phụ thuộc biến này nữa: app
+  tải thẳng qua API (`GET /documents/:id/display-content`,
+  `GET /chats/sessions/:id/messages/:id/export`,
+  `GET /chats/attachments/content`) rồi mở bằng Quick Look / bảng chia sẻ
+  (`lib/services/file_opener.dart`, gói `open_filex` + `share_plus`).
+- Xem DOCX/TXT và xuất Word cần LibreOffice trong image backend. Dockerfile
+  chọn bản theo kiến trúc máy (x86_64 / aarch64 cho Mac Apple Silicon) và
+  dừng build nếu `soffice --version` không chạy; trước đó image trên Mac
+  không có LibreOffice và mọi chức năng này lỗi `spawn libreoffice ENOENT`.
 - **iOS không build được trên máy Hùng (Linux).** Muốn chạy iOS cần macOS +
   Xcode. Từ 2026-11-13 dùng **MacBook của Hùng** (xem dưới).
 - **MacBook (macOS, Xcode 26.6, Flutter 3.50 ở `~/development/flutter`)**:

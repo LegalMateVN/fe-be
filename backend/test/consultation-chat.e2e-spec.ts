@@ -308,6 +308,72 @@ describe('ConsultationMessagesService (database)', () => {
     expect(inbox[0].otherParty.name).toBe(room.client.name);
   });
 
+  it('pages the inbox in order, and searches names on the server', async () => {
+    const lawyer = await fixtures.createLawyer();
+    const base = Date.now() - 60 * MINUTE_MS;
+    // Two threads spoken at the same moment (the id breaks the tie), one
+    // nobody has written in yet (last), and a deleted client.
+    const spoken = [base + 3000, base + 2000, base + 2000, base + 1000, null];
+    const threads: Conversation[] = [];
+    for (const [index, at] of spoken.entries()) {
+      const client = await fixtures.createUser(Role.USER);
+      await dataSource.manager.update(User, client.id, {
+        name: `Khách Trang ${index} ${client.id}`,
+      });
+      const thread = await dataSource.manager.save(Conversation, {
+        userId: client.id,
+        lawyerProfileId: lawyer.profile.id,
+        lastMessageAt: at === null ? null : new Date(at),
+      });
+      conversationIds.push(thread.id);
+      threads.push(thread);
+    }
+    const expected = [
+      threads[0],
+      // Same time: the higher id first.
+      ...[threads[1], threads[2]].sort((a, b) => b.id - a.id),
+      threads[3],
+      threads[4],
+    ].map((thread) => thread.slug);
+    const viewer = { userId: lawyer.user.id, isLawyer: true };
+
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    for (let pages = 0; pages < 5; pages++) {
+      const page = await messages.inboxPage(viewer, { cursor, limit: 2 });
+      seen.push(...page.threads.map((thread) => thread.conversationSlug));
+      if (!page.nextCursor) break;
+      cursor = page.nextCursor;
+    }
+    expect(seen).toEqual(expected);
+    // The whole list (GET /conversations, the mobile app) is unchanged.
+    const whole = await messages.inbox(viewer);
+    expect(whole.map((thread) => thread.conversationSlug)).toEqual(expected);
+    expect(whole[0].otherParty.name).toMatch(/^Khách Trang 0 /);
+
+    // A name not loaded yet is found by the server, case and all.
+    const found = await messages.inboxPage(viewer, { search: 'khách trang 3' });
+    expect(found.threads.map((thread) => thread.conversationSlug)).toEqual([
+      threads[3].slug,
+    ]);
+    expect(found.nextCursor).toBeNull();
+    // % and _ are letters here, not patterns.
+    const literal = await messages.inboxPage(viewer, { search: '%' });
+    expect(literal.threads).toEqual([]);
+
+    // A deleted account has no name left to match, but keeps its thread.
+    await dataSource.manager.softDelete(User, threads[3].userId);
+    const afterDelete = await messages.inboxPage(viewer, {
+      search: 'khách trang 3',
+    });
+    expect(afterDelete.threads).toEqual([]);
+    const still = await messages.inboxPage(viewer, { limit: 10 });
+    const deleted = still.threads.find(
+      (thread) => thread.conversationSlug === threads[3].slug,
+    );
+    expect(deleted?.otherParty.isDeleted).toBe(true);
+  });
+
   it('rings the bell once per thread, not once per message', async () => {
     const room = await openRoom();
     for (const text of ['một', 'hai', 'ba']) {

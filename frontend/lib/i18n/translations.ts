@@ -105,6 +105,7 @@ export const vi = {
   "chat.exportToDocument": "Xuất sang tài liệu",
   "chat.exportDownload": "Tải về máy",
   "chat.exportViewOffice": "Xem trên Microsoft Office",
+  "chat.exportFailed": "Không tạo được file Word, vui lòng thử lại sau.",
 
   // admin layout
   "adminLayout.groupLabel": "Quản trị",
@@ -2061,6 +2062,7 @@ export const en: Record<keyof typeof vi, string> = {
   "chat.exportToDocument": "Export to document",
   "chat.exportDownload": "Download",
   "chat.exportViewOffice": "View on Microsoft Office",
+  "chat.exportFailed": "The Word file could not be made, please try again later.",
 
   // admin layout
   "adminLayout.groupLabel": "Administration",

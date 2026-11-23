@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 // A failed request, read from the backend's envelope
@@ -23,7 +25,16 @@ class ApiException implements Exception {
     if (inner is ApiException) return inner;
     final response = error.response;
     if (response == null) return const ApiException();
-    final body = response.data;
+    var body = response.data;
+    // A file download (ResponseType.bytes) gets its error envelope as
+    // bytes too: read it, or the backend's translated message is lost.
+    if (body is List<int>) {
+      try {
+        body = jsonDecode(utf8.decode(body));
+      } on FormatException {
+        body = null;
+      }
+    }
     if (body is Map) {
       return ApiException(
         statusCode: response.statusCode,

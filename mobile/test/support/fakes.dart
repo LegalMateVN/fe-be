@@ -21,13 +21,25 @@ class MemorySessionStore implements SessionStore {
 }
 
 class FakeResponse {
-  const FakeResponse(this.statusCode, [this.body]) : sse = null;
+  const FakeResponse(this.statusCode, [this.body])
+    : sse = null,
+      bytes = null,
+      headers = const {};
 
   // A text/event-stream answer, one `data:` event per item.
   const FakeResponse.sse(List<Map<String, dynamic>> events)
     : statusCode = 200,
       body = null,
-      sse = events;
+      sse = events,
+      bytes = null,
+      headers = const {};
+
+  // A file download: raw bytes with their own headers (Content-Type,
+  // Content-Disposition), not the JSON envelope.
+  const FakeResponse.file(List<int> this.bytes, {this.headers = const {}})
+    : statusCode = 200,
+      body = null,
+      sse = null;
 
   // Envelope `{ data, statusCode, message }`, as every backend endpoint.
   factory FakeResponse.ok(Object? data, {String message = 'OK'}) =>
@@ -43,6 +55,8 @@ class FakeResponse {
   final int statusCode;
   final Object? body;
   final List<Map<String, dynamic>>? sse;
+  final List<int>? bytes;
+  final Map<String, String> headers;
 }
 
 typedef FakeHandler = FutureOr<FakeResponse> Function(RequestOptions request);
@@ -80,6 +94,17 @@ class FakeBackend implements HttpClientAdapter {
       throw DioException.connectionError(
         requestOptions: options,
         reason: 'Fake backend is down',
+      );
+    }
+    final bytes = response.bytes;
+    if (bytes != null) {
+      return ResponseBody.fromBytes(
+        bytes,
+        response.statusCode,
+        headers: {
+          for (final header in response.headers.entries)
+            header.key.toLowerCase(): [header.value],
+        },
       );
     }
     final events = response.sse;

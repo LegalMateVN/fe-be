@@ -43,6 +43,14 @@ abstract final class Routes {
     queryParameters: {if (page != null) 'page': '$page', 'title': ?title},
   ).toString();
 
+  // An AI answer's Word export, viewed in the app as a PDF.
+  static const answerPdfViewer = '/answers/:sessionId/:messageId';
+  static String answerPdf(int sessionId, String messageId, {String? title}) =>
+      Uri(
+        path: '/answers/$sessionId/${Uri.encodeComponent(messageId)}',
+        queryParameters: {'title': ?title},
+      ).toString();
+
   // A lawyer's public profile, full screen over the client tabs.
   static String lawyerProfile(String slug) =>
       '$lawyers/${Uri.encodeComponent(slug)}';

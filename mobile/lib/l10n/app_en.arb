@@ -479,6 +479,7 @@
   "lawyerConsultationsTabRequests": "New requests",
   "lawyerConsultationsEmptyRequests": "No requests waiting for your answer.",
   "lawyerConsultationsEmptyUpcoming": "No upcoming consultations.",
+  "lawyerConsultationsEmptyInProgress": "No consultation is in progress right now.",
   "lawyerConsultationsEmptyPast": "No past consultations yet.",
   "lawyerConsultationsAnswerBy": "Answer by {time}",
   "@lawyerConsultationsAnswerBy": {

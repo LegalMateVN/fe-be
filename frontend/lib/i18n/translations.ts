@@ -1521,6 +1521,7 @@ export const vi = {
   "lawyerConsultations.subtitle": "Yêu cầu tư vấn của khách hàng và các buổi tư vấn của bạn.",
   "lawyerConsultations.tabRequests": "Yêu cầu mới",
   "lawyerConsultations.tabUpcoming": "Sắp tới",
+  "lawyerConsultations.tabInProgress": "Đang diễn ra",
   "lawyerConsultations.tabPast": "Đã qua",
   // lawyer area — earnings (step 3 of the money side)
   "lawyerNav.earnings": "Thu nhập",
@@ -1550,6 +1551,7 @@ export const vi = {
   "lawyerEarnings.statePartiallyRefunded": "Hoàn một phần",
   "lawyerConsultations.emptyRequests": "Không có yêu cầu nào đang chờ bạn trả lời.",
   "lawyerConsultations.emptyUpcoming": "Chưa có buổi tư vấn nào sắp tới.",
+  "lawyerConsultations.emptyInProgress": "Không có buổi tư vấn nào đang diễn ra.",
   "lawyerConsultations.emptyPast": "Chưa có buổi tư vấn nào đã qua.",
   "lawyerConsultations.earning": "Bạn nhận",
   "lawyerConsultations.answerBy": "Trả lời trước",
@@ -3477,6 +3479,7 @@ export const en: Record<keyof typeof vi, string> = {
   "lawyerConsultations.subtitle": "Clients' requests and your consultations.",
   "lawyerConsultations.tabRequests": "New requests",
   "lawyerConsultations.tabUpcoming": "Upcoming",
+  "lawyerConsultations.tabInProgress": "In progress",
   "lawyerConsultations.tabPast": "Past",
   // lawyer area — earnings (step 3 of the money side)
   "lawyerNav.earnings": "Earnings",
@@ -3506,6 +3509,7 @@ export const en: Record<keyof typeof vi, string> = {
   "lawyerEarnings.statePartiallyRefunded": "Partly refunded",
   "lawyerConsultations.emptyRequests": "No requests waiting for your answer.",
   "lawyerConsultations.emptyUpcoming": "No upcoming consultations.",
+  "lawyerConsultations.emptyInProgress": "No consultation is in progress right now.",
   "lawyerConsultations.emptyPast": "No past consultations yet.",
   "lawyerConsultations.earning": "You earn",
   "lawyerConsultations.answerBy": "Answer by",

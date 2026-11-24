@@ -263,42 +263,46 @@ class LawyerTodo {
   const LawyerTodo({
     required this.requests,
     required this.upcoming,
+    required this.inProgress,
     required this.awaitingOutcome,
     this.next,
   });
 
   // Requests waiting for an answer.
   final int requests;
-  // Accepted or running.
+  // Accepted, not started yet.
   final int upcoming;
-  // Running: their outcome is what completes them.
+  // Running now.
+  final int inProgress;
+  // Running and waiting for the outcome, which is what completes them.
   final int awaitingOutcome;
-  // The soonest accepted or running one.
+  // A running one first, else the soonest accepted one.
   final LawyerConsultation? next;
 
-  bool get isEmpty => requests == 0 && upcoming == 0;
+  bool get isEmpty => requests == 0 && upcoming == 0 && inProgress == 0;
 }
 
-// How many running consultations the overview counts: the upcoming tab is
-// sorted by start, so the running ones come first.
-const _todoUpcomingPage = 20;
+// How many running consultations the overview checks for an outcome due.
+const _todoInProgressPage = 20;
 
 final lawyerTodoProvider = FutureProvider.autoDispose<LawyerTodo>((ref) async {
   ref.watch(syncTickProvider);
   final service = ref.watch(lawyerAreaServiceProvider);
-  final (requests, upcoming) = await (
+  final (requests, upcoming, inProgress) = await (
     service.consultations(LawyerConsultationTab.requests, limit: 1),
+    service.consultations(LawyerConsultationTab.upcoming, limit: 1),
     service.consultations(
-      LawyerConsultationTab.upcoming,
-      limit: _todoUpcomingPage,
+      LawyerConsultationTab.inProgress,
+      limit: _todoInProgressPage,
     ),
   ).wait;
   return LawyerTodo(
     requests: requests.total,
     upcoming: upcoming.total,
-    awaitingOutcome: upcoming.items
+    inProgress: inProgress.total,
+    awaitingOutcome: inProgress.items
         .where((item) => item.canSubmitSummary)
         .length,
-    next: upcoming.items.firstOrNull,
+    next: inProgress.items.firstOrNull ?? upcoming.items.firstOrNull,
   );
 });

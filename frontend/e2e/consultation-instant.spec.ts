@@ -174,6 +174,16 @@ test.describe.serial("instant consultations", () => {
     await expect(rows.first()).toContainText("Đang diễn ra");
   });
 
+  test("the lawyer's list has it under in progress, not upcoming", async () => {
+    await lawyerPage.goto("/lawyer/consultations");
+    const rows = lawyerPage.getByTestId("consultation-row");
+    await lawyerPage.getByRole("tab", { name: "Sắp tới" }).click();
+    await expect(lawyerPage.getByText("Chưa có buổi tư vấn nào sắp tới.")).toBeVisible();
+    await lawyerPage.getByRole("tab", { name: "Đang diễn ra" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(clientName);
+  });
+
   test("the lawyer shows as busy until the consultation is over", async ({ request }) => {
     const profile = `/lawyers/${lawyer.slug}`;
     await clientPage.goto(profile);

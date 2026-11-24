@@ -383,14 +383,18 @@ class ClientConsultationDetail extends ClientConsultation {
 }
 
 // The tabs of GET /lawyer/consultations: requests to answer (the one
-// expiring first on top), accepted and running (soonest first), and the
-// history (the one that ended last first).
+// expiring first on top), accepted (soonest first), running now (as the
+// client's tabs), and the history (the one that ended last first).
 enum LawyerConsultationTab {
   requests,
   upcoming,
+  inProgress,
   past;
 
-  String get value => name;
+  String get value => switch (this) {
+    inProgress => 'in_progress',
+    _ => name,
+  };
 }
 
 // A row of GET /lawyer/consultations (backend toLawyerConsultation): the

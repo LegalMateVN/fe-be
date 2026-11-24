@@ -10,6 +10,13 @@ import {
   ConsultationSchedulerService,
   SchedulerTask,
 } from 'src/modules/consultation/consultation-scheduler.service';
+import { ConsultationService } from 'src/modules/consultation/consultation.service';
+import {
+  ClientConsultationTab,
+  LawyerConsultationTab,
+  QueryClientConsultationsDto,
+  QueryLawyerConsultationsDto,
+} from 'src/modules/consultation/dto/query-consultation.dto';
 import { ConsultationEvent } from 'src/modules/consultation/entities/consultation-event.entity';
 import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
 import {
@@ -277,6 +284,38 @@ describe('ConsultationLifecycleService (database)', () => {
     expect((await notificationsOf(client.id)).map((n) => n.type).at(-1)).toBe(
       'consultation_started',
     );
+  });
+
+  // Both sides list a running consultation under "in progress", not
+  // "upcoming" (the lawyer's tabs used to lump the two together).
+  it('moves a consultation from upcoming to in progress on both sides', async () => {
+    const consultations = fixtures.moduleRef.get(ConsultationService);
+    const { lawyer, client, slug, id } = await book();
+    await lifecycle.accept(lawyer.user.id, slug);
+    const lawyerTab = async (tab: LawyerConsultationTab) =>
+      (
+        await consultations.findForLawyer(
+          lawyer.user.id,
+          Object.assign(new QueryLawyerConsultationsDto(), { tab }),
+        )
+      ).items.map((item) => item.slug);
+    const clientTab = async (tab: ClientConsultationTab) =>
+      (
+        await consultations.findForClient(
+          client.id,
+          Object.assign(new QueryClientConsultationsDto(), { tab }),
+        )
+      ).items.map((item) => item.slug);
+
+    expect(await lawyerTab(LawyerConsultationTab.UPCOMING)).toEqual([slug]);
+    expect(await lawyerTab(LawyerConsultationTab.IN_PROGRESS)).toEqual([]);
+
+    await startIn(id, -1);
+    expect(await lifecycle.start(id)).toBe(true);
+    expect(await lawyerTab(LawyerConsultationTab.UPCOMING)).toEqual([]);
+    expect(await lawyerTab(LawyerConsultationTab.IN_PROGRESS)).toEqual([slug]);
+    expect(await clientTab(ClientConsultationTab.UPCOMING)).toEqual([]);
+    expect(await clientTab(ClientConsultationTab.IN_PROGRESS)).toEqual([slug]);
   });
 
   it('completes with the outcome, releases the earning, then settles it after the hold', async () => {

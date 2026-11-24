@@ -69,6 +69,12 @@ abstract final class Routes {
   // The documents that apply to the account, from the Account tab.
   static const legalDocuments = '/me/legal';
 
+  // The user guide and one of its topics, from the Account tab.
+  static const guide = '/me/guide';
+  static const guideTopicPattern = '/me/guide/:slug';
+  static String guideTopic(String slug) =>
+      '/me/guide/${Uri.encodeComponent(slug)}';
+
   // A lawyer's public profile, full screen over the client tabs.
   static String lawyerProfile(String slug) =>
       '$lawyers/${Uri.encodeComponent(slug)}';

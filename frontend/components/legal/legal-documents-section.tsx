@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { useTranslation } from "@/hooks/use-translation";
 import { interpolate } from "@/lib/i18n/translations";
-import { LEGAL_DOCUMENTS, legalHref } from "@/lib/legal";
+import { LEGAL_DOCUMENTS, legalHref, type LegalBase } from "@/lib/legal";
 import type { UserRole } from "@/types/user";
 
 // The body of /legal ("Terms & policies" in the account menus): the
@@ -15,10 +15,12 @@ import type { UserRole } from "@/types/user";
 // record and just see the links.
 export function LegalDocumentsSection({
   role,
+  base,
   acceptedAt,
   acceptedVersion,
 }: {
   role?: UserRole;
+  base: LegalBase;
   acceptedAt?: string | null;
   acceptedVersion?: string | null;
 }) {
@@ -47,7 +49,7 @@ export function LegalDocumentsSection({
         {documents.map((document) => (
           <li key={document.slug}>
             <Link
-              href={legalHref(document.slug)}
+              href={legalHref(document.slug, base)}
               className="flex items-center gap-3 px-4 py-3 text-sm transition-colors hover:bg-muted/50"
             >
               <FileText className="size-4 shrink-0 text-muted-foreground" />

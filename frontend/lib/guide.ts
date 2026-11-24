@@ -49,10 +49,20 @@ export const GUIDE_TOPICS: GuideTopic[] = [
   { slug: "lawyer-earnings", audience: "lawyer", icon: PiggyBank, steps: 2 },
 ];
 
+// The guide lives in two frames, like the legal pages: the public site's
+// (guests and clients, every topic) and the lawyer portal's (the lawyer
+// topics). A lawyer opening the site's is sent to theirs (lib/portal.ts).
 export const GUIDE_INDEX_HREF = "/guide";
+export const LAWYER_GUIDE_INDEX_HREF = "/lawyer/guide";
+export type GuideBase = typeof GUIDE_INDEX_HREF | typeof LAWYER_GUIDE_INDEX_HREF;
 
-export function guideHref(slug: string): string {
-  return `/guide/${slug}`;
+// The topics each frame shows.
+export function guideAudiences(base: GuideBase): GuideAudience[] {
+  return base === LAWYER_GUIDE_INDEX_HREF ? ["lawyer"] : ["client", "lawyer"];
+}
+
+export function guideHref(slug: string, base: GuideBase = GUIDE_INDEX_HREF): string {
+  return `${base}/${slug}`;
 }
 
 export function findGuideTopic(slug: string): GuideTopic | undefined {

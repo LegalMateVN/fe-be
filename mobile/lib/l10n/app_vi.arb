@@ -1169,6 +1169,22 @@
   "invoiceStatusReplaced": "Đã bị thay thế",
   "invoiceDownload": "Lưu hoặc chia sẻ PDF",
   "invoiceLoadError": "Không tải được hóa đơn. Vui lòng thử lại.",
+  "guideTitle": "Hướng dẫn sử dụng",
+  "guideMenuHint": "Từng bước dùng LegalMateVN, có ảnh minh hoạ",
+  "guideSubtitle": "Từng bước dùng LegalMateVN, kèm ảnh chụp màn hình. Ô đỏ có số là chỗ cần chạm.",
+  "guideForClients": "Dành cho khách hàng",
+  "guideForLawyers": "Dành cho luật sư",
+  "guideNext": "Bài tiếp theo",
+  "guideNotFound": "Không tìm thấy bài hướng dẫn này.",
+  "guideCloseImage": "Đóng ảnh",
+  "guideStillStuck": "Vẫn chưa rõ? Hỏi Trợ lý AI trong ứng dụng.",
+  "guideImageLabel": "Ảnh chụp màn hình bước {step}: {title}",
+  "@guideImageLabel": {
+    "placeholders": {
+      "step": { "type": "int" },
+      "title": { "type": "String" }
+    }
+  },
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

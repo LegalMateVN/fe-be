@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { LAWYER_REGISTER_HREF, lawyersHref } from "@/components/site/site-header";
 import { useTranslation } from "@/hooks/use-translation";
+import { GUIDE_INDEX_HREF } from "@/lib/guide";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { LEGAL_DOCUMENTS, legalHref } from "@/lib/legal";
 import { loginPathFor } from "@/lib/portal";
@@ -30,6 +31,7 @@ const COLUMNS: {
   {
     title: "site.footerSupport",
     links: [
+      { href: GUIDE_INDEX_HREF, label: "site.navUserGuide" },
       { href: "/#how-it-works", label: "site.navHowItWorks" },
       { href: "/#faq", label: "home.faqTitle" },
     ],

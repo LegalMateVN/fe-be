@@ -51,6 +51,13 @@ abstract final class Routes {
         queryParameters: {'title': ?title},
       ).toString();
 
+  // A VAT invoice's PDF, by its lookup code (from the consultation page).
+  static const invoicePdfViewer = '/invoices/:code';
+  static String invoicePdf(String lookupCode, {String? title}) => Uri(
+    path: '/invoices/${Uri.encodeComponent(lookupCode)}',
+    queryParameters: {'title': ?title},
+  ).toString();
+
   // A legal document (terms of use, privacy policy, rules for lawyers):
   // readable by everyone — signed out (the sign-up form links to it), a
   // client or a lawyer (redirect.dart lets it through any area's rules).

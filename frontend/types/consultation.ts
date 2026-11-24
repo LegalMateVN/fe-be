@@ -1,4 +1,5 @@
 import type { ConsultationChannel } from "@/types/lawyer";
+import type { ConsultationInvoice } from "@/types/invoice";
 import type { ConsultationReport } from "@/types/report";
 
 // Mirrors backend/src/modules/consultation (consultation.enums.ts,
@@ -120,6 +121,9 @@ export interface ClientConsultationDetail extends ClientConsultation {
   canReport: boolean;
   canDispute: boolean;
   disputeDeadline: string | null;
+  // Its VAT invoices, newest first: issued on completion, then cancelled or
+  // replaced after a dispute refund.
+  invoices: ConsultationInvoice[];
 }
 
 export interface LawyerConsultationDetail extends LawyerConsultation {

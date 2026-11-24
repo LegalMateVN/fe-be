@@ -26,6 +26,7 @@ import { NotificationData } from '../notification/entities/notification.entity';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { WalletService } from '../wallet/wallet.service';
+import { InvoiceService } from '../invoice/invoice.service';
 import {
   CreateReportDto,
   QueryAdminReportsDto,
@@ -64,6 +65,7 @@ export class ReportService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly walletService: WalletService,
+    private readonly invoiceService: InvoiceService,
     private readonly notificationService: NotificationService,
   ) {}
 
@@ -345,6 +347,12 @@ export class ReportService {
       lawyerEarning: consultation.lawyerEarning,
       platformFee: consultation.platformFee,
     });
+    // The client paid less in the end: cancel or replace their invoice.
+    await this.invoiceService.applyDisputeRefund(
+      manager,
+      consultation.id,
+      amount,
+    );
   }
 
   private async notifyDecision(

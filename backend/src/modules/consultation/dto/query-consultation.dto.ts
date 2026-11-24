@@ -34,10 +34,12 @@ export class QueryClientConsultationsDto extends PageOptionsDto {
 }
 
 // requests = waiting for the lawyer's answer, most urgent first; upcoming =
-// accepted or in progress, soonest first; past = latest first.
+// accepted, soonest first; in_progress = running now, soonest first (as the
+// client's tabs); past = latest first.
 export enum LawyerConsultationTab {
   REQUESTS = 'requests',
   UPCOMING = 'upcoming',
+  IN_PROGRESS = 'in_progress',
   PAST = 'past',
 }
 

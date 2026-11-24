@@ -75,12 +75,14 @@ void main() {
     ) async {
       lists
         ..requests = [lawyerConsultationJson(slug: 'r-1')]
-        ..upcoming = [
+        ..inProgress = [
           lawyerConsultationJson(
             slug: 'now',
             status: 'in_progress',
             startAt: DateTime.now().subtract(const Duration(minutes: 10)),
           ),
+        ]
+        ..upcoming = [
           lawyerConsultationJson(slug: 'later', status: 'confirmed'),
         ];
       backend
@@ -103,7 +105,7 @@ void main() {
         find.text('1 consultation(s) under way need the outcome'),
         findsOneWidget,
       );
-      expect(find.text('2 accepted consultation(s)'), findsOneWidget);
+      expect(find.text('1 accepted consultation(s)'), findsOneWidget);
       expect(find.textContaining('Next: Tran Thi B'), findsOneWidget);
       expect(find.text('₫1,250,000'), findsOneWidget);
       expect(find.text('₫270,000'), findsOneWidget);
@@ -122,17 +124,21 @@ void main() {
         isTrue,
       );
 
-      // A to-do opens the bookings tab on its filter.
+      // A to-do opens the bookings tab on its filter: the running one under
+      // "In progress", the accepted one under "Upcoming".
       await tapKey(tester, 'lawyer.todo.outcome');
       expect(
         backend
             .requestsTo('GET /lawyer/consultations')
             .last
             .queryParameters['tab'],
-        'upcoming',
+        'in_progress',
       );
       expect(find.byKey(const Key('consultation.now')), findsOneWidget);
+      expect(find.byKey(const Key('consultation.later')), findsNothing);
+      await tapKey(tester, 'lawyerConsultations.tab.upcoming');
       expect(find.byKey(const Key('consultation.later')), findsOneWidget);
+      expect(find.byKey(const Key('consultation.now')), findsNothing);
     });
 
     testWidgets('an offline lawyer cannot switch, and nothing waits', (

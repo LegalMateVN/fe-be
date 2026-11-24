@@ -2273,6 +2273,40 @@ class AppLocalizationsEn extends AppLocalizations {
       'The invoice could not be loaded. Please try again.';
 
   @override
+  String get guideTitle => 'User guide';
+
+  @override
+  String get guideMenuHint => 'LegalMateVN step by step, with pictures';
+
+  @override
+  String get guideSubtitle =>
+      'LegalMateVN step by step, with screenshots. The numbered red boxes show where to tap.';
+
+  @override
+  String get guideForClients => 'For clients';
+
+  @override
+  String get guideForLawyers => 'For lawyers';
+
+  @override
+  String get guideNext => 'Next';
+
+  @override
+  String get guideNotFound => 'This guide does not exist.';
+
+  @override
+  String get guideCloseImage => 'Close image';
+
+  @override
+  String get guideStillStuck =>
+      'Still unsure? Ask the AI assistant in the app.';
+
+  @override
+  String guideImageLabel(int step, String title) {
+    return 'Screenshot of step $step: $title';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

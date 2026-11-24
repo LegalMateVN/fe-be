@@ -2228,6 +2228,39 @@ class AppLocalizationsVi extends AppLocalizations {
   String get invoiceLoadError => 'Không tải được hóa đơn. Vui lòng thử lại.';
 
   @override
+  String get guideTitle => 'Hướng dẫn sử dụng';
+
+  @override
+  String get guideMenuHint => 'Từng bước dùng LegalMateVN, có ảnh minh hoạ';
+
+  @override
+  String get guideSubtitle =>
+      'Từng bước dùng LegalMateVN, kèm ảnh chụp màn hình. Ô đỏ có số là chỗ cần chạm.';
+
+  @override
+  String get guideForClients => 'Dành cho khách hàng';
+
+  @override
+  String get guideForLawyers => 'Dành cho luật sư';
+
+  @override
+  String get guideNext => 'Bài tiếp theo';
+
+  @override
+  String get guideNotFound => 'Không tìm thấy bài hướng dẫn này.';
+
+  @override
+  String get guideCloseImage => 'Đóng ảnh';
+
+  @override
+  String get guideStillStuck => 'Vẫn chưa rõ? Hỏi Trợ lý AI trong ứng dụng.';
+
+  @override
+  String guideImageLabel(int step, String title) {
+    return 'Ảnh chụp màn hình bước $step: $title';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

@@ -15,6 +15,8 @@ import '../screens/auth/register_screen.dart';
 import '../screens/client/client_home_screen.dart';
 import '../screens/consultations/consultations_screen.dart';
 import '../screens/assistant/answer_pdf_screen.dart';
+import '../screens/guide/guide_screen.dart';
+import '../screens/guide/guide_topic_screen.dart';
 import '../screens/invoices/invoice_pdf_screen.dart';
 import '../screens/assistant/document_viewer_screen.dart';
 import '../screens/legal/legal_document_screen.dart';
@@ -111,6 +113,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       slideRoute(
         path: Routes.legalDocuments,
         builder: (_, _) => const LegalDocumentsScreen(),
+      ),
+      slideRoute(path: Routes.guide, builder: (_, _) => const GuideScreen()),
+      slideRoute(
+        path: Routes.guideTopicPattern,
+        builder: (_, state) =>
+            GuideTopicScreen(slug: state.pathParameters['slug']!),
       ),
       slideRoute(
         path: Routes.answerPdfViewer,

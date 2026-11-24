@@ -150,6 +150,14 @@ class AccountScreen extends ConsumerWidget {
         ),
         gap,
         MenuTile(
+          key: const Key('account.guide'),
+          icon: Icons.menu_book_outlined,
+          title: l10n.guideTitle,
+          subtitle: l10n.guideMenuHint,
+          onTap: () => context.push(Routes.guide),
+        ),
+        gap,
+        MenuTile(
           icon: Icons.settings_outlined,
           title: l10n.settings,
           subtitle: l10n.settingsHint,

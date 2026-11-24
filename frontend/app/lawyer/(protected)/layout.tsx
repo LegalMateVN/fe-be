@@ -1,6 +1,6 @@
 "use client";
 
-import { Banknote, BotMessageSquare, BriefcaseBusiness, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, ScrollText, User as UserIcon, UserRound, Wallet } from "lucide-react";
+import { Banknote, BookOpen, BotMessageSquare, BriefcaseBusiness, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, ScrollText, User as UserIcon, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -50,6 +50,7 @@ import type { TranslationKey } from "@/lib/i18n/translations";
 import { signOut } from "@/lib/auth-session";
 import { loginPathFor } from "@/lib/portal";
 import { selectUnreadMessages, useRealtimeStore } from "@/store/realtime-store";
+import { GUIDE_INDEX_HREF } from "@/lib/guide";
 import { LEGAL_INDEX_HREF } from "@/lib/legal";
 
 // `unread` marks the item that carries the messenger's unread count, so
@@ -203,6 +204,13 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
                   >
                     <ScrollText />
                     {t("legal.sectionTitle")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push(GUIDE_INDEX_HREF)}
+                    className="h-9"
+                  >
+                    <BookOpen />
+                    {t("guide.title")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

@@ -17,6 +17,9 @@ const VIEWPORT = { width: 1280, height: 900 };
 
 let scenario: Scenario;
 
+const CITED_QUESTION = "Thời hạn tạm giữ người bị bắt tối đa là bao nhiêu ngày?";
+const CITED_TITLE = /tạm giữ/i;
+
 
 // One topic failing should not stop the others: each test is a topic.
 test.setTimeout(180_000);
@@ -172,6 +175,7 @@ test("account", async ({ browser, request }) => {
 });
 
 test("assistant", async ({ browser }) => {
+  test.setTimeout(240_000);
   const page = await pageAs(browser, scenario.client);
   await page.goto("/assistant");
   await settle(page);
@@ -180,17 +184,22 @@ test("assistant", async ({ browser }) => {
     page.getByPlaceholder("Hỏi tôi bất cứ điều gì..."),
     page.getByRole("button", { name: "Đính kèm" }),
   ]);
-  // A demo conversation the AI answered with lawyers of the matching
-  // practice area (what it does when no document covers the question).
+  // An answer that cites the demo's document (its text is the Criminal
+  // Procedure Code). The demo chats have none, so the first run asks once;
+  // later runs open that conversation again.
   const sidebar = page.getByRole("complementary");
-  await sidebar.getByRole("button", { name: "Chia đất khi ly hôn" }).click();
+  const asked = sidebar.getByRole("button", { name: CITED_TITLE }).first();
+  if (await asked.isVisible()) {
+    await asked.click();
+  } else {
+    await page.getByPlaceholder("Hỏi tôi bất cứ điều gì...").fill(CITED_QUESTION);
+    await page.keyboard.press("Enter");
+  }
+  const citation = page.locator("main button[title]").filter({ hasText: /^\d+$/ }).first();
+  await expect(citation).toBeVisible({ timeout: 150_000 });
   await settle(page);
-  const suggestions = page.getByRole("heading", { name: /có thể giúp bạn/ });
   const sessions = sidebar.getByRole("button").filter({ hasNotText: /Cuộc trò chuyện mới|Đóng danh sách/ });
-  await shoot(page, "assistant-2", [
-    [suggestions, page.getByRole("link", { name: /Xem tất cả luật sư/ })],
-    [sessions.first(), sessions.last()],
-  ]);
+  await shoot(page, "assistant-2", [citation, [sessions.first(), sessions.last()]]);
   await page.getByRole("button", { name: "Sao chép" }).last().locator("xpath=../..").hover();
   await shoot(page, "assistant-3", [
     [page.getByRole("button", { name: "Sao chép" }).last(), page.getByRole("button", { name: "Tuỳ chọn khác" }).last()],

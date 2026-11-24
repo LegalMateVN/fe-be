@@ -1,7 +1,6 @@
 "use client";
 
-import { ArrowLeft, Download, ExternalLink, Loader2, Scale, Search } from "lucide-react";
-import Link from "next/link";
+import { Download, ExternalLink, Loader2, Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type FormEvent, Suspense, useEffect, useState } from "react";
 
@@ -21,50 +20,19 @@ import type { PublicInvoice } from "@/types/invoice";
 // Public invoice lookup, where the QR code printed on every invoice leads
 // (/invoices/lookup?code=…): anyone holding the code — the client, their
 // accountant — checks the invoice and downloads it, without an account, as on
-// an e-invoice provider's lookup page. Outside the site's shell like /legal,
-// since a signed-in lawyer or admin must be able to open it too.
+// an e-invoice provider's lookup page. In the public site's frame: those are
+// clients and guests (the site sends a signed-in lawyer or admin to their own
+// area; an admin opens an invoice's PDF from /admin/invoices).
 export default function InvoiceLookupPage() {
   const { t } = useTranslation();
   useDocumentTitle(`${t("invoice.lookupTitle")} · LegalMateVN`);
 
   return (
-    <div className="min-h-dvh bg-muted/30">
-      <LookupHeader />
-      <main className="mx-auto max-w-3xl space-y-4 px-4 py-8 sm:px-6">
-        <Suspense fallback={null}>
-          <InvoiceLookup />
-        </Suspense>
-      </main>
+    <div className="mx-auto max-w-3xl space-y-4 px-4 py-8 sm:px-6">
+      <Suspense fallback={null}>
+        <InvoiceLookup />
+      </Suspense>
     </div>
-  );
-}
-
-function LookupHeader() {
-  const { t } = useTranslation();
-  const router = useRouter();
-  const goBack = () => {
-    if (window.history.length > 1) router.back();
-    else router.push("/");
-  };
-  return (
-    <header className="border-b bg-background">
-      <div className="mx-auto flex max-w-3xl items-center justify-between gap-2.5 px-4 py-4 sm:px-6">
-        <Link href="/" className="inline-flex items-center gap-2.5">
-          <span className="rounded-lg bg-primary p-1.5">
-            <Scale className="size-5 text-primary-foreground" />
-          </span>
-          <span className="text-lg font-bold">LegalMateVN</span>
-        </Link>
-        <button
-          type="button"
-          onClick={goBack}
-          className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft className="size-4" />
-          {t("common.back")}
-        </button>
-      </div>
-    </header>
   );
 }
 

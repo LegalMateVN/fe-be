@@ -12,13 +12,14 @@ import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import {
   findGuideTopic,
-  GUIDE_INDEX_HREF,
   GUIDE_TOPICS,
+  guideAudiences,
+  type GuideBase,
   guideHref,
   guideStepImage,
   guideStepKey,
   guideSummaryKey,
-  guideTitleKey,
+  guideTitleKey, LAWYER_GUIDE_INDEX_HREF
 } from "@/lib/guide";
 import { interpolate } from "@/lib/i18n/translations";
 
@@ -29,21 +30,26 @@ const SHOT_HEIGHT = 900;
 // One topic of the user guide: its steps, each a sentence and a screenshot
 // with the place to click boxed and numbered as in the sentence; a click
 // opens the screenshot full size. Previous / next walk through the topics
-// of the same audience.
-export default function GuideTopicPage() {
+// of the same audience. The lawyer portal's frame only has the lawyer
+// topics.
+export function GuideTopicView({ base }: { base: GuideBase }) {
+  // Left-aligned in the lawyer portal, like its other pages (the portal
+  // pads them); centred with its own padding in the site's frame.
+  const frame = base === LAWYER_GUIDE_INDEX_HREF ? "max-w-4xl" : "mx-auto max-w-4xl px-4 py-8 sm:px-6";
   const { slug } = useParams<{ slug: string }>();
   const { t } = useTranslation();
-  const topic = findGuideTopic(slug);
+  const found = findGuideTopic(slug);
+  const topic = found && guideAudiences(base).includes(found.audience) ? found : undefined;
   const title = topic ? t(guideTitleKey(topic)) : t("guide.title");
   useDocumentTitle(`${title} · LegalMateVN`);
   const [zoomed, setZoomed] = useState<number | null>(null);
 
   if (!topic) {
     return (
-      <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
+      <div className={frame}>
         <p className="rounded-lg border bg-card p-6 text-muted-foreground">{t("guide.notFound")}</p>
-        <BackToIndex />
-      </main>
+        <BackToIndex base={base} />
+      </div>
     );
   }
 
@@ -55,8 +61,8 @@ export default function GuideTopicPage() {
   const alt = (step: number) => interpolate(t("guide.imageAlt"), { n: step, title });
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-      <BackToIndex />
+    <div className={frame}>
+      <BackToIndex base={base} />
       <h1 className="mt-3 text-2xl font-bold">{title}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t(guideSummaryKey(topic))}</p>
 
@@ -99,7 +105,7 @@ export default function GuideTopicPage() {
       <nav className="mt-8 flex flex-wrap items-center justify-between gap-3">
         {previous ? (
           <Link
-            href={guideHref(previous.slug)}
+            href={guideHref(previous.slug, base)}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
           >
             <ChevronLeft className="size-4" />
@@ -110,7 +116,7 @@ export default function GuideTopicPage() {
         )}
         {next && (
           <Link
-            href={guideHref(next.slug)}
+            href={guideHref(next.slug, base)}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-primary hover:underline"
           >
             {t("guide.next")}: {t(guideTitleKey(next))}
@@ -135,15 +141,15 @@ export default function GuideTopicPage() {
           )}
         </DialogContent>
       </Dialog>
-    </main>
+    </div>
   );
 }
 
-function BackToIndex() {
+function BackToIndex({ base }: { base: GuideBase }) {
   const { t } = useTranslation();
   return (
     <Link
-      href={GUIDE_INDEX_HREF}
+      href={base}
       className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
     >
       <LayoutGrid className="size-4" />

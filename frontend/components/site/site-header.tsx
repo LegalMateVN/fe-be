@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Bot, CalendarCheck, ChevronDown, CircleHelp, ListOrdered, LogOut, Menu, MessageSquare, Scale, ScrollText, User as UserIcon, UserRoundSearch, Wallet } from "lucide-react";
+import { ArrowRight, BookOpen, Bot, CalendarCheck, ChevronDown, CircleHelp, ListOrdered, LogOut, Menu, MessageSquare, Scale, ScrollText, User as UserIcon, UserRoundSearch, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/sheet";
 import { useTranslation } from "@/hooks/use-translation";
 import { signOut } from "@/lib/auth-session";
+import { GUIDE_INDEX_HREF } from "@/lib/guide";
 import { LEGAL_INDEX_HREF } from "@/lib/legal";
 import { loginPathFor } from "@/lib/portal";
 import { cn } from "@/lib/utils";
@@ -100,6 +101,7 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
   };
 
   const guideLinks = [
+    { href: GUIDE_INDEX_HREF, label: t("site.navUserGuide"), icon: BookOpen },
     { href: "/#how-it-works", label: t("site.navHowItWorks"), icon: ListOrdered },
     { href: "/#faq", label: t("site.navFaq"), icon: CircleHelp },
   ];
@@ -316,6 +318,13 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
                   >
                     <ScrollText />
                     {t("legal.sectionTitle")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push(GUIDE_INDEX_HREF)}
+                    className="h-9"
+                  >
+                    <BookOpen />
+                    {t("guide.title")}
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem

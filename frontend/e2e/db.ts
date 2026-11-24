@@ -92,6 +92,27 @@ export async function startConsultationNow(slug: string): Promise<void> {
   });
 }
 
+// An accepted consultation moved into progress, started `startedMinutesAgo`
+// and lasting `minutes` (so possibly already over): for setups that need a
+// time of their own, clear of the lawyer's other live consultations.
+export async function startConsultationAt(
+  slug: string,
+  startedMinutesAgo: number,
+  minutes: number,
+): Promise<void> {
+  await withDatabase(async (client) => {
+    const { rowCount } = await client.query(
+      `UPDATE "Consultations"
+       SET "status" = 'in_progress',
+           "startAt" = now() - ($2::int * interval '1 minute'),
+           "endAt" = now() - (($2::int - $3::int) * interval '1 minute')
+       WHERE "slug" = $1 AND "status" = 'confirmed'`,
+      [slug, startedMinutesAgo, minutes],
+    );
+    if (rowCount !== 1) throw new Error(`Consultation ${slug} is not confirmed`);
+  });
+}
+
 // An accepted consultation whose start is `minutes` away, so the chat room
 // is inside (or outside) the joinEarlyMinutes window of §1 without the
 // test having to wait for the clock.

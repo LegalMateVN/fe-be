@@ -42,3 +42,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# The user guide's capture state (guide-capture/scenario.ts)
+/guide-capture/.scenario.json

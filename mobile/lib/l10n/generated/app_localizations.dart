@@ -1940,6 +1940,12 @@ abstract class AppLocalizations {
   /// **'Chưa có buổi tư vấn nào sắp tới.'**
   String get lawyerConsultationsEmptyUpcoming;
 
+  /// No description provided for @lawyerConsultationsEmptyInProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có buổi tư vấn nào đang diễn ra.'**
+  String get lawyerConsultationsEmptyInProgress;
+
   /// No description provided for @lawyerConsultationsEmptyPast.
   ///
   /// In vi, this message translates to:

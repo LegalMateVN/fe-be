@@ -580,6 +580,7 @@
   "lawyerConsultationsTabRequests": "Yêu cầu mới",
   "lawyerConsultationsEmptyRequests": "Không có yêu cầu nào đang chờ bạn trả lời.",
   "lawyerConsultationsEmptyUpcoming": "Chưa có buổi tư vấn nào sắp tới.",
+  "lawyerConsultationsEmptyInProgress": "Không có buổi tư vấn nào đang diễn ra.",
   "lawyerConsultationsEmptyPast": "Chưa có buổi tư vấn nào đã qua.",
   "lawyerConsultationsAnswerBy": "Trả lời trước {time}",
   "@lawyerConsultationsAnswerBy": {

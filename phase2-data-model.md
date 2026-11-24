@@ -1032,8 +1032,10 @@ bên thành công, bên kia nhận 409.
 Danh sách: khách `GET /consultations?tab=upcoming|in_progress|past`
 (Sắp tới = `requested`/`confirmed`, giờ hẹn gần nhất lên đầu; Đang diễn ra =
 `in_progress`; Đã qua = phiên đã kết thúc, **phiên vừa kết thúc lên đầu**);
-luật sư `GET /lawyer/consultations?tab=requests|upcoming|past` (yêu cầu sắp
-hết hạn lên đầu, Đã qua xếp như của khách). "Vừa kết thúc" đọc cột
+luật sư `GET /lawyer/consultations?tab=requests|upcoming|in_progress|past`
+(yêu cầu sắp hết hạn lên đầu; Sắp tới = `confirmed`; Đang diễn ra và Đã qua
+như của khách — tab Đang diễn ra của luật sư thêm sau, trước đó phiên đang
+diễn ra nằm lẫn trong Sắp tới). "Vừa kết thúc" đọc cột
 `statusChangedAt`: mỗi lần đổi trạng thái (cùng lúc ghi sự kiện
 `STATUS_CHANGED`) thì đóng dấu giờ (migration 052), nên phiên vừa huỷ, vừa
 hoàn thành, vừa bị khiếu nại nằm trên cùng. Không dùng `updatedAt` vì cron

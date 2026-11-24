@@ -169,11 +169,15 @@ const LAWYER_TABS: Record<
     orderBy: 'consultation.respondBy',
     order: 'ASC',
   },
+  // Accepted, not started yet; running ones have their own tab (they used to
+  // sit here, listed as "upcoming").
   [LawyerConsultationTab.UPCOMING]: {
-    statuses: [ConsultationStatus.CONFIRMED, ConsultationStatus.IN_PROGRESS],
+    statuses: [ConsultationStatus.CONFIRMED],
     orderBy: 'consultation.startAt',
     order: 'ASC',
   },
+  [LawyerConsultationTab.IN_PROGRESS]:
+    CLIENT_TABS[ClientConsultationTab.IN_PROGRESS],
   [LawyerConsultationTab.PAST]: CLIENT_TABS[ClientConsultationTab.PAST],
 };
 

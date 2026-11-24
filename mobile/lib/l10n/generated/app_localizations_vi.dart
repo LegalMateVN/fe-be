@@ -1062,6 +1062,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chưa có buổi tư vấn nào sắp tới.';
 
   @override
+  String get lawyerConsultationsEmptyInProgress =>
+      'Không có buổi tư vấn nào đang diễn ra.';
+
+  @override
   String get lawyerConsultationsEmptyPast => 'Chưa có buổi tư vấn nào đã qua.';
 
   @override

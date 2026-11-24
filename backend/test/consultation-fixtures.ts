@@ -139,6 +139,24 @@ export class ConsultationFixtures {
         });
       }
       if (consultations.length > 0) {
+        // The completed ones' invoices, replacements first (they point at
+        // what they replace); then the series counters go back to the last
+        // invoice left, so real invoices keep numbering without a gap.
+        const consultationIds = consultations.map((row) => row.id);
+        await manager.query(
+          `DELETE FROM "Invoices" WHERE "consultationId" = ANY($1) AND "replacesInvoiceId" IS NOT NULL`,
+          [consultationIds],
+        );
+        await manager.query(
+          `DELETE FROM "Invoices" WHERE "consultationId" = ANY($1)`,
+          [consultationIds],
+        );
+        await manager.query(
+          `DELETE FROM "InvoiceSeries" s WHERE NOT EXISTS (SELECT 1 FROM "Invoices" i WHERE i."series" = s."series")`,
+        );
+        await manager.query(
+          `UPDATE "InvoiceSeries" s SET "lastNumber" = (SELECT max(i."number") FROM "Invoices" i WHERE i."series" = s."series")`,
+        );
         await manager.delete(Consultation, {
           id: In(consultations.map((row) => row.id)),
         });

@@ -16,6 +16,7 @@ import { ReportModule } from '../report/report.module';
 import { ReviewModule } from '../review/review.module';
 import { UserModule } from '../user/user.module';
 import { WalletModule } from '../wallet/wallet.module';
+import { InvoiceModule } from '../invoice/invoice.module';
 import { ConsultationAdminController } from './consultation-admin.controller';
 import { ConsultationBookingService } from './consultation-booking.service';
 import { ConsultationLawyerController } from './consultation-lawyer.controller';
@@ -44,6 +45,7 @@ import { Consultation } from './entities/consultation.entity';
       { name: ConsultationMessage.name, schema: ConsultationMessageSchema },
     ]),
     WalletModule,
+    InvoiceModule,
     NotificationModule,
     // A booking creates (or finds) the pair's chat thread.
     ConversationModule,

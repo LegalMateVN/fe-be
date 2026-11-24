@@ -2236,6 +2236,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get legalNotFound => 'This document does not exist.';
 
   @override
+  String get invoiceSectionTitle => 'Invoices';
+
+  @override
+  String get invoiceSectionHint =>
+      'The VAT invoice for this consultation. Its PDF was also sent to your email.';
+
+  @override
+  String invoiceNumber(String series, String number) {
+    return 'Series $series · No. $number';
+  }
+
+  @override
+  String invoiceIssuedOn(String date) {
+    return 'Issued $date';
+  }
+
+  @override
+  String get invoiceStatusIssued => 'Issued';
+
+  @override
+  String get invoiceStatusCancelled => 'Cancelled';
+
+  @override
+  String get invoiceStatusReplaced => 'Replaced';
+
+  @override
+  String get invoiceDownload => 'Save or share the PDF';
+
+  @override
+  String get invoiceLoadError =>
+      'The invoice could not be loaded. Please try again.';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

@@ -3884,6 +3884,60 @@ abstract class AppLocalizations {
   /// **'Không tìm thấy văn bản này.'**
   String get legalNotFound;
 
+  /// No description provided for @invoiceSectionTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hóa đơn'**
+  String get invoiceSectionTitle;
+
+  /// No description provided for @invoiceSectionHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hóa đơn giá trị gia tăng của phiên tư vấn này. Bản PDF cũng đã được gửi tới email của bạn.'**
+  String get invoiceSectionHint;
+
+  /// Consultation page → Invoices: an invoice's series and number
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký hiệu {series} · Số {number}'**
+  String invoiceNumber(String series, String number);
+
+  /// No description provided for @invoiceIssuedOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngày lập {date}'**
+  String invoiceIssuedOn(String date);
+
+  /// No description provided for @invoiceStatusIssued.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã phát hành'**
+  String get invoiceStatusIssued;
+
+  /// No description provided for @invoiceStatusCancelled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hủy'**
+  String get invoiceStatusCancelled;
+
+  /// No description provided for @invoiceStatusReplaced.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã bị thay thế'**
+  String get invoiceStatusReplaced;
+
+  /// No description provided for @invoiceDownload.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu hoặc chia sẻ PDF'**
+  String get invoiceDownload;
+
+  /// No description provided for @invoiceLoadError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được hóa đơn. Vui lòng thử lại.'**
+  String get invoiceLoadError;
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

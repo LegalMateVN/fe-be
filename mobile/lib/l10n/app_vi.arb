@@ -1147,6 +1147,27 @@
   },
   "legalLoadError": "Không tải được văn bản. Vui lòng thử lại.",
   "legalNotFound": "Không tìm thấy văn bản này.",
+  "invoiceSectionTitle": "Hóa đơn",
+  "invoiceSectionHint": "Hóa đơn giá trị gia tăng của phiên tư vấn này. Bản PDF cũng đã được gửi tới email của bạn.",
+  "invoiceNumber": "Ký hiệu {series} · Số {number}",
+  "@invoiceNumber": {
+    "description": "Consultation page → Invoices: an invoice's series and number",
+    "placeholders": {
+      "series": { "type": "String" },
+      "number": { "type": "String" }
+    }
+  },
+  "invoiceIssuedOn": "Ngày lập {date}",
+  "@invoiceIssuedOn": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "invoiceStatusIssued": "Đã phát hành",
+  "invoiceStatusCancelled": "Đã hủy",
+  "invoiceStatusReplaced": "Đã bị thay thế",
+  "invoiceDownload": "Lưu hoặc chia sẻ PDF",
+  "invoiceLoadError": "Không tải được hóa đơn. Vui lòng thử lại.",
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

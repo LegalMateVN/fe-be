@@ -60,6 +60,8 @@ import {
   QueryClientConsultationsDto,
   QueryLawyerConsultationsDto,
 } from './dto/query-consultation.dto';
+import { ConsultationInvoice } from '../invoice/invoice.mapper';
+import { InvoiceService } from '../invoice/invoice.service';
 import { ConsultationEvent } from './entities/consultation-event.entity';
 import { Consultation } from './entities/consultation.entity';
 import {
@@ -98,6 +100,9 @@ export type ClientConsultationDetail = ClientConsultation & {
   canDispute: boolean;
   // Until when it can be disputed (the earning's settleAt).
   disputeDeadline: Date | null;
+  // Its VAT invoices, newest first: issued on completion, then cancelled or
+  // replaced after a dispute refund.
+  invoices: ConsultationInvoice[];
 };
 export type LawyerConsultationDetail = LawyerConsultation & {
   review: ConsultationReview | null;
@@ -192,6 +197,7 @@ export class ConsultationService {
     private readonly platformSettingsService: PlatformSettingsService,
     private readonly reviewService: ReviewService,
     private readonly reportService: ReportService,
+    private readonly invoiceService: InvoiceService,
   ) {}
 
   // ── The client ─────────────────────────────────────────────────────────
@@ -228,11 +234,12 @@ export class ConsultationService {
     if (!consultation) {
       throw new NotFoundException(t('consultation.notFound'));
     }
-    const [review, reports, rules, rebook] = await Promise.all([
+    const [review, reports, rules, rebook, invoices] = await Promise.all([
       this.reviewService.findForConsultation(consultation.id),
       this.reportService.findForReporter(consultation.id, clientId),
       this.mappingRules(),
       this.rebookFor(consultation),
+      this.invoiceService.findForConsultation(consultation.id),
     ]);
     const disputable = canDispute(consultation, rules.now);
     return {
@@ -244,6 +251,7 @@ export class ConsultationService {
       canReport: canReport(consultation.status),
       canDispute: disputable,
       disputeDeadline: disputable ? consultation.settleAt : null,
+      invoices,
     };
   }
 

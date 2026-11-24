@@ -34,6 +34,7 @@ import { PlatformSettingsModule } from './modules/platform-settings/platform-set
 import { LegalModule } from './modules/legal/legal.module';
 import { PracticeAreaModule } from './modules/practice-area/practice-area.module';
 import { ReportModule } from './modules/report/report.module';
+import { InvoiceModule } from './modules/invoice/invoice.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { ReviewModule } from './modules/review/review.module';
 import { ThinkingLevelModule } from './modules/thinking-level/thinking-level.module';
@@ -116,6 +117,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
     ReportModule,
     WalletModule,
     TopupModule,
+    InvoiceModule,
     WithdrawalModule,
     EarningsModule,
     FinanceModule,

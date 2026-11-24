@@ -101,6 +101,12 @@ const vi = {
   'topup.gatewayError':
     'Không tạo được giao dịch với cổng thanh toán, vui lòng thử lại sau',
   'topup.notFound': 'Không tìm thấy lệnh nạp tiền',
+
+  // invoices
+  'invoice.notFound': 'Không tìm thấy hóa đơn với mã tra cứu này',
+  'invoice.notIssued': 'Hóa đơn đã bị hủy hoặc thay thế, không gửi lại được',
+  'invoice.mailUnavailable': 'Máy chủ gửi email chưa được cấu hình',
+  'invoice.mailFailed': 'Không gửi được email, vui lòng thử lại sau',
   'user.deletionBlocked':
     'Không thể xoá tài khoản khi còn tiền trong ví hoặc còn việc chưa xong',
   'user.deletionBlockedByConsultation':
@@ -355,6 +361,16 @@ const vi = {
     'Mã có hiệu lực trong {minutes} phút và chỉ dùng được cho đúng yêu cầu này.',
   'mail.withdrawalCodeWarning':
     'Nếu bạn không yêu cầu rút tiền, đừng đưa mã này cho ai và hãy đổi mật khẩu ngay.',
+  'mail.invoiceSubject':
+    'Hóa đơn điện tử LegalMateVN – ký hiệu {series}, số {number}',
+  'mail.invoiceGreeting': 'Xin chào {name},',
+  'mail.invoiceBody':
+    'LegalMateVN gửi bạn hóa đơn giá trị gia tăng cho dịch vụ đã hoàn thành, đính kèm thư này dưới dạng PDF.',
+  'mail.invoiceDetails':
+    'Ký hiệu: {series} · Số: {number} · Ngày: {date}<br>Dịch vụ: {item}<br>Tổng tiền thanh toán: {amount} đ',
+  'mail.invoiceLookup':
+    'Mã tra cứu: {code}. Bạn có thể tra cứu và tải lại hóa đơn tại',
+  'mail.invoiceCta': 'trang tra cứu hóa đơn',
 
   // reviews
   'review.notFound': 'Không tìm thấy đánh giá',
@@ -531,6 +547,13 @@ const en: Record<keyof typeof vi, string> = {
   'topup.gatewayError':
     'Could not create the payment with the gateway, please try again later',
   'topup.notFound': 'Top-up order not found',
+
+  // invoices
+  'invoice.notFound': 'No invoice has this lookup code',
+  'invoice.notIssued':
+    'This invoice was cancelled or replaced and cannot be resent',
+  'invoice.mailUnavailable': 'No mail server is configured',
+  'invoice.mailFailed': 'The email could not be sent, please try again later',
   'user.deletionBlocked':
     'This account cannot be deleted while it still holds money or has unfinished business',
   'user.deletionBlockedByConsultation':
@@ -797,6 +820,16 @@ const en: Record<keyof typeof vi, string> = {
     'The code is valid for {minutes} minutes and only for this request.',
   'mail.withdrawalCodeWarning':
     "If you didn't ask to withdraw, don't share this code with anyone and change your password now.",
+  'mail.invoiceSubject':
+    'LegalMateVN e-invoice – series {series}, number {number}',
+  'mail.invoiceGreeting': 'Hello {name},',
+  'mail.invoiceBody':
+    'LegalMateVN sends you the VAT invoice for the service you received, attached to this email as a PDF.',
+  'mail.invoiceDetails':
+    'Series: {series} · Number: {number} · Date: {date}<br>Service: {item}<br>Total paid: {amount} VND',
+  'mail.invoiceLookup':
+    'Lookup code: {code}. You can look the invoice up and download it again on',
+  'mail.invoiceCta': 'the invoice lookup page',
 
   // reviews
   'review.notFound': 'Review not found',

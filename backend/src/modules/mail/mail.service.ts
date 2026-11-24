@@ -115,13 +115,55 @@ export class MailService {
     await this.send(this.transporter, to, subject, html);
   }
 
+  isConfigured(): boolean {
+    return this.transporter !== null;
+  }
+
+  // A newly issued invoice, its PDF attached (InvoiceService's mail job).
+  // Sent outside any request, so it's in the default language (vi), like
+  // the invoice itself. Throws when the mail server refuses it, so the job
+  // tries again.
+  async sendInvoice(to: string, mail: InvoiceMail): Promise<void> {
+    if (!this.transporter) return;
+    const params = {
+      name: escapeHtml(mail.buyerName),
+      series: mail.series,
+      number: mail.number,
+      date: mail.issuedOn,
+      item: escapeHtml(mail.itemName),
+      amount: new Intl.NumberFormat('vi-VN').format(mail.totalAmount),
+      code: mail.lookupCode,
+    };
+    const html = `
+      <p>${t('mail.invoiceGreeting', params)}</p>
+      <p>${t('mail.invoiceBody')}</p>
+      <p>${t('mail.invoiceDetails', params)}</p>
+      <p>${t('mail.invoiceLookup', params)} <a href="${mail.lookupUrl}">${t('mail.invoiceCta')}</a>.</p>
+    `;
+    await this.send(
+      this.transporter,
+      to,
+      t('mail.invoiceSubject', params),
+      html,
+      [
+        {
+          filename: mail.pdf.fileName,
+          content: mail.pdf.buffer,
+          contentType: 'application/pdf',
+        },
+      ],
+    );
+  }
+
   private async send(
     transporter: nodemailer.Transporter,
     to: string,
     subject: string,
     html: string,
+    attachments?: nodemailer.SendMailOptions['attachments'],
   ) {
     await transporter.sendMail({
+      attachments,
       from:
         this.configService.get<string>('MAIL_FROM') ||
         '"LegalMateVN" <no-reply@legalmate.local>',
@@ -140,6 +182,21 @@ export interface ConsultationReminderMail {
   startAt: Date;
   minutes: number;
   link: string;
+}
+
+export interface InvoiceMail {
+  buyerName: string;
+  series: string;
+  // 8 digits, as printed.
+  number: string;
+  // dd/mm/yyyy.
+  issuedOn: string;
+  itemName: string;
+  // VND.
+  totalAmount: number;
+  lookupCode: string;
+  lookupUrl: string;
+  pdf: { buffer: Buffer; fileName: string };
 }
 
 export interface WithdrawalCodeMail {

@@ -1096,6 +1096,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lawyerConsultationsEmptyUpcoming => 'No upcoming consultations.';
 
   @override
+  String get lawyerConsultationsEmptyInProgress =>
+      'No consultation is in progress right now.';
+
+  @override
   String get lawyerConsultationsEmptyPast => 'No past consultations yet.';
 
   @override

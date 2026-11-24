@@ -21,11 +21,17 @@ import type { LawyerConsultationTab } from "@/types/consultation";
 const TABS: { value: LawyerConsultationTab; label: TranslationKey; empty: TranslationKey }[] = [
   { value: "requests", label: "lawyerConsultations.tabRequests", empty: "lawyerConsultations.emptyRequests" },
   { value: "upcoming", label: "lawyerConsultations.tabUpcoming", empty: "lawyerConsultations.emptyUpcoming" },
+  {
+    value: "in_progress",
+    label: "lawyerConsultations.tabInProgress",
+    empty: "lawyerConsultations.emptyInProgress",
+  },
   { value: "past", label: "lawyerConsultations.tabPast", empty: "lawyerConsultations.emptyPast" },
 ];
 
 // The lawyer's consultations: requests to answer (the one expiring first
-// on top), what's coming, and the history.
+// on top), what's coming, what is running now (as the client's tabs), and
+// the history.
 export default function LawyerConsultationsPage() {
   const { t, locale } = useTranslation();
   useDocumentTitle(`${t("lawyerConsultations.title")} · LegalMateVN`);

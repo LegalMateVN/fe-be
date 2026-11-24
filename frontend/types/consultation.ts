@@ -134,7 +134,7 @@ export interface ReviewPayload {
 }
 
 export type ClientConsultationTab = "upcoming" | "in_progress" | "past";
-export type LawyerConsultationTab = "requests" | "upcoming" | "past";
+export type LawyerConsultationTab = "requests" | "upcoming" | "in_progress" | "past";
 export type AdminConsultationTab = "all" | "overdue";
 
 // Who acted on a consultation: one of its two sides, an admin (a forced

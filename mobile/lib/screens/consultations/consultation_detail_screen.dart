@@ -8,6 +8,7 @@ import '../../theme/tokens/dimens.dart';
 import '../../widgets/auth/sign_in_prompt.dart';
 import '../../models/consultation.dart';
 import '../../widgets/consultation/consultation_overview_card.dart';
+import '../../widgets/consultation/invoices_section.dart';
 import '../../widgets/consultation/open_chat_card.dart';
 import '../../widgets/consultation/outcome_card.dart';
 import '../../widgets/consultation/rebook_card.dart';
@@ -97,6 +98,7 @@ List<Widget> _sections(ClientConsultationDetail c) => [
   if (c.rebook case final rebook?)
     RebookCard(lawyerSlug: c.lawyer.slug, rebook: rebook, channel: c.channel),
   if (c.outcome case final outcome?) OutcomeCard(outcome: outcome),
+  if (c.invoices.isNotEmpty) InvoicesSection(invoices: c.invoices),
   if (c.canReview || c.review != null) ReviewSection(consultation: c),
   if (c.canReport || c.canDispute || c.reports.isNotEmpty)
     ReportsSection(consultation: c),

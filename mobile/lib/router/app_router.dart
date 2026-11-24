@@ -15,6 +15,7 @@ import '../screens/auth/register_screen.dart';
 import '../screens/client/client_home_screen.dart';
 import '../screens/consultations/consultations_screen.dart';
 import '../screens/assistant/answer_pdf_screen.dart';
+import '../screens/invoices/invoice_pdf_screen.dart';
 import '../screens/assistant/document_viewer_screen.dart';
 import '../screens/legal/legal_document_screen.dart';
 import '../screens/legal/legal_documents_screen.dart';
@@ -116,6 +117,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => AnswerPdfScreen(
           sessionId: int.parse(state.pathParameters['sessionId']!),
           messageId: state.pathParameters['messageId']!,
+          title: state.uri.queryParameters['title'],
+        ),
+      ),
+      slideRoute(
+        path: Routes.invoicePdfViewer,
+        builder: (_, state) => InvoicePdfScreen(
+          lookupCode: state.pathParameters['code']!,
           title: state.uri.queryParameters['title'],
         ),
       ),

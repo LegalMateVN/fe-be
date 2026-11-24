@@ -2192,6 +2192,38 @@ class AppLocalizationsVi extends AppLocalizations {
   String get legalNotFound => 'Không tìm thấy văn bản này.';
 
   @override
+  String get invoiceSectionTitle => 'Hóa đơn';
+
+  @override
+  String get invoiceSectionHint =>
+      'Hóa đơn giá trị gia tăng của phiên tư vấn này. Bản PDF cũng đã được gửi tới email của bạn.';
+
+  @override
+  String invoiceNumber(String series, String number) {
+    return 'Ký hiệu $series · Số $number';
+  }
+
+  @override
+  String invoiceIssuedOn(String date) {
+    return 'Ngày lập $date';
+  }
+
+  @override
+  String get invoiceStatusIssued => 'Đã phát hành';
+
+  @override
+  String get invoiceStatusCancelled => 'Đã hủy';
+
+  @override
+  String get invoiceStatusReplaced => 'Đã bị thay thế';
+
+  @override
+  String get invoiceDownload => 'Lưu hoặc chia sẻ PDF';
+
+  @override
+  String get invoiceLoadError => 'Không tải được hóa đơn. Vui lòng thử lại.';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

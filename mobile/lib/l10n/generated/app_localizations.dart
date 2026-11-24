@@ -3944,6 +3944,66 @@ abstract class AppLocalizations {
   /// **'Không tải được hóa đơn. Vui lòng thử lại.'**
   String get invoiceLoadError;
 
+  /// No description provided for @guideTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hướng dẫn sử dụng'**
+  String get guideTitle;
+
+  /// No description provided for @guideMenuHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từng bước dùng LegalMateVN, có ảnh minh hoạ'**
+  String get guideMenuHint;
+
+  /// No description provided for @guideSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từng bước dùng LegalMateVN, kèm ảnh chụp màn hình. Ô đỏ có số là chỗ cần chạm.'**
+  String get guideSubtitle;
+
+  /// No description provided for @guideForClients.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dành cho khách hàng'**
+  String get guideForClients;
+
+  /// No description provided for @guideForLawyers.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dành cho luật sư'**
+  String get guideForLawyers;
+
+  /// No description provided for @guideNext.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bài tiếp theo'**
+  String get guideNext;
+
+  /// No description provided for @guideNotFound.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tìm thấy bài hướng dẫn này.'**
+  String get guideNotFound;
+
+  /// No description provided for @guideCloseImage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đóng ảnh'**
+  String get guideCloseImage;
+
+  /// No description provided for @guideStillStuck.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vẫn chưa rõ? Hỏi Trợ lý AI trong ứng dụng.'**
+  String get guideStillStuck;
+
+  /// No description provided for @guideImageLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh chụp màn hình bước {step}: {title}'**
+  String guideImageLabel(int step, String title);
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

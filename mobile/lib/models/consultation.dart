@@ -2,6 +2,8 @@
 // consultation.mapper.ts, report.mapper.ts): the client's and the lawyer's
 // shapes.
 
+import 'invoice.dart';
+
 enum ConsultationMode {
   scheduled,
   instant;
@@ -369,6 +371,10 @@ class ClientConsultationDetail extends ClientConsultation {
       canReport = json['canReport'] as bool? ?? false,
       canDispute = json['canDispute'] as bool? ?? false,
       disputeDeadline = _date(json['disputeDeadline']),
+      invoices = [
+        for (final invoice in json['invoices'] as List? ?? const [])
+          ConsultationInvoice.fromJson(invoice as Map<String, dynamic>),
+      ],
       super.fromJson();
 
   final ConsultationReview? review;
@@ -380,6 +386,9 @@ class ClientConsultationDetail extends ClientConsultation {
   final bool canReport;
   final bool canDispute;
   final DateTime? disputeDeadline;
+  // Its VAT invoices, newest first: issued on completion, then cancelled or
+  // replaced after a dispute refund.
+  final List<ConsultationInvoice> invoices;
 }
 
 // The tabs of GET /lawyer/consultations: requests to answer (the one

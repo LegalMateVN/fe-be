@@ -28,6 +28,7 @@ import { NotificationService } from '../notification/notification.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { User } from '../user/entities/user.entity';
 import { WalletService } from '../wallet/wallet.service';
+import { InvoiceService } from '../invoice/invoice.service';
 import {
   CancelActor,
   cancelDeadline,
@@ -82,6 +83,7 @@ export class ConsultationLifecycleService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly walletService: WalletService,
+    private readonly invoiceService: InvoiceService,
     private readonly notificationService: NotificationService,
     private readonly platformSettingsService: PlatformSettingsService,
     private readonly mailService: MailService,
@@ -216,6 +218,8 @@ export class ConsultationLifecycleService {
         lawyerEarning: consultation.lawyerEarning,
         platformFee: consultation.platformFee,
       });
+      // The service has been provided: the client's VAT invoice.
+      await this.invoiceService.issueForConsultation(manager, consultation.id);
       await manager.increment(
         LawyerProfile,
         { id: consultation.lawyerProfileId },

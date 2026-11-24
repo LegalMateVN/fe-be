@@ -4,6 +4,7 @@ import { ConsultationEvent } from '../consultation/entities/consultation-event.e
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { NotificationModule } from '../notification/notification.module';
 import { WalletModule } from '../wallet/wallet.module';
+import { InvoiceModule } from '../invoice/invoice.module';
 import { Report } from './entities/report.entity';
 import { ReportAdminController } from './report-admin.controller';
 import { ReportController } from './report.controller';
@@ -16,6 +17,7 @@ import { ReportService } from './report.service';
   imports: [
     TypeOrmModule.forFeature([Report, Consultation, ConsultationEvent]),
     WalletModule,
+    InvoiceModule,
     NotificationModule,
   ],
   controllers: [ReportController, ReportAdminController],

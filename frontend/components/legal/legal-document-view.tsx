@@ -4,20 +4,23 @@ import { Loader2 } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { LegalHeader } from "@/components/legal/legal-header";
 import { LegalMarkdown } from "@/components/legal/legal-markdown";
+import { LegalTabs } from "@/components/legal/legal-tabs";
 import { Button } from "@/components/ui/button";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { isLegalDocumentSlug, LEGAL_DOCUMENTS } from "@/lib/legal";
+import { isLegalDocumentSlug, LEGAL_DOCUMENTS, type LegalBase, LAWYER_LEGAL_INDEX_HREF } from "@/lib/legal";
 import { getLegalDocument } from "@/services/legal.service";
 import type { LegalDocument } from "@/types/legal";
 
 // One legal document, with tabs to the others. Opened from the sign-up
 // forms (in a new tab, so the form keeps what was typed), the site footer
-// and /legal (the account menus of every role).
-export default function LegalDocumentPage() {
+// and the legal index, in the site's frame or the lawyer portal's.
+export function LegalDocumentView({ base }: { base: LegalBase }) {
+  // Left-aligned in the lawyer portal, like its other pages (the portal
+  // pads them); centred with its own padding in the site's frame.
+  const frame = base === LAWYER_LEGAL_INDEX_HREF ? "max-w-3xl" : "mx-auto max-w-3xl px-4 py-8 sm:px-6";
   const { slug } = useParams<{ slug: string }>();
   const { t, locale } = useTranslation();
   const known = isLegalDocumentSlug(slug);
@@ -62,9 +65,8 @@ export default function LegalDocumentPage() {
 
   return (
     <>
-      <LegalHeader active={isLegalDocumentSlug(slug) ? slug : undefined} />
-
-      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6">
+      <div className={frame}>
+        <LegalTabs active={isLegalDocumentSlug(slug) ? slug : undefined} base={base} />
         <article
           data-testid="legal-document"
           className="rounded-lg border bg-card p-5 shadow-sm sm:p-8"
@@ -93,7 +95,7 @@ export default function LegalDocumentPage() {
             </div>
           )}
         </article>
-      </main>
+      </div>
     </>
   );
 }

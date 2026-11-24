@@ -60,6 +60,7 @@ class _LawyerConsultationsScreenState
               l10n.lawyerConsultationsTabRequests,
             ),
             (LawyerConsultationTab.upcoming, l10n.consultationsTabUpcoming),
+            (LawyerConsultationTab.inProgress, l10n.consultationsTabInProgress),
             (LawyerConsultationTab.past, l10n.consultationsTabPast),
           ])
             AppChip(
@@ -120,6 +121,8 @@ class _LawyerConsultationsScreenState
                   l10n.lawyerConsultationsEmptyRequests,
                 LawyerConsultationTab.upcoming =>
                   l10n.lawyerConsultationsEmptyUpcoming,
+                LawyerConsultationTab.inProgress =>
+                  l10n.lawyerConsultationsEmptyInProgress,
                 LawyerConsultationTab.past => l10n.lawyerConsultationsEmptyPast,
               },
             );

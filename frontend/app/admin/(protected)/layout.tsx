@@ -22,6 +22,7 @@ import {
   FileText,
   LogOut,
   User as UserIcon,
+  Receipt,
 } from "lucide-react";
 
 import { AssistantButton, AssistantOverlay } from "@/components/assistant-overlay";
@@ -226,6 +227,16 @@ export default function AdminLayout({
                   >
                     <TrendingUp />
                     <span>{t("adminLayout.navFinance")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/invoices"}
+                    render={<Link href="/admin/invoices" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <Receipt />
+                    <span>{t("adminLayout.navInvoices")}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>

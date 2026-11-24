@@ -10,6 +10,7 @@ import 'package:legalmate/router/app_router.dart';
 import 'package:legalmate/router/routes.dart';
 import 'package:legalmate/router/routes/booking_routes.dart';
 import 'package:legalmate/screens/booking/booking_screen.dart';
+import 'package:legalmate/screens/invoices/invoice_pdf_screen.dart';
 import 'package:legalmate/screens/messages/conversation_screen.dart';
 
 import '../support/app_harness.dart';
@@ -423,6 +424,56 @@ void main() {
       expect(find.text('Half refunded.'), findsOneWidget);
       expect(find.text('₫150,000 refunded to you'), findsOneWidget);
     });
+  });
+
+  testWidgets('lists the invoices, newest first, and opens one', (
+    tester,
+  ) async {
+    backend
+      ..on(
+        'GET /consultations/c-1',
+        (_) => FakeResponse.ok({
+          ...finished(canDispute: false),
+          'invoices': [
+            {
+              'series': '1K26TLM',
+              'number': '00000002',
+              'lookupCode': 'NEWCODE234',
+              'issuedAt': iso(DateTime(2026, 11, 5)),
+              'status': 'issued',
+              'totalAmount': 150000,
+            },
+            {
+              'series': '1K26TLM',
+              'number': '00000001',
+              'lookupCode': 'OLDCODE234',
+              'issuedAt': iso(DateTime(2026, 11, 3)),
+              'status': 'replaced',
+              'totalAmount': 300000,
+            },
+          ],
+        }),
+      )
+      ..on(
+        'GET /invoices/lookup/NEWCODE234/pdf',
+        (_) => FakeResponse.error(503, 'down'),
+      );
+    await open(tester, Routes.consultation('c-1'));
+
+    expect(find.byKey(const Key('consultation.invoices')), findsOneWidget);
+    expect(find.text('Series 1K26TLM · No. 00000002'), findsOneWidget);
+    expect(find.text('Issued'), findsOneWidget);
+    expect(find.text('Replaced'), findsOneWidget);
+    expect(find.textContaining('₫150,000'), findsWidgets);
+
+    await tapKey(tester, 'consultation.invoice.NEWCODE234');
+    final screen = tester.widget<InvoicePdfScreen>(
+      find.byType(InvoicePdfScreen),
+    );
+    expect(screen.lookupCode, 'NEWCODE234');
+    expect(find.text('Series 1K26TLM · No. 00000002'), findsWidgets);
+    // The PDF couldn't be fetched: the reason and a retry.
+    expect(find.byKey(const Key('invoice.pdfFailed')), findsOneWidget);
   });
 
   testWidgets('a "chat + call" consultation in progress offers the call', (

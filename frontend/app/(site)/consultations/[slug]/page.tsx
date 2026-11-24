@@ -24,6 +24,7 @@ import { ReportDialog } from "@/components/consultation/report-dialog";
 import { ReviewCard } from "@/components/consultation/review-card";
 import { ReviewForm } from "@/components/consultation/review-form";
 import { RequireClient } from "@/components/consultation/require-client";
+import { InvoiceSection } from "@/components/invoice/invoice-section";
 import { INSTANT_LAWYERS_HREF } from "@/components/site/site-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -172,6 +173,7 @@ function MyConsultation() {
             />
           )}
           {consultation.outcome && <ConsultationOutcomeView outcome={consultation.outcome} />}
+          {consultation.invoices.length > 0 && <InvoiceSection invoices={consultation.invoices} />}
           {(consultation.canReview || consultation.review) && (
             <ReviewSection
               consultation={consultation}

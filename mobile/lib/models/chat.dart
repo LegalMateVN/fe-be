@@ -243,8 +243,9 @@ abstract final class AnswerStatus {
   // A lawyer's question about their own data: "see details" cards follow.
   static const staffData = 'staff_data';
   static const error = 'error';
-  // One short question back instead of an answer (shown as a normal
-  // message; the user's reply is answered, never asked again).
+  // The AI asks back instead of answering: one message, any length, that
+  // may hold several questions (shown as a normal message; the user's
+  // reply is answered, never asked again).
   static const clarify = 'clarify';
 }
 

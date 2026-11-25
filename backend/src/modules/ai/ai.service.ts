@@ -80,8 +80,9 @@ export interface AskChatTurn {
   // on role="assistant" turns. Lets the AI service see how many times in a
   // row the user got the same kind of refusal, so it can answer a repeated
   // harmful/off-topic question more fully instead of repeating itself, and
-  // that the last answer was a clarifying question ("clarify"): the user is
-  // now replying to it, and the AI must answer instead of asking again.
+  // that the last answer asked back ("clarify", one or more questions):
+  // the user is now replying to it, and the AI must answer instead of
+  // asking again.
   status?: string;
 }
 

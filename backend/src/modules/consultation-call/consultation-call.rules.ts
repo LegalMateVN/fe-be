@@ -6,7 +6,7 @@
 
 import { ConsultationStatus } from '../consultation/enums/consultation.enums';
 import { ConsultationChannel } from '../consultation/enums/consultation.enums';
-import { CallEndReason } from './enums/call.enums';
+import { CallEndReason, CallOutcome } from './enums/call.enums';
 
 // How long a call rings before the sweep closes it as unanswered. A code
 // constant and not a PlatformSettings row: it is a technical detail of
@@ -96,4 +96,15 @@ export function isMissedCall(reason: CallEndReason): boolean {
   return (
     reason === CallEndReason.CANCELLED || reason === CallEndReason.NO_ANSWER
   );
+}
+
+// What the thread says of a closed call. Answered wins over how it ended:
+// a call the consultation's end cut off still had a conversation in it.
+export function callOutcome(
+  answered: boolean,
+  reason: CallEndReason,
+): CallOutcome {
+  if (answered) return CallOutcome.ANSWERED;
+  if (reason === CallEndReason.DECLINED) return CallOutcome.DECLINED;
+  return CallOutcome.MISSED;
 }

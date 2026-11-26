@@ -43,11 +43,22 @@ export interface ChatReplyTo {
   recalled: boolean;
 }
 
+// How a call in the thread ended (phase2-data-model.md §4, "Cuộc gọi
+// trong luồng tin"). Each side words it for itself: "missed" is "No
+// answer" to the one who called.
+export type CallOutcome = "answered" | "missed" | "declined";
+
+export interface ChatCall {
+  outcome: CallOutcome;
+  // How long they talked; 0 unless answered.
+  durationSeconds: number;
+}
+
 export interface ChatMessage {
   id: string;
   conversationSlug: string;
   consultationSlug: string | null;
-  type: "text" | "file" | "voice" | "system";
+  type: "text" | "file" | "voice" | "system" | "call";
   content: string;
   // null on a message that carries no file.
   attachments: ChatAttachment[] | null;
@@ -62,6 +73,8 @@ export interface ChatMessage {
   recalled?: boolean;
   // When what we see of it last changed (sent, read, reacted, recalled).
   changedAt?: string;
+  // Only on a call: `mine` says who called.
+  call?: ChatCall | null;
 }
 
 // ── Calls (phase2-data-model.md §4, "Gọi điện trong phiên") ──

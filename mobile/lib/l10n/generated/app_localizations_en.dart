@@ -3645,6 +3645,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callMinimize => 'Minimise';
 
   @override
+  String get chatCallOutgoing => 'Outgoing call';
+
+  @override
+  String get chatCallIncoming => 'Incoming call';
+
+  @override
+  String get chatCallMissed => 'Missed call';
+
+  @override
+  String get chatCallNoAnswer => 'No answer';
+
+  @override
+  String get chatCallDeclined => 'Call declined';
+
+  @override
+  String get chatCallDeclinedByYou => 'You declined the call';
+
+  @override
+  String callDurationMinutesSeconds(int minutes, int seconds) {
+    return '$minutes min $seconds s';
+  }
+
+  @override
+  String callDurationMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String callDurationSeconds(int seconds) {
+    return '$seconds s';
+  }
+
+  @override
   String get pushChannelGeneral => 'General';
 
   @override

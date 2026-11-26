@@ -11,6 +11,7 @@ import { interpolate } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
 import { getAdminConsultationMessages } from "@/services/consultation.service";
+import { callDurationText } from "@/components/consultation/chat-call-line";
 import type { AdminConsultationMessage } from "@/types/consultation";
 
 type TranscriptState =
@@ -92,6 +93,20 @@ export function AdminTranscript({ slug }: { slug: string }) {
                       who: t(CONSULTATION_ACTOR_LABEL[message.replyTo.sender]),
                     })}
                     : {message.replyTo.excerpt || "📎"}
+                  </p>
+                ) : null}
+                {message.call ? (
+                  <p data-testid="admin-transcript-call" className="mt-0.5">
+                    📞{" "}
+                    {message.call.outcome === "answered"
+                      ? interpolate(t("call.lineAnswered"), {
+                          duration: callDurationText(t, message.call.durationSeconds),
+                        })
+                      : t(
+                          message.call.outcome === "declined"
+                            ? "call.lineDeclined"
+                            : "call.lineMissed",
+                        )}
                   </p>
                 ) : null}
                 {message.content ? (

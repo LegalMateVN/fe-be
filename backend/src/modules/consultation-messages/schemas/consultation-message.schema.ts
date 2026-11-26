@@ -1,5 +1,6 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
+import { CallOutcome } from '../../consultation-call/enums/call.enums';
 
 export enum MessageType {
   TEXT = 'text',
@@ -7,6 +8,17 @@ export enum MessageType {
   // A recorded voice clip: one audio attachment carrying its length.
   VOICE = 'voice',
   SYSTEM = 'system',
+  // A call that took place in the thread, written by the backend when the
+  // call closes (phase2-data-model.md §4, "Cuộc gọi trong luồng tin").
+  CALL = 'call',
+}
+
+// What a call message carries. The sender is the caller.
+export class MessageCall {
+  callId: number;
+  outcome: CallOutcome;
+  // How long they talked; 0 unless answered.
+  durationSeconds: number;
 }
 
 // The reactions a message can get. A fixed set, like a chat app's quick
@@ -153,6 +165,10 @@ export class ConsultationMessage extends Document {
   // recalled.
   @Prop({ type: Date, required: false, default: null })
   recalledAt: Date | null;
+
+  // Only on a call message.
+  @Prop({ type: Object, required: false, default: null })
+  call: MessageCall | null;
 
   // When what the parties see of this message last changed: sent, read,
   // reacted to or recalled. Not `updatedAt`, which the hint worker bumps

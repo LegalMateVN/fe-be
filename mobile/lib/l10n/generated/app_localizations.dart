@@ -6446,6 +6446,60 @@ abstract class AppLocalizations {
   /// **'Thu nhỏ'**
   String get callMinimize;
 
+  /// No description provided for @chatCallOutgoing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cuộc gọi đi'**
+  String get chatCallOutgoing;
+
+  /// No description provided for @chatCallIncoming.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cuộc gọi đến'**
+  String get chatCallIncoming;
+
+  /// No description provided for @chatCallMissed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cuộc gọi nhỡ'**
+  String get chatCallMissed;
+
+  /// No description provided for @chatCallNoAnswer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có người trả lời'**
+  String get chatCallNoAnswer;
+
+  /// No description provided for @chatCallDeclined.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cuộc gọi bị từ chối'**
+  String get chatCallDeclined;
+
+  /// No description provided for @chatCallDeclinedByYou.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã từ chối cuộc gọi'**
+  String get chatCallDeclinedByYou;
+
+  /// No description provided for @callDurationMinutesSeconds.
+  ///
+  /// In vi, this message translates to:
+  /// **'{minutes} phút {seconds} giây'**
+  String callDurationMinutesSeconds(int minutes, int seconds);
+
+  /// No description provided for @callDurationMinutes.
+  ///
+  /// In vi, this message translates to:
+  /// **'{minutes} phút'**
+  String callDurationMinutes(int minutes);
+
+  /// No description provided for @callDurationSeconds.
+  ///
+  /// In vi, this message translates to:
+  /// **'{seconds} giây'**
+  String callDurationSeconds(int seconds);
+
   /// No description provided for @pushChannelGeneral.
   ///
   /// In vi, this message translates to:

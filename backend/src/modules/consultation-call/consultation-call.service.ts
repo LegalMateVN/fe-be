@@ -26,11 +26,13 @@ import { NotificationService } from '../notification/notification.service';
 import { PushSenderService } from '../push/push-sender.service';
 import { incomingCallAlert } from '../push/push-text';
 import { AgoraService } from '../realtime/agora/agora.service';
+import { CallMessageService } from './call-message.service';
 import { HintPublisherService } from '../realtime/hint-publisher.service';
 import { User } from '../user/entities/user.entity';
 import {
   CallBlockedReason,
   callDurationSeconds,
+  callOutcome,
   endReasonFor,
   findCallBlock,
   isMissedCall,
@@ -108,6 +110,7 @@ export class ConsultationCallService {
     private readonly hintPublisher: HintPublisherService,
     private readonly notifications: NotificationService,
     private readonly push: PushSenderService,
+    private readonly callMessages: CallMessageService,
   ) {}
 
   // Tokens are all we need to offer a call; sending hints needs more keys
@@ -280,12 +283,18 @@ export class ConsultationCallService {
         now,
         viewer.userId,
       );
-      return closed ? open.id : null;
+      return closed ? { call: open, reason } : null;
     });
-    // Drops the other side's call card without waiting for their poll.
     if (ended !== null) {
+      // Into the thread first, so the sync the ring below sets off already
+      // finds it.
+      await this.recordInThread(consultation, ended.call, ended.reason, now);
+      // Drops the other side's call card without waiting for their poll.
       await this.ring(this.otherUserId(consultation, viewer), consultation.id);
-      await this.pushEnded(this.otherUserId(consultation, viewer), ended);
+      await this.pushEnded(
+        this.otherUserId(consultation, viewer),
+        ended.call.id,
+      );
     }
   }
 
@@ -307,6 +316,7 @@ export class ConsultationCallService {
           this.close(manager, consultation, call, reason, now, null),
         );
         if (!closed) continue;
+        await this.recordInThread(consultation, call, reason, now);
         await this.ring(consultation.userId, consultation.id);
         await this.ring(consultation.lawyerProfile.userId, consultation.id);
         await this.pushEnded(consultation.userId, call.id);
@@ -364,6 +374,33 @@ export class ConsultationCallService {
       await this.notifyMissed(manager, consultation, call);
     }
     return true;
+  }
+
+  // The closed call as a line of the chat thread (CallMessageService).
+  private async recordInThread(
+    consultation: Consultation,
+    call: ConsultationCallSession,
+    reason: CallEndReason,
+    endedAt: Date,
+  ): Promise<void> {
+    if (!consultation.conversationId) return;
+    const lawyerUserId = await this.lawyerUserId(
+      this.dataSource.manager,
+      consultation,
+    );
+    await this.callMessages.record({
+      callId: call.id,
+      conversationId: consultation.conversationId,
+      consultationId: consultation.id,
+      callerId: call.startedById,
+      calleeId:
+        call.startedById === consultation.userId
+          ? lawyerUserId
+          : consultation.userId,
+      outcome: callOutcome(call.answeredAt !== null, reason),
+      durationSeconds: callDurationSeconds(call.answeredAt, endedAt),
+      endedAt,
+    });
   }
 
   // A bell for the side that never picked up, so a missed call survives

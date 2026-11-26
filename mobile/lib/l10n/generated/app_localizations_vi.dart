@@ -3594,6 +3594,39 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callMinimize => 'Thu nhỏ';
 
   @override
+  String get chatCallOutgoing => 'Cuộc gọi đi';
+
+  @override
+  String get chatCallIncoming => 'Cuộc gọi đến';
+
+  @override
+  String get chatCallMissed => 'Cuộc gọi nhỡ';
+
+  @override
+  String get chatCallNoAnswer => 'Không có người trả lời';
+
+  @override
+  String get chatCallDeclined => 'Cuộc gọi bị từ chối';
+
+  @override
+  String get chatCallDeclinedByYou => 'Bạn đã từ chối cuộc gọi';
+
+  @override
+  String callDurationMinutesSeconds(int minutes, int seconds) {
+    return '$minutes phút $seconds giây';
+  }
+
+  @override
+  String callDurationMinutes(int minutes) {
+    return '$minutes phút';
+  }
+
+  @override
+  String callDurationSeconds(int seconds) {
+    return '$seconds giây';
+  }
+
+  @override
   String get pushChannelGeneral => 'Thông báo chung';
 
   @override

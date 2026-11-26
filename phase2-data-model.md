@@ -1399,6 +1399,30 @@ thuần tiếng trông y như trước. Không thêm cột nào để ghi "cuộ
 `durationSeconds` đã đủ làm bằng chứng, và bật/tắt camera giữa chừng thì một cờ
 cũng không mô tả nổi.
 
+**Cuộc gọi trong luồng tin.** Như Messenger/Zalo, mỗi cuộc gọi đã đóng thành
+một dòng giữa các tin nhắn: tin `type: 'call'` trong `consultation_messages`
+do backend ghi (`CallMessageService`) ngay sau khi `end()` hoặc cron đóng cuộc
+gọi, trước khi rung bên kia. Người gửi là **người gọi**, người nhận là người
+được gọi, nên dòng nằm bên phía người gọi và đi qua đúng đường của một tin
+thường: hint, số chưa đọc, dòng tin cuối trong hộp thư, đồng bộ. Tin mang
+`call: { callId, outcome, durationSeconds }`, `content` rỗng. `outcome` tính
+một lần lúc đóng (`callOutcome` trong `consultation-call.rules.ts`): đã bắt
+máy là `answered` (kể cả bị cắt vì hết phiên), từ chối là `declined`, còn lại
+(hết giờ đổ chuông, người gọi huỷ, hết phiên lúc đang đổ chuông) là `missed`.
+Mỗi bên tự diễn đạt: `missed` là "Cuộc gọi nhỡ" (chữ đỏ) với người được gọi và
+"Không có người trả lời" với người gọi; `declined` là "Bạn đã từ chối cuộc gọi" /
+"Cuộc gọi bị từ chối"; `answered` là "Cuộc gọi đi / đến · 12 phút 30 giây". Chỉ
+cuộc gọi nhỡ để chưa đọc cho người bị nhỡ; các kiểu khác `readAt` là lúc đóng
+vì cả hai đều đã thấy. Hộp thư dùng `previewOfCall` ("Cuộc gọi · 5 phút",
+"Cuộc gọi nhỡ"). Chỉ ghi "Cuộc gọi", không tách thoại / video, vì backend
+không biết cuộc gọi có bật camera (mục trên). Không trả lời, thả cảm xúc hay
+thu hồi được (`message.cannotActOnCall`), và "Đã xem" không gắn vào nó.
+Mongo không nằm trong transaction Postgres của cuộc gọi, nên dòng được ghi sau
+khi cuộc gọi đã đóng, với `clientMessageId = call-<id>`: ghi lại (cron chạy lại,
+thử lại) vẫn chỉ một dòng; ghi hỏng thì chỉ log, không làm hỏng việc cúp máy.
+Không tạo dòng cho các cuộc gọi trước khi có tính năng này (chốt 2026-11-26).
+Bản ghi hội thoại của admin hiện dòng này với người gọi là người gửi.
+
 **Kiểm tới đâu được.** `RtcTokenBuilder` chỉ là phép ký, không gọi ra ngoài,
 nên e2e dựng được token bằng App ID/Certificate giả (32 ký tự hex) và kiểm trọn
 vòng một cuộc gọi qua service thật: tạo, bắt máy, cúp, thời lượng, không ai

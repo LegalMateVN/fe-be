@@ -345,6 +345,11 @@ export class LawyerAssistantDataService {
   // The lawyer's visible reviews: the profile's overall score, and those
   // written inside the range. Named like the public profile does (masked,
   // none when anonymous) — this list isn't tied to one consultation.
+  //
+  // With the lawyer's record (phase2-data-model.md §4, "Vắng mặt"): the
+  // all-time counts kept on the profile, as the admin sees them, and the
+  // no-shows of consultations starting inside the range — a no-show being
+  // the only cancellation with nobody as the canceller.
   async reviews(
     lawyerUserId: number,
     from: string | undefined,
@@ -353,7 +358,7 @@ export class LawyerAssistantDataService {
   ) {
     const range = resolveRange(from, to, now);
     const profile = await this.profileOf(lawyerUserId);
-    const [breakdown, inRange] = await Promise.all([
+    const [breakdown, inRange, noShowsInRange] = await Promise.all([
       this.reviewService.getRatingBreakdown(profile.id),
       this.reviewRepository
         .createQueryBuilder('review')
@@ -366,6 +371,18 @@ export class LawyerAssistantDataService {
         .andWhere('review.createdAt < :end', { end: range.end })
         .orderBy('review.createdAt', 'DESC')
         .getMany(),
+      this.consultationRepository
+        .createQueryBuilder('consultation')
+        .where('consultation.lawyerProfileId = :profileId', {
+          profileId: profile.id,
+        })
+        .andWhere('consultation.status = :cancelled', {
+          cancelled: ConsultationStatus.CANCELLED,
+        })
+        .andWhere('consultation.cancelledById IS NULL')
+        .andWhere('consultation.startAt >= :start', { start: range.start })
+        .andWhere('consultation.startAt < :end', { end: range.end })
+        .getCount(),
     ]);
     const average = inRange.length
       ? inRange.reduce((total, review) => total + review.rating, 0) /
@@ -382,6 +399,15 @@ export class LawyerAssistantDataService {
       inRange: {
         count: inRange.length,
         avgRating: average === null ? null : Math.round(average * 100) / 100,
+      },
+      record: {
+        allTime: {
+          completed: profile.completedCount,
+          // Accepted bookings the lawyer cancelled.
+          cancelled: profile.cancelCount,
+          noShows: profile.noShowCount,
+        },
+        noShowsInRange,
       },
       recent: inRange.slice(0, RECENT_REVIEWS).map((review) => ({
         rating: review.rating,

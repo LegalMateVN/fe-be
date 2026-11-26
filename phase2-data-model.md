@@ -115,7 +115,12 @@ cũng đã xong:
   chuyện nên bấm gọi lần nữa là nâng đúng cửa sổ đang mở chứ không mở cái thứ
   hai; popup bị chặn thì rơi về tab mới, chặn nốt thì đi thẳng trong trang
   hiện tại. Video người kia chiếm cả khung, mình nằm góc dưới phải, người kia
-  không bật camera thì hiện avatar + tên + trạng thái. **Media chỉ còn ở cửa
+  không bật camera thì hiện avatar + tên + trạng thái. Hình người kia hiện đủ
+  khung (`fit: "contain"`: điện thoại cầm dọc gửi hình dọc, phủ kín cửa sổ
+  ngang thì mất đầu), phần trống là chính hình đó phóng to và làm mờ (một
+  `<video>` thường chạy cùng track); nhấn đúp để phủ kín cửa sổ. Người kia tắt
+  micro thì hiện biểu tượng micro gạch cạnh tên (`user-unpublished` audio khi
+  app tắt micro, `user-info-updated` khi web tắt). **Media chỉ còn ở cửa
   sổ**: `use-call.ts` nay chỉ cửa sổ dùng, phòng chat không chạm micro nữa —
   nút gọi mở cửa sổ, thanh cuộc gọi trong phòng chỉ còn "mở cửa sổ" và "cúp
   máy / từ chối" (hai việc này không cần micro).

@@ -33,7 +33,7 @@ Khi đăng ký tài khoản và đánh dấu ô "Tôi đồng ý", bạn xác nh
 - Luật sư trả lời yêu cầu đặt lịch trong {{requestResponseHours}} giờ (hoặc trước giờ hẹn nếu sớm hơn) và yêu cầu tư vấn ngay trong {{instantResponseTime}}. Quá hạn, yêu cầu tự huỷ và bạn được **hoàn 100%**.
 - Bạn được huỷ lịch đã đặt chậm nhất {{cancelCutoffMinutes}} phút trước giờ hẹn và được hoàn 100%. Sau mốc này không huỷ được nữa.
 - Luật sư từ chối, huỷ lịch, hoặc không có mặt trong phiên: bạn được hoàn 100%. Bạn vắng mặt trong khi Luật sư có mặt: phiên vẫn được tính phí.
-- Phòng tư vấn mở trước giờ hẹn {{joinEarlyMinutes}} phút. Nhắn tin và gọi điện chỉ thực hiện được trong thời gian phiên diễn ra; lịch sử trao đổi vẫn xem lại được sau đó. Cuộc gọi không được ghi âm, ghi hình.
+- Phòng tư vấn mở trước giờ hẹn {{joinEarlyMinutes}} phút. Nhắn tin và gọi điện chỉ thực hiện được trong thời gian phiên diễn ra và thêm {{roomGraceMinutes}} phút sau giờ kết thúc; sau mốc đó phòng đóng, cuộc gọi đang diễn ra cũng kết thúc. Lịch sử trao đổi vẫn xem lại được sau đó. Cuộc gọi không được ghi âm, ghi hình.
 - Kết thúc phiên, Luật sư gửi kết quả tư vấn (tóm tắt, căn cứ pháp lý, khuyến nghị) trên nền tảng.
 
 ## 6. Ví và thanh toán

@@ -10,13 +10,6 @@ import {
 // the actual status change with a conditional UPDATE, so a concurrent
 // request that already moved the status can't be overwritten.
 
-// Credential fields an admin vouched for when approving. Once approved they
-// can't be changed by the lawyer (a re-verification flow comes later).
-export const SENSITIVE_PROFILE_FIELDS = [
-  'licenseNumber',
-  'barAssociation',
-] as const;
-
 export const REQUIRED_DOCUMENT_TYPES: readonly LawyerDocumentType[] = [
   LawyerDocumentType.LICENSE,
   LawyerDocumentType.BAR_CARD,
@@ -41,13 +34,12 @@ const OPEN_FOR_SUBMISSION = [
   VerificationStatus.REJECTED,
 ];
 
-// While pending the admin is reviewing a snapshot of the profile, so nothing
-// changes until they decide.
+// The lawyer edits the practice profile directly only before the first
+// approval. While pending the admin is reviewing a snapshot of it; once
+// approved, everything on it is what the admin vouched for — even the bio
+// or the years of experience — so a change is a profile update request the
+// admin approves (LawyerCredentialUpdateService).
 export function canEditProfile(status: VerificationStatus): boolean {
-  return status !== VerificationStatus.PENDING;
-}
-
-export function canEditSensitiveFields(status: VerificationStatus): boolean {
   return OPEN_FOR_SUBMISSION.includes(status);
 }
 
@@ -111,23 +103,56 @@ function findMissingDocuments(
   ).map((type) => DOCUMENT_REQUIREMENT[type]);
 }
 
-// Credential update requests: only an approved lawyer can propose changes
-// to what the admin vouched for (license number, bar association,
-// documents) — before that, they edit the profile directly.
+// Profile update requests: only an approved lawyer can propose changes to
+// what the admin vouched for (any field of the practice profile, education
+// and work, documents) — before that, they edit the profile directly.
 export function canRequestCredentialUpdate(
   status: VerificationStatus,
 ): boolean {
   return status === VerificationStatus.APPROVED;
 }
 
-interface Credentials {
+// The fields of the practice profile an update request can change.
+export interface ProfileFields {
+  bio: string | null;
+  yearsOfExperience: number | null;
   licenseNumber: string | null;
   barAssociation: string | null;
+  lawFirm: string | null;
+  province: string | null;
+  practiceAreaIds: number[];
+}
+
+const SCALAR_PROFILE_FIELDS = [
+  'bio',
+  'yearsOfExperience',
+  'licenseNumber',
+  'barAssociation',
+  'lawFirm',
+  'province',
+] as const;
+
+// Which fields differ; practice areas compare as a set.
+export function changedProfileFields(
+  current: ProfileFields,
+  proposed: ProfileFields,
+): (keyof ProfileFields)[] {
+  const changed: (keyof ProfileFields)[] = SCALAR_PROFILE_FIELDS.filter(
+    (field) => current[field] !== proposed[field],
+  );
+  const before = new Set(current.practiceAreaIds);
+  if (
+    before.size !== new Set(proposed.practiceAreaIds).size ||
+    proposed.practiceAreaIds.some((id) => !before.has(id))
+  ) {
+    changed.push('practiceAreaIds');
+  }
+  return changed;
 }
 
 export interface CredentialUpdateCheckInput {
-  current: Credentials;
-  proposed: Credentials;
+  current: ProfileFields;
+  proposed: ProfileFields;
   activeDocuments: { id: number; type: LawyerDocumentType }[];
   supersedeDocumentIds: number[];
   newDocumentTypes: LawyerDocumentType[];
@@ -164,15 +189,19 @@ export function checkCredentialUpdate(
     ...input.newDocumentTypes,
   ];
 
-  const missing: ProfileRequirement[] = [];
-  if (!input.proposed.licenseNumber?.trim()) missing.push('licenseNumber');
-  if (!input.proposed.barAssociation?.trim()) missing.push('barAssociation');
-  missing.push(...findMissingDocuments(resultingTypes));
+  const { proposed } = input;
+  const missing = findMissingRequirements({
+    bio: proposed.bio,
+    yearsOfExperience: proposed.yearsOfExperience,
+    licenseNumber: proposed.licenseNumber,
+    barAssociation: proposed.barAssociation,
+    practiceAreaCount: proposed.practiceAreaIds.length,
+    documentTypes: resultingTypes,
+  });
 
   return {
     hasChanges:
-      input.proposed.licenseNumber !== input.current.licenseNumber ||
-      input.proposed.barAssociation !== input.current.barAssociation ||
+      changedProfileFields(input.current, proposed).length > 0 ||
       superseded.size > 0 ||
       input.newDocumentTypes.length > 0 ||
       removesExperience ||

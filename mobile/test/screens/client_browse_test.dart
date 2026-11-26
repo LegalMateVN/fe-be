@@ -47,6 +47,7 @@ void main() {
       },
     ],
     'ratingBreakdown': {'1': 0, '2': 0, '3': 0, '4': 2, '5': 10},
+    'commentedReviewCount': 9,
   };
 
   Map<String, dynamic> reviewJson(int id) => {
@@ -153,12 +154,12 @@ void main() {
         final page = request.queryParameters['page'] as int;
         return pagedResponse(
           [
-            for (var i = 0; i < (page == 1 ? 5 : 2); i++)
-              reviewJson(page * 10 + i),
+            for (var i = 0; i < (page == 1 ? 10 : 2); i++)
+              reviewJson(page * 100 + i),
           ],
           page: page,
-          total: 7,
-          limit: 5,
+          total: 12,
+          limit: 10,
         );
       });
     await pumpApp(tester);
@@ -171,14 +172,9 @@ void main() {
     expect(find.text('Instant consultation'), findsOneWidget);
     expect(find.text('Defence lawyer'), findsOneWidget);
 
-    expect(find.textContaining('review 1'), findsNWidgets(5));
-    await tester.ensureVisible(find.byKey(const Key('profile.moreReviews')));
-    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('profile.moreReviews')));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('review 2'), findsNWidgets(2));
-    expect(find.byKey(const Key('profile.moreReviews')), findsNothing);
+    // The newest few, then the reviews page.
+    expect(find.textContaining('review 1'), findsNWidgets(3));
+    expect(find.text('See all reviews (12)'), findsOneWidget);
 
     // A guest is asked to sign in on the booking page.
     await tester.tap(find.byKey(const Key('profile.book')));
@@ -268,5 +264,101 @@ void main() {
     await tester.tap(find.byKey(const Key('citation.1')));
     await tester.pumpAndSettle();
     expect(find.text('Article 173. Theft of property...'), findsOneWidget);
+  });
+
+  group('reviews page', () {
+    // The last query the reviews list was read with.
+    Map<String, dynamic> lastReviewsQuery() => backend
+        .requestsTo('GET /lawyers/lawyer-a/reviews')
+        .last
+        .queryParameters;
+
+    setUp(() {
+      backend
+        ..on('GET /lawyers/lawyer-a', (_) => FakeResponse.ok(profileJson()))
+        ..on('GET /lawyers/lawyer-a/reviews', (request) {
+          final query = request.queryParameters;
+          // Nothing matches a search: the empty state shows.
+          final none = query.containsKey('q');
+          return pagedResponse(
+            none ? const [] : [reviewJson(query['rating'] as int? ?? 7)],
+            page: 1,
+            total: none ? 0 : 1,
+            limit: 10,
+          );
+        });
+    });
+
+    Future<void> openReviews(WidgetTester tester) async {
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const Key('lawyer.lawyer-a')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('profile.allReviews')));
+      await tester.tap(find.byKey(const Key('profile.allReviews')));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('narrows by comment, stars and words, and orders', (
+      tester,
+    ) async {
+      await openReviews(tester);
+
+      expect(find.text('Reviews'), findsWidgets);
+      expect(find.text('(12)'), findsOneWidget);
+      expect(find.text('(9)'), findsOneWidget);
+      // 12 of 12 gave 4 or 5 stars.
+      expect(find.textContaining('100% of clients satisfied'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('reviews.filter.withComment')));
+      await tester.pumpAndSettle();
+      expect(lastReviewsQuery(), containsPair('withComment', 'true'));
+
+      await tester.tap(find.byKey(const Key('reviews.filter.stars')));
+      await tester.pumpAndSettle();
+      // No 1-star review: nothing to pick there.
+      expect(
+        tester
+            .widget<ListTile>(find.byKey(const Key('reviews.stars.1')))
+            .enabled,
+        isFalse,
+      );
+      await tester.tap(find.byKey(const Key('reviews.stars.5')));
+      await tester.pumpAndSettle();
+      expect(lastReviewsQuery(), containsPair('rating', 5));
+      expect(lastReviewsQuery(), containsPair('withComment', 'true'));
+      expect(find.text('5 stars'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('reviews.sort.lowest')));
+      await tester.pumpAndSettle();
+      expect(lastReviewsQuery(), containsPair('sort', 'lowest'));
+
+      await tester.enterText(
+        find.byKey(const Key('reviews.search')),
+        'tận tâm',
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pumpAndSettle();
+      expect(lastReviewsQuery(), containsPair('q', 'tận tâm'));
+      expect(find.text('No matching reviews'), findsOneWidget);
+
+      // Clearing keeps the order, drops the rest.
+      await tester.tap(find.byKey(const Key('reviews.clear')));
+      await tester.pumpAndSettle();
+      expect(lastReviewsQuery(), {'page': 1, 'limit': 10, 'sort': 'lowest'});
+    });
+
+    testWidgets('a bar of the profile opens the page on that many stars', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await tester.tap(find.byKey(const Key('lawyer.lawyer-a')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byKey(const Key('rating.bar.4')));
+      await tester.tap(find.byKey(const Key('rating.bar.4')));
+      await tester.pumpAndSettle();
+
+      expect(lastReviewsQuery(), containsPair('rating', 4));
+      expect(find.text('4 stars'), findsOneWidget);
+    });
   });
 }

@@ -13,7 +13,6 @@ void main() {
         serviceId: 10,
         startAt: DateTime.utc(2026, 11, 13, 2),
         problem: 'Divorce & custody?',
-        channel: ConsultationChannel.call,
         origin: PrefillOrigin.rebook,
       );
 
@@ -62,16 +61,13 @@ void main() {
     test('comes from "book again" unless it is blocked or has no package', () {
       final rebook = BookingPrefill.fromRebook(
         const ConsultationRebook(mode: ConsultationMode.instant, serviceId: 7),
-        ConsultationChannel.call,
       )!;
       expect(rebook.mode, ConsultationMode.instant);
-      expect(rebook.channel, ConsultationChannel.call);
       expect(rebook.origin, PrefillOrigin.rebook);
 
       expect(
         BookingPrefill.fromRebook(
           const ConsultationRebook(mode: ConsultationMode.scheduled),
-          ConsultationChannel.chat,
         ),
         isNull,
       );
@@ -82,7 +78,6 @@ void main() {
             serviceId: 7,
             blockedReason: RebookBlock.noService,
           ),
-          ConsultationChannel.chat,
         ),
         isNull,
       );

@@ -213,22 +213,23 @@ test.describe.serial("lawyer verification", () => {
     await expect(page.getByTestId("verification-history-item")).toHaveCount(2);
   });
 
-  test("approved lawyer keeps the credentials locked but can edit the rest", async () => {
+  // Everything on an approved profile is what the admin vouched for — the
+  // years of experience or the bio too — so nothing is edited directly.
+  test("approved lawyer can't edit the profile directly", async () => {
     const page = lawyerPage;
     await page.reload();
 
     await expect(page.getByTestId("lawyer-status-banner")).toContainText("Đã duyệt");
     await expect(page.getByLabel("Số chứng chỉ hành nghề")).toBeDisabled();
     await expect(page.getByLabel("Số chứng chỉ hành nghề")).toHaveValue(licenseNumber);
-    await expect(page.getByText("Số chứng chỉ và đoàn luật sư đã được duyệt.")).toBeVisible();
+    await expect(page.getByLabel("Số năm kinh nghiệm")).toBeDisabled();
+    await expect(page.getByLabel("Giới thiệu")).toBeDisabled();
+    await expect(page.getByTestId("profile-locked-approved")).toContainText("Cập nhật hồ sơ hành nghề");
+    await expect(page.getByRole("button", { name: "Lưu thông tin" })).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Tải lên" })).toHaveCount(0);
     // Education and work history are reviewed too: no direct edits any more.
     await expect(page.getByText("Học vấn và công tác đã được duyệt.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Thêm", exact: true })).toHaveCount(0);
-
-    await page.getByLabel("Giới thiệu").fill("Luật sư 9 năm kinh nghiệm tranh chấp đất đai.");
-    await page.getByRole("button", { name: "Lưu thông tin" }).click();
-    await expect(page.getByText("Đã lưu thông tin hành nghề.")).toBeVisible();
   });
 
   test("credential update: rejected, then approved — the old certificate is kept", async () => {
@@ -244,6 +245,7 @@ test.describe.serial("lawyer verification", () => {
     const request = adminPage.getByTestId("admin-credential-update");
     await expect(request).toContainText(licenseNumber);
     await expect(request).toContainText(newLicense);
+    await expect(request).toContainText("Luật sư 12 năm kinh nghiệm hôn nhân gia đình.");
     await expect(request.getByTestId("credential-new-documents")).toContainText(newPdf.name);
     await expect(request.getByTestId("credential-replaced-documents")).toContainText(SAMPLE_PDF.name);
     await expect(request.getByTestId("credential-new-experiences")).toContainText(newWorkAddress);
@@ -253,7 +255,7 @@ test.describe.serial("lawyer verification", () => {
     await rejectDialog.getByLabel("Lý do từ chối").fill("Chứng chỉ mới bị mờ, vui lòng tải lại.");
     await rejectDialog.getByRole("button", { name: "Từ chối" }).click();
     await expect(request).toBeHidden();
-    await expect(adminPage.getByTestId("verification-history-item").first()).toContainText("Cập nhật chứng chỉ");
+    await expect(adminPage.getByTestId("verification-history-item").first()).toContainText("Cập nhật hồ sơ");
 
     // Lawyer sees why, the profile still shows the old number, and retries.
     await lawyerPage.reload();
@@ -277,6 +279,9 @@ test.describe.serial("lawyer verification", () => {
 
     await lawyerPage.reload();
     await expect(lawyerPage.getByLabel("Số chứng chỉ hành nghề", { exact: true })).toHaveValue(newLicense);
+    await expect(lawyerPage.getByLabel("Giới thiệu")).toHaveValue(
+      "Luật sư 12 năm kinh nghiệm hôn nhân gia đình.",
+    );
     await expect(section).toContainText("đã được duyệt");
     await expect(section.getByTestId("credential-replaced-documents")).toContainText(SAMPLE_PDF.name);
     await expect(lawyerPage.getByTestId("document-row-license")).toContainText(newPdf.name);
@@ -354,9 +359,9 @@ async function uploadDocument(page: Page, type: "license" | "bar_card", file: Up
   await expect(page.getByTestId(`document-row-${type}`)).toContainText(file.name);
 }
 
-// Starts a credential update that changes the license number, edits the
-// current workplace (new address) and replaces the license document, then
-// submits it.
+// Starts a profile update that changes the license number and the bio,
+// edits the current workplace (new address) and replaces the license
+// document, then submits it.
 async function draftCredentialUpdate(
   page: Page,
   newLicense: string,
@@ -365,7 +370,8 @@ async function draftCredentialUpdate(
 ) {
   const section = page.getByTestId("credential-update-section");
   await section.getByRole("button", { name: "Tạo yêu cầu cập nhật" }).click();
-  await section.getByLabel("Số chứng chỉ hành nghề mới").fill(newLicense);
+  await section.getByLabel("Số chứng chỉ hành nghề", { exact: true }).fill(newLicense);
+  await section.getByLabel("Giới thiệu").fill("Luật sư 12 năm kinh nghiệm hôn nhân gia đình.");
   await section.getByRole("button", { name: "Lưu thay đổi" }).click();
   // Editing an approved entry proposes a new version and removes the old one.
   const currentWorkplace = section

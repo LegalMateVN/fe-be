@@ -17,6 +17,7 @@ import { AvailabilityPill } from "@/components/lawyer-page/availability-pill";
 import { StarRating } from "@/components/lawyer-page/star-rating";
 import { lawyersHref } from "@/components/site/site-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarZoom } from "@/components/ui/avatar-zoom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
@@ -61,12 +62,14 @@ export function LawyerPageHero({
             showBreadcrumb ? "mt-6" : "mt-3",
           )}
         >
-          <Avatar className="size-28 shrink-0 rounded-2xl ring-4 ring-background sm:size-36 [&_*]:rounded-2xl">
-            {lawyer.avatarUrl && <AvatarImage src={lawyer.avatarUrl} alt={lawyer.name} />}
-            <AvatarFallback className="bg-primary/10 text-3xl font-semibold text-primary sm:text-4xl">
-              {nameInitials(lawyer.name)}
-            </AvatarFallback>
-          </Avatar>
+          <AvatarZoom src={lawyer.avatarUrl} name={lawyer.name} className="self-start rounded-2xl">
+            <Avatar className="size-28 shrink-0 rounded-2xl ring-4 ring-background sm:size-36 [&_*]:rounded-2xl">
+              {lawyer.avatarUrl && <AvatarImage src={lawyer.avatarUrl} alt={lawyer.name} />}
+              <AvatarFallback className="bg-primary/10 text-3xl font-semibold text-primary sm:text-4xl">
+                {nameInitials(lawyer.name)}
+              </AvatarFallback>
+            </Avatar>
+          </AvatarZoom>
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">

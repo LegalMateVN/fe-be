@@ -238,8 +238,8 @@ const vi = {
   // lawyer profile & verification
   'lawyer.profileNotFound': 'Không tìm thấy hồ sơ luật sư',
   'lawyer.profileLockedPending': 'Hồ sơ đang chờ duyệt nên chưa thể chỉnh sửa',
-  'lawyer.sensitiveFieldLocked':
-    'Số chứng chỉ hành nghề và đoàn luật sư đã được duyệt. Hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ.',
+  'lawyer.profileNeedsUpdateRequest':
+    'Hồ sơ đã được duyệt. Muốn thay đổi, hãy tạo yêu cầu ở mục Cập nhật hồ sơ hành nghề và chờ quản trị viên duyệt.',
   'lawyer.licenseNumberInUse':
     'Số chứng chỉ hành nghề này đã được dùng cho một hồ sơ khác',
   'lawyer.experienceNotFound': 'Không tìm thấy mục học vấn hoặc công tác',
@@ -247,8 +247,6 @@ const vi = {
     'Chỉ được thêm tối đa {max} mục học vấn và công tác',
   'lawyer.experienceDateRange': 'Ngày kết thúc phải sau ngày bắt đầu',
   'lawyer.workAddressRequired': 'Nơi đang công tác cần có địa chỉ',
-  'lawyer.experiencesNeedUpdateRequest':
-    'Học vấn và công tác đã được duyệt. Hãy gửi thay đổi qua mục Cập nhật chứng chỉ, giấy tờ.',
   'lawyer.documentsLocked':
     'Chỉ có thể thay đổi giấy tờ khi hồ sơ ở trạng thái nháp hoặc bị từ chối',
   'lawyer.documentTypeNotAllowed':
@@ -266,7 +264,7 @@ const vi = {
   'lawyer.notPendingReview': 'Hồ sơ không ở trạng thái chờ duyệt',
   'lawyer.rejectReasonLength': 'Lý do từ chối phải từ 10 đến 1000 ký tự',
   'lawyer.credentialUpdateNotAllowed':
-    'Chỉ luật sư đã được duyệt mới gửi được yêu cầu cập nhật chứng chỉ, giấy tờ',
+    'Chỉ luật sư đã được duyệt mới gửi được yêu cầu cập nhật hồ sơ',
   'lawyer.credentialUpdateExists':
     'Bạn đang có một yêu cầu cập nhật chưa hoàn tất',
   'lawyer.credentialUpdateNotFound': 'Không có yêu cầu cập nhật nào đang mở',
@@ -312,7 +310,6 @@ const vi = {
     'Luật sư không còn mở lịch vào giờ này, vui lòng chọn giờ khác',
   'consultation.slotTaken': 'Giờ này vừa có người đặt, vui lòng chọn giờ khác',
   'consultation.clientBusy': 'Bạn đã có một lịch tư vấn khác trùng giờ này',
-  'consultation.callNotOffered': 'Gói dịch vụ này không có hình thức gọi điện',
   'consultation.problemRequired': 'Vui lòng mô tả vấn đề cần tư vấn',
   'consultation.problemTooLong': 'Mô tả vấn đề tối đa {max} ký tự',
   'consultation.notFound': 'Không tìm thấy lịch hẹn',
@@ -695,8 +692,8 @@ const en: Record<keyof typeof vi, string> = {
   'lawyer.profileNotFound': 'Lawyer profile not found',
   'lawyer.profileLockedPending':
     'Your profile is under review and cannot be edited yet',
-  'lawyer.sensitiveFieldLocked':
-    'Your license number and bar association are approved. Send a request from the credential update section instead.',
+  'lawyer.profileNeedsUpdateRequest':
+    'Your profile is approved. To change it, send a request from the profile update section and wait for an admin to approve it.',
   'lawyer.licenseNumberInUse':
     'This license number is already used by another profile',
   'lawyer.experienceNotFound': 'Education or work entry not found',
@@ -704,8 +701,6 @@ const en: Record<keyof typeof vi, string> = {
     'You can add at most {max} education and work entries',
   'lawyer.experienceDateRange': 'The end date must be after the start date',
   'lawyer.workAddressRequired': 'A current workplace needs its address',
-  'lawyer.experiencesNeedUpdateRequest':
-    'Your education and work history are approved. Send changes through the credential update section.',
   'lawyer.documentsLocked':
     'Documents can only be changed while the profile is a draft or rejected',
   'lawyer.documentTypeNotAllowed':
@@ -725,16 +720,15 @@ const en: Record<keyof typeof vi, string> = {
   'lawyer.rejectReasonLength':
     'The rejection reason must be between 10 and 1000 characters',
   'lawyer.credentialUpdateNotAllowed':
-    'Only approved lawyers can request a credential update',
+    'Only approved lawyers can request a profile update',
   'lawyer.credentialUpdateExists':
-    'You already have a credential update in progress',
-  'lawyer.credentialUpdateNotFound':
-    'There is no open credential update request',
+    'You already have a profile update in progress',
+  'lawyer.credentialUpdateNotFound': 'There is no open profile update request',
   'lawyer.credentialUpdateEmpty': 'The request does not change anything yet',
   'lawyer.credentialUpdateIncomplete':
     'After this update the profile would miss required information',
   'lawyer.noPendingCredentialUpdate':
-    'This profile has no credential update waiting for review',
+    'This profile has no update waiting for review',
 
   // lawyer services & open hours
   'lawyer.serviceNotFound': 'Service not found',
@@ -779,7 +773,6 @@ const en: Record<keyof typeof vi, string> = {
     'Someone just booked this time, please pick another one',
   'consultation.clientBusy':
     'You already have another consultation at this time',
-  'consultation.callNotOffered': 'This service is not offered as a call',
   'consultation.problemRequired': 'Please describe what you need advice on',
   'consultation.problemTooLong':
     'The description can be at most {max} characters',

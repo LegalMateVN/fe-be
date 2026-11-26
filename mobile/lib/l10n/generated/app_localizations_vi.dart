@@ -1656,8 +1656,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get practiceBarAssociationHint => 'VD: Đoàn Luật sư TP. Hồ Chí Minh';
 
   @override
-  String get practiceSensitiveLocked =>
-      'Số chứng chỉ và đoàn luật sư đã được duyệt. Muốn thay đổi, hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ bên dưới.';
+  String get practiceInfoApproved =>
+      'Hồ sơ đã được duyệt và đang hiển thị như dưới đây.';
+
+  @override
+  String get practiceInfoApprovedHint =>
+      'Muốn thay đổi bất kỳ thông tin nào, hãy tạo yêu cầu ở mục Cập nhật hồ sơ hành nghề bên dưới. Hồ sơ giữ nguyên cho đến khi quản trị viên duyệt.';
 
   @override
   String get practiceYears => 'Số năm kinh nghiệm';
@@ -1810,7 +1814,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get practiceExperienceLocked =>
-      'Học vấn và công tác đã được duyệt. Muốn thêm, sửa hoặc gỡ, hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ bên dưới.';
+      'Học vấn và công tác đã được duyệt. Muốn thêm, sửa hoặc gỡ, hãy gửi yêu cầu ở mục Cập nhật hồ sơ hành nghề bên dưới.';
 
   @override
   String get practiceDocumentsTitle => 'Giấy tờ hành nghề';
@@ -1914,11 +1918,15 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get credentialUpdateTitle => 'Cập nhật chứng chỉ, giấy tờ';
+  String get credentialUpdateTitle => 'Cập nhật hồ sơ hành nghề';
 
   @override
   String get credentialUpdateSubtitle =>
-      'Thay đổi số chứng chỉ, đoàn luật sư, học vấn, công tác hoặc giấy tờ hành nghề. Hồ sơ hiện tại giữ nguyên cho đến khi quản trị viên duyệt.';
+      'Mọi thay đổi của hồ sơ đã duyệt (giới thiệu, kinh nghiệm, lĩnh vực, chứng chỉ, đoàn luật sư, học vấn, công tác, giấy tờ) đều qua một yêu cầu. Hồ sơ hiện tại giữ nguyên cho đến khi quản trị viên duyệt.';
+
+  @override
+  String get credentialUpdateBioChanged =>
+      'Phần giới thiệu đã được sửa so với bản đang hiển thị.';
 
   @override
   String get credentialUpdateStart => 'Tạo yêu cầu cập nhật';
@@ -1941,12 +1949,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String credentialUpdatePending(String time) {
     return 'Yêu cầu đang chờ quản trị viên duyệt. Gửi lúc $time';
   }
-
-  @override
-  String get credentialUpdateNewLicense => 'Số chứng chỉ hành nghề mới';
-
-  @override
-  String get credentialUpdateNewBar => 'Đoàn luật sư mới';
 
   @override
   String credentialUpdateCurrentValue(String value) {
@@ -2271,9 +2273,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get guideNotFound => 'Không tìm thấy bài hướng dẫn này.';
 
   @override
-  String get guideCloseImage => 'Đóng ảnh';
-
-  @override
   String get guideStillStuck => 'Vẫn chưa rõ? Hỏi Trợ lý AI trong ứng dụng.';
 
   @override
@@ -2315,7 +2314,68 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chưa có đánh giá nào. Đánh giá chỉ được gửi sau khi phiên tư vấn hoàn thành.';
 
   @override
-  String get reviewsMore => 'Xem thêm đánh giá';
+  String reviewsSeeAll(int count) {
+    return 'Xem tất cả đánh giá ($count)';
+  }
+
+  @override
+  String reviewsCount(int count) {
+    return '$count đánh giá';
+  }
+
+  @override
+  String get reviewsPageTitle => 'Đánh giá';
+
+  @override
+  String reviewsSatisfied(int percent) {
+    return '$percent% khách hài lòng (4–5 sao)';
+  }
+
+  @override
+  String get reviewsFilterAll => 'Tất cả';
+
+  @override
+  String get reviewsFilterWithComment => 'Có nhận xét';
+
+  @override
+  String get reviewsFilterStars => 'Sao';
+
+  @override
+  String get reviewsStarsTitle => 'Lọc theo số sao';
+
+  @override
+  String reviewsStarOption(int count) {
+    return '$count sao';
+  }
+
+  @override
+  String get reviewsSortNewest => 'Mới nhất';
+
+  @override
+  String get reviewsSortHighest => 'Điểm cao';
+
+  @override
+  String get reviewsSortLowest => 'Điểm thấp';
+
+  @override
+  String get reviewsSearchHint => 'Tìm trong nhận xét của khách';
+
+  @override
+  String get reviewsNoMatchTitle => 'Không có đánh giá phù hợp';
+
+  @override
+  String get reviewsNoMatchBody => 'Thử bỏ bớt bộ lọc hoặc đổi từ khoá.';
+
+  @override
+  String reviewsService(String name) {
+    return 'Dịch vụ: $name';
+  }
+
+  @override
+  String get reviewsReadMore => 'Xem thêm';
+
+  @override
+  String get reviewsReadLess => 'Thu gọn';
 
   @override
   String get anonymousReviewer => 'Người dùng ẩn danh';
@@ -2828,6 +2888,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get changeAvatar => 'Đổi ảnh đại diện';
+
+  @override
+  String get viewPhoto => 'Xem ảnh';
 
   @override
   String get removeAvatar => 'Xoá ảnh đại diện';

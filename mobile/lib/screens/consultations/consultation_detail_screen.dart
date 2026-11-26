@@ -96,7 +96,7 @@ List<Widget> _sections(ClientConsultationDetail c) => [
           c.status == ConsultationStatus.inProgress,
     ),
   if (c.rebook case final rebook?)
-    RebookCard(lawyerSlug: c.lawyer.slug, rebook: rebook, channel: c.channel),
+    RebookCard(lawyerSlug: c.lawyer.slug, rebook: rebook),
   if (c.outcome case final outcome?) OutcomeCard(outcome: outcome),
   if (c.invoices.isNotEmpty) InvoicesSection(invoices: c.invoices),
   if (c.canReview || c.review != null) ReviewSection(consultation: c),

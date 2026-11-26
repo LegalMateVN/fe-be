@@ -402,6 +402,10 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
                                   decoration: InputDecoration(
                                     border: InputBorder.none,
                                     hintText: l10n.chatPlaceholder,
+                                    // On a narrow Android screen the hint
+                                    // wrapped and the empty box grew taller
+                                    // than the buttons beside it.
+                                    hintMaxLines: 1,
                                     hintStyle: theme.textTheme.bodyLarge
                                         ?.copyWith(color: p.textSecondary),
                                   ),

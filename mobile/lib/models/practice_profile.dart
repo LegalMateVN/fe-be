@@ -99,16 +99,15 @@ class LawyerDocument {
 class PracticePermissions {
   const PracticePermissions({
     this.canEditProfile = false,
-    this.canEditSensitiveFields = false,
     this.canManageDocuments = false,
     this.canManageExperiences = false,
     this.canSubmitForReview = false,
     this.canRequestCredentialUpdate = false,
   });
 
+  // The practice profile directly: only before the first approval, then
+  // every change is a profile update request.
   final bool canEditProfile;
-  // Certificate number and bar association: only before the first approval.
-  final bool canEditSensitiveFields;
   final bool canManageDocuments;
   // Education/work entries directly: only before the first approval, then
   // through a credential update request.
@@ -120,7 +119,6 @@ class PracticePermissions {
     bool flag(String key) => json?[key] as bool? ?? false;
     return PracticePermissions(
       canEditProfile: flag('canEditProfile'),
-      canEditSensitiveFields: flag('canEditSensitiveFields'),
       canManageDocuments: flag('canManageDocuments'),
       canManageExperiences: flag('canManageExperiences'),
       canSubmitForReview: flag('canSubmitForReview'),
@@ -145,17 +143,64 @@ enum CredentialUpdateStatus {
   bool get isOpen => this == draft || this == pending;
 }
 
-typedef Credentials = ({String? licenseNumber, String? barAssociation});
+// The practice profile's own fields: what the profile shows, and what an
+// update request had and proposes (backend ProfileValues).
+class ProfileValues {
+  const ProfileValues({
+    this.bio,
+    this.yearsOfExperience,
+    this.licenseNumber,
+    this.barAssociation,
+    this.lawFirm,
+    this.province,
+    this.practiceAreas = const [],
+  });
 
-Credentials _credentials(Object? json) {
-  final map = json as Map<String, dynamic>? ?? const {};
-  return (
-    licenseNumber: map['licenseNumber'] as String?,
-    barAssociation: map['barAssociation'] as String?,
+  final String? bio;
+  final int? yearsOfExperience;
+  final String? licenseNumber;
+  final String? barAssociation;
+  final String? lawFirm;
+  final String? province;
+  final List<PracticeArea> practiceAreas;
+
+  factory ProfileValues.fromJson(Object? json) {
+    final map = json as Map<String, dynamic>? ?? const {};
+    return ProfileValues(
+      bio: map['bio'] as String?,
+      yearsOfExperience: (map['yearsOfExperience'] as num?)?.toInt(),
+      licenseNumber: map['licenseNumber'] as String?,
+      barAssociation: map['barAssociation'] as String?,
+      lawFirm: map['lawFirm'] as String?,
+      province: map['province'] as String?,
+      practiceAreas: [
+        for (final area in map['practiceAreas'] as List? ?? const [])
+          PracticeArea.fromJson(area as Map<String, dynamic>),
+      ],
+    );
+  }
+
+  PracticeInfoInput toInput() => PracticeInfoInput(
+    bio: bio,
+    yearsOfExperience: yearsOfExperience,
+    licenseNumber: licenseNumber,
+    barAssociation: barAssociation,
+    lawFirm: lawFirm,
+    province: province,
+    practiceAreaIds: [for (final area in practiceAreas) area.id],
   );
+
+  // Refills a read-only form when an approved update changes the profile
+  // without a status change.
+  @override
+  bool operator ==(Object other) =>
+      other is ProfileValues && other.toInput() == toInput();
+
+  @override
+  int get hashCode => toInput().hashCode;
 }
 
-// An approved lawyer's latest credential update request, old → new
+// An approved lawyer's latest profile update request, old → new
 // (backend toCredentialUpdateResponse).
 class CredentialUpdate {
   const CredentialUpdate({
@@ -176,8 +221,8 @@ class CredentialUpdate {
 
   final int id;
   final CredentialUpdateStatus status;
-  final Credentials previous;
-  final Credentials proposed;
+  final ProfileValues previous;
+  final ProfileValues proposed;
   // Draft/pending: the documents in effect it will replace. Approved: the
   // ones it replaced.
   final List<LawyerDocument> supersededDocuments;
@@ -199,8 +244,8 @@ class CredentialUpdate {
       CredentialUpdate(
         id: (json['id'] as num).toInt(),
         status: CredentialUpdateStatus.parse(json['status']),
-        previous: _credentials(json['previous']),
-        proposed: _credentials(json['proposed']),
+        previous: ProfileValues.fromJson(json['previous']),
+        proposed: ProfileValues.fromJson(json['proposed']),
         supersededDocuments: _documents(json['supersededDocuments']),
         newDocuments: _documents(json['newDocuments']),
         supersededExperiences: _experiences(json['supersededExperiences']),
@@ -255,6 +300,16 @@ class MyPracticeProfile {
   final PracticePermissions permissions;
 
   bool get isApproved => verificationStatus == VerificationStatus.approved;
+
+  ProfileValues get values => ProfileValues(
+    bio: bio,
+    yearsOfExperience: yearsOfExperience,
+    licenseNumber: licenseNumber,
+    barAssociation: barAssociation,
+    lawFirm: lawFirm,
+    province: province,
+    practiceAreas: practiceAreas,
+  );
 
   List<LawyerDocument> documentsOf(LawyerDocumentType type) => [
     for (final document in documents)
@@ -317,36 +372,61 @@ class MyPracticeProfile {
   }
 }
 
-// PATCH /lawyers/me: null clears a field. The certificate number and bar
-// association are only sent while they can still be edited.
+// The practice profile's fields as sent: PATCH of the profile itself (before
+// the first approval) or of the open update request (after it). null clears
+// a field.
 class PracticeInfoInput {
   const PracticeInfoInput({
     required this.bio,
     required this.yearsOfExperience,
+    required this.licenseNumber,
+    required this.barAssociation,
     required this.lawFirm,
     required this.province,
     required this.practiceAreaIds,
-    this.sensitive,
   });
 
   final String? bio;
   final int? yearsOfExperience;
+  final String? licenseNumber;
+  final String? barAssociation;
   final String? lawFirm;
   final String? province;
   final List<int> practiceAreaIds;
-  final Credentials? sensitive;
 
   Map<String, dynamic> toJson() => {
     'bio': bio,
     'yearsOfExperience': yearsOfExperience,
+    'licenseNumber': licenseNumber,
+    'barAssociation': barAssociation,
     'lawFirm': lawFirm,
     'province': province,
     'practiceAreaIds': practiceAreaIds,
-    if (sensitive case final s?) ...{
-      'licenseNumber': s.licenseNumber,
-      'barAssociation': s.barAssociation,
-    },
   };
+
+  // Practice areas compare as a set, as on the backend.
+  @override
+  bool operator ==(Object other) =>
+      other is PracticeInfoInput &&
+      other.bio == bio &&
+      other.yearsOfExperience == yearsOfExperience &&
+      other.licenseNumber == licenseNumber &&
+      other.barAssociation == barAssociation &&
+      other.lawFirm == lawFirm &&
+      other.province == province &&
+      other.practiceAreaIds.toSet().length == practiceAreaIds.toSet().length &&
+      other.practiceAreaIds.toSet().containsAll(practiceAreaIds);
+
+  @override
+  int get hashCode => Object.hash(
+    bio,
+    yearsOfExperience,
+    licenseNumber,
+    barAssociation,
+    lawFirm,
+    province,
+    Object.hashAllUnordered(practiceAreaIds.toSet()),
+  );
 }
 
 // One education or work entry to add or edit. Dates are yyyy-MM-dd, an

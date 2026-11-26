@@ -18,8 +18,14 @@ import {
 } from './enums/consultation.enums';
 
 const { SCHEDULED, INSTANT } = ConsultationMode;
-const { REQUESTED, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED } =
-  ConsultationStatus;
+const {
+  REQUESTED,
+  CONFIRMED,
+  IN_PROGRESS,
+  AWAITING_SUMMARY,
+  COMPLETED,
+  CANCELLED,
+} = ConsultationStatus;
 
 describe('findCancelViolation', () => {
   const startAt = new Date('2026-10-28T03:00:00Z');
@@ -152,6 +158,8 @@ describe('windowWithdrawal', () => {
 describe('canSubmitSummary', () => {
   it('needs the consultation to be in progress', () => {
     expect(canSubmitSummary({ status: IN_PROGRESS })).toBe(true);
+    // Its room closed while the outcome was still to come.
+    expect(canSubmitSummary({ status: AWAITING_SUMMARY })).toBe(true);
     expect(canSubmitSummary({ status: CONFIRMED })).toBe(false);
     expect(canSubmitSummary({ status: COMPLETED })).toBe(false);
   });
@@ -189,6 +197,9 @@ describe('isAwaitingOutcome', () => {
 
   it('is a consultation still in progress after its time is up', () => {
     expect(isAwaitingOutcome({ status: IN_PROGRESS, endAt }, after)).toBe(true);
+    expect(isAwaitingOutcome({ status: AWAITING_SUMMARY, endAt }, after)).toBe(
+      true,
+    );
     // Not yet: the lawyer still has until the end.
     expect(isAwaitingOutcome({ status: IN_PROGRESS, endAt }, endAt)).toBe(
       false,

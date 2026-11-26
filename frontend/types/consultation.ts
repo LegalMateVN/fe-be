@@ -12,6 +12,8 @@ export type ConsultationStatus =
   | "requested"
   | "confirmed"
   | "in_progress"
+  // The room closed and the outcome is still to come.
+  | "awaiting_summary"
   | "rejected"
   | "expired"
   | "cancelled"
@@ -138,8 +140,13 @@ export interface ReviewPayload {
   isAnonymous: boolean;
 }
 
-export type ClientConsultationTab = "upcoming" | "in_progress" | "past";
-export type LawyerConsultationTab = "requests" | "upcoming" | "in_progress" | "past";
+export type ClientConsultationTab = "upcoming" | "in_progress" | "awaiting_summary" | "past";
+export type LawyerConsultationTab =
+  | "requests"
+  | "upcoming"
+  | "in_progress"
+  | "awaiting_summary"
+  | "past";
 export type AdminConsultationTab = "all" | "overdue";
 
 // Who acted on a consultation: one of its two sides, an admin (a forced

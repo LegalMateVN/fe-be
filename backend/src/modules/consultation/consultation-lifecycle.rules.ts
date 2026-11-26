@@ -124,11 +124,14 @@ export function instantEnd(
 }
 
 // The outcome can be sent once the consultation has started (early is
-// fine), and closes it.
+// fine), or after its room closed while it waits for it, and completes it.
 export function canSubmitSummary(consultation: {
   status: ConsultationStatus;
 }): boolean {
-  return consultation.status === ConsultationStatus.IN_PROGRESS;
+  return (
+    consultation.status === ConsultationStatus.IN_PROGRESS ||
+    consultation.status === ConsultationStatus.AWAITING_SUMMARY
+  );
 }
 
 // When the room closes (§4 "Kết thúc"): the end time plus a few minutes
@@ -160,16 +163,19 @@ export function isRoomOpen(
   );
 }
 
-// The time is up and the outcome never came (§4 "Kết thúc"). Nothing moves
-// such a consultation on its own — the room closes and the cron reminds
-// the lawyer — so the money stays held until an admin looks at it.
+// The time is up and the outcome never came (§4 "Kết thúc"): awaiting it,
+// or still in progress past the end for the few minutes before the cron
+// moves it. Nothing settles such a consultation on its own — the cron
+// only reminds the lawyer — so the money stays held until an admin looks
+// at it.
 export function isAwaitingOutcome(
   consultation: { status: ConsultationStatus; endAt: Date },
   now: Date,
 ): boolean {
   return (
-    consultation.status === ConsultationStatus.IN_PROGRESS &&
-    consultation.endAt < now
+    consultation.status === ConsultationStatus.AWAITING_SUMMARY ||
+    (consultation.status === ConsultationStatus.IN_PROGRESS &&
+      consultation.endAt < now)
   );
 }
 

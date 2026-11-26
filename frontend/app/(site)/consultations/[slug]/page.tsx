@@ -407,6 +407,7 @@ function noticeTone(consultation: ClientConsultation): NoticeTone {
       return "waiting";
     case "confirmed":
     case "in_progress":
+    case "awaiting_summary":
       return "info";
     case "completed":
       return "success";
@@ -447,6 +448,8 @@ function clientNotice(
       return t("consultations.noticeConfirmed");
     case "in_progress":
       return t("consultations.noticeInProgress");
+    case "awaiting_summary":
+      return t("consultations.noticeAwaitingSummary");
     case "completed":
       return (
         <>

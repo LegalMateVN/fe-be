@@ -26,6 +26,10 @@ class ConsultationStatusPill extends StatelessWidget {
         l10n.consultationStatusInProgress,
         StatusTone.success,
       ),
+      ConsultationStatus.awaitingSummary => (
+        l10n.consultationStatusAwaitingSummary,
+        StatusTone.warning,
+      ),
       ConsultationStatus.completed => (
         l10n.consultationStatusCompleted,
         StatusTone.success,

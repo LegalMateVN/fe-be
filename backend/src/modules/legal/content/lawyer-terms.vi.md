@@ -23,7 +23,7 @@ Quy định này áp dụng cho tài khoản Luật sư, cùng với [Điều kh
 - Trả lời yêu cầu đặt lịch trong {{requestResponseHours}} giờ và yêu cầu tư vấn ngay trong {{instantResponseTime}}. Quá hạn, yêu cầu tự huỷ và khách được hoàn tiền.
 - Có mặt trong phòng tư vấn đúng giờ (phòng mở trước {{joinEarlyMinutes}} phút). Nếu bạn không vào phòng trong suốt thời gian phiên, phiên bị huỷ, khách được hoàn 100% và lần vắng mặt được ghi nhận vào hồ sơ.
 - Huỷ lịch đã nhận phải nêu lý do; khách được hoàn 100%.
-- Sau phiên, gửi kết quả tư vấn gồm tóm tắt, căn cứ pháp lý và khuyến nghị.
+- Phòng tư vấn đóng {{roomGraceMinutes}} phút sau giờ kết thúc. Sau phiên, gửi kết quả tư vấn gồm tóm tắt, căn cứ pháp lý và khuyến nghị; số tiền của phiên được giữ cho tới khi bạn gửi.
 
 ## 4. Phí nền tảng và thu nhập
 

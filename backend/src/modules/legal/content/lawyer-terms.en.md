@@ -25,7 +25,7 @@ These rules apply to Lawyer accounts, together with the [Terms of Use](/legal/te
 - Answer a scheduled request within {{requestResponseHours}} hours and an instant request within {{instantResponseTime}}. Otherwise the request is cancelled and the client is refunded.
 - Be in the consultation room on time (it opens {{joinEarlyMinutes}} minutes early). If you never enter the room during the consultation, it is cancelled, the client gets a 100% refund and the no-show is recorded on your profile.
 - Cancelling an accepted booking requires a reason; the client gets a 100% refund.
-- After the consultation, send the outcome: a summary, the legal basis and your recommendations.
+- The consultation room closes {{roomGraceMinutes}} minutes after the end time. After the consultation, send the outcome: a summary, the legal basis and your recommendations; the consultation's money is held until you do.
 
 ## 4. Platform fee and earnings
 

@@ -7,25 +7,21 @@ import { buttonVariants } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { rebookHref } from "@/lib/booking-prefill";
 import type { ConsultationRebook } from "@/types/consultation";
-import type { ConsultationChannel } from "@/types/lawyer";
 
 // A consultation that is over keeps its room for reading back, but nobody can
 // write in it any more (§3.2). A client who still wants to talk to the same
 // lawyer books again from here: the link reopens that lawyer's booking panel
-// with the package and the channel they had, so only a new time is left to
+// with the package they had, so only a new time is left to
 // pick. Nothing is booked from this card — the panel re-reads the live
 // packages and free times, and POST /consultations checks all of it again,
 // including a time that would clash with either side's other bookings.
 export function RebookCard({
   lawyerSlug,
   rebook,
-  channel,
 }: {
   lawyerSlug: string;
   // Which package and which half of the panel to open on, from the backend.
   rebook: ConsultationRebook;
-  // The finished consultation's channel, carried over as the client's wish.
-  channel: ConsultationChannel;
 }) {
   const { t } = useTranslation();
   const blocked = rebook.blockedReason !== null;
@@ -56,7 +52,6 @@ export function RebookCard({
             lawyerSlug,
             serviceId: rebook.serviceId,
             mode: rebook.mode,
-            channel,
           })}
           className={buttonVariants({ size: "sm", className: "w-full sm:w-auto" })}
           data-testid="rebook-open"

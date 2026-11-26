@@ -113,8 +113,8 @@ describe('ConsultationCallService (database)', () => {
   }
 
   // A consultation hired as a call and taken all the way to in_progress,
-  // the only state a call is allowed in (§4). `channel` is what the client
-  // picked when booking; the service only has to allow it (§3.1).
+  // the only state a call is allowed in (§4). The service's allowsCall
+  // decides the consultation's channel (§3.1).
   async function openRoom(channel = ConsultationChannel.CALL): Promise<Room> {
     const client = await fixtures.createUser(Role.USER, BALANCE);
     const lawyer = await fixtures.createLawyer(
@@ -123,7 +123,6 @@ describe('ConsultationCallService (database)', () => {
     );
     const booked = await booking.bookScheduled(client.id, {
       serviceId: lawyer.service.id,
-      channel,
       startAt: lawyer.startAt.toISOString(),
       problemDescription: 'Tôi cần tư vấn qua điện thoại.',
     });
@@ -534,28 +533,29 @@ describe('ConsultationCallService (database)', () => {
     });
   });
 
-  // §3.1: the service only says whether a call is on offer; what was
-  // actually hired is the client's choice, and the room follows that.
-  it('refuses to hire a call from a service that does not offer one', async () => {
+  // §3.1: the service decides, the client has nothing to pick. A `channel`
+  // sent by an older app build is ignored either way.
+  it('hires a service that offers no call as chat, whatever the client sends', async () => {
     const client = await fixtures.createUser(Role.USER, BALANCE);
     const lawyer = await fixtures.createLawyer({}, { allowsCall: false });
-    await expect(
-      booking.bookScheduled(client.id, {
-        serviceId: lawyer.service.id,
-        channel: ConsultationChannel.CALL,
-        startAt: lawyer.startAt.toISOString(),
-        problemDescription: 'Tôi muốn gọi điện.',
-      }),
-    ).rejects.toThrow(BadRequestException);
+    const booked = await booking.bookScheduled(client.id, {
+      serviceId: lawyer.service.id,
+      channel: ConsultationChannel.CALL,
+      startAt: lawyer.startAt.toISOString(),
+      problemDescription: 'Tôi muốn gọi điện.',
+    });
+    const consultation = await dataSource.manager.findOneByOrFail(
+      Consultation,
+      { slug: booked.slug },
+    );
+    expect(consultation.channel).toBe(ConsultationChannel.CHAT);
   });
 
-  it('lets a client hire a call-capable service as chat only', async () => {
+  it('hires a call-capable service with calls, even when asked for chat', async () => {
     const client = await fixtures.createUser(Role.USER, BALANCE);
-    // The service offers calls...
     const lawyer = await fixtures.createLawyer({}, { allowsCall: true });
     const booked = await booking.bookScheduled(client.id, {
       serviceId: lawyer.service.id,
-      // ...but this client only wants to write.
       channel: ConsultationChannel.CHAT,
       startAt: lawyer.startAt.toISOString(),
       problemDescription: 'Tôi chỉ cần nhắn tin.',
@@ -564,10 +564,7 @@ describe('ConsultationCallService (database)', () => {
       Consultation,
       { slug: booked.slug },
     );
-    expect(consultation.channel).toBe(ConsultationChannel.CHAT);
-    await expect(
-      calls.join({ userId: client.id, isLawyer: false }, consultation.slug),
-    ).rejects.toThrow(BadRequestException);
+    expect(consultation.channel).toBe(ConsultationChannel.CALL);
   });
 
   it('refuses a consultation that was hired as chat', async () => {

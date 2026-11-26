@@ -1698,8 +1698,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'e.g. Ho Chi Minh City Bar Association';
 
   @override
-  String get practiceSensitiveLocked =>
-      'Your certificate number and bar association are approved. To change them, send a request from the credential update section below.';
+  String get practiceInfoApproved =>
+      'Your profile is approved and shows as below.';
+
+  @override
+  String get practiceInfoApprovedHint =>
+      'To change anything, start a request in the profile update section below. Your profile stays as is until an administrator approves.';
 
   @override
   String get practiceYears => 'Years of experience';
@@ -1852,7 +1856,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get practiceExperienceLocked =>
-      'Your education and work history are approved. To add, edit or remove an entry, send a request from the credential update section below.';
+      'Your education and work history are approved. To add, edit or remove an entry, send a request from the profile update section below.';
 
   @override
   String get practiceDocumentsTitle => 'Credential documents';
@@ -1956,11 +1960,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get credentialUpdateTitle => 'Credential update';
+  String get credentialUpdateTitle => 'Profile update';
 
   @override
   String get credentialUpdateSubtitle =>
-      'Change your certificate number, bar association, education, work history or credential documents. Your current profile stays as is until an administrator approves.';
+      'Every change to an approved profile (introduction, experience, practice areas, certificate, bar association, education, work, documents) goes through a request. Your current profile stays as is until an administrator approves.';
+
+  @override
+  String get credentialUpdateBioChanged =>
+      'The introduction differs from the one shown now.';
 
   @override
   String get credentialUpdateStart => 'Start an update request';
@@ -1983,12 +1991,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String credentialUpdatePending(String time) {
     return 'Waiting for an administrator to review. Submitted $time';
   }
-
-  @override
-  String get credentialUpdateNewLicense => 'New certificate number';
-
-  @override
-  String get credentialUpdateNewBar => 'New bar association';
 
   @override
   String credentialUpdateCurrentValue(String value) {
@@ -2316,9 +2318,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get guideNotFound => 'This guide does not exist.';
 
   @override
-  String get guideCloseImage => 'Close image';
-
-  @override
   String get guideStillStuck =>
       'Still unsure? Ask the AI assistant in the app.';
 
@@ -2361,7 +2360,80 @@ class AppLocalizationsEn extends AppLocalizations {
       'No reviews yet. Reviews come only after a completed consultation.';
 
   @override
-  String get reviewsMore => 'More reviews';
+  String reviewsSeeAll(int count) {
+    return 'See all reviews ($count)';
+  }
+
+  @override
+  String reviewsCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reviews',
+      one: '1 review',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewsPageTitle => 'Reviews';
+
+  @override
+  String reviewsSatisfied(int percent) {
+    return '$percent% of clients satisfied (4–5 stars)';
+  }
+
+  @override
+  String get reviewsFilterAll => 'All';
+
+  @override
+  String get reviewsFilterWithComment => 'With a comment';
+
+  @override
+  String get reviewsFilterStars => 'Stars';
+
+  @override
+  String get reviewsStarsTitle => 'Filter by stars';
+
+  @override
+  String reviewsStarOption(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count stars',
+      one: '1 star',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get reviewsSortNewest => 'Newest';
+
+  @override
+  String get reviewsSortHighest => 'Highest';
+
+  @override
+  String get reviewsSortLowest => 'Lowest';
+
+  @override
+  String get reviewsSearchHint => 'Search the clients\' comments';
+
+  @override
+  String get reviewsNoMatchTitle => 'No matching reviews';
+
+  @override
+  String get reviewsNoMatchBody => 'Try fewer filters or other words.';
+
+  @override
+  String reviewsService(String name) {
+    return 'Service: $name';
+  }
+
+  @override
+  String get reviewsReadMore => 'Read more';
+
+  @override
+  String get reviewsReadLess => 'Show less';
 
   @override
   String get anonymousReviewer => 'Anonymous client';
@@ -2873,6 +2945,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get changeAvatar => 'Change avatar';
+
+  @override
+  String get viewPhoto => 'View photo';
 
   @override
   String get removeAvatar => 'Remove avatar';

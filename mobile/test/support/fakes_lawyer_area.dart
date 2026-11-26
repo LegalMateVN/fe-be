@@ -272,8 +272,7 @@ Map<String, bool> practicePermissionsJson(
 }) {
   final open = status == 'draft' || status == 'rejected';
   return {
-    'canEditProfile': status != 'pending',
-    'canEditSensitiveFields': open,
+    'canEditProfile': open,
     'canManageDocuments': open,
     'canManageExperiences': open,
     'canSubmitForReview': open,
@@ -339,10 +338,27 @@ Map<String, dynamic> practiceProfileJson({
   ),
 };
 
+// The practice profile's own fields, as an update request carries them;
+// the defaults match practiceProfileJson.
+Map<String, dynamic> profileValuesJson({
+  String? licenseNumber = '12345/TP/LS-CCHN',
+  String? barAssociation = 'Ho Chi Minh City Bar',
+  int? yearsOfExperience = 10,
+}) => {
+  'bio': 'Ten years of land and family cases.',
+  'yearsOfExperience': yearsOfExperience,
+  'licenseNumber': licenseNumber,
+  'barAssociation': barAssociation,
+  'lawFirm': 'Nam Law Firm',
+  'province': 'Ho Chi Minh City',
+  'practiceAreas': [areaJson(1, 'Land law', 'land')],
+};
+
 Map<String, dynamic> credentialUpdateJson({
   String status = 'draft',
   String? licenseNumber = '12345/TP/LS-CCHN',
   String? barAssociation = 'Ho Chi Minh City Bar',
+  int? yearsOfExperience = 10,
   List<Map<String, dynamic>> supersededDocuments = const [],
   List<Map<String, dynamic>> newDocuments = const [],
   List<Map<String, dynamic>> supersededExperiences = const [],
@@ -353,14 +369,12 @@ Map<String, dynamic> credentialUpdateJson({
 }) => {
   'id': 31,
   'status': status,
-  'previous': {
-    'licenseNumber': '12345/TP/LS-CCHN',
-    'barAssociation': 'Ho Chi Minh City Bar',
-  },
-  'proposed': {
-    'licenseNumber': licenseNumber,
-    'barAssociation': barAssociation,
-  },
+  'previous': profileValuesJson(),
+  'proposed': profileValuesJson(
+    licenseNumber: licenseNumber,
+    barAssociation: barAssociation,
+    yearsOfExperience: yearsOfExperience,
+  ),
   'supersededDocuments': supersededDocuments,
   'newDocuments': newDocuments,
   'supersededExperiences': supersededExperiences,

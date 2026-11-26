@@ -251,7 +251,14 @@ void main() {
       ]);
       await tester.tap(find.byKey(const Key('assistant.history')));
       await harness.settle(tester);
-      final session = find.textContaining('Thời hạn tạm giữ người');
+      // The newest conversation: the question with citations the web
+      // guide's capture just asked (its title is the model's own wording).
+      final session = find.byWidgetPredicate(
+        (widget) =>
+            widget.key is ValueKey<String> &&
+            RegExp(r'^session\.\d+$')
+                .hasMatch((widget.key! as ValueKey<String>).value),
+      );
       await waitFor(tester, session);
       await tester.tap(session.first);
       final citation = byKeyPrefix('citation.');
@@ -480,6 +487,11 @@ void main() {
     );
     await harness.settle(tester);
     await shot(tester, 'lawyer-signup-3', [documents.first]);
+    // An approved profile changes only through an update request.
+    await waitFor(tester, find.byKey(const Key('credential.start')));
+    await shot(tester, 'lawyer-signup-4', [
+      find.byKey(const Key('credential.start')),
+    ]);
 
     await open(
       tester,
@@ -552,6 +564,40 @@ void main() {
         find.byKey(const Key('withdraw.amount')),
         find.byKey(const Key('withdraw.submit')),
       ],
+    ]);
+
+    // The AI assistant: the floating button, the suggestions, an answer
+    // from the lawyer's own data with its link (a real model call).
+    // A tab of the lawyer area, where the bubble floats over the content.
+    await open(
+      tester,
+      Routes.lawyerEarnings,
+      find.byKey(const Key('lawyer.assistantBubble')),
+    );
+    await shot(tester, 'lawyer-assistant-1', [
+      find.byKey(const Key('lawyer.assistantBubble')),
+    ]);
+    await open(
+      tester,
+      Routes.lawyerAssistant,
+      find.byKey(const Key('lawyerAssistant.suggestion.0')),
+    );
+    await shot(tester, 'lawyer-assistant-2', [
+      [
+        find.byKey(const Key('lawyerAssistant.suggestion.0')),
+        find.byKey(const Key('lawyerAssistant.suggestion.3')),
+      ],
+      find.byKey(const Key('assistant.input')),
+    ]);
+    await tester.tap(find.byKey(const Key('lawyerAssistant.suggestion.0')));
+    await waitFor(
+      tester,
+      find.byKey(const Key('answer.links')),
+      timeout: const Duration(minutes: 2),
+    );
+    await harness.settle(tester);
+    await shot(tester, 'lawyer-assistant-3', [
+      find.byKey(const Key('answer.links')),
     ]);
   });
 }

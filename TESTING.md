@@ -71,7 +71,7 @@ Dùng cho hầu hết việc kiểm thử.
 | 1 | Khách: `/wallet/topup` → **MoMo** → `500.000đ` → thẻ `9704 0000 0000 0018` / `NGUYEN VAN A` / `03/07` / OTP `OTP` | Quay về trang kết quả, ví cộng đủ; `/wallet` có dòng giao dịch `topup` |
 | 2 | Luật sư: `/lawyer/services` tạo một dịch vụ, bật công tắc **"Cho phép gọi điện"** | Giá phải nằm trong `minServicePrice`–`maxServicePrice`, ngoài khoảng là bị từ chối. Gói **không** chọn kênh nữa — nhắn tin luôn có, công tắc chỉ mở thêm đường gọi (§3.1) |
 | 3 | Luật sư: `/lawyer/schedule` mở khung giờ trong 14 ngày tới | Khung giờ hiện trên trang hồ sơ công khai |
-| 4 | Khách: `/lawyers` lọc theo lĩnh vực/tỉnh/giá/đánh giá → mở hồ sơ → chọn **"Nhắn tin + gọi điện"** → đặt giờ | Lựa chọn hình thức chỉ hiện khi gói cho phép gọi. Ví trừ tiền ngay, phiên **Chờ luật sư nhận**, tiền nằm ESCROW |
+| 4 | Khách: `/lawyers` lọc theo lĩnh vực/tỉnh/giá/đánh giá → mở hồ sơ → chọn gói ghi **"Nhắn tin + gọi điện"** → đặt giờ | Không có bước chọn hình thức: gói cho gọi thì phiên có gọi. Ví trừ tiền ngay, phiên **Chờ luật sư nhận**, tiền nằm ESCROW |
 | 5 | Luật sư: `/lawyer/consultations` bấm **Nhận** | Phiên thành **Đã nhận**; khách nhận thông báo |
 | 6 | Tới giờ hẹn (cron mỗi phút) | Phiên tự chuyển **Đang diễn ra**; cả hai nhận thông báo bắt đầu |
 | 7 | Hai bên nhắn tin trong phòng chat (`/messages`, `/lawyer/messages`), gửi file PDF/ảnh | Tin nhắn hiện bên kia; file mở được cả hai phía; dòng xem trước của tin chỉ có file đọc theo loại (*"Đã gửi 1 ảnh"*) chứ không in tên file |
@@ -156,8 +156,8 @@ Các nhánh nên thử thêm:
 | Chặn micro | Bấm **Chặn** khi cửa sổ hỏi quyền | Cửa sổ báo *"Không truy cập được micro…"* và cuộc gọi được gỡ, không để bên kia đổ chuông vô ích |
 | Chặn camera | Cho micro, chặn camera | Cuộc gọi **vẫn chạy bằng tiếng**, chỉ báo lỗi camera |
 | Popup bị chặn | Bật chặn popup cho `localhost:23001` rồi bấm gọi | Rơi về mở tab mới; chặn nốt thì đi thẳng trong trang hiện tại — không bao giờ bấm gọi mà không có gì xảy ra |
-| Thuê chỉ nhắn tin | Đặt phiên mới, chọn **"Chỉ nhắn tin"** | Phòng không có nút gọi; nhắn tin bình thường |
-| Gói không cho gọi | Gọi API đặt lịch với `channel: "call"` trên gói `allowsCall = false` | API từ chối: *"Gói dịch vụ này không có hình thức gọi điện"* |
+| Gói chỉ nhắn tin | Đặt phiên mới trên gói **không** cho gọi | Phòng không gọi được (nút gọi mờ, bấm thì báo lý do); nhắn tin bình thường |
+| Gói không cho gọi | Gọi API đặt lịch với `channel: "call"` trên gói `allowsCall = false` | API bỏ qua `channel`: phiên vẫn là `chat` |
 
 **Dựng nhanh một phiên đang diễn ra** (khỏi chờ tới giờ hẹn). Dịch vụ cho gọi
 điện trong dữ liệu demo: id 2, 3 (luật sư Tuấn), 6, 7 (Hà), 9, 10 (Nam).

@@ -45,7 +45,7 @@ const guideTopics = [
     'lawyer-signup',
     GuideAudience.lawyer,
     Icons.work_outline_rounded,
-    3,
+    4,
   ),
   GuideTopic(
     'lawyer-services',
@@ -64,6 +64,12 @@ const guideTopics = [
     GuideAudience.lawyer,
     Icons.savings_outlined,
     2,
+  ),
+  GuideTopic(
+    'lawyer-assistant',
+    GuideAudience.lawyer,
+    Icons.smart_toy_outlined,
+    3,
   ),
 ];
 

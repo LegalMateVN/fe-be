@@ -19,6 +19,9 @@ import 'thinking_level_button.dart';
 // composer has: attachments (documents, photos, camera; uploaded right
 // away), the microphone, the thinking level, the 2000-word limit, send and
 // stop. It clears the floating tab bar on its own.
+// The send button, and one line of the question box beside it.
+const _height = 46.0;
+
 class ChatComposer extends ConsumerStatefulWidget {
   const ChatComposer({
     super.key,
@@ -132,7 +135,8 @@ class _ChatComposerState extends ConsumerState<ChatComposer>
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 4),
+                    // Centred on a one-line box: (46 - 40) / 2.
+                    padding: const EdgeInsets.only(bottom: 3),
                     child: CircleIconButton(
                       key: const Key('assistant.attach'),
                       icon: Icons.add_rounded,
@@ -146,6 +150,12 @@ class _ChatComposerState extends ConsumerState<ChatComposer>
                   const SizedBox(width: Space.xs),
                   Expanded(
                     child: Container(
+                      key: const Key('assistant.inputBox'),
+                      // One line is exactly as tall as the send button, on
+                      // every platform: the field's own default padding
+                      // made it taller on Android, sticking up above the
+                      // buttons beside it.
+                      constraints: const BoxConstraints(minHeight: _height),
                       padding: const EdgeInsets.only(left: Space.md),
                       decoration: BoxDecoration(
                         color: p.surface,
@@ -155,7 +165,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer>
                         ),
                       ),
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.end,
+                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
                             child: TextField(
@@ -167,6 +177,14 @@ class _ChatComposerState extends ConsumerState<ChatComposer>
                               style: theme.textTheme.bodyLarge,
                               decoration: InputDecoration(
                                 border: InputBorder.none,
+                                isDense: true,
+                                // A hint wrapping to two lines (Android's
+                                // wider glyphs) made the empty box taller
+                                // than the buttons beside it.
+                                hintMaxLines: 1,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
                                 hintText: _listening
                                     ? l10n.voiceListening
                                     : l10n.assistantPlaceholder,
@@ -178,6 +196,7 @@ class _ChatComposerState extends ConsumerState<ChatComposer>
                           ),
                           IconButton(
                             key: const Key('assistant.mic'),
+                            visualDensity: VisualDensity.compact,
                             tooltip: _listening
                                 ? l10n.voiceStop
                                 : l10n.voiceStart,
@@ -194,31 +213,28 @@ class _ChatComposerState extends ConsumerState<ChatComposer>
                     ),
                   ),
                   const SizedBox(width: Space.xs),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 2),
-                    child: widget.sending
-                        ? CircleIconButton(
-                            key: const Key('assistant.stop'),
-                            icon: Icons.stop_rounded,
-                            tone: CircleIconTone.dark,
-                            tooltip: l10n.stopAnswer,
-                            size: 46,
-                            onPressed: widget.onStop,
-                          )
-                        : CircleIconButton(
-                            key: const Key('assistant.send'),
-                            icon: Icons.arrow_upward_rounded,
-                            tone: CircleIconTone.brand,
-                            tooltip: l10n.send,
-                            size: 46,
-                            onPressed: canSend
-                                ? _send
-                                // Pressed with nothing to send: puts the
-                                // keyboard away, like a tap outside.
-                                : () => FocusManager.instance.primaryFocus
-                                      ?.unfocus(),
-                          ),
-                  ),
+                  widget.sending
+                      ? CircleIconButton(
+                          key: const Key('assistant.stop'),
+                          icon: Icons.stop_rounded,
+                          tone: CircleIconTone.dark,
+                          tooltip: l10n.stopAnswer,
+                          size: _height,
+                          onPressed: widget.onStop,
+                        )
+                      : CircleIconButton(
+                          key: const Key('assistant.send'),
+                          icon: Icons.arrow_upward_rounded,
+                          tone: CircleIconTone.brand,
+                          tooltip: l10n.send,
+                          size: _height,
+                          onPressed: canSend
+                              ? _send
+                              // Pressed with nothing to send: puts the
+                              // keyboard away, like a tap outside.
+                              : () => FocusManager.instance.primaryFocus
+                                    ?.unfocus(),
+                        ),
                 ],
               ),
               const SizedBox(height: 6),

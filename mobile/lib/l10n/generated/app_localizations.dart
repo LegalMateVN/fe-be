@@ -2948,11 +2948,17 @@ abstract class AppLocalizations {
   /// **'VD: Đoàn Luật sư TP. Hồ Chí Minh'**
   String get practiceBarAssociationHint;
 
-  /// No description provided for @practiceSensitiveLocked.
+  /// No description provided for @practiceInfoApproved.
   ///
   /// In vi, this message translates to:
-  /// **'Số chứng chỉ và đoàn luật sư đã được duyệt. Muốn thay đổi, hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ bên dưới.'**
-  String get practiceSensitiveLocked;
+  /// **'Hồ sơ đã được duyệt và đang hiển thị như dưới đây.'**
+  String get practiceInfoApproved;
+
+  /// No description provided for @practiceInfoApprovedHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Muốn thay đổi bất kỳ thông tin nào, hãy tạo yêu cầu ở mục Cập nhật hồ sơ hành nghề bên dưới. Hồ sơ giữ nguyên cho đến khi quản trị viên duyệt.'**
+  String get practiceInfoApprovedHint;
 
   /// No description provided for @practiceYears.
   ///
@@ -3221,7 +3227,7 @@ abstract class AppLocalizations {
   /// No description provided for @practiceExperienceLocked.
   ///
   /// In vi, this message translates to:
-  /// **'Học vấn và công tác đã được duyệt. Muốn thêm, sửa hoặc gỡ, hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ bên dưới.'**
+  /// **'Học vấn và công tác đã được duyệt. Muốn thêm, sửa hoặc gỡ, hãy gửi yêu cầu ở mục Cập nhật hồ sơ hành nghề bên dưới.'**
   String get practiceExperienceLocked;
 
   /// No description provided for @practiceDocumentsTitle.
@@ -3395,14 +3401,20 @@ abstract class AppLocalizations {
   /// No description provided for @credentialUpdateTitle.
   ///
   /// In vi, this message translates to:
-  /// **'Cập nhật chứng chỉ, giấy tờ'**
+  /// **'Cập nhật hồ sơ hành nghề'**
   String get credentialUpdateTitle;
 
   /// No description provided for @credentialUpdateSubtitle.
   ///
   /// In vi, this message translates to:
-  /// **'Thay đổi số chứng chỉ, đoàn luật sư, học vấn, công tác hoặc giấy tờ hành nghề. Hồ sơ hiện tại giữ nguyên cho đến khi quản trị viên duyệt.'**
+  /// **'Mọi thay đổi của hồ sơ đã duyệt (giới thiệu, kinh nghiệm, lĩnh vực, chứng chỉ, đoàn luật sư, học vấn, công tác, giấy tờ) đều qua một yêu cầu. Hồ sơ hiện tại giữ nguyên cho đến khi quản trị viên duyệt.'**
   String get credentialUpdateSubtitle;
+
+  /// No description provided for @credentialUpdateBioChanged.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phần giới thiệu đã được sửa so với bản đang hiển thị.'**
+  String get credentialUpdateBioChanged;
 
   /// No description provided for @credentialUpdateStart.
   ///
@@ -3433,18 +3445,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Yêu cầu đang chờ quản trị viên duyệt. Gửi lúc {time}'**
   String credentialUpdatePending(String time);
-
-  /// No description provided for @credentialUpdateNewLicense.
-  ///
-  /// In vi, this message translates to:
-  /// **'Số chứng chỉ hành nghề mới'**
-  String get credentialUpdateNewLicense;
-
-  /// No description provided for @credentialUpdateNewBar.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đoàn luật sư mới'**
-  String get credentialUpdateNewBar;
 
   /// No description provided for @credentialUpdateCurrentValue.
   ///
@@ -4022,12 +4022,6 @@ abstract class AppLocalizations {
   /// **'Không tìm thấy bài hướng dẫn này.'**
   String get guideNotFound;
 
-  /// No description provided for @guideCloseImage.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đóng ảnh'**
-  String get guideCloseImage;
-
   /// No description provided for @guideStillStuck.
   ///
   /// In vi, this message translates to:
@@ -4100,11 +4094,113 @@ abstract class AppLocalizations {
   /// **'Chưa có đánh giá nào. Đánh giá chỉ được gửi sau khi phiên tư vấn hoàn thành.'**
   String get reviewsEmpty;
 
-  /// No description provided for @reviewsMore.
+  /// No description provided for @reviewsSeeAll.
   ///
   /// In vi, this message translates to:
-  /// **'Xem thêm đánh giá'**
-  String get reviewsMore;
+  /// **'Xem tất cả đánh giá ({count})'**
+  String reviewsSeeAll(int count);
+
+  /// No description provided for @reviewsCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} đánh giá'**
+  String reviewsCount(int count);
+
+  /// No description provided for @reviewsPageTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh giá'**
+  String get reviewsPageTitle;
+
+  /// No description provided for @reviewsSatisfied.
+  ///
+  /// In vi, this message translates to:
+  /// **'{percent}% khách hài lòng (4–5 sao)'**
+  String reviewsSatisfied(int percent);
+
+  /// No description provided for @reviewsFilterAll.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả'**
+  String get reviewsFilterAll;
+
+  /// No description provided for @reviewsFilterWithComment.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có nhận xét'**
+  String get reviewsFilterWithComment;
+
+  /// No description provided for @reviewsFilterStars.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sao'**
+  String get reviewsFilterStars;
+
+  /// No description provided for @reviewsStarsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lọc theo số sao'**
+  String get reviewsStarsTitle;
+
+  /// No description provided for @reviewsStarOption.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count} sao'**
+  String reviewsStarOption(int count);
+
+  /// No description provided for @reviewsSortNewest.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mới nhất'**
+  String get reviewsSortNewest;
+
+  /// No description provided for @reviewsSortHighest.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điểm cao'**
+  String get reviewsSortHighest;
+
+  /// No description provided for @reviewsSortLowest.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điểm thấp'**
+  String get reviewsSortLowest;
+
+  /// No description provided for @reviewsSearchHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tìm trong nhận xét của khách'**
+  String get reviewsSearchHint;
+
+  /// No description provided for @reviewsNoMatchTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có đánh giá phù hợp'**
+  String get reviewsNoMatchTitle;
+
+  /// No description provided for @reviewsNoMatchBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử bỏ bớt bộ lọc hoặc đổi từ khoá.'**
+  String get reviewsNoMatchBody;
+
+  /// No description provided for @reviewsService.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ: {name}'**
+  String reviewsService(String name);
+
+  /// No description provided for @reviewsReadMore.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem thêm'**
+  String get reviewsReadMore;
+
+  /// No description provided for @reviewsReadLess.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu gọn'**
+  String get reviewsReadLess;
 
   /// No description provided for @anonymousReviewer.
   ///
@@ -5059,6 +5155,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đổi ảnh đại diện'**
   String get changeAvatar;
+
+  /// No description provided for @viewPhoto.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem ảnh'**
+  String get viewPhoto;
 
   /// No description provided for @removeAvatar.
   ///

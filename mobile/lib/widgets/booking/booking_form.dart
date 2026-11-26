@@ -17,7 +17,7 @@ import 'booking_time_step.dart';
 import 'problem_field.dart';
 import 'service_picker.dart';
 
-// The web's LawyerBookingPanel as a page: mode, service and channel, time
+// The web's LawyerBookingPanel as a page: mode, service, time
 // (scheduled) or the lawyer's readiness (instant), the issue, a summary
 // and the platform's rules. "Send" is BookingSubmitBar under it.
 class BookingForm extends ConsumerWidget {
@@ -99,26 +99,6 @@ class BookingForm extends ConsumerWidget {
                       selectedId: service?.id,
                       onSelect: controller.selectService,
                     ),
-                    // Only worth asking when the service offers both.
-                    if (service?.allowsCall ?? false) ...[
-                      const SizedBox(height: Space.sm),
-                      AppSegmented<bool>(
-                        options: [
-                          SegmentOption(
-                            false,
-                            l10n.channelChatOnly,
-                            icon: Icons.chat_bubble_outline_rounded,
-                          ),
-                          SegmentOption(
-                            true,
-                            l10n.channelChatAndCall,
-                            icon: Icons.call_outlined,
-                          ),
-                        ],
-                        value: state.wantsCall,
-                        onChanged: controller.setWantsCall,
-                      ),
-                    ],
                   ],
                 ),
         ),

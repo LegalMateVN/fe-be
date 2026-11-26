@@ -21,6 +21,7 @@ import { ReasonDialog } from "@/components/consultation/reason-dialog";
 import { ReportCard } from "@/components/consultation/report-card";
 import { ReviewCard } from "@/components/consultation/review-card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarZoom } from "@/components/ui/avatar-zoom";
 import { Button } from "@/components/ui/button";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
@@ -268,14 +269,16 @@ function ClientHeader({ consultation }: { consultation: LawyerConsultation }) {
   const name = personName(consultation.client, t);
   return (
     <div className="flex items-center gap-3">
-      <Avatar className="size-12">
-        {consultation.client.avatarUrl && (
-          <AvatarImage src={consultation.client.avatarUrl} alt={name} />
-        )}
-        <AvatarFallback className="bg-primary/10 font-semibold text-primary">
-          {name.charAt(0).toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
+      <AvatarZoom src={consultation.client.avatarUrl} name={name}>
+        <Avatar className="size-12">
+          {consultation.client.avatarUrl && (
+            <AvatarImage src={consultation.client.avatarUrl} alt={name} />
+          )}
+          <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+            {name.charAt(0).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+      </AvatarZoom>
       <div>
         <p className="text-xs text-muted-foreground">{t("lawyerConsultations.client")}</p>
         <p className="font-semibold">{name}</p>

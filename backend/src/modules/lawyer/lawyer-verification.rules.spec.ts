@@ -6,10 +6,11 @@ import {
 import {
   canEditProfile,
   canRequestCredentialUpdate,
+  changedProfileFields,
   checkCredentialUpdate,
   CredentialUpdateCheckInput,
-  canEditSensitiveFields,
   canManageDocuments,
+  ProfileFields,
   canManageExperiences,
   canReview,
   canSubmitForReview,
@@ -22,24 +23,16 @@ const { DRAFT, PENDING, APPROVED, REJECTED } = VerificationStatus;
 
 describe('lawyer verification rules', () => {
   describe('status permissions', () => {
-    it.each([
-      [DRAFT, true],
-      [PENDING, false],
-      [APPROVED, true],
-      [REJECTED, true],
-    ])('canEditProfile(%s) = %s', (status, expected) => {
-      expect(canEditProfile(status)).toBe(expected);
-    });
-
+    // Approved: every change goes through an update request, even the bio.
     it.each([
       [DRAFT, true],
       [PENDING, false],
       [APPROVED, false],
       [REJECTED, true],
     ])(
-      'canEditSensitiveFields / canManageDocuments / canManageExperiences / canSubmitForReview(%s) = %s',
+      'canEditProfile / canManageDocuments / canManageExperiences / canSubmitForReview(%s) = %s',
       (status, expected) => {
-        expect(canEditSensitiveFields(status)).toBe(expected);
+        expect(canEditProfile(status)).toBe(expected);
         expect(canManageDocuments(status)).toBe(expected);
         expect(canManageExperiences(status)).toBe(expected);
         expect(canSubmitForReview(status)).toBe(expected);
@@ -136,9 +129,18 @@ describe('lawyer verification rules', () => {
     });
 
     const { LICENSE, BAR_CARD, ID_CARD } = LawyerDocumentType;
+    const fields: ProfileFields = {
+      bio: 'Luật sư đất đai',
+      yearsOfExperience: 5,
+      licenseNumber: 'LS-1',
+      barAssociation: 'Đoàn LS Hà Nội',
+      lawFirm: null,
+      province: 'Hà Nội',
+      practiceAreaIds: [1, 2],
+    };
     const unchanged: CredentialUpdateCheckInput = {
-      current: { licenseNumber: 'LS-1', barAssociation: 'Đoàn LS Hà Nội' },
-      proposed: { licenseNumber: 'LS-1', barAssociation: 'Đoàn LS Hà Nội' },
+      current: fields,
+      proposed: fields,
       activeDocuments: [
         { id: 1, type: LICENSE },
         { id: 2, type: BAR_CARD },
@@ -164,6 +166,43 @@ describe('lawyer verification rules', () => {
           proposed: { ...unchanged.proposed, licenseNumber: 'LS-2' },
         }),
       ).toEqual({ hasChanges: true, missingRequirements: [] });
+    });
+
+    it.each<[string, Partial<ProfileFields>]>([
+      ['the bio', { bio: 'Luật sư hôn nhân gia đình' }],
+      ['the years of experience', { yearsOfExperience: 50 }],
+      ['the law firm', { lawFirm: 'Công ty Luật ABC' }],
+      ['the province', { province: 'TP. Hồ Chí Minh' }],
+      ['the practice areas', { practiceAreaIds: [1, 3] }],
+    ])('counts a change of %s', (_, change) => {
+      expect(
+        checkCredentialUpdate({
+          ...unchanged,
+          proposed: { ...fields, ...change },
+        }),
+      ).toEqual({ hasChanges: true, missingRequirements: [] });
+    });
+
+    it('compares practice areas as a set', () => {
+      expect(
+        changedProfileFields(fields, { ...fields, practiceAreaIds: [2, 1] }),
+      ).toEqual([]);
+      expect(
+        changedProfileFields(fields, {
+          ...fields,
+          yearsOfExperience: 6,
+          practiceAreaIds: [2],
+        }),
+      ).toEqual(['yearsOfExperience', 'practiceAreaIds']);
+    });
+
+    it('refuses an update that would leave the profile without a bio or areas', () => {
+      expect(
+        checkCredentialUpdate({
+          ...unchanged,
+          proposed: { ...fields, bio: ' ', practiceAreaIds: [] },
+        }).missingRequirements,
+      ).toEqual(['bio', 'practiceAreas']);
     });
 
     it('accepts replacing the license document', () => {

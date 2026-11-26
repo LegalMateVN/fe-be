@@ -15,11 +15,13 @@ import {
 } from '../enums/consultation.enums';
 
 // upcoming = booked but not started (requested, confirmed), soonest first;
-// in_progress = on right now; past = everything that ended, the one that
-// ended last first.
+// in_progress = on right now; awaiting_summary = over, the outcome still
+// to come, the longest-waiting first; past = everything that ended, the
+// one that ended last first.
 export enum ClientConsultationTab {
   UPCOMING = 'upcoming',
   IN_PROGRESS = 'in_progress',
+  AWAITING_SUMMARY = 'awaiting_summary',
   PAST = 'past',
 }
 
@@ -35,11 +37,13 @@ export class QueryClientConsultationsDto extends PageOptionsDto {
 
 // requests = waiting for the lawyer's answer, most urgent first; upcoming =
 // accepted, soonest first; in_progress = running now, soonest first (as the
-// client's tabs); past = latest first.
+// client's tabs); awaiting_summary = the outcomes still to write, the
+// longest-waiting first; past = latest first.
 export enum LawyerConsultationTab {
   REQUESTS = 'requests',
   UPCOMING = 'upcoming',
   IN_PROGRESS = 'in_progress',
+  AWAITING_SUMMARY = 'awaiting_summary',
   PAST = 'past',
 }
 

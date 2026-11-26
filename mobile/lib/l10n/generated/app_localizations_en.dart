@@ -684,6 +684,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get consultationStatusInProgress => 'In progress';
 
   @override
+  String get consultationStatusAwaitingSummary => 'Awaiting outcome';
+
+  @override
   String get consultationStatusRejected => 'Declined';
 
   @override
@@ -773,6 +776,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get consultationNoticeInProgress =>
       'The consultation is in progress. Afterwards the lawyer sends you the outcome.';
+
+  @override
+  String get consultationNoticeAwaitingSummary =>
+      'The consultation is over and its room has closed. The lawyer will send you the outcome; the money stays held until then.';
 
   @override
   String consultationNoticeCompleted(String time) {
@@ -1025,6 +1032,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'No consultation is in progress right now.';
 
   @override
+  String get consultationsTabAwaitingSummary => 'Awaiting outcome';
+
+  @override
+  String get consultationsEmptyAwaitingSummary =>
+      'No consultation is waiting for the lawyer\'s outcome.';
+
+  @override
   String get lawyerAvailableNow => 'Ready for instant consultations';
 
   @override
@@ -1052,7 +1066,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lawyerTodoOutcome(int count) {
-    return '$count consultation(s) under way need the outcome';
+    return '$count consultation(s) over, waiting for your outcome';
   }
 
   @override
@@ -1098,6 +1112,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lawyerConsultationsEmptyInProgress =>
       'No consultation is in progress right now.';
+
+  @override
+  String get lawyerConsultationsTabAwaitingSummary => 'Outcome to send';
+
+  @override
+  String get lawyerConsultationsEmptyAwaitingSummary =>
+      'No consultation is waiting for your outcome.';
 
   @override
   String get lawyerConsultationsEmptyPast => 'No past consultations yet.';

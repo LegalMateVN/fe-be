@@ -154,7 +154,7 @@ test.describe.serial("admin consultations", () => {
     await adminPage.getByRole("option", { name: "Hoàn thành" }).click();
     await expect(adminPage.getByText("Không có phiên nào khớp bộ lọc.")).toBeVisible();
     await adminPage.getByRole("combobox").filter({ hasText: "Hoàn thành" }).click();
-    await adminPage.getByRole("option", { name: "Đang diễn ra" }).click();
+    await adminPage.getByRole("option", { name: "Chờ kết quả" }).click();
     await expect(rows).toHaveCount(1);
     await adminPage.getByRole("combobox").filter({ hasText: "Tiền" }).click();
     await adminPage.getByRole("option", { name: "Đã hoàn khách" }).click();
@@ -215,7 +215,7 @@ test.describe.serial("admin consultations", () => {
     await adminPage.waitForURL(/\/admin\/reports\/\d+$/);
     await adminPage.getByRole("link", { name: "Xem phiên tư vấn" }).click();
     await adminPage.waitForURL(`**/admin/consultations/${slug}`);
-    await expect(adminPage.getByTestId("consultation-status")).toHaveText("Đang diễn ra");
+    await expect(adminPage.getByTestId("consultation-status")).toHaveText("Chờ kết quả");
   });
 
   test("the admin cancels it with a reason, and the client is refunded", async ({ request }) => {

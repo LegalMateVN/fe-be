@@ -130,8 +130,11 @@ export function whereAwaitingOutcome<T extends ObjectLiteral>(
   now: Date,
 ): SelectQueryBuilder<T> {
   return qb
-    .andWhere('consultation.status = :awaitingStatus', {
-      awaitingStatus: ConsultationStatus.IN_PROGRESS,
+    .andWhere('consultation.status IN (:...awaitingStatuses)', {
+      awaitingStatuses: [
+        ConsultationStatus.IN_PROGRESS,
+        ConsultationStatus.AWAITING_SUMMARY,
+      ],
     })
     .andWhere('consultation.settlementStatus = :awaitingHeld', {
       awaitingHeld: SettlementStatus.HELD,
@@ -152,6 +155,13 @@ const CLIENT_TABS: Record<
   [ClientConsultationTab.IN_PROGRESS]: {
     statuses: [ConsultationStatus.IN_PROGRESS],
     orderBy: 'consultation.startAt',
+    order: 'ASC',
+  },
+  // The room closed and the outcome is still to come (§4, "Kết thúc"):
+  // the longest-waiting first.
+  [ClientConsultationTab.AWAITING_SUMMARY]: {
+    statuses: [ConsultationStatus.AWAITING_SUMMARY],
+    orderBy: 'consultation.endAt',
     order: 'ASC',
   },
   // What just ended (cancelled, completed, disputed...) first.
@@ -181,6 +191,8 @@ const LAWYER_TABS: Record<
   },
   [LawyerConsultationTab.IN_PROGRESS]:
     CLIENT_TABS[ClientConsultationTab.IN_PROGRESS],
+  [LawyerConsultationTab.AWAITING_SUMMARY]:
+    CLIENT_TABS[ClientConsultationTab.AWAITING_SUMMARY],
   [LawyerConsultationTab.PAST]: CLIENT_TABS[ClientConsultationTab.PAST],
 };
 

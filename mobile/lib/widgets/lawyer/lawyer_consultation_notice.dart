@@ -57,7 +57,7 @@ class LawyerConsultationNotice extends StatelessWidget {
         p.infoSoft,
         [l10n.lawyerNoticeConfirmed],
       ),
-      ConsultationStatus.inProgress => (
+      ConsultationStatus.inProgress || ConsultationStatus.awaitingSummary => (
         overdue ? p.warningSoft : p.infoSoft,
         [overdue ? l10n.lawyerNoticeOverdue : l10n.lawyerNoticeInProgress],
       ),

@@ -86,7 +86,7 @@ void main() {
   }
 
   group('the bookings tab', () {
-    testWidgets('lists what is coming, what is on, what is over', (
+    testWidgets('lists what is coming, what is on, what awaits, what is over', (
       tester,
     ) async {
       backend.on(
@@ -103,6 +103,13 @@ void main() {
             consultationJson(
               slug: 'now',
               status: 'in_progress',
+              canCancel: false,
+            ),
+          ],
+          'awaiting_summary' => [
+            consultationJson(
+              slug: 'over',
+              status: 'awaiting_summary',
               canCancel: false,
             ),
           ],
@@ -133,6 +140,15 @@ void main() {
       );
       expect(find.byKey(const Key('consultation.now')), findsOneWidget);
       expect(find.text('In progress'), findsWidgets);
+
+      // Over, its room closed, the outcome still to come.
+      await tapKey(tester, 'consultations.tab.awaiting_summary');
+      expect(
+        backend.requestsTo('GET /consultations').last.queryParameters,
+        containsPair('tab', 'awaiting_summary'),
+      );
+      expect(find.byKey(const Key('consultation.over')), findsOneWidget);
+      expect(find.text('Awaiting outcome'), findsWidgets);
 
       await tapKey(tester, 'consultations.tab.past');
       expect(

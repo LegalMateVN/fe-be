@@ -29,6 +29,9 @@ enum ConsultationStatus {
   requested,
   confirmed,
   inProgress,
+  // The room closed and the outcome is still to come
+  // (phase2-data-model.md §4, "Kết thúc").
+  awaitingSummary,
   rejected,
   expired,
   cancelled,
@@ -38,6 +41,7 @@ enum ConsultationStatus {
   static ConsultationStatus parse(Object? value) => switch (value) {
     'confirmed' => confirmed,
     'in_progress' => inProgress,
+    'awaiting_summary' => awaitingSummary,
     'rejected' => rejected,
     'expired' => expired,
     'cancelled' => cancelled,
@@ -88,14 +92,17 @@ enum CancelledBy {
 }
 
 // The tabs of GET /consultations: booked but not started (soonest first),
-// on right now, and ended (the one that ended last first).
+// on right now, over with the outcome still to come (the longest-waiting
+// first), and ended (the one that ended last first).
 enum ClientConsultationTab {
   upcoming,
   inProgress,
+  awaitingSummary,
   past;
 
   String get value => switch (this) {
     inProgress => 'in_progress',
+    awaitingSummary => 'awaiting_summary',
     _ => name,
   };
 }
@@ -393,15 +400,18 @@ class ClientConsultationDetail extends ClientConsultation {
 
 // The tabs of GET /lawyer/consultations: requests to answer (the one
 // expiring first on top), accepted (soonest first), running now (as the
-// client's tabs), and the history (the one that ended last first).
+// client's tabs), the outcomes still to send (the longest-waiting first),
+// and the history (the one that ended last first).
 enum LawyerConsultationTab {
   requests,
   upcoming,
   inProgress,
+  awaitingSummary,
   past;
 
   String get value => switch (this) {
     inProgress => 'in_progress',
+    awaitingSummary => 'awaiting_summary',
     _ => name,
   };
 }
@@ -435,9 +445,11 @@ class LawyerConsultation extends ConsultationBase {
   // Running: sending the outcome completes it.
   final bool canSubmitSummary;
 
-  // Running past its end with no outcome yet.
+  // Past its end with no outcome yet: waiting for it, or still running for
+  // the few minutes before its room closes.
   bool isOverdue(DateTime now) =>
-      status == ConsultationStatus.inProgress && !endAt.isAfter(now);
+      status == ConsultationStatus.awaitingSummary ||
+      (status == ConsultationStatus.inProgress && !endAt.isAfter(now));
 }
 
 // GET /lawyer/consultations/:slug: a row plus the client's review and

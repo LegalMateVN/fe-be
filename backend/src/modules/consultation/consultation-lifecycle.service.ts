@@ -37,6 +37,7 @@ import {
   findCancelViolation,
   instantEnd,
   isAwaitingOutcome,
+  roomOpenEndAfter,
   settleAtFor,
   windowWithdrawal,
 } from './consultation-lifecycle.rules';
@@ -52,8 +53,15 @@ import {
   SettlementStatus,
 } from './enums/consultation.enums';
 
-const { REQUESTED, CONFIRMED, IN_PROGRESS, REJECTED, EXPIRED, CANCELLED } =
-  ConsultationStatus;
+const {
+  REQUESTED,
+  CONFIRMED,
+  IN_PROGRESS,
+  AWAITING_SUMMARY,
+  REJECTED,
+  EXPIRED,
+  CANCELLED,
+} = ConsultationStatus;
 const MINUTE_MS = 60_000;
 
 // A consultation with both people, deleted accounts included (their
@@ -192,6 +200,18 @@ export class ConsultationLifecycleService {
     const settings = await this.platformSettingsService.get();
     const now = new Date();
     await this.dataSource.transaction(async (manager) => {
+      // The cron may be moving it to awaiting_summary as the lawyer
+      // presses send: the lock makes one wait for the other, and the
+      // outcome then completes it from whichever of the two it is in.
+      const current = await manager.findOne(Consultation, {
+        where: { id: consultation.id },
+        select: { id: true, status: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!current || !canSubmitSummary(current)) {
+        throw new ConflictException(t('consultation.statusChanged'));
+      }
+      consultation.status = current.status;
       await this.moveOrThrow(
         manager,
         consultation,
@@ -536,33 +556,65 @@ export class ConsultationLifecycleService {
   }
 
   // The room closed (roomGraceMinutes after the end, §4 "Kết thúc") and
-  // the lawyer hasn't sent the outcome: both are told the consultation is
-  // over — the client that the outcome is on its way, the lawyer to send
-  // it. The money stays held until they do. A lawyer who never joined
-  // was already dealt with at the end (cancelNoShow).
-  async announceRoomClosed(consultationId: number): Promise<boolean> {
-    const sent = await this.remindOnce(
-      consultationId,
-      IN_PROGRESS,
-      ReminderKind.SUMMARY,
-      async (manager, consultation) => {
-        await this.notify(
-          manager,
-          consultation.userId,
-          NotificationType.CONSULTATION_ENDED,
-          consultation,
-          consultation.lawyerProfile.user,
-        );
-        await this.notify(
-          manager,
-          consultation.lawyerProfile.userId,
-          NotificationType.SUMMARY_REQUIRED,
-          consultation,
-          consultation.user,
-        );
-      },
-    );
-    return sent !== null;
+  // the lawyer hasn't sent the outcome: the consultation moves to
+  // awaiting_summary, and both are told it is over — the client that the
+  // outcome is on its way, the lawyer to send it. The money stays held
+  // until they do. A lawyer who never joined was already dealt with at
+  // the end (cancelNoShow).
+  //
+  // Told once: a consultation already reminded before this status existed
+  // moves without a second round of notifications.
+  async closeRoom(consultationId: number, now = new Date()): Promise<boolean> {
+    const consultation = await this.load({ id: consultationId });
+    if (consultation?.status !== IN_PROGRESS) return false;
+    const { roomGraceMinutes } = await this.platformSettingsService.get();
+    return this.dataSource.transaction(async (manager) => {
+      const moved = await this.move(
+        manager,
+        consultation,
+        AWAITING_SUMMARY,
+        null,
+        {},
+        {
+          sql: '"endAt" <= :closedBy',
+          params: { closedBy: roomOpenEndAfter(now, roomGraceMinutes) },
+        },
+      );
+      if (!moved) return false;
+      const reminded = await manager
+        .getRepository(ConsultationEvent)
+        .createQueryBuilder('event')
+        .where('event.consultationId = :consultationId', { consultationId })
+        .andWhere('event.type = :type', {
+          type: ConsultationEventType.REMINDER_SENT,
+        })
+        .andWhere(`event.metadata->>'kind' = :kind`, {
+          kind: ReminderKind.SUMMARY,
+        })
+        .getExists();
+      if (reminded) return true;
+      await manager.insert(ConsultationEvent, {
+        consultationId,
+        type: ConsultationEventType.REMINDER_SENT,
+        actorId: null,
+        metadata: { kind: ReminderKind.SUMMARY },
+      });
+      await this.notify(
+        manager,
+        consultation.userId,
+        NotificationType.CONSULTATION_ENDED,
+        consultation,
+        consultation.lawyerProfile.user,
+      );
+      await this.notify(
+        manager,
+        consultation.lawyerProfile.userId,
+        NotificationType.SUMMARY_REQUIRED,
+        consultation,
+        consultation.user,
+      );
+      return true;
+    });
   }
 
   // The outcome is still missing an hour, then a day, after the end: the
@@ -573,7 +625,7 @@ export class ConsultationLifecycleService {
   ): Promise<boolean> {
     const sent = await this.remindOnce(
       consultationId,
-      IN_PROGRESS,
+      AWAITING_SUMMARY,
       kind,
       (manager, consultation) =>
         this.notify(

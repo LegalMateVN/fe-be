@@ -35,7 +35,7 @@ By signing up and ticking "I agree", you confirm that you have read, understood 
 - A Lawyer answers a scheduled request within {{requestResponseHours}} hours (or before the start time if sooner) and an instant request within {{instantResponseTime}}. Otherwise the request is cancelled and you get a **100% refund**.
 - You may cancel a booking up to {{cancelCutoffMinutes}} minutes before it starts, with a 100% refund. After that it can no longer be cancelled.
 - If the Lawyer declines, cancels or does not show up, you get a 100% refund. If you do not show up while the Lawyer does, the consultation is still charged.
-- The consultation room opens {{joinEarlyMinutes}} minutes before the start time. Messages and calls are only possible while the consultation is in progress; the history stays readable afterwards. Calls are not recorded.
+- The consultation room opens {{joinEarlyMinutes}} minutes before the start time. Messages and calls are only possible while the consultation is in progress and for {{roomGraceMinutes}} minutes after its end time; then the room closes, ending any call still going. The history stays readable afterwards. Calls are not recorded.
 - At the end, the Lawyer sends the outcome (summary, legal basis, recommendations) on the platform.
 
 ## 6. Wallet and payments

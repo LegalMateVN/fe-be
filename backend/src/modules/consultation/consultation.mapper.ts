@@ -210,6 +210,13 @@ export function toAdminConsultationMessage(
     readAt: message.readAt,
     createdAt: message.createdAt,
     recalledAt: message.recalledAt ?? null,
+    // A call in the thread: the sender is the one who called.
+    call: message.call
+      ? {
+          outcome: message.call.outcome,
+          durationSeconds: message.call.durationSeconds,
+        }
+      : null,
     attachments: (message.attachments ?? []).map((attachment) => ({
       fileName: attachment.fileName,
       mimeType: attachment.mimeType,

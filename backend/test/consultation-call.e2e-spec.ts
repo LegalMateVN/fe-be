@@ -3,7 +3,10 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
+import { getModelToken } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
 import { Role } from 'src/global/globalEnum';
+import { CallMessageService } from 'src/modules/consultation-call/call-message.service';
 import { ConsultationCallModule } from 'src/modules/consultation-call/consultation-call.module';
 import { ConsultationCallService } from 'src/modules/consultation-call/consultation-call.service';
 import {
@@ -12,9 +15,16 @@ import {
   LAWYER_UID,
 } from 'src/modules/consultation-call/consultation-call.rules';
 import { ConsultationCallSession } from 'src/modules/consultation-call/entities/consultation-call-session.entity';
-import { CallEndReason } from 'src/modules/consultation-call/enums/call.enums';
+import {
+  CallEndReason,
+  CallOutcome,
+} from 'src/modules/consultation-call/enums/call.enums';
 import { ConsultationMessagesModule } from 'src/modules/consultation-messages/consultation-messages.module';
-import { ConsultationMessagesService } from 'src/modules/consultation-messages/consultation-messages.service';
+import {
+  ConsultationMessagesService,
+  MessageView,
+} from 'src/modules/consultation-messages/consultation-messages.service';
+import { ConsultationMessage } from 'src/modules/consultation-messages/schemas/consultation-message.schema';
 import { ConsultationBookingService } from 'src/modules/consultation/consultation-booking.service';
 import { ConsultationLifecycleService } from 'src/modules/consultation/consultation-lifecycle.service';
 import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
@@ -67,6 +77,11 @@ describe('ConsultationCallService (database)', () => {
   let lifecycle: ConsultationLifecycleService;
   let calls: ConsultationCallService;
   let messages: ConsultationMessagesService;
+  let callMessages: CallMessageService;
+  let messageModel: Model<ConsultationMessage>;
+  // Mongo has no cascade from Postgres: the threads whose call messages
+  // this spec has to clear.
+  const conversationIds: number[] = [];
 
   beforeAll(async () => {
     await fixtures.init();
@@ -75,9 +90,18 @@ describe('ConsultationCallService (database)', () => {
     lifecycle = fixtures.moduleRef.get(ConsultationLifecycleService);
     calls = fixtures.moduleRef.get(ConsultationCallService);
     messages = fixtures.moduleRef.get(ConsultationMessagesService);
+    callMessages = fixtures.moduleRef.get(CallMessageService);
+    messageModel = fixtures.moduleRef.get<Model<ConsultationMessage>>(
+      getModelToken(ConsultationMessage.name),
+    );
   });
 
   afterAll(async () => {
+    if (conversationIds.length > 0) {
+      await messageModel.deleteMany({
+        conversationId: { $in: conversationIds },
+      });
+    }
     await fixtures.cleanUp();
   });
 
@@ -115,6 +139,7 @@ describe('ConsultationCallService (database)', () => {
       endAt: new Date(startAt.getTime() + DURATION_MINUTES * MINUTE_MS),
     });
     await lifecycle.start(consultation.id);
+    conversationIds.push(consultation.conversationId!);
     return {
       client,
       lawyer,
@@ -338,6 +363,146 @@ describe('ConsultationCallService (database)', () => {
     await calls.sweep();
     expect((await callOf(second)).endedAt).toBeNull();
     expect(calling.callId).not.toBe((await callOf(second)).id);
+  });
+
+  // A closed call becomes a line of the chat thread (§4, "Cuộc gọi trong
+  // luồng tin"): the caller's message, worded by each side for itself.
+  describe('in the chat thread', () => {
+    const lastLine = async (
+      room: Room,
+      as: (room: Room) => { userId: number; isLawyer: boolean },
+    ): Promise<MessageView> =>
+      (await messages.history(as(room), room.conversation.slug, undefined, 1))
+        .messages[0];
+    const inboxLine = async (
+      room: Room,
+      as: (room: Room) => { userId: number; isLawyer: boolean },
+    ) =>
+      (await messages.inboxPage(as(room))).threads.find(
+        (thread) => thread.conversationSlug === room.conversation.slug,
+      )!;
+
+    it('records an answered call with how long it lasted', async () => {
+      const room = await openRoom();
+      await calls.join(asClient(room), room.consultation.slug);
+      await calls.join(asLawyer(room), room.consultation.slug);
+      // Answered a minute and a half ago.
+      await dataSource.manager.update(
+        ConsultationCallSession,
+        (await callOf(room)).id,
+        { answeredAt: new Date(Date.now() - 90_000) },
+      );
+      await calls.end(asLawyer(room), room.consultation.slug);
+
+      const caller = await lastLine(room, asClient);
+      expect(caller.type).toBe('call');
+      expect(caller.mine).toBe(true);
+      expect(caller.call).toEqual({
+        outcome: CallOutcome.ANSWERED,
+        durationSeconds: 90,
+      });
+      const callee = await lastLine(room, asLawyer);
+      expect(callee.id).toBe(caller.id);
+      expect(callee.mine).toBe(false);
+      // Both were there: nothing unread.
+      expect(callee.readAt).not.toBeNull();
+      expect((await inboxLine(room, asLawyer)).unreadCount).toBe(0);
+      expect((await inboxLine(room, asLawyer)).lastMessage?.content).toBe(
+        'Cuộc gọi · 1 phút 30 giây',
+      );
+    });
+
+    it('leaves a missed call unread for the one who missed it', async () => {
+      const room = await openRoom();
+      await calls.join(asClient(room), room.consultation.slug);
+      // The client gives up before the lawyer picks up.
+      await calls.end(asClient(room), room.consultation.slug);
+
+      const callee = await lastLine(room, asLawyer);
+      expect(callee.call).toEqual({
+        outcome: CallOutcome.MISSED,
+        durationSeconds: 0,
+      });
+      expect(callee.readAt).toBeNull();
+      const lawyerInbox = await inboxLine(room, asLawyer);
+      expect(lawyerInbox.unreadCount).toBe(1);
+      expect(lawyerInbox.lastMessage?.content).toBe('Cuộc gọi nhỡ');
+      expect((await inboxLine(room, asClient)).lastMessage?.content).toBe(
+        'Không có người trả lời',
+      );
+    });
+
+    it('words a refusal for each side', async () => {
+      const room = await openRoom();
+      await calls.join(asLawyer(room), room.consultation.slug);
+      await calls.end(asClient(room), room.consultation.slug);
+
+      expect((await lastLine(room, asClient)).call?.outcome).toBe(
+        CallOutcome.DECLINED,
+      );
+      expect((await inboxLine(room, asClient)).lastMessage?.content).toBe(
+        'Bạn đã từ chối cuộc gọi',
+      );
+      expect((await inboxLine(room, asLawyer)).lastMessage?.content).toBe(
+        'Cuộc gọi bị từ chối',
+      );
+    });
+
+    it('writes a call closed by the sweep once, however often it runs', async () => {
+      const room = await openRoom();
+      const calling = await calls.join(asLawyer(room), room.consultation.slug);
+      await dataSource.manager.update(ConsultationCallSession, calling.callId, {
+        startedAt: new Date(Date.now() - (CALL_RING_SECONDS + 5) * 1000),
+      });
+      await calls.sweep();
+      await calls.sweep();
+      // A retry of the same write keeps the one line.
+      const call = await callOf(room);
+      await callMessages.record({
+        callId: call.id,
+        conversationId: room.conversation.id,
+        consultationId: room.consultation.id,
+        callerId: call.startedById,
+        calleeId: room.client.id,
+        outcome: CallOutcome.MISSED,
+        durationSeconds: 0,
+        endedAt: call.endedAt!,
+      });
+
+      const lines = await messageModel.find({
+        conversationId: room.conversation.id,
+        type: 'call',
+      });
+      expect(lines).toHaveLength(1);
+      expect(lines[0].senderId).toBe(room.lawyer.user.id);
+      expect(lines[0].recipientId).toBe(room.client.id);
+      expect((await lastLine(room, asClient)).call?.outcome).toBe(
+        CallOutcome.MISSED,
+      );
+    });
+
+    it('cannot be replied to, reacted to or unsent', async () => {
+      const room = await openRoom();
+      await calls.join(asClient(room), room.consultation.slug);
+      await calls.end(asClient(room), room.consultation.slug);
+      const line = await lastLine(room, asClient);
+
+      await expect(
+        messages.react(asLawyer(room), room.conversation.slug, line.id, '👍'),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        messages.recall(asClient(room), room.conversation.slug, line.id),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        messages.send(
+          asLawyer(room),
+          room.conversation.slug,
+          'Em gọi lại sau nhé',
+          `reply-${line.id}`,
+          line.id,
+        ),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
   });
 
   // §3.1: the service only says whether a call is on offer; what was

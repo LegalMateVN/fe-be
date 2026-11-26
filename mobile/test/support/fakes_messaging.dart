@@ -133,6 +133,7 @@ Map<String, dynamic> messageJson(
   List<Map<String, dynamic>> reactions = const [],
   bool recalled = false,
   String? changedAt,
+  Map<String, dynamic>? call,
 }) => {
   'id': id,
   'conversationSlug': conversationSlug,
@@ -147,6 +148,7 @@ Map<String, dynamic> messageJson(
   'reactions': reactions,
   'recalled': recalled,
   'changedAt': changedAt ?? createdAt,
+  'call': call,
 };
 
 Map<String, dynamic> attachmentJson({

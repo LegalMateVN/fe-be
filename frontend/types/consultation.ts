@@ -1,3 +1,4 @@
+import type { ChatCall } from "@/types/conversation";
 import type { ConsultationChannel } from "@/types/lawyer";
 import type { ConsultationInvoice } from "@/types/invoice";
 import type { ConsultationReport } from "@/types/report";
@@ -207,6 +208,8 @@ export interface AdminConsultationMessage {
     hasAttachments: boolean;
   } | null;
   reactions?: { emoji: string; by: ConsultationActor }[];
+  // A call in the thread; `sender` is the one who called.
+  call?: ChatCall | null;
 }
 
 export interface AdminConsultationFilters {

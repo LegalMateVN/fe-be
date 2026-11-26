@@ -115,6 +115,63 @@ void main() {
     expect(find.text('Today'), findsOneWidget);
   });
 
+  testWidgets('lists calls in the thread, worded from this side', (
+    tester,
+  ) async {
+    Map<String, dynamic> call(
+      String id,
+      bool mine,
+      String outcome, [
+      int seconds = 0,
+    ]) => messageJson(
+      id,
+      type: 'call',
+      content: '',
+      mine: mine,
+      createdAt: recent,
+      readAt: recent,
+      call: {'outcome': outcome, 'durationSeconds': seconds},
+    );
+    stubRoom(
+      backend,
+      messages: [
+        call('c3', true, 'declined'),
+        call('c2', false, 'missed'),
+        call('c1', true, 'answered', 90),
+        messageJson(
+          'm1',
+          content: 'Em gọi anh nhé',
+          mine: true,
+          createdAt: earlier,
+          readAt: recent,
+        ),
+      ],
+    );
+    await start(tester);
+    Finder inCall(String id, String text) => find.descendant(
+      of: find.byKey(Key('chat.call.$id')),
+      matching: find.textContaining(text),
+    );
+    expect(inCall('c1', 'Outgoing call'), findsOneWidget);
+    expect(inCall('c1', '1 min 30 s'), findsOneWidget);
+    // The lawyer called and we did not pick up.
+    expect(inCall('c2', 'Missed call'), findsOneWidget);
+    expect(inCall('c3', 'Call declined'), findsOneWidget);
+    // "Seen" stays on the last message we actually wrote.
+    expect(find.byKey(const Key('message.readStatus')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('chat.call.c3')),
+        matching: find.byKey(const Key('message.readStatus')),
+      ),
+      findsNothing,
+    );
+    // A record of a call: no menu on a long press.
+    await tester.longPress(find.byKey(const Key('chat.call.c1')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('message.react.👍')), findsNothing);
+  });
+
   testWidgets('replies from the long-press menu, sending replyToId', (
     tester,
   ) async {

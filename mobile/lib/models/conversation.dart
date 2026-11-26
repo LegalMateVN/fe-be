@@ -135,10 +135,40 @@ enum MessageType {
   text,
   file,
   voice,
-  system;
+  system,
+  // A call, written into the thread by the backend when it closes.
+  call;
 
   static MessageType parse(Object? value) =>
       values.firstWhere((type) => type.name == value, orElse: () => text);
+}
+
+// How a call in the thread ended (phase2-data-model.md §4, "Cuộc gọi
+// trong luồng tin"). Each side words it for itself: "missed" is "No
+// answer" to the one who called.
+enum CallOutcome {
+  answered,
+  missed,
+  declined;
+
+  static CallOutcome parse(Object? value) => values.firstWhere(
+    (outcome) => outcome.name == value,
+    orElse: () => missed,
+  );
+}
+
+// What a call message carries; `mine` on the message says who called.
+class MessageCall {
+  const MessageCall({required this.outcome, required this.durationSeconds});
+
+  final CallOutcome outcome;
+  // How long they talked; 0 unless answered.
+  final int durationSeconds;
+
+  factory MessageCall.fromJson(Map<String, dynamic> json) => MessageCall(
+    outcome: CallOutcome.parse(json['outcome']),
+    durationSeconds: (json['durationSeconds'] as num?)?.toInt() ?? 0,
+  );
 }
 
 // What a file message stored before captions existed carried as its
@@ -162,6 +192,7 @@ class ConversationMessage {
     this.reactions = const [],
     this.recalled = false,
     this.changedAt,
+    this.call,
   });
 
   final String id;
@@ -178,6 +209,8 @@ class ConversationMessage {
   final bool recalled;
   // When what we see of it last changed (sent, read, reacted, recalled).
   final DateTime? changedAt;
+  // Only on a call.
+  final MessageCall? call;
 
   MessageReaction? get myReaction =>
       reactions.where((reaction) => reaction.mine).firstOrNull;
@@ -222,6 +255,7 @@ class ConversationMessage {
       reactions: reactions,
       recalled: recalled,
       changedAt: changedAt,
+      call: call,
     );
   }
 
@@ -256,6 +290,9 @@ class ConversationMessage {
         ],
         recalled: json['recalled'] as bool? ?? false,
         changedAt: DateTime.tryParse(json['changedAt'] as String? ?? ''),
+        call: json['call'] is Map<String, dynamic>
+            ? MessageCall.fromJson(json['call'] as Map<String, dynamic>)
+            : null,
       );
 }
 

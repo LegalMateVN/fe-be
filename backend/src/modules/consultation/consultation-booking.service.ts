@@ -127,7 +127,7 @@ export class ConsultationBookingService {
         service,
         settings,
         mode: ConsultationMode.SCHEDULED,
-        channel: this.channelOrThrow(service, dto.channel),
+        channel: channelOf(service),
         startAt,
         endAt,
         respondBy: scheduledRespondBy(
@@ -207,7 +207,7 @@ export class ConsultationBookingService {
         service,
         settings,
         mode: ConsultationMode.INSTANT,
-        channel: this.channelOrThrow(service, dto.channel),
+        channel: channelOf(service),
         startAt: now,
         endAt: bookingEnd(now, service.durationMinutes),
         respondBy: instantRespondBy(now, settings.instantResponseSeconds),
@@ -347,20 +347,6 @@ export class ConsultationBookingService {
   // Only what users can see: an active service of an approved lawyer whose
   // account is active (a deleted account drops out of the user join, see
   // User.deletedAt). Anything else is "no such service".
-  // The client picks how they want to be advised; the service only says
-  // whether a call is on offer (§3.1). Chat needs no permission: every
-  // consultation has its room.
-  private channelOrThrow(
-    service: LawyerService,
-    wanted: ConsultationChannel | undefined,
-  ): ConsultationChannel {
-    const channel = wanted ?? ConsultationChannel.CHAT;
-    if (channel === ConsultationChannel.CALL && !service.allowsCall) {
-      throw new BadRequestException(t('consultation.callNotOffered'));
-    }
-    return channel;
-  }
-
   private async findBookableServiceOrThrow(
     serviceId: number,
   ): Promise<LawyerService> {
@@ -394,4 +380,13 @@ function timeViolationMessage(
         days: settings.scheduleHorizonDays,
       });
   }
+}
+
+// The service decides how its consultations run (§3.1): every one has its
+// chat room, and one whose service allows calls can call as well. The
+// client has nothing to pick — not calling is always up to them.
+function channelOf(service: LawyerService): ConsultationChannel {
+  return service.allowsCall
+    ? ConsultationChannel.CALL
+    : ConsultationChannel.CHAT;
 }

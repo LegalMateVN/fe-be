@@ -2,10 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/lawyer.dart';
 import '../models/lawyer_query.dart';
+import '../models/paged.dart';
 import '../models/practice_area.dart';
+import '../models/review_filter.dart';
 import '../services/core/api_exception.dart';
 import '../services/lawyer_directory_service.dart';
 import 'auth_state.dart';
+import 'wallet_state.dart' show PagedListController, PagedListState;
 
 final lawyerDirectoryServiceProvider = Provider(
   (ref) => LawyerDirectoryService(ref.watch(apiClientProvider)),
@@ -35,6 +38,28 @@ final lawyerProfileProvider = FutureProvider.autoDispose
     .family<LawyerProfile, String>(
       (ref, slug) => ref.watch(lawyerDirectoryServiceProvider).profile(slug),
     );
+
+typedef ReviewsKey = ({String slug, ReviewFilter filter});
+
+// A lawyer's public reviews as the reviews page filters them, a page at a
+// time as it scrolls. A new filter is a new list.
+final lawyerReviewsProvider = NotifierProvider.autoDispose
+    .family<LawyerReviewsController, PagedListState<LawyerReview>, ReviewsKey>(
+      LawyerReviewsController.new,
+    );
+
+class LawyerReviewsController extends PagedListController<LawyerReview> {
+  LawyerReviewsController(this.key);
+
+  final ReviewsKey key;
+
+  static const pageSize = 10;
+
+  @override
+  Future<Paged<LawyerReview>> fetch(int page) => ref
+      .read(lawyerDirectoryServiceProvider)
+      .reviews(key.slug, page: page, limit: pageSize, filter: key.filter);
+}
 
 class LawyerSearchState {
   const LawyerSearchState({

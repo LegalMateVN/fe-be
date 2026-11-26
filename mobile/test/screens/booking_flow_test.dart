@@ -104,7 +104,8 @@ void main() {
     expect(enabled(tester, 'booking.submit'), isFalse);
 
     await tapKey(tester, 'booking.service.11');
-    await tapKey(tester, 'segment.true');
+    // Calls come with the service (§3.1): nothing to pick.
+    expect(find.byKey(const Key('segment.true')), findsNothing);
     // 60 minutes in a 9:00-11:00 window.
     expect(find.byKey(const Key('booking.slot.10:30')), findsNothing);
     await tapKey(tester, 'booking.slot.09:30');
@@ -129,7 +130,6 @@ void main() {
     expect(find.byKey(const Key('booking.sent')), findsOneWidget);
     expect(backend.requestsTo('POST /consultations').single.data, {
       'serviceId': 11,
-      'channel': 'call',
       'startAt': start.toUtc().toIso8601String(),
       'problemDescription': 'Review my rental contract',
     });
@@ -221,7 +221,6 @@ void main() {
       await tapKey(tester, 'booking.confirm');
       expect(backend.requestsTo('POST /consultations/instant').single.data, {
         'serviceId': 10,
-        'channel': 'chat',
         'problemDescription': 'Police called me in',
       });
       expect(find.text('Consultation details'), findsOneWidget);

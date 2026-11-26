@@ -27,7 +27,6 @@ class ConsultationService {
   // Books a scheduled consultation; the price is held from the wallet.
   Future<ClientConsultation> book({
     required int serviceId,
-    required ConsultationChannel channel,
     required DateTime startAt,
     required String problemDescription,
   }) => guardApi(() async {
@@ -35,7 +34,6 @@ class ConsultationService {
       '/consultations',
       data: {
         'serviceId': serviceId,
-        'channel': channel.value,
         'startAt': startAt.toUtc().toIso8601String(),
         'problemDescription': problemDescription,
       },
@@ -47,16 +45,11 @@ class ConsultationService {
   // has instantResponseSeconds to accept.
   Future<ClientConsultation> requestInstant({
     required int serviceId,
-    required ConsultationChannel channel,
     required String problemDescription,
   }) => guardApi(() async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/consultations/instant',
-      data: {
-        'serviceId': serviceId,
-        'channel': channel.value,
-        'problemDescription': problemDescription,
-      },
+      data: {'serviceId': serviceId, 'problemDescription': problemDescription},
     );
     return ClientConsultation.fromJson(_data(response));
   });

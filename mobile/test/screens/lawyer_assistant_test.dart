@@ -82,6 +82,18 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  // One line of the question box is as tall as the send button and sits
+  // level with the buttons beside it (it stuck up above them on Android).
+  testWidgets('the question box lines up with its buttons', (tester) async {
+    await openAssistant(tester);
+    final box = tester.getRect(find.byKey(const Key('assistant.inputBox')));
+    final send = tester.getRect(find.byKey(const Key('assistant.send')));
+    final attach = tester.getRect(find.byKey(const Key('assistant.attach')));
+    expect(box.height, send.height);
+    expect(box.bottom, send.bottom);
+    expect(attach.center.dy, closeTo(box.center.dy, 0.5));
+  });
+
   testWidgets('the AI button opens the assistant on every lawyer tab', (
     tester,
   ) async {

@@ -1400,6 +1400,48 @@ abstract class AppLocalizations {
   /// **'Buổi tư vấn đã kết thúc và phòng tư vấn đã đóng. Luật sư sẽ gửi kết quả tư vấn cho bạn; số tiền vẫn được giữ cho tới khi đó.'**
   String get consultationNoticeAwaitingSummary;
 
+  /// No description provided for @consultationNoticeLawyerNoShow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư không có mặt trong buổi tư vấn nên lịch hẹn đã được huỷ.'**
+  String get consultationNoticeLawyerNoShow;
+
+  /// No description provided for @consultationAbsenceTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư chưa có mặt'**
+  String get consultationAbsenceTitle;
+
+  /// No description provided for @consultationAbsenceWaiting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư chưa nhắn tin hay gọi cho bạn. Nếu tới {time} luật sư vẫn chưa có mặt, bạn có thể huỷ lịch hẹn và được hoàn 100%.'**
+  String consultationAbsenceWaiting(String time);
+
+  /// No description provided for @consultationAbsenceCancellable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luật sư vẫn chưa nhắn tin hay gọi cho bạn. Bạn có thể huỷ lịch hẹn và được hoàn {amount} vào ví.'**
+  String consultationAbsenceCancellable(String amount);
+
+  /// No description provided for @consultationAbsenceCancel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ và hoàn tiền'**
+  String get consultationAbsenceCancel;
+
+  /// No description provided for @consultationAbsenceConfirmTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ vì luật sư không có mặt?'**
+  String get consultationAbsenceConfirmTitle;
+
+  /// No description provided for @consultationAbsenceConfirmMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch hẹn sẽ bị huỷ, bạn được hoàn {amount} vào ví ngay, và đây được tính là một lần vắng mặt của luật sư.'**
+  String consultationAbsenceConfirmMessage(String amount);
+
   /// No description provided for @consultationNoticeCompleted.
   ///
   /// In vi, this message translates to:
@@ -2203,6 +2245,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Khách hàng đã huỷ lịch hẹn này.'**
   String get lawyerNoticeCancelledByClient;
+
+  /// No description provided for @lawyerNoticeNoShow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lịch hẹn bị huỷ vì bạn không nhắn tin hay gọi cho khách trong buổi tư vấn. Khách hàng đã được hoàn tiền và lần vắng mặt được ghi vào hồ sơ.'**
+  String get lawyerNoticeNoShow;
 
   /// No description provided for @lawyerNoticeCancelledByAdmin.
   ///

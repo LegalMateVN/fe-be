@@ -10,6 +10,7 @@ import {
 } from './consultation-lifecycle.rules';
 import { ConsultationEvent } from './entities/consultation-event.entity';
 import { Consultation } from './entities/consultation.entity';
+import { ConsultationStatus } from './enums/consultation.enums';
 
 export interface MappingRules {
   now: Date;
@@ -71,6 +72,12 @@ function toConsultationBase(consultation: Consultation, lawyerUserId: number) {
         ? null
         : partyOf(consultation, lawyerUserId, consultation.cancelledById),
     cancelReason: consultation.cancelReason,
+    // Cancelled because the lawyer never turned up (§4, "Vắng mặt"): the
+    // only cancellation with nobody as the canceller — the no-show run,
+    // or the client giving up on an absent lawyer.
+    lawyerNoShow:
+      consultation.status === ConsultationStatus.CANCELLED &&
+      consultation.cancelledById === null,
     outcome: consultation.summarySubmittedAt
       ? {
           summary: consultation.summary,

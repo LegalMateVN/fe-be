@@ -3,7 +3,10 @@ import { Cron, CronExpression, Interval } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
-import { roomOpenEndAfter } from './consultation-lifecycle.rules';
+import {
+  ABSENCE_REMINDER_LEAD_MINUTES,
+  roomOpenEndAfter,
+} from './consultation-lifecycle.rules';
 import { ConsultationLifecycleService } from './consultation-lifecycle.service';
 import { Consultation } from './entities/consultation.entity';
 import {
@@ -29,6 +32,8 @@ export type SchedulerTask =
   | 'expireInstant'
   | 'start'
   | 'remindStart'
+  | 'remindAbsentLawyer'
+  | 'offerAbsenceCancel'
   | 'noShow'
   | 'roomClosed'
   | 'remindSummaryHour'
@@ -70,6 +75,14 @@ export class ConsultationSchedulerService {
       );
       await this.runTask('remindStart', now, (id) =>
         this.lifecycleService.remindStart(id),
+      );
+      // A lawyer who has not turned up a few minutes in is warned, then
+      // the client is told they may cancel (§4, "Vắng mặt").
+      await this.runTask('remindAbsentLawyer', now, (id) =>
+        this.lifecycleService.remindAbsentLawyer(id),
+      );
+      await this.runTask('offerAbsenceCancel', now, (id) =>
+        this.lifecycleService.offerAbsenceCancel(id),
       );
       // Before the summary reminder: a consultation the lawyer never
       // joined is cancelled and refunded rather than chased for an
@@ -157,6 +170,34 @@ export class ConsultationSchedulerService {
           })
           .orderBy('consultation.startAt', 'ASC');
         notReminded(qb, ReminderKind.START);
+        break;
+      }
+      // Running, the lawyer not turned up, and `minutesIn` into it: a few
+      // minutes before the client may cancel, then when they may.
+      case 'remindAbsentLawyer':
+      case 'offerAbsenceCancel': {
+        const { noShowCancelMinutes } =
+          await this.platformSettingsService.get();
+        const minutesIn =
+          task === 'offerAbsenceCancel'
+            ? noShowCancelMinutes
+            : noShowCancelMinutes -
+              Math.min(ABSENCE_REMINDER_LEAD_MINUTES, noShowCancelMinutes);
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.IN_PROGRESS,
+        })
+          .andWhere('consultation.startAt <= :startedBy', {
+            startedBy: new Date(now.getTime() - minutesIn * MINUTE_MS),
+          })
+          .andWhere('consultation.endAt > :now', { now })
+          .orderBy('consultation.startAt', 'ASC');
+        neverJoined(qb);
+        notReminded(
+          qb,
+          task === 'offerAbsenceCancel'
+            ? ReminderKind.ABSENCE_CLIENT
+            : ReminderKind.ABSENCE_LAWYER,
+        );
         break;
       }
       case 'noShow':
@@ -252,7 +293,8 @@ function notReminded(
   );
 }
 
-// The lawyer never opened the chat room for this consultation (step 6).
+// The lawyer has not turned up — no message, no call made or answered —
+// since the consultation started (§4, "Vắng mặt").
 function neverJoined(qb: SelectQueryBuilder<Consultation>): void {
   qb.andWhere(
     `NOT EXISTS (SELECT 1 FROM "ConsultationEvents" e WHERE e."consultationId" = consultation.id AND e."type" = :joinedType)`,

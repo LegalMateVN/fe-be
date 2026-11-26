@@ -782,6 +782,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'The consultation is over and its room has closed. The lawyer will send you the outcome; the money stays held until then.';
 
   @override
+  String get consultationNoticeLawyerNoShow =>
+      'The lawyer did not turn up, so the booking was cancelled.';
+
+  @override
+  String get consultationAbsenceTitle => 'The lawyer has not turned up';
+
+  @override
+  String consultationAbsenceWaiting(String time) {
+    return 'The lawyer has not messaged or called you yet. If they still have not by $time, you may cancel with a 100% refund.';
+  }
+
+  @override
+  String consultationAbsenceCancellable(String amount) {
+    return 'The lawyer still has not messaged or called you. You may cancel and get $amount back in your wallet.';
+  }
+
+  @override
+  String get consultationAbsenceCancel => 'Cancel and refund';
+
+  @override
+  String get consultationAbsenceConfirmTitle =>
+      'Cancel because the lawyer did not turn up?';
+
+  @override
+  String consultationAbsenceConfirmMessage(String amount) {
+    return 'The booking is cancelled, $amount goes back to your wallet at once, and it counts as the lawyer\'s no-show.';
+  }
+
+  @override
   String consultationNoticeCompleted(String time) {
     return 'Completed at $time.';
   }
@@ -1257,6 +1286,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get lawyerNoticeCancelledByClient =>
       'The client cancelled this booking.';
+
+  @override
+  String get lawyerNoticeNoShow =>
+      'Cancelled because you did not message or call the client during the consultation. The client was refunded and the no-show is on your record.';
 
   @override
   String get lawyerNoticeCancelledByAdmin =>

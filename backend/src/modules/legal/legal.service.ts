@@ -123,6 +123,7 @@ export class LegalService {
       cancelCutoffMinutes: String(rules.cancelCutoffMinutes),
       joinEarlyMinutes: String(rules.joinEarlyMinutes),
       roomGraceMinutes: String(rules.roomGraceMinutes),
+      noShowCancelMinutes: String(rules.noShowCancelMinutes),
       earningHoldHours: String(rules.earningHoldHours),
       minWithdrawalAmount: money(rules.minWithdrawalAmount),
       dailyWithdrawalLimit: money(rules.dailyWithdrawalLimit),

@@ -133,6 +133,27 @@ export async function confirmConsultationStartingIn(
   });
 }
 
+// An accepted consultation moved into progress, started `minutesAgo`
+// minutes ago and running for another hour: for the minutes after the
+// start in which an absent lawyer is warned and the client may cancel
+// (phase2-data-model.md §4, "Vắng mặt").
+export async function startConsultationMinutesAgo(
+  slug: string,
+  minutesAgo: number,
+): Promise<void> {
+  await withDatabase(async (client) => {
+    const { rowCount } = await client.query(
+      `UPDATE "Consultations"
+       SET "status" = 'in_progress',
+           "startAt" = now() - ($2::int * interval '1 minute'),
+           "endAt" = now() + interval '1 hour'
+       WHERE "slug" = $1 AND "status" IN ('confirmed', 'in_progress')`,
+      [slug, minutesAgo],
+    );
+    if (rowCount !== 1) throw new Error(`Consultation ${slug} is not accepted`);
+  });
+}
+
 // A consultation in progress whose time ran out `secondsAgo` seconds ago,
 // keeping the joins its room recorded: for the few minutes after the end
 // while the room still counts down, and its closing (backend

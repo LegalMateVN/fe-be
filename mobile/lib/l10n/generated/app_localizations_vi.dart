@@ -747,6 +747,34 @@ class AppLocalizationsVi extends AppLocalizations {
       'Buổi tư vấn đã kết thúc và phòng tư vấn đã đóng. Luật sư sẽ gửi kết quả tư vấn cho bạn; số tiền vẫn được giữ cho tới khi đó.';
 
   @override
+  String get consultationNoticeLawyerNoShow =>
+      'Luật sư không có mặt trong buổi tư vấn nên lịch hẹn đã được huỷ.';
+
+  @override
+  String get consultationAbsenceTitle => 'Luật sư chưa có mặt';
+
+  @override
+  String consultationAbsenceWaiting(String time) {
+    return 'Luật sư chưa nhắn tin hay gọi cho bạn. Nếu tới $time luật sư vẫn chưa có mặt, bạn có thể huỷ lịch hẹn và được hoàn 100%.';
+  }
+
+  @override
+  String consultationAbsenceCancellable(String amount) {
+    return 'Luật sư vẫn chưa nhắn tin hay gọi cho bạn. Bạn có thể huỷ lịch hẹn và được hoàn $amount vào ví.';
+  }
+
+  @override
+  String get consultationAbsenceCancel => 'Huỷ và hoàn tiền';
+
+  @override
+  String get consultationAbsenceConfirmTitle => 'Huỷ vì luật sư không có mặt?';
+
+  @override
+  String consultationAbsenceConfirmMessage(String amount) {
+    return 'Lịch hẹn sẽ bị huỷ, bạn được hoàn $amount vào ví ngay, và đây được tính là một lần vắng mặt của luật sư.';
+  }
+
+  @override
   String consultationNoticeCompleted(String time) {
     return 'Buổi tư vấn đã hoàn thành lúc $time.';
   }
@@ -1223,6 +1251,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get lawyerNoticeCancelledByClient => 'Khách hàng đã huỷ lịch hẹn này.';
+
+  @override
+  String get lawyerNoticeNoShow =>
+      'Lịch hẹn bị huỷ vì bạn không nhắn tin hay gọi cho khách trong buổi tư vấn. Khách hàng đã được hoàn tiền và lần vắng mặt được ghi vào hồ sơ.';
 
   @override
   String get lawyerNoticeCancelledByAdmin =>

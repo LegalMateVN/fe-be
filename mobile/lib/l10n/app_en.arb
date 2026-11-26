@@ -309,6 +309,13 @@
   "consultationNoticeConfirmed": "The lawyer confirmed. You'll get a reminder before the start.",
   "consultationNoticeInProgress": "The consultation is in progress. Afterwards the lawyer sends you the outcome.",
   "consultationNoticeAwaitingSummary": "The consultation is over and its room has closed. The lawyer will send you the outcome; the money stays held until then.",
+  "consultationNoticeLawyerNoShow": "The lawyer did not turn up, so the booking was cancelled.",
+  "consultationAbsenceTitle": "The lawyer has not turned up",
+  "consultationAbsenceWaiting": "The lawyer has not messaged or called you yet. If they still have not by {time}, you may cancel with a 100% refund.",
+  "consultationAbsenceCancellable": "The lawyer still has not messaged or called you. You may cancel and get {amount} back in your wallet.",
+  "consultationAbsenceCancel": "Cancel and refund",
+  "consultationAbsenceConfirmTitle": "Cancel because the lawyer did not turn up?",
+  "consultationAbsenceConfirmMessage": "The booking is cancelled, {amount} goes back to your wallet at once, and it counts as the lawyer's no-show.",
   "consultationNoticeCompleted": "Completed at {time}.",
   "@consultationNoticeCompleted": {
     "placeholders": {
@@ -561,6 +568,7 @@
   "lawyerNoticeExpired": "The request was cancelled because it wasn't answered in time. The client was refunded.",
   "lawyerNoticeCancelledByYou": "You cancelled this booking. The client was refunded.",
   "lawyerNoticeCancelledByClient": "The client cancelled this booking.",
+  "lawyerNoticeNoShow": "Cancelled because you did not message or call the client during the consultation. The client was refunded and the no-show is on your record.",
   "lawyerNoticeCancelledByAdmin": "LegalMateVN cancelled this booking. The client was refunded.",
   "lawyerNoticeDisputed": "The client opened a dispute about this consultation.",
   "lawyerDisputeTitle": "The client's dispute",

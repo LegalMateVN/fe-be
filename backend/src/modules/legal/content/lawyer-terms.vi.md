@@ -21,7 +21,7 @@ Quy định này áp dụng cho tài khoản Luật sư, cùng với [Điều kh
 ## 3. Nhận và thực hiện phiên tư vấn
 
 - Trả lời yêu cầu đặt lịch trong {{requestResponseHours}} giờ và yêu cầu tư vấn ngay trong {{instantResponseTime}}. Quá hạn, yêu cầu tự huỷ và khách được hoàn tiền.
-- Có mặt trong phòng tư vấn đúng giờ (phòng mở trước {{joinEarlyMinutes}} phút). Nếu bạn không vào phòng trong suốt thời gian phiên, phiên bị huỷ, khách được hoàn 100% và lần vắng mặt được ghi nhận vào hồ sơ.
+- Có mặt đúng giờ: từ giờ bắt đầu, nhắn tin hoặc gọi cho khách (hoặc nghe máy khi khách gọi); chỉ mở phòng tư vấn thì chưa tính là có mặt (phòng mở trước {{joinEarlyMinutes}} phút). Sau {{noShowCancelMinutes}} phút bạn chưa có mặt thì khách được huỷ và hoàn 100%; cả phiên bạn không có mặt thì phiên tự huỷ và khách được hoàn 100%. Cả hai trường hợp đều được ghi nhận là một lần vắng mặt vào hồ sơ.
 - Huỷ lịch đã nhận phải nêu lý do; khách được hoàn 100%.
 - Phòng tư vấn đóng {{roomGraceMinutes}} phút sau giờ kết thúc. Sau phiên, gửi kết quả tư vấn gồm tóm tắt, căn cứ pháp lý và khuyến nghị; số tiền của phiên được giữ cho tới khi bạn gửi.
 

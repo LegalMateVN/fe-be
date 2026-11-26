@@ -375,11 +375,13 @@ function lawyerNotice(
         <>
           <p>
             {t(
-              consultation.cancelledBy === "admin"
-                ? "lawyerConsultations.noticeCancelledByAdmin"
-                : consultation.cancelledBy === "lawyer"
-                  ? "lawyerConsultations.noticeCancelledByYou"
-                  : "lawyerConsultations.noticeCancelledByClient",
+              consultation.lawyerNoShow
+                ? "lawyerConsultations.noticeNoShow"
+                : consultation.cancelledBy === "admin"
+                  ? "lawyerConsultations.noticeCancelledByAdmin"
+                  : consultation.cancelledBy === "lawyer"
+                    ? "lawyerConsultations.noticeCancelledByYou"
+                    : "lawyerConsultations.noticeCancelledByClient",
             )}
           </p>
           {reason}

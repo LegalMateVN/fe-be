@@ -43,6 +43,8 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   consultation_started: "notification.consultationStarted",
   summary_required: "notification.summaryRequired",
   consultation_ended: "notification.consultationEnded",
+  consultation_absence_reminder: "notification.consultationAbsenceReminder",
+  consultation_absence_cancellable: "notification.consultationAbsenceCancellable",
   consultation_completed: "notification.consultationCompleted",
   new_message: "notification.newMessage",
   call_missed: "notification.callMissed",

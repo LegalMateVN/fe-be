@@ -32,7 +32,7 @@ Khi đăng ký tài khoản và đánh dấu ô "Tôi đồng ý", bạn xác nh
 - Giá dịch vụ do Luật sư công bố trên hồ sơ. Khi bạn gửi yêu cầu, số tiền tương ứng được trừ khỏi ví và **giữ lại** cho tới khi phiên tư vấn kết thúc.
 - Luật sư trả lời yêu cầu đặt lịch trong {{requestResponseHours}} giờ (hoặc trước giờ hẹn nếu sớm hơn) và yêu cầu tư vấn ngay trong {{instantResponseTime}}. Quá hạn, yêu cầu tự huỷ và bạn được **hoàn 100%**.
 - Bạn được huỷ lịch đã đặt chậm nhất {{cancelCutoffMinutes}} phút trước giờ hẹn và được hoàn 100%. Sau mốc này không huỷ được nữa.
-- Luật sư từ chối, huỷ lịch, hoặc không có mặt trong phiên: bạn được hoàn 100%. Bạn vắng mặt trong khi Luật sư có mặt: phiên vẫn được tính phí.
+- Luật sư từ chối hoặc huỷ lịch: bạn được hoàn 100%. Luật sư được tính là có mặt khi nhắn tin hoặc gọi cho bạn (hoặc nghe máy khi bạn gọi) từ giờ bắt đầu. Sau {{noShowCancelMinutes}} phút Luật sư vẫn chưa có mặt thì bạn được huỷ lịch hẹn và hoàn 100%; cả phiên Luật sư không có mặt thì lịch hẹn tự huỷ và bạn được hoàn 100%. Bạn vắng mặt trong khi Luật sư có mặt: phiên vẫn được tính phí.
 - Phòng tư vấn mở trước giờ hẹn {{joinEarlyMinutes}} phút. Nhắn tin và gọi điện chỉ thực hiện được trong thời gian phiên diễn ra và thêm {{roomGraceMinutes}} phút sau giờ kết thúc; sau mốc đó phòng đóng, cuộc gọi đang diễn ra cũng kết thúc. Lịch sử trao đổi vẫn xem lại được sau đó. Cuộc gọi không được ghi âm, ghi hình.
 - Kết thúc phiên, Luật sư gửi kết quả tư vấn (tóm tắt, căn cứ pháp lý, khuyến nghị) trên nền tảng.
 

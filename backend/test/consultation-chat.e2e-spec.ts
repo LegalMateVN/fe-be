@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
@@ -402,31 +403,33 @@ describe('ConsultationMessagesService (database)', () => {
     ).resolves.toBe(1);
   });
 
-  it('marks the other side read and records who turned up', async () => {
+  // §4, "Vắng mặt": the client turns up by opening the room, the lawyer
+  // only by doing something in it — a message here, or a call.
+  it('marks the other side read, and counts a message as the lawyer turning up', async () => {
     const room = await openRoom();
+    const slug = room.conversation.slug;
+    const count = (type: ConsultationEventType) =>
+      dataSource.manager.countBy(ConsultationEvent, {
+        consultationId: room.consultation.id,
+        type,
+      });
     await messages.send(
       asClient(room),
-      room.conversation.slug,
+      slug,
       'Luật sư đọc chưa?',
       randomUUID(),
     );
-    await messages.open(asLawyer(room), room.conversation.slug);
+    await messages.open(asClient(room), slug);
+    await messages.open(asLawyer(room), slug);
 
     await expect(messages.unreadCount(room.lawyer.user.id)).resolves.toBe(0);
-    const joins = await dataSource.manager.findBy(ConsultationEvent, {
-      consultationId: room.consultation.id,
-      type: ConsultationEventType.LAWYER_JOINED,
-    });
-    expect(joins).toHaveLength(1);
+    await expect(count(ConsultationEventType.USER_JOINED)).resolves.toBe(1);
+    // Looking is not turning up.
+    await expect(count(ConsultationEventType.LAWYER_JOINED)).resolves.toBe(0);
 
-    // Opening it again does not log a second arrival.
-    await messages.open(asLawyer(room), room.conversation.slug);
-    await expect(
-      dataSource.manager.countBy(ConsultationEvent, {
-        consultationId: room.consultation.id,
-        type: ConsultationEventType.LAWYER_JOINED,
-      }),
-    ).resolves.toBe(1);
+    await messages.send(asLawyer(room), slug, 'Tôi đây.', randomUUID());
+    await messages.send(asLawyer(room), slug, 'Anh hỏi đi.', randomUUID());
+    await expect(count(ConsultationEventType.LAWYER_JOINED)).resolves.toBe(1);
   });
 
   it('refuses anyone who is not one of the two sides', async () => {
@@ -947,9 +950,120 @@ describe('ConsultationMessagesService (database)', () => {
     expect(profile.noShowCount).toBe(1);
   });
 
+  // §4, "Vắng mặt": warned a few minutes before the client may cancel,
+  // then the client may, with a full refund that counts as a no-show.
+  it('warns an absent lawyer, then lets the client cancel with a refund', async () => {
+    const room = await openRoom();
+    const id = room.consultation.id;
+    const { noShowCancelMinutes } = await settings.get();
+    const before = await fixtures.balanceOf(room.client.id);
+    const startedAgo = async (minutes: number) => {
+      const startAt = new Date(Date.now() - minutes * MINUTE_MS);
+      await dataSource.manager.update(Consultation, id, {
+        startAt,
+        endAt: new Date(startAt.getTime() + DURATION_MINUTES * MINUTE_MS),
+      });
+    };
+    const due = async (task: 'remindAbsentLawyer' | 'offerAbsenceCancel') =>
+      (await scheduler.findDue(task, new Date())).includes(id);
+    const typesOf = async (userId: number) =>
+      (await dataSource.manager.findBy(Notification, { userId })).map(
+        (row) => row.type,
+      );
+
+    await startedAgo(noShowCancelMinutes - 4);
+    expect(await due('remindAbsentLawyer')).toBe(true);
+    expect(await due('offerAbsenceCancel')).toBe(false);
+    await expect(lifecycle.remindAbsentLawyer(id)).resolves.toBe(true);
+    await expect(lifecycle.remindAbsentLawyer(id)).resolves.toBe(false);
+    expect(await typesOf(room.lawyer.user.id)).toContain(
+      NotificationType.CONSULTATION_ABSENCE_REMINDER,
+    );
+    // Too soon for the client.
+    await expect(
+      lifecycle.cancelForAbsence(room.client.id, room.consultation.slug),
+    ).rejects.toThrow(ConflictException);
+    expect(
+      (
+        await consultations.findOneForClient(
+          room.client.id,
+          room.consultation.slug,
+        )
+      ).attendance,
+    ).toMatchObject({ lawyerPresent: false, canCancel: false });
+
+    await startedAgo(noShowCancelMinutes + 1);
+    expect(await due('offerAbsenceCancel')).toBe(true);
+    await expect(lifecycle.offerAbsenceCancel(id)).resolves.toBe(true);
+    expect(await typesOf(room.client.id)).toContain(
+      NotificationType.CONSULTATION_ABSENCE_CANCELLABLE,
+    );
+    expect(
+      (
+        await consultations.findOneForClient(
+          room.client.id,
+          room.consultation.slug,
+        )
+      ).attendance,
+    ).toMatchObject({ lawyerPresent: false, canCancel: true });
+
+    await lifecycle.cancelForAbsence(room.client.id, room.consultation.slug);
+    const view = await consultations.findOneForClient(
+      room.client.id,
+      room.consultation.slug,
+    );
+    expect(view).toMatchObject({
+      status: ConsultationStatus.CANCELLED,
+      settlementStatus: 'refunded',
+      lawyerNoShow: true,
+      cancelledBy: null,
+      attendance: null,
+    });
+    await expect(fixtures.balanceOf(room.client.id)).resolves.toBe(
+      before + room.consultation.price,
+    );
+    const profile = await dataSource.manager.findOneByOrFail(LawyerProfile, {
+      id: room.lawyer.profile.id,
+    });
+    expect(profile.noShowCount).toBe(1);
+    // A second press changes nothing.
+    await expect(
+      lifecycle.cancelForAbsence(room.client.id, room.consultation.slug),
+    ).rejects.toThrow(ConflictException);
+  });
+
+  it('lets no client cancel once the lawyer has written', async () => {
+    const room = await openRoom();
+    const { noShowCancelMinutes } = await settings.get();
+    const startAt = new Date(
+      Date.now() - (noShowCancelMinutes + 1) * MINUTE_MS,
+    );
+    await dataSource.manager.update(Consultation, room.consultation.id, {
+      startAt,
+      endAt: new Date(startAt.getTime() + DURATION_MINUTES * MINUTE_MS),
+    });
+    await messages.send(
+      asLawyer(room),
+      room.conversation.slug,
+      'Xin lỗi tôi vào muộn.',
+      randomUUID(),
+    );
+    expect(
+      await scheduler.findDue('offerAbsenceCancel', new Date()),
+    ).not.toContain(room.consultation.id);
+    await expect(
+      lifecycle.cancelForAbsence(room.client.id, room.consultation.slug),
+    ).rejects.toThrow(ConflictException);
+  });
+
   it('leaves a consultation alone once the lawyer has joined', async () => {
     const room = await openRoom();
-    await messages.open(asLawyer(room), room.conversation.slug);
+    await messages.send(
+      asLawyer(room),
+      room.conversation.slug,
+      'Chào anh, tôi sẵn sàng.',
+      randomUUID(),
+    );
     await expireRoom(room);
 
     const due = await scheduler.findDue('noShow', new Date());

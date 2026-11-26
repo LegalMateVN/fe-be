@@ -16,3 +16,16 @@ export enum CallEndReason {
   // The consultation itself is over; closed by the sweep.
   SESSION_ENDED = 'session_ended',
 }
+
+// How a call ended, as the chat thread tells it (the call message,
+// phase2-data-model.md §4, "Cuộc gọi trong luồng tin"). Each side words
+// it for itself: "missed" is "No answer" to the one who called.
+export enum CallOutcome {
+  // Picked up: there is a duration.
+  ANSWERED = 'answered',
+  // Nobody picked up: rang out, the caller gave up, or the consultation
+  // ended while it rang.
+  MISSED = 'missed',
+  // The one called refused it.
+  DECLINED = 'declined',
+}

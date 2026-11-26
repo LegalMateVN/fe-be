@@ -3,11 +3,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../models/auth_user.dart';
 import '../../models/conversation.dart';
+import '../../router/routes.dart';
 import '../../services/device_input_service.dart';
 import '../../services/voice_clip_service.dart';
+import '../../state/auth_state.dart';
 import '../../state/composer_state.dart';
 import '../../state/messaging_state.dart';
 import '../../theme/tokens/colors.dart';
@@ -152,8 +156,12 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
     if (await _room.send(_text.text)) _text.clear();
   }
 
-  String _blockedText(AppLocalizations l10n, ChatRoom room) =>
+  String _blockedText(AppLocalizations l10n, ChatRoom room, bool isLawyer) =>
       switch (room.blockedReason) {
+        SendBlockedReason.consultationEnded =>
+          isLawyer
+              ? l10n.chatBlockedConsultationEndedLawyer
+              : l10n.chatBlockedConsultationEnded,
         SendBlockedReason.recipientDeleted => l10n.chatBlockedDeleted,
         SendBlockedReason.recipientInactive => l10n.chatBlockedInactive,
         _ => l10n.chatBlockedNoConsultation(room.roomOpensBeforeMinutes),
@@ -183,6 +191,11 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
         ? l10n.chatDeletedAccount
         : room.otherParty.name ?? '';
     final recordingSince = _recordingSince;
+    final auth = ref.watch(authControllerProvider);
+    final isLawyer = auth is SignedIn && auth.user.role == UserRole.lawyer;
+    final ended = room.blockedReason == SendBlockedReason.consultationEnded
+        ? room.endedConsultation
+        : null;
 
     // The send and attach buttons keep the keyboard up for the next
     // message (see DismissKeyboardOnTapOutside).
@@ -203,19 +216,31 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (!room.canSend)
+              if (!room.canSend) ...[
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: Space.xs),
                   child: Text(
-                    _blockedText(l10n, room),
+                    _blockedText(l10n, room, isLawyer),
                     key: const Key('chat.blocked'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: p.textSecondary,
                     ),
                   ),
-                )
-              else ...[
+                ),
+                // The room closed with the outcome still missing: the
+                // lawyer's way to the form that completes the consultation.
+                if (isLawyer && ended != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Space.xs),
+                    child: FilledButton(
+                      key: const Key('chat.sendOutcome'),
+                      onPressed: () =>
+                          context.push(Routes.lawyerConsultation(ended.slug)),
+                      child: Text(l10n.chatSendOutcome),
+                    ),
+                  ),
+              ] else ...[
                 if (replyTo != null)
                   Container(
                     key: const Key('chat.replyBar'),

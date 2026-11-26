@@ -10,6 +10,7 @@ import {
 import { ConversationModule } from '../conversation/conversation.module';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
 import { NotificationModule } from '../notification/notification.module';
+import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { PushModule } from '../push/push.module';
 import { RealtimeHintModule } from '../realtime/realtime-hint.module';
 import { User } from '../user/entities/user.entity';
@@ -44,6 +45,8 @@ import { ConsultationCallSession } from './entities/consultation-call-session.en
       User,
     ]),
     NotificationModule,
+    // roomGraceMinutes: calls close with the room (§4, "Kết thúc").
+    PlatformSettingsModule,
     PushModule,
     RealtimeHintModule,
   ],

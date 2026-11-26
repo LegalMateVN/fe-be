@@ -150,14 +150,16 @@ describe('ConsultationMessagesService (database)', () => {
     };
   }
 
-  // Puts the whole booked hour in the past (CHK_Consultations_range
-  // wants startAt < endAt), so the time-is-up steps apply.
-  async function expireRoom(room: Room): Promise<void> {
-    const endAt = new Date(Date.now() - MINUTE_MS);
+  // Puts the whole booked hour in the past, ending `minutesAgo` minutes
+  // ago (CHK_Consultations_range wants startAt < endAt), so the
+  // time-is-up steps apply.
+  async function expireRoom(room: Room, minutesAgo = 1): Promise<Date> {
+    const endAt = new Date(Date.now() - minutesAgo * MINUTE_MS);
     await dataSource.manager.update(Consultation, room.consultation.id, {
       startAt: new Date(endAt.getTime() - DURATION_MINUTES * MINUTE_MS),
       endAt,
     });
+    return endAt;
   }
 
   // The inbox's first page: every test viewer has only a few threads.
@@ -565,6 +567,50 @@ describe('ConsultationMessagesService (database)', () => {
       50,
     );
     expect(history.messages).toEqual([]);
+  });
+
+  // §4, "Kết thúc": a few minutes past the end to finish the sentence,
+  // then the room closes while the outcome is still to come.
+  it('keeps the room open for the grace minutes after the end, then closes it', async () => {
+    const room = await openRoom();
+    const slug = room.conversation.slug;
+    const grace = fixtures.settings.roomGraceMinutes;
+
+    const endAt = await expireRoom(room, 1);
+    const late = await messages.room(asClient(room), slug);
+    expect(late.canSend).toBe(true);
+    expect(late.activeConsultation?.closesAt).toEqual(
+      new Date(endAt.getTime() + grace * MINUTE_MS),
+    );
+    await messages.send(asClient(room), slug, 'Cảm ơn luật sư', randomUUID());
+
+    await expireRoom(room, grace + 1);
+    for (const viewer of [asClient(room), asLawyer(room)]) {
+      const closed = await messages.room(viewer, slug);
+      expect(closed).toMatchObject({
+        canSend: false,
+        blockedReason: 'consultation_ended',
+        activeConsultation: null,
+        endedConsultation: {
+          slug: room.consultation.slug,
+          serviceName: room.consultation.serviceName,
+        },
+        canCall: false,
+      });
+    }
+    await expect(
+      messages.send(asLawyer(room), slug, 'Còn một ý', randomUUID()),
+    ).rejects.toThrow(BadRequestException);
+
+    // The outcome can still be sent, and closes the consultation itself.
+    await lifecycle.submitSummary(room.lawyer.user.id, room.consultation.slug, {
+      summary: 'Đã tư vấn xong.',
+      legalBasis: 'Điều 1',
+      recommendations: 'Ký hợp đồng.',
+    });
+    const done = await messages.room(asClient(room), slug);
+    expect(done.blockedReason).toBe('no_active_consultation');
+    expect(done.endedConsultation).toBeNull();
   });
 
   it('closes the composer when the other account is blocked', async () => {

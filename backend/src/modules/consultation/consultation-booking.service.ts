@@ -8,7 +8,7 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { t } from 'src/i18n/messages';
-import { DataSource, EntityManager, Repository } from 'typeorm';
+import { DataSource, EntityManager, MoreThan, Repository } from 'typeorm';
 import { LawyerAvailability } from '../lawyer/entities/lawyer-availability.entity';
 import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
@@ -33,6 +33,7 @@ import {
   scheduledRespondBy,
   splitPrice,
 } from './consultation-booking.rules';
+import { roomOpenEndAfter } from './consultation-lifecycle.rules';
 import {
   ClientConsultation,
   toClientConsultation,
@@ -187,12 +188,15 @@ export class ConsultationBookingService {
     const settings = await this.platformSettingsService.get();
     const now = new Date();
     const consultation = await this.dataSource.transaction(async (manager) => {
-      // Busy (§4): in a consultation, even one past its end that still
-      // waits for the outcome — the time constraint only sees overlaps.
+      // Busy (§4): in a consultation whose room is still open, including
+      // the grace minutes after its end — the time constraint only sees
+      // overlaps. Once the room closes the lawyer is free, even with the
+      // outcome still to write.
       const inSession = await manager.exists(Consultation, {
         where: {
           lawyerProfileId: lawyer.id,
           status: ConsultationStatus.IN_PROGRESS,
+          endAt: MoreThan(roomOpenEndAfter(now, settings.roomGraceMinutes)),
         },
       });
       if (inSession) {

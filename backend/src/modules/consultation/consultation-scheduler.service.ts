@@ -3,6 +3,7 @@ import { Cron, CronExpression, Interval } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { roomOpenEndAfter } from './consultation-lifecycle.rules';
 import { ConsultationLifecycleService } from './consultation-lifecycle.service';
 import { Consultation } from './entities/consultation.entity';
 import {
@@ -20,6 +21,8 @@ const MINUTE_MS = 60_000;
 // once-a-minute run would leave the client waiting up to a minute more for
 // their refund and the "try another lawyer" step.
 const INSTANT_EXPIRY_INTERVAL_MS = 10_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 
 export type SchedulerTask =
   | 'expire'
@@ -27,7 +30,9 @@ export type SchedulerTask =
   | 'start'
   | 'remindStart'
   | 'noShow'
-  | 'remindSummary'
+  | 'roomClosed'
+  | 'remindSummaryHour'
+  | 'remindSummaryDay'
   | 'settle';
 
 // The deadlines of phase2-data-model.md §7, checked every minute: no Redis,
@@ -72,8 +77,14 @@ export class ConsultationSchedulerService {
       await this.runTask('noShow', now, (id) =>
         this.lifecycleService.cancelNoShow(id, now),
       );
-      await this.runTask('remindSummary', now, (id) =>
-        this.lifecycleService.remindSummary(id),
+      await this.runTask('roomClosed', now, (id) =>
+        this.lifecycleService.announceRoomClosed(id),
+      );
+      await this.runTask('remindSummaryHour', now, (id) =>
+        this.lifecycleService.remindSummaryAgain(id, ReminderKind.SUMMARY_HOUR),
+      );
+      await this.runTask('remindSummaryDay', now, (id) =>
+        this.lifecycleService.remindSummaryAgain(id, ReminderKind.SUMMARY_DAY),
       );
       await this.runTask('settle', now, (id) =>
         this.lifecycleService.settle(id, now),
@@ -156,13 +167,45 @@ export class ConsultationSchedulerService {
           .orderBy('consultation.endAt', 'ASC');
         neverJoined(qb);
         break;
-      case 'remindSummary':
+      // The room closes roomGraceMinutes after the end (§4, "Kết thúc"):
+      // the rooms themselves go by the clock, this only tells both sides.
+      case 'roomClosed': {
+        const { roomGraceMinutes } = await this.platformSettingsService.get();
         qb.where('consultation.status = :status', {
           status: ConsultationStatus.IN_PROGRESS,
         })
-          .andWhere('consultation.endAt <= :now', { now })
+          .andWhere('consultation.endAt <= :closedBy', {
+            closedBy: roomOpenEndAfter(now, roomGraceMinutes),
+          })
           .orderBy('consultation.endAt', 'ASC');
         notReminded(qb, ReminderKind.SUMMARY);
+        break;
+      }
+      // Only within its own day, so a consultation already a day overdue
+      // (one from before these reminders existed) gets the one reminder
+      // that fits rather than two at once.
+      case 'remindSummaryHour':
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.IN_PROGRESS,
+        })
+          .andWhere('consultation.endAt <= :hourAgo', {
+            hourAgo: new Date(now.getTime() - HOUR_MS),
+          })
+          .andWhere('consultation.endAt > :dayAgo', {
+            dayAgo: new Date(now.getTime() - DAY_MS),
+          })
+          .orderBy('consultation.endAt', 'ASC');
+        notReminded(qb, ReminderKind.SUMMARY_HOUR);
+        break;
+      case 'remindSummaryDay':
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.IN_PROGRESS,
+        })
+          .andWhere('consultation.endAt <= :dayAgo', {
+            dayAgo: new Date(now.getTime() - DAY_MS),
+          })
+          .orderBy('consultation.endAt', 'ASC');
+        notReminded(qb, ReminderKind.SUMMARY_DAY);
         break;
       case 'settle':
         qb.where('consultation.status = :status', {

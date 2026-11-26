@@ -4,6 +4,7 @@
 // repeats the same conditions in its UPDATE … WHERE, so a request racing
 // the sweep cron cannot slip through between the check and the write.
 
+import { isRoomOpen } from '../consultation/consultation-lifecycle.rules';
 import { ConsultationStatus } from '../consultation/enums/consultation.enums';
 import { ConsultationChannel } from '../consultation/enums/consultation.enums';
 import { CallEndReason, CallOutcome } from './enums/call.enums';
@@ -30,6 +31,7 @@ export type CallBlockedReason =
 export interface CallableConsultation {
   channel: ConsultationChannel;
   status: ConsultationStatus;
+  endAt: Date;
 }
 
 // What the consultation itself allows is decided before what the
@@ -39,17 +41,21 @@ export interface CallableConsultation {
 // The service pays for what was hired (`channel`), and only while the
 // consultation is actually running — the room opens `joinEarlyMinutes`
 // early for messages (§1), but a call eats into the consultation's own
-// time. Agora comes last because a call needs a real media server:
-// unlike chat there is no fallback, so with Agora off the button is off.
+// time — and its room is open: calls close with the messages,
+// `roomGraceMinutes` after the end (§4, "Kết thúc"). Agora comes last
+// because a call needs a real media server: unlike chat there is no
+// fallback, so with Agora off the button is off.
 export function findCallBlock(
   consultation: CallableConsultation | null,
   callsAvailable: boolean,
+  now: Date,
+  roomGraceMinutes: number,
 ): CallBlockedReason | null {
   if (!consultation) return 'not_in_progress';
   if (consultation.channel !== ConsultationChannel.CALL) {
     return 'not_a_call_service';
   }
-  if (consultation.status !== ConsultationStatus.IN_PROGRESS) {
+  if (!isRoomOpen(consultation, now, roomGraceMinutes)) {
     return 'not_in_progress';
   }
   if (!callsAvailable) return 'calls_unavailable';

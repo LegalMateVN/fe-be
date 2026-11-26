@@ -2,6 +2,9 @@
 
 export type SendBlockedReason =
   | "no_active_consultation"
+  // The room closed (the end time plus a few minutes) and the outcome is
+  // still to come.
+  | "consultation_ended"
   | "recipient_deleted"
   | "recipient_inactive";
 
@@ -125,9 +128,15 @@ export interface ChatRoom {
     serviceName: string;
     startAt: string;
     endAt: string;
+    // When the room closes: the end time plus a few minutes of grace.
+    // Between the two the room counts down; at it messages and calls stop.
+    closesAt: string;
     // False while the room is open ahead of the start time.
     hasStarted: boolean;
   } | null;
+  // The consultation whose room closed waiting for its outcome, when that
+  // is why the composer is closed (consultation_ended).
+  endedConsultation: { slug: string; serviceName: string } | null;
   canSend: boolean;
   blockedReason: SendBlockedReason | null;
   // How many minutes before the start the room opens.

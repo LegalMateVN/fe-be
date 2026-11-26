@@ -1743,6 +1743,11 @@
       }
     }
   },
+  "chatBlockedConsultationEnded": "Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng. Luật sư sẽ gửi kết quả tư vấn cho bạn.",
+  "chatBlockedConsultationEndedLawyer": "Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng. Hãy gửi kết quả tư vấn để hoàn thành phiên.",
+  "chatSendOutcome": "Gửi kết quả tư vấn",
+  "chatRoomClosingIn": "Đã hết giờ tư vấn. Phòng sẽ đóng sau {time}, sau đó không nhắn tin hay gọi được nữa.",
+  "@chatRoomClosingIn": {"placeholders": {"time": {"type": "String"}}},
   "chatBlockedDeleted": "Bạn không thể nhắn cho tài khoản này nữa.",
   "chatBlockedInactive": "Tài khoản tạm thời không hoạt động.",
   "chatFileTooLarge": "Mỗi tệp tối đa 10 MB.",
@@ -1808,6 +1813,7 @@
   "callUnavailable": "Tính năng gọi điện chưa được bật",
   "callNotInProgress": "Chỉ gọi được khi buổi tư vấn đang diễn ra.",
   "callEnded": "Cuộc gọi đã kết thúc.",
+  "callEndedRoomClosed": "Buổi tư vấn đã kết thúc nên cuộc gọi đã dừng.",
   "callBack": "Quay lại",
   "callJoin": "Vào cuộc gọi",
   "callLater": "Để sau",
@@ -1828,6 +1834,8 @@
   "callLinkReconnecting": "Đang kết nối lại…",
   "callTimeLeft": "Buổi tư vấn còn {time}",
   "@callTimeLeft": {"placeholders": {"time": {"type": "String"}}},
+  "callRoomClosingIn": "Hết giờ · cuộc gọi kết thúc sau {time}",
+  "@callRoomClosingIn": {"placeholders": {"time": {"type": "String"}}},
   "callOpenSettings": "Mở Cài đặt",
   "callYou": "Bạn",
   "callMinimize": "Thu nhỏ",

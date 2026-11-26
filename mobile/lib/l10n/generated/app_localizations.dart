@@ -6110,6 +6110,30 @@ abstract class AppLocalizations {
   /// **'Chỉ nhắn tin được khi buổi tư vấn đang diễn ra. Phòng mở trước giờ hẹn {minutes} phút.'**
   String chatBlockedNoConsultation(int minutes);
 
+  /// No description provided for @chatBlockedConsultationEnded.
+  ///
+  /// In vi, this message translates to:
+  /// **'Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng. Luật sư sẽ gửi kết quả tư vấn cho bạn.'**
+  String get chatBlockedConsultationEnded;
+
+  /// No description provided for @chatBlockedConsultationEndedLawyer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng. Hãy gửi kết quả tư vấn để hoàn thành phiên.'**
+  String get chatBlockedConsultationEndedLawyer;
+
+  /// No description provided for @chatSendOutcome.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi kết quả tư vấn'**
+  String get chatSendOutcome;
+
+  /// No description provided for @chatRoomClosingIn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã hết giờ tư vấn. Phòng sẽ đóng sau {time}, sau đó không nhắn tin hay gọi được nữa.'**
+  String chatRoomClosingIn(String time);
+
   /// No description provided for @chatBlockedDeleted.
   ///
   /// In vi, this message translates to:
@@ -6332,6 +6356,12 @@ abstract class AppLocalizations {
   /// **'Cuộc gọi đã kết thúc.'**
   String get callEnded;
 
+  /// No description provided for @callEndedRoomClosed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Buổi tư vấn đã kết thúc nên cuộc gọi đã dừng.'**
+  String get callEndedRoomClosed;
+
   /// No description provided for @callBack.
   ///
   /// In vi, this message translates to:
@@ -6427,6 +6457,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Buổi tư vấn còn {time}'**
   String callTimeLeft(String time);
+
+  /// No description provided for @callRoomClosingIn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hết giờ · cuộc gọi kết thúc sau {time}'**
+  String callRoomClosingIn(String time);
 
   /// No description provided for @callOpenSettings.
   ///

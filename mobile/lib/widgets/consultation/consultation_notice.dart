@@ -61,6 +61,10 @@ class ConsultationNotice extends StatelessWidget {
         p.infoSoft,
         [l10n.consultationNoticeInProgress],
       ),
+      ConsultationStatus.awaitingSummary => (
+        p.infoSoft,
+        [l10n.consultationNoticeAwaitingSummary],
+      ),
       ConsultationStatus.completed => (
         p.successSoft,
         [

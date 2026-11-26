@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   confirmConsultationStartingIn,
   endConsultationSecondsAgo,
+  runOutConsultation,
   startConsultationNow,
 } from "./db";
 import {
@@ -582,24 +583,22 @@ test.describe.serial("chatting inside a consultation", () => {
       call: { outcome, durationSeconds },
     });
     const history = `${API_URL}/conversations/${conversationSlug}/messages`;
-    // The one page the room opens on; once, so nothing is left patched for
-    // the tests after this one.
+    // Every newest page the room asks for while this test looks: the room
+    // fetches it more than once as it opens (and again on each sync), and
+    // an unpatched answer would replace the patched one. Taken off again
+    // at the end, so nothing is left patched for the tests after this one.
     const opening = (url: URL) => url.href.split("?")[0] === history;
-    await clientPage.route(
-      opening,
-      async (route) => {
-        const response = await route.fetch();
-        const body = await response.json();
-        // Newest first: these three are the latest lines of the thread.
-        body.data.messages.unshift(
-          call("e2e-call-declined", true, "declined"),
-          call("e2e-call-missed", false, "missed"),
-          call("e2e-call-answered", true, "answered", 90),
-        );
-        await route.fulfill({ response, json: body });
-      },
-      { times: 1 },
-    );
+    await clientPage.route(opening, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      // Newest first: these three are the latest lines of the thread.
+      body.data.messages.unshift(
+        call("e2e-call-declined", true, "declined"),
+        call("e2e-call-missed", false, "missed"),
+        call("e2e-call-answered", true, "answered", 90),
+      );
+      await route.fulfill({ response, json: body });
+    });
 
     await clientPage.goto(`/messages/${conversationSlug}`);
     const calls = clientPage.getByTestId("chat-call");
@@ -621,6 +620,7 @@ test.describe.serial("chatting inside a consultation", () => {
     await expect(clientPage.getByTestId("chat-read-status")).toHaveCount(1);
 
     // Back to the room as the tests after this one expect it.
+    await clientPage.unroute(opening);
     await openThread(clientPage, "client");
   });
 
@@ -754,6 +754,28 @@ test.describe.serial("chatting inside a consultation", () => {
     );
     await lawyerPage.getByTestId("chat-send-outcome").click();
     await expect(lawyerPage).toHaveURL(new RegExp(`/lawyer/consultations/${slug}$`));
+  });
+
+  // Once its room has closed the cron moves it to awaiting_summary: a tab
+  // of its own on both sides, until the outcome completes it.
+  test("a consultation waiting for its outcome has its own tab", async () => {
+    await runOutConsultation(slug);
+    await lawyerPage.goto("/lawyer/consultations");
+    await lawyerPage.getByRole("tab", { name: "Chờ gửi kết quả" }).click();
+    const lawyerRows = lawyerPage.getByTestId("consultation-row");
+    await expect(lawyerRows).toHaveCount(1);
+    await expect(lawyerRows.first()).toContainText("Chờ kết quả");
+    await lawyerPage.getByRole("tab", { name: "Đang diễn ra" }).click();
+    await expect(lawyerPage.getByText("Không có buổi tư vấn nào đang diễn ra.")).toBeVisible();
+
+    await clientPage.goto("/consultations");
+    await clientPage.getByRole("tab", { name: "Chờ kết quả" }).click();
+    await expect(clientPage.getByTestId("consultation-row")).toHaveCount(1);
+    await clientPage.goto(`/consultations/${slug}`);
+    await expect(clientPage.getByTestId("consultation-status")).toHaveText("Chờ kết quả");
+    await expect(clientPage.getByTestId("consultation-notice")).toContainText(
+      "Luật sư sẽ gửi kết quả tư vấn cho bạn",
+    );
   });
 
   test("the composer closes once the consultation is over", async () => {

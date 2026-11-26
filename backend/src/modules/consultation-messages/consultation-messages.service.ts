@@ -1034,16 +1034,24 @@ export class ConsultationMessagesService {
   // still to come — what the composer explains itself with, and where the
   // lawyer is sent to write the outcome. The latest one, should there be
   // several.
+  //
+  // Awaiting it, or still in progress past the closing time for the minute
+  // before the cron moves it.
   async endedConsultation(
     conversationId: number,
   ): Promise<Consultation | null> {
     const { roomGraceMinutes } = await this.platformSettings.get();
     return this.consultations.findOne({
-      where: {
-        conversationId,
-        status: ConsultationStatus.IN_PROGRESS,
-        endAt: LessThanOrEqual(roomOpenEndAfter(new Date(), roomGraceMinutes)),
-      },
+      where: [
+        { conversationId, status: ConsultationStatus.AWAITING_SUMMARY },
+        {
+          conversationId,
+          status: ConsultationStatus.IN_PROGRESS,
+          endAt: LessThanOrEqual(
+            roomOpenEndAfter(new Date(), roomGraceMinutes),
+          ),
+        },
+      ],
       order: { endAt: 'DESC' },
     });
   }

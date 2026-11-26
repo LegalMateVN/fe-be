@@ -73,6 +73,10 @@ class _ConsultationsScreenState extends ConsumerState<ConsultationsScreen> {
                     ClientConsultationTab.inProgress,
                     l10n.consultationsTabInProgress,
                   ),
+                  (
+                    ClientConsultationTab.awaitingSummary,
+                    l10n.consultationsTabAwaitingSummary,
+                  ),
                   (ClientConsultationTab.past, l10n.consultationsTabPast),
                 ])
                   AppChip(
@@ -123,6 +127,8 @@ class _ConsultationsScreenState extends ConsumerState<ConsultationsScreen> {
                       l10n.consultationsEmptyUpcoming,
                     ClientConsultationTab.inProgress =>
                       l10n.consultationsEmptyInProgress,
+                    ClientConsultationTab.awaitingSummary =>
+                      l10n.consultationsEmptyAwaitingSummary,
                     ClientConsultationTab.past => l10n.consultationsEmptyPast,
                   },
                   action: AppButton(

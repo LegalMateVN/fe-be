@@ -133,6 +133,7 @@ class LawyerConsultationsStub {
           : switch (query['tab']) {
               'upcoming' => upcoming,
               'in_progress' => inProgress,
+              'awaiting_summary' => awaitingSummary,
               'past' => past,
               _ => requests,
             };
@@ -143,6 +144,7 @@ class LawyerConsultationsStub {
   var requests = <Map<String, dynamic>>[];
   var upcoming = <Map<String, dynamic>>[];
   var inProgress = <Map<String, dynamic>>[];
+  var awaitingSummary = <Map<String, dynamic>>[];
   var past = <Map<String, dynamic>>[];
   // What the incoming-request dialog polls for.
   var instant = <Map<String, dynamic>>[];

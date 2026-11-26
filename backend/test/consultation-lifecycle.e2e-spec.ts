@@ -337,16 +337,43 @@ describe('ConsultationLifecycleService (database)', () => {
     // The time is up, but the room stays open for the grace minutes:
     // nobody is told anything yet.
     expect(await due('roomClosed', id)).toBe(false);
-    // The room closed: both are told, once — the client that the outcome
+    const consultations = fixtures.moduleRef.get(ConsultationService);
+    // The room closed: the consultation waits for its outcome, in a tab
+    // of its own, and both are told, once — the client that the outcome
     // is coming, the lawyer to send it.
     const grace = fixtures.settings.roomGraceMinutes;
     await startIn(id, -DURATION_MINUTES - grace - 1);
     expect(await due('roomClosed', id)).toBe(true);
-    expect(await lifecycle.announceRoomClosed(id)).toBe(true);
-    expect(await lifecycle.announceRoomClosed(id)).toBe(false);
+    expect(await lifecycle.closeRoom(id)).toBe(true);
+    expect(await lifecycle.closeRoom(id)).toBe(false);
+    expect(await reload(id)).toMatchObject({
+      status: ConsultationStatus.AWAITING_SUMMARY,
+      settlementStatus: 'held',
+    });
     expect((await notificationsOf(client.id)).map((n) => n.type).at(-1)).toBe(
       'consultation_ended',
     );
+    const lawyerTab = async (tab: LawyerConsultationTab) =>
+      (
+        await consultations.findForLawyer(
+          lawyer.user.id,
+          Object.assign(new QueryLawyerConsultationsDto(), { tab }),
+        )
+      ).items.map((item) => item.slug);
+    expect(await lawyerTab(LawyerConsultationTab.IN_PROGRESS)).toEqual([]);
+    expect(await lawyerTab(LawyerConsultationTab.AWAITING_SUMMARY)).toEqual([
+      slug,
+    ]);
+    const clientTab = async (tab: ClientConsultationTab) =>
+      (
+        await consultations.findForClient(
+          client.id,
+          Object.assign(new QueryClientConsultationsDto(), { tab }),
+        )
+      ).items.map((item) => item.slug);
+    expect(await clientTab(ClientConsultationTab.AWAITING_SUMMARY)).toEqual([
+      slug,
+    ]);
     // Still missing an hour after the end, then a day: reminded again,
     // once each.
     expect(await due('remindSummaryHour', id)).toBe(false);
@@ -415,11 +442,24 @@ describe('ConsultationLifecycleService (database)', () => {
 
   // A consultation already a day overdue (one from before the follow-up
   // reminders) gets the day's reminder, not the hour's on top of it.
+  // It also moves to awaiting_summary on the cron's first run, without a
+  // second round of notifications if it was reminded already.
   it('sends only the reminder that fits how late the outcome is', async () => {
-    const { lawyer, slug, id } = await book();
+    const { lawyer, client, slug, id } = await book();
     await lifecycle.accept(lawyer.user.id, slug);
     await startIn(id, -DURATION_MINUTES - 24 * 60 - 1);
     await lifecycle.start(id);
+    await dataSource.manager.insert(ConsultationEvent, {
+      consultationId: id,
+      type: ConsultationEventType.REMINDER_SENT,
+      actorId: null,
+      metadata: { kind: ReminderKind.SUMMARY },
+    });
+    const before = (await notificationsOf(client.id)).length;
+    expect(await due('roomClosed', id)).toBe(true);
+    expect(await lifecycle.closeRoom(id)).toBe(true);
+    expect((await reload(id)).status).toBe(ConsultationStatus.AWAITING_SUMMARY);
+    expect(await notificationsOf(client.id)).toHaveLength(before);
     expect(await due('remindSummaryHour', id)).toBe(false);
     expect(await due('remindSummaryDay', id)).toBe(true);
   });

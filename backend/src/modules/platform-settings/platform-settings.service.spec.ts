@@ -15,6 +15,7 @@ const SETTING: PlatformSetting = {
   reminderBeforeMinutes: 15,
   scheduleHorizonDays: 7,
   joinEarlyMinutes: 5,
+  roomGraceMinutes: 5,
   earningHoldHours: 48,
   minWithdrawalAmount: 100_000,
   dailyWithdrawalLimit: 5_000_000,

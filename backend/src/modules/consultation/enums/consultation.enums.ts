@@ -68,9 +68,13 @@ export enum ConsultationEventType {
   CALL_ENDED = 'call_ended',
 }
 
+// SUMMARY goes out when the room closes (§4, "Kết thúc"); the other two
+// chase an outcome that is still missing an hour and a day after the end.
 export enum ReminderKind {
   START = 'start',
   SUMMARY = 'summary',
+  SUMMARY_HOUR = 'summary_hour',
+  SUMMARY_DAY = 'summary_day',
 }
 
 // The statuses after which nothing more happens to a consultation, except a

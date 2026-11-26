@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../models/conversation.dart';
 import '../../state/call_state.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
@@ -62,7 +63,11 @@ class _MiniCallWindowState extends ConsumerState<MiniCallWindow> {
     ref.listen(provider.select((s) => s.over), (_, over) {
       if (!over) return;
       ref.read(minimizedCallProvider.notifier).restore(widget.args);
-      showToast(context, AppLocalizations.of(context).callEnded);
+      final l10n = AppLocalizations.of(context);
+      final closed =
+          ref.read(provider).room?.blockedReason ==
+          SendBlockedReason.consultationEnded;
+      showToast(context, closed ? l10n.callEndedRoomClosed : l10n.callEnded);
     });
     final room = state.room;
     if (room == null || state.over) return const SizedBox.shrink();

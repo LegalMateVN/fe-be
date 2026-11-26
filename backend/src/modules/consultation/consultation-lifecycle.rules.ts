@@ -131,9 +131,38 @@ export function canSubmitSummary(consultation: {
   return consultation.status === ConsultationStatus.IN_PROGRESS;
 }
 
+// When the room closes (§4 "Kết thúc"): the end time plus a few minutes
+// (roomGraceMinutes) to finish the sentence. From then on nobody can
+// message or call in it, while the lawyer can still send the outcome.
+export function roomClosesAt(endAt: Date, roomGraceMinutes: number): Date {
+  return new Date(endAt.getTime() + roomGraceMinutes * MINUTE_MS);
+}
+
+// The earliest end time an in-progress consultation can have and still
+// have its room open at `now` — the SQL side of isRoomOpen, for
+// `endAt > :value`.
+export function roomOpenEndAfter(now: Date, roomGraceMinutes: number): Date {
+  return new Date(now.getTime() - roomGraceMinutes * MINUTE_MS);
+}
+
+// The two of them may still talk: the consultation is running and its
+// room has not closed. Also what makes a lawyer busy (§4, "Trạng thái
+// sẵn sàng"): once the room closes they can take the next client while
+// the outcome is still to write.
+export function isRoomOpen(
+  consultation: { status: ConsultationStatus; endAt: Date },
+  now: Date,
+  roomGraceMinutes: number,
+): boolean {
+  return (
+    consultation.status === ConsultationStatus.IN_PROGRESS &&
+    now < roomClosesAt(consultation.endAt, roomGraceMinutes)
+  );
+}
+
 // The time is up and the outcome never came (§4 "Kết thúc"). Nothing moves
-// such a consultation on its own — the cron only reminds the lawyer — so
-// the money stays held until an admin looks at it.
+// such a consultation on its own — the room closes and the cron reminds
+// the lawyer — so the money stays held until an admin looks at it.
 export function isAwaitingOutcome(
   consultation: { status: ConsultationStatus; endAt: Date },
   now: Date,

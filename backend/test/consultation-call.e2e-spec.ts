@@ -351,6 +351,35 @@ describe('ConsultationCallService (database)', () => {
     expect(await missedCalls(room.lawyer.user.id)).toHaveLength(0);
   });
 
+  // Calls close with the room, roomGraceMinutes after the end (§4, "Kết
+  // thúc"): one going on in the grace minutes carries on, then is cut.
+  it('ends a call when the room closes, and lets none start after', async () => {
+    const room = await openRoom();
+    const grace = fixtures.settings.roomGraceMinutes;
+    const endAgo = async (minutes: number) => {
+      const endAt = new Date(Date.now() - minutes * MINUTE_MS);
+      await dataSource.manager.update(Consultation, room.consultation.id, {
+        startAt: new Date(endAt.getTime() - DURATION_MINUTES * MINUTE_MS),
+        endAt,
+      });
+    };
+
+    await endAgo(1);
+    await calls.join(asClient(room), room.consultation.slug);
+    await calls.join(asLawyer(room), room.consultation.slug);
+    await calls.sweep();
+    expect((await callOf(room)).endedAt).toBeNull();
+
+    await endAgo(grace + 1);
+    await calls.sweep();
+    const call = await callOf(room);
+    expect(call.endReason).toBe(CallEndReason.SESSION_ENDED);
+    expect(call.durationSeconds).not.toBeNull();
+    await expect(
+      calls.join(asClient(room), room.consultation.slug),
+    ).rejects.toThrow(ConflictException);
+  });
+
   it('leaves a call that is really happening alone', async () => {
     const room = await openRoom();
     const calling = await calls.join(asClient(room), room.consultation.slug);

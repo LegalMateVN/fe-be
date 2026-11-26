@@ -519,6 +519,82 @@ void main() {
     );
   });
 
+  // phase2-data-model.md §4, "Vắng mặt": still absent noShowCancelMinutes in,
+  // the client may cancel with everything back.
+  testWidgets('a lawyer who has not turned up can be given up on', (
+    tester,
+  ) async {
+    final running = consultationJson(status: 'in_progress', canCancel: false);
+    backend
+      ..on(
+        'GET /consultations/c-1',
+        (_) => FakeResponse.ok({
+          ...consultationDetailJson(running),
+          'attendance': {
+            'lawyerPresent': false,
+            'cancelFrom': iso(
+              DateTime.now().subtract(const Duration(minutes: 1)),
+            ),
+            'canCancel': true,
+          },
+        }),
+      )
+      ..on(
+        'POST /consultations/c-1/cancel-absent',
+        (_) => FakeResponse.ok({
+          ...consultationDetailJson({
+            ...running,
+            'status': 'cancelled',
+            'settlementStatus': 'refunded',
+            'lawyerNoShow': true,
+          }),
+          'attendance': null,
+        }),
+      );
+    await open(tester, Routes.consultation('c-1'));
+
+    expect(find.byKey(const Key('consultation.absence')), findsOneWidget);
+    expect(find.text('The lawyer has not turned up'), findsOneWidget);
+    await tapKey(tester, 'consultation.absenceCancel');
+    expect(
+      find.text('Cancel because the lawyer did not turn up?'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancel and refund').last);
+    await tester.pumpAndSettle();
+
+    expect(
+      backend.requestsTo('POST /consultations/c-1/cancel-absent'),
+      hasLength(1),
+    );
+    expect(find.byKey(const Key('consultation.absence')), findsNothing);
+    expect(
+      find.text('The lawyer did not turn up, so the booking was cancelled.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('before the wait is over the card only says when', (
+    tester,
+  ) async {
+    backend.on(
+      'GET /consultations/c-1',
+      (_) => FakeResponse.ok({
+        ...consultationDetailJson(
+          consultationJson(status: 'in_progress', canCancel: false),
+        ),
+        'attendance': {
+          'lawyerPresent': false,
+          'cancelFrom': iso(DateTime.now().add(const Duration(hours: 1))),
+          'canCancel': false,
+        },
+      }),
+    );
+    await open(tester, Routes.consultation('c-1'));
+    expect(find.byKey(const Key('consultation.absence')), findsOneWidget);
+    expect(find.byKey(const Key('consultation.absenceCancel')), findsNothing);
+  });
+
   test('consultation notifications open the consultation for a client', () {
     AppNotification notification(String type, [String? slug]) =>
         AppNotification.fromJson({

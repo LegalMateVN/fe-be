@@ -15,6 +15,7 @@ import {
 } from "@/components/consultation/consultation-detail-parts";
 import { OpenChatCard } from "@/components/consultation/open-chat-card";
 import { InstantCountdown } from "@/components/consultation/instant-countdown";
+import { LawyerAbsenceCard } from "@/components/consultation/lawyer-absence-card";
 import { ConsultationOutcomeView } from "@/components/consultation/consultation-outcome";
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
 import { ReasonDialog } from "@/components/consultation/reason-dialog";
@@ -160,6 +161,13 @@ function MyConsultation() {
             )}
           </section>
 
+          {consultation.attendance && !consultation.attendance.lawyerPresent && (
+            <LawyerAbsenceCard
+              consultation={consultation}
+              attendance={consultation.attendance}
+              onCancelled={setConsultation}
+            />
+          )}
           {consultation.conversationSlug && (
             <OpenChatCard
               conversationSlug={consultation.conversationSlug}
@@ -492,11 +500,13 @@ function clientNotice(
         <>
           <p>
             {t(
-              consultation.cancelledBy === "admin"
-                ? "consultations.noticeCancelledByAdmin"
-                : consultation.cancelledBy === "lawyer"
-                  ? "consultations.noticeCancelledByLawyer"
-                  : "consultations.noticeCancelledByYou",
+              consultation.lawyerNoShow
+                ? "consultations.noticeLawyerNoShow"
+                : consultation.cancelledBy === "admin"
+                  ? "consultations.noticeCancelledByAdmin"
+                  : consultation.cancelledBy === "lawyer"
+                    ? "consultations.noticeCancelledByLawyer"
+                    : "consultations.noticeCancelledByYou",
             )}
           </p>
           {reason}

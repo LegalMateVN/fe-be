@@ -78,6 +78,13 @@ export class UpdatePlatformSettingDto {
   @Max(30)
   roomGraceMinutes?: number;
 
+  @ApiPropertyOptional({ minimum: 1, maximum: 60, example: 10 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(60)
+  noShowCancelMinutes?: number;
+
   @ApiPropertyOptional({ minimum: 0, maximum: 720, example: 72 })
   @IsOptional()
   @IsInt()

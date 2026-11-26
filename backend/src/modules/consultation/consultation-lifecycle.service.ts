@@ -30,7 +30,9 @@ import { User } from '../user/entities/user.entity';
 import { WalletService } from '../wallet/wallet.service';
 import { InvoiceService } from '../invoice/invoice.service';
 import {
+  ABSENCE_REMINDER_LEAD_MINUTES,
   CancelActor,
+  canCancelForAbsence,
   cancelDeadline,
   canRespond,
   canSubmitSummary,
@@ -461,51 +463,109 @@ export class ConsultationLifecycleService {
     const consultation = await this.load({ id: consultationId });
     if (consultation?.status !== IN_PROGRESS) return false;
     return this.dataSource.transaction(async (manager) => {
-      const joined = await manager.getRepository(ConsultationEvent).findOne({
-        where: {
-          consultationId,
-          type: ConsultationEventType.LAWYER_JOINED,
-        },
-        select: ['id'],
+      if (await this.lawyerTurnedUp(manager, consultationId)) return false;
+      return this.cancelNoShowIn(manager, consultation, null, {
+        sql: '"endAt" <= :now',
+        params: { now },
       });
-      if (joined) return false;
-      const moved = await this.move(
-        manager,
-        consultation,
-        CANCELLED,
-        null,
-        { settlementStatus: SettlementStatus.REFUNDED },
-        { sql: '"endAt" <= :now', params: { now } },
-      );
-      if (!moved) return false;
-      await this.refund(manager, consultation);
-      await manager.increment(
-        LawyerProfile,
-        { id: consultation.lawyerProfileId },
-        'noShowCount',
-        1,
-      );
-      // noShow lets the frontend word it as "the lawyer did not join"
-      // rather than a plain cancellation. The client is told what came
-      // back, like every other refund.
-      await this.notify(
-        manager,
-        consultation.userId,
-        NotificationType.CONSULTATION_CANCELLED,
-        consultation,
-        consultation.lawyerProfile.user,
-        { amount: consultation.price, reason: null, noShow: 1 },
-      );
-      await this.notify(
-        manager,
-        consultation.lawyerProfile.userId,
-        NotificationType.CONSULTATION_CANCELLED,
-        consultation,
-        consultation.user,
-        { reason: null, noShow: 1 },
-      );
-      return true;
     });
+  }
+
+  // The client giving up on a lawyer who has not turned up
+  // noShowCancelMinutes in (§4, "Vắng mặt"): the same as the no-show run
+  // at the end, only sooner — a full refund, and it counts against the
+  // lawyer. The row is locked so a message or call from the lawyer at the
+  // same moment cannot slip in between the check and the cancel.
+  async cancelForAbsence(clientId: number, slug: string): Promise<void> {
+    const consultation = await this.findForClientOrThrow(clientId, slug);
+    const { noShowCancelMinutes } = await this.platformSettingsService.get();
+    const now = new Date();
+    await this.dataSource.transaction(async (manager) => {
+      const current = await manager.findOne(Consultation, {
+        where: { id: consultation.id },
+        select: { id: true, status: true, startAt: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      const present = await this.lawyerTurnedUp(manager, consultation.id);
+      if (
+        !current ||
+        !canCancelForAbsence(current, present, now, noShowCancelMinutes)
+      ) {
+        throw new ConflictException(
+          t('consultation.cannotCancelForAbsence', {
+            minutes: noShowCancelMinutes,
+          }),
+        );
+      }
+      consultation.status = current.status;
+      const cancelled = await this.cancelNoShowIn(
+        manager,
+        consultation,
+        clientId,
+      );
+      if (!cancelled) {
+        throw new ConflictException(t('consultation.statusChanged'));
+      }
+    });
+  }
+
+  // The lawyer has sent a message, or made or answered a call, since the
+  // start (lawyer_joined, §4 "Vắng mặt").
+  private async lawyerTurnedUp(
+    manager: EntityManager,
+    consultationId: number,
+  ): Promise<boolean> {
+    return manager.getRepository(ConsultationEvent).exists({
+      where: { consultationId, type: ConsultationEventType.LAWYER_JOINED },
+    });
+  }
+
+  // A no-show's writes: cancelled with nobody as the canceller (which is
+  // how the views tell a no-show from a cancellation), everything back to
+  // the client, one more no-show on the lawyer's record, and both told.
+  // `actorId` is the client who gave up waiting, or null for the cron.
+  private async cancelNoShowIn(
+    manager: EntityManager,
+    consultation: LoadedConsultation,
+    actorId: number | null,
+    extra?: ExtraCondition,
+  ): Promise<boolean> {
+    const moved = await this.move(
+      manager,
+      consultation,
+      CANCELLED,
+      actorId,
+      { settlementStatus: SettlementStatus.REFUNDED },
+      extra,
+    );
+    if (!moved) return false;
+    await this.refund(manager, consultation);
+    await manager.increment(
+      LawyerProfile,
+      { id: consultation.lawyerProfileId },
+      'noShowCount',
+      1,
+    );
+    // noShow lets the frontend word it as "the lawyer did not turn up"
+    // rather than a plain cancellation. The client is told what came
+    // back, like every other refund.
+    await this.notify(
+      manager,
+      consultation.userId,
+      NotificationType.CONSULTATION_CANCELLED,
+      consultation,
+      consultation.lawyerProfile.user,
+      { amount: consultation.price, reason: null, noShow: 1 },
+    );
+    await this.notify(
+      manager,
+      consultation.lawyerProfile.userId,
+      NotificationType.CONSULTATION_CANCELLED,
+      consultation,
+      consultation.user,
+      { reason: null, noShow: 1 },
+    );
+    return true;
   }
 
   async start(consultationId: number, now = new Date()): Promise<boolean> {
@@ -615,6 +675,56 @@ export class ConsultationLifecycleService {
       );
       return true;
     });
+  }
+
+  // The lawyer has not turned up a few minutes before the client may
+  // cancel (§4, "Vắng mặt"): warned once, with how long is left.
+  async remindAbsentLawyer(consultationId: number): Promise<boolean> {
+    const sent = await this.remindOnce(
+      consultationId,
+      IN_PROGRESS,
+      ReminderKind.ABSENCE_LAWYER,
+      async (manager, consultation) => {
+        if (await this.lawyerTurnedUp(manager, consultationId)) return;
+        const { noShowCancelMinutes } =
+          await this.platformSettingsService.get();
+        await this.notify(
+          manager,
+          consultation.lawyerProfile.userId,
+          NotificationType.CONSULTATION_ABSENCE_REMINDER,
+          consultation,
+          consultation.user,
+          {
+            minutes: Math.min(
+              ABSENCE_REMINDER_LEAD_MINUTES,
+              noShowCancelMinutes,
+            ),
+          },
+        );
+      },
+    );
+    return sent !== null;
+  }
+
+  // Still absent noShowCancelMinutes in: the client is told, once, that
+  // they may cancel with a full refund (cancelForAbsence).
+  async offerAbsenceCancel(consultationId: number): Promise<boolean> {
+    const sent = await this.remindOnce(
+      consultationId,
+      IN_PROGRESS,
+      ReminderKind.ABSENCE_CLIENT,
+      async (manager, consultation) => {
+        if (await this.lawyerTurnedUp(manager, consultationId)) return;
+        await this.notify(
+          manager,
+          consultation.userId,
+          NotificationType.CONSULTATION_ABSENCE_CANCELLABLE,
+          consultation,
+          consultation.lawyerProfile.user,
+        );
+      },
+    );
+    return sent !== null;
   }
 
   // The outcome is still missing an hour, then a day, after the end: the

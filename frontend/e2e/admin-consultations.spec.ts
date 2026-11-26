@@ -94,7 +94,8 @@ test.describe.serial("admin consultations", () => {
     });
     slug = (await booked.json()).data.slug;
     await request.post(`${API_URL}/lawyer/consultations/${slug}/accept`, { headers: lawyerHeaders });
-    // Running: both open the room (which records their joins) and write.
+    // Running: both open the room and write — the client's opening and the
+    // lawyer's message are what record that each turned up (§4, "Vắng mặt").
     await startConsultationNow(slug);
     const mine = await request.get(`${API_URL}/consultations/${slug}`, {
       headers: { Authorization: `Bearer ${client.token}` },
@@ -187,11 +188,11 @@ test.describe.serial("admin consultations", () => {
     await expect(log.nth(1)).toContainText("Chờ xác nhận → Đã xác nhận");
     await expect(log.nth(1)).toContainText("Luật sư");
     await expect(log.nth(2)).toContainText("Khách vào phòng chat");
-    await expect(log.nth(3)).toContainText("Luật sư vào phòng chat");
+    await expect(log.nth(3)).toContainText("Luật sư có mặt (nhắn tin hoặc gọi)");
 
     // The lawyer did turn up, so it is the admin's call, on the messages.
     const panel = adminPage.getByTestId("admin-overdue");
-    await expect(panel).toContainText("Luật sư đã vào phòng chat lúc");
+    await expect(panel).toContainText("Luật sư đã có mặt (nhắn tin hoặc gọi) lúc");
     const transcript = adminPage.getByTestId("admin-transcript");
     await expect(transcript.getByRole("listitem")).toHaveCount(2);
     await expect(transcript.getByRole("listitem").nth(0)).toContainText(clientMessage);

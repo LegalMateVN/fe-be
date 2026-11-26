@@ -210,6 +210,8 @@ describe('ConsultationCallService (database)', () => {
       ConsultationEventType.STATUS_CHANGED,
       ConsultationEventType.STATUS_CHANGED,
       ConsultationEventType.CALL_STARTED,
+      // Picking up is the lawyer turning up (§4, "Vắng mặt").
+      ConsultationEventType.LAWYER_JOINED,
       ConsultationEventType.CALL_ANSWERED,
     ]);
   });
@@ -377,6 +379,28 @@ describe('ConsultationCallService (database)', () => {
     await expect(
       calls.join(asClient(room), room.consultation.slug),
     ).rejects.toThrow(ConflictException);
+  });
+
+  // §4, "Vắng mặt": a call the lawyer makes (answered or not) or answers is
+  // them turning up; one the client makes and nobody answers is not.
+  it('counts the lawyer calling or picking up as turning up', async () => {
+    const presence = (room: Room) =>
+      dataSource.manager.countBy(ConsultationEvent, {
+        consultationId: room.consultation.id,
+        type: ConsultationEventType.LAWYER_JOINED,
+      });
+
+    const ringing = await openRoom();
+    await calls.join(asClient(ringing), ringing.consultation.slug);
+    await expect(presence(ringing)).resolves.toBe(0);
+    await calls.join(asLawyer(ringing), ringing.consultation.slug);
+    await expect(presence(ringing)).resolves.toBe(1);
+
+    const calling = await openRoom();
+    await calls.join(asLawyer(calling), calling.consultation.slug);
+    await calls.end(asLawyer(calling), calling.consultation.slug);
+    await calls.join(asLawyer(calling), calling.consultation.slug);
+    await expect(presence(calling)).resolves.toBe(1);
   });
 
   it('leaves a call that is really happening alone', async () => {

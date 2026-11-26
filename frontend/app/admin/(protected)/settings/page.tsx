@@ -65,6 +65,7 @@ const SECTIONS: { title: TranslationKey; fields: FieldConfig[] }[] = [
       { field: "reminderBeforeMinutes", label: "adminSettings.reminderBeforeMinutes", unit: "minutes", min: 0, max: 120 },
       { field: "joinEarlyMinutes", label: "adminSettings.joinEarlyMinutes", unit: "minutes", min: 0, max: 30 },
       { field: "roomGraceMinutes", label: "adminSettings.roomGraceMinutes", unit: "minutes", min: 0, max: 30 },
+      { field: "noShowCancelMinutes", label: "adminSettings.noShowCancelMinutes", unit: "minutes", min: 1, max: 60 },
       { field: "earningHoldHours", label: "adminSettings.earningHoldHours", unit: "hours", min: 0, max: 720 },
     ],
   },

@@ -24,6 +24,7 @@ describe('LegalService', () => {
     scheduleHorizonDays: 14,
     joinEarlyMinutes: 5,
     roomGraceMinutes: 5,
+    noShowCancelMinutes: 10,
     earningHoldHours: 72,
     minWithdrawalAmount: 50000,
     dailyWithdrawalLimit: 20000000,

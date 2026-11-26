@@ -93,6 +93,7 @@ class ConsultationNotice extends StatelessWidget {
         p.surfaceMuted,
         [
           switch (c.cancelledBy) {
+            _ when c.lawyerNoShow => l10n.consultationNoticeLawyerNoShow,
             CancelledBy.admin => l10n.consultationNoticeCancelledByAdmin,
             CancelledBy.lawyer => l10n.consultationNoticeCancelledByLawyer,
             _ => l10n.consultationNoticeCancelledByYou,

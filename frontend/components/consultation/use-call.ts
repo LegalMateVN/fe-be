@@ -4,7 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
-import { CallStartError, VoiceCall } from "@/lib/realtime/agora-rtc";
+import {
+  CallStartError,
+  VoiceCall,
+  type VideoFit,
+} from "@/lib/realtime/agora-rtc";
 import * as callService from "@/services/call.service";
 import type { ActiveCall } from "@/types/conversation";
 
@@ -36,6 +40,10 @@ export function useCall({
   // a call is sound first, and a refused camera never ends the call.
   const [cameraOn, setCameraOn] = useState(false);
   const [remoteVideo, setRemoteVideo] = useState(false);
+  // The other side's microphone is off.
+  const [remoteMuted, setRemoteMuted] = useState(false);
+  // The other side's picture whole (blurred around) or filling the window.
+  const [remoteFit, setRemoteFit] = useState<VideoFit>("contain");
   const [busy, setBusy] = useState<"connect" | "end" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -44,6 +52,7 @@ export function useCall({
     voiceRef.current ??= new VoiceCall({
       onRemoteAudio: () => undefined,
       onRemoteVideo: setRemoteVideo,
+      onRemoteMuted: setRemoteMuted,
       // A consultation can outlive a token; the same request issues the
       // next one.
       onTokenExpiring: async () => {
@@ -66,6 +75,7 @@ export function useCall({
     setMuted(false);
     setCameraOn(false);
     setRemoteVideo(false);
+    setRemoteMuted(false);
   }, []);
 
   // Leaving the room (or the page) must not leave a microphone open.
@@ -187,6 +197,8 @@ export function useCall({
     muted,
     cameraOn,
     remoteVideo,
+    remoteMuted,
+    remoteFit,
     busy,
     error,
     now,
@@ -198,6 +210,13 @@ export function useCall({
       voiceRef.current?.attachLocalVideo(element),
     attachRemoteVideo: (element: HTMLElement | null) =>
       voiceRef.current?.attachRemoteVideo(element),
+    attachRemoteBackdrop: (element: HTMLVideoElement | null) =>
+      voiceRef.current?.attachRemoteBackdrop(element),
+    toggleRemoteFit: () => {
+      const next = remoteFit === "contain" ? "cover" : "contain";
+      setRemoteFit(next);
+      voiceRef.current?.setRemoteFit(next);
+    },
   };
 }
 

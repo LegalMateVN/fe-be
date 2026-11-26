@@ -415,6 +415,8 @@ const vi = {
   'message.badCursor': 'Trang tin nhắn không hợp lệ',
   'message.no_active_consultation':
     'Chỉ nhắn tin được khi buổi tư vấn đang diễn ra, hoặc trước giờ hẹn {minutes} phút',
+  'message.consultation_ended':
+    'Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng',
   'message.attachmentEmpty': 'File rỗng',
   'message.attachmentTooLarge': 'File tối đa 10MB',
   'message.attachmentTypeNotAllowed':
@@ -883,6 +885,8 @@ const en: Record<keyof typeof vi, string> = {
   'message.badCursor': 'Invalid message page',
   'message.no_active_consultation':
     'You can only send messages while the consultation is in progress, or {minutes} minutes before it starts',
+  'message.consultation_ended':
+    'The consultation is over and its room has closed',
   'message.attachmentEmpty': 'The file is empty',
   'message.attachmentTooLarge': 'A file can be at most 10MB',
   'message.attachmentTypeNotAllowed':

@@ -8,7 +8,8 @@ import 'call_clock.dart';
 // What the call is doing (calling, connecting, in a call with its clock)
 // and, once it is answered, how long the consultation has left: a call
 // eats into the consultation's own time. The time left turns amber in its
-// last minutes.
+// last minutes; past the end it counts down to the room closing, when the
+// call ends (§4, "Kết thúc").
 class CallStatusText extends StatelessWidget {
   const CallStatusText({
     super.key,
@@ -16,6 +17,7 @@ class CallStatusText extends StatelessWidget {
     required this.partyName,
     required this.joined,
     required this.endAt,
+    this.closesAt,
     this.center = false,
   });
 
@@ -24,6 +26,9 @@ class CallStatusText extends StatelessWidget {
   final bool joined;
   // When the consultation ends; null outside one.
   final DateTime? endAt;
+  // When the room closes, and the call with it: the end plus a few
+  // minutes.
+  final DateTime? closesAt;
   final bool center;
 
   @override
@@ -32,6 +37,7 @@ class CallStatusText extends StatelessWidget {
     final style = Theme.of(context).textTheme.bodyMedium;
     final align = center ? TextAlign.center : TextAlign.start;
     final endAt = this.endAt;
+    final closesAt = this.closesAt;
     final answered = call?.answeredAt != null;
     return CallTicker(
       active: call != null,
@@ -55,7 +61,18 @@ class CallStatusText extends StatelessWidget {
               textAlign: align,
               style: style?.copyWith(color: Colors.white70),
             ),
-            if (answered && endAt != null && left != null)
+            if (answered &&
+                endAt != null &&
+                closesAt != null &&
+                !now.isBefore(endAt) &&
+                now.isBefore(closesAt))
+              Text(
+                l10n.callRoomClosingIn(callTimeLeft(closesAt, now)),
+                key: const Key('call.roomClosing'),
+                textAlign: align,
+                style: style?.copyWith(color: CallColors.warning),
+              )
+            else if (answered && endAt != null && left != null)
               Text(
                 l10n.callTimeLeft(callTimeLeft(endAt, now)),
                 key: const Key('call.timeLeft'),

@@ -47,6 +47,11 @@ export class PlatformSetting {
   @Column({ type: 'int' })
   joinEarlyMinutes: number;
 
+  // How long the room stays open after the end time, before messages and
+  // calls close (§4, "Kết thúc").
+  @Column({ type: 'int' })
+  roomGraceMinutes: number;
+
   @Column({ type: 'int' })
   earningHoldHours: number;
 

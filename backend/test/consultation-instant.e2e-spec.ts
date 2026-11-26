@@ -303,5 +303,19 @@ describe('Instant consultations (database)', () => {
     const { row } = await ask(ready);
     await lifecycle.accept(ready.user.id, row.slug);
     expect(await slugs()).not.toContain(ready.profile.slug);
+
+    // Its room closed (§4, "Kết thúc"): free again, though the outcome is
+    // still to write — listed, shown as available, and can be asked.
+    const grace = fixtures.settings.roomGraceMinutes;
+    const endAt = new Date(Date.now() - (grace + 1) * MINUTE_MS);
+    await dataSource.manager.update(Consultation, row.id, {
+      startAt: new Date(endAt.getTime() - DURATION_MINUTES * MINUTE_MS),
+      endAt,
+    });
+    expect((await reload(row.id)).status).toBe(ConsultationStatus.IN_PROGRESS);
+    expect(await slugs()).toContain(ready.profile.slug);
+    const profile = await directory.findProfile(ready.profile.slug);
+    expect(profile.availabilityStatus).toBe(AvailabilityStatus.AVAILABLE_NOW);
+    await expect(ask(ready)).resolves.toBeDefined();
   });
 });

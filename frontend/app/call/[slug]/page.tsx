@@ -12,6 +12,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
 
 import { useCall } from "@/components/consultation/use-call";
+import { countdownText, useRoomClosing } from "@/components/consultation/use-room-closing";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useDocumentTitle } from "@/hooks/use-document-title";
@@ -72,6 +73,10 @@ function CallWindow({ conversationSlug }: { conversationSlug: string }) {
   }, [hasHydrated, token, load, syncTick]);
 
   const consultationSlug = room?.activeConsultation?.slug ?? null;
+  // The call ends with the room, a few minutes after the consultation's
+  // end (§4, "Kết thúc"): counted down here, and the room refetched at the
+  // closing time, which drops the call.
+  const closingIn = useRoomClosing(room?.activeConsultation, () => void load());
   const call = useCall({
     consultationSlug,
     activeCall: room?.activeCall ?? null,
@@ -148,7 +153,15 @@ function CallWindow({ conversationSlug }: { conversationSlug: string }) {
       </Centered>
     );
   }
-  if (over) return <Centered>{t("call.ended")}</Centered>;
+  if (over) {
+    return (
+      <Centered>
+        {room.blockedReason === "consultation_ended"
+          ? t("call.endedRoomClosed")
+          : t("call.ended")}
+      </Centered>
+    );
+  }
   if (!room.canCall && !room.activeCall) {
     return (
       <Centered>
@@ -253,6 +266,15 @@ function CallWindow({ conversationSlug }: { conversationSlug: string }) {
         ) : null}
       </div>
 
+      {closingIn !== null ? (
+        <p
+          role="status"
+          data-testid="call-room-closing"
+          className="bg-amber-500/90 px-4 py-2 text-center text-sm text-black"
+        >
+          {interpolate(t("call.roomClosingIn"), { time: countdownText(closingIn) })}
+        </p>
+      ) : null}
       {call.error ? (
         <p
           role="alert"

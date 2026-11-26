@@ -99,6 +99,8 @@ Map<String, dynamic> roomJson({
   String? callBlockedReason = 'not_a_call_service',
   Map<String, dynamic>? activeCall,
   DateTime? endAt,
+  DateTime? closesAt,
+  Map<String, dynamic>? endedConsultation,
 }) => {
   'conversationSlug': slug,
   'otherParty': party ?? partyJson(),
@@ -109,9 +111,11 @@ Map<String, dynamic> roomJson({
           'startAt': '2026-11-10T08:00:00.000Z',
           'endAt':
               endAt?.toUtc().toIso8601String() ?? '2026-11-10T09:00:00.000Z',
+          'closesAt': closesAt?.toUtc().toIso8601String(),
           'hasStarted': hasStarted,
         }
       : null,
+  'endedConsultation': endedConsultation,
   'canSend': canSend,
   'blockedReason': blockedReason,
   'roomOpensBeforeMinutes': 15,

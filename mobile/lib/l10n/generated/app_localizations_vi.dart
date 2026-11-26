@@ -3406,6 +3406,22 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get chatBlockedConsultationEnded =>
+      'Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng. Luật sư sẽ gửi kết quả tư vấn cho bạn.';
+
+  @override
+  String get chatBlockedConsultationEndedLawyer =>
+      'Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng. Hãy gửi kết quả tư vấn để hoàn thành phiên.';
+
+  @override
+  String get chatSendOutcome => 'Gửi kết quả tư vấn';
+
+  @override
+  String chatRoomClosingIn(String time) {
+    return 'Đã hết giờ tư vấn. Phòng sẽ đóng sau $time, sau đó không nhắn tin hay gọi được nữa.';
+  }
+
+  @override
   String get chatBlockedDeleted => 'Bạn không thể nhắn cho tài khoản này nữa.';
 
   @override
@@ -3528,6 +3544,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callEnded => 'Cuộc gọi đã kết thúc.';
 
   @override
+  String get callEndedRoomClosed =>
+      'Buổi tư vấn đã kết thúc nên cuộc gọi đã dừng.';
+
+  @override
   String get callBack => 'Quay lại';
 
   @override
@@ -3582,6 +3602,11 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String callTimeLeft(String time) {
     return 'Buổi tư vấn còn $time';
+  }
+
+  @override
+  String callRoomClosingIn(String time) {
+    return 'Hết giờ · cuộc gọi kết thúc sau $time';
   }
 
   @override

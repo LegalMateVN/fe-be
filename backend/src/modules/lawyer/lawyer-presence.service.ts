@@ -1,9 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThan, Not, Repository } from 'typeorm';
+import { LessThan, MoreThan, Not, Repository } from 'typeorm';
+import { roomOpenEndAfter } from '../consultation/consultation-lifecycle.rules';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { ConsultationStatus } from '../consultation/enums/consultation.enums';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { LawyerProfile } from './entities/lawyer-profile.entity';
 import { AvailabilityStatus } from './enums/lawyer.enums';
 
@@ -15,7 +17,7 @@ const PRESENCE_TIMEOUT_MS = 2 * 60_000;
 //
 // Only offline / online / available_now are ever stored: `busy` is worked
 // out when the profile is read, from whether a consultation of theirs is
-// in progress. Storing it would mean remembering what to go back to when
+// in progress with its room still open (§4, "Kết thúc"). Storing it would mean remembering what to go back to when
 // the consultation ends, and losing that on a crash; deriving it cannot
 // get stuck.
 @Injectable()
@@ -27,6 +29,7 @@ export class LawyerPresenceService {
     private readonly profiles: Repository<LawyerProfile>,
     @InjectRepository(Consultation)
     private readonly consultations: Repository<Consultation>,
+    private readonly platformSettings: PlatformSettingsService,
   ) {}
 
   // Called on every realtime heartbeat. Only lifts offline → online; a
@@ -70,8 +73,13 @@ export class LawyerPresenceService {
     stored: AvailabilityStatus,
   ): Promise<AvailabilityStatus> {
     if (stored === AvailabilityStatus.OFFLINE) return stored;
+    const { roomGraceMinutes } = await this.platformSettings.get();
     const busy = await this.consultations.exists({
-      where: { lawyerProfileId, status: ConsultationStatus.IN_PROGRESS },
+      where: {
+        lawyerProfileId,
+        status: ConsultationStatus.IN_PROGRESS,
+        endAt: MoreThan(roomOpenEndAfter(new Date(), roomGraceMinutes)),
+      },
     });
     return busy ? AvailabilityStatus.BUSY : stored;
   }

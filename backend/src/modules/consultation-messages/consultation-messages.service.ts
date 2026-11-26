@@ -9,9 +9,13 @@ import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model, Types } from 'mongoose';
-import { In, LessThanOrEqual, Repository } from 'typeorm';
+import { In, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { fixMulterFilenameEncoding } from 'src/common/multer-filename.util';
 import { t } from '../../i18n/messages';
+import {
+  roomClosesAt,
+  roomOpenEndAfter,
+} from '../consultation/consultation-lifecycle.rules';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
 import {
@@ -146,8 +150,13 @@ interface OpenRoom {
 
 // Why the composer is closed, for the frontend to word
 // (phase2-data-model.md §4 and §7).
+// consultation_ended: the room of the consultation closed with the
+// outcome still to come (§4, "Kết thúc").
 export type SendBlockedReason =
-  'no_active_consultation' | 'recipient_deleted' | 'recipient_inactive';
+  | 'no_active_consultation'
+  | 'consultation_ended'
+  | 'recipient_deleted'
+  | 'recipient_inactive';
 
 // The messages of one (client, lawyer) thread, stored in MongoDB
 // (phase2-data-model.md §3.2).
@@ -483,6 +492,7 @@ export class ConsultationMessagesService {
     const blocked = await this.sendBlockedReason(
       party.otherUserId,
       consultation,
+      consultation ? null : await this.endedConsultation(party.conversation.id),
     );
     if (blocked) {
       throw new BadRequestException(
@@ -756,10 +766,15 @@ export class ConsultationMessagesService {
       viewer.isLawyer,
     );
     const consultation = await this.activeConsultation(party.conversation.id);
+    const ended = consultation
+      ? null
+      : await this.endedConsultation(party.conversation.id);
     const blocked = await this.sendBlockedReason(
       party.otherUserId,
       consultation,
+      ended,
     );
+    const { roomGraceMinutes } = await this.platformSettings.get();
     const unread = await this.unreadByConversation(viewer.userId, [
       party.conversation.id,
     ]);
@@ -777,8 +792,12 @@ export class ConsultationMessagesService {
             serviceName: consultation.serviceName,
             startAt: consultation.startAt,
             endAt: consultation.endAt,
+            closesAt: roomClosesAt(consultation.endAt, roomGraceMinutes),
             hasStarted: consultation.status === ConsultationStatus.IN_PROGRESS,
           }
+        : null,
+      endedConsultation: ended
+        ? { slug: ended.slug, serviceName: ended.serviceName }
         : null,
       canSend: blocked === null,
       blockedReason: blocked,
@@ -949,10 +968,12 @@ export class ConsultationMessagesService {
   }
 
   // Why this thread's composer is closed, or null when it is open. The
-  // caller passes the live consultation it already looked up.
+  // caller passes the live consultation it already looked up, and when
+  // there is none the one whose room closed waiting for its outcome.
   async sendBlockedReason(
     otherUserId: number,
     consultation: Consultation | null,
+    ended: Consultation | null = null,
   ): Promise<SendBlockedReason | null> {
     // withDeleted, because a deleted account still shows in the thread as
     // "Tài khoản đã xoá" (§7) — it must be found to be refused.
@@ -963,14 +984,16 @@ export class ConsultationMessagesService {
     });
     if (!other || other.deletedAt) return 'recipient_deleted';
     if (!other.isActive) return 'recipient_inactive';
-    if (!consultation) return 'no_active_consultation';
-    return null;
+    if (consultation) return null;
+    return ended ? 'consultation_ended' : 'no_active_consultation';
   }
 
   // The consultation this thread may talk in right now: the one in
   // progress, or one that is confirmed and about to start — §1 opens the
   // room `joinEarlyMinutes` ahead, so the client can send the contract or
-  // some context before the clock starts.
+  // some context before the clock starts. One in progress only until its
+  // room closes, `roomGraceMinutes` after the end (§4, "Kết thúc"); it
+  // stays in progress until the outcome comes, but nobody talks in it.
   //
   // The EXCLUDE constraints of §3.2 keep live consultations from
   // overlapping, but back-to-back ones mean both can qualify at once (the
@@ -979,12 +1002,17 @@ export class ConsultationMessagesService {
   async activeConsultation(
     conversationId: number,
   ): Promise<Consultation | null> {
-    const opensFrom = new Date(
-      Date.now() + (await this.roomOpensBeforeMinutes()) * 60_000,
-    );
+    const { joinEarlyMinutes, roomGraceMinutes } =
+      await this.platformSettings.get();
+    const now = new Date();
+    const opensFrom = new Date(now.getTime() + joinEarlyMinutes * 60_000);
     const candidates = await this.consultations.find({
       where: [
-        { conversationId, status: ConsultationStatus.IN_PROGRESS },
+        {
+          conversationId,
+          status: ConsultationStatus.IN_PROGRESS,
+          endAt: MoreThan(roomOpenEndAfter(now, roomGraceMinutes)),
+        },
         {
           conversationId,
           status: ConsultationStatus.CONFIRMED,
@@ -1000,6 +1028,24 @@ export class ConsultationMessagesService {
       candidates[0] ??
       null
     );
+  }
+
+  // The consultation of this thread whose room has closed with the outcome
+  // still to come — what the composer explains itself with, and where the
+  // lawyer is sent to write the outcome. The latest one, should there be
+  // several.
+  async endedConsultation(
+    conversationId: number,
+  ): Promise<Consultation | null> {
+    const { roomGraceMinutes } = await this.platformSettings.get();
+    return this.consultations.findOne({
+      where: {
+        conversationId,
+        status: ConsultationStatus.IN_PROGRESS,
+        endAt: LessThanOrEqual(roomOpenEndAfter(new Date(), roomGraceMinutes)),
+      },
+      order: { endAt: 'DESC' },
+    });
   }
 
   async roomOpensBeforeMinutes(): Promise<number> {
@@ -1178,10 +1224,18 @@ export interface ChatRoom {
     serviceName: string;
     startAt: Date;
     endAt: Date;
+    // When the room closes: the end plus roomGraceMinutes (§4, "Kết
+    // thúc"). Between the two the frontend counts down to it; at it the
+    // composer and the call close, which the next fetch of the room says.
+    closesAt: Date;
     // False while the room is open ahead of the start time (§1,
     // joinEarlyMinutes), so the frontend can word it as "starting soon".
     hasStarted: boolean;
   } | null;
+  // The consultation whose room closed waiting for its outcome, when that
+  // is why the composer is closed (consultation_ended): the lawyer's way
+  // to the outcome form, the client's "the lawyer will send it".
+  endedConsultation: { slug: string; serviceName: string } | null;
   canSend: boolean;
   blockedReason: SendBlockedReason | null;
   // How many minutes before the start the room opens, for the line shown

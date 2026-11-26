@@ -163,6 +163,43 @@ export function isRoomOpen(
   );
 }
 
+// The lawyer turns up by sending a message, calling, or answering a call
+// once the consultation has started (§4, "Vắng mặt"); merely opening the
+// room does not count. Still absent noShowCancelMinutes in, the client may
+// cancel with a full refund, which counts as a no-show.
+export function noShowCancelFrom(
+  startAt: Date,
+  noShowCancelMinutes: number,
+): Date {
+  return new Date(startAt.getTime() + noShowCancelMinutes * MINUTE_MS);
+}
+
+// How long before the client may cancel the lawyer is warned.
+export const ABSENCE_REMINDER_LEAD_MINUTES = 5;
+
+// When an absent lawyer is reminded: a few minutes before the client may
+// cancel, and never before the start.
+export function absenceReminderAt(
+  startAt: Date,
+  noShowCancelMinutes: number,
+): Date {
+  const lead = Math.min(ABSENCE_REMINDER_LEAD_MINUTES, noShowCancelMinutes);
+  return new Date(startAt.getTime() + (noShowCancelMinutes - lead) * MINUTE_MS);
+}
+
+export function canCancelForAbsence(
+  consultation: { status: ConsultationStatus; startAt: Date },
+  lawyerPresent: boolean,
+  now: Date,
+  noShowCancelMinutes: number,
+): boolean {
+  return (
+    consultation.status === ConsultationStatus.IN_PROGRESS &&
+    !lawyerPresent &&
+    now >= noShowCancelFrom(consultation.startAt, noShowCancelMinutes)
+  );
+}
+
 // The time is up and the outcome never came (§4 "Kết thúc"): awaiting it,
 // or still in progress past the end for the few minutes before the cron
 // moves it. Nothing settles such a consultation on its own — the cron

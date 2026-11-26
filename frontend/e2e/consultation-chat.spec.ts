@@ -543,6 +543,83 @@ test.describe.serial("chatting inside a consultation", () => {
     await expect(status).toContainText("Đã xem", { timeout: SYNC_TIMEOUT_MS });
   });
 
+  // A call is written into the thread by the backend when it closes (§4,
+  // "Cuộc gọi trong luồng tin"); placing a real one needs Agora, so the
+  // three outcomes are added to the page the room reads (that the backend
+  // writes and words them is covered by consultation-call.e2e-spec.ts).
+  test("calls in the thread say how they went, from this side", async ({
+    request,
+  }) => {
+    const detail = await request.get(`${API_URL}/consultations/${slug}`, {
+      headers: { Authorization: `Bearer ${client.token}` },
+    });
+    const conversationSlug: string = (await detail.json()).data
+      .conversationSlug;
+    const at = new Date().toISOString();
+    const call = (
+      id: string,
+      mine: boolean,
+      outcome: "answered" | "missed" | "declined",
+      durationSeconds = 0,
+    ) => ({
+      id,
+      conversationSlug,
+      consultationSlug: slug,
+      type: "call",
+      content: "",
+      attachments: null,
+      mine,
+      readAt: at,
+      createdAt: at,
+      replyTo: null,
+      reactions: [],
+      recalled: false,
+      changedAt: at,
+      call: { outcome, durationSeconds },
+    });
+    const history = `${API_URL}/conversations/${conversationSlug}/messages`;
+    // The one page the room opens on; once, so nothing is left patched for
+    // the tests after this one.
+    const opening = (url: URL) => url.href.split("?")[0] === history;
+    await clientPage.route(
+      opening,
+      async (route) => {
+        const response = await route.fetch();
+        const body = await response.json();
+        // Newest first: these three are the latest lines of the thread.
+        body.data.messages.unshift(
+          call("e2e-call-declined", true, "declined"),
+          call("e2e-call-missed", false, "missed"),
+          call("e2e-call-answered", true, "answered", 90),
+        );
+        await route.fulfill({ response, json: body });
+      },
+      { times: 1 },
+    );
+
+    await clientPage.goto(`/messages/${conversationSlug}`);
+    const calls = clientPage.getByTestId("chat-call");
+    await expect(calls).toHaveCount(3);
+    const answered = calls.and(clientPage.locator('[data-outcome="answered"]'));
+    await expect(answered).toContainText("Cuộc gọi đi");
+    await expect(answered).toContainText("1 phút 30 giây");
+    // The lawyer called and the client did not pick up.
+    await expect(
+      calls.and(clientPage.locator('[data-outcome="missed"]')),
+    ).toContainText("Cuộc gọi nhỡ");
+    await expect(
+      calls.and(clientPage.locator('[data-outcome="declined"]')),
+    ).toContainText("Cuộc gọi bị từ chối");
+    // A record of a call: nothing to reply to, react to or unsend.
+    await expect(calls.getByTestId("chat-message-actions")).toHaveCount(0);
+    // "Seen" stays on the last message the client actually wrote.
+    await expect(calls.getByTestId("chat-read-status")).toHaveCount(0);
+    await expect(clientPage.getByTestId("chat-read-status")).toHaveCount(1);
+
+    // Back to the room as the tests after this one expect it.
+    await openThread(clientPage, "client");
+  });
+
   test("the client unsends a message, and both sides only see that it was", async () => {
     await clientPage.getByTestId("chat-input").fill("Tin gửi nhầm phòng.");
     await clientPage.getByTestId("chat-send").click();

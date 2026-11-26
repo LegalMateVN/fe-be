@@ -7,6 +7,7 @@ import '../../models/conversation.dart';
 import '../../state/messaging_state.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
+import 'call_message_tile.dart';
 import 'message_bubble.dart';
 
 // The messages of a room, newest at the bottom, a line between days. The
@@ -72,12 +73,12 @@ class _MessageThreadState extends ConsumerState<MessageThread> {
         ? l10n.chatDeletedAccount
         : party.name ?? '';
     final canReply = room?.canSend ?? false;
-    // "Đã xem" sits under my newest message only.
-    final lastMine = messages.lastWhere(
-      (message) => message.mine && !message.recalled,
-      orElse: () => messages.first,
-    );
-    final lastMineId = lastMine.mine && !lastMine.recalled ? lastMine.id : null;
+    // "Đã xem" sits under my newest message only. A call is a record, not
+    // something said, so it never carries it.
+    bool said(ConversationMessage message) =>
+        message.mine && !message.recalled && message.type != MessageType.call;
+    final lastMine = messages.lastWhere(said, orElse: () => messages.first);
+    final lastMineId = said(lastMine) ? lastMine.id : null;
     final hasOlder = state.olderCursor != null;
     _keys.removeWhere((id, _) => !messages.any((message) => message.id == id));
     return NotificationListener<ScrollNotification>(
@@ -115,19 +116,27 @@ class _MessageThreadState extends ConsumerState<MessageThread> {
           final index = messages.length - 1 - i;
           final message = messages[index];
           final previous = index > 0 ? messages[index - 1] : null;
-          final bubble = MessageBubble(
-            key: _keys.putIfAbsent(message.id, GlobalKey.new),
-            message: message,
-            partyName: partyName,
-            highlighted: _highlighted == message.id,
-            status: message.id == lastMineId ? message.readAt != null : null,
-            actions: MessageActions(
-              onReply: canReply ? () => _room.startReply(message) : null,
-              onReact: (emoji) => _room.react(message, emoji),
-              onRecall: () => _room.recall(message),
-              onJumpTo: _jumpTo,
-            ),
-          );
+          final bubble = message.type == MessageType.call
+              ? CallMessageTile(
+                  key: _keys.putIfAbsent(message.id, GlobalKey.new),
+                  message: message,
+                )
+              : MessageBubble(
+                  key: _keys.putIfAbsent(message.id, GlobalKey.new),
+                  message: message,
+                  partyName: partyName,
+                  highlighted: _highlighted == message.id,
+                  status: message.id == lastMineId
+                      ? message.readAt != null
+                      : null,
+                  actions: MessageActions(
+                    onReply: canReply ? () => _room.startReply(message) : null,
+                    onReact: (emoji) => _room.react(message, emoji),
+                    onRecall: () => _room.recall(message),
+                    onJumpTo: _jumpTo,
+                  ),
+                );
+
           if (previous != null && _sameDay(previous, message)) return bubble;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

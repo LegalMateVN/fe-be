@@ -23,6 +23,7 @@ import {
   ConsultationCallService,
 } from '../consultation-call/consultation-call.service';
 import { CallBlockedReason } from '../consultation-call/consultation-call.rules';
+import { CallOutcome } from '../consultation-call/enums/call.enums';
 import {
   ConversationParty,
   ConversationService,
@@ -36,7 +37,7 @@ import { PlatformSettingsService } from '../platform-settings/platform-settings.
 import { User } from '../user/entities/user.entity';
 import { ConsultationAttachmentService } from './consultation-attachment.service';
 import { MessageNotifyService } from './message-notify.service';
-import { previewOfAttachments } from './message-preview';
+import { previewOfAttachments, previewOfCall } from './message-preview';
 import {
   ConsultationMessage,
   MESSAGE_REACTIONS,
@@ -61,6 +62,13 @@ const MAX_PAGE = 100;
 // first page fills the column and the next loads as it scrolls.
 export const INBOX_PAGE_SIZE = 20;
 export const MAX_INBOX_PAGE = 50;
+
+// A call in the thread is written by the backend to record that the call
+// happened, not said by anyone: it cannot be replied to, reacted to or
+// unsent.
+function isCall(message: ConsultationMessage): boolean {
+  return message.type === (MessageType.CALL as string);
+}
 
 // Duplicate key on (senderId, clientMessageId): the same Send arrived
 // twice.
@@ -99,6 +107,12 @@ export interface MessageReactionView {
   mine: boolean;
 }
 
+// A call in the thread. `mine` on the message says who called.
+export interface MessageCallView {
+  outcome: CallOutcome;
+  durationSeconds: number;
+}
+
 export interface MessageView {
   id: string;
   conversationSlug: string;
@@ -119,6 +133,8 @@ export interface MessageView {
   recalled: boolean;
   // When what the viewer sees of it last changed (see changes()).
   changedAt: Date;
+  // Only on a call message.
+  call: MessageCallView | null;
 }
 
 // A thread the viewer may talk in right now, and the consultation that
@@ -281,6 +297,9 @@ export class ConsultationMessagesService {
     if (original.recalledAt) {
       throw new BadRequestException(t('message.cannotActOnRecalled'));
     }
+    if (isCall(original)) {
+      throw new BadRequestException(t('message.cannotActOnCall'));
+    }
     return {
       messageId: String(original._id),
       senderId: original.senderId,
@@ -331,6 +350,9 @@ export class ConsultationMessagesService {
     if (message.recalledAt || message.type === (MessageType.SYSTEM as string)) {
       throw new BadRequestException(t('message.cannotActOnRecalled'));
     }
+    if (isCall(message)) {
+      throw new BadRequestException(t('message.cannotActOnCall'));
+    }
     const others = (message.reactions ?? []).filter(
       (reaction) => reaction.userId !== viewer.userId,
     );
@@ -371,6 +393,10 @@ export class ConsultationMessagesService {
     const message = await this.findInThread(party.conversation.id, messageId);
     if (message.senderId !== viewer.userId) {
       throw new ForbiddenException(t('message.recallNotMine'));
+    }
+    // The record of a call is not something the caller said.
+    if (isCall(message)) {
+      throw new BadRequestException(t('message.cannotActOnCall'));
     }
     if (message.recalledAt) {
       return this.viewOne(message, viewer, conversationSlug, party);
@@ -833,6 +859,7 @@ export class ConsultationMessagesService {
     ]);
     return threads.map((thread) => {
       const preview = last.get(thread.conversation.id) ?? null;
+      const mine = preview?.senderId === viewer.userId;
       return {
         conversationSlug: thread.conversation.slug,
         otherParty: parties.get(thread.otherUserId) ?? partyOf(null, ''),
@@ -840,8 +867,10 @@ export class ConsultationMessagesService {
           ? {
               content: preview.recalledAt
                 ? t('message.recalled')
-                : previewOfAttachments(preview.content, preview.attachments),
-              mine: preview.senderId === viewer.userId,
+                : preview.call
+                  ? previewOfCall(preview.call, mine)
+                  : previewOfAttachments(preview.content, preview.attachments),
+              mine,
               createdAt: preview.createdAt,
             }
           : null,
@@ -1023,6 +1052,12 @@ export class ConsultationMessagesService {
           })),
       recalled,
       changedAt: message.changedAt ?? message.createdAt,
+      call: message.call
+        ? {
+            outcome: message.call.outcome,
+            durationSeconds: message.call.durationSeconds,
+          }
+        : null,
     };
   }
 

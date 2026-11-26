@@ -11,6 +11,8 @@ import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, In, Not, Repository } from 'typeorm';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
+import { PracticeArea } from '../practice-area/entities/practice-area.entity';
+import { PracticeAreaService } from '../practice-area/practice-area.service';
 import { UpdateCredentialUpdateDto } from './dto/credential-update.dto';
 import { CreateLawyerExperienceDto } from './dto/lawyer-experience.dto';
 import { LawyerDocument } from './entities/lawyer-document.entity';
@@ -41,6 +43,9 @@ import {
   activeDocuments,
   activeExperiences,
   isUniqueViolation,
+  liveProfileValues,
+  proposedProfileValues,
+  toProfileFields,
 } from './lawyer.mapper';
 import {
   canRequestCredentialUpdate,
@@ -50,11 +55,12 @@ import {
 const { DRAFT, PENDING, APPROVED, REJECTED, CANCELLED } =
   VerificationRequestStatus;
 
-// An approved lawyer's request to change what the admin vouched for
-// (license number, bar association, documents, education and work
-// entries) — phase2-data-model.md §5. The live profile doesn't change until
-// an admin approves; replaced documents and removed entries are then kept as
-// superseded, not deleted.
+// An approved lawyer's request to change anything the admin vouched for:
+// every field of the practice profile (bio, years of experience, license
+// number, bar association, law firm, province, practice areas), documents,
+// education and work entries — phase2-data-model.md §5. The live profile
+// doesn't change until an admin approves; replaced documents and removed
+// entries are then kept as superseded, not deleted.
 //
 // draft (lawyer edits) → pending (admin reviews) → approved / rejected;
 // draft or pending → cancelled by the lawyer.
@@ -70,6 +76,7 @@ export class LawyerCredentialUpdateService {
     private readonly lawyerProfileService: LawyerProfileService,
     private readonly lawyerDocumentService: LawyerDocumentService,
     private readonly notificationService: NotificationService,
+    private readonly practiceAreaService: PracticeAreaService,
   ) {}
 
   // ---- Lawyer side ----
@@ -86,9 +93,10 @@ export class LawyerCredentialUpdateService {
         type: VerificationRequestType.UPDATE,
         status: DRAFT,
         snapshot: buildSnapshot(profile),
+        // Starts as a copy of the live profile: the change is whatever the
+        // lawyer edits from here.
         proposedChanges: {
-          licenseNumber: profile.licenseNumber,
-          barAssociation: profile.barAssociation,
+          ...liveProfileValues(profile),
           supersedeDocumentIds: [],
           supersedeExperienceIds: [],
         },
@@ -109,10 +117,28 @@ export class LawyerCredentialUpdateService {
     const { profile, request } = await this.findOpenRequest(userId, [DRAFT]);
     const changes: ProposedCredentialChanges = { ...request.proposedChanges! };
 
-    if (dto.licenseNumber !== undefined)
-      changes.licenseNumber = dto.licenseNumber;
-    if (dto.barAssociation !== undefined) {
-      changes.barAssociation = dto.barAssociation;
+    const fields = [
+      'bio',
+      'yearsOfExperience',
+      'licenseNumber',
+      'barAssociation',
+      'lawFirm',
+      'province',
+    ] as const;
+    for (const field of fields) {
+      if (dto[field] !== undefined) {
+        (changes[field] as unknown) = dto[field];
+      }
+    }
+    if (dto.practiceAreaIds !== undefined) {
+      const areas = await this.practiceAreaService.findActiveByIdsOrThrow(
+        dto.practiceAreaIds,
+      );
+      // In the order the lawyer picked them.
+      changes.practiceAreas = dto.practiceAreaIds.map((id) => {
+        const { name, nameEn } = areas.find((area) => area.id === id)!;
+        return { id, name, nameEn };
+      });
     }
     if (dto.supersedeDocumentIds !== undefined) {
       const activeIds = new Set(activeDocuments(profile).map((doc) => doc.id));
@@ -211,12 +237,10 @@ export class LawyerCredentialUpdateService {
   async submit(userId: number): Promise<MyLawyerProfileResponse> {
     const { profile, request } = await this.findOpenRequest(userId, [DRAFT]);
     const proposed = request.proposedChanges!;
+    const current = liveProfileValues(profile);
     const check = checkCredentialUpdate({
-      current: {
-        licenseNumber: profile.licenseNumber,
-        barAssociation: profile.barAssociation,
-      },
-      proposed,
+      current: toProfileFields(current),
+      proposed: toProfileFields(proposedProfileValues(proposed, current)),
       activeDocuments: activeDocuments(profile),
       supersedeDocumentIds: proposed.supersedeDocumentIds,
       newDocumentTypes: request.proposedDocuments.map((doc) => doc.type),
@@ -292,9 +316,9 @@ export class LawyerCredentialUpdateService {
 
   // ---- Admin side ----
 
-  // Applies the request: new license number / bar association, proposed
-  // documents and entries become active, replaced documents and removed
-  // entries become superseded (kept).
+  // Applies the request: the proposed profile fields replace the live ones,
+  // proposed documents and entries become active, replaced documents and
+  // removed entries become superseded (kept).
   async approve(profileId: number, adminId: number): Promise<void> {
     try {
       await this.dataSource.transaction(async (manager) => {
@@ -307,11 +331,28 @@ export class LawyerCredentialUpdateService {
         );
         const changes = request.proposedChanges!;
 
-        const profile = await manager.findOneByOrFail(LawyerProfile, {
-          id: profileId,
+        const profile = await manager.findOneOrFail(LawyerProfile, {
+          where: { id: profileId },
+          relations: { practiceAreas: true },
         });
-        profile.licenseNumber = changes.licenseNumber;
-        profile.barAssociation = changes.barAssociation;
+        const values = proposedProfileValues(
+          changes,
+          liveProfileValues(profile),
+        );
+        profile.bio = values.bio;
+        profile.yearsOfExperience = values.yearsOfExperience;
+        profile.licenseNumber = values.licenseNumber;
+        profile.barAssociation = values.barAssociation;
+        profile.lawFirm = values.lawFirm;
+        profile.province = values.province;
+        if (changes.practiceAreas !== undefined) {
+          // An area the admin hid since the request was sent is dropped
+          // rather than blocking the approval.
+          profile.practiceAreas = await manager.findBy(PracticeArea, {
+            id: In(changes.practiceAreas.map((area) => area.id)),
+            isActive: true,
+          });
+        }
         await manager.save(profile);
 
         if (changes.supersedeDocumentIds.length > 0) {

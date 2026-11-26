@@ -94,10 +94,10 @@ class PracticeProfileService {
     return _profile(await _dio.post<Map<String, dynamic>>(_update));
   });
 
-  // Only the keys given change: the proposed certificate number / bar
-  // association, or which documents / entries the request replaces.
+  // Only the keys given change: the proposed profile fields, or which
+  // documents / entries the request replaces.
   Future<MyPracticeProfile> updateCredentialUpdate({
-    Credentials? credentials,
+    PracticeInfoInput? fields,
     List<int>? supersedeDocumentIds,
     List<int>? supersedeExperienceIds,
   }) => guardApi(() async {
@@ -105,10 +105,7 @@ class PracticeProfileService {
       await _dio.patch<Map<String, dynamic>>(
         _update,
         data: {
-          if (credentials case final c?) ...{
-            'licenseNumber': c.licenseNumber,
-            'barAssociation': c.barAssociation,
-          },
+          ...?fields?.toJson(),
           'supersedeDocumentIds': ?supersedeDocumentIds,
           'supersedeExperienceIds': ?supersedeExperienceIds,
         },

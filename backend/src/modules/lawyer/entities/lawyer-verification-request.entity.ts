@@ -42,12 +42,21 @@ export interface LawyerProfileSnapshot {
   documents: { id: number; type: LawyerDocumentType; fileName: string }[];
 }
 
-// What a credential update request would change. The proposed values are
+// What a profile update request would change. The proposed values are
 // stored in full (they start as copies of the current ones), so the change
 // is whatever differs from the live profile.
 export interface ProposedCredentialChanges {
   licenseNumber: string | null;
   barAssociation: string | null;
+  // The rest of the practice profile. Absent in requests started when an
+  // approved lawyer still edited these directly: such a request leaves them
+  // as they are.
+  bio?: string | null;
+  yearsOfExperience?: number | null;
+  lawFirm?: string | null;
+  province?: string | null;
+  // With the names, so the request reads the same if an area is renamed.
+  practiceAreas?: { id: number; name: string; nameEn: string }[];
   // Active documents this request replaces: marked superseded (not deleted)
   // on approval. New documents are the rows proposed by this request.
   supersedeDocumentIds: number[];

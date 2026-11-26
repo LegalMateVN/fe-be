@@ -27,6 +27,7 @@ import { RequireClient } from "@/components/consultation/require-client";
 import { InvoiceSection } from "@/components/invoice/invoice-section";
 import { INSTANT_LAWYERS_HREF } from "@/components/site/site-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarZoom } from "@/components/ui/avatar-zoom";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
@@ -169,7 +170,6 @@ function MyConsultation() {
             <RebookCard
               lawyerSlug={consultation.lawyer.slug}
               rebook={consultation.rebook}
-              channel={consultation.channel}
             />
           )}
           {consultation.outcome && <ConsultationOutcomeView outcome={consultation.outcome} />}
@@ -381,12 +381,14 @@ function LawyerHeader({ consultation }: { consultation: ClientConsultation }) {
   const name = personName(lawyer, t);
   return (
     <div className="flex items-center gap-3">
-      <Avatar className="size-12">
-        {lawyer.avatarUrl && <AvatarImage src={lawyer.avatarUrl} alt={name} />}
-        <AvatarFallback className="bg-primary/10 font-semibold text-primary">
-          {name.charAt(0).toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
+      <AvatarZoom src={lawyer.avatarUrl} name={name}>
+        <Avatar className="size-12">
+          {lawyer.avatarUrl && <AvatarImage src={lawyer.avatarUrl} alt={name} />}
+          <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+            {name.charAt(0).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+      </AvatarZoom>
       <div>
         <p className="text-xs text-muted-foreground">{t("booking.lawyer")}</p>
         {lawyer.name ? (

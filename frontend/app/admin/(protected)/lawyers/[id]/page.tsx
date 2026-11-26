@@ -29,6 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarZoom } from "@/components/ui/avatar-zoom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -222,14 +223,16 @@ export default function LawyerReviewPage() {
 
       <div className="mb-5 flex flex-col gap-4 rounded-lg border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar className="size-12">
-            {lawyer.user.avatarUrl && (
-              <AvatarImage src={lawyer.user.avatarUrl} alt={lawyer.user.name} />
-            )}
-            <AvatarFallback className="bg-primary text-lg font-bold text-primary-foreground">
-              {lawyer.user.name.charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+          <AvatarZoom src={lawyer.user.avatarUrl} name={lawyer.user.name}>
+            <Avatar className="size-12">
+              {lawyer.user.avatarUrl && (
+                <AvatarImage src={lawyer.user.avatarUrl} alt={lawyer.user.name} />
+              )}
+              <AvatarFallback className="bg-primary text-lg font-bold text-primary-foreground">
+                {lawyer.user.name.charAt(0).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+          </AvatarZoom>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-xl font-bold">{lawyer.user.name}</h1>

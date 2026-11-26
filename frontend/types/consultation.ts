@@ -236,15 +236,11 @@ export interface ConsultationOutcomePayload {
 // No time to pick: it starts when the lawyer accepts.
 export interface CreateInstantConsultationPayload {
   serviceId: number;
-  // Left out means chat; "call" only works on a service that allows it.
-  channel?: ConsultationChannel;
   problemDescription: string;
 }
 
 export interface CreateConsultationPayload {
   serviceId: number;
-  // Left out means chat; "call" only works on a service that allows it.
-  channel?: ConsultationChannel;
   startAt: string;
   problemDescription: string;
 }

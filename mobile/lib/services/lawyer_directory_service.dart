@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../models/lawyer.dart';
+import '../models/review_filter.dart';
 import '../models/lawyer_query.dart';
 import '../models/paged.dart';
 import '../models/practice_area.dart';
@@ -55,10 +56,11 @@ class LawyerDirectoryService {
     String slug, {
     int page = 1,
     int limit = 5,
+    ReviewFilter filter = const ReviewFilter(),
   }) => guardApi(() async {
     final response = await _dio.get<Map<String, dynamic>>(
       '/lawyers/${Uri.encodeComponent(slug)}/reviews',
-      queryParameters: {'page': page, 'limit': limit, 'sort': 'newest'},
+      queryParameters: {'page': page, 'limit': limit, ...filter.toQuery()},
     );
     return Paged.fromEnvelope(response.data!, LawyerReview.fromJson);
   });

@@ -10,6 +10,7 @@ import { LawyerAssistantDataService } from 'src/modules/assistant-data/lawyer-as
 import { ConsultationBookingService } from 'src/modules/consultation/consultation-booking.service';
 import { ConsultationLifecycleService } from 'src/modules/consultation/consultation-lifecycle.service';
 import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
+import { LawyerProfile } from 'src/modules/lawyer/entities/lawyer-profile.entity';
 import { ConsultationStatus } from 'src/modules/consultation/enums/consultation.enums';
 import { EarningsService } from 'src/modules/earnings/earnings.service';
 import { ReviewService } from 'src/modules/review/review.service';
@@ -317,6 +318,41 @@ describe('LawyerAssistantDataService (database)', () => {
       'Lê Văn Cường',
     ]);
     expect(byCount.items[0].consultations).toBe(2);
+  });
+
+  // phase2-data-model.md §4, "Vắng mặt": the lawyer's own record, all-time
+  // as on the profile, and the no-shows of the range.
+  it("gives the lawyer's record with the reviews", async () => {
+    const lawyer = await fixtures.createLawyer();
+    const missed = await book(lawyer);
+    // The no-show cancellations leave nobody as the canceller.
+    await dataSource.manager.update(Consultation, missed.id, {
+      status: ConsultationStatus.CANCELLED,
+      cancelledById: null,
+    });
+    await dataSource.manager.update(LawyerProfile, lawyer.profile.id, {
+      completedCount: 4,
+      cancelCount: 1,
+      noShowCount: 2,
+    });
+    const range = around(lawyer.startAt);
+
+    const result = await data.reviews(
+      lawyer.user.id,
+      range.from,
+      range.to,
+      new Date(),
+    );
+    expect(result.record).toEqual({
+      allTime: { completed: 4, cancelled: 1, noShows: 2 },
+      noShowsInRange: 1,
+    });
+    // Outside the range it is not one of the range's.
+    const before = around(new Date(lawyer.startAt.getTime() - 30 * 86_400_000));
+    expect(
+      (await data.reviews(lawyer.user.id, before.from, before.to, new Date()))
+        .record.noShowsInRange,
+    ).toBe(0);
   });
 
   it('lists the open time left around a booking', async () => {

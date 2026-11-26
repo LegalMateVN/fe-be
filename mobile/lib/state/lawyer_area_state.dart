@@ -274,35 +274,29 @@ class LawyerTodo {
   final int upcoming;
   // Running now.
   final int inProgress;
-  // Running and waiting for the outcome, which is what completes them.
+  // Over, their room closed, waiting for the outcome that completes them.
   final int awaitingOutcome;
   // A running one first, else the soonest accepted one.
   final LawyerConsultation? next;
 
-  bool get isEmpty => requests == 0 && upcoming == 0 && inProgress == 0;
+  bool get isEmpty =>
+      requests == 0 && upcoming == 0 && inProgress == 0 && awaitingOutcome == 0;
 }
-
-// How many running consultations the overview checks for an outcome due.
-const _todoInProgressPage = 20;
 
 final lawyerTodoProvider = FutureProvider.autoDispose<LawyerTodo>((ref) async {
   ref.watch(syncTickProvider);
   final service = ref.watch(lawyerAreaServiceProvider);
-  final (requests, upcoming, inProgress) = await (
+  final (requests, upcoming, inProgress, awaiting) = await (
     service.consultations(LawyerConsultationTab.requests, limit: 1),
     service.consultations(LawyerConsultationTab.upcoming, limit: 1),
-    service.consultations(
-      LawyerConsultationTab.inProgress,
-      limit: _todoInProgressPage,
-    ),
+    service.consultations(LawyerConsultationTab.inProgress, limit: 1),
+    service.consultations(LawyerConsultationTab.awaitingSummary, limit: 1),
   ).wait;
   return LawyerTodo(
     requests: requests.total,
     upcoming: upcoming.total,
     inProgress: inProgress.total,
-    awaitingOutcome: inProgress.items
-        .where((item) => item.canSubmitSummary)
-        .length,
+    awaitingOutcome: awaiting.total,
     next: inProgress.items.firstOrNull ?? upcoming.items.firstOrNull,
   );
 });

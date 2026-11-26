@@ -78,7 +78,7 @@ export class ConsultationSchedulerService {
         this.lifecycleService.cancelNoShow(id, now),
       );
       await this.runTask('roomClosed', now, (id) =>
-        this.lifecycleService.announceRoomClosed(id),
+        this.lifecycleService.closeRoom(id, now),
       );
       await this.runTask('remindSummaryHour', now, (id) =>
         this.lifecycleService.remindSummaryAgain(id, ReminderKind.SUMMARY_HOUR),
@@ -168,7 +168,9 @@ export class ConsultationSchedulerService {
         neverJoined(qb);
         break;
       // The room closes roomGraceMinutes after the end (§4, "Kết thúc"):
-      // the rooms themselves go by the clock, this only tells both sides.
+      // the rooms themselves go by the clock, this moves the consultation
+      // to awaiting_summary and tells both sides. Those overdue from
+      // before the status existed move on the first run.
       case 'roomClosed': {
         const { roomGraceMinutes } = await this.platformSettingsService.get();
         qb.where('consultation.status = :status', {
@@ -178,7 +180,6 @@ export class ConsultationSchedulerService {
             closedBy: roomOpenEndAfter(now, roomGraceMinutes),
           })
           .orderBy('consultation.endAt', 'ASC');
-        notReminded(qb, ReminderKind.SUMMARY);
         break;
       }
       // Only within its own day, so a consultation already a day overdue
@@ -186,7 +187,7 @@ export class ConsultationSchedulerService {
       // that fits rather than two at once.
       case 'remindSummaryHour':
         qb.where('consultation.status = :status', {
-          status: ConsultationStatus.IN_PROGRESS,
+          status: ConsultationStatus.AWAITING_SUMMARY,
         })
           .andWhere('consultation.endAt <= :hourAgo', {
             hourAgo: new Date(now.getTime() - HOUR_MS),
@@ -199,7 +200,7 @@ export class ConsultationSchedulerService {
         break;
       case 'remindSummaryDay':
         qb.where('consultation.status = :status', {
-          status: ConsultationStatus.IN_PROGRESS,
+          status: ConsultationStatus.AWAITING_SUMMARY,
         })
           .andWhere('consultation.endAt <= :dayAgo', {
             dayAgo: new Date(now.getTime() - DAY_MS),

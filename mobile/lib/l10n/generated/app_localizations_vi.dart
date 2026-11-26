@@ -648,6 +648,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get consultationStatusInProgress => 'Đang diễn ra';
 
   @override
+  String get consultationStatusAwaitingSummary => 'Chờ kết quả';
+
+  @override
   String get consultationStatusRejected => 'Bị từ chối';
 
   @override
@@ -738,6 +741,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get consultationNoticeInProgress =>
       'Buổi tư vấn đang diễn ra. Sau buổi tư vấn, luật sư sẽ gửi bạn kết quả tư vấn.';
+
+  @override
+  String get consultationNoticeAwaitingSummary =>
+      'Buổi tư vấn đã kết thúc và phòng tư vấn đã đóng. Luật sư sẽ gửi kết quả tư vấn cho bạn; số tiền vẫn được giữ cho tới khi đó.';
 
   @override
   String consultationNoticeCompleted(String time) {
@@ -990,6 +997,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không có buổi tư vấn nào đang diễn ra.';
 
   @override
+  String get consultationsTabAwaitingSummary => 'Chờ kết quả';
+
+  @override
+  String get consultationsEmptyAwaitingSummary =>
+      'Không có buổi tư vấn nào đang chờ luật sư gửi kết quả.';
+
+  @override
   String get lawyerAvailableNow => 'Sẵn sàng tư vấn ngay';
 
   @override
@@ -1017,7 +1031,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String lawyerTodoOutcome(int count) {
-    return '$count phiên đang diễn ra cần gửi kết quả';
+    return '$count phiên đã kết thúc đang chờ bạn gửi kết quả';
   }
 
   @override
@@ -1064,6 +1078,13 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get lawyerConsultationsEmptyInProgress =>
       'Không có buổi tư vấn nào đang diễn ra.';
+
+  @override
+  String get lawyerConsultationsTabAwaitingSummary => 'Chờ gửi kết quả';
+
+  @override
+  String get lawyerConsultationsEmptyAwaitingSummary =>
+      'Không có buổi tư vấn nào đang chờ bạn gửi kết quả.';
 
   @override
   String get lawyerConsultationsEmptyPast => 'Chưa có buổi tư vấn nào đã qua.';

@@ -979,6 +979,9 @@ stateDiagram-v2
   confirmed --> in_progress : tới startAt
   in_progress --> cancelled : tới endAt mà luật sư vắng mặt
   in_progress --> completed : luật sư nộp kết quả tư vấn
+  in_progress --> awaiting_summary : phòng đóng (endAt + roomGraceMinutes) chưa có kết quả
+  awaiting_summary --> completed : luật sư nộp kết quả tư vấn
+  awaiting_summary --> cancelled : admin huỷ và hoàn tiền
   completed --> disputed : user khiếu nại trong 72 giờ
   disputed --> completed : admin xử lý xong
   rejected --> [*]
@@ -995,7 +998,7 @@ stateDiagram-v2
 | Huỷ | User hoặc luật sư, khi `requested`/`confirmed`, chậm nhất 30 phút trước `startAt`; hoàn 100% | User huỷ khi luật sư chưa nhận; hoàn 100% |
 | Bị từ chối / hết hạn | Hoàn 100% | Hoàn 100%, gợi ý luật sư khác đang sẵn sàng |
 | Vắng mặt | Tới `endAt` mà không có sự kiện `lawyer_joined`: `cancelled`, hoàn 100%, `noShowCount + 1`. User vắng mà luật sư có mặt: phiên vẫn tính | Như đặt lịch |
-| Kết thúc | Luật sư nộp kết quả tư vấn (được nộp sớm). Phòng còn mở thêm `roomGraceMinutes` (5 phút) sau `endAt` để nói nốt, rồi đóng: không nhắn, không gọi nữa, cuộc gọi đang diễn ra bị ngắt. Lúc phòng đóng mà chưa có kết quả thì khách nhận `consultation_ended` ("luật sư sẽ gửi kết quả"), luật sư nhận `summary_required`, nhắc lại sau 1 giờ và 24 giờ tính từ `endAt`; admin thấy danh sách quá hạn, tiền vẫn giữ. Phòng đóng thì luật sư hết `busy` | Như đặt lịch |
+| Kết thúc | Luật sư nộp kết quả tư vấn (được nộp sớm). Phòng còn mở thêm `roomGraceMinutes` (5 phút) sau `endAt` để nói nốt, rồi đóng: không nhắn, không gọi nữa, cuộc gọi đang diễn ra bị ngắt, phiên chuyển sang `awaiting_summary` (Chờ kết quả, tab riêng ở danh sách của hai bên; không giữ lịch của ai, tức không nằm trong ràng buộc trùng giờ; vẫn chặn xoá tài khoản; khách đặt lịch tiếp được). Lúc phòng đóng mà chưa có kết quả thì khách nhận `consultation_ended` ("luật sư sẽ gửi kết quả"), luật sư nhận `summary_required`, nhắc lại sau 1 giờ và 24 giờ tính từ `endAt`; admin thấy danh sách quá hạn, tiền vẫn giữ. Phòng đóng thì luật sư hết `busy` | Như đặt lịch |
 | Nhắn tin | Từ `startAt - joinEarlyMinutes` (phiên đã `confirmed`) tới `endAt + roomGraceMinutes` | Chỉ khi `in_progress`, tới `endAt + roomGraceMinutes` |
 | Đổi lịch | Chưa có trong bản đầu: huỷ rồi đặt lại | Không áp dụng |
 
@@ -1034,14 +1037,15 @@ bên thành công, bên kia nhận 409.
 | Luật sư | `…/reject` (lý do tuỳ chọn, lưu ở `cancelReason`) | như trên | `rejected`, hoàn tiền, báo khách kèm số tiền |
 | Khách | `POST /consultations/:slug/cancel` (lý do tuỳ chọn) | `requested`/`confirmed`, trước giờ hẹn `cancelCutoffMinutes` | `cancelled`, hoàn tiền, báo luật sư |
 | Luật sư | `…/cancel` (bắt buộc lý do) | chỉ `confirmed`, trước mốc trên | `cancelled`, hoàn tiền, `cancelCount + 1`, báo khách |
-| Luật sư | `…/summary` (tóm tắt, căn cứ pháp lý, khuyến nghị: bắt buộc cả ba) | `in_progress` (nộp sớm được) | `completed`, giải ngân (`released`, `settleAt`), `completedCount + 1`, báo khách |
+| Luật sư | `…/summary` (tóm tắt, căn cứ pháp lý, khuyến nghị: bắt buộc cả ba) | `in_progress` (nộp sớm được) hoặc `awaiting_summary` | `completed`, giải ngân (`released`, `settleAt`), `completedCount + 1`, báo khách |
 
-Danh sách: khách `GET /consultations?tab=upcoming|in_progress|past`
+Danh sách: khách `GET /consultations?tab=upcoming|in_progress|awaiting_summary|past`
 (Sắp tới = `requested`/`confirmed`, giờ hẹn gần nhất lên đầu; Đang diễn ra =
-`in_progress`; Đã qua = phiên đã kết thúc, **phiên vừa kết thúc lên đầu**);
-luật sư `GET /lawyer/consultations?tab=requests|upcoming|in_progress|past`
-(yêu cầu sắp hết hạn lên đầu; Sắp tới = `confirmed`; Đang diễn ra và Đã qua
-như của khách — tab Đang diễn ra của luật sư thêm sau, trước đó phiên đang
+`in_progress`; Chờ kết quả = `awaiting_summary`, phiên chờ lâu nhất lên đầu;
+Đã qua = phiên đã kết thúc, **phiên vừa kết thúc lên đầu**);
+luật sư `GET /lawyer/consultations?tab=requests|upcoming|in_progress|awaiting_summary|past`
+(yêu cầu sắp hết hạn lên đầu; Sắp tới = `confirmed`; Đang diễn ra, Chờ gửi
+kết quả và Đã qua như của khách — tab Đang diễn ra của luật sư thêm sau, trước đó phiên đang
 diễn ra nằm lẫn trong Sắp tới). "Vừa kết thúc" đọc cột
 `statusChangedAt`: mỗi lần đổi trạng thái (cùng lúc ghi sự kiện
 `STATUS_CHANGED`) thì đóng dấu giờ (migration 052), nên phiên vừa huỷ, vừa
@@ -1644,8 +1648,8 @@ không gây hại.
 | Bắt đầu phiên | `confirmed` và `startAt <= now` | `in_progress`, báo hai bên (luật sư `busy`: bước 4c/6) |
 | Nhắc lịch | `confirmed` và `startAt - reminderBeforeMinutes <= now < startAt`, chưa có `reminder_sent` `{kind: start}` | Thông báo + email hai bên (email gửi sau commit, lỗi mail không làm lại), ghi `reminder_sent` |
 | Kết thúc giờ phiên | `in_progress` và `endAt <= now`, luật sư chưa vào phòng | Vắng mặt: `cancelled`, hoàn 100% (từ bước 6) |
-| Phòng đóng | `in_progress` và `endAt + roomGraceMinutes <= now`, chưa có `reminder_sent` `{kind: summary}` | Báo khách `consultation_ended`, nhắc luật sư `summary_required`. Bản thân phòng đóng theo giờ, cron chỉ báo |
-| Nhắc lại kết quả | `in_progress`, `endAt` đã qua 1 giờ (và chưa quá 24 giờ) / đã qua 24 giờ, chưa có `reminder_sent` `{kind: summary_hour}` / `{kind: summary_day}` | Nhắc luật sư `summary_required`. Phiên đã quá 24 giờ chỉ nhận lời nhắc 24 giờ |
+| Phòng đóng | `in_progress` và `endAt + roomGraceMinutes <= now` | `awaiting_summary` (ghi `status_changed`); chưa có `reminder_sent` `{kind: summary}` thì báo khách `consultation_ended`, nhắc luật sư `summary_required`. Bản thân phòng đóng theo giờ, cron chuyển trạng thái và báo. Phiên quá giờ từ trước khi có trạng thái này được chuyển ở lần chạy đầu, không báo lại nếu đã nhắc |
+| Nhắc lại kết quả | `awaiting_summary`, `endAt` đã qua 1 giờ (và chưa quá 24 giờ) / đã qua 24 giờ, chưa có `reminder_sent` `{kind: summary_hour}` / `{kind: summary_day}` | Nhắc luật sư `summary_required`. Phiên đã quá 24 giờ chỉ nhận lời nhắc 24 giờ |
 | Chốt thu nhập | `settlementStatus = released`, `settleAt <= now`, không `disputed` | `pendingBalance` → `balance`, `settled` |
 | Đối soát đơn nạp (5 phút/lần) | `TopupOrders.pending` tạo quá 2 phút | Hỏi lại cổng: `paid` → cộng ví; huỷ/thất bại → cập nhật; quá `expiresAt` → `expired` |
 | Luật sư mất kết nối | `lastSeenAt` quá 2 phút | `offline` |

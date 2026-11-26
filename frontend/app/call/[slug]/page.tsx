@@ -175,11 +175,28 @@ function CallWindow({ conversationSlug }: { conversationSlug: string }) {
     >
       {/* The other person, as big as the window allows. Their picture is
           drawn by the SDK into this element; with no camera on their side
-          it stays black and the name below carries the call. */}
-      <div className="relative min-h-0 flex-1">
+          it stays black and the name below carries the call. Shown whole
+          (a phone sends a tall picture), with the same picture blurred
+          around it; a double click fills the window instead. */}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        {call.remoteVideo && call.remoteFit === "contain" ? (
+          <video
+            ref={(element) => call.attachRemoteBackdrop(element)}
+            data-testid="call-window-backdrop"
+            muted
+            autoPlay
+            playsInline
+            aria-hidden
+            className="absolute inset-0 size-full scale-110 object-cover opacity-70 blur-2xl"
+          />
+        ) : null}
         <div
           ref={(element) => call.attachRemoteVideo(element)}
-          className="size-full"
+          onDoubleClick={call.remoteVideo ? call.toggleRemoteFit : undefined}
+          title={call.remoteVideo ? t("call.toggleFit") : undefined}
+          data-testid="call-window-remote"
+          // The SDK paints its player black; the blur shows through.
+          className="relative size-full [&_div]:bg-transparent!"
         />
         {!call.remoteVideo ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
@@ -198,13 +215,31 @@ function CallWindow({ conversationSlug }: { conversationSlug: string }) {
             >
               {status}
             </p>
+            {call.remoteMuted ? (
+              <p
+                data-testid="call-remote-muted"
+                className="flex items-center gap-1.5 text-sm text-white/70"
+              >
+                <MicOff className="size-4" />
+                {interpolate(t("call.remoteMuted"), { name: partyName })}
+              </p>
+            ) : null}
           </div>
         ) : (
           <p
             data-testid="call-window-status"
-            className="absolute top-4 left-4 rounded-full bg-black/50 px-3 py-1 text-sm"
+            className="absolute top-4 left-4 flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-sm"
           >
             {partyName} · {status}
+            {call.remoteMuted ? (
+              <MicOff
+                data-testid="call-remote-muted"
+                aria-label={interpolate(t("call.remoteMuted"), {
+                  name: partyName,
+                })}
+                className="size-4"
+              />
+            ) : null}
           </p>
         )}
 

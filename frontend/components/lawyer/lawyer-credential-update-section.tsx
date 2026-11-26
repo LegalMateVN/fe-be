@@ -20,6 +20,14 @@ import { CredentialChangeSummary } from "@/components/lawyer/credential-change-s
 import { ExperienceFormDialog } from "@/components/lawyer/experience-form-dialog";
 import { ExperienceItem } from "@/components/lawyer/experience-item";
 import {
+  fieldsDiffer,
+  PracticeProfileFields,
+  toFieldsPayload,
+  toFieldsState,
+  yearsOfExperienceError,
+  type PracticeFieldsState,
+} from "@/components/lawyer/practice-profile-fields";
+import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -30,8 +38,6 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -59,20 +65,23 @@ import type {
   LawyerExperiencePayload,
   MyLawyerProfile,
 } from "@/types/lawyer";
+import type { PracticeArea } from "@/types/practice-area";
 
 const ACCEPTED_MIME_TYPES = DOCUMENT_ACCEPT.split(",");
 
 interface LawyerCredentialUpdateSectionProps {
   profile: MyLawyerProfile;
+  practiceAreas: PracticeArea[];
   onChange: (profile: MyLawyerProfile) => void;
 }
 
-// An approved lawyer's way to change what the admin vouched for (license
-// number, bar association, documents, education and work entries): a
-// request that only takes effect once an admin approves it. Old documents
-// and removed entries are kept after approval, never deleted.
+// An approved lawyer's only way to change the practice profile (every field
+// of it, education and work entries, documents): a request that only takes
+// effect once an admin approves it. Old documents and removed entries are
+// kept after approval, never deleted.
 export function LawyerCredentialUpdateSection({
   profile,
+  practiceAreas,
   onChange,
 }: LawyerCredentialUpdateSectionProps) {
   const { t, locale } = useTranslation();
@@ -80,9 +89,8 @@ export function LawyerCredentialUpdateSection({
   const isDraft = update?.status === "draft";
   const isPending = update?.status === "pending";
 
-  const [licenseNumber, setLicenseNumber] = useState(update?.proposed.licenseNumber ?? "");
-  const [barAssociation, setBarAssociation] = useState(
-    update?.proposed.barAssociation ?? "",
+  const [fields, setFields] = useState<PracticeFieldsState | null>(() =>
+    update ? toFieldsState(update.proposed) : null,
   );
   // Ticked immediately (optimistic), reverted if saving fails.
   const [replacedIds, setReplacedIds] = useState<Set<number>>(
@@ -114,16 +122,10 @@ export function LawyerCredentialUpdateSection({
     }
   };
 
-  const fieldsDirty =
-    isDraft &&
-    ((licenseNumber.trim() || null) !== update.proposed.licenseNumber ||
-      (barAssociation.trim() || null) !== update.proposed.barAssociation);
+  const fieldsDirty = isDraft && fields !== null && fieldsDiffer(fields, update.proposed);
+  const yearsError = fields !== null && yearsOfExperienceError(fields);
 
-  const saveFields = () =>
-    lawyerService.updateCredentialUpdate({
-      licenseNumber: licenseNumber.trim() || null,
-      barAssociation: barAssociation.trim() || null,
-    });
+  const saveFields = () => lawyerService.updateCredentialUpdate(toFieldsPayload(fields!));
 
   const toggleReplace = async (doc: LawyerDocument, replace: boolean) => {
     const previous = replacedIds;
@@ -220,6 +222,7 @@ export function LawyerCredentialUpdateSection({
 
   const canSubmit =
     isDraft &&
+    !yearsError &&
     (update.hasChanges || fieldsDirty) &&
     update.missingRequirements.length === 0;
 
@@ -299,47 +302,25 @@ export function LawyerCredentialUpdateSection({
         </div>
       )}
 
-      {isDraft && (
+      {isDraft && fields && (
         <div className="space-y-5">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="update-license-number">
-                {t("credentialUpdate.newLicenseNumber")}
-              </Label>
-              <Input
-                id="update-license-number"
-                value={licenseNumber}
-                onChange={(e) => setLicenseNumber(e.target.value)}
-                maxLength={50}
-                disabled={busy !== null}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("credentialUpdate.current")}: {profile.licenseNumber}
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="update-bar-association">
-                {t("credentialUpdate.newBarAssociation")}
-              </Label>
-              <Input
-                id="update-bar-association"
-                value={barAssociation}
-                onChange={(e) => setBarAssociation(e.target.value)}
-                maxLength={150}
-                disabled={busy !== null}
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("credentialUpdate.current")}: {profile.barAssociation}
-              </p>
-            </div>
-          </div>
+          <PracticeProfileFields
+            value={fields}
+            onChange={setFields}
+            practiceAreas={practiceAreas}
+            selectedAreas={update.proposed.practiceAreas}
+            disabled={busy !== null}
+            yearsError={yearsError ? t("lawyerProfile.yearsInvalid") : null}
+            idPrefix="update"
+            current={update.previous}
+          />
           {fieldsDirty && (
             <div className="flex justify-end">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => run("fields", saveFields)}
-                disabled={busy !== null}
+                disabled={busy !== null || yearsError}
               >
                 {busy === "fields" && <Loader2 className="size-3.5 animate-spin" />}
                 {t("credentialUpdate.saveFields")}

@@ -38,7 +38,6 @@ class BookingState {
   const BookingState({
     this.mode = ConsultationMode.scheduled,
     this.serviceId,
-    this.wantsCall = false,
     this.pickedDay,
     this.pickedSlot,
     this.problem = '',
@@ -50,8 +49,6 @@ class BookingState {
   final ConsultationMode mode;
   // Null = the mode's first service.
   final int? serviceId;
-  // Writing plus a call; only honoured on a service that allows calls.
-  final bool wantsCall;
   // dayKey of the picked day; null = the first day with a free time.
   final String? pickedDay;
   final DateTime? pickedSlot;
@@ -64,7 +61,6 @@ class BookingState {
   BookingState copyWith({
     ConsultationMode? mode,
     int? Function()? serviceId,
-    bool? wantsCall,
     String? Function()? pickedDay,
     DateTime? Function()? pickedSlot,
     String? problem,
@@ -73,7 +69,6 @@ class BookingState {
   }) => BookingState(
     mode: mode ?? this.mode,
     serviceId: serviceId != null ? serviceId() : this.serviceId,
-    wantsCall: wantsCall ?? this.wantsCall,
     pickedDay: pickedDay != null ? pickedDay() : this.pickedDay,
     pickedSlot: pickedSlot != null ? pickedSlot() : this.pickedSlot,
     problem: problem ?? this.problem,
@@ -166,7 +161,9 @@ BookingView resolveBooking(
     days: days,
     day: day,
     slot: slot,
-    channel: service != null && service.allowsCall && state.wantsCall
+    // The service decides (§3.1): every consultation has its chat, and one
+    // on a service that allows calls can call too.
+    channel: service != null && service.allowsCall
         ? ConsultationChannel.call
         : ConsultationChannel.chat,
     rules: availability?.rules,
@@ -213,7 +210,6 @@ class BookingController extends Notifier<BookingState> {
     return BookingState(
       mode: prefill.mode,
       serviceId: prefill.serviceId,
-      wantsCall: prefill.channel == ConsultationChannel.call,
       pickedDay: prefill.startAt == null ? null : dayKey(prefill.startAt!),
       pickedSlot: prefill.startAt?.toLocal(),
       problem: prefill.problem,
@@ -247,9 +243,6 @@ class BookingController extends Notifier<BookingState> {
   void selectService(int serviceId) =>
       state = state.copyWith(serviceId: () => serviceId, error: () => null);
 
-  void setWantsCall(bool wantsCall) =>
-      state = state.copyWith(wantsCall: wantsCall);
-
   void pickDay(String key) => state = state.copyWith(
     pickedDay: () => key,
     pickedSlot: () => null,
@@ -279,13 +272,11 @@ class BookingController extends Notifier<BookingState> {
       final booked = scheduled
           ? await consultations.book(
               serviceId: service.id,
-              channel: view.channel,
               startAt: view.slot!,
               problemDescription: problem,
             )
           : await consultations.requestInstant(
               serviceId: service.id,
-              channel: view.channel,
               problemDescription: problem,
             );
       if (!ref.mounted) return booked;

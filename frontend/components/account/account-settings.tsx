@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarZoom } from "@/components/ui/avatar-zoom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -317,12 +318,14 @@ export function AccountSettings() {
         <section className="rounded-lg border bg-card p-5 shadow-sm">
           <div className="flex items-start gap-4">
             <div className="relative shrink-0">
-              <Avatar className="size-16">
-                {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
-                <AvatarFallback className="bg-primary text-xl font-bold text-primary-foreground">
-                  {avatarChar}
-                </AvatarFallback>
-              </Avatar>
+              <AvatarZoom src={avatarUrl} name={userName}>
+                <Avatar className="size-16">
+                  {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
+                  <AvatarFallback className="bg-primary text-xl font-bold text-primary-foreground">
+                    {avatarChar}
+                  </AvatarFallback>
+                </Avatar>
+              </AvatarZoom>
               <button
                 type="button"
                 onClick={() => avatarInputRef.current?.click()}

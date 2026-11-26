@@ -79,6 +79,12 @@ abstract final class Routes {
   static String lawyerProfile(String slug) =>
       '$lawyers/${Uri.encodeComponent(slug)}';
 
+  // All of a lawyer's reviews, with Shopee-style filters; `rating` opens
+  // it on that many stars (a bar of the profile's breakdown).
+  static const lawyerReviewsPattern = '/lawyers/:slug/reviews';
+  static String lawyerReviews(String slug, {int? rating}) =>
+      '${lawyerProfile(slug)}/reviews${rating == null ? '' : '?rating=$rating'}';
+
   // ---------------------------------------------------------------------
   // Hoàng: booking, consultations, the lawyer area (steps 4 and 8).
   // Screens in router/routes/booking_routes.dart and lawyer_area_routes.dart.

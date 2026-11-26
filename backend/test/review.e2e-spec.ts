@@ -284,6 +284,11 @@ describe('ReviewService (database)', () => {
     expect(await ratingsOf({ sort: ReviewSort.LOWEST })).toEqual([2, 4, 5]);
     expect(await ratingsOf({ rating: 4 })).toEqual([4]);
     expect(await ratingsOf({ withComment: true })).toEqual([4, 5]);
+    expect(await reviews.countWithComment(lawyer.profile.id)).toBe(2);
+    // Words of the comment, accents and case aside; % is just a character.
+    expect(await ratingsOf({ q: 'RAT TOT' })).toEqual([5]);
+    expect(await ratingsOf({ q: 'ổn', rating: 4 })).toEqual([4]);
+    expect(await ratingsOf({ q: '%' })).toEqual([]);
 
     // Admins find a reviewer by email, and narrow by anonymity.
     const byEmail = await reviews.findAllForAdmin({

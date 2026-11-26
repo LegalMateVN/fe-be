@@ -10,7 +10,7 @@ import 'experience_row.dart';
 import 'practice_documents_card.dart';
 import 'practice_files.dart';
 
-// Old → new for a submitted or approved credential update, as the web's
+// Old → new for a submitted or approved profile update, as the web's
 // CredentialChangeSummary. Replaced documents and removed entries are
 // labelled as kept: an approved update never deletes them.
 class CredentialChangeSummary extends StatelessWidget {
@@ -24,19 +24,36 @@ class CredentialChangeSummary extends StatelessWidget {
     final p = context.palette;
     final theme = Theme.of(context);
     final decided = update.status == CredentialUpdateStatus.approved;
+    final language = l10n.localeName;
+    String? areas(ProfileValues values) => values.practiceAreas.isEmpty
+        ? null
+        : [for (final area in values.practiceAreas) area.label(language)]
+              .join(', ');
+    final was = update.previous;
+    final proposed = update.proposed;
     final fields = [
       (
         'licenseNumber',
         l10n.practiceLicenseNumber,
-        update.previous.licenseNumber,
-        update.proposed.licenseNumber,
+        was.licenseNumber,
+        proposed.licenseNumber,
       ),
       (
         'barAssociation',
         l10n.barAssociation,
-        update.previous.barAssociation,
-        update.proposed.barAssociation,
+        was.barAssociation,
+        proposed.barAssociation,
       ),
+      (
+        'years',
+        l10n.practiceYears,
+        was.yearsOfExperience?.toString(),
+        proposed.yearsOfExperience?.toString(),
+      ),
+      ('province', l10n.practiceProvince, was.province, proposed.province),
+      ('lawFirm', l10n.practiceLawFirm, was.lawFirm, proposed.lawFirm),
+      ('areas', l10n.practiceAreasLabel, areas(was), areas(proposed)),
+      ('bio', l10n.practiceBio, was.bio, proposed.bio),
     ];
     Widget heading(String text) => Padding(
       padding: const EdgeInsets.only(top: Space.md, bottom: 2),

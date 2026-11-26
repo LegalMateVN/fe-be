@@ -61,25 +61,50 @@ void main() {
     expect(LawyerDocumentType.idCard.required, isFalse);
   });
 
-  test('sends the certificate fields only while they can change', () {
-    const base = PracticeInfoInput(
+  test('sends every field, null clearing it; areas compare as a set', () {
+    const input = PracticeInfoInput(
       bio: 'Bio',
       yearsOfExperience: 3,
+      licenseNumber: 'A1',
+      barAssociation: null,
       lawFirm: null,
       province: 'Hanoi',
-      practiceAreaIds: [1],
+      practiceAreaIds: [1, 2],
     );
-    expect(base.toJson().containsKey('licenseNumber'), isFalse);
-    const draft = PracticeInfoInput(
-      bio: null,
-      yearsOfExperience: null,
+    expect(input.toJson(), containsPair('licenseNumber', 'A1'));
+    expect(input.toJson(), containsPair('barAssociation', null));
+    expect(input.toJson(), containsPair('practiceAreaIds', [1, 2]));
+
+    const reordered = PracticeInfoInput(
+      bio: 'Bio',
+      yearsOfExperience: 3,
+      licenseNumber: 'A1',
+      barAssociation: null,
       lawFirm: null,
-      province: null,
-      practiceAreaIds: [],
-      sensitive: (licenseNumber: 'A1', barAssociation: null),
+      province: 'Hanoi',
+      practiceAreaIds: [2, 1],
     );
-    expect(draft.toJson(), containsPair('licenseNumber', 'A1'));
-    expect(draft.toJson(), containsPair('barAssociation', null));
+    expect(reordered, input);
+    expect(reordered.hashCode, input.hashCode);
+  });
+
+  test('an update request reads every field of the profile', () {
+    final update = CredentialUpdate.fromJson({
+      'id': 1,
+      'status': 'draft',
+      'previous': {'licenseNumber': 'A1', 'yearsOfExperience': 5},
+      'proposed': {
+        'licenseNumber': 'A1',
+        'yearsOfExperience': 50,
+        'practiceAreas': [
+          {'id': 3, 'name': 'Đất đai', 'nameEn': 'Land'},
+        ],
+      },
+    });
+    expect(update.previous.yearsOfExperience, 5);
+    expect(update.proposed.yearsOfExperience, 50);
+    expect(update.proposed.practiceAreas.single.label('en'), 'Land');
+    expect(update.proposed.toInput().practiceAreaIds, [3]);
   });
 
   test('an education entry never carries an address', () {

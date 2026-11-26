@@ -17,8 +17,8 @@ const VIEWPORT = { width: 1280, height: 900 };
 
 let scenario: Scenario;
 
-const CITED_QUESTION = "Thời hạn tạm giữ người bị bắt tối đa là bao nhiêu ngày?";
-const CITED_TITLE = /tạm giữ/i;
+const CITED_QUESTION = "Tội đầu cơ bị phạt như thế nào theo Bộ luật Hình sự?";
+const CITED_TITLE = /đầu cơ/i;
 
 
 // One topic failing should not stop the others: each test is a topic.
@@ -184,8 +184,8 @@ test("assistant", async ({ browser }) => {
     page.getByPlaceholder("Hỏi tôi bất cứ điều gì..."),
     page.getByRole("button", { name: "Đính kèm" }),
   ]);
-  // An answer that cites the demo's document (its text is the Criminal
-  // Procedure Code). The demo chats have none, so the first run asks once;
+  // An answer that cites a document of the store (the Penal Code, which the
+  // demo store has). The demo chats have none, so the first run asks once;
   // later runs open that conversation again.
   const sidebar = page.getByRole("complementary");
   const asked = sidebar.getByRole("button", { name: CITED_TITLE }).first();
@@ -351,6 +351,17 @@ test("lawyer-signup", async ({ browser }) => {
   await shoot(page, "lawyer-signup-3", [
     page.getByRole("heading", { name: "Giấy tờ hành nghề" }).locator("xpath=../.."),
   ]);
+  // An approved profile changes only through an update request. One a
+  // tester left open would hide the button: withdrawn first.
+  const update = page.getByTestId("credential-update-section");
+  if (await update.getByRole("button", { name: "Hủy yêu cầu" }).isVisible()) {
+    await update.getByRole("button", { name: "Hủy yêu cầu" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Hủy yêu cầu" }).click();
+    await expect(update.getByRole("button", { name: "Tạo yêu cầu cập nhật" })).toBeVisible();
+  }
+  await shoot(page, "lawyer-signup-4", [
+    page.getByTestId("credential-update-section").getByRole("button", { name: "Tạo yêu cầu cập nhật" }),
+  ]);
   await page.context().close();
 });
 
@@ -397,5 +408,29 @@ test("lawyer-earnings", async ({ browser }) => {
   await shoot(page, "lawyer-earnings-2", [
     [page.getByRole("textbox", { name: "Số tiền rút" }), page.getByRole("button", { name: "Gửi yêu cầu rút tiền" })],
   ]);
+  await page.context().close();
+});
+
+// A real model call: the answer to the first suggestion, with its links.
+test("lawyer-assistant", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const page = await pageAs(browser, scenario.lawyer);
+  await page.goto("/lawyer/consultations");
+  await settle(page);
+  await shoot(page, "lawyer-assistant-1", [page.getByRole("link", { name: "Trợ lý AI" }).first()]);
+  await page.goto("/lawyer/assistant");
+  await settle(page);
+  const firstQuestion = page.getByRole("button", { name: "Hôm nay tôi có lịch nào?" });
+  await shoot(page, "lawyer-assistant-2", [
+    [firstQuestion, page.getByRole("button", { name: "Khách nào quay lại nhiều nhất?" })],
+    page.locator("main textarea").first(),
+  ]);
+  await firstQuestion.click();
+  const links = page.getByTestId("answer-links").last();
+  await expect(links).toBeVisible({ timeout: 150_000 });
+  // Done streaming: the stop button has turned back into "send".
+  await expect(page.locator('main button[type="submit"]').last()).toBeVisible({ timeout: 60_000 });
+  await settle(page);
+  await shoot(page, "lawyer-assistant-3", [links]);
   await page.context().close();
 });

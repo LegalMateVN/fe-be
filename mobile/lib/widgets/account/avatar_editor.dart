@@ -101,6 +101,7 @@ class _AvatarEditorState extends ConsumerState<AvatarEditor> {
               imageUrl: _url,
               size: 84,
               solid: true,
+              viewable: true,
             ),
             if (_busy)
               const SizedBox.square(

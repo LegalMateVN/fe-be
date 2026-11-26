@@ -74,8 +74,8 @@ class MyPracticeProfileController extends AsyncNotifier<MyPracticeProfile> {
 
   Future<void> startCredentialUpdate() => _apply(_api.startCredentialUpdate());
 
-  Future<void> saveCredentials(Credentials credentials) =>
-      _apply(_api.updateCredentialUpdate(credentials: credentials));
+  Future<void> saveProposed(PracticeInfoInput fields) =>
+      _apply(_api.updateCredentialUpdate(fields: fields));
 
   Future<void> setReplacedDocuments(List<int> ids) =>
       _apply(_api.updateCredentialUpdate(supersedeDocumentIds: ids));
@@ -116,10 +116,10 @@ class MyPracticeProfileController extends AsyncNotifier<MyPracticeProfile> {
       _apply(_api.deleteCredentialExperience(id));
 
   // Unsaved field edits go first, so what is on screen is what gets sent.
-  Future<void> submitCredentialUpdate({Credentials? unsaved}) => _apply(
+  Future<void> submitCredentialUpdate({PracticeInfoInput? unsaved}) => _apply(
     (unsaved == null
             ? Future<void>.value()
-            : _api.updateCredentialUpdate(credentials: unsaved))
+            : _api.updateCredentialUpdate(fields: unsaved))
         .then((_) => _api.submitCredentialUpdate()),
   );
 

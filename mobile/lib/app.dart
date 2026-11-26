@@ -8,6 +8,7 @@ import 'state/deep_link_state.dart';
 import 'state/preferences_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/call/incoming_call_overlay.dart';
+import 'widgets/call/mini_call_overlay.dart';
 import 'widgets/layout/keyboard_dismiss.dart';
 import 'widgets/messenger/realtime_scope.dart';
 
@@ -30,7 +31,9 @@ class LegalMateApp extends ConsumerWidget {
       // incoming call rings over whatever screen is open. A tap outside a
       // text field puts the keyboard away.
       builder: (_, child) => DismissKeyboardOnTapOutside(
-        child: RealtimeScope(child: IncomingCallOverlay(child: child!)),
+        child: RealtimeScope(
+          child: IncomingCallOverlay(child: MiniCallOverlay(child: child!)),
+        ),
       ),
       // The language chosen in Settings, else the phone's: English if it is
       // English, else Vietnamese (the web's default). Requests carry the

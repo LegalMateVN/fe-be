@@ -7,6 +7,7 @@ import '../../models/call.dart';
 import '../../router/app_router.dart';
 import '../../router/routes.dart';
 import '../../state/call_state.dart';
+import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../messenger/party_avatar.dart';
 import 'call_round_button.dart';
@@ -125,7 +126,7 @@ class IncomingCallCard extends StatelessWidget {
     final name = partyName(l10n, call.otherParty);
     return Material(
       key: const Key('call.ringer'),
-      color: const Color(0xFF111113),
+      color: CallColors.stage,
       child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(Space.page),

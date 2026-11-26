@@ -92,6 +92,7 @@ class LawyerHeroCard extends StatelessWidget {
               imageUrl: lawyer.avatarUrl,
               size: 88,
               solid: true,
+              viewable: true,
             ),
           ),
         ),

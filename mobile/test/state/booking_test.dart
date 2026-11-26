@@ -48,17 +48,21 @@ void main() {
       expect(view.canSubmit, isFalse);
     });
 
-    test('books a call only on a service that allows it', () {
+    test('the service decides whether calls come with it', () {
       final lawyer = profile(services: twoServices);
-      const wantsCall = BookingState(wantsCall: true);
 
       expect(
-        resolveBooking(wantsCall, lawyer, availability, now: now).channel,
+        resolveBooking(
+          const BookingState(),
+          lawyer,
+          availability,
+          now: now,
+        ).channel,
         ConsultationChannel.chat,
       );
       expect(
         resolveBooking(
-          const BookingState(wantsCall: true, serviceId: 11),
+          const BookingState(serviceId: 11),
           lawyer,
           availability,
           now: now,
@@ -162,7 +166,6 @@ void main() {
           serviceId: 11,
           startAt: tomorrow9.toUtc(),
           problem: 'From the assistant',
-          channel: ConsultationChannel.call,
           origin: PrefillOrigin.assistant,
         ),
       );
@@ -214,7 +217,6 @@ void main() {
       final sent = backend.requestsTo('POST /consultations').single.data;
       expect(sent, {
         'serviceId': 10,
-        'channel': 'chat',
         'startAt': tomorrow9.toUtc().toIso8601String(),
         'problemDescription': 'Land dispute',
       });
@@ -244,7 +246,6 @@ void main() {
       expect(booked!.isWaitingInstant, isTrue);
       expect(backend.requestsTo('POST /consultations/instant').single.data, {
         'serviceId': 10,
-        'channel': 'chat',
         'problemDescription': 'Now please',
       });
     });

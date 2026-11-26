@@ -374,8 +374,8 @@ Cột "API" là endpoint backend app dùng (đã có, trừ chỗ ghi **mới**)
 |---|---|---|
 | Trang chủ: tư vấn ngay, đặt lịch, hỏi AI, luật sư nổi bật theo lĩnh vực | Trang chủ (HeroScaffold) | `GET /lawyers`, `/practice-areas` |
 | Tìm luật sư: tên, lĩnh vực, khu vực, giá, đánh giá, sẵn sàng, sắp xếp | Tab Luật sư (ListPageScaffold) | `GET /lawyers`, `/lawyers/provinces` |
-| Hồ sơ luật sư: giới thiệu, dịch vụ, kinh nghiệm, đánh giá, luật sư cùng lĩnh vực | Hồ sơ luật sư (DetailScaffold) | `GET /lawyers/:slug`, `/reviews` |
-| Đặt lịch: chọn dịch vụ, hình thức (chat / chat + gọi), ngày giờ trống, mô tả, xác nhận, giữ tiền | Đặt lịch (từng bước) | `GET /lawyers/:slug/availability`, `POST /consultations` |
+| Hồ sơ luật sư: giới thiệu, dịch vụ, kinh nghiệm, đánh giá, luật sư cùng lĩnh vực; bấm ảnh đại diện xem ảnh lớn | Hồ sơ luật sư (DetailScaffold): điểm, thanh số sao (bấm mở trang đánh giá theo số sao đó), 3 đánh giá mới nhất, "Xem tất cả"; trang **Đánh giá** `/lawyers/:slug/reviews` như Shopee: lọc Tất cả / Có nhận xét / số sao kèm số đếm, sắp xếp, tìm trong nhận xét, cuộn tải thêm (fe-be PR #119) | `GET /lawyers/:slug` (`ratingBreakdown`, `commentedReviewCount`), `/reviews?rating=&withComment=&sort=&q=` |
+| Đặt lịch: chọn dịch vụ (gói cho gọi thì phiên có gọi, không chọn hình thức từ fe-be PR #119), ngày giờ trống, mô tả, xác nhận, giữ tiền | Đặt lịch (từng bước) | `GET /lawyers/:slug/availability`, `POST /consultations` |
 | Tư vấn ngay: gửi yêu cầu, đếm ngược chờ, rút lại | Tư vấn ngay | `POST /consultations/instant`, `POST /consultations/:slug/cancel` |
 | Đặt lịch tiếp với luật sư cũ (rebook) | Chi tiết lịch hẹn | `GET /consultations/:slug` (`rebook`) |
 | Lịch hẹn của tôi: lọc trạng thái, chi tiết, huỷ, kết quả tư vấn | Tab Lịch hẹn, Chi tiết | `GET /consultations`, `/consultations/:slug`, `POST .../cancel` |

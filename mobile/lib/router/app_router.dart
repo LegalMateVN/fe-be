@@ -26,6 +26,7 @@ import '../screens/lawyer/lawyer_consultations_screen.dart';
 import '../screens/lawyer/lawyer_earnings_screen.dart';
 import '../screens/lawyer/lawyer_home_screen.dart';
 import '../screens/lawyers/lawyer_profile_screen.dart';
+import '../screens/lawyers/lawyer_reviews_screen.dart';
 import '../screens/lawyers/lawyer_search_screen.dart';
 import '../screens/messages/inbox_screen.dart';
 import '../state/auth_state.dart';
@@ -147,6 +148,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '${Routes.lawyers}/:slug',
         builder: (_, state) =>
             LawyerProfileScreen(slug: state.pathParameters['slug']!),
+      ),
+      slideRoute(
+        path: Routes.lawyerReviewsPattern,
+        builder: (_, state) => LawyerReviewsScreen(
+          slug: state.pathParameters['slug']!,
+          rating: int.tryParse(state.uri.queryParameters['rating'] ?? ''),
+        ),
       ),
       // One list per workstream (mobile-app.md §11): add pages there, not
       // here.

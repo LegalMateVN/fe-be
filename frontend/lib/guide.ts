@@ -43,10 +43,11 @@ export const GUIDE_TOPICS: GuideTopic[] = [
   { slug: "during", audience: "client", icon: MessagesSquare, steps: 3 },
   { slug: "after", audience: "client", icon: FileCheck2, steps: 4 },
   { slug: "withdraw", audience: "client", icon: Banknote, steps: 2 },
-  { slug: "lawyer-signup", audience: "lawyer", icon: BriefcaseBusiness, steps: 3 },
+  { slug: "lawyer-signup", audience: "lawyer", icon: BriefcaseBusiness, steps: 4 },
   { slug: "lawyer-services", audience: "lawyer", icon: CalendarCheck, steps: 2 },
   { slug: "lawyer-consultations", audience: "lawyer", icon: ClipboardCheck, steps: 3 },
   { slug: "lawyer-earnings", audience: "lawyer", icon: PiggyBank, steps: 2 },
+  { slug: "lawyer-assistant", audience: "lawyer", icon: Bot, steps: 3 },
 ];
 
 // The guide lives in two frames, like the legal pages: the public site's

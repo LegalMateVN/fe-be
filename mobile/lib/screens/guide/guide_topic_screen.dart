@@ -13,6 +13,7 @@ import '../../theme/tokens/dimens.dart';
 import '../../widgets/layout/detail_scaffold.dart';
 import '../../widgets/layout/list_page_scaffold.dart';
 import '../../widgets/ui/app_card.dart';
+import '../../widgets/ui/image_viewer.dart';
 import '../../widgets/ui/state_views.dart';
 
 // One topic of the user guide: its numbered steps, each a sentence and a
@@ -97,7 +98,7 @@ class GuideTopicScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: Space.sm),
                   GestureDetector(
-                    onTap: () => _zoom(context, topic.image(step), l10n),
+                    onTap: () => showAssetViewer(context, topic.image(step)),
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(Radii.md),
                       child: DecoratedBox(
@@ -154,37 +155,5 @@ TextSpan _bold(String text, ThemeData theme) {
           style: i.isOdd ? const TextStyle(fontWeight: FontWeight.w700) : null,
         ),
     ],
-  );
-}
-
-void _zoom(BuildContext context, String asset, AppLocalizations l10n) {
-  showDialog<void>(
-    context: context,
-    barrierColor: Colors.black87,
-    builder: (dialogContext) => Dialog.fullscreen(
-      backgroundColor: Colors.black,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: InteractiveViewer(
-              maxScale: 4,
-              child: Center(child: Image.asset(asset)),
-            ),
-          ),
-          SafeArea(
-            child: Align(
-              alignment: Alignment.topRight,
-              child: IconButton(
-                key: const Key('guide.zoomClose'),
-                tooltip: l10n.guideCloseImage,
-                color: Colors.white,
-                icon: const Icon(Icons.close_rounded),
-                onPressed: () => Navigator.of(dialogContext).pop(),
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
   );
 }

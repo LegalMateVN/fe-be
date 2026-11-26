@@ -46,7 +46,7 @@ class ConsultationOverviewCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              AppAvatar(name: name, imageUrl: lawyer.avatarUrl),
+              AppAvatar(name: name, imageUrl: lawyer.avatarUrl, viewable: true),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: InkWell(

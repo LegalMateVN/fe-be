@@ -85,7 +85,6 @@ class BookingPrefill {
     required this.origin,
     this.startAt,
     this.problem = '',
-    this.channel = ConsultationChannel.chat,
   });
 
   final ConsultationMode mode;
@@ -93,9 +92,6 @@ class BookingPrefill {
   // A scheduled booking's start; null for an instant one.
   final DateTime? startAt;
   final String problem;
-  // Only a wish: resolved against the chosen package, which may not offer
-  // calls.
-  final ConsultationChannel channel;
   final PrefillOrigin origin;
 
   static const maxProblemLength = 2000;
@@ -117,16 +113,12 @@ class BookingPrefill {
   }
 
   // Null when the package is gone: the panel opens on its first option.
-  static BookingPrefill? fromRebook(
-    ConsultationRebook rebook,
-    ConsultationChannel channel,
-  ) {
+  static BookingPrefill? fromRebook(ConsultationRebook rebook) {
     final serviceId = rebook.serviceId;
     if (serviceId == null || rebook.blockedReason != null) return null;
     return BookingPrefill(
       mode: rebook.mode,
       serviceId: serviceId,
-      channel: channel,
       origin: PrefillOrigin.rebook,
     );
   }
@@ -139,7 +131,6 @@ class BookingPrefill {
     if (mode == ConsultationMode.scheduled && startAt != null)
       'start': startAt!.toUtc().toIso8601String(),
     if (problem.isNotEmpty) 'problem': problem,
-    if (channel == ConsultationChannel.call) 'channel': channel.value,
     if (origin == PrefillOrigin.rebook) 'from': 'rebook',
   };
 
@@ -156,7 +147,6 @@ class BookingPrefill {
           ? DateTime.tryParse(query['start'] ?? '')
           : null,
       problem: _clip(query['problem'] ?? ''),
-      channel: ConsultationChannel.parse(query['channel']),
       origin: query['from'] == 'rebook'
           ? PrefillOrigin.rebook
           : PrefillOrigin.assistant,
@@ -175,10 +165,8 @@ class BookingPrefill {
       other.serviceId == serviceId &&
       other.startAt == startAt &&
       other.problem == problem &&
-      other.channel == channel &&
       other.origin == origin;
 
   @override
-  int get hashCode =>
-      Object.hash(mode, serviceId, startAt, problem, channel, origin);
+  int get hashCode => Object.hash(mode, serviceId, startAt, problem, origin);
 }

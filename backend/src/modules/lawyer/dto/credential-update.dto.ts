@@ -5,27 +5,13 @@ import {
   IsArray,
   IsInt,
   IsOptional,
-  IsString,
-  MaxLength,
 } from 'class-validator';
-import { TrimToNull } from './lawyer-profile.dto';
+import { UpdateLawyerProfileDto } from './lawyer-profile.dto';
 
-// Edits a draft credential update request. undefined = leave unchanged.
-export class UpdateCredentialUpdateDto {
-  @ApiPropertyOptional({ example: '12345/TP/LS-CCHN' })
-  @IsOptional()
-  @TrimToNull()
-  @IsString()
-  @MaxLength(50)
-  licenseNumber?: string | null;
-
-  @ApiPropertyOptional({ example: 'Đoàn Luật sư TP. Hồ Chí Minh' })
-  @IsOptional()
-  @TrimToNull()
-  @IsString()
-  @MaxLength(150)
-  barAssociation?: string | null;
-
+// Edits a draft profile update request: the same fields as editing the
+// profile directly (UpdateLawyerProfileDto), plus the documents and
+// entries it replaces. undefined = leave unchanged.
+export class UpdateCredentialUpdateDto extends UpdateLawyerProfileDto {
   @ApiPropertyOptional({
     type: [Number],
     description:

@@ -88,7 +88,7 @@ class ConversationDetailsSheet extends ConsumerWidget {
         Space.xl + MediaQuery.paddingOf(context).bottom,
       ),
       children: [
-        Center(child: PartyAvatar(party: party, size: 80)),
+        Center(child: PartyAvatar(party: party, size: 80, viewable: true)),
         const SizedBox(height: Space.sm),
         Text(
           partyName(l10n, party),

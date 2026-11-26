@@ -115,6 +115,7 @@ class ProfileCard extends StatelessWidget {
               imageUrl: user.avatarUrl,
               size: 92,
               solid: true,
+              viewable: true,
             ),
           ),
         ),

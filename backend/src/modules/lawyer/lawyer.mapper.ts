@@ -6,7 +6,11 @@ import type { RatingBreakdown } from '../review/review.service';
 import { LawyerExperience } from './entities/lawyer-experience.entity';
 import { LawyerProfile } from './entities/lawyer-profile.entity';
 import { LawyerService } from './entities/lawyer-service.entity';
-import { LawyerVerificationRequest } from './entities/lawyer-verification-request.entity';
+import {
+  LawyerProfileSnapshot,
+  LawyerVerificationRequest,
+  ProposedCredentialChanges,
+} from './entities/lawyer-verification-request.entity';
 import {
   LawyerDocumentStatus,
   LawyerExperienceStatus,
@@ -15,13 +19,13 @@ import {
 } from './enums/lawyer.enums';
 import {
   canEditProfile,
-  canEditSensitiveFields,
   canManageDocuments,
   canManageExperiences,
   canRequestCredentialUpdate,
   canSubmitForReview,
   checkCredentialUpdate,
   findMissingRequirements,
+  ProfileFields,
 } from './lawyer-verification.rules';
 
 // Response shapes are built explicitly (there's no global
@@ -126,22 +130,99 @@ export function findLatestCredentialUpdate(
   );
 }
 
-// Old → new for one credential update request. "Previous" values are the
+// The practice profile's own fields as an update request shows them, the
+// areas with their names. nameEn falls back to the name for areas recorded
+// in a snapshot, which only kept the name.
+export interface ProfileValues {
+  bio: string | null;
+  yearsOfExperience: number | null;
+  licenseNumber: string | null;
+  barAssociation: string | null;
+  lawFirm: string | null;
+  province: string | null;
+  practiceAreas: { id: number; name: string; nameEn: string }[];
+}
+
+export function liveProfileValues(profile: LawyerProfile): ProfileValues {
+  return {
+    bio: profile.bio,
+    yearsOfExperience: profile.yearsOfExperience,
+    licenseNumber: profile.licenseNumber,
+    barAssociation: profile.barAssociation,
+    lawFirm: profile.lawFirm,
+    province: profile.province,
+    practiceAreas: profile.practiceAreas.map(({ id, name, nameEn }) => ({
+      id,
+      name,
+      nameEn,
+    })),
+  };
+}
+
+function snapshotProfileValues(snapshot: LawyerProfileSnapshot): ProfileValues {
+  return {
+    bio: snapshot.bio,
+    yearsOfExperience: snapshot.yearsOfExperience,
+    licenseNumber: snapshot.licenseNumber,
+    barAssociation: snapshot.barAssociation,
+    lawFirm: snapshot.lawFirm,
+    province: snapshot.province,
+    practiceAreas: snapshot.practiceAreas.map(({ id, name }) => ({
+      id,
+      name,
+      nameEn: name,
+    })),
+  };
+}
+
+// What a request proposes. A request from before it covered the whole
+// profile has only the license number and bar association: the rest is
+// `unchanged` (the live values while open, the snapshot once decided).
+export function proposedProfileValues(
+  proposed: ProposedCredentialChanges,
+  unchanged: ProfileValues,
+): ProfileValues {
+  return {
+    bio: proposed.bio !== undefined ? proposed.bio : unchanged.bio,
+    yearsOfExperience:
+      proposed.yearsOfExperience !== undefined
+        ? proposed.yearsOfExperience
+        : unchanged.yearsOfExperience,
+    licenseNumber: proposed.licenseNumber,
+    barAssociation: proposed.barAssociation,
+    lawFirm:
+      proposed.lawFirm !== undefined ? proposed.lawFirm : unchanged.lawFirm,
+    province:
+      proposed.province !== undefined ? proposed.province : unchanged.province,
+    practiceAreas: proposed.practiceAreas ?? unchanged.practiceAreas,
+  };
+}
+
+export function toProfileFields(values: ProfileValues): ProfileFields {
+  const { practiceAreas, ...rest } = values;
+  return { ...rest, practiceAreaIds: practiceAreas.map((area) => area.id) };
+}
+
+// Old → new for one profile update request. "Previous" values are the
 // live ones while the request is open, and the ones recorded in its
 // snapshot once decided (the profile has moved on by then).
 export function toCredentialUpdateResponse(
   request: LawyerVerificationRequest,
   profile: LawyerProfile,
 ) {
-  const proposed = request.proposedChanges ?? {
-    licenseNumber: profile.licenseNumber,
-    barAssociation: profile.barAssociation,
+  const isOpen = isOpenRequest(request);
+  const previous = isOpen
+    ? liveProfileValues(profile)
+    : snapshotProfileValues(request.snapshot);
+  const proposed: ProposedCredentialChanges = request.proposedChanges ?? {
+    licenseNumber: previous.licenseNumber,
+    barAssociation: previous.barAssociation,
     supersedeDocumentIds: [],
     supersedeExperienceIds: [],
   };
+  const proposedValues = proposedProfileValues(proposed, previous);
   // Requests started before entries were reviewed have no such list.
   const supersedeExperienceIds = proposed.supersedeExperienceIds ?? [];
-  const isOpen = isOpenRequest(request);
   const active = activeDocuments(profile);
   const supersedeIds = new Set(proposed.supersedeDocumentIds);
   const replaced = isOpen
@@ -156,11 +237,8 @@ export function toCredentialUpdateResponse(
   const addedExperiences = request.proposedExperiences ?? [];
   const check = isOpen
     ? checkCredentialUpdate({
-        current: {
-          licenseNumber: profile.licenseNumber,
-          barAssociation: profile.barAssociation,
-        },
-        proposed,
+        current: toProfileFields(previous),
+        proposed: toProfileFields(proposedValues),
         activeDocuments: active,
         supersedeDocumentIds: proposed.supersedeDocumentIds,
         newDocumentTypes: added.map((doc) => doc.type),
@@ -172,19 +250,8 @@ export function toCredentialUpdateResponse(
   return {
     id: request.id,
     status: request.status,
-    previous: isOpen
-      ? {
-          licenseNumber: profile.licenseNumber,
-          barAssociation: profile.barAssociation,
-        }
-      : {
-          licenseNumber: request.snapshot.licenseNumber,
-          barAssociation: request.snapshot.barAssociation,
-        },
-    proposed: {
-      licenseNumber: proposed.licenseNumber,
-      barAssociation: proposed.barAssociation,
-    },
+    previous,
+    proposed: proposedValues,
     supersededDocuments: replaced.map(toDocumentResponse),
     newDocuments: added.map(toDocumentResponse),
     // Pending/draft: entries it will remove (an edit is one removed + one
@@ -262,7 +329,8 @@ export function toMyProfileResponse(profile: LawyerProfile) {
       : null,
     permissions: {
       canEditProfile: canEditProfile(status),
-      canEditSensitiveFields: canEditSensitiveFields(status),
+      // Same as canEditProfile now; kept for app builds that still read it.
+      canEditSensitiveFields: canEditProfile(status),
       canManageDocuments: canManageDocuments(status),
       canManageExperiences: canManageExperiences(status),
       canSubmitForReview: canSubmitForReview(status),
@@ -348,6 +416,7 @@ export function toMyService(service: LawyerService) {
 export function toPublicProfile(
   profile: LawyerProfile,
   ratingBreakdown: RatingBreakdown,
+  commentedReviewCount: number,
 ) {
   const prices = profile.services.map((service) => service.price);
   return {
@@ -364,6 +433,8 @@ export function toPublicProfile(
       )
       .map(toPublicService),
     ratingBreakdown,
+    // Of reviewCount, the ones with a comment (the review filters' counts).
+    commentedReviewCount,
   };
 }
 

@@ -169,6 +169,7 @@ class LawyerProfile extends LawyerSummary {
     required this.experiences,
     required this.services,
     required this.ratingBreakdown,
+    this.commentedReviewCount = 0,
     this.barAssociation,
     this.memberSince,
   });
@@ -180,6 +181,8 @@ class LawyerProfile extends LawyerSummary {
   final List<LawyerService> services;
   // Visible reviews per star, 1 to 5.
   final Map<int, int> ratingBreakdown;
+  // Of reviewCount, the ones with a comment.
+  final int commentedReviewCount;
 
   factory LawyerProfile.fromJson(Map<String, dynamic> json) {
     final summary = LawyerSummary.fromJson(json);
@@ -210,6 +213,7 @@ class LawyerProfile extends LawyerSummary {
       ratingBreakdown: {
         for (var star = 1; star <= 5; star++) star: _int(breakdown['$star']),
       },
+      commentedReviewCount: _int(json['commentedReviewCount']),
     );
   }
 }

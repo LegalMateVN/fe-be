@@ -42,12 +42,10 @@ import {
 } from './lawyer.mapper';
 import {
   canEditProfile,
-  canEditSensitiveFields,
   canManageExperiences,
   canSubmitForReview,
   findMissingRequirements,
   needsWorkAddress,
-  SENSITIVE_PROFILE_FIELDS,
 } from './lawyer-verification.rules';
 
 // Shared with LawyerCredentialUpdateService (it counts what the profile
@@ -103,13 +101,7 @@ export class LawyerProfileService {
     const status = profile.verificationStatus;
 
     if (!canEditProfile(status)) {
-      throw new ConflictException(t('lawyer.profileLockedPending'));
-    }
-    const changesSensitiveField = SENSITIVE_PROFILE_FIELDS.some(
-      (field) => dto[field] !== undefined && dto[field] !== profile[field],
-    );
-    if (changesSensitiveField && !canEditSensitiveFields(status)) {
-      throw new ConflictException(t('lawyer.sensitiveFieldLocked'));
+      throw new ConflictException(profileLockedMessage(status));
     }
 
     const fields = [
@@ -312,11 +304,10 @@ export class LawyerProfileService {
     userId: number,
   ): Promise<LawyerProfile> {
     const profile = await this.findProfileByUserIdOrThrow(userId);
-    if (!canEditProfile(profile.verificationStatus)) {
-      throw new ConflictException(t('lawyer.profileLockedPending'));
-    }
     if (!canManageExperiences(profile.verificationStatus)) {
-      throw new ConflictException(t('lawyer.experiencesNeedUpdateRequest'));
+      throw new ConflictException(
+        profileLockedMessage(profile.verificationStatus),
+      );
     }
     return profile;
   }
@@ -335,6 +326,14 @@ export class LawyerProfileService {
     }
     return experience;
   }
+}
+
+// Why the practice profile can't be edited directly: it is under review,
+// or approved and changes go through an update request.
+function profileLockedMessage(status: VerificationStatus): string {
+  return status === VerificationStatus.PENDING
+    ? t('lawyer.profileLockedPending')
+    : t('lawyer.profileNeedsUpdateRequest');
 }
 
 function assertDateRange(fromDate: string | null, toDate: string | null) {

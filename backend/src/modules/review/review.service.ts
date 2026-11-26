@@ -38,6 +38,7 @@ import {
   toPublicReview,
 } from './review.mapper';
 import { canReview } from './review.rules';
+import { escapeLike } from 'src/common/escape-like';
 
 export type PublicReview = ReturnType<typeof toPublicReview>;
 
@@ -255,6 +256,17 @@ export class ReviewService {
     return { items: items.map(toPublicReview), meta };
   }
 
+  // How many of the visible reviews have a comment: the count beside the
+  // "with a comment" filter.
+  countWithComment(lawyerProfileId: number): Promise<number> {
+    return this.reviewRepository
+      .createQueryBuilder('review')
+      .where('review.lawyerProfileId = :lawyerProfileId', { lawyerProfileId })
+      .andWhere('review.isHidden = false')
+      .andWhere('review.comment IS NOT NULL')
+      .getCount();
+  }
+
   async getRatingBreakdown(lawyerProfileId: number): Promise<RatingBreakdown> {
     const rows: { rating: number; count: string }[] =
       await this.reviewRepository
@@ -340,6 +352,13 @@ function applyListOptions(
   }
   if (query.withComment) {
     qb.andWhere('review.comment IS NOT NULL');
+  }
+  // As the name searches: "tan tam" finds "Tận tâm".
+  if (query.q) {
+    qb.andWhere(
+      `unaccent(LOWER(review.comment)) LIKE unaccent(LOWER(:q)) ESCAPE '\\'`,
+      { q: `%${escapeLike(query.q)}%` },
+    );
   }
   switch (query.sort ?? ReviewSort.NEWEST) {
     case ReviewSort.HIGHEST:

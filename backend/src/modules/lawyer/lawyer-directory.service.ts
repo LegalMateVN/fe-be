@@ -267,13 +267,15 @@ export class LawyerDirectoryService {
   }
 
   private async toPublic(profile: LawyerProfile): Promise<LawyerPublicProfile> {
-    const [ratingBreakdown, inSession] = await Promise.all([
-      this.reviewService.getRatingBreakdown(profile.id),
-      this.consultationService.findLawyersInSession([profile.id]),
-    ]);
+    const [ratingBreakdown, commentedReviewCount, inSession] =
+      await Promise.all([
+        this.reviewService.getRatingBreakdown(profile.id),
+        this.reviewService.countWithComment(profile.id),
+        this.consultationService.findLawyersInSession([profile.id]),
+      ]);
     this.userService.withAvatarUrl(profile.user);
     return withBusy(
-      toPublicProfile(profile, ratingBreakdown),
+      toPublicProfile(profile, ratingBreakdown, commentedReviewCount),
       inSession.has(profile.id),
     );
   }

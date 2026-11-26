@@ -145,6 +145,7 @@ class _LawyerPracticeScreenState extends ConsumerState<LawyerPracticeScreen> {
                           '${data.credentialUpdate?.status}',
                         ),
                         profile: data,
+                        practiceAreas: areas.value ?? const [],
                       ),
                     ],
                   ],

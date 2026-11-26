@@ -9,6 +9,7 @@ import { t } from '../../i18n/messages';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
 import { User } from '../user/entities/user.entity';
 import { Conversation } from './entities/conversation.entity';
+import { escapeLike } from 'src/common/escape-like';
 
 // Postgres unique violation — two bookings for the same pair at once.
 const UNIQUE_VIOLATION = '23505';
@@ -37,11 +38,6 @@ export function encodeConversationCursor(
 export function decodeConversationCursor(cursor: string): ConversationCursor {
   const [at, id] = cursor.split('|');
   return { lastMessageAt: at ? new Date(at) : null, id: Number(id) };
-}
-
-// A name typed into the search box is matched as text, not as a pattern.
-function escapeLike(text: string): string {
-  return text.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
 // Who is looking at a thread, and who the other side is.

@@ -108,7 +108,11 @@ class _LawyerConsultationCardState
         children: [
           Row(
             children: [
-              AppAvatar(name: name, imageUrl: c.client.avatarUrl),
+              AppAvatar(
+                name: name,
+                imageUrl: c.client.avatarUrl,
+                viewable: true,
+              ),
               const SizedBox(width: Space.sm),
               Expanded(
                 child: Column(
@@ -168,31 +172,26 @@ class _LawyerConsultationCardState
             ),
             const SizedBox(height: Space.sm),
           ],
-          if (c.canRespond)
-            Row(
-              children: [
-                Expanded(
-                  child: AppButton(
-                    key: const Key('lawyerConsultation.reject'),
-                    label: l10n.lawyerConsultationReject,
-                    icon: Icons.close_rounded,
-                    variant: AppButtonVariant.outline,
-                    onPressed: _accepting ? null : _reject,
-                  ),
-                ),
-                const SizedBox(width: Space.sm),
-                Expanded(
-                  child: AppButton(
-                    key: const Key('lawyerConsultation.accept'),
-                    label: l10n.lawyerConsultationAccept,
-                    icon: Icons.event_available_rounded,
-                    variant: AppButtonVariant.brand,
-                    loading: _accepting,
-                    onPressed: _accept,
-                  ),
-                ),
-              ],
+          // One above the other: side by side, a narrow phone cut "Nhận
+          // lịch" down to "Nhận ...".
+          if (c.canRespond) ...[
+            AppButton(
+              key: const Key('lawyerConsultation.accept'),
+              label: l10n.lawyerConsultationAccept,
+              icon: Icons.event_available_rounded,
+              variant: AppButtonVariant.brand,
+              loading: _accepting,
+              onPressed: _accept,
             ),
+            const SizedBox(height: Space.xs),
+            AppButton(
+              key: const Key('lawyerConsultation.reject'),
+              label: l10n.lawyerConsultationReject,
+              icon: Icons.close_rounded,
+              variant: AppButtonVariant.outline,
+              onPressed: _accepting ? null : _reject,
+            ),
+          ],
           if (c.canCancel) ...[
             if (c.canRespond) const SizedBox(height: Space.sm),
             AppButton(

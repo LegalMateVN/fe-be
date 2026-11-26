@@ -91,7 +91,6 @@ export function BookingConfirmDialog({
       if (isInstant) {
         const requested = await createInstantConsultation({
           serviceId: service.id,
-          channel: draft.channel,
           problemDescription: draft.problemDescription,
         });
         router.push(`/consultations/${requested.slug}`);
@@ -99,7 +98,6 @@ export function BookingConfirmDialog({
       }
       const consultation = await createConsultation({
         serviceId: service.id,
-        channel: draft.channel,
         startAt: startAt.toISOString(),
         problemDescription: draft.problemDescription,
       });

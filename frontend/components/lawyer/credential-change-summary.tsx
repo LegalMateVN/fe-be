@@ -6,12 +6,13 @@ import { ExperienceItem } from "@/components/lawyer/experience-item";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
-import { DOCUMENT_TYPE_LABEL, formatFileSize } from "@/lib/lawyer";
+import { DOCUMENT_TYPE_LABEL, formatFileSize, practiceAreaName } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
 import type {
   CredentialUpdate,
   LawyerDocument,
   LawyerExperience,
+  ProfileValues,
 } from "@/types/lawyer";
 
 interface CredentialChangeSummaryProps {
@@ -19,15 +20,19 @@ interface CredentialChangeSummaryProps {
   onViewDocument: (doc: LawyerDocument) => void;
 }
 
-// Old → new for a credential update request, shared by the lawyer's page
+// Old → new for a profile update request, shared by the lawyer's page
 // and the admin review page. Replaced documents are labelled as kept: an
 // approved update never deletes them.
 export function CredentialChangeSummary({
   update,
   onViewDocument,
 }: CredentialChangeSummaryProps) {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const decided = update.status === "approved";
+  const areas = (values: ProfileValues) =>
+    values.practiceAreas.map((area) => practiceAreaName(area, locale)).join(", ");
+  const years = (values: ProfileValues) =>
+    values.yearsOfExperience === null ? null : String(values.yearsOfExperience);
 
   const fields = [
     {
@@ -41,6 +46,37 @@ export function CredentialChangeSummary({
       before: update.previous.barAssociation,
       after: update.proposed.barAssociation,
       mono: false,
+    },
+    {
+      label: t("lawyerProfile.yearsOfExperienceLabel"),
+      before: years(update.previous),
+      after: years(update.proposed),
+      mono: false,
+    },
+    {
+      label: t("lawyerProfile.provinceLabel"),
+      before: update.previous.province,
+      after: update.proposed.province,
+      mono: false,
+    },
+    {
+      label: t("lawyerProfile.lawFirmLabel"),
+      before: update.previous.lawFirm,
+      after: update.proposed.lawFirm,
+      mono: false,
+    },
+    {
+      label: t("lawyerProfile.practiceAreasLabel"),
+      before: areas(update.previous),
+      after: areas(update.proposed),
+      mono: false,
+    },
+    {
+      label: t("lawyerProfile.bioLabel"),
+      before: update.previous.bio,
+      after: update.proposed.bio,
+      mono: false,
+      long: true,
     },
   ];
 
@@ -66,6 +102,7 @@ export function CredentialChangeSummary({
                 className={cn(
                   "break-words",
                   field.mono && "font-mono text-xs",
+                  field.long && "line-clamp-6 whitespace-pre-line text-xs",
                   changed && "text-muted-foreground line-through",
                 )}
               >
@@ -82,6 +119,7 @@ export function CredentialChangeSummary({
                   className={cn(
                     "break-words font-medium text-emerald-700 dark:text-emerald-300",
                     field.mono && "font-mono text-xs",
+                    field.long && "whitespace-pre-line text-xs",
                   )}
                 >
                   {field.after || "-"}

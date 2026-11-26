@@ -267,21 +267,19 @@ void main() {
       expect(backend.requestsTo('PATCH /lawyers/me'), isEmpty);
     });
 
-    testWidgets('approved: the certificate fields stay out of the save', (
-      tester,
-    ) async {
+    // Everything on an approved profile is what the admin vouched for, the
+    // years of experience too: changes go through an update request.
+    testWidgets('approved: the form only shows the profile', (tester) async {
       profile = practiceProfileJson(verificationStatus: 'approved');
-      backend.on('PATCH /lawyers/me', (_) => FakeResponse.ok(profile));
       await open(tester, Routes.lawyerPractice);
 
-      expect(find.byKey(const Key('practice.sensitiveLocked')), findsOne);
-      await tapKey(tester, 'practice.save');
-      final body =
-          backend.requestsTo('PATCH /lawyers/me').single.data
-              as Map<String, dynamic>;
-      expect(body.containsKey('licenseNumber'), isFalse);
-      expect(body.containsKey('barAssociation'), isFalse);
-      // Education and work only change through a credential update now.
+      expect(find.byKey(const Key('practice.lockedApproved')), findsOne);
+      expect(find.byKey(const Key('practice.save')), findsNothing);
+      final years = tester.widget<TextField>(
+        find.byKey(const Key('practice.years')),
+      );
+      expect(years.readOnly, isTrue);
+      // Education and work only change through an update request too.
       expect(
         find.byKey(const Key('practice.experience.21.edit')),
         findsNothing,
@@ -474,13 +472,21 @@ void main() {
         },
       );
 
-      // An unsaved new number is saved first, then the request goes.
+      // Unsaved edits are saved first, then the request goes — any field
+      // of the profile, not only the certificate.
       await type(tester, 'credential.licenseNumber', '99999/TP/LS-CCHN');
+      await type(tester, 'credential.years', '50');
+      expect(find.byKey(const Key('credential.current.years')), findsOne);
       await tapKey(tester, 'credential.submit');
       final patches = backend.requestsTo('PATCH /lawyers/me/credential-update');
       expect(patches.last.data, {
+        'bio': 'Ten years of land and family cases.',
+        'yearsOfExperience': 50,
         'licenseNumber': '99999/TP/LS-CCHN',
         'barAssociation': 'Ho Chi Minh City Bar',
+        'lawFirm': 'Nam Law Firm',
+        'province': 'Ho Chi Minh City',
+        'practiceAreaIds': [1],
       });
       expect(
         backend.requestsTo('POST /lawyers/me/credential-update/submit'),

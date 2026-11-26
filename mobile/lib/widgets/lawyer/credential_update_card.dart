@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/lawyer.dart';
+import '../../models/practice_area.dart';
 import '../../models/practice_profile.dart';
 import '../../services/core/api_exception.dart';
 import '../../state/practice_profile_state.dart';
@@ -12,7 +13,6 @@ import '../../utils/format.dart';
 import '../booking/booking_notice.dart';
 import '../ui/app_button.dart';
 import '../ui/app_chip.dart';
-import '../ui/app_text_field.dart';
 import '../ui/dialogs.dart';
 import '../ui/form_banner.dart';
 import '../ui/status_pill.dart';
@@ -21,21 +21,24 @@ import 'credential_change_summary.dart';
 import 'experience_row.dart';
 import 'experience_sheet.dart';
 import 'practice_documents_card.dart';
+import 'practice_fields.dart';
 import 'practice_files.dart';
 
-// Same limits as the backend's credential update DTO.
-const _maxLicense = 50;
-const _maxBar = 150;
-
-// An approved lawyer's way to change what the admin vouched for, as the
-// web's LawyerCredentialUpdateSection: a request (certificate number, bar
-// association, documents, education / work entries) that only takes
-// effect once an admin approves it. The page keys it by the request and
-// its status, so the draft's fields refill whenever that changes.
+// An approved lawyer's only way to change the practice profile, as the
+// web's LawyerCredentialUpdateSection: a request (every field of the
+// profile, documents, education / work entries) that only takes effect
+// once an admin approves it. The page keys it by the request and its
+// status, so the draft's fields refill whenever that changes.
 class CredentialUpdateCard extends ConsumerStatefulWidget {
-  const CredentialUpdateCard({super.key, required this.profile});
+  const CredentialUpdateCard({
+    super.key,
+    required this.profile,
+    required this.practiceAreas,
+  });
 
   final MyPracticeProfile profile;
+  // The areas lawyers can pick (GET /practice-areas).
+  final List<PracticeArea> practiceAreas;
 
   @override
   ConsumerState<CredentialUpdateCard> createState() =>
@@ -43,8 +46,8 @@ class CredentialUpdateCard extends ConsumerStatefulWidget {
 }
 
 class _CredentialUpdateCardState extends ConsumerState<CredentialUpdateCard> {
-  late final TextEditingController _license;
-  late final TextEditingController _bar;
+  // The proposed fields as typed; null until a request exists.
+  PracticeFieldsValue? _fields;
   // Ticked at once, put back if saving fails.
   late Set<int> _replaced;
   late Set<int> _removed;
@@ -61,37 +64,21 @@ class _CredentialUpdateCardState extends ConsumerState<CredentialUpdateCard> {
   void initState() {
     super.initState();
     final update = _update;
-    _license = TextEditingController(
-      text: update?.proposed.licenseNumber ?? '',
-    );
-    _bar = TextEditingController(text: update?.proposed.barAssociation ?? '');
+    if (update != null) {
+      _fields = (input: update.proposed.toInput(), yearsValid: true);
+    }
     _replaced = {for (final d in update?.supersededDocuments ?? []) d.id};
     _removed = {for (final e in update?.supersededExperiences ?? []) e.id};
   }
 
-  @override
-  void dispose() {
-    _license.dispose();
-    _bar.dispose();
-    super.dispose();
-  }
-
-  static String? _value(TextEditingController controller, int max) {
-    final text = controller.text.trim();
-    if (text.isEmpty) return null;
-    return text.length > max ? text.substring(0, max) : text;
-  }
-
-  Credentials get _fields => (
-    licenseNumber: _value(_license, _maxLicense),
-    barAssociation: _value(_bar, _maxBar),
-  );
-
   bool get _fieldsDirty {
     final update = _update;
-    if (update == null || !update.isDraft) return false;
-    return _fields != update.proposed;
+    final fields = _fields;
+    if (update == null || !update.isDraft || fields == null) return false;
+    return fields.input != update.proposed.toInput();
   }
+
+  bool get _yearsValid => _fields?.yearsValid ?? true;
 
   Future<void> _run(String key, Future<void> Function() action) async {
     final l10n = AppLocalizations.of(context);
@@ -269,6 +256,7 @@ class _CredentialUpdateCardState extends ConsumerState<CredentialUpdateCard> {
     final profile = widget.profile;
     final idle = _busy == null;
     final canSubmit =
+        _yearsValid &&
         (update.hasChanges || _fieldsDirty) &&
         update.missingRequirements.isEmpty;
     Widget heading(String text, [String? hint]) => Padding(
@@ -281,37 +269,27 @@ class _CredentialUpdateCardState extends ConsumerState<CredentialUpdateCard> {
         ],
       ),
     );
-    Widget current(String? value) => Padding(
-      padding: const EdgeInsets.only(top: Space.xxs),
-      child: Text(
-        l10n.credentialUpdateCurrentValue(value ?? '-'),
-        style: theme.textTheme.bodySmall,
-      ),
-    );
     final newBadge = StatusPill(
       label: l10n.credentialUpdateNewBadge,
       tone: StatusTone.success,
     );
     return [
       const SizedBox(height: Space.md),
-      AppTextField(
-        controller: _license,
-        fieldKey: const Key('credential.licenseNumber'),
-        label: l10n.credentialUpdateNewLicense,
+      PracticeFields(
+        initial: update.proposed,
+        current: update.previous,
+        practiceAreas: widget.practiceAreas,
         readOnly: !idle,
-        onChanged: (_) => setState(() {}),
+        keyPrefix: 'credential',
+        onChanged: (value) => setState(() => _fields = value),
       ),
-      current(profile.licenseNumber),
-      const SizedBox(height: Space.md),
-      AppTextField(
-        controller: _bar,
-        fieldKey: const Key('credential.barAssociation'),
-        label: l10n.credentialUpdateNewBar,
-        readOnly: !idle,
-        textCapitalization: TextCapitalization.sentences,
-        onChanged: (_) => setState(() {}),
-      ),
-      current(profile.barAssociation),
+      if (!_yearsValid) ...[
+        const SizedBox(height: Space.xs),
+        FormBanner.error(
+          l10n.practiceYearsInvalid,
+          key: const Key('credential.yearsInvalid'),
+        ),
+      ],
       if (_fieldsDirty) ...[
         const SizedBox(height: Space.sm),
         Align(
@@ -323,9 +301,11 @@ class _CredentialUpdateCardState extends ConsumerState<CredentialUpdateCard> {
             compact: true,
             expand: false,
             loading: _busy == 'fields',
-            onPressed: idle
-                ? () =>
-                      _run('fields', () => _controller.saveCredentials(_fields))
+            onPressed: idle && _yearsValid
+                ? () => _run(
+                    'fields',
+                    () => _controller.saveProposed(_fields!.input),
+                  )
                 : null,
           ),
         ),
@@ -488,7 +468,7 @@ class _CredentialUpdateCardState extends ConsumerState<CredentialUpdateCard> {
             ? () => _run(
                 'submit',
                 () => _controller.submitCredentialUpdate(
-                  unsaved: _fieldsDirty ? _fields : null,
+                  unsaved: _fieldsDirty ? _fields!.input : null,
                 ),
               )
             : null,

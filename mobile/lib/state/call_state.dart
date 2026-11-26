@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/call.dart';
 import '../models/conversation.dart';
+import '../services/call_device.dart';
 import '../services/call_media.dart';
 import '../services/call_ringtone.dart';
 import '../services/call_service.dart';
@@ -31,6 +32,8 @@ final callRingtoneProvider = Provider<CallRingtone>(
   (ref) => SystemCallRingtone(),
 );
 
+final callDeviceProvider = Provider<CallDevice>((ref) => PlatformCallDevice());
+
 // What went wrong, in words the screen can pick.
 enum CallProblem { microphone, camera, failed }
 
@@ -46,6 +49,11 @@ class CallState {
     this.speakerOn = false,
     this.remotePresent = false,
     this.remoteVideo = false,
+    this.remoteMuted = false,
+    this.localAspect,
+    this.remoteAspect,
+    this.audioRoute,
+    this.link = CallLink.good,
     this.busy,
     this.problem,
     this.apiError,
@@ -62,6 +70,14 @@ class CallState {
   final bool speakerOn;
   final bool remotePresent;
   final bool remoteVideo;
+  final bool remoteMuted;
+  // The shape of each picture (width / height), once Agora has said.
+  final double? localAspect;
+  final double? remoteAspect;
+  // Where the sound comes out, once Agora has said; until then speakerOn
+  // is the best guess.
+  final CallAudioRoute? audioRoute;
+  final CallLink link;
   final CallBusy? busy;
   final CallProblem? problem;
   // The backend refused the call (shown with its own message).
@@ -72,6 +88,10 @@ class CallState {
 
   ActiveCall? get activeCall => room?.activeCall;
 
+  // A camera is on at either end: the call is looked at, not held to the
+  // ear. With both off it is a voice call, whatever it started as.
+  bool get videoMode => cameraOn || remoteVideo;
+
   CallState copyWith({
     ChatRoom? room,
     ApiException? loadError,
@@ -81,6 +101,11 @@ class CallState {
     bool? speakerOn,
     bool? remotePresent,
     bool? remoteVideo,
+    bool? remoteMuted,
+    double? Function()? localAspect,
+    double? Function()? remoteAspect,
+    CallAudioRoute? Function()? audioRoute,
+    CallLink? link,
     CallBusy? Function()? busy,
     CallProblem? Function()? problem,
     ApiException? Function()? apiError,
@@ -94,6 +119,11 @@ class CallState {
     speakerOn: speakerOn ?? this.speakerOn,
     remotePresent: remotePresent ?? this.remotePresent,
     remoteVideo: remoteVideo ?? this.remoteVideo,
+    remoteMuted: remoteMuted ?? this.remoteMuted,
+    localAspect: localAspect == null ? this.localAspect : localAspect(),
+    remoteAspect: remoteAspect == null ? this.remoteAspect : remoteAspect(),
+    audioRoute: audioRoute == null ? this.audioRoute : audioRoute(),
+    link: link ?? this.link,
     busy: busy == null ? this.busy : busy(),
     problem: problem == null ? this.problem : problem(),
     apiError: apiError == null ? this.apiError : apiError(),
@@ -125,6 +155,12 @@ class CallController extends Notifier<CallState> {
   bool _engaged = false;
   bool _ended = false;
   Timer? _ringTimeout;
+  // The camera was turned off because the app left the screen, and comes
+  // back on with it (state.cameraOn stays what the person chose).
+  bool _cameraPaused = false;
+  // The sound was last placed for a video call (loudspeaker) or a voice
+  // call (earpiece).
+  bool? _audioForVideo;
 
   CallService get _service => ref.read(callServiceProvider);
 
@@ -226,7 +262,28 @@ class CallController extends Notifier<CallState> {
             ref.read(realtimeProvider.notifier).requestSync();
           },
           onRemoteVideo: (present) {
-            if (ref.mounted) state = state.copyWith(remoteVideo: present);
+            if (!ref.mounted) return;
+            state = state.copyWith(remoteVideo: present);
+            unawaited(_placeAudio());
+          },
+          onRemoteMuted: (muted) {
+            if (ref.mounted) state = state.copyWith(remoteMuted: muted);
+          },
+          onVideoShape: ({required local, required aspect}) {
+            if (!ref.mounted) return;
+            state = local
+                ? state.copyWith(localAspect: () => aspect)
+                : state.copyWith(remoteAspect: () => aspect);
+          },
+          onAudioRoute: (route) {
+            if (!ref.mounted) return;
+            state = state.copyWith(
+              audioRoute: () => route,
+              speakerOn: route == CallAudioRoute.speaker,
+            );
+          },
+          onLink: (link) {
+            if (ref.mounted) state = state.copyWith(link: link);
           },
           onTokenExpiring: () async {
             try {
@@ -246,6 +303,7 @@ class CallController extends Notifier<CallState> {
       if (!ref.mounted) return;
       _wasInCall = true;
       // A video call is held away from the ear; a voice call at it.
+      _audioForVideo = withVideo;
       await media.setSpeakerOn(withVideo);
       state = state.copyWith(joined: true, speakerOn: withVideo);
       if (withVideo) {
@@ -262,6 +320,7 @@ class CallController extends Notifier<CallState> {
       }
       if (!ref.mounted) return;
       state = state.copyWith(busy: () => null);
+      await _placeAudio();
       _announce();
     } on CallStartError catch (error) {
       if (!ref.mounted) return;
@@ -312,12 +371,17 @@ class CallController extends Notifier<CallState> {
     _media = null;
     await media?.stop();
     if (!ref.mounted) return;
+    _cameraPaused = false;
+    _audioForVideo = null;
     state = state.copyWith(
       joined: false,
       muted: false,
       cameraOn: false,
       remotePresent: false,
       remoteVideo: false,
+      remoteMuted: false,
+      audioRoute: () => null,
+      link: CallLink.good,
     );
   }
 
@@ -343,8 +407,7 @@ class CallController extends Notifier<CallState> {
       await media.setCameraOn(next);
       if (!ref.mounted) return;
       state = state.copyWith(cameraOn: next, problem: () => null);
-      // Turning video on moves the sound off the ear, as phones do.
-      if (next && !state.speakerOn) await toggleSpeaker();
+      await _placeAudio();
     } on CallStartError {
       if (!ref.mounted) return;
       state = state.copyWith(
@@ -358,6 +421,77 @@ class CallController extends Notifier<CallState> {
     final next = !state.speakerOn;
     state = state.copyWith(speakerOn: next);
     await _media?.setSpeakerOn(next);
+  }
+
+  // A video call is looked at, so its sound goes to the loudspeaker; once
+  // both cameras are off it is held to the ear again, as phones do. Only
+  // when the kind of call changes: a choice made with the audio button
+  // stays. A headset keeps the sound either way (Agora leaves it there).
+  Future<void> _placeAudio() async {
+    final media = _media;
+    if (media == null || !state.joined) return;
+    final video = state.videoMode;
+    if (video == _audioForVideo) return;
+    _audioForVideo = video;
+    state = state.copyWith(speakerOn: video);
+    await media.setSpeakerOn(video);
+  }
+
+  // The audio button. On a voice call it moves the sound between the ear
+  // and the loudspeaker. A video call cannot be held to the ear, so it
+  // opens the system's list of outputs (iOS), or moves between the
+  // loudspeaker and a connected headset (Android). False when there is
+  // nothing else to move to.
+  Future<bool> changeAudioOutput() async {
+    if (!state.videoMode) {
+      await toggleSpeaker();
+      return true;
+    }
+    final device = ref.read(callDeviceProvider);
+    if (await device.showAudioOutputs()) return true;
+    if (state.audioRoute?.external ?? false) {
+      if (!state.speakerOn) await toggleSpeaker();
+      return true;
+    }
+    if (!await device.hasExternalOutput()) return false;
+    if (state.speakerOn) await toggleSpeaker();
+    return true;
+  }
+
+  // The system's list of outputs (a long press on a voice call).
+  Future<void> pickAudioOutput() =>
+      ref.read(callDeviceProvider).showAudioOutputs();
+
+  // The app left the screen (home, the lock button) or came back. The
+  // camera stops while nobody sees the call, so it never films from a
+  // pocket, and starts again if it was on; the sound carries on.
+  Future<void> setBackground(bool background) async {
+    final media = _media;
+    if (media == null) return;
+    await media.setBackground(background);
+    if (background) {
+      if (!state.cameraOn || _cameraPaused) return;
+      _cameraPaused = true;
+      try {
+        await media.setCameraOn(false);
+      } on CallStartError {
+        // Turning off cannot be refused.
+      }
+      return;
+    }
+    if (!_cameraPaused) return;
+    _cameraPaused = false;
+    if (!state.cameraOn) return;
+    try {
+      await media.setCameraOn(true);
+    } on CallStartError {
+      if (!ref.mounted) return;
+      state = state.copyWith(
+        cameraOn: false,
+        problem: () => CallProblem.camera,
+      );
+      await _placeAudio();
+    }
   }
 
   Future<void> switchCamera() async => _media?.switchCamera();
@@ -461,5 +595,28 @@ class IncomingCallController extends Notifier<IncomingCallState> {
     } finally {
       _busy = false;
     }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// A call shrunk to a window over the app (a swipe down on the split
+// pictures, or the minimise button), so the rest of the app can be used
+// while it goes on. The window watches the call, which keeps it alive
+// after its screen has gone; opening the screen again takes it back.
+
+final minimizedCallProvider =
+    NotifierProvider<MinimizedCallController, CallArgs?>(
+      MinimizedCallController.new,
+    );
+
+class MinimizedCallController extends Notifier<CallArgs?> {
+  @override
+  CallArgs? build() => null;
+
+  void minimize(CallArgs call) => state = call;
+
+  // The call screen is open again, or the call is over.
+  void restore(CallArgs call) {
+    if (state == call) state = null;
   }
 }

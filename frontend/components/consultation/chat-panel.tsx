@@ -25,6 +25,7 @@ import {
 } from "react";
 
 import { CallBar, CallHeaderButtons } from "@/components/consultation/call-panel";
+import { ChatCallLine } from "@/components/consultation/chat-call-line";
 import {
   ChatMessageRow,
   DateSeparator,
@@ -694,7 +695,12 @@ export function ChatPanel({
     : (room.otherParty.name ?? "");
   // "Đã xem" sits under my newest message only, the way a chat app does.
   const lastMineId =
-    [...messages].reverse().find((message) => message.mine && !message.recalled)?.id ?? null;
+    [...messages]
+      .reverse()
+      // A call is a record, not something said: "seen" goes on the last
+      // message we wrote.
+      .find((message) => message.mine && !message.recalled && message.type !== "call")
+      ?.id ?? null;
   const replyName = replyTo ? (replyTo.mine ? null : partyName) : null;
 
   return (
@@ -795,23 +801,27 @@ export function ChatPanel({
             return (
               <Fragment key={message.id}>
                 {newDay ? <DateSeparator date={day} locale={locale} /> : null}
-                <ChatMessageRow
-                  message={message}
-                  partyName={partyName}
-                  canReply={room.canSend && !message.recalled}
-                  highlighted={highlightId === message.id}
-                  status={
-                    message.id === lastMineId
-                      ? message.readAt
-                        ? "seen"
-                        : "sent"
-                      : null
-                  }
-                  onReply={() => startReply(message)}
-                  onReact={(emoji) => void react(message, emoji)}
-                  onRecall={() => setRecallTarget(message)}
-                  onJump={(id) => void jumpTo(id)}
-                />
+                {message.type === "call" ? (
+                  <ChatCallLine message={message} />
+                ) : (
+                  <ChatMessageRow
+                    message={message}
+                    partyName={partyName}
+                    canReply={room.canSend && !message.recalled}
+                    highlighted={highlightId === message.id}
+                    status={
+                      message.id === lastMineId
+                        ? message.readAt
+                          ? "seen"
+                          : "sent"
+                        : null
+                    }
+                    onReply={() => startReply(message)}
+                    onReact={(emoji) => void react(message, emoji)}
+                    onRecall={() => setRecallTarget(message)}
+                    onJump={(id) => void jumpTo(id)}
+                  />
+                )}
               </Fragment>
             );
           })

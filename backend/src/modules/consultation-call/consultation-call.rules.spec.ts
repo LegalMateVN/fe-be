@@ -5,13 +5,14 @@ import {
   CLIENT_UID,
   LAWYER_UID,
   callDurationSeconds,
+  callOutcome,
   endReasonFor,
   findCallBlock,
   isMissedCall,
   ringingExpiresAt,
   uidFor,
 } from './consultation-call.rules';
-import { CallEndReason } from './enums/call.enums';
+import { CallEndReason, CallOutcome } from './enums/call.enums';
 
 const { IN_PROGRESS, CONFIRMED, COMPLETED } = ConsultationStatus;
 const callService = (status: ConsultationStatus) => ({
@@ -131,5 +132,30 @@ describe('isMissedCall', () => {
     expect(isMissedCall(CallEndReason.DECLINED)).toBe(false);
     expect(isMissedCall(CallEndReason.HUNG_UP)).toBe(false);
     expect(isMissedCall(CallEndReason.SESSION_ENDED)).toBe(false);
+  });
+});
+
+describe('callOutcome', () => {
+  it('reads an answered call as answered, however it ended', () => {
+    expect(callOutcome(true, CallEndReason.HUNG_UP)).toBe(CallOutcome.ANSWERED);
+    // Cut off by the end of the consultation: they still talked.
+    expect(callOutcome(true, CallEndReason.SESSION_ENDED)).toBe(
+      CallOutcome.ANSWERED,
+    );
+  });
+
+  it('tells a refusal from a call nobody picked up', () => {
+    expect(callOutcome(false, CallEndReason.DECLINED)).toBe(
+      CallOutcome.DECLINED,
+    );
+    expect(callOutcome(false, CallEndReason.NO_ANSWER)).toBe(
+      CallOutcome.MISSED,
+    );
+    expect(callOutcome(false, CallEndReason.CANCELLED)).toBe(
+      CallOutcome.MISSED,
+    );
+    expect(callOutcome(false, CallEndReason.SESSION_ENDED)).toBe(
+      CallOutcome.MISSED,
+    );
   });
 });

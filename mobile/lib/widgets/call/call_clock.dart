@@ -11,6 +11,20 @@ String callElapsed(DateTime from, DateTime now) {
   return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 }
 
+// "m:ss" (or "h:mm:ss") until `until`, never below zero: what is left of
+// the consultation the call eats into.
+String callTimeLeft(DateTime until, DateTime now) {
+  final seconds = until.difference(now).inSeconds.clamp(0, 1 << 31);
+  final h = seconds ~/ 3600;
+  final m = (seconds % 3600) ~/ 60;
+  final s = (seconds % 60).toString().padLeft(2, '0');
+  return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$s' : '$m:$s';
+}
+
+// The last minutes of a consultation, when the time left is shown as a
+// warning.
+const callTimeRunningOut = Duration(minutes: 5);
+
 // What a call is doing, in words: ringing out, ringing in, talking (with
 // the clock), or connecting.
 String callStatusText(

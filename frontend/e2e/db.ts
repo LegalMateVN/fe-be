@@ -133,6 +133,26 @@ export async function confirmConsultationStartingIn(
   });
 }
 
+// A consultation in progress whose time ran out `secondsAgo` seconds ago,
+// keeping the joins its room recorded: for the few minutes after the end
+// while the room still counts down, and its closing (backend
+// roomGraceMinutes, 5 by default; phase2-data-model.md §4 "Kết thúc").
+export async function endConsultationSecondsAgo(
+  slug: string,
+  secondsAgo: number,
+): Promise<void> {
+  await withDatabase(async (client) => {
+    const { rowCount } = await client.query(
+      `UPDATE "Consultations"
+       SET "startAt" = now() - (($2::int + 3600) * interval '1 second'),
+           "endAt" = now() - ($2::int * interval '1 second')
+       WHERE "slug" = $1 AND "status" = 'in_progress'`,
+      [slug, secondsAgo],
+    );
+    if (rowCount !== 1) throw new Error(`Consultation ${slug} is not in progress`);
+  });
+}
+
 // A consultation in progress whose time has just run out, with no outcome
 // sent: what the admin's overdue queue is for. Unlike
 // startConsultationInThePast it keeps the joins the room recorded while it

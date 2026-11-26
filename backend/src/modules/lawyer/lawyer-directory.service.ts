@@ -116,8 +116,12 @@ export class LawyerDirectoryService {
           `EXISTS (SELECT 1 FROM "LawyerServices" s WHERE s."lawyerProfileId" = profile.id AND s."isActive" = true AND s."allowInstant" = true)`,
         )
         .andWhere(
-          `NOT EXISTS (SELECT 1 FROM "Consultations" c WHERE c."lawyerProfileId" = profile.id AND c.status = :inProgress)`,
-          { inProgress: ConsultationStatus.IN_PROGRESS },
+          `NOT EXISTS (SELECT 1 FROM "Consultations" c WHERE c."lawyerProfileId" = profile.id AND c.status = :inProgress AND c."endAt" > :inSessionEndAfter)`,
+          {
+            inProgress: ConsultationStatus.IN_PROGRESS,
+            inSessionEndAfter:
+              await this.consultationService.inSessionEndAfter(),
+          },
         );
     }
     if (query.minRating) {

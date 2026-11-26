@@ -15,20 +15,19 @@ import {
   ConsultationEvent,
   ConsultationEventMetadata,
 } from '../consultation/entities/consultation-event.entity';
-import {
-  ConsultationEventType,
-  ConsultationStatus,
-} from '../consultation/enums/consultation.enums';
+import { ConsultationEventType } from '../consultation/enums/consultation.enums';
 import { Conversation } from '../conversation/entities/conversation.entity';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { PushSenderService } from '../push/push-sender.service';
 import { incomingCallAlert } from '../push/push-text';
 import { AgoraService } from '../realtime/agora/agora.service';
 import { CallMessageService } from './call-message.service';
 import { HintPublisherService } from '../realtime/hint-publisher.service';
 import { User } from '../user/entities/user.entity';
+import { isRoomOpen } from '../consultation/consultation-lifecycle.rules';
 import {
   CallBlockedReason,
   callDurationSeconds,
@@ -111,6 +110,7 @@ export class ConsultationCallService {
     private readonly notifications: NotificationService,
     private readonly push: PushSenderService,
     private readonly callMessages: CallMessageService,
+    private readonly platformSettings: PlatformSettingsService,
   ) {}
 
   // Tokens are all we need to offer a call; sending hints needs more keys
@@ -126,7 +126,7 @@ export class ConsultationCallService {
     consultation: Consultation | null,
     viewerUserId: number,
   ): Promise<CallRoomState> {
-    const blocked = findCallBlock(consultation, this.callsAvailable());
+    const blocked = await this.callBlock(consultation, new Date());
     return {
       canCall: blocked === null,
       callBlockedReason: blocked,
@@ -175,8 +175,8 @@ export class ConsultationCallService {
   // consultation already has, never on what the client claims.
   async join(viewer: CallViewer, slug: string): Promise<CallCredential> {
     const consultation = await this.findForParticipantOrThrow(viewer, slug);
-    this.assertCallable(consultation);
     const now = new Date();
+    await this.assertCallable(consultation, now);
 
     const joined = await this.dataSource.transaction(async (manager) => {
       // Locks the consultation row so the two sides pressing call in the
@@ -307,8 +307,10 @@ export class ConsultationCallService {
       where: { endedAt: IsNull() },
       relations: { consultation: { lawyerProfile: true } },
     });
+    if (open.length === 0) return;
+    const { roomGraceMinutes } = await this.platformSettings.get();
     for (const call of open) {
-      const reason = this.staleReason(call, now);
+      const reason = this.staleReason(call, now, roomGraceMinutes);
       if (!reason) continue;
       try {
         const consultation = call.consultation as LoadedConsultation;
@@ -330,15 +332,21 @@ export class ConsultationCallService {
   }
 
   // Why this open call should be closed, or null while it is a call that
-  // is really happening.
+  // is really happening. A call ends with its room, `roomGraceMinutes`
+  // after the consultation's end (§4, "Kết thúc"), even mid-sentence: the
+  // two of them were told it was coming.
   private staleReason(
     call: ConsultationCallSession,
     now: Date,
+    roomGraceMinutes: number,
   ): CallEndReason | null {
     if (!call.answeredAt && ringingExpiresAt(call.startedAt) <= now) {
       return CallEndReason.NO_ANSWER;
     }
-    if (call.consultation?.status !== ConsultationStatus.IN_PROGRESS) {
+    if (
+      !call.consultation ||
+      !isRoomOpen(call.consultation, now, roomGraceMinutes)
+    ) {
       return CallEndReason.SESSION_ENDED;
     }
     return null;
@@ -556,8 +564,24 @@ export class ConsultationCallService {
       : consultation.lawyerProfile.userId;
   }
 
-  private assertCallable(consultation: LoadedConsultation): void {
-    const blocked = findCallBlock(consultation, this.callsAvailable());
+  private async callBlock(
+    consultation: Consultation | null,
+    now: Date,
+  ): Promise<CallBlockedReason | null> {
+    const { roomGraceMinutes } = await this.platformSettings.get();
+    return findCallBlock(
+      consultation,
+      this.callsAvailable(),
+      now,
+      roomGraceMinutes,
+    );
+  }
+
+  private async assertCallable(
+    consultation: LoadedConsultation,
+    now: Date,
+  ): Promise<void> {
+    const blocked = await this.callBlock(consultation, now);
     if (!blocked) return;
     if (blocked === 'calls_unavailable') {
       throw new ServiceUnavailableException(t('call.unavailable'));

@@ -155,6 +155,10 @@ class CallController extends Notifier<CallState> {
   bool _engaged = false;
   bool _ended = false;
   Timer? _ringTimeout;
+  // Asks the backend again when the room closes, a few minutes after the
+  // consultation's end (§4, "Kết thúc"): the room then has no call, which
+  // ends ours here without waiting for the sweep's hint.
+  Timer? _roomCloses;
   // The camera was turned off because the app left the screen, and comes
   // back on with it (state.cameraOn stays what the person chose).
   bool _cameraPaused = false;
@@ -177,6 +181,7 @@ class CallController extends Notifier<CallState> {
     final realtime = ref.read(realtimeProvider.notifier);
     ref.onDispose(() {
       _ringTimeout?.cancel();
+      _roomCloses?.cancel();
       final media = _media;
       _media = null;
       unawaited(media?.stop());
@@ -215,6 +220,18 @@ class CallController extends Notifier<CallState> {
 
   // What the server says about the call, and what follows from it here.
   void _follow(ChatRoom room) {
+    _roomCloses?.cancel();
+    final closesAt = room.activeConsultation?.closesAt;
+    if (closesAt != null) {
+      // A second late: the server judges by its own clock.
+      final left = closesAt
+          .add(const Duration(seconds: 1))
+          .difference(DateTime.now());
+      _roomCloses = Timer(
+        left.isNegative ? const Duration(seconds: 5) : left,
+        () => unawaited(_load()),
+      );
+    }
     if (!_joinedOnce && room.canCall && room.activeConsultation != null) {
       _joinedOnce = true;
       unawaited(connect(withVideo: args.withVideo));

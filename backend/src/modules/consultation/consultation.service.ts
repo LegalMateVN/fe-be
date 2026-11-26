@@ -38,7 +38,10 @@ import {
   isRebookable,
   rebookOffer,
 } from './consultation-booking.rules';
-import { canAdminReadTranscript } from './consultation-lifecycle.rules';
+import {
+  canAdminReadTranscript,
+  roomOpenEndAfter,
+} from './consultation-lifecycle.rules';
 import {
   AdminConsultation,
   AdminConsultationEvent,
@@ -453,9 +456,19 @@ export class ConsultationService {
       where: {
         lawyerProfileId: In(lawyerProfileIds),
         status: ConsultationStatus.IN_PROGRESS,
+        endAt: MoreThan(await this.inSessionEndAfter()),
       },
     });
     return new Set(rows.map((row) => row.lawyerProfileId));
+  }
+
+  // In session means in a consultation whose room is still open: in
+  // progress, and not past its end by more than roomGraceMinutes (§4,
+  // "Kết thúc"). Past that the lawyer is free for the next client, even
+  // with an outcome still to write. For `endAt > :value`.
+  async inSessionEndAfter(now = new Date()): Promise<Date> {
+    const { roomGraceMinutes } = await this.platformSettingsService.get();
+    return roomOpenEndAfter(now, roomGraceMinutes);
   }
 
   // Live scheduled consultations overlapping [from, to) — the ones booked
@@ -557,6 +570,7 @@ export class ConsultationService {
       this.consultationRepository.existsBy({
         lawyerProfileId: lawyer.id,
         status: ConsultationStatus.IN_PROGRESS,
+        endAt: MoreThan(await this.inSessionEndAfter()),
       }),
     ]);
     const state: RebookLawyerState = {

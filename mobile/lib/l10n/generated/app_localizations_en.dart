@@ -3455,6 +3455,22 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get chatBlockedConsultationEnded =>
+      'The consultation is over and its room has closed. The lawyer will send you the outcome.';
+
+  @override
+  String get chatBlockedConsultationEndedLawyer =>
+      'The consultation is over and its room has closed. Send the outcome to complete it.';
+
+  @override
+  String get chatSendOutcome => 'Send the outcome';
+
+  @override
+  String chatRoomClosingIn(String time) {
+    return 'The consultation time is up. The room closes in $time; after that, no more messages or calls.';
+  }
+
+  @override
   String get chatBlockedDeleted => 'You can no longer message this account.';
 
   @override
@@ -3579,6 +3595,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callEnded => 'The call has ended.';
 
   @override
+  String get callEndedRoomClosed =>
+      'The consultation is over, so the call has stopped.';
+
+  @override
   String get callBack => 'Back';
 
   @override
@@ -3633,6 +3653,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String callTimeLeft(String time) {
     return '$time left in the consultation';
+  }
+
+  @override
+  String callRoomClosingIn(String time) {
+    return 'Time\'s up · the call ends in $time';
   }
 
   @override

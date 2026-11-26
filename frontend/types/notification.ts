@@ -17,6 +17,7 @@ export type NotificationType =
   | "consultation_reminder"
   | "consultation_started"
   | "summary_required"
+  | "consultation_ended"
   | "consultation_completed"
   | "new_message"
   | "call_missed"

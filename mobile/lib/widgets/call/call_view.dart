@@ -126,6 +126,7 @@ class _CallViewState extends ConsumerState<CallView> {
       partyName: name,
       joined: state.joined,
       endAt: consultation?.endAt,
+      closesAt: consultation?.closesAt,
       center: center,
     );
     final problem = switch (state.problem) {

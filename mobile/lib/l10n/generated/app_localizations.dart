@@ -6356,6 +6356,96 @@ abstract class AppLocalizations {
   /// **'Thử lại'**
   String get callRetry;
 
+  /// No description provided for @callChat.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tin nhắn'**
+  String get callChat;
+
+  /// No description provided for @callOutputEarpiece.
+  ///
+  /// In vi, this message translates to:
+  /// **'Loa trong'**
+  String get callOutputEarpiece;
+
+  /// No description provided for @callOutputSpeaker.
+  ///
+  /// In vi, this message translates to:
+  /// **'Loa ngoài'**
+  String get callOutputSpeaker;
+
+  /// No description provided for @callOutputHeadset.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tai nghe'**
+  String get callOutputHeadset;
+
+  /// No description provided for @callOutputBluetooth.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bluetooth'**
+  String get callOutputBluetooth;
+
+  /// No description provided for @callNoOtherOutput.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa kết nối tai nghe hay loa Bluetooth nào. Gọi video luôn phát ra loa ngoài.'**
+  String get callNoOtherOutput;
+
+  /// No description provided for @callPartyJoined.
+  ///
+  /// In vi, this message translates to:
+  /// **'{name} đã vào cuộc gọi'**
+  String callPartyJoined(String name);
+
+  /// No description provided for @callPartyLeft.
+  ///
+  /// In vi, this message translates to:
+  /// **'{name} đã rời cuộc gọi'**
+  String callPartyLeft(String name);
+
+  /// No description provided for @callPartyMuted.
+  ///
+  /// In vi, this message translates to:
+  /// **'{name} đã tắt micro'**
+  String callPartyMuted(String name);
+
+  /// No description provided for @callLinkWeak.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết nối yếu'**
+  String get callLinkWeak;
+
+  /// No description provided for @callLinkReconnecting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang kết nối lại…'**
+  String get callLinkReconnecting;
+
+  /// No description provided for @callTimeLeft.
+  ///
+  /// In vi, this message translates to:
+  /// **'Buổi tư vấn còn {time}'**
+  String callTimeLeft(String time);
+
+  /// No description provided for @callOpenSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở Cài đặt'**
+  String get callOpenSettings;
+
+  /// No description provided for @callYou.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn'**
+  String get callYou;
+
+  /// No description provided for @callMinimize.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu nhỏ'**
+  String get callMinimize;
+
   /// No description provided for @pushChannelGeneral.
   ///
   /// In vi, this message translates to:

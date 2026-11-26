@@ -21,6 +21,7 @@ class CallRoundButton extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.onLongPress,
     this.tone = CallButtonTone.normal,
     this.active = false,
     this.busy = false,
@@ -30,6 +31,7 @@ class CallRoundButton extends StatelessWidget {
   final IconData icon;
   final String label;
   final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
   final CallButtonTone tone;
   final bool active;
   final bool busy;
@@ -59,6 +61,7 @@ class CallRoundButton extends StatelessWidget {
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: enabled ? onPressed : null,
+                onLongPress: enabled ? onLongPress : null,
                 child: SizedBox.square(
                   dimension: size,
                   child: busy

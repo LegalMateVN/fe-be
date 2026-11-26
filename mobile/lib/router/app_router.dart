@@ -51,6 +51,14 @@ extension CurrentPath on GoRouter {
     final top = config.last;
     return top is ImperativeRouteMatch ? top.matches.uri.path : config.uri.path;
   }
+
+  // Whether a page opened with push, anywhere in the stack, has a path
+  // that passes `test` (the call screen under the room it opened).
+  bool hasPushed(bool Function(String path) test) =>
+      routerDelegate.currentConfiguration.matches.any(
+        (match) =>
+            match is ImperativeRouteMatch && test(match.matches.uri.path),
+      );
 }
 
 final routerProvider = Provider<GoRouter>((ref) {

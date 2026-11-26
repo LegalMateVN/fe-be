@@ -130,3 +130,21 @@ abstract final class ProviderColors {
   static const momo = Color(0xFFA50064);
   static const onProvider = Color(0xFFFFFFFF);
 }
+
+// The call screens (widgets/call/): dark in both themes, as a phone's call
+// screen is, with white text and controls over the pictures.
+abstract final class CallColors {
+  // Behind everything, and the bands around a picture shown whole.
+  static const stage = Color(0xFF111113);
+  // A tile whose camera is off.
+  static const tile = Color(0xFF1E2329);
+  // Under text and icons laid over a picture.
+  static const scrim = Color(0x8A000000);
+  static const scrimClear = Color(0x00000000);
+  // Over the blurred copy of a picture around the picture itself.
+  static const blurTint = Color(0x59000000);
+  // The "could not use the microphone / camera" banner.
+  static const problem = Color(0xE6B42318);
+  // The last minutes of the consultation, a weak connection.
+  static const warning = Color(0xFFFBBF24);
+}

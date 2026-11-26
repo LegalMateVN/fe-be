@@ -188,6 +188,11 @@ export class ConsultationCallService {
         select: { id: true },
         lock: { mode: 'pessimistic_write' },
       });
+      // The lawyer calling, or picking up, is them turning up (§4, "Vắng
+      // mặt") — even when the client never answers.
+      if (viewer.isLawyer) {
+        await this.recordLawyerPresent(manager, consultation.id, viewer.userId);
+      }
       const repository = manager.getRepository(ConsultationCallSession);
       const open = await repository.findOne({
         where: { consultationId: consultation.id, endedAt: IsNull() },
@@ -470,6 +475,28 @@ export class ConsultationCallService {
       select: ['id', 'userId'],
     });
     return profile.userId;
+  }
+
+  // lawyer_joined, once per consultation: what the no-show check and the
+  // client's "the lawyer has not turned up" look for. The chat writes the
+  // same event for the lawyer's first message.
+  private async recordLawyerPresent(
+    manager: EntityManager,
+    consultationId: number,
+    lawyerUserId: number,
+  ): Promise<void> {
+    const events = manager.getRepository(ConsultationEvent);
+    const already = await events.findOne({
+      where: { consultationId, type: ConsultationEventType.LAWYER_JOINED },
+      select: { id: true },
+    });
+    if (already) return;
+    await events.insert({
+      consultationId,
+      type: ConsultationEventType.LAWYER_JOINED,
+      actorId: lawyerUserId,
+      metadata: {},
+    });
   }
 
   private async log(

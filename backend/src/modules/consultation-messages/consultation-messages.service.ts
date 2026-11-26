@@ -568,6 +568,14 @@ export class ConsultationMessagesService {
     }
 
     await this.conversations.touch(party.conversation.id, now);
+    // A lawyer's first message once the consultation has started is them
+    // turning up (§4, "Vắng mặt"): what the no-show check looks for.
+    if (
+      viewer.isLawyer &&
+      consultation.status === ConsultationStatus.IN_PROGRESS
+    ) {
+      await this.recordJoin(consultation.id, viewer);
+    }
     // One in-app notification per thread while it is unread, so a burst
     // of messages does not bury the bell.
     await this.notifyOnce(
@@ -669,7 +677,9 @@ export class ConsultationMessagesService {
   }
 
   // Reading the room marks what the other side sent as read, and records
-  // that this person turned up — the event the no-show check needs (§7).
+  // that the client turned up. The lawyer turns up by doing something —
+  // a message (store) or a call (ConsultationCallService.join) — not by
+  // looking (§4, "Vắng mặt").
   async open(viewer: MessageViewer, conversationSlug: string): Promise<void> {
     const party = await this.conversations.findForParticipant(
       conversationSlug,
@@ -685,11 +695,9 @@ export class ConsultationMessagesService {
       // changedAt too: the sender's "Đã xem" hangs off readAt.
       { $set: { readAt: new Date(), changedAt: new Date() } },
     );
+    if (viewer.isLawyer) return;
     const consultation = await this.activeConsultation(party.conversation.id);
-    // Only once the consultation really started: opening the room in the
-    // early window must not count as turning up, or a lawyer who looks in
-    // five minutes before and then vanishes would pass the no-show check
-    // (§4, §7).
+    // Only once the consultation really started, the same as the lawyer.
     if (consultation?.status === ConsultationStatus.IN_PROGRESS) {
       await this.recordJoin(consultation.id, viewer);
     }

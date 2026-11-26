@@ -330,6 +330,36 @@ export default function LawyerReviewPage() {
         </section>
       )}
 
+      {/* How the lawyer has kept their bookings: what an admin weighs before
+          approving an update or locking the account. A no-show is a
+          consultation they never turned up to (no message, no call). */}
+      <section
+        data-testid="admin-lawyer-stats"
+        className="mb-5 rounded-lg border bg-card p-5 shadow-sm"
+      >
+        <h2 className="mb-4 text-lg font-semibold">{t("adminLawyerReview.statsTitle")}</h2>
+        <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+          <StatItem label={t("adminLawyerReview.statsRating")}>
+            {lawyer.stats.reviewCount > 0
+              ? `${lawyer.stats.avgRating.toFixed(1)} ★ (${lawyer.stats.reviewCount})`
+              : "-"}
+          </StatItem>
+          <StatItem label={t("adminLawyerReview.statsCompleted")}>
+            {lawyer.stats.completedCount}
+          </StatItem>
+          <StatItem label={t("adminLawyerReview.statsCancelled")}>
+            {lawyer.stats.cancelCount}
+          </StatItem>
+          <StatItem
+            label={t("adminLawyerReview.statsNoShow")}
+            testId="admin-lawyer-no-shows"
+            warn={lawyer.stats.noShowCount > 0}
+          >
+            {lawyer.stats.noShowCount}
+          </StatItem>
+        </dl>
+      </section>
+
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <div className="space-y-5">
           <section className="rounded-lg border bg-card p-5 shadow-sm">
@@ -645,6 +675,32 @@ export default function LawyerReviewPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function StatItem({
+  label,
+  testId,
+  warn = false,
+  children,
+}: {
+  label: string;
+  testId?: string;
+  warn?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </dt>
+      <dd
+        data-testid={testId}
+        className={warn ? "mt-0.5 text-xl font-semibold text-destructive" : "mt-0.5 text-xl font-semibold"}
+      >
+        {children}
+      </dd>
     </div>
   );
 }

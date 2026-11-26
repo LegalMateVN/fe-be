@@ -342,6 +342,10 @@ const vi = {
   'consultation.adminCancelNotAllowed':
     'Chỉ huỷ được phiên đã hết giờ mà luật sư chưa gửi kết quả tư vấn',
   'consultation.adminCancelled': 'Đã huỷ phiên và hoàn tiền cho khách hàng',
+  'consultation.cannotCancelForAbsence':
+    'Chỉ huỷ được khi luật sư chưa nhắn tin hay gọi cho bạn sau {minutes} phút kể từ giờ bắt đầu',
+  'consultation.cancelledForAbsence':
+    'Đã huỷ lịch hẹn vì luật sư không có mặt, bạn được hoàn toàn bộ tiền',
   'consultation.transcriptNotAvailable':
     'Chỉ xem được tin nhắn của phiên quá giờ chưa có kết quả, đang khiếu nại hoặc bị báo cáo',
 
@@ -809,6 +813,10 @@ const en: Record<keyof typeof vi, string> = {
     'Only a consultation past its time with no outcome can be cancelled here',
   'consultation.adminCancelled':
     'Consultation cancelled and the client refunded',
+  'consultation.cannotCancelForAbsence':
+    'You can cancel only when the lawyer has not messaged or called you {minutes} minutes after the start',
+  'consultation.cancelledForAbsence':
+    'Booking cancelled because the lawyer did not turn up; you get everything back',
   'consultation.transcriptNotAvailable':
     'Messages are only shown for a consultation past its time with no outcome, under dispute or reported',
 

@@ -234,6 +234,7 @@ lưu MongoDB.
 | Nhắc lịch | 10 phút trước giờ hẹn | Cho cả hai bên |
 | Mở lịch tối đa | 14 ngày tới | |
 | Vào phòng sớm | 5 phút trước giờ hẹn | `joinEarlyMinutes`. Nhắn tin được từ mốc này (gửi trước hợp đồng, bối cảnh) cho tới khi phòng đóng |
+| Luật sư vắng mặt | 10 phút sau `startAt` | `noShowCancelMinutes`. Luật sư chưa nhắn tin hay gọi cho khách (gọi đi hoặc nghe máy) tới mốc này thì khách được huỷ và hoàn 100%, tính là một lần vắng mặt; luật sư được nhắc trước 5 phút (§4 "Vắng mặt") |
 | Ân hạn sau giờ kết thúc | 5 phút sau `endAt` | `roomGraceMinutes`. Phòng còn mở để nói nốt; hết mốc này thì đóng nhắn tin và gọi (cuộc gọi đang diễn ra bị ngắt), luật sư vẫn nộp kết quả được (§4 "Kết thúc") |
 | Thời hạn lưu tin nhắn | 3 năm (1095 ngày) sau khi tin nhắn được gửi | `MESSAGE_RETENTION_DAYS`; cron 3 giờ sáng xoá nội dung quá hạn, giữ lại cuộc trò chuyện và phiên tư vấn (§7) |
 
@@ -760,6 +761,7 @@ erDiagram
     int scheduleHorizonDays
     int joinEarlyMinutes
     int roomGraceMinutes
+    int noShowCancelMinutes
     int earningHoldHours
     bigint minWithdrawalAmount
     bigint dailyWithdrawalLimit
@@ -1004,7 +1006,7 @@ stateDiagram-v2
 | Luật sư nhận | `confirmed`, tới `startAt` cron chuyển `in_progress` | `in_progress` ngay; `startAt` = lúc nhận, `endAt` = lúc nhận + thời lượng |
 | Huỷ | User hoặc luật sư, khi `requested`/`confirmed`, chậm nhất 30 phút trước `startAt`; hoàn 100% | User huỷ khi luật sư chưa nhận; hoàn 100% |
 | Bị từ chối / hết hạn | Hoàn 100% | Hoàn 100%, gợi ý luật sư khác đang sẵn sàng |
-| Vắng mặt | Tới `endAt` mà không có sự kiện `lawyer_joined`: `cancelled`, hoàn 100%, `noShowCount + 1`. User vắng mà luật sư có mặt: phiên vẫn tính | Như đặt lịch |
+| Vắng mặt | Luật sư có mặt (`lawyer_joined`) khi, từ `startAt`, gửi tin nhắn đầu tiên (chữ, tệp, tin thoại) hoặc gọi đi / nghe máy (gọi mà khách không nghe vẫn tính); chỉ mở phòng chat không tính (trước đây mở phòng là có mặt; amaz tính bác sĩ vào phòng gọi, chat ngay thì tin nhắn đầu tiên). `startAt + noShowCancelMinutes - 5 phút` chưa có mặt: nhắc luật sư `consultation_absence_reminder`. `startAt + noShowCancelMinutes` (10 phút) chưa có mặt: báo khách `consultation_absence_cancellable`, trang chi tiết có "Huỷ và hoàn tiền" (`POST /consultations/:slug/cancel-absent`): `cancelled`, hoàn 100%, `noShowCount + 1`. Tới `endAt` vẫn chưa có mặt: cron huỷ như vậy. Hai cách huỷ này là phiên `cancelled` duy nhất có `cancelledById` null, view trả `lawyerNoShow` để nói đúng lý do. Số lần vắng mặt hiện ở hồ sơ luật sư của admin. User vắng mà luật sư có mặt: phiên vẫn tính | Như đặt lịch |
 | Kết thúc | Luật sư nộp kết quả tư vấn (được nộp sớm). Phòng còn mở thêm `roomGraceMinutes` (5 phút) sau `endAt` để nói nốt, rồi đóng: không nhắn, không gọi nữa, cuộc gọi đang diễn ra bị ngắt, phiên chuyển sang `awaiting_summary` (Chờ kết quả, tab riêng ở danh sách của hai bên; không giữ lịch của ai, tức không nằm trong ràng buộc trùng giờ; vẫn chặn xoá tài khoản; khách đặt lịch tiếp được). Lúc phòng đóng mà chưa có kết quả thì khách nhận `consultation_ended` ("luật sư sẽ gửi kết quả"), luật sư nhận `summary_required`, nhắc lại sau 1 giờ và 24 giờ tính từ `endAt`; admin thấy danh sách quá hạn, tiền vẫn giữ. Phòng đóng thì luật sư hết `busy` | Như đặt lịch |
 | Nhắn tin | Từ `startAt - joinEarlyMinutes` (phiên đã `confirmed`) tới `endAt + roomGraceMinutes` | Chỉ khi `in_progress`, tới `endAt + roomGraceMinutes` |
 | Đổi lịch | Chưa có trong bản đầu: huỷ rồi đặt lại | Không áp dụng |
@@ -1671,7 +1673,9 @@ không gây hại.
 | Hết hạn yêu cầu | `requested` và `respondBy <= now` | `expired`, hoàn tiền, báo user |
 | Bắt đầu phiên | `confirmed` và `startAt <= now` | `in_progress`, báo hai bên (luật sư `busy`: bước 4c/6) |
 | Nhắc lịch | `confirmed` và `startAt - reminderBeforeMinutes <= now < startAt`, chưa có `reminder_sent` `{kind: start}` | Thông báo + email hai bên (email gửi sau commit, lỗi mail không làm lại), ghi `reminder_sent` |
-| Kết thúc giờ phiên | `in_progress` và `endAt <= now`, luật sư chưa vào phòng | Vắng mặt: `cancelled`, hoàn 100% (từ bước 6) |
+| Nhắc luật sư vắng | `in_progress`, `startAt + noShowCancelMinutes - 5 phút <= now < endAt`, chưa `lawyer_joined`, chưa có `reminder_sent` `{kind: absence_lawyer}` | Nhắc luật sư `consultation_absence_reminder` `{minutes}` |
+| Báo khách được huỷ | `in_progress`, `startAt + noShowCancelMinutes <= now < endAt`, chưa `lawyer_joined`, chưa có `reminder_sent` `{kind: absence_client}` | Báo khách `consultation_absence_cancellable` |
+| Kết thúc giờ phiên | `in_progress` và `endAt <= now`, luật sư chưa có mặt | Vắng mặt: `cancelled`, hoàn 100% (từ bước 6) |
 | Phòng đóng | `in_progress` và `endAt + roomGraceMinutes <= now` | `awaiting_summary` (ghi `status_changed`); chưa có `reminder_sent` `{kind: summary}` thì báo khách `consultation_ended`, nhắc luật sư `summary_required`. Bản thân phòng đóng theo giờ, cron chuyển trạng thái và báo. Phiên quá giờ từ trước khi có trạng thái này được chuyển ở lần chạy đầu, không báo lại nếu đã nhắc |
 | Nhắc lại kết quả | `awaiting_summary`, `endAt` đã qua 1 giờ (và chưa quá 24 giờ) / đã qua 24 giờ, chưa có `reminder_sent` `{kind: summary_hour}` / `{kind: summary_day}` | Nhắc luật sư `summary_required`. Phiên đã quá 24 giờ chỉ nhận lời nhắc 24 giờ |
 | Chốt thu nhập | `settlementStatus = released`, `settleAt <= now`, không `disputed` | `pendingBalance` → `balance`, `settled` |
@@ -1853,7 +1857,7 @@ realtime để đổ chuông và theo dõi `lastSeenAt`).
 `verification_rejected`, `consultation_requested`, `instant_request_incoming`,
 `consultation_confirmed`, `consultation_rejected`, `consultation_expired`,
 `consultation_cancelled`, `consultation_reminder`, `consultation_started`,
-`summary_required`, `consultation_ended` (gửi khách lúc phòng đóng), `consultation_completed`, `new_message`, `dispute_opened`,
+`summary_required`, `consultation_ended` (gửi khách lúc phòng đóng), `consultation_absence_reminder` (gửi luật sư chưa có mặt), `consultation_absence_cancellable` (gửi khách khi được huỷ vì luật sư vắng), `consultation_completed`, `new_message`, `dispute_opened`,
 `dispute_resolved`, `dispute_dismissed`, `report_submitted` (gửi admin), `report_resolved`, `review_received`, `review_updated` (gửi luật sư), `topup_succeeded`, `withdrawal_paid`, `withdrawal_rejected`.
 
 `data` của thông báo chỉ là tham số để frontend dựng câu trong ngôn ngữ người

@@ -83,6 +83,16 @@ class ConsultationService {
         return ClientConsultationDetail.fromJson(_data(response));
       });
 
+  // The lawyer has not turned up (no message, no call) noShowCancelMinutes
+  // into the running consultation: cancel with a full refund.
+  Future<ClientConsultationDetail> cancelForAbsence(String slug) =>
+      guardApi(() async {
+        final response = await _dio.post<Map<String, dynamic>>(
+          '/consultations/${Uri.encodeComponent(slug)}/cancel-absent',
+        );
+        return ClientConsultationDetail.fromJson(_data(response));
+      });
+
   // A first review, or a change to it.
   Future<ConsultationReview> saveReview(
     String slug, {

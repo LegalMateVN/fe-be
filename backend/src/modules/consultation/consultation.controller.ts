@@ -22,7 +22,10 @@ import { User } from '../user/entities/user.entity';
 import { ConsultationBookingService } from './consultation-booking.service';
 import { ConsultationLifecycleService } from './consultation-lifecycle.service';
 import { ClientConsultation } from './consultation.mapper';
-import { ConsultationService } from './consultation.service';
+import {
+  ClientConsultationDetail,
+  ConsultationService,
+} from './consultation.service';
 import { OptionalReasonDto } from './dto/consultation-action.dto';
 import {
   CreateConsultationDto,
@@ -138,6 +141,27 @@ export class ConsultationController {
       consultation,
       HttpStatus.OK,
       'consultation.cancelled',
+    );
+  }
+
+  @Post(':slug/cancel-absent')
+  @ApiOperation({
+    summary:
+      'Cancel a running consultation whose lawyer has not turned up (no message, no call) noShowCancelMinutes after the start; full refund, counted as a no-show',
+  })
+  async cancelForAbsence(
+    @CurrentUser() user: User,
+    @Param('slug', consultationSlugPipe) slug: string,
+  ): Promise<ResponseData<ClientConsultationDetail>> {
+    await this.lifecycleService.cancelForAbsence(user.id, slug);
+    const consultation = await this.consultationService.findOneForClient(
+      user.id,
+      slug,
+    );
+    return new ResponseData(
+      consultation,
+      HttpStatus.OK,
+      'consultation.cancelledForAbsence',
     );
   }
 }

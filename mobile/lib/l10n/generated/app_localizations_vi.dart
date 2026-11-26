@@ -3540,6 +3540,60 @@ class AppLocalizationsVi extends AppLocalizations {
   String get callRetry => 'Thử lại';
 
   @override
+  String get callChat => 'Tin nhắn';
+
+  @override
+  String get callOutputEarpiece => 'Loa trong';
+
+  @override
+  String get callOutputSpeaker => 'Loa ngoài';
+
+  @override
+  String get callOutputHeadset => 'Tai nghe';
+
+  @override
+  String get callOutputBluetooth => 'Bluetooth';
+
+  @override
+  String get callNoOtherOutput =>
+      'Chưa kết nối tai nghe hay loa Bluetooth nào. Gọi video luôn phát ra loa ngoài.';
+
+  @override
+  String callPartyJoined(String name) {
+    return '$name đã vào cuộc gọi';
+  }
+
+  @override
+  String callPartyLeft(String name) {
+    return '$name đã rời cuộc gọi';
+  }
+
+  @override
+  String callPartyMuted(String name) {
+    return '$name đã tắt micro';
+  }
+
+  @override
+  String get callLinkWeak => 'Kết nối yếu';
+
+  @override
+  String get callLinkReconnecting => 'Đang kết nối lại…';
+
+  @override
+  String callTimeLeft(String time) {
+    return 'Buổi tư vấn còn $time';
+  }
+
+  @override
+  String get callOpenSettings => 'Mở Cài đặt';
+
+  @override
+  String get callYou => 'Bạn';
+
+  @override
+  String get callMinimize => 'Thu nhỏ';
+
+  @override
   String get pushChannelGeneral => 'Thông báo chung';
 
   @override

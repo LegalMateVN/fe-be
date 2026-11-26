@@ -15,6 +15,7 @@ void main() {
   late MemorySessionStore store;
   late ProviderContainer container;
   late List<FakeCallMedia> medias;
+  late FakeCallDevice device;
   CallFailure? failStart;
   var refuseCamera = false;
   const roomPath = '/conversations/$conversationSlug';
@@ -24,6 +25,7 @@ void main() {
   setUp(() async {
     await resetTestPreferences();
     medias = [];
+    device = FakeCallDevice();
     failStart = null;
     refuseCamera = false;
     activeCall = null;
@@ -54,6 +56,7 @@ void main() {
     container = ProviderContainer(
       overrides: [
         ...testOverrides(backend, store),
+        callDeviceProvider.overrideWithValue(device),
         callMediaFactoryProvider.overrideWithValue((callbacks) {
           final media = FakeCallMedia(
             callbacks,
@@ -190,6 +193,135 @@ void main() {
     await open();
     expect(backend.requestsTo('POST $callPath'), isEmpty);
     expect(medias, isEmpty);
+  });
+
+  group('in the call', () {
+    CallController controller({bool video = false}) =>
+        container.read(callProvider(args(video: video)).notifier);
+    CallState read({bool video = false}) =>
+        container.read(callProvider(args(video: video)));
+
+    test('the sound follows the kind of call, once per change', () async {
+      await open();
+      final media = medias.single;
+      expect(media.speakerOn, isFalse);
+
+      // The other side turns their camera on: it is a video call now.
+      media.callbacks.onRemotePresent(true);
+      media.callbacks.onRemoteVideo(true);
+      await pumpEventQueue();
+      expect(read().videoMode, isTrue);
+      expect(media.speakerOn, isTrue);
+
+      // A choice made with the button stays while the kind is the same.
+      await controller().toggleSpeaker();
+      media.callbacks.onRemoteVideo(true);
+      await pumpEventQueue();
+      expect(media.speakerOn, isFalse);
+
+      // Both cameras off: back at the ear.
+      await controller().toggleSpeaker();
+      media.callbacks.onRemoteVideo(false);
+      await pumpEventQueue();
+      expect(read().videoMode, isFalse);
+      expect(media.speakerOn, isFalse);
+    });
+
+    test('turning our camera on moves the sound to the speaker', () async {
+      await open();
+      await controller().toggleCamera();
+      expect(medias.single.speakerOn, isTrue);
+      await controller().toggleCamera();
+      expect(medias.single.speakerOn, isFalse);
+    });
+
+    test('the audio button on a voice call is ear or speaker', () async {
+      await open();
+      expect(await controller().changeAudioOutput(), isTrue);
+      expect(medias.single.speakerOn, isTrue);
+      expect(device.outputsShown, 0);
+      expect(await controller().changeAudioOutput(), isTrue);
+      expect(medias.single.speakerOn, isFalse);
+      // A long press lists every output.
+      await controller().pickAudioOutput();
+      expect(device.outputsShown, 1);
+    });
+
+    test('the audio button on a video call picks the output', () async {
+      await open(video: true);
+      expect(await controller(video: true).changeAudioOutput(), isTrue);
+      expect(device.outputsShown, 1);
+      // Never moved to the earpiece by it.
+      expect(medias.single.speakerOn, isTrue);
+    });
+
+    test('without a system list (Android) it moves to a headset', () async {
+      device.hasOutputPicker = false;
+      await open(video: true);
+      final media = medias.single;
+      // Nothing connected: nothing to move to.
+      expect(await controller(video: true).changeAudioOutput(), isFalse);
+      expect(media.speakerOn, isTrue);
+
+      device.externalOutput = true;
+      expect(await controller(video: true).changeAudioOutput(), isTrue);
+      expect(media.speakerOn, isFalse);
+      // Agora says where the sound went; from the headset it goes back to
+      // the loudspeaker.
+      media.callbacks.onAudioRoute(CallAudioRoute.bluetooth);
+      expect(read(video: true).audioRoute, CallAudioRoute.bluetooth);
+      expect(await controller(video: true).changeAudioOutput(), isTrue);
+      expect(media.speakerOn, isTrue);
+    });
+
+    test('the camera pauses in the background and comes back', () async {
+      await open(video: true);
+      final media = medias.single;
+      await controller(video: true).setBackground(true);
+      expect(media.cameraOn, isFalse);
+      // The floating window takes over (iOS).
+      expect(media.background, isTrue);
+      // Still on as far as the person is concerned.
+      expect(read(video: true).cameraOn, isTrue);
+      await controller(video: true).setBackground(false);
+      expect(media.cameraOn, isTrue);
+      expect(media.background, isFalse);
+    });
+
+    test(
+      'a camera turned off by hand stays off after the background',
+      () async {
+        await open(video: true);
+        await controller(video: true).toggleCamera();
+        await controller(video: true).setBackground(true);
+        await controller(video: true).setBackground(false);
+        expect(medias.single.cameraOn, isFalse);
+        expect(read(video: true).cameraOn, isFalse);
+      },
+    );
+
+    test('keeps what Agora reports, and forgets it on hanging up', () async {
+      await open();
+      final callbacks = medias.single.callbacks;
+      callbacks.onRemoteMuted(true);
+      callbacks.onVideoShape(local: false, aspect: 16 / 9);
+      callbacks.onVideoShape(local: true, aspect: 3 / 4);
+      callbacks.onAudioRoute(CallAudioRoute.speaker);
+      callbacks.onLink(CallLink.reconnecting);
+      var state = read();
+      expect(state.remoteMuted, isTrue);
+      expect(state.remoteAspect, 16 / 9);
+      expect(state.localAspect, 3 / 4);
+      expect(state.audioRoute, CallAudioRoute.speaker);
+      expect(state.speakerOn, isTrue);
+      expect(state.link, CallLink.reconnecting);
+
+      await controller().hangUp();
+      state = read();
+      expect(state.remoteMuted, isFalse);
+      expect(state.audioRoute, isNull);
+      expect(state.link, CallLink.good);
+    });
   });
 
   group('the ringer', () {

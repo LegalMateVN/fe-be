@@ -72,6 +72,15 @@ export async function cancelMyConsultation(
   return response.data.data;
 }
 
+// The lawyer has not turned up (no message, no call) noShowCancelMinutes
+// into a running consultation: cancel it with a full refund.
+export async function cancelForAbsentLawyer(slug: string): Promise<ClientConsultationDetail> {
+  const response = await apiClient.post<ApiEnvelope<ClientConsultationDetail>>(
+    `/consultations/${slug}/cancel-absent`,
+  );
+  return response.data.data;
+}
+
 // ── The lawyer ──
 
 export async function getLawyerConsultations(

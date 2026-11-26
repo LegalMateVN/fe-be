@@ -47,6 +47,13 @@ export enum NotificationType {
   // with the outcome still to come: no more messages or calls, the lawyer
   // sends the outcome.
   CONSULTATION_ENDED = 'consultation_ended',
+  // To the lawyer, when they have not turned up (no message, no call) a
+  // few minutes before the client may cancel. + { minutes } (how long
+  // until the client may).
+  CONSULTATION_ABSENCE_REMINDER = 'consultation_absence_reminder',
+  // To the client, when the lawyer still has not turned up
+  // noShowCancelMinutes in: they may cancel with a full refund.
+  CONSULTATION_ABSENCE_CANCELLABLE = 'consultation_absence_cancellable',
   // To the client, with the lawyer's outcome.
   CONSULTATION_COMPLETED = 'consultation_completed',
   // To the other side, when a message arrives in a consultation's chat

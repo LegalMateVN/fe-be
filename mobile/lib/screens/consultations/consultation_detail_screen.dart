@@ -9,6 +9,7 @@ import '../../widgets/auth/sign_in_prompt.dart';
 import '../../models/consultation.dart';
 import '../../widgets/consultation/consultation_overview_card.dart';
 import '../../widgets/consultation/invoices_section.dart';
+import '../../widgets/consultation/lawyer_absence_card.dart';
 import '../../widgets/consultation/open_chat_card.dart';
 import '../../widgets/consultation/outcome_card.dart';
 import '../../widgets/consultation/rebook_card.dart';
@@ -88,6 +89,8 @@ class ConsultationDetailScreen extends ConsumerWidget {
 
 // The cards under the overview, each only when it applies (as on the web).
 List<Widget> _sections(ClientConsultationDetail c) => [
+  if (c.attendance case final attendance? when !attendance.lawyerPresent)
+    LawyerAbsenceCard(consultation: c, attendance: attendance),
   if (c.conversationSlug case final room?)
     OpenChatCard(
       conversationSlug: room,

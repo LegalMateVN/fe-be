@@ -179,6 +179,7 @@ abstract class ConsultationBase {
       problemDescription = json['problemDescription'] as String? ?? '',
       cancelledBy = CancelledBy.parse(json['cancelledBy']),
       cancelReason = json['cancelReason'] as String?,
+      lawyerNoShow = json['lawyerNoShow'] as bool? ?? false,
       outcome = ConsultationOutcome.fromJson(json['outcome']),
       completedAt = _date(json['completedAt']),
       createdAt = DateTime.parse(json['createdAt'] as String);
@@ -201,6 +202,9 @@ abstract class ConsultationBase {
   final CancelledBy? cancelledBy;
   // A cancellation's or a rejection's reason.
   final String? cancelReason;
+  // Cancelled because the lawyer never turned up (the no-show run, or the
+  // client giving up on an absent lawyer).
+  final bool lawyerNoShow;
   final ConsultationOutcome? outcome;
   final DateTime? completedAt;
   final DateTime createdAt;
@@ -382,6 +386,7 @@ class ClientConsultationDetail extends ClientConsultation {
         for (final invoice in json['invoices'] as List? ?? const [])
           ConsultationInvoice.fromJson(invoice as Map<String, dynamic>),
       ],
+      attendance = ConsultationAttendance.maybe(json['attendance']),
       super.fromJson();
 
   final ConsultationReview? review;
@@ -396,6 +401,33 @@ class ClientConsultationDetail extends ClientConsultation {
   // Its VAT invoices, newest first: issued on completion, then cancelled or
   // replaced after a dispute refund.
   final List<ConsultationInvoice> invoices;
+  // While it runs: whether the lawyer has turned up (a message, a call) and
+  // from when the client may cancel if not; null outside it.
+  final ConsultationAttendance? attendance;
+}
+
+// phase2-data-model.md §4, "Vắng mặt": the lawyer turns up by messaging or
+// calling; still absent at cancelFrom, the client may cancel with a full
+// refund.
+class ConsultationAttendance {
+  const ConsultationAttendance({
+    required this.lawyerPresent,
+    required this.cancelFrom,
+    required this.canCancel,
+  });
+
+  final bool lawyerPresent;
+  final DateTime cancelFrom;
+  final bool canCancel;
+
+  static ConsultationAttendance? maybe(Object? json) =>
+      json is Map<String, dynamic>
+      ? ConsultationAttendance(
+          lawyerPresent: json['lawyerPresent'] as bool? ?? false,
+          cancelFrom: DateTime.parse(json['cancelFrom'] as String),
+          canCancel: json['canCancel'] as bool? ?? false,
+        )
+      : null;
 }
 
 // The tabs of GET /lawyer/consultations: requests to answer (the one

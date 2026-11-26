@@ -40,6 +40,8 @@ import {
 } from './consultation-booking.rules';
 import {
   canAdminReadTranscript,
+  canCancelForAbsence,
+  noShowCancelFrom,
   roomOpenEndAfter,
 } from './consultation-lifecycle.rules';
 import {
@@ -69,6 +71,7 @@ import { ConsultationEvent } from './entities/consultation-event.entity';
 import { Consultation } from './entities/consultation.entity';
 import {
   ConsultationMode,
+  ConsultationEventType,
   ConsultationStatus,
   LIVE_CONSULTATION_STATUSES,
   PAST_CONSULTATION_STATUSES,
@@ -106,7 +109,16 @@ export type ClientConsultationDetail = ClientConsultation & {
   // Its VAT invoices, newest first: issued on completion, then cancelled or
   // replaced after a dispute refund.
   invoices: ConsultationInvoice[];
+  // While it runs, whether the lawyer has turned up (a message, a call) and
+  // from when the client may cancel if not (§4, "Vắng mặt"); null outside
+  // it.
+  attendance: ConsultationAttendance | null;
 };
+export interface ConsultationAttendance {
+  lawyerPresent: boolean;
+  cancelFrom: Date;
+  canCancel: boolean;
+}
 export type LawyerConsultationDetail = LawyerConsultation & {
   review: ConsultationReview | null;
   dispute: ConsultationReport | null;
@@ -253,13 +265,15 @@ export class ConsultationService {
     if (!consultation) {
       throw new NotFoundException(t('consultation.notFound'));
     }
-    const [review, reports, rules, rebook, invoices] = await Promise.all([
-      this.reviewService.findForConsultation(consultation.id),
-      this.reportService.findForReporter(consultation.id, clientId),
-      this.mappingRules(),
-      this.rebookFor(consultation),
-      this.invoiceService.findForConsultation(consultation.id),
-    ]);
+    const [review, reports, rules, rebook, invoices, attendance] =
+      await Promise.all([
+        this.reviewService.findForConsultation(consultation.id),
+        this.reportService.findForReporter(consultation.id, clientId),
+        this.mappingRules(),
+        this.rebookFor(consultation),
+        this.invoiceService.findForConsultation(consultation.id),
+        this.attendanceOf(consultation),
+      ]);
     const disputable = canDispute(consultation, rules.now);
     return {
       ...this.toClient(consultation, rules),
@@ -271,6 +285,32 @@ export class ConsultationService {
       canDispute: disputable,
       disputeDeadline: disputable ? consultation.settleAt : null,
       invoices,
+      attendance,
+    };
+  }
+
+  private async attendanceOf(
+    consultation: Consultation,
+  ): Promise<ConsultationAttendance | null> {
+    if (consultation.status !== ConsultationStatus.IN_PROGRESS) return null;
+    const [{ noShowCancelMinutes }, lawyerPresent] = await Promise.all([
+      this.platformSettingsService.get(),
+      this.eventRepository.exists({
+        where: {
+          consultationId: consultation.id,
+          type: ConsultationEventType.LAWYER_JOINED,
+        },
+      }),
+    ]);
+    return {
+      lawyerPresent,
+      cancelFrom: noShowCancelFrom(consultation.startAt, noShowCancelMinutes),
+      canCancel: canCancelForAbsence(
+        consultation,
+        lawyerPresent,
+        new Date(),
+        noShowCancelMinutes,
+      ),
     };
   }
 

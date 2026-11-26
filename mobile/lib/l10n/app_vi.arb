@@ -348,6 +348,7 @@
   "consultationStatusRequested": "Chờ xác nhận",
   "consultationStatusConfirmed": "Đã xác nhận",
   "consultationStatusInProgress": "Đang diễn ra",
+  "consultationStatusAwaitingSummary": "Chờ kết quả",
   "consultationStatusRejected": "Bị từ chối",
   "consultationStatusExpired": "Quá hạn",
   "consultationStatusCancelled": "Đã huỷ",
@@ -408,6 +409,7 @@
   "consultationNoticeInstantRunningOut": "Luật sư chưa nhận kịp, hệ thống đang hoàn tiền cho bạn…",
   "consultationNoticeConfirmed": "Luật sư đã xác nhận. Bạn sẽ nhận thông báo nhắc lịch trước giờ hẹn.",
   "consultationNoticeInProgress": "Buổi tư vấn đang diễn ra. Sau buổi tư vấn, luật sư sẽ gửi bạn kết quả tư vấn.",
+  "consultationNoticeAwaitingSummary": "Buổi tư vấn đã kết thúc và phòng tư vấn đã đóng. Luật sư sẽ gửi kết quả tư vấn cho bạn; số tiền vẫn được giữ cho tới khi đó.",
   "consultationNoticeCompleted": "Buổi tư vấn đã hoàn thành lúc {time}.",
   "@consultationNoticeCompleted": {
     "placeholders": {
@@ -523,6 +525,8 @@
   "consultationReportHint": "Báo vi phạm, thái độ hoặc chất lượng tư vấn của luật sư. Quản trị viên xem xét, luật sư không thấy báo cáo này.",
   "consultationsTabInProgress": "Đang diễn ra",
   "consultationsEmptyInProgress": "Không có buổi tư vấn nào đang diễn ra.",
+  "consultationsTabAwaitingSummary": "Chờ kết quả",
+  "consultationsEmptyAwaitingSummary": "Không có buổi tư vấn nào đang chờ luật sư gửi kết quả.",
   "lawyerAvailableNow": "Sẵn sàng tư vấn ngay",
   "lawyerAvailableNowHint": "Bật để khách có thể yêu cầu tư vấn ngay với bạn.",
   "lawyerAvailableNowOffline": "Bạn đang offline. Kéo xuống để làm mới hoặc mở lại ứng dụng để kết nối.",
@@ -537,7 +541,7 @@
       }
     }
   },
-  "lawyerTodoOutcome": "{count} phiên đang diễn ra cần gửi kết quả",
+  "lawyerTodoOutcome": "{count} phiên đã kết thúc đang chờ bạn gửi kết quả",
   "@lawyerTodoOutcome": {
     "placeholders": {
       "count": {
@@ -581,6 +585,8 @@
   "lawyerConsultationsEmptyRequests": "Không có yêu cầu nào đang chờ bạn trả lời.",
   "lawyerConsultationsEmptyUpcoming": "Chưa có buổi tư vấn nào sắp tới.",
   "lawyerConsultationsEmptyInProgress": "Không có buổi tư vấn nào đang diễn ra.",
+  "lawyerConsultationsTabAwaitingSummary": "Chờ gửi kết quả",
+  "lawyerConsultationsEmptyAwaitingSummary": "Không có buổi tư vấn nào đang chờ bạn gửi kết quả.",
   "lawyerConsultationsEmptyPast": "Chưa có buổi tư vấn nào đã qua.",
   "lawyerConsultationsAnswerBy": "Trả lời trước {time}",
   "@lawyerConsultationsAnswerBy": {

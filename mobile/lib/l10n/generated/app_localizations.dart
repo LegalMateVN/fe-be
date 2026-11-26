@@ -1238,6 +1238,12 @@ abstract class AppLocalizations {
   /// **'Đang diễn ra'**
   String get consultationStatusInProgress;
 
+  /// No description provided for @consultationStatusAwaitingSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ kết quả'**
+  String get consultationStatusAwaitingSummary;
+
   /// No description provided for @consultationStatusRejected.
   ///
   /// In vi, this message translates to:
@@ -1387,6 +1393,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Buổi tư vấn đang diễn ra. Sau buổi tư vấn, luật sư sẽ gửi bạn kết quả tư vấn.'**
   String get consultationNoticeInProgress;
+
+  /// No description provided for @consultationNoticeAwaitingSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Buổi tư vấn đã kết thúc và phòng tư vấn đã đóng. Luật sư sẽ gửi kết quả tư vấn cho bạn; số tiền vẫn được giữ cho tới khi đó.'**
+  String get consultationNoticeAwaitingSummary;
 
   /// No description provided for @consultationNoticeCompleted.
   ///
@@ -1826,6 +1838,18 @@ abstract class AppLocalizations {
   /// **'Không có buổi tư vấn nào đang diễn ra.'**
   String get consultationsEmptyInProgress;
 
+  /// No description provided for @consultationsTabAwaitingSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ kết quả'**
+  String get consultationsTabAwaitingSummary;
+
+  /// No description provided for @consultationsEmptyAwaitingSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có buổi tư vấn nào đang chờ luật sư gửi kết quả.'**
+  String get consultationsEmptyAwaitingSummary;
+
   /// No description provided for @lawyerAvailableNow.
   ///
   /// In vi, this message translates to:
@@ -1871,7 +1895,7 @@ abstract class AppLocalizations {
   /// No description provided for @lawyerTodoOutcome.
   ///
   /// In vi, this message translates to:
-  /// **'{count} phiên đang diễn ra cần gửi kết quả'**
+  /// **'{count} phiên đã kết thúc đang chờ bạn gửi kết quả'**
   String lawyerTodoOutcome(int count);
 
   /// No description provided for @lawyerTodoUpcoming.
@@ -1945,6 +1969,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Không có buổi tư vấn nào đang diễn ra.'**
   String get lawyerConsultationsEmptyInProgress;
+
+  /// No description provided for @lawyerConsultationsTabAwaitingSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ gửi kết quả'**
+  String get lawyerConsultationsTabAwaitingSummary;
+
+  /// No description provided for @lawyerConsultationsEmptyAwaitingSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có buổi tư vấn nào đang chờ bạn gửi kết quả.'**
+  String get lawyerConsultationsEmptyAwaitingSummary;
 
   /// No description provided for @lawyerConsultationsEmptyPast.
   ///

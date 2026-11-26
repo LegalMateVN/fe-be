@@ -26,12 +26,17 @@ const TABS: { value: LawyerConsultationTab; label: TranslationKey; empty: Transl
     label: "lawyerConsultations.tabInProgress",
     empty: "lawyerConsultations.emptyInProgress",
   },
+  {
+    value: "awaiting_summary",
+    label: "lawyerConsultations.tabAwaitingSummary",
+    empty: "lawyerConsultations.emptyAwaitingSummary",
+  },
   { value: "past", label: "lawyerConsultations.tabPast", empty: "lawyerConsultations.emptyPast" },
 ];
 
 // The lawyer's consultations: requests to answer (the one expiring first
-// on top), what's coming, what is running now (as the client's tabs), and
-// the history.
+// on top), what's coming, what is running now (as the client's tabs), the
+// outcomes still to send (the longest-waiting first), and the history.
 export default function LawyerConsultationsPage() {
   const { t, locale } = useTranslation();
   useDocumentTitle(`${t("lawyerConsultations.title")} · LegalMateVN`);

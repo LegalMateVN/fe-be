@@ -247,6 +247,7 @@
   "consultationStatusRequested": "Awaiting confirmation",
   "consultationStatusConfirmed": "Confirmed",
   "consultationStatusInProgress": "In progress",
+  "consultationStatusAwaitingSummary": "Awaiting outcome",
   "consultationStatusRejected": "Declined",
   "consultationStatusExpired": "Expired",
   "consultationStatusCancelled": "Cancelled",
@@ -307,6 +308,7 @@
   "consultationNoticeInstantRunningOut": "The lawyer didn't accept in time, refunding you…",
   "consultationNoticeConfirmed": "The lawyer confirmed. You'll get a reminder before the start.",
   "consultationNoticeInProgress": "The consultation is in progress. Afterwards the lawyer sends you the outcome.",
+  "consultationNoticeAwaitingSummary": "The consultation is over and its room has closed. The lawyer will send you the outcome; the money stays held until then.",
   "consultationNoticeCompleted": "Completed at {time}.",
   "@consultationNoticeCompleted": {
     "placeholders": {
@@ -422,6 +424,8 @@
   "consultationReportHint": "Report misconduct, attitude or the quality of the advice. An admin looks into it; the lawyer doesn't see it.",
   "consultationsTabInProgress": "In progress",
   "consultationsEmptyInProgress": "No consultation is in progress right now.",
+  "consultationsTabAwaitingSummary": "Awaiting outcome",
+  "consultationsEmptyAwaitingSummary": "No consultation is waiting for the lawyer's outcome.",
   "lawyerAvailableNow": "Ready for instant consultations",
   "lawyerAvailableNowHint": "Turn this on so clients can ask you for an instant consultation.",
   "lawyerAvailableNowOffline": "You are offline. Pull to refresh or reopen the app to connect.",
@@ -436,7 +440,7 @@
       }
     }
   },
-  "lawyerTodoOutcome": "{count} consultation(s) under way need the outcome",
+  "lawyerTodoOutcome": "{count} consultation(s) over, waiting for your outcome",
   "@lawyerTodoOutcome": {
     "placeholders": {
       "count": {
@@ -480,6 +484,8 @@
   "lawyerConsultationsEmptyRequests": "No requests waiting for your answer.",
   "lawyerConsultationsEmptyUpcoming": "No upcoming consultations.",
   "lawyerConsultationsEmptyInProgress": "No consultation is in progress right now.",
+  "lawyerConsultationsTabAwaitingSummary": "Outcome to send",
+  "lawyerConsultationsEmptyAwaitingSummary": "No consultation is waiting for your outcome.",
   "lawyerConsultationsEmptyPast": "No past consultations yet.",
   "lawyerConsultationsAnswerBy": "Answer by {time}",
   "@lawyerConsultationsAnswerBy": {

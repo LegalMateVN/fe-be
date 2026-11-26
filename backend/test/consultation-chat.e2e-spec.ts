@@ -602,7 +602,13 @@ describe('ConsultationMessagesService (database)', () => {
       messages.send(asLawyer(room), slug, 'Còn một ý', randomUUID()),
     ).rejects.toThrow(BadRequestException);
 
-    // The outcome can still be sent, and closes the consultation itself.
+    // The cron moves it to awaiting_summary: the room says the same.
+    await expect(lifecycle.closeRoom(room.consultation.id)).resolves.toBe(true);
+    const awaiting = await messages.room(asLawyer(room), slug);
+    expect(awaiting.blockedReason).toBe('consultation_ended');
+    expect(awaiting.endedConsultation?.slug).toBe(room.consultation.slug);
+
+    // The outcome can still be sent, and completes the consultation.
     await lifecycle.submitSummary(room.lawyer.user.id, room.consultation.slug, {
       summary: 'Đã tư vấn xong.',
       legalBasis: 'Điều 1',

@@ -84,6 +84,15 @@ void main() {
         ]
         ..upcoming = [
           lawyerConsultationJson(slug: 'later', status: 'confirmed'),
+        ]
+        // Over, its room closed: the outcome is what the lawyer owes.
+        ..awaitingSummary = [
+          lawyerConsultationJson(
+            slug: 'over',
+            status: 'awaiting_summary',
+            startAt: DateTime.now().subtract(const Duration(hours: 2)),
+            canSubmitSummary: true,
+          ),
         ];
       backend
         ..on(
@@ -102,7 +111,7 @@ void main() {
       expect(find.text('Ready for instant consultations'), findsOneWidget);
       expect(find.text('1 request(s) waiting for your answer'), findsOneWidget);
       expect(
-        find.text('1 consultation(s) under way need the outcome'),
+        find.text('1 consultation(s) over, waiting for your outcome'),
         findsOneWidget,
       );
       expect(find.text('1 accepted consultation(s)'), findsOneWidget);
@@ -124,17 +133,19 @@ void main() {
         isTrue,
       );
 
-      // A to-do opens the bookings tab on its filter: the running one under
-      // "In progress", the accepted one under "Upcoming".
+      // A to-do opens the bookings tab on its filter: the one over under
+      // "Outcome to send", the accepted one under "Upcoming".
       await tapKey(tester, 'lawyer.todo.outcome');
       expect(
         backend
             .requestsTo('GET /lawyer/consultations')
             .last
             .queryParameters['tab'],
-        'in_progress',
+        'awaiting_summary',
       );
-      expect(find.byKey(const Key('consultation.now')), findsOneWidget);
+      expect(find.byKey(const Key('consultation.over')), findsOneWidget);
+      expect(find.text('Awaiting outcome'), findsOneWidget);
+      expect(find.byKey(const Key('consultation.now')), findsNothing);
       expect(find.byKey(const Key('consultation.later')), findsNothing);
       await tapKey(tester, 'lawyerConsultations.tab.upcoming');
       expect(find.byKey(const Key('consultation.later')), findsOneWidget);

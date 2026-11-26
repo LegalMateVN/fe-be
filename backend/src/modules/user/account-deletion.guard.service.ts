@@ -18,6 +18,7 @@ const ACTIVE_CONSULTATION_STATUSES = [
   ConsultationStatus.REQUESTED,
   ConsultationStatus.CONFIRMED,
   ConsultationStatus.IN_PROGRESS,
+  ConsultationStatus.AWAITING_SUMMARY,
   ConsultationStatus.DISPUTED,
 ];
 

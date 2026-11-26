@@ -99,6 +99,9 @@ export function instantRespondBy(
 // itself is the place — and never on a disputed one, which the two sides
 // settle with an admin first.
 const REBOOKABLE_STATUSES: readonly ConsultationStatus[] = [
+  // Its room has closed; the outcome is still to come, but the client may
+  // already want more of the lawyer's time.
+  ConsultationStatus.AWAITING_SUMMARY,
   ConsultationStatus.COMPLETED,
   ConsultationStatus.CANCELLED,
   ConsultationStatus.REJECTED,

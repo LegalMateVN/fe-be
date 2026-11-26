@@ -19,6 +19,7 @@ const CANCELLABLE_STATUSES = [
   ConsultationStatus.REQUESTED,
   ConsultationStatus.CONFIRMED,
   ConsultationStatus.IN_PROGRESS,
+  ConsultationStatus.AWAITING_SUMMARY,
 ];
 
 // Clears the consultations a force-deleted account leaves behind

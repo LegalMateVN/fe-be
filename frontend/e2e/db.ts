@@ -153,17 +153,20 @@ export async function endConsultationSecondsAgo(
   });
 }
 
-// A consultation in progress whose time has just run out, with no outcome
-// sent: what the admin's overdue queue is for. Unlike
-// startConsultationInThePast it keeps the joins the room recorded while it
-// ran, so the no-show run leaves it to the admin.
+// A consultation in progress whose time ran out an hour ago, with no
+// outcome sent: its room has closed and it waits for the outcome
+// (awaiting_summary, where the cron would have moved it) — what the
+// admin's overdue queue is for. Unlike startConsultationInThePast it keeps
+// the joins the room recorded while it ran, so the no-show run leaves it
+// to the admin.
 export async function runOutConsultation(slug: string): Promise<void> {
   await withDatabase(async (client) => {
     const { rowCount } = await client.query(
       `UPDATE "Consultations"
-       SET "startAt" = now() - interval '2 hours',
+       SET "status" = 'awaiting_summary',
+           "startAt" = now() - interval '2 hours',
            "endAt" = now() - interval '1 hour'
-       WHERE "slug" = $1 AND "status" = 'in_progress'`,
+       WHERE "slug" = $1 AND "status" IN ('in_progress', 'awaiting_summary')`,
       [slug],
     );
     if (rowCount !== 1) throw new Error(`Consultation ${slug} is not in progress`);

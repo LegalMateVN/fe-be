@@ -24,11 +24,17 @@ import type { ClientConsultationTab } from "@/types/consultation";
 const TABS: { value: ClientConsultationTab; label: TranslationKey; empty: TranslationKey }[] = [
   { value: "upcoming", label: "consultations.tabUpcoming", empty: "consultations.emptyUpcoming" },
   { value: "in_progress", label: "consultations.tabInProgress", empty: "consultations.emptyInProgress" },
+  {
+    value: "awaiting_summary",
+    label: "consultations.tabAwaitingSummary",
+    empty: "consultations.emptyAwaitingSummary",
+  },
   { value: "past", label: "consultations.tabPast", empty: "consultations.emptyPast" },
 ];
 
 // "Lịch hẹn của tôi" for clients: what's coming (soonest first), what's on
-// right now, and what's over (the one that ended last first).
+// right now, what is over with the outcome still to come, and what's
+// finished (the one that ended last first).
 export default function MyConsultationsPage() {
   return (
     <RequireClient>

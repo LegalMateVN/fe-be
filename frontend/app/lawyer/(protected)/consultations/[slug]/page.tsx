@@ -285,7 +285,10 @@ function ClientHeader({ consultation }: { consultation: LawyerConsultation }) {
 }
 
 function isOverdue(consultation: LawyerConsultation, loadedAt: number): boolean {
-  return consultation.status === "in_progress" && new Date(consultation.endAt).getTime() <= loadedAt;
+  return (
+    consultation.status === "awaiting_summary" ||
+    (consultation.status === "in_progress" && new Date(consultation.endAt).getTime() <= loadedAt)
+  );
 }
 
 function noticeTone(consultation: LawyerConsultation, loadedAt: number): NoticeTone {
@@ -334,6 +337,7 @@ function lawyerNotice(
     case "confirmed":
       return t("lawyerConsultations.noticeConfirmed");
     case "in_progress":
+    case "awaiting_summary":
       return t(
         isOverdue(consultation, loadedAt)
           ? "lawyerConsultations.noticeOverdue"

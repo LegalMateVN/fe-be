@@ -20,6 +20,10 @@ export enum ConsultationStatus {
   REQUESTED = 'requested',
   CONFIRMED = 'confirmed',
   IN_PROGRESS = 'in_progress',
+  // The room closed (endAt + roomGraceMinutes) and the outcome is still to
+  // come (§4, "Kết thúc"); the outcome completes it, the money stays held
+  // until then.
+  AWAITING_SUMMARY = 'awaiting_summary',
   REJECTED = 'rejected',
   EXPIRED = 'expired',
   CANCELLED = 'cancelled',
@@ -68,8 +72,9 @@ export enum ConsultationEventType {
   CALL_ENDED = 'call_ended',
 }
 
-// SUMMARY goes out when the room closes (§4, "Kết thúc"); the other two
-// chase an outcome that is still missing an hour and a day after the end.
+// SUMMARY goes out when the room closes and the consultation moves to
+// awaiting_summary (§4, "Kết thúc"); the other two chase an outcome that
+// is still missing an hour and a day after the end.
 export enum ReminderKind {
   START = 'start',
   SUMMARY = 'summary',

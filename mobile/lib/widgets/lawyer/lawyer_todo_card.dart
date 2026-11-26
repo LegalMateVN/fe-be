@@ -67,7 +67,7 @@ class LawyerTodoCard extends ConsumerWidget {
               icon: Icons.assignment_outlined,
               color: p.brand,
               label: l10n.lawyerTodoOutcome(value.awaitingOutcome),
-              onTap: () => openTab(LawyerConsultationTab.inProgress),
+              onTap: () => openTab(LawyerConsultationTab.awaitingSummary),
             ),
           if (value.upcoming > 0)
             _TodoLine(

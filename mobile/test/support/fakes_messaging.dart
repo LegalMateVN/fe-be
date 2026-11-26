@@ -12,6 +12,7 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart';
 import 'package:legalmate/models/call.dart';
 import 'package:legalmate/models/conversation.dart';
+import 'package:legalmate/services/call_device.dart';
 import 'package:legalmate/services/call_media.dart';
 import 'package:legalmate/services/call_ringtone.dart';
 import 'package:legalmate/models/push.dart';
@@ -97,6 +98,7 @@ Map<String, dynamic> roomJson({
   bool canCall = false,
   String? callBlockedReason = 'not_a_call_service',
   Map<String, dynamic>? activeCall,
+  DateTime? endAt,
 }) => {
   'conversationSlug': slug,
   'otherParty': party ?? partyJson(),
@@ -105,7 +107,8 @@ Map<String, dynamic> roomJson({
           'slug': 'consult-1',
           'serviceName': 'Tư vấn hợp đồng',
           'startAt': '2026-11-10T08:00:00.000Z',
-          'endAt': '2026-11-10T09:00:00.000Z',
+          'endAt':
+              endAt?.toUtc().toIso8601String() ?? '2026-11-10T09:00:00.000Z',
           'hasStarted': hasStarted,
         }
       : null,
@@ -318,6 +321,7 @@ class FakeCallMedia implements CallMedia {
   bool cameraOn = false;
   bool? speakerOn;
   bool stopped = false;
+  int switches = 0;
 
   @override
   Future<void> start(CallCredential credential) async {
@@ -339,16 +343,58 @@ class FakeCallMedia implements CallMedia {
   Future<void> setSpeakerOn(bool on) async => speakerOn = on;
 
   @override
-  Future<void> switchCamera() async {}
+  Future<void> switchCamera() async => switches++;
+
+  bool background = false;
+
+  @override
+  Future<void> setBackground(bool background) async =>
+      this.background = background;
 
   @override
   Widget localView() => const SizedBox(key: Key('fake.localView'));
 
   @override
-  Widget remoteView() => const SizedBox(key: Key('fake.remoteView'));
+  Widget remoteView({bool backdrop = false}) =>
+      SizedBox(key: Key(backdrop ? 'fake.remoteBackdrop' : 'fake.remoteView'));
 
   @override
   Future<void> stop() async => stopped = true;
+}
+
+// Stands in for the phone (screen, proximity sensor, audio outputs).
+class FakeCallDevice implements CallDevice {
+  FakeCallDevice({this.hasOutputPicker = true, this.externalOutput = false});
+
+  // iOS has the system's list of outputs; Android does not.
+  bool hasOutputPicker;
+  bool externalOutput;
+  bool screenKeptOn = false;
+  bool atEar = false;
+  bool landscape = false;
+  int outputsShown = 0;
+  int settingsOpened = 0;
+
+  @override
+  Future<void> keepScreenOn(bool on) async => screenKeptOn = on;
+
+  @override
+  Future<void> earMode(bool on) async => atEar = on;
+
+  @override
+  Future<bool> showAudioOutputs() async {
+    if (hasOutputPicker) outputsShown++;
+    return hasOutputPicker;
+  }
+
+  @override
+  Future<bool> hasExternalOutput() async => externalOutput;
+
+  @override
+  Future<void> allowLandscape(bool allow) async => landscape = allow;
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
 }
 
 class FakeRingtone implements CallRingtone {

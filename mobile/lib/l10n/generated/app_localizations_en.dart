@@ -3591,6 +3591,60 @@ class AppLocalizationsEn extends AppLocalizations {
   String get callRetry => 'Try again';
 
   @override
+  String get callChat => 'Messages';
+
+  @override
+  String get callOutputEarpiece => 'Earpiece';
+
+  @override
+  String get callOutputSpeaker => 'Speaker';
+
+  @override
+  String get callOutputHeadset => 'Headset';
+
+  @override
+  String get callOutputBluetooth => 'Bluetooth';
+
+  @override
+  String get callNoOtherOutput =>
+      'No headset or Bluetooth speaker is connected. A video call plays on the speaker.';
+
+  @override
+  String callPartyJoined(String name) {
+    return '$name joined the call';
+  }
+
+  @override
+  String callPartyLeft(String name) {
+    return '$name left the call';
+  }
+
+  @override
+  String callPartyMuted(String name) {
+    return '$name turned their microphone off';
+  }
+
+  @override
+  String get callLinkWeak => 'Weak connection';
+
+  @override
+  String get callLinkReconnecting => 'Reconnecting…';
+
+  @override
+  String callTimeLeft(String time) {
+    return '$time left in the consultation';
+  }
+
+  @override
+  String get callOpenSettings => 'Open Settings';
+
+  @override
+  String get callYou => 'You';
+
+  @override
+  String get callMinimize => 'Minimise';
+
+  @override
   String get pushChannelGeneral => 'General';
 
   @override

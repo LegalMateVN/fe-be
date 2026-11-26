@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/conversation.dart';
+import '../../router/app_router.dart';
 import '../../router/routes.dart';
 import '../../services/core/api_exception.dart';
 import '../../state/call_state.dart';
@@ -41,6 +42,17 @@ class _CallBarState extends ConsumerState<CallBar> {
     if (!mounted) return;
     setState(() => _busy = false);
     ref.read(realtimeProvider.notifier).requestSync();
+  }
+
+  // The room was opened from the call screen's chat button: the call is
+  // right under it, so going back is going in.
+  void _open() {
+    final slug = widget.room.conversationSlug;
+    if (GoRouter.of(context).hasPushed((path) => Routes.isCall(path, slug))) {
+      context.pop();
+    } else {
+      context.push(Routes.call(slug));
+    }
   }
 
   @override
@@ -93,10 +105,7 @@ class _CallBarState extends ConsumerState<CallBar> {
               icon: call.incoming ? Icons.call_rounded : null,
               compact: true,
               expand: false,
-              onPressed: _busy
-                  ? null
-                  : () =>
-                        context.push(Routes.call(widget.room.conversationSlug)),
+              onPressed: _busy ? null : _open,
             ),
             const SizedBox(width: Space.xs),
             AppButton(

@@ -6,6 +6,9 @@ import {
   findCancelViolation,
   instantEnd,
   isAwaitingOutcome,
+  isRoomOpen,
+  roomClosesAt,
+  roomOpenEndAfter,
   settleAtFor,
   windowWithdrawal,
 } from './consultation-lifecycle.rules';
@@ -151,6 +154,32 @@ describe('canSubmitSummary', () => {
     expect(canSubmitSummary({ status: IN_PROGRESS })).toBe(true);
     expect(canSubmitSummary({ status: CONFIRMED })).toBe(false);
     expect(canSubmitSummary({ status: COMPLETED })).toBe(false);
+  });
+});
+
+describe('isRoomOpen', () => {
+  const endAt = new Date('2026-10-28T04:00:00Z');
+  const at = (minutes: number) => new Date(endAt.getTime() + minutes * 60_000);
+
+  it('closes the room the grace minutes after the end', () => {
+    expect(roomClosesAt(endAt, 5)).toEqual(at(5));
+    expect(isRoomOpen({ status: IN_PROGRESS, endAt }, at(-1), 5)).toBe(true);
+    // The grace: still open after the end time.
+    expect(isRoomOpen({ status: IN_PROGRESS, endAt }, at(4), 5)).toBe(true);
+    expect(isRoomOpen({ status: IN_PROGRESS, endAt }, at(5), 5)).toBe(false);
+    // No grace: it closes at the end itself.
+    expect(isRoomOpen({ status: IN_PROGRESS, endAt }, endAt, 0)).toBe(false);
+  });
+
+  it('is only ever open while the consultation runs', () => {
+    expect(isRoomOpen({ status: CONFIRMED, endAt }, at(-30), 5)).toBe(false);
+    expect(isRoomOpen({ status: COMPLETED, endAt }, at(-30), 5)).toBe(false);
+  });
+
+  it('gives the SQL bound the same answer', () => {
+    // endAt > roomOpenEndAfter(now) ⇔ now < roomClosesAt(endAt).
+    expect(endAt > roomOpenEndAfter(at(4), 5)).toBe(true);
+    expect(endAt > roomOpenEndAfter(at(5), 5)).toBe(false);
   });
 });
 

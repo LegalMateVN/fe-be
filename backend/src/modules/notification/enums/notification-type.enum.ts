@@ -40,8 +40,13 @@ export enum NotificationType {
   CONSULTATION_REMINDER = 'consultation_reminder',
   // To both, at the start time.
   CONSULTATION_STARTED = 'consultation_started',
-  // To the lawyer, when the time is up and the outcome is still missing.
+  // To the lawyer, when the room closes with the outcome still missing,
+  // and again an hour and a day after the end while it is.
   SUMMARY_REQUIRED = 'summary_required',
+  // To the client, when the room closes (roomGraceMinutes after the end)
+  // with the outcome still to come: no more messages or calls, the lawyer
+  // sends the outcome.
+  CONSULTATION_ENDED = 'consultation_ended',
   // To the client, with the lawyer's outcome.
   CONSULTATION_COMPLETED = 'consultation_completed',
   // To the other side, when a message arrives in a consultation's chat

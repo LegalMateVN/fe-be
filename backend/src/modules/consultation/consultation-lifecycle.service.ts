@@ -535,14 +535,46 @@ export class ConsultationLifecycleService {
     return sent !== null;
   }
 
-  // The time is up and the lawyer hasn't sent the outcome: the money stays
-  // held until they do (no-shows are judged once joining is tracked, step
-  // 6).
-  async remindSummary(consultationId: number): Promise<boolean> {
+  // The room closed (roomGraceMinutes after the end, §4 "Kết thúc") and
+  // the lawyer hasn't sent the outcome: both are told the consultation is
+  // over — the client that the outcome is on its way, the lawyer to send
+  // it. The money stays held until they do. A lawyer who never joined
+  // was already dealt with at the end (cancelNoShow).
+  async announceRoomClosed(consultationId: number): Promise<boolean> {
     const sent = await this.remindOnce(
       consultationId,
       IN_PROGRESS,
       ReminderKind.SUMMARY,
+      async (manager, consultation) => {
+        await this.notify(
+          manager,
+          consultation.userId,
+          NotificationType.CONSULTATION_ENDED,
+          consultation,
+          consultation.lawyerProfile.user,
+        );
+        await this.notify(
+          manager,
+          consultation.lawyerProfile.userId,
+          NotificationType.SUMMARY_REQUIRED,
+          consultation,
+          consultation.user,
+        );
+      },
+    );
+    return sent !== null;
+  }
+
+  // The outcome is still missing an hour, then a day, after the end: the
+  // lawyer is reminded again, once per kind.
+  async remindSummaryAgain(
+    consultationId: number,
+    kind: ReminderKind.SUMMARY_HOUR | ReminderKind.SUMMARY_DAY,
+  ): Promise<boolean> {
+    const sent = await this.remindOnce(
+      consultationId,
+      IN_PROGRESS,
+      kind,
       (manager, consultation) =>
         this.notify(
           manager,

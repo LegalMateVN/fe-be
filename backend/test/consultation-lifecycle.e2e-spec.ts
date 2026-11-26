@@ -22,6 +22,7 @@ import { Consultation } from 'src/modules/consultation/entities/consultation.ent
 import {
   ConsultationEventType,
   ConsultationStatus,
+  ReminderKind,
 } from 'src/modules/consultation/enums/consultation.enums';
 import { LawyerProfile } from 'src/modules/lawyer/entities/lawyer-profile.entity';
 import { Notification } from 'src/modules/notification/entities/notification.entity';
@@ -333,10 +334,38 @@ describe('ConsultationLifecycleService (database)', () => {
 
     await startIn(id, -DURATION_MINUTES - 1);
     await lifecycle.start(id);
-    // The time is up: the lawyer is reminded, once.
-    expect(await due('remindSummary', id)).toBe(true);
-    expect(await lifecycle.remindSummary(id)).toBe(true);
-    expect(await lifecycle.remindSummary(id)).toBe(false);
+    // The time is up, but the room stays open for the grace minutes:
+    // nobody is told anything yet.
+    expect(await due('roomClosed', id)).toBe(false);
+    // The room closed: both are told, once — the client that the outcome
+    // is coming, the lawyer to send it.
+    const grace = fixtures.settings.roomGraceMinutes;
+    await startIn(id, -DURATION_MINUTES - grace - 1);
+    expect(await due('roomClosed', id)).toBe(true);
+    expect(await lifecycle.announceRoomClosed(id)).toBe(true);
+    expect(await lifecycle.announceRoomClosed(id)).toBe(false);
+    expect((await notificationsOf(client.id)).map((n) => n.type).at(-1)).toBe(
+      'consultation_ended',
+    );
+    // Still missing an hour after the end, then a day: reminded again,
+    // once each.
+    expect(await due('remindSummaryHour', id)).toBe(false);
+    await startIn(id, -DURATION_MINUTES - 61);
+    expect(await due('remindSummaryHour', id)).toBe(true);
+    expect(await due('remindSummaryDay', id)).toBe(false);
+    const hour = ReminderKind.SUMMARY_HOUR;
+    expect(await lifecycle.remindSummaryAgain(id, hour)).toBe(true);
+    expect(await lifecycle.remindSummaryAgain(id, hour)).toBe(false);
+    await startIn(id, -DURATION_MINUTES - 24 * 60 - 1);
+    expect(await due('remindSummaryDay', id)).toBe(true);
+    const day = ReminderKind.SUMMARY_DAY;
+    expect(await lifecycle.remindSummaryAgain(id, day)).toBe(true);
+    expect(await lifecycle.remindSummaryAgain(id, day)).toBe(false);
+    expect(
+      (await notificationsOf(lawyer.user.id)).filter(
+        (n) => n.type === NotificationType.SUMMARY_REQUIRED,
+      ),
+    ).toHaveLength(3);
 
     const revenue = await fixtures.systemBalance(
       SystemWalletCode.PLATFORM_REVENUE,
@@ -382,6 +411,17 @@ describe('ConsultationLifecycleService (database)', () => {
       balance: completed.lawyerEarning,
       pendingBalance: 0,
     });
+  });
+
+  // A consultation already a day overdue (one from before the follow-up
+  // reminders) gets the day's reminder, not the hour's on top of it.
+  it('sends only the reminder that fits how late the outcome is', async () => {
+    const { lawyer, slug, id } = await book();
+    await lifecycle.accept(lawyer.user.id, slug);
+    await startIn(id, -DURATION_MINUTES - 24 * 60 - 1);
+    await lifecycle.start(id);
+    expect(await due('remindSummaryHour', id)).toBe(false);
+    expect(await due('remindSummaryDay', id)).toBe(true);
   });
 
   it('lets exactly one of two answers to a request win', async () => {

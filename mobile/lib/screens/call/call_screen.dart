@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/call.dart';
+import '../../models/conversation.dart';
 import '../../router/routes.dart';
 import '../../services/call_device.dart';
 import '../../services/call_media.dart';
@@ -114,7 +115,12 @@ class _CallScreenState extends ConsumerState<CallScreen> {
           ? const Center(child: CircularProgressIndicator(color: Colors.white))
           : CallNotice(text: l10n.chatLoadError);
     } else if (state.over) {
-      body = CallNotice(key: const Key('call.ended'), text: l10n.callEnded);
+      body = CallNotice(
+        key: const Key('call.ended'),
+        text: room.blockedReason == SendBlockedReason.consultationEnded
+            ? l10n.callEndedRoomClosed
+            : l10n.callEnded,
+      );
     } else if (!room.canCall && room.activeCall == null && !state.joined) {
       body = CallNotice(
         key: const Key('call.blocked'),

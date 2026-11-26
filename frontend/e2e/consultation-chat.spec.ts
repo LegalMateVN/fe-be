@@ -1,6 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { confirmConsultationStartingIn, startConsultationNow } from "./db";
+import {
+  confirmConsultationStartingIn,
+  endConsultationSecondsAgo,
+  startConsultationNow,
+} from "./db";
 import {
   adminSession,
   API_URL,
@@ -720,6 +724,36 @@ test.describe.serial("chatting inside a consultation", () => {
     await expect(sw).toBeChecked();
     await sw.click();
     await expect(sw).not.toBeChecked();
+  });
+
+  // §4, "Kết thúc": a few minutes past the end to finish the sentence,
+  // then the room closes by itself, and the lawyer is sent to the outcome.
+  test("the room counts down after the end, then closes by itself", async () => {
+    await endConsultationSecondsAgo(slug, 60);
+    await openThread(clientPage, "client");
+    await expect(clientPage.getByTestId("chat-room-closing")).toContainText(
+      "Phòng sẽ đóng sau",
+    );
+    // Still open meanwhile.
+    await clientPage.getByTestId("chat-input").fill("Cảm ơn luật sư ạ.");
+    await clientPage.getByTestId("chat-send").click();
+    await expect(clientPage.getByTestId("chat-panel")).toContainText(
+      "Cảm ơn luật sư ạ.",
+    );
+
+    // Two seconds before the room closes: both rooms close on their own.
+    await endConsultationSecondsAgo(slug, 5 * 60 - 2);
+    await clientPage.reload();
+    await openThread(lawyerPage, "lawyer");
+    await expect(clientPage.getByTestId("chat-blocked")).toContainText(
+      "Luật sư sẽ gửi kết quả tư vấn",
+    );
+    await expect(clientPage.getByTestId("chat-input")).toHaveCount(0);
+    await expect(lawyerPage.getByTestId("chat-blocked")).toContainText(
+      "Hãy gửi kết quả tư vấn",
+    );
+    await lawyerPage.getByTestId("chat-send-outcome").click();
+    await expect(lawyerPage).toHaveURL(new RegExp(`/lawyer/consultations/${slug}$`));
   });
 
   test("the composer closes once the consultation is over", async () => {

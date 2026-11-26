@@ -8,6 +8,9 @@ import 'call.dart';
 // Why the composer is closed (ChatRoom.blockedReason).
 enum SendBlockedReason {
   noActiveConsultation('no_active_consultation'),
+  // The room closed (the end time plus a few minutes) and the outcome is
+  // still to come (phase2-data-model.md §4, "Kết thúc").
+  consultationEnded('consultation_ended'),
   recipientDeleted('recipient_deleted'),
   recipientInactive('recipient_inactive');
 
@@ -305,12 +308,17 @@ class RoomConsultation {
     required this.startAt,
     required this.endAt,
     required this.hasStarted,
+    this.closesAt,
   });
 
   final String slug;
   final String serviceName;
   final DateTime startAt;
   final DateTime endAt;
+  // When the room closes: the end time plus a few minutes of grace.
+  // Between the two the room counts down; at it messages and calls stop.
+  // Null from a backend that predates it, which then closes it unseen.
+  final DateTime? closesAt;
   final bool hasStarted;
 
   factory RoomConsultation.fromJson(Map<String, dynamic> json) =>
@@ -319,8 +327,28 @@ class RoomConsultation {
         serviceName: json['serviceName'] as String? ?? '',
         startAt: DateTime.parse(json['startAt'] as String),
         endAt: DateTime.parse(json['endAt'] as String),
+        closesAt: switch (json['closesAt']) {
+          final String at => DateTime.parse(at),
+          _ => null,
+        },
         hasStarted: json['hasStarted'] as bool? ?? true,
       );
+}
+
+// The consultation whose room closed waiting for its outcome, when that is
+// why the composer is closed (SendBlockedReason.consultationEnded).
+class EndedConsultation {
+  const EndedConsultation({required this.slug, required this.serviceName});
+
+  final String slug;
+  final String serviceName;
+
+  static EndedConsultation? maybe(Object? json) => json is Map<String, dynamic>
+      ? EndedConsultation(
+          slug: json['slug'] as String,
+          serviceName: json['serviceName'] as String? ?? '',
+        )
+      : null;
 }
 
 // GET /conversations/:slug: who, what is in progress, whether we may send
@@ -333,6 +361,7 @@ class ChatRoom {
     required this.roomOpensBeforeMinutes,
     required this.unreadCount,
     this.activeConsultation,
+    this.endedConsultation,
     this.blockedReason,
     this.canCall = false,
     this.callBlockedReason,
@@ -342,6 +371,7 @@ class ChatRoom {
   final String conversationSlug;
   final ChatParty otherParty;
   final RoomConsultation? activeConsultation;
+  final EndedConsultation? endedConsultation;
   final bool canSend;
   final SendBlockedReason? blockedReason;
   final int roomOpensBeforeMinutes;
@@ -360,6 +390,7 @@ class ChatRoom {
       activeConsultation: consultation == null
           ? null
           : RoomConsultation.fromJson(consultation),
+      endedConsultation: EndedConsultation.maybe(json['endedConsultation']),
       canSend: json['canSend'] as bool? ?? false,
       blockedReason: SendBlockedReason.parse(json['blockedReason']),
       roomOpensBeforeMinutes:

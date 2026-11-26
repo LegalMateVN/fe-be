@@ -322,6 +322,65 @@ void main() {
     expect(find.text('No consultation in progress'), findsOneWidget);
   });
 
+  // §4, "Kết thúc": the room closed with the outcome still to come.
+  Map<String, dynamic> closedRoom() => roomJson(
+    canSend: false,
+    blockedReason: 'consultation_ended',
+    consultation: false,
+    endedConsultation: {'slug': 'consult-1', 'serviceName': 'Tư vấn hợp đồng'},
+  );
+
+  testWidgets('a closed room tells the client the outcome is coming', (
+    tester,
+  ) async {
+    stubRoom(backend, room: closedRoom());
+    await start(tester);
+    await openRoom(tester);
+    expect(find.byKey(const Key('chat.input')), findsNothing);
+    expect(
+      find.text(
+        'The consultation is over and its room has closed. '
+        'The lawyer will send you the outcome.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('chat.sendOutcome')), findsNothing);
+  });
+
+  testWidgets('a closed room sends the lawyer to the outcome', (tester) async {
+    stubRoom(backend, room: closedRoom());
+    await start(tester, role: 'lawyer');
+    await tester.tap(find.byKey(const Key('nav.Messages')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('inbox.thread.$conversationSlug')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'The consultation is over and its room has closed. '
+        'Send the outcome to complete it.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('chat.sendOutcome')), findsOneWidget);
+    expect(find.text('Send the outcome'), findsOneWidget);
+  });
+
+  testWidgets('past the end the room counts down to closing', (tester) async {
+    final endAt = DateTime.now().subtract(const Duration(minutes: 1));
+    stubRoom(
+      backend,
+      room: roomJson(
+        endAt: endAt,
+        closesAt: endAt.add(const Duration(minutes: 5)),
+      ),
+    );
+    await start(tester);
+    await openRoom(tester);
+    expect(find.byKey(const Key('chat.roomClosing')), findsOneWidget);
+    // Still open meanwhile.
+    expect(find.byKey(const Key('chat.input')), findsOneWidget);
+  });
+
   testWidgets('the details sheet lists the files and links', (tester) async {
     backend.on(
       'GET $path/messages',

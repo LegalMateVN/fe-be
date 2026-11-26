@@ -24,6 +24,8 @@ import {
   useState,
 } from "react";
 
+import Link from "next/link";
+
 import { CallBar, CallHeaderButtons } from "@/components/consultation/call-panel";
 import { ChatCallLine } from "@/components/consultation/chat-call-line";
 import {
@@ -32,6 +34,7 @@ import {
   captionOf,
 } from "@/components/consultation/chat-message";
 import { EmojiPicker } from "@/components/consultation/emoji-picker";
+import { countdownText, useRoomClosing } from "@/components/consultation/use-room-closing";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -42,7 +45,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useTranslation } from "@/hooks/use-translation";
 import { VOICE_INPUT_ERROR_KEY, useVoiceInput } from "@/hooks/use-voice-input";
@@ -57,6 +60,7 @@ import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import * as callService from "@/services/call.service";
 import * as conversationService from "@/services/conversation.service";
+import { useAuthStore } from "@/store/auth-store";
 import { useRealtimeStore } from "@/store/realtime-store";
 import type { ChatMessage, ChatRoom, SendBlockedReason } from "@/types/conversation";
 
@@ -123,8 +127,15 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024;
 // Mirrors MAX_ATTACHMENTS_PER_MESSAGE on the backend.
 const MAX_ATTACHMENTS = 5;
 
-const BLOCKED_TEXT: Record<SendBlockedReason, "chat.blockedNoConsultation" | "chat.blockedDeleted" | "chat.blockedInactive"> = {
+const BLOCKED_TEXT: Record<
+  SendBlockedReason,
+  | "chat.blockedNoConsultation"
+  | "chat.blockedConsultationEnded"
+  | "chat.blockedDeleted"
+  | "chat.blockedInactive"
+> = {
   no_active_consultation: "chat.blockedNoConsultation",
+  consultation_ended: "chat.blockedConsultationEnded",
   recipient_deleted: "chat.blockedDeleted",
   recipient_inactive: "chat.blockedInactive",
 };
@@ -313,6 +324,12 @@ export function ChatPanel({
   useEffect(() => {
     markRead(0);
   }, [markRead]);
+
+  // The few minutes after the end before the room closes (§4, "Kết
+  // thúc"): counted down above the composer, and the room refetched at
+  // the closing time so the composer closes on time.
+  const isLawyer = useAuthStore((state) => state.user?.role === "lawyer");
+  const closingIn = useRoomClosing(room?.activeConsultation, () => void load());
 
   // Touching the room is reading it: putting the cursor in the composer,
   // or coming back down to the newest message. Either one marks whatever
@@ -830,6 +847,15 @@ export function ChatPanel({
       </div>
 
       <footer className="border-t px-4 py-3">
+        {closingIn !== null ? (
+          <p
+            role="status"
+            data-testid="chat-room-closing"
+            className="mb-2 rounded-md bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400"
+          >
+            {interpolate(t("chat.roomClosingIn"), { time: countdownText(closingIn) })}
+          </p>
+        ) : null}
         {room.canSend ? (
           <div className="space-y-2">
             {replyTo ? (
@@ -1077,15 +1103,32 @@ export function ChatPanel({
           )}
           </div>
         ) : (
-          <p
-            data-testid="chat-blocked"
-            className="text-sm text-muted-foreground"
-          >
-            {interpolate(
-              t(BLOCKED_TEXT[room.blockedReason ?? "no_active_consultation"]),
-              { minutes: room.roomOpensBeforeMinutes },
-            )}
-          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <p
+              data-testid="chat-blocked"
+              className="flex-1 text-sm text-muted-foreground"
+            >
+              {room.blockedReason === "consultation_ended" && isLawyer
+                ? t("chat.blockedConsultationEndedLawyer")
+                : interpolate(
+                    t(BLOCKED_TEXT[room.blockedReason ?? "no_active_consultation"]),
+                    { minutes: room.roomOpensBeforeMinutes },
+                  )}
+            </p>
+            {/* The room closed with the outcome still missing: the lawyer's
+                way to the form that completes the consultation. */}
+            {room.blockedReason === "consultation_ended" &&
+            isLawyer &&
+            room.endedConsultation ? (
+              <Link
+                href={`/lawyer/consultations/${room.endedConsultation.slug}`}
+                data-testid="chat-send-outcome"
+                className={buttonVariants({ size: "sm" })}
+              >
+                {t("chat.sendOutcome")}
+              </Link>
+            ) : null}
+          </div>
         )}
         {voiceInput.error ? (
           <p data-testid="chat-voice-error" className="mt-2 text-sm text-destructive">

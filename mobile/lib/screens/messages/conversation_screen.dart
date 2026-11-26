@@ -14,6 +14,7 @@ import '../../widgets/messenger/conversation_details_sheet.dart';
 import '../../widgets/messenger/conversation_title.dart';
 import '../../widgets/messenger/message_composer.dart';
 import '../../widgets/messenger/message_thread.dart';
+import '../../widgets/messenger/room_closing.dart';
 import '../../widgets/ui/circle_icon_button.dart';
 import '../../widgets/ui/state_views.dart';
 
@@ -69,6 +70,12 @@ class ConversationScreen extends ConsumerWidget {
         children: [
           CallBar(room: room),
           Expanded(child: MessageThread(slug: slug)),
+          // The minutes after the end (§4, "Kết thúc"): counted down, and
+          // the room refetched when it closes so the composer closes too.
+          RoomClosingBanner(
+            consultation: room.activeConsultation,
+            onClosed: ref.read(conversationProvider(slug).notifier).reload,
+          ),
           MessageComposer(slug: slug),
         ],
       ),

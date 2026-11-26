@@ -55,6 +55,17 @@ class ClientConsultationController
     ref.invalidate(clientConsultationsProvider);
   }
 
+  // Gives up on a lawyer who has not turned up. Throws the backend's
+  // refusal (ApiException).
+  Future<void> cancelForAbsence() async {
+    final updated = await ref
+        .read(consultationServiceProvider)
+        .cancelForAbsence(slug);
+    if (!ref.mounted) return;
+    state = AsyncData(updated);
+    ref.invalidate(clientConsultationsProvider);
+  }
+
   // Writes the client's review, or changes it. Throws the backend's
   // refusal; on success the page is read again (canReview, the lawyer's
   // average come from there).

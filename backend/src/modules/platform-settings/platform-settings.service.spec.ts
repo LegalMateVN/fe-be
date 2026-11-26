@@ -16,6 +16,7 @@ const SETTING: PlatformSetting = {
   scheduleHorizonDays: 7,
   joinEarlyMinutes: 5,
   roomGraceMinutes: 5,
+  noShowCancelMinutes: 10,
   earningHoldHours: 48,
   minWithdrawalAmount: 100_000,
   dailyWithdrawalLimit: 5_000_000,

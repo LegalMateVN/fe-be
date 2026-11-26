@@ -28,6 +28,7 @@ export type PublicPlatformRules = Pick<
   | 'scheduleHorizonDays'
   | 'joinEarlyMinutes'
   | 'roomGraceMinutes'
+  | 'noShowCancelMinutes'
   | 'earningHoldHours'
   | 'minWithdrawalAmount'
   | 'dailyWithdrawalLimit'
@@ -66,6 +67,7 @@ export class PlatformSettingsService {
       scheduleHorizonDays: setting.scheduleHorizonDays,
       joinEarlyMinutes: setting.joinEarlyMinutes,
       roomGraceMinutes: setting.roomGraceMinutes,
+      noShowCancelMinutes: setting.noShowCancelMinutes,
       earningHoldHours: setting.earningHoldHours,
       minWithdrawalAmount: setting.minWithdrawalAmount,
       dailyWithdrawalLimit: setting.dailyWithdrawalLimit,

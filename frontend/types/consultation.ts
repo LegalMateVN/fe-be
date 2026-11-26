@@ -63,6 +63,9 @@ interface ConsultationBase {
   cancelledBy: CancelledBy | null;
   // A cancellation's or a rejection's reason.
   cancelReason: string | null;
+  // Cancelled because the lawyer never turned up (the no-show run, or the
+  // client giving up on an absent lawyer).
+  lawyerNoShow: boolean;
   outcome: ConsultationOutcome | null;
   completedAt: string | null;
   createdAt: string;
@@ -127,6 +130,15 @@ export interface ClientConsultationDetail extends ClientConsultation {
   // Its VAT invoices, newest first: issued on completion, then cancelled or
   // replaced after a dispute refund.
   invoices: ConsultationInvoice[];
+  // While it runs: whether the lawyer has turned up (a message, a call) and
+  // from when the client may cancel if not; null outside it.
+  attendance: ConsultationAttendance | null;
+}
+
+export interface ConsultationAttendance {
+  lawyerPresent: boolean;
+  cancelFrom: string;
+  canCancel: boolean;
 }
 
 export interface LawyerConsultationDetail extends LawyerConsultation {

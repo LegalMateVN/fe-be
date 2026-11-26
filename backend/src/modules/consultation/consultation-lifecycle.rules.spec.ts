@@ -6,7 +6,10 @@ import {
   findCancelViolation,
   instantEnd,
   isAwaitingOutcome,
+  absenceReminderAt,
+  canCancelForAbsence,
   isRoomOpen,
+  noShowCancelFrom,
   roomClosesAt,
   roomOpenEndAfter,
   settleAtFor,
@@ -162,6 +165,35 @@ describe('canSubmitSummary', () => {
     expect(canSubmitSummary({ status: AWAITING_SUMMARY })).toBe(true);
     expect(canSubmitSummary({ status: CONFIRMED })).toBe(false);
     expect(canSubmitSummary({ status: COMPLETED })).toBe(false);
+  });
+});
+
+describe('an absent lawyer', () => {
+  const startAt = new Date('2026-10-28T03:00:00Z');
+  const at = (minutes: number) =>
+    new Date(startAt.getTime() + minutes * 60_000);
+  const running = { status: IN_PROGRESS, startAt };
+
+  it('is reminded five minutes before the client may cancel', () => {
+    expect(noShowCancelFrom(startAt, 10)).toEqual(at(10));
+    expect(absenceReminderAt(startAt, 10)).toEqual(at(5));
+    // A short wait: reminded at the start rather than before it.
+    expect(absenceReminderAt(startAt, 3)).toEqual(startAt);
+  });
+
+  it('can be cancelled by the client once the wait is over', () => {
+    expect(canCancelForAbsence(running, false, at(9), 10)).toBe(false);
+    expect(canCancelForAbsence(running, false, at(10), 10)).toBe(true);
+  });
+
+  it('cannot be once the lawyer turned up, or outside the session', () => {
+    expect(canCancelForAbsence(running, true, at(30), 10)).toBe(false);
+    expect(
+      canCancelForAbsence({ status: COMPLETED, startAt }, false, at(30), 10),
+    ).toBe(false);
+    expect(
+      canCancelForAbsence({ status: CONFIRMED, startAt }, false, at(30), 10),
+    ).toBe(false);
   });
 });
 

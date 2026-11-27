@@ -32,7 +32,6 @@ import {
   Paperclip,
   Pin,
   RotateCcw,
-  Scale,
   Search,
   Send,
   Square,
@@ -51,6 +50,7 @@ import {
   AnswerFeedback,
   canRateMessage,
 } from "@/components/answer-feedback";
+import { BrandMark } from "@/components/brand-mark";
 import { AnswerLinks } from "@/components/answer-links";
 import { BookingDraftCard } from "@/components/booking-draft-card";
 import { ChatAttachmentViewer } from "@/components/chat-attachment-viewer";
@@ -2649,9 +2649,7 @@ export default function ChatInterface({
                 title={t("chat.newConversation")}
                 className="flex items-center gap-3 rounded-lg -m-1 p-1 transition-colors hover:bg-accent"
               >
-                <div className="bg-primary p-1.5 rounded-lg">
-                  <Scale className="text-primary-foreground w-5 h-5" />
-                </div>
+                <BrandMark />
                 <span className="font-bold text-lg text-foreground">
                   LegalMateVN AI
                 </span>
@@ -2852,7 +2850,7 @@ export default function ChatInterface({
                 title={t("chat.newConversation")}
                 className="font-bold text-foreground text-lg flex items-center gap-2 rounded-lg"
               >
-                <Scale className="text-primary w-5 h-5" />
+                <BrandMark tile={false} size={26} />
                 LegalMateVN AI
               </button>
             </>
@@ -2930,9 +2928,7 @@ export default function ChatInterface({
           <div className="flex-1 flex flex-col min-h-0">
             <div className="flex-1 overflow-y-auto px-4 pt-20 pb-4 space-y-4">
               <div className="flex gap-3">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                  <Scale className="size-4" />
-                </span>
+                <BrandMark className="rounded-full" />
                 <div className="rounded-2xl rounded-tl-sm bg-muted px-4 py-3 text-sm leading-relaxed text-foreground">
                   {interpolate(
                     t(staffCopy?.welcome ?? "chatWidget.welcome"),

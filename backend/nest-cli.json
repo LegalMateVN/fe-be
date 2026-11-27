@@ -5,7 +5,8 @@
   "compilerOptions": {
     "deleteOutDir": true,
     "assets": [
-      { "include": "modules/legal/content/*.md", "watchAssets": true }
+      { "include": "modules/legal/content/*.md", "watchAssets": true },
+      { "include": "modules/invoice/assets/*.png", "watchAssets": true }
     ]
   }
 }

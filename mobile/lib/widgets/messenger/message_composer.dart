@@ -14,6 +14,7 @@ import '../../services/voice_clip_service.dart';
 import '../../state/auth_state.dart';
 import '../../state/composer_state.dart';
 import '../../state/messaging_state.dart';
+import '../../state/voice_mode_state.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../assistant/attach_sheet.dart';
@@ -25,12 +26,17 @@ import '../ui/state_views.dart';
 import 'draft_files.dart';
 import 'emoji_grid.dart';
 import 'voice_clip_view.dart';
+import 'voice_panel.dart';
 
 // The room's composer (the web's ChatPanel footer): what the next message
 // answers, attach PDF or pictures (gallery or camera, five at most, sent
-// with the text as caption), emoji, the 4000-character box with dictation,
-// and send — or, with nothing typed, record a voice message. While nobody
-// may write, the reason instead.
+// with the text as caption), emoji, the 4000-character box, send (as on the
+// assistant's composer), and one voice button: it opens a panel to record a
+// voice message or to say the text, and shows the remembered choice as its
+// icon. While nobody may write, the reason instead.
+// The send button, and one line of the box beside it.
+const _height = 46.0;
+
 class MessageComposer extends ConsumerStatefulWidget {
   const MessageComposer({super.key, required this.slug});
 
@@ -44,6 +50,7 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
     with DictationMixin {
   final _text = TextEditingController();
   bool _emojiOpen = false;
+  bool _voiceOpen = false;
   // Recording a voice message: when it started, ticking the timer.
   DateTime? _recordingSince;
   Timer? _recordingTimer;
@@ -98,6 +105,7 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
     }
     setState(() {
       _emojiOpen = false;
+      _voiceOpen = false;
       _recordingSince = DateTime.now();
     });
     _recordingTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
@@ -151,6 +159,23 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
     _room.addFiles(files);
   }
 
+  void _toggleVoicePanel() {
+    setState(() {
+      _voiceOpen = !_voiceOpen;
+      if (_voiceOpen) _emojiOpen = false;
+    });
+    if (_voiceOpen) FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  void _voiceAction(VoiceMode mode) {
+    switch (mode) {
+      case VoiceMode.recording:
+        _startRecording();
+      case VoiceMode.dictation:
+        toggleDictation(_text);
+    }
+  }
+
   Future<void> _send() async {
     stopDictation();
     if (await _room.send(_text.text)) _text.clear();
@@ -186,6 +211,7 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
         : errorMessage(l10n, state.sendError, fallback: l10n.chatSendError);
     final hasContent = _text.text.trim().isNotEmpty || state.drafts.isNotEmpty;
     final canSend = !state.sending && hasContent;
+    final voiceMode = ref.watch(voiceModeProvider);
     final replyTo = state.replyTo;
     final partyName = room.otherParty.isDeleted
         ? l10n.chatDeletedAccount
@@ -337,8 +363,9 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
+                      // Both centred on a one-line box: (46 - 40) / 2.
                       Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
+                        padding: const EdgeInsets.only(bottom: 3),
                         child: CircleIconButton(
                           key: const Key('chat.attach'),
                           icon: Icons.add_rounded,
@@ -351,40 +378,52 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
                               : _attach,
                         ),
                       ),
-                      CircleIconButton(
-                        key: const Key('chat.emoji'),
-                        icon: _emojiOpen
-                            ? Icons.keyboard_rounded
-                            : Icons.emoji_emotions_outlined,
-                        tooltip: l10n.chatEmoji,
-                        size: 40,
-                        onPressed: () {
-                          setState(() => _emojiOpen = !_emojiOpen);
-                          if (_emojiOpen) {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                          }
-                        },
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: CircleIconButton(
+                          key: const Key('chat.emoji'),
+                          icon: _emojiOpen
+                              ? Icons.keyboard_rounded
+                              : Icons.emoji_emotions_outlined,
+                          tooltip: l10n.chatEmoji,
+                          size: 40,
+                          onPressed: () {
+                            setState(() {
+                              _emojiOpen = !_emojiOpen;
+                              if (_emojiOpen) _voiceOpen = false;
+                            });
+                            if (_emojiOpen) {
+                              FocusManager.instance.primaryFocus?.unfocus();
+                            }
+                          },
+                        ),
                       ),
                       const SizedBox(width: Space.xs),
                       Expanded(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: Space.md,
-                          ),
+                          key: const Key('chat.inputBox'),
+                          // One line is exactly as tall as the send button.
+                          constraints: const BoxConstraints(minHeight: _height),
+                          padding: const EdgeInsets.only(left: Space.md),
                           decoration: BoxDecoration(
                             color: p.background,
                             borderRadius: BorderRadius.circular(Radii.lg),
-                            border: Border.all(color: p.border),
+                            border: Border.all(
+                              color: listening ? p.brand : p.border,
+                            ),
                           ),
                           child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.end,
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Expanded(
                                 child: TextField(
                                   key: const Key('chat.input'),
                                   onTap: () {
-                                    if (_emojiOpen) {
-                                      setState(() => _emojiOpen = false);
+                                    if (_emojiOpen || _voiceOpen) {
+                                      setState(() {
+                                        _emojiOpen = false;
+                                        _voiceOpen = false;
+                                      });
                                     }
                                   },
                                   controller: _text,
@@ -401,7 +440,13 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
                                   style: theme.textTheme.bodyLarge,
                                   decoration: InputDecoration(
                                     border: InputBorder.none,
-                                    hintText: l10n.chatPlaceholder,
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                    hintText: listening
+                                        ? l10n.voiceListening
+                                        : l10n.chatPlaceholder,
                                     // On a narrow Android screen the hint
                                     // wrapped and the empty box grew taller
                                     // than the buttons beside it.
@@ -412,18 +457,20 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
                                 ),
                               ),
                               IconButton(
-                                key: const Key('chat.dictate'),
-                                tooltip: listening
-                                    ? l10n.voiceStop
-                                    : l10n.voiceStart,
+                                key: const Key('chat.voice'),
+                                visualDensity: VisualDensity.compact,
+                                tooltip: l10n.chatVoiceOptions,
                                 onPressed: state.sending
                                     ? null
-                                    : () => toggleDictation(_text),
+                                    : _toggleVoicePanel,
                                 icon: Icon(
                                   listening
                                       ? Icons.graphic_eq_rounded
-                                      : Icons.keyboard_voice_outlined,
-                                  color: listening ? p.brand : p.textSecondary,
+                                      : voiceModeIcon(voiceMode),
+                                  key: Key('chat.voiceIcon.${voiceMode.name}'),
+                                  color: listening || _voiceOpen
+                                      ? p.brand
+                                      : p.textSecondary,
                                 ),
                               ),
                             ],
@@ -431,46 +478,43 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
                         ),
                       ),
                       const SizedBox(width: Space.xs),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: state.sending
-                            ? const SizedBox.square(
-                                dimension: 46,
-                                child: Padding(
-                                  padding: EdgeInsets.all(12),
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.4,
-                                  ),
+                      state.sending
+                          ? const SizedBox.square(
+                              dimension: _height,
+                              child: Padding(
+                                padding: EdgeInsets.all(12),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.4,
                                 ),
-                              )
-                            : !hasContent
-                            ? CircleIconButton(
-                                key: const Key('chat.record'),
-                                icon: Icons.mic_none_rounded,
-                                tone: CircleIconTone.brand,
-                                tooltip: l10n.chatRecordVoice,
-                                size: 46,
-                                onPressed: _startRecording,
-                              )
-                            : CircleIconButton(
-                                key: const Key('chat.send'),
-                                icon: Icons.arrow_upward_rounded,
-                                tone: CircleIconTone.brand,
-                                tooltip: l10n.send,
-                                size: 46,
-                                onPressed: canSend
-                                    ? _send
-                                    // Pressed with nothing to send: puts the
-                                    // keyboard away, like a tap outside.
-                                    : () => FocusManager.instance.primaryFocus
-                                          ?.unfocus(),
                               ),
-                      ),
+                            )
+                          : CircleIconButton(
+                              key: const Key('chat.send'),
+                              icon: Icons.arrow_upward_rounded,
+                              tone: CircleIconTone.brand,
+                              tooltip: l10n.send,
+                              size: _height,
+                              onPressed: canSend
+                                  ? _send
+                                  // Pressed with nothing to send: puts the
+                                  // keyboard away, like a tap outside.
+                                  : () => FocusManager.instance.primaryFocus
+                                        ?.unfocus(),
+                            ),
                     ],
                   ),
               ],
               if (_emojiOpen && room.canSend && recordingSince == null)
                 EmojiGrid(onPick: _insertEmoji),
+              if (_voiceOpen && room.canSend && recordingSince == null)
+                VoicePanel(
+                  mode: voiceMode,
+                  listening: listening,
+                  onMode: ref.read(voiceModeProvider.notifier).select,
+                  onAction: state.sending
+                      ? null
+                      : () => _voiceAction(voiceMode),
+                ),
               for (final error in [
                 ?draftError,
                 ?sendError,

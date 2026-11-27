@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:legalmate/services/device_input_service.dart';
 import 'package:legalmate/services/voice_clip_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:legalmate/state/composer_state.dart';
 
 import '../support/app_harness.dart';
@@ -13,6 +15,7 @@ void main() {
   late FakeBackend backend;
   late MemorySessionStore store;
   late FakeVoiceRecorder recorder;
+  late FakeVoiceInput voice;
   late FakeClipPlayer player;
   const path = '/conversations/$conversationSlug';
   final now = DateTime.now().toUtc();
@@ -22,6 +25,7 @@ void main() {
   setUp(() async {
     await resetTestPreferences();
     recorder = FakeVoiceRecorder();
+    voice = FakeVoiceInput();
     player = FakeClipPlayer();
     backend = FakeBackend()
       ..on(
@@ -86,6 +90,7 @@ void main() {
       overrides: [
         voiceRecorderProvider.overrideWithValue(recorder),
         clipPlayerFactoryProvider.overrideWithValue(() => player),
+        voiceInputProvider.overrideWithValue(voice),
       ],
     );
     await tester.tap(find.byKey(const Key('home.messages')));
@@ -334,17 +339,25 @@ void main() {
       ),
     );
     await start(tester);
-    // Nothing typed: the send button records instead.
-    expect(find.byKey(const Key('chat.send')), findsNothing);
-    await tester.tap(find.byKey(const Key('chat.record')));
+    // One voice button, beside the send button: it opens the panel, set
+    // to record by default.
+    expect(find.byKey(const Key('chat.send')), findsOneWidget);
+    expect(find.byKey(const Key('chat.voiceIcon.recording')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('chat.voice')));
+    await tester.pump();
+    expect(find.byKey(const Key('chat.voicePanel')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('chat.voiceAction')));
     await tester.pump();
     expect(find.byKey(const Key('chat.recording')), findsOneWidget);
+    expect(find.byKey(const Key('chat.voicePanel')), findsNothing);
     await tester.tap(find.byKey(const Key('chat.recordingCancel')));
     await tester.pump();
     expect(recorder.cancelled, isTrue);
     expect(backend.requestsTo('POST $path/messages/voice'), isEmpty);
 
-    await tester.tap(find.byKey(const Key('chat.record')));
+    await tester.tap(find.byKey(const Key('chat.voice')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('chat.voiceAction')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('chat.recordingSend')));
     await tester.pumpAndSettle();
@@ -360,9 +373,60 @@ void main() {
   testWidgets('says the microphone was refused', (tester) async {
     recorder.error = RecorderError.permissionDenied;
     await start(tester);
-    await tester.tap(find.byKey(const Key('chat.record')));
+    await tester.tap(find.byKey(const Key('chat.voice')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('chat.voiceAction')));
     await tester.pump();
     expect(find.byKey(const Key('chat.recording')), findsNothing);
     expect(find.textContaining('Microphone access was denied'), findsOneWidget);
+  });
+
+  testWidgets('the voice panel switches to speech to text and remembers it', (
+    tester,
+  ) async {
+    voice = FakeVoiceInput(words: 'cần công chứng');
+    await start(tester);
+    await tester.tap(find.byKey(const Key('chat.voice')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('chat.voiceMode.dictation')));
+    await tester.pump();
+    // The button's icon follows the mode.
+    expect(find.byKey(const Key('chat.voiceIcon.dictation')), findsOneWidget);
+    expect(
+      (await SharedPreferences.getInstance()).getString('chat.voiceMode'),
+      'dictation',
+    );
+    await tester.tap(find.byKey(const Key('chat.voiceAction')));
+    await tester.pump();
+    expect(find.text('cần công chứng'), findsOneWidget);
+    expect(find.byKey(const Key('chat.recording')), findsNothing);
+    expect(recorder.recording, isFalse);
+  });
+
+  testWidgets('the composer buttons line up on a one-line box', (tester) async {
+    await start(tester);
+    double centre(String key) => tester.getCenter(find.byKey(Key(key))).dy;
+    final box = centre('chat.inputBox');
+    for (final key in [
+      'chat.attach',
+      'chat.emoji',
+      'chat.voice',
+      'chat.send',
+    ]) {
+      expect(centre(key), moreOrLessEquals(box, epsilon: 0.5), reason: key);
+    }
+    expect(tester.getSize(find.byKey(const Key('chat.inputBox'))).height, 46);
+    // The voice button sits at the box's right end.
+    expect(
+      tester.getTopRight(find.byKey(const Key('chat.inputBox'))).dx -
+          tester.getTopRight(find.byKey(const Key('chat.voice'))).dx,
+      lessThan(4),
+    );
+  });
+
+  testWidgets('starts in the remembered voice mode', (tester) async {
+    await resetTestPreferences({'chat.voiceMode': 'dictation'});
+    await start(tester);
+    expect(find.byKey(const Key('chat.voiceIcon.dictation')), findsOneWidget);
   });
 }

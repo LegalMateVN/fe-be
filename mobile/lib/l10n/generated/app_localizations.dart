@@ -6956,6 +6956,42 @@ abstract class AppLocalizations {
   /// **'Không ghi âm được. Vui lòng thử lại.'**
   String get chatVoiceFailed;
 
+  /// No description provided for @chatVoiceOptions.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tin nhắn giọng nói'**
+  String get chatVoiceOptions;
+
+  /// No description provided for @chatVoiceModeRecording.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi bản ghi âm'**
+  String get chatVoiceModeRecording;
+
+  /// No description provided for @chatVoiceModeText.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi dạng văn bản'**
+  String get chatVoiceModeText;
+
+  /// No description provided for @chatVoiceTapToRecord.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bấm để ghi âm'**
+  String get chatVoiceTapToRecord;
+
+  /// No description provided for @chatVoiceTapToSpeak.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bấm rồi nói, lời nói sẽ hiện thành chữ'**
+  String get chatVoiceTapToSpeak;
+
+  /// No description provided for @chatVoiceTapToStop.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bấm để dừng'**
+  String get chatVoiceTapToStop;
+
   /// Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line.
   ///
   /// In vi, this message translates to:

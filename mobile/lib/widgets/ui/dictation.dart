@@ -13,12 +13,16 @@ mixin DictationMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   bool _listening = false;
   // The text before dictation started; recognized words go after it.
   String _base = '';
+  // Kept from the start: stopDictation also runs from dispose(), where ref
+  // may no longer be read.
+  VoiceInput? _voice;
 
   bool get listening => _listening;
 
   Future<void> toggleDictation(TextEditingController controller) async {
     final l10n = AppLocalizations.of(context);
     final voice = ref.read(voiceInputProvider);
+    _voice = voice;
     if (_listening) {
       await voice.stop();
       if (mounted) setState(() => _listening = false);
@@ -56,7 +60,7 @@ mixin DictationMixin<T extends ConsumerStatefulWidget> on ConsumerState<T> {
   // Before sending, and when the box goes away.
   void stopDictation() {
     if (!_listening) return;
-    ref.read(voiceInputProvider).stop();
+    _voice?.stop();
     _listening = false;
   }
 }

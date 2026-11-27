@@ -229,6 +229,7 @@ export function toAdminConsultationMessage(
       mimeType: attachment.mimeType,
       size: attachment.size,
       durationMs: attachment.durationMs ?? null,
+      waveform: attachment.waveform ?? null,
     })),
     replyTo: message.replyTo
       ? {

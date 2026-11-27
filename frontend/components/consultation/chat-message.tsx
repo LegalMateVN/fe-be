@@ -12,6 +12,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 
 import { ChatAttachmentView } from "@/components/consultation/chat-attachment";
+import { WaveformBars } from "@/components/consultation/waveform-bars";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,6 +22,7 @@ import {
 import { useTranslation } from "@/hooks/use-translation";
 import { formatClipDuration } from "@/hooks/use-voice-recorder";
 import { cn } from "@/lib/utils";
+import { placeholderWaveform } from "@/lib/waveform";
 import {
   MESSAGE_REACTIONS,
   type ChatAttachment,
@@ -78,7 +80,8 @@ export function captionOf(message: ChatMessage): string {
 const isAudio = (attachment: ChatAttachment) =>
   attachment.mimeType.startsWith("audio/");
 
-// A voice message: play/pause, how far along, and its length — read from
+// A voice message: play/pause, its waveform filling in as it plays, and
+// its length — read from
 // the message, since a MediaRecorder WebM carries no duration header and
 // the player would say "Infinity" until it has played through.
 export function VoiceClip({
@@ -111,7 +114,7 @@ export function VoiceClip({
     <div
       data-testid="chat-voice"
       className={cn(
-        "flex w-56 items-center gap-2 rounded-2xl px-3 py-2",
+        "flex w-64 items-center gap-2 rounded-2xl px-3 py-2",
         mine ? "bg-primary text-primary-foreground" : "bg-muted",
       )}
     >
@@ -127,12 +130,16 @@ export function VoiceClip({
       >
         {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
       </button>
-      <span className="relative h-1 flex-1 overflow-hidden rounded-full bg-current/20">
-        <span
-          className="absolute inset-y-0 left-0 rounded-full bg-current"
-          style={{ width: `${progress * 100}%` }}
-        />
-      </span>
+      <WaveformBars
+        levels={
+          attachment.waveform ??
+          placeholderWaveform(attachment.size * 31 + (attachment.durationMs ?? 0))
+        }
+        bars={28}
+        progress={progress}
+        className="min-w-0 flex-1"
+        testId="chat-voice-waveform"
+      />
       <span className="shrink-0 text-xs tabular-nums" data-testid="chat-voice-duration">
         {formatClipDuration(playing || position > 0 ? position : total)}
       </span>
@@ -166,7 +173,8 @@ function ReactionChips({
 }: {
   reactions: ChatReaction[];
   mine: boolean;
-  onToggle: (emoji: string, isMine: boolean) => void;
+  // Undefined in a closed room: the chips only show.
+  onToggle?: (emoji: string, isMine: boolean) => void;
 }) {
   const { t } = useTranslation();
   const groups = new Map<string, { count: number; mine: boolean }>();
@@ -186,8 +194,15 @@ function ReactionChips({
         <button
           key={emoji}
           type="button"
-          onClick={() => onToggle(emoji, group.mine)}
-          title={group.mine ? t("chat.removeReaction") : t("chat.react")}
+          onClick={() => onToggle?.(emoji, group.mine)}
+          disabled={!onToggle}
+          title={
+            !onToggle
+              ? undefined
+              : group.mine
+                ? t("chat.removeReaction")
+                : t("chat.react")
+          }
           data-testid="chat-reaction-chip"
           data-mine={group.mine ? "true" : undefined}
           className={cn(
@@ -212,6 +227,7 @@ export function ChatMessageRow({
   message,
   partyName,
   canReply,
+  canAct,
   highlighted,
   status,
   onReply,
@@ -223,6 +239,8 @@ export function ChatMessageRow({
   partyName: string;
   // Replying writes a message, so only while the composer is open.
   canReply: boolean;
+  // A closed room is read-only: no reacting or unsending, only copying.
+  canAct: boolean;
   // Briefly marked after a quote was pressed and the thread scrolled here.
   highlighted: boolean;
   // Under my newest message only: whether the other side has read it.
@@ -242,6 +260,7 @@ export function ChatMessageRow({
   const reactions = message.reactions ?? [];
   const myReaction = reactions.find((reaction) => reaction.mine)?.emoji ?? null;
   const recallable =
+    canAct &&
     message.mine &&
     !recalled &&
     now - new Date(message.createdAt).getTime() < RECALL_WINDOW_MS;
@@ -337,7 +356,9 @@ export function ChatMessageRow({
       <ReactionChips
         reactions={recalled ? [] : reactions}
         mine={message.mine}
-        onToggle={(emoji, isMine) => onReact(isMine ? null : emoji)}
+        onToggle={
+          canAct ? (emoji, isMine) => onReact(isMine ? null : emoji) : undefined
+        }
       />
 
       <span className="flex items-center gap-1 px-1 text-[11px] text-muted-foreground">
@@ -352,7 +373,7 @@ export function ChatMessageRow({
         ) : null}
       </span>
 
-      {!recalled ? (
+      {!recalled && (canAct || caption) ? (
         <div
           data-testid="chat-message-actions"
           className={cn(
@@ -381,13 +402,15 @@ export function ChatMessageRow({
             ))
           ) : (
             <>
-              <ActionButton
-                label={t("chat.react")}
-                testId="chat-action-react"
-                onClick={() => setPicking(true)}
-              >
-                <SmilePlus className="size-3.5" />
-              </ActionButton>
+              {canAct ? (
+                <ActionButton
+                  label={t("chat.react")}
+                  testId="chat-action-react"
+                  onClick={() => setPicking(true)}
+                >
+                  <SmilePlus className="size-3.5" />
+                </ActionButton>
+              ) : null}
               {canReply ? (
                 <ActionButton
                   label={t("chat.reply")}

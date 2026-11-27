@@ -59,6 +59,7 @@ class MessageAttachment {
     required this.size,
     required this.url,
     this.durationMs,
+    this.waveform,
   });
 
   final String fileName;
@@ -67,6 +68,9 @@ class MessageAttachment {
   final String url;
   // A voice clip's length; null on any other file.
   final int? durationMs;
+  // A voice clip's loudness along its length (0–100 each); null on other
+  // files and on clips sent before waveforms were kept.
+  final List<int>? waveform;
 
   bool get isImage => mimeType.startsWith('image/');
   bool get isAudio => mimeType.startsWith('audio/');
@@ -79,6 +83,9 @@ class MessageAttachment {
         size: (json['size'] as num?)?.toInt() ?? 0,
         url: json['url'] as String? ?? '',
         durationMs: (json['durationMs'] as num?)?.toInt(),
+        waveform: (json['waveform'] as List<dynamic>?)
+            ?.map((level) => (level as num).toInt().clamp(0, 100))
+            .toList(),
       );
 }
 

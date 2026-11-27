@@ -131,8 +131,11 @@ class _MessageThreadState extends ConsumerState<MessageThread> {
                       : null,
                   actions: MessageActions(
                     onReply: canReply ? () => _room.startReply(message) : null,
-                    onReact: (emoji) => _room.react(message, emoji),
-                    onRecall: () => _room.recall(message),
+                    // A closed room is read-only: no reacting or unsending.
+                    onReact: canReply
+                        ? (emoji) => _room.react(message, emoji)
+                        : null,
+                    onRecall: canReply ? () => _room.recall(message) : null,
                     onJumpTo: _jumpTo,
                   ),
                 );

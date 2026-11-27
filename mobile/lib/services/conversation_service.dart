@@ -121,18 +121,23 @@ class ConversationService {
     return _message(response.data!);
   });
 
-  // A recorded voice clip (M4A from the phone's recorder) and how long it
-  // plays, uploaded and sent in one request like a file.
+  // A recorded voice clip (M4A from the phone's recorder), how long it
+  // plays and how loud it was along the way, uploaded and sent in one request like a file.
   Future<ConversationMessage> sendVoice(
     String slug,
     List<int> bytes,
     int durationMs,
     String clientMessageId, {
     String? replyToId,
+    List<int> waveform = const [],
   }) => guardApi(() async {
     final form = FormData()
       ..fields.add(MapEntry('durationMs', '${durationMs < 1 ? 1 : durationMs}'))
       ..fields.add(MapEntry('clientMessageId', clientMessageId));
+    // Multipart has no arrays: the levels go comma-separated.
+    if (waveform.isNotEmpty) {
+      form.fields.add(MapEntry('waveform', waveform.join(',')));
+    }
     if (replyToId != null) form.fields.add(MapEntry('replyToId', replyToId));
     form.files.add(
       MapEntry(

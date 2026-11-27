@@ -114,8 +114,8 @@ Hai thứ nữa trong đặc tả mục 5 đã bỏ (Qdrant, RabbitMQ) nằm ở
    `npm run payos:webhook -- <url>/payments/payos/webhook`. Thiếu nó tiền vẫn
    vào ví: trang kết quả hỏi lại cổng ngay khi người trả tiền quay về, và cron
    5 phút quét lại. PayOS **không** có webhook cho chi hộ, phía đó luôn tự hỏi.
-2. **Deploy thủ công** — không có CI/CD: copy code qua SSH rồi
-   `docker compose build backend frontend && docker compose up -d --no-deps backend frontend`.
+2. **Deploy thủ công** — không có CI/CD; các bước và script ở
+   [`deploy.md`](./deploy.md) (máy cloud, Caddy HTTPS, `backend/deploy/deploy.sh`).
    Merge PR **không** deploy.
 
 ## Tình trạng kiểm thử

@@ -20,7 +20,8 @@ import '../../widgets/ui/state_views.dart';
 
 // Account → Delete account, as the web's delete section: what happens
 // (locked now, erased after the grace period), the reason (a note for
-// "other"), the password, then a last confirmation. Signs out after.
+// "other"), the password — or, for an account made through Google that has
+// none, a code mailed to it — then a last confirmation. Signs out after.
 class DeleteAccountScreen extends ConsumerStatefulWidget {
   const DeleteAccountScreen({super.key});
 
@@ -31,16 +32,43 @@ class DeleteAccountScreen extends ConsumerStatefulWidget {
 
 class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   final _password = TextEditingController();
+  final _code = TextEditingController();
   final _note = TextEditingController();
   DeletionReason? _reason;
   bool _deleting = false;
+  bool _sendingCode = false;
+  // The masked address the code went to, once sent.
+  String? _codeSentTo;
   String? _error;
+
+  bool get _hasPassword =>
+      (ref.read(signInMethodsProvider).value ?? SignInMethods.passwordOnly)
+          .password;
 
   @override
   void dispose() {
     _password.dispose();
+    _code.dispose();
     _note.dispose();
     super.dispose();
+  }
+
+  Future<void> _sendCode() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _sendingCode = true;
+      _error = null;
+    });
+    try {
+      final sentTo = await ref
+          .read(accountServiceProvider)
+          .requestDeletionCode();
+      _codeSentTo = sentTo;
+    } on ApiException catch (error) {
+      _error = _blockerText(l10n, error) ?? errorMessage(l10n, error);
+    } finally {
+      if (mounted) setState(() => _sendingCode = false);
+    }
   }
 
   Future<void> _submit() async {
@@ -49,8 +77,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         ? l10n.deleteReasonRequired
         : _reason == DeletionReason.other && _note.text.trim().isEmpty
         ? l10n.deleteNoteRequired
-        : _password.text.isEmpty
+        : _hasPassword && _password.text.isEmpty
         ? l10n.validationPasswordRequired
+        : !_hasPassword && !RegExp(r'^\d{6}$').hasMatch(_code.text.trim())
+        ? l10n.deleteCodeRequired
         : null;
     if (error != null) {
       setState(() => _error = error);
@@ -73,7 +103,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       await ref
           .read(accountServiceProvider)
           .deleteAccount(
-            password: _password.text,
+            password: _hasPassword ? _password.text : null,
+            code: _hasPassword ? null : _code.text.trim(),
             reason: _reason!,
             note: _reason == DeletionReason.other ? _note.text.trim() : null,
           );
@@ -123,6 +154,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final days = ref.watch(deletionGraceDaysProvider).value ?? 14;
+    final hasPassword =
+        (ref.watch(signInMethodsProvider).value ?? SignInMethods.passwordOnly)
+            .password;
     const gap = SizedBox(height: Space.md);
     return FormScaffold(
       title: l10n.deleteAccount,
@@ -170,13 +204,50 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           ),
         ],
         gap,
-        PasswordField(
-          controller: _password,
-          fieldKey: const Key('delete.password'),
-          label: l10n.password,
-          hint: l10n.deletePasswordHint,
-          textInputAction: TextInputAction.done,
-        ),
+        if (hasPassword)
+          PasswordField(
+            controller: _password,
+            fieldKey: const Key('delete.password'),
+            label: l10n.password,
+            hint: l10n.deletePasswordHint,
+            textInputAction: TextInputAction.done,
+          )
+        else ...[
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Expanded(
+                child: AppTextField(
+                  controller: _code,
+                  fieldKey: const Key('delete.code'),
+                  label: l10n.deleteCodeLabel,
+                  hint: '123456',
+                  keyboardType: TextInputType.number,
+                  autofillHints: const [AutofillHints.oneTimeCode],
+                  textInputAction: TextInputAction.done,
+                ),
+              ),
+              const SizedBox(width: Space.sm),
+              AppButton(
+                key: const Key('delete.sendCode'),
+                label: _codeSentTo == null
+                    ? l10n.deleteSendCode
+                    : l10n.deleteResendCode,
+                variant: AppButtonVariant.outline,
+                expand: false,
+                loading: _sendingCode,
+                onPressed: _deleting ? null : _sendCode,
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.xs),
+          Text(
+            _codeSentTo == null
+                ? l10n.deleteCodeHint
+                : l10n.deleteCodeSent(_codeSentTo!),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
         if (_error != null) ...[gap, FormBanner.error(_error!)],
       ],
     );

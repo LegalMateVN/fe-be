@@ -9,6 +9,7 @@ import '../../models/auth_user.dart';
 import '../../services/core/api_exception.dart';
 import '../../state/auth_state.dart';
 import '../../theme/tokens/dimens.dart';
+import '../../widgets/auth/google_sign_in_section.dart';
 import '../../widgets/auth/verification_sent_view.dart';
 import '../../widgets/layout/form_scaffold.dart';
 import '../../widgets/legal/terms_agreement_field.dart';
@@ -155,6 +156,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 if (_role == UserRole.lawyer) ...[
                   gap,
                   FormBanner.success(l10n.lawyerRegisterHint),
+                ],
+                // Google is for client accounts only.
+                if (_role == UserRole.user) ...[
+                  const SizedBox(height: Space.lg),
+                  const GoogleSignInSection(orBelow: true),
                 ],
                 const SizedBox(height: Space.lg),
                 AppTextField(

@@ -25,6 +25,34 @@ class AuthService {
         );
       });
 
+  Future<GoogleSignInConfig> googleConfig() => guardApi(() async {
+    final response = await _dio.get<Map<String, dynamic>>('/auth/google');
+    return GoogleSignInConfig.fromJson(
+      response.data!['data'] as Map<String, dynamic>,
+    );
+  });
+
+  // The end of the trip to Google: the code Keycloak sent to the app's
+  // redirect URI and the PKCE verifier that started it. Signs in like
+  // login(); a first sign-in makes the client account on the way. 403 with
+  // data.accountRole for a lawyer's or admin's account (Google is for
+  // clients only).
+  Future<LoginResult> googleSignIn({
+    required String code,
+    required String codeVerifier,
+    required String redirectUri,
+  }) => guardApi(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/auth/google',
+      data: {
+        'code': code,
+        'codeVerifier': codeVerifier,
+        'redirectUri': redirectUri,
+      },
+    );
+    return LoginResult.fromJson(response.data!['data'] as Map<String, dynamic>);
+  });
+
   // 401 when the session is over (expired, ended, account locked or
   // deleted), 503 when Keycloak doesn't answer.
   Future<LoginResult> refresh(String refreshToken) => guardApi(() async {

@@ -2,6 +2,7 @@ import { apiClient, type ApiEnvelope } from "./api-client";
 import type {
   AuthUser,
   ForgotPasswordPayload,
+  GoogleSignInConfig,
   LoginPayload,
   LoginResult,
   RegisterPayload,
@@ -14,6 +15,27 @@ import type {
 export async function login(payload: LoginPayload): Promise<LoginResult> {
   const response = await apiClient.post<ApiEnvelope<LoginResult>>(
     "/auth/login",
+    payload,
+    { withCredentials: true },
+  );
+  return response.data.data;
+}
+
+export async function getGoogleSignInConfig(): Promise<GoogleSignInConfig> {
+  const response =
+    await apiClient.get<ApiEnvelope<GoogleSignInConfig>>("/auth/google");
+  return response.data.data;
+}
+
+// The end of the trip to Google: signs in like login() does. A first
+// sign-in makes the client account on the way.
+export async function googleSignIn(payload: {
+  code: string;
+  codeVerifier: string;
+  redirectUri: string;
+}): Promise<LoginResult> {
+  const response = await apiClient.post<ApiEnvelope<LoginResult>>(
+    "/auth/google",
     payload,
     { withCredentials: true },
   );

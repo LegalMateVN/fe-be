@@ -21,6 +21,7 @@ import { LawyerExperience } from '../lawyer/entities/lawyer-experience.entity';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
 import { BankAccount } from '../withdrawal/entities/bank-account.entity';
 import { WithdrawalCode } from '../withdrawal/entities/withdrawal-code.entity';
+import { AccountDeletionCode } from '../user/entities/account-deletion-code.entity';
 import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
 import { LawyerVerificationRequest } from '../lawyer/entities/lawyer-verification-request.entity';
 import { AvailabilityStatus } from '../lawyer/enums/lawyer.enums';
@@ -239,6 +240,7 @@ export class AccountPurgeService implements OnApplicationBootstrap {
       Notification,
       PasswordResetToken,
       WithdrawalCode,
+      AccountDeletionCode,
       BankAccount,
       RealtimeDevice,
     ]) {

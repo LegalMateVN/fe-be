@@ -58,10 +58,25 @@ export interface UpdateProfilePayload {
   dateOfBirth?: string;
 }
 
+// password for an account that has one; otherwise the code mailed by
+// requestDeletionCode (an account made through Google).
 export interface DeleteAccountPayload {
-  password: string;
+  password?: string;
+  code?: string;
   reason: DeletionReason;
   note?: string;
+}
+
+// How the account can sign in (GET /users/me/sign-in-methods).
+export interface SignInMethods {
+  password: boolean;
+  google: boolean;
+}
+
+export interface IssuedDeletionCode {
+  // Masked, e.g. "ng***@example.com".
+  sentTo: string;
+  expiresAt: string;
 }
 
 export interface ChangePasswordPayload {

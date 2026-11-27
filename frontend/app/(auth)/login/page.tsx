@@ -1,13 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 
 import { AuthShell } from "@/components/auth/auth-shell";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { LoginForm } from "@/components/auth/login-form";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
-import { loginPathFor } from "@/lib/portal";
+import { loginPathFor, safeNextPath } from "@/lib/portal";
 import { useChatStore } from "@/store/chat-store";
 
 // Clients only: lawyers and admins have their own sign-in pages, and the
@@ -35,6 +37,9 @@ export default function LoginPage() {
         submittingLabel={t("login.submitting")}
         onLoggedIn={handleLoggedIn}
       />
+      <Suspense fallback={null}>
+        <GoogleWithNext />
+      </Suspense>
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t("login.noAccount")}{" "}
@@ -52,8 +57,7 @@ export default function LoginPage() {
   );
 }
 
-// Only a path on this site: "//host", "/\host" (browsers read "\" as "/")
-// or "https://…" would turn the sign-in page into an open redirect.
-function safeNextPath(next: string | null): string {
-  return next && /^\/(?![/\\])/.test(next) ? next : "/";
+// Google brings the guest back to the same ?next= as the form does.
+function GoogleWithNext() {
+  return <GoogleSignInButton next={safeNextPath(useSearchParams().get("next"))} />;
 }

@@ -23,8 +23,10 @@ export class User {
   @Column({ unique: true })
   email: string;
 
-  @Column()
-  phone: string;
+  // null for an account made through Google until its owner adds one
+  // (keycloak-auth.md); the email sign-up forms require it.
+  @Column({ type: 'varchar', nullable: true })
+  phone: string | null;
 
   // The "sub" of the account's Keycloak tokens (keycloak-auth.md). null
   // until the account exists in Keycloak: an account from before Keycloak

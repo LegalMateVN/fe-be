@@ -15,6 +15,7 @@ import '../../widgets/ui/app_button.dart';
 import '../../widgets/ui/app_chip.dart';
 import '../../widgets/ui/circle_icon_button.dart';
 import '../../widgets/ui/state_views.dart';
+import '../../widgets/layout/tab_reselect.dart';
 
 // The client's "Lịch hẹn" tab (mobile-app.md §8.2, step 4b), the web's
 // /consultations: what's coming, what's on now, what's over, more as it
@@ -29,6 +30,7 @@ class ConsultationsScreen extends ConsumerStatefulWidget {
 
 class _ConsultationsScreenState extends ConsumerState<ConsultationsScreen> {
   final _scroll = ScrollController();
+  final _refreshKey = GlobalKey<RefreshIndicatorState>();
   var _tab = ClientConsultationTab.upcoming;
 
   @override
@@ -51,49 +53,56 @@ class _ConsultationsScreenState extends ConsumerState<ConsultationsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final signedIn = ref.watch(authControllerProvider) is SignedIn;
-    return ListPageScaffold(
-      title: l10n.consultationsTitle,
-      actions: [
-        CircleIconButton(
-          key: const Key('consultations.book'),
-          icon: Icons.add_rounded,
-          tooltip: l10n.consultationsBookCta,
-          onPressed: _bookNew,
-        ),
-      ],
-      filters: signedIn
-          ? ChipRow(
-              children: [
-                for (final (tab, label) in [
-                  (
-                    ClientConsultationTab.upcoming,
-                    l10n.consultationsTabUpcoming,
-                  ),
-                  (
-                    ClientConsultationTab.inProgress,
-                    l10n.consultationsTabInProgress,
-                  ),
-                  (
-                    ClientConsultationTab.awaitingSummary,
-                    l10n.consultationsTabAwaitingSummary,
-                  ),
-                  (ClientConsultationTab.past, l10n.consultationsTabPast),
-                ])
-                  AppChip(
-                    key: Key('consultations.tab.${tab.value}'),
-                    label: label,
-                    selected: _tab == tab,
-                    onTap: () => setState(() => _tab = tab),
-                  ),
-              ],
-            )
+    return TabReselectListener(
+      controller: _scroll,
+      refreshKey: _refreshKey,
+      onReload: signedIn
+          ? ref.read(clientConsultationsProvider(_tab).notifier).refresh
           : null,
-      body: signedIn
-          ? _list(context)
-          : SignInPrompt(
-              icon: Icons.event_note_outlined,
-              message: l10n.consultationSignIn,
-            ),
+      child: ListPageScaffold(
+        title: l10n.consultationsTitle,
+        actions: [
+          CircleIconButton(
+            key: const Key('consultations.book'),
+            icon: Icons.add_rounded,
+            tooltip: l10n.consultationsBookCta,
+            onPressed: _bookNew,
+          ),
+        ],
+        filters: signedIn
+            ? ChipRow(
+                children: [
+                  for (final (tab, label) in [
+                    (
+                      ClientConsultationTab.upcoming,
+                      l10n.consultationsTabUpcoming,
+                    ),
+                    (
+                      ClientConsultationTab.inProgress,
+                      l10n.consultationsTabInProgress,
+                    ),
+                    (
+                      ClientConsultationTab.awaitingSummary,
+                      l10n.consultationsTabAwaitingSummary,
+                    ),
+                    (ClientConsultationTab.past, l10n.consultationsTabPast),
+                  ])
+                    AppChip(
+                      key: Key('consultations.tab.${tab.value}'),
+                      label: label,
+                      selected: _tab == tab,
+                      onTap: () => setState(() => _tab = tab),
+                    ),
+                ],
+              )
+            : null,
+        body: signedIn
+            ? _list(context)
+            : SignInPrompt(
+                icon: Icons.event_note_outlined,
+                message: l10n.consultationSignIn,
+              ),
+      ),
     );
   }
 
@@ -112,6 +121,7 @@ class _ConsultationsScreenState extends ConsumerState<ConsultationsScreen> {
       );
     }
     return RefreshIndicator(
+      key: _refreshKey,
       onRefresh: controller.refresh,
       child: list.items.isEmpty
           ? ListView(

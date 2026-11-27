@@ -14,6 +14,7 @@ import '../../widgets/lawyer/earnings_summary_panel.dart';
 import '../../widgets/layout/list_page_scaffold.dart';
 import '../../widgets/ui/app_chip.dart';
 import '../../widgets/ui/state_views.dart';
+import '../../widgets/layout/tab_reselect.dart';
 
 // The lawyer's "Thu nhập" tab (mobile-app.md §8.3, step 8d), the web's
 // /lawyer/earnings: what can be withdrawn and what still waits, the totals,
@@ -29,6 +30,7 @@ class LawyerEarningsScreen extends ConsumerStatefulWidget {
 
 class _LawyerEarningsScreenState extends ConsumerState<LawyerEarningsScreen> {
   final _scroll = ScrollController();
+  final _refreshKey = GlobalKey<RefreshIndicatorState>();
 
   @override
   void initState() {
@@ -57,20 +59,25 @@ class _LawyerEarningsScreenState extends ConsumerState<LawyerEarningsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final tab = ref.watch(earningsTabProvider);
-    return ListPageScaffold(
-      title: l10n.tabEarnings,
-      filters: ChipRow(
-        children: [
-          for (final value in EarningsTab.values)
-            AppChip(
-              key: Key('earnings.tab.${value.name}'),
-              label: l10n.earningsTabLabel(value),
-              selected: tab == value,
-              onTap: () => ref.read(earningsTabProvider.notifier).select(value),
-            ),
-        ],
+    return TabReselectListener(
+      controller: _scroll,
+      refreshKey: _refreshKey,
+      child: ListPageScaffold(
+        title: l10n.tabEarnings,
+        filters: ChipRow(
+          children: [
+            for (final value in EarningsTab.values)
+              AppChip(
+                key: Key('earnings.tab.${value.name}'),
+                label: l10n.earningsTabLabel(value),
+                selected: tab == value,
+                onTap: () =>
+                    ref.read(earningsTabProvider.notifier).select(value),
+              ),
+          ],
+        ),
+        body: _list(context, tab),
       ),
-      body: _list(context, tab),
     );
   }
 
@@ -119,6 +126,7 @@ class _LawyerEarningsScreenState extends ConsumerState<LawyerEarningsScreen> {
     }
 
     return RefreshIndicator(
+      key: _refreshKey,
       onRefresh: refresh,
       child: ListView.separated(
         key: const Key('earnings.list'),

@@ -627,6 +627,11 @@ matter when touching this code:
   `@base-ui/react`, icons from `lucide-react`). Add new primitives with the
   shadcn CLI rather than hand-writing them; feature components live directly
   in `components/`. Support light/dark theme and mobile widths.
+- **Logo**: the red LM logo is `components/brand-mark.tsx` (a white tile on
+  the red header, footer and sign-in pages, and beside "LegalMateVN" in the
+  sidebars and the AI chat), never a lucide icon. Its images, the favicon and
+  `app/icon.png` / `app/apple-icon.png` come from the app's
+  `mobile/assets/branding/logo_mark.png` via `mobile/tool/brand_assets.py`.
 - Admin list pages use `usePaginatedQuery` + `components/ui/pagination.tsx` +
   `sortable-table-head.tsx`, like `app/admin/(protected)/users/page.tsx`.
 - **Route guards** are done in `(protected)` layouts using `useAuthStore`

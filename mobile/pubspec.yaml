@@ -70,6 +70,8 @@ flutter:
     - assets/images/banner-5.jpg
     # The user guide's screenshots (integration_test/guide_capture_test.dart).
     - assets/guide/
+    # The LM logo of the wait screen (widgets/ui/brand_logo.dart).
+    - assets/branding/logo_mark.png
 
   # Be Vietnam Pro (SIL Open Font License, assets/fonts/OFL.txt): bundled so
   # Android and iOS render the same.
@@ -101,8 +103,10 @@ flutter_launcher_icons:
   remove_alpha_ios: true
   min_sdk_android: 24
 
-# The white mark on the red of the hero headers, light and dark like
-# theme/tokens/colors.dart, until the app's own splash screen takes over.
+# The LM logo in a white tile on the red of the hero headers, light and dark
+# like theme/tokens/colors.dart, until the app's own wait screen takes over.
+# Android 12+ clips the icon to a circle, so there the white circle behind
+# the bare logo is the tile.
 flutter_native_splash:
   color: "#C8102E"
   color_dark: "#7F1D1D"
@@ -110,7 +114,9 @@ flutter_native_splash:
   android_12:
     color: "#C8102E"
     color_dark: "#7F1D1D"
-    image: assets/branding/splash.png
+    image: assets/branding/splash_android12.png
+    icon_background_color: "#FFFFFF"
+    icon_background_color_dark: "#FFFFFF"
   android: true
   ios: true
   web: false

@@ -1,45 +1,45 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/tokens/colors.dart';
+// The red LM logo in a white rounded tile: the same picture as the launcher
+// icon and the native splash (tool/brand_assets.py draws that one with the
+// same proportions), so it reads on the red headers and on plain pages alike.
+class BrandMark extends StatelessWidget {
+  const BrandMark({super.key, this.size = 36});
 
-// The scale mark and "LegalMateVN". `onBrand` draws it white for the red
-// headers.
-class BrandLogo extends StatelessWidget {
-  const BrandLogo({super.key, this.onBrand = false, this.size = 36});
-
-  final bool onBrand;
   final double size;
 
+  static const asset = 'assets/branding/logo_mark.png';
+
+  // The native splash's tile: 540 px of a 1152 px image iOS reads as @4x.
+  // The wait screen shows it at this size and place, so the hand-over from
+  // the splash doesn't jump.
+  static const splashSize = 135.0;
+
   @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: onBrand ? Colors.white.withValues(alpha: 0.2) : p.brand,
-            borderRadius: BorderRadius.circular(size * 0.3),
-          ),
-          child: Icon(
-            Icons.balance_rounded,
-            color: onBrand ? Colors.white : p.onBrand,
-            size: size * 0.6,
-          ),
-        ),
-        SizedBox(width: size * 0.28),
-        Text(
-          'LegalMateVN',
-          style: TextStyle(
-            fontSize: size * 0.58,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.2,
-            color: onBrand ? Colors.white : p.textPrimary,
-          ),
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    alignment: Alignment.center,
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(size * 0.27),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.27),
+          blurRadius: size * 0.1,
+          offset: Offset(0, size * 0.03),
         ),
       ],
-    );
-  }
+    ),
+    child: Image.asset(
+      asset,
+      width: size * 0.76,
+      // The source is 757 px wide; decode only what the tile shows.
+      cacheWidth: (size * 0.76 * MediaQuery.devicePixelRatioOf(context))
+          .ceil(),
+      filterQuality: FilterQuality.medium,
+      // The name is written beside it wherever it shows.
+      excludeFromSemantics: true,
+    ),
+  );
 }

@@ -1,8 +1,8 @@
 "use client";
 
-import { Scale } from "lucide-react";
 import Link from "next/link";
 
+import { BrandMark } from "@/components/brand-mark";
 import { LAWYER_REGISTER_HREF, lawyersHref } from "@/components/site/site-header";
 import { useTranslation } from "@/hooks/use-translation";
 import { GUIDE_INDEX_HREF } from "@/lib/guide";
@@ -46,9 +46,7 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-7xl flex-col gap-10 px-4 py-12 sm:px-6 lg:flex-row lg:justify-between">
         <div className="space-y-4">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <span className="rounded-lg bg-white p-1.5">
-              <Scale className="size-5 text-primary" />
-            </span>
+            <BrandMark className="ring-0" />
             <span className="text-lg font-bold text-white">LegalMateVN</span>
           </Link>
           <p className="max-w-sm text-sm leading-relaxed text-red-100/75">

@@ -7,7 +7,12 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { createHash, randomInt, timingSafeEqual } from 'crypto';
+import {
+  hashOneTimeCode,
+  maskEmail,
+  newOneTimeCode,
+  sameOneTimeCodeHash,
+} from 'src/common/one-time-code';
 import { t } from 'src/i18n/messages';
 import { IsNull, MoreThan, Repository } from 'typeorm';
 import { MailService } from '../mail/mail.service';
@@ -81,7 +86,7 @@ export class WithdrawalCodeService {
     if (!user) throw new NotFoundException();
 
     await this.codes.update({ userId, usedAt: IsNull() }, { usedAt: now });
-    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    const code = newOneTimeCode();
     const expiresAt = new Date(
       now.getTime() + WITHDRAWAL_CODE_TTL_MINUTES * 60_000,
     );
@@ -96,7 +101,9 @@ export class WithdrawalCodeService {
         createdAt: now,
       }),
     );
-    await this.codes.update(saved.id, { codeHash: hashCode(saved.id, code) });
+    await this.codes.update(saved.id, {
+      codeHash: hashOneTimeCode(saved.id, code),
+    });
 
     await this.mailService.sendWithdrawalCode(user.email, {
       code,
@@ -135,7 +142,12 @@ export class WithdrawalCodeService {
     ) {
       throw new BadRequestException(t('withdrawal.codeOtherRequest'));
     }
-    if (!sameHash(current.codeHash, hashCode(current.id, dto.code))) {
+    if (
+      !sameOneTimeCodeHash(
+        current.codeHash,
+        hashOneTimeCode(current.id, dto.code),
+      )
+    ) {
       await this.codes.increment({ id: current.id }, 'attempts', 1);
       const left = WITHDRAWAL_CODE_MAX_ATTEMPTS - current.attempts - 1;
       throw new BadRequestException(
@@ -165,20 +177,4 @@ export class WithdrawalCodeService {
       throw error;
     }
   }
-}
-
-function hashCode(id: number, code: string): string {
-  return createHash('sha256').update(`${id}:${code}`).digest('hex');
-}
-
-function sameHash(a: string, b: string): boolean {
-  const left = Buffer.from(a, 'hex');
-  const right = Buffer.from(b, 'hex');
-  return left.length === right.length && timingSafeEqual(left, right);
-}
-
-export function maskEmail(email: string): string {
-  const [name, domain] = email.split('@');
-  if (!domain) return email;
-  return `${name.slice(0, 2)}***@${domain}`;
 }

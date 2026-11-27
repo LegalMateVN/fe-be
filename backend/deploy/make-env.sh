@@ -84,7 +84,9 @@ for kv in \
   "KEYCLOAK_SMTP_STARTTLS=true" \
   "KEYCLOAK_SMTP_USER=" \
   "KEYCLOAK_SMTP_PASSWORD=" \
-  "KEYCLOAK_SMTP_FROM="; do
+  "KEYCLOAK_SMTP_FROM=" \
+  "GOOGLE_CLIENT_ID=" \
+  "GOOGLE_CLIENT_SECRET="; do
   set_kv "$BACKEND_ENV" "${kv%%=*}" "${kv#*=}"
 done
 
@@ -117,7 +119,8 @@ Fill in before the first deploy (nano <file>; deploy.md §7 says where each come
   fe-be/backend/.env  SMTP_USER, SMTP_PASS, MAIL_FROM,
                       KEYCLOAK_SMTP_USER, KEYCLOAK_SMTP_PASSWORD, KEYCLOAK_SMTP_FROM
                       (Keycloak reads its SMTP only on its very first start)
-                      optional: AGORA_*, FIREBASE_SERVICE_ACCOUNT_BASE64, PAYOS_*
+                      optional: AGORA_*, FIREBASE_SERVICE_ACCOUNT_BASE64, PAYOS_*,
+                      GOOGLE_CLIENT_ID + GOOGLE_CLIENT_SECRET (sign in with Google)
   ai/.env             GEMINI_API_KEY, GCP_PROJECT_ID, optional TAVILY_API_KEY
   /etc/legalmate/gcp-vertex-key.json   the Vertex AI service account key
 EOF

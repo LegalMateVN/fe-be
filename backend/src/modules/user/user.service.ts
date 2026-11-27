@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -22,7 +23,10 @@ import {
   KeycloakLoginError,
   KeycloakUnavailableError,
 } from '../keycloak/keycloak.errors';
-import { KeycloakService } from '../keycloak/keycloak.service';
+import {
+  GOOGLE_IDP_ALIAS,
+  KeycloakService,
+} from '../keycloak/keycloak.service';
 import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
 import { getDeletionGraceDays, getPurgeDate } from './account-deletion';
 import { ChangePasswordDto } from './dto/changePassword.dto';
@@ -30,6 +34,10 @@ import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity'
 import { Wallet } from '../wallet/entities/wallet.entity';
 import { WalletTransactionType } from '../wallet/enums/wallet.enums';
 import { WalletService } from '../wallet/wallet.service';
+import {
+  AccountDeletionCodeService,
+  IssuedDeletionCode,
+} from './account-deletion-code.service';
 import { AccountDeletionCancellations } from './account-deletion.cancellations.service';
 import { AccountDeletionGuard } from './account-deletion.guard.service';
 import { DeleteAccountDto } from './dto/deleteAccount.dto';
@@ -42,6 +50,14 @@ import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
 import { DeletionReason } from './enums/deletion-reason.enum';
 import { verifiedRedirectUri } from './sign-in-page';
+
+// How the account can sign in (keycloak-auth.md, "Đăng nhập bằng Google"):
+// the account page shows the password form only when there is a password,
+// and an account without one deletes itself with a mailed code instead.
+export interface SignInMethods {
+  password: boolean;
+  google: boolean;
+}
 
 export type ChangePasswordResult =
   | { type: 'SUCCESS' }
@@ -84,6 +100,7 @@ export class UserService {
     private readonly keycloakService: KeycloakService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly deletionCodes: AccountDeletionCodeService,
   ) {}
 
   // Attaches avatarUrl (built from avatarObjectKey) before returning a
@@ -299,6 +316,95 @@ export class UserService {
       undefined,
       LEGAL_DOCUMENTS_VERSION,
     );
+  }
+
+  // A first sign-in with Google (AuthService.googleSignIn): Keycloak made
+  // the user when Google handed it over, so only the row is left — a client
+  // account with no password, its email verified by Google, and only what
+  // Google gives. Phone and date of birth can be added on the profile page.
+  // The sign-in page says that continuing with Google means agreeing to the
+  // legal documents, so that is recorded like a ticked sign-up box.
+  async createFromGoogle(
+    keycloakId: string,
+    email: string,
+    googleName?: string,
+  ): Promise<User> {
+    const existingUser = await this.userRepository.findOne({
+      where: { email },
+      withDeleted: true,
+    });
+    if (existingUser) {
+      throw new ConflictException(
+        t(
+          existingUser.deletedAt
+            ? 'user.emailPendingDeletion'
+            : 'user.emailInUse',
+        ),
+      );
+    }
+    this.logger.log(`Creating USER email=${email} through Google`);
+    const savedUser = await this.userRepository.save(
+      this.userRepository.create({
+        email,
+        name: googleName?.trim() || email.split('@')[0],
+        phone: null,
+        dateOfBirth: null,
+        password: null,
+        keycloakId,
+        role: Role.USER,
+        termsAcceptedAt: new Date(),
+        termsVersion: LEGAL_DOCUMENTS_VERSION,
+      }),
+    );
+    return this.withAvatarUrl(this.withoutPassword(savedUser));
+  }
+
+  async getSignInMethods(userId: number): Promise<SignInMethods> {
+    const user = await this.findByIdWithPassword(userId);
+    if (!user) throw new NotFoundException();
+    if (!user.keycloakId) {
+      // Not carried over yet: only ever had a password.
+      return { password: true, google: false };
+    }
+    const [password, providers] = await Promise.all([
+      this.keycloakService.hasPassword(user.keycloakId),
+      this.keycloakService.linkedIdentityProviders(user.keycloakId),
+    ]);
+    return { password, google: providers.includes(GOOGLE_IDP_ALIAS) };
+  }
+
+  // Only once there is a password to sign in with instead.
+  async unlinkGoogle(userId: number): Promise<SignInMethods> {
+    const methods = await this.getSignInMethods(userId);
+    if (!methods.google) return methods;
+    if (!methods.password) {
+      throw new BadRequestException(t('user.googleUnlinkNeedsPassword'));
+    }
+    const { keycloakId } = await this.userRepository.findOneByOrFail({
+      id: userId,
+    });
+    // Linked to Google means it is in Keycloak.
+    if (keycloakId) {
+      await this.keycloakService.unlinkIdentityProvider(
+        keycloakId,
+        GOOGLE_IDP_ALIAS,
+      );
+    }
+    this.logger.log(`Unlinked Google from user id=${userId}`);
+    return { ...methods, google: false };
+  }
+
+  // Before the mail goes out: an account with a password confirms with it,
+  // and one that can't be deleted yet (money, open consultations) would
+  // only waste the code.
+  async requestDeletionCode(userId: number): Promise<IssuedDeletionCode> {
+    const user = await this.findByIdWithPassword(userId);
+    if (!user) throw new NotFoundException();
+    if (await this.hasPassword(user)) {
+      throw new BadRequestException(t('user.deletionNeedsPassword'));
+    }
+    await this.accountDeletionGuard.assertDeletable(userId);
+    return this.deletionCodes.issue(user);
   }
 
   async findAll(query: QueryUserDto): Promise<Paginated<User>> {
@@ -588,12 +694,38 @@ export class UserService {
     };
   }
 
+  // Re-asks for the password; an account without one (made through
+  // Google) types the code mailed by requestDeletionCode instead.
   async deleteOwnAccount(id: number, dto: DeleteAccountDto): Promise<void> {
     const user = await this.findByIdWithPassword(id);
-    if (!user || !(await this.passwordMatches(user, dto.password))) {
-      throw new BadRequestException(t('user.passwordInvalid'));
+    if (!user) throw new BadRequestException(t('user.passwordInvalid'));
+
+    if (await this.hasPassword(user)) {
+      if (!dto.password) {
+        throw new BadRequestException(t('validation.passwordRequired'));
+      }
+      if (!(await this.passwordMatches(user, dto.password))) {
+        throw new BadRequestException(t('user.passwordInvalid'));
+      }
+      await this.softDelete(id, id, dto);
+      return;
     }
-    await this.softDelete(id, id, dto);
+
+    if (!dto.code) {
+      throw new BadRequestException(t('user.deletionCodeRequired'));
+    }
+    await this.deletionCodes.consume(id, dto.code);
+    try {
+      await this.softDelete(id, id, dto);
+    } catch (error) {
+      await this.deletionCodes.giveBack(id);
+      throw error;
+    }
+  }
+
+  private async hasPassword(user: User): Promise<boolean> {
+    if (!user.keycloakId) return !!user.password;
+    return this.keycloakService.hasPassword(user.keycloakId);
   }
 
   // Only during the grace period — once the purge job has anonymized the

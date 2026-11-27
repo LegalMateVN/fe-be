@@ -260,6 +260,17 @@ curl -s -X PUT "$KC/admin/realms/legalmate" \
   -d '{"accessTokenLifespan":900,"ssoSessionIdleTimeout":2592000,"ssoSessionMaxLifespan":7776000}'
 ```
 
+Sign in with Google is set up the same way, on the running Keycloak
+(`keycloak-auth.md`, "Đăng nhập bằng Google"): with `GOOGLE_CLIENT_ID` /
+`GOOGLE_CLIENT_SECRET` in `.env`, or — locally and for Playwright — with a
+stand-in realm instead of Google:
+
+```bash
+npm run keycloak:google              # Google itself (keys from .env)
+npm run keycloak:google -- --fake    # realm "fake-google" plays Google
+npm run keycloak:google -- --off     # hide the Google buttons again
+```
+
 Also start the [`ai`](../ai) service on the same `legalai_net` network — the
 backend reaches it at `http://legalai_ai_service:8000` in Docker mode. Without
 it the app comes up but AI chat and document ingestion fail.

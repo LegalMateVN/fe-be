@@ -88,6 +88,14 @@ for _ in $(seq 1 60); do
 done
 grep -q 'started in' <<<"$logs" || fail "Keycloak still not up after 5 minutes: dc logs keycloak"
 
+# Sign in with Google: the realm file is imported once, so the keys (often
+# added after the first deploy) go in through the Admin API, every time —
+# the script only changes what differs (keycloak-auth.md).
+if [[ -n $(env_value .env GOOGLE_CLIENT_ID) ]]; then
+  step "Sign in with Google"
+  dc run --rm migrate npm run keycloak:google
+fi
+
 step "AI service and Elasticsearch"
 (cd "$AI" && docker compose up -d --build)
 

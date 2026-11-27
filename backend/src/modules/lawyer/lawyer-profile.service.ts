@@ -368,7 +368,8 @@ export function buildSnapshot(profile: LawyerProfile): LawyerProfileSnapshot {
   return {
     name: profile.user.name,
     email: profile.user.email,
-    phone: profile.user.phone,
+    // Lawyers sign up with the form, which asks for a phone.
+    phone: profile.user.phone ?? '',
     bio: profile.bio,
     yearsOfExperience: profile.yearsOfExperience,
     licenseNumber: profile.licenseNumber,

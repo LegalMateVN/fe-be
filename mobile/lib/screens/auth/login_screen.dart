@@ -11,6 +11,7 @@ import '../../state/auth_state.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../widgets/auth/auth_card.dart';
 import '../../widgets/auth/auth_hero.dart';
+import '../../widgets/auth/google_sign_in_section.dart';
 import '../../widgets/auth/resend_verification_button.dart';
 import '../../widgets/layout/hero_scaffold.dart';
 import '../../widgets/ui/app_button.dart';
@@ -161,6 +162,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     loading: _submitting,
                     onPressed: _submit,
                   ),
+                  const GoogleSignInSection(),
                 ],
               ),
             ),

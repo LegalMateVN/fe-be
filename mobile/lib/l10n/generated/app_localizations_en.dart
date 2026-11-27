@@ -2360,6 +2360,88 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get authOr => 'or';
+
+  @override
+  String get continueWithGoogle => 'Continue with Google';
+
+  @override
+  String get googleTermsPrefix => 'By continuing with Google you agree to the';
+
+  @override
+  String get googleSignInFailed =>
+      'Signing in with Google failed, please try again.';
+
+  @override
+  String get googleLawyerUsePassword =>
+      'Lawyer accounts sign in with email and password.';
+
+  @override
+  String get googleSectionTitle => 'Sign in with Google';
+
+  @override
+  String get googleLinked => 'Linked';
+
+  @override
+  String get googleNotLinked => 'Not linked';
+
+  @override
+  String get googleNotLinkedBody =>
+      'To link it, sign out, then press \"Continue with Google\" on the sign-in screen with the Google account of this email. Your password is asked once to confirm.';
+
+  @override
+  String get googleUnlink => 'Unlink Google';
+
+  @override
+  String get googleUnlinkConfirmBody =>
+      'Afterwards you can only sign in with your email and password. To use Google again, press \"Continue with Google\" on the sign-in screen and enter your password to link it again.';
+
+  @override
+  String get googleUnlinkConfirm => 'Unlink';
+
+  @override
+  String get googleUnlinkNeedsPassword =>
+      'Set a password before unlinking Google, or you could no longer sign in.';
+
+  @override
+  String get setPassword => 'Set a password';
+
+  @override
+  String get setPasswordHint => 'Signs in with Google, no password yet';
+
+  @override
+  String setPasswordBody(String email) {
+    return 'We will email a link to set a password to $email. Then you can sign in with either the password or Google.';
+  }
+
+  @override
+  String get setPasswordSend => 'Send email';
+
+  @override
+  String get deleteCodeLabel => 'Code from your email';
+
+  @override
+  String get deleteCodeHint =>
+      'An account that signs in with Google has no password: press Send code, then type the 6-digit code from the email.';
+
+  @override
+  String deleteCodeSent(String email) {
+    return 'A code was sent to $email. It works for 10 minutes.';
+  }
+
+  @override
+  String get deleteSendCode => 'Send code';
+
+  @override
+  String get deleteResendCode => 'Send again';
+
+  @override
+  String get deleteCodeRequired => 'Please enter the 6-digit code.';
+
+  @override
+  String get dialogClose => 'Close';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

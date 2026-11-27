@@ -18,7 +18,10 @@ import {
   INBOX_PAGE_SIZE,
   MAX_INBOX_PAGE,
 } from '../consultation-messages.service';
-import { MESSAGE_REACTIONS } from '../schemas/consultation-message.schema';
+import {
+  MESSAGE_REACTIONS,
+  VOICE_WAVEFORM_PATTERN,
+} from '../schemas/consultation-message.schema';
 
 export class SendMessageDto {
   @ApiProperty({ maxLength: 4000 })
@@ -64,6 +67,15 @@ export class SendVoiceDto {
   @Min(1)
   @Max(300_000)
   durationMs: number;
+
+  // How loud the clip is along its length, as the recorder heard it:
+  // comma-separated levels 0–100 (multipart has no arrays), at most
+  // MAX_VOICE_WAVEFORM_BARS of them. Drawn as the bubble's bars.
+  @ApiPropertyOptional({ example: '12,40,85,60,20' })
+  @IsOptional()
+  @IsString()
+  @Matches(VOICE_WAVEFORM_PATTERN)
+  waveform?: string;
 
   @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
   @IsUUID()

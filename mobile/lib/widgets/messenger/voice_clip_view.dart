@@ -10,6 +10,8 @@ import '../../services/voice_clip_service.dart';
 import '../../state/composer_state.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
+import '../../utils/waveform.dart';
+import 'waveform_bars.dart';
 
 // m:ss, for a clip's length and the recording timer.
 String formatClipDuration(Duration duration) {
@@ -19,8 +21,9 @@ String formatClipDuration(Duration duration) {
   return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 }
 
-// A voice message (the web's VoiceClip): play/pause, how far along, and its
-// length from the message itself — a web-recorded WebM carries none.
+// A voice message (the web's VoiceClip): play/pause, its waveform filling
+// in as it plays, and its length from the message itself — a web-recorded
+// WebM carries none.
 class VoiceClipView extends ConsumerStatefulWidget {
   const VoiceClipView({super.key, required this.file, required this.mine});
 
@@ -96,7 +99,7 @@ class _VoiceClipViewState extends ConsumerState<VoiceClipView> {
         : (_position.inMilliseconds / total).clamp(0.0, 1.0);
     return Container(
       key: const Key('message.voice'),
-      width: 220,
+      width: 240,
       padding: const EdgeInsets.symmetric(
         horizontal: Space.xs,
         vertical: Space.xxs,
@@ -117,14 +120,15 @@ class _VoiceClipViewState extends ConsumerState<VoiceClipView> {
             ),
           ),
           Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(2),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 3,
-                color: foreground,
-                backgroundColor: foreground.withValues(alpha: 0.25),
-              ),
+            child: WaveformBars(
+              key: const Key('message.voiceWaveform'),
+              levels:
+                  widget.file.waveform ??
+                  placeholderWaveform(
+                    Object.hash(widget.file.size, widget.file.durationMs),
+                  ),
+              color: foreground,
+              progress: progress,
             ),
           ),
           const SizedBox(width: Space.xs),

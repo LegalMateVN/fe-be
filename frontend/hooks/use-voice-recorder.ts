@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import { levelFromSamples, waveformFromLevels } from "@/lib/waveform";
+
 // Mirrors MAX_VOICE_DURATION_MS on the backend: recording stops by itself.
 export const MAX_VOICE_MS = 5 * 60_000;
 
@@ -27,7 +29,14 @@ export type RecorderError = "unsupported" | "denied" | "failed";
 export interface RecordedClip {
   blob: Blob;
   durationMs: number;
+  // The loudness heard along the way, 0–100 per bar (waveformFromLevels).
+  waveform: number[];
 }
+
+// How often the microphone's level is read, as on the app.
+const LEVEL_INTERVAL_MS = 100;
+// The newest levels kept for the live bars beside the timer.
+const LIVE_LEVELS = 60;
 
 // Records a voice message with MediaRecorder: start, then either stop
 // (resolving the clip) or cancel (throwing it away). Only the recording;
@@ -36,6 +45,11 @@ export function useVoiceRecorder() {
   const [recording, setRecording] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [error, setError] = useState<RecorderError | null>(null);
+  // While recording: the microphone's latest levels, 0–100, newest last.
+  const [levels, setLevels] = useState<number[]>([]);
+  const heardRef = useRef<number[]>([]);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const levelTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -48,10 +62,15 @@ export function useVoiceRecorder() {
   const release = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
     timerRef.current = null;
+    if (levelTimerRef.current) clearInterval(levelTimerRef.current);
+    levelTimerRef.current = null;
+    void audioContextRef.current?.close().catch(() => undefined);
+    audioContextRef.current = null;
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
     recorderRef.current = null;
     setRecording(false);
+    setLevels([]);
   }, []);
 
   const finish = useCallback((): Promise<RecordedClip | null> => {
@@ -65,6 +84,33 @@ export function useVoiceRecorder() {
       recorder.stop();
     });
   }, [release]);
+
+  // Reads how loud the microphone is every LEVEL_INTERVAL_MS through an
+  // analyser on the same stream. Without Web Audio the clip simply goes
+  // without a waveform.
+  const listenToLevels = useCallback((stream: MediaStream) => {
+    heardRef.current = [];
+    setLevels([]);
+    try {
+      const context = new AudioContext();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 2048;
+      context.createMediaStreamSource(stream).connect(analyser);
+      audioContextRef.current = context;
+      const samples = new Float32Array(analyser.fftSize);
+      levelTimerRef.current = setInterval(() => {
+        if (recorderRef.current?.state !== "recording") return;
+        analyser.getFloatTimeDomainData(samples);
+        const level = levelFromSamples(samples);
+        heardRef.current.push(level);
+        setLevels((current) =>
+          [...current, Math.round(level * 100)].slice(-LIVE_LEVELS),
+        );
+      }, LEVEL_INTERVAL_MS);
+    } catch (caught) {
+      console.warn("Voice level meter unavailable", caught);
+    }
+  }, []);
 
   const start = useCallback(async () => {
     setError(null);
@@ -96,7 +142,12 @@ export function useVoiceRecorder() {
         release();
         const settle = settleRef.current;
         settleRef.current = null;
-        settle?.(cancelledRef.current || blob.size === 0 ? null : { blob, durationMs });
+        const waveform = waveformFromLevels(heardRef.current);
+        settle?.(
+          cancelledRef.current || blob.size === 0
+            ? null
+            : { blob, durationMs, waveform },
+        );
       };
       streamRef.current = stream;
       recorderRef.current = recorder;
@@ -104,6 +155,7 @@ export function useVoiceRecorder() {
       setElapsedMs(0);
       recorder.start(250);
       setRecording(true);
+      listenToLevels(stream);
       timerRef.current = setInterval(() => {
         const elapsed = Date.now() - startedAtRef.current;
         setElapsedMs(elapsed);
@@ -121,7 +173,7 @@ export function useVoiceRecorder() {
       setError("failed");
       return false;
     }
-  }, [release]);
+  }, [release, listenToLevels]);
 
   const stop = useCallback(() => finish(), [finish]);
 
@@ -141,11 +193,13 @@ export function useVoiceRecorder() {
       }
       streamRef.current?.getTracks().forEach((track) => track.stop());
       if (timerRef.current) clearInterval(timerRef.current);
+      if (levelTimerRef.current) clearInterval(levelTimerRef.current);
+      void audioContextRef.current?.close().catch(() => undefined);
     },
     [],
   );
 
-  return { recording, elapsedMs, error, start, stop, cancel, clearError: () => setError(null) };
+  return { recording, elapsedMs, levels, error, start, stop, cancel, clearError: () => setError(null) };
 }
 
 // m:ss, for a clip's length and the recording timer.

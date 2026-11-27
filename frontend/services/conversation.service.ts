@@ -90,7 +90,8 @@ export async function sendMessage(
   return response.data.data;
 }
 
-// A recorded voice clip and how long it plays, uploaded and sent in one
+// A recorded voice clip, how long it plays and how loud it was along the
+// way, uploaded and sent in one
 // request like a file.
 export async function sendVoiceMessage(
   slug: string,
@@ -98,9 +99,12 @@ export async function sendVoiceMessage(
   durationMs: number,
   clientMessageId: string,
   replyToId: string | null = null,
+  waveform: number[] = [],
 ): Promise<ChatMessage> {
   const form = new FormData();
   form.append("durationMs", String(Math.max(1, Math.round(durationMs))));
+  // Multipart has no arrays: the levels go comma-separated.
+  if (waveform.length > 0) form.append("waveform", waveform.join(","));
   form.append("clientMessageId", clientMessageId);
   if (replyToId) form.append("replyToId", replyToId);
   const extension = clip.type.includes("mp4")

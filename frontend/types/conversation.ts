@@ -25,6 +25,9 @@ export interface ChatAttachment {
   url: string;
   // A voice clip's length; null on any other file.
   durationMs?: number | null;
+  // A voice clip's loudness along its length (0–100 each); null on other
+  // files and on clips sent before waveforms were kept.
+  waveform?: number[] | null;
 }
 
 // The reactions a message can get (MESSAGE_REACTIONS on the backend).

@@ -212,6 +212,7 @@ export class ConsultationMessagesController {
       properties: {
         file: { type: 'string', format: 'binary' },
         durationMs: { type: 'integer' },
+        waveform: { type: 'string', example: '12,40,85,60,20' },
         clientMessageId: { type: 'string', format: 'uuid' },
         replyToId: { type: 'string' },
       },
@@ -239,6 +240,7 @@ export class ConsultationMessagesController {
       dto.durationMs,
       dto.clientMessageId,
       dto.replyToId ?? null,
+      dto.waveform ?? null,
     );
     return new ResponseData(message, HttpStatus.CREATED, HttpMessage.CREATED);
   }

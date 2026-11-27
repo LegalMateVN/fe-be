@@ -1,0 +1,30 @@
+# The three public names (deploy.md §3 "Tên miền"), read from backend/.env
+# through docker-compose.prod.yml. They must share one registrable domain:
+# the refresh cookie is SameSite=Strict.
+{
+	email {$ACME_EMAIL}
+}
+
+# The web app.
+{$WEB_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy frontend:3001
+}
+
+# The API. No compression and no buffering: AI answers stream to the browser
+# as they are written.
+{$API_DOMAIN} {
+	reverse_proxy backend:3000 {
+		flush_interval -1
+	}
+}
+
+# Keycloak: sign-in, the verification email's links and the token issuer.
+# Its admin console stays off the internet: the backend calls the admin API
+# inside Docker, and nobody needs the console day to day. To open it once,
+# comment out the two @admin lines and restart caddy (deploy.md §7).
+{$AUTH_DOMAIN} {
+	@admin path /admin /admin/*
+	respond @admin 404
+	reverse_proxy keycloak:8080
+}

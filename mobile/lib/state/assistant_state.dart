@@ -239,6 +239,33 @@ class AssistantController extends Notifier<AssistantState> {
     }
   }
 
+  // The open AI tab tapped again: the conversation list and the open
+  // conversation's latest messages, fetched again without blanking what is
+  // shown. An answer still streaming is left alone.
+  Future<void> reload() async {
+    if (state.sending) return;
+    final session = state.session;
+    await Future.wait([
+      loadSessions(),
+      if (session != null) _reloadMessages(session),
+    ]);
+  }
+
+  Future<void> _reloadMessages(ChatSession session) async {
+    try {
+      final page = await _service.messages(session.id);
+      if (state.session?.id != session.id || state.sending) return;
+      state = state.copyWith(
+        messages: page.messages,
+        olderCursor: () => page.nextCursor,
+        messagesLoading: false,
+        error: () => null,
+      );
+    } on ApiException {
+      // Keep what is on screen.
+    }
+  }
+
   Future<void> loadOlder() async {
     final session = state.session;
     final cursor = state.olderCursor;

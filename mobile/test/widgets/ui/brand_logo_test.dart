@@ -26,6 +26,17 @@ void main() {
       );
       expect(logo, findsOneWidget);
       expect(find.text('LegalMateVN'), findsOneWidget);
+      // Where and how big the native splash drew it, so nothing jumps.
+      final tile = find.byType(BrandMark);
+      expect(
+        tester.getCenter(tile),
+        tester.getCenter(find.byType(SplashScreen)),
+      );
+      expect(tester.getSize(tile), const Size.square(BrandMark.splashSize));
+      expect(
+        tester.getTopLeft(find.text('LegalMateVN')).dy,
+        greaterThan(tester.getBottomLeft(tile).dy),
+      );
       expect(find.byIcon(Icons.balance_rounded), findsNothing);
       expect(tester.takeException(), isNull);
     });

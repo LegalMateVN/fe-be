@@ -345,7 +345,7 @@ export function RegisterForm({
 }
 
 // A document opens in a new tab so the form keeps what was typed.
-function TermsLink({
+export function TermsLink({
   href,
   children,
 }: {

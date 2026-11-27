@@ -17,6 +17,13 @@ const HOME_PATH: Record<Role, string> = {
   admin: "/admin/dashboard",
 };
 
+// Where a guest goes back to after signing in (?next=). Only a path on this
+// site: "//host", "/\host" (browsers read "\" as "/") or "https://…" would
+// turn the sign-in page into an open redirect.
+export function safeNextPath(next: string | null | undefined): string {
+  return next && /^\/(?![/\\])/.test(next) ? next : "/";
+}
+
 export function loginPathFor(role: Role): string {
   return LOGIN_PATH[role];
 }

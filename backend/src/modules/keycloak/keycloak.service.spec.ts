@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config';
 import {
+  KeycloakCodeError,
   KeycloakConflictError,
   KeycloakLoginError,
   KeycloakSessionError,
@@ -343,5 +344,112 @@ describe('KeycloakService', () => {
     expect(call(1).url).toBe(
       `${ADMIN_URL}/users?exact=true&email=a%2Bb%40example.com`,
     );
+  });
+
+  describe('Google sign-in', () => {
+    it('starts sign-ins at the public authorization endpoint', () => {
+      expect(service().authorizationEndpoint()).toBe(
+        'http://localhost:8080/realms/legalmate/protocol/openid-connect/auth',
+      );
+    });
+
+    it('trades the code with its redirect URI and PKCE verifier', async () => {
+      fetchMock.mockResolvedValueOnce(json(200, TOKENS));
+
+      await expect(
+        service().codeGrant('the-code', 'http://site/cb', 'verifier'),
+      ).resolves.toMatchObject({
+        accessToken: 'access',
+        refreshToken: 'refresh',
+      });
+      const { url, init } = call(0);
+      expect(url).toBe(TOKEN_URL);
+      const form = init.body as URLSearchParams;
+      expect(form.get('grant_type')).toBe('authorization_code');
+      expect(form.get('code')).toBe('the-code');
+      expect(form.get('redirect_uri')).toBe('http://site/cb');
+      expect(form.get('code_verifier')).toBe('verifier');
+      expect(form.get('client_secret')).toBe('secret');
+    });
+
+    it.each([
+      ['invalid_grant', 'Code not valid'],
+      ['invalid_grant', 'PKCE verification failed: Code mismatch'],
+      ['invalid_request', 'Missing parameter: code_verifier'],
+    ])(
+      'reports %s "%s" as a code that was not accepted',
+      async (error, description) => {
+        fetchMock.mockResolvedValueOnce(
+          json(400, { error, error_description: description }),
+        );
+
+        await expect(
+          service().codeGrant('x', 'http://site/cb', 'v'),
+        ).rejects.toBeInstanceOf(KeycloakCodeError);
+      },
+    );
+
+    it('reports a wrong client secret as Keycloak being unavailable', async () => {
+      fetchMock.mockResolvedValueOnce(
+        json(401, { error: 'unauthorized_client' }),
+      );
+
+      await expect(
+        service().codeGrant('x', 'http://site/cb', 'v'),
+      ).rejects.toBeInstanceOf(KeycloakUnavailableError);
+    });
+
+    it('tells whether a user has a password', async () => {
+      fetchMock
+        .mockResolvedValueOnce(serviceToken())
+        .mockResolvedValueOnce(json(200, [{ type: 'password' }]))
+        .mockResolvedValueOnce(json(200, []));
+      const keycloak = service();
+
+      await expect(keycloak.hasPassword('kc-1')).resolves.toBe(true);
+      await expect(keycloak.hasPassword('kc-2')).resolves.toBe(false);
+      expect(call(1).url).toBe(`${ADMIN_URL}/users/kc-1/credentials`);
+    });
+
+    it('lists and removes identity provider links', async () => {
+      fetchMock
+        .mockResolvedValueOnce(serviceToken())
+        .mockResolvedValueOnce(
+          json(200, [{ identityProvider: 'google', userId: 'g-1' }]),
+        )
+        .mockResolvedValueOnce(empty(204))
+        .mockResolvedValueOnce(empty(404));
+      const keycloak = service();
+
+      await expect(keycloak.linkedIdentityProviders('kc-1')).resolves.toEqual([
+        'google',
+      ]);
+      await keycloak.unlinkIdentityProvider('kc-1', 'google');
+      // Already unlinked is as good.
+      await keycloak.unlinkIdentityProvider('kc-1', 'google');
+      expect(call(2)).toMatchObject({
+        url: `${ADMIN_URL}/users/kc-1/federated-identity/google`,
+        init: { method: 'DELETE' },
+      });
+    });
+
+    it.each([
+      [json(200, { alias: 'google', enabled: true }), true],
+      [json(200, { alias: 'google', enabled: false }), false],
+      [json(404, { error: 'not found' }), false],
+      // The service account without view-identity-providers.
+      [json(403, { error: 'forbidden' }), false],
+    ])('reads whether Google is on (%#)', async (response, enabled) => {
+      fetchMock
+        .mockResolvedValueOnce(serviceToken())
+        .mockResolvedValueOnce(response);
+
+      await expect(service().isIdentityProviderEnabled('google')).resolves.toBe(
+        enabled,
+      );
+      expect(call(1).url).toBe(
+        `${ADMIN_URL}/identity-provider/instances/google`,
+      );
+    });
   });
 });

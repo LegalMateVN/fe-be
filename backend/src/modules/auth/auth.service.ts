@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   HttpException,
   HttpStatus,
@@ -15,11 +16,14 @@ import { Role } from 'src/global/globalEnum';
 import { IsNull, Repository } from 'typeorm';
 import { MessageKey, t } from '../../i18n/messages';
 import {
+  KeycloakCodeError,
   KeycloakLoginError,
   KeycloakSessionError,
 } from '../keycloak/keycloak.errors';
 import {
+  GOOGLE_IDP_ALIAS,
   KeycloakService,
+  KeycloakTokenClaims,
   KeycloakTokens,
   readTokenClaims,
 } from '../keycloak/keycloak.service';
@@ -35,6 +39,8 @@ const RESET_TOKEN_TTL_MINUTES = 15;
 // out to multiple instances would need moving this to Redis. The same
 // limit applies to asking for the verification email again.
 const MAIL_COOLDOWN_MS = 60 * 1000;
+// Whether Google is switched on is asked of Keycloak at most this often.
+const GOOGLE_STATUS_TTL_MS = 60 * 1000;
 
 export type SessionUser = Pick<
   User,
@@ -63,11 +69,21 @@ export interface LoginResult {
   user: SessionUser;
 }
 
+// What a page or the app needs to start a sign-in with Google: Keycloak's
+// authorization endpoint and client, to which it adds its own redirect_uri,
+// state and PKCE challenge (keycloak-auth.md, "Đăng nhập bằng Google").
+export interface GoogleSignInConfig {
+  enabled: boolean;
+  authorizationEndpoint: string;
+  clientId: string;
+}
+
 @Injectable()
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
   private readonly lastForgotPasswordRequestAt = new Map<string, number>();
   private readonly lastVerificationRequestAt = new Map<string, number>();
+  private googleStatus: { enabled: boolean; checkedAt: number } | null = null;
 
   constructor(
     private readonly configService: ConfigService,
@@ -170,6 +186,114 @@ export class AuthService {
       throw error;
     }
     return this.toLoginResult(tokens, user);
+  }
+
+  async googleSignInConfig(): Promise<GoogleSignInConfig> {
+    return {
+      enabled: await this.isGoogleEnabled(),
+      authorizationEndpoint: this.keycloakService.authorizationEndpoint(),
+      clientId: this.keycloakService.clientId(),
+    };
+  }
+
+  // The end of a sign-in with Google, for client accounts only. By now
+  // Keycloak has done its part: a new Google account became a Keycloak user,
+  // and one whose email already had an account was linked to it only after
+  // its password was typed on Keycloak's page. What's left is this table:
+  // the same checks as a password sign-in, or — no row yet — the new
+  // account, made from what Google gave.
+  async googleSignIn(
+    code: string,
+    redirectUri: string,
+    codeVerifier: string,
+  ): Promise<LoginResult> {
+    let tokens: KeycloakTokens;
+    try {
+      tokens = await this.keycloakService.codeGrant(
+        code,
+        redirectUri,
+        codeVerifier,
+      );
+    } catch (error) {
+      if (error instanceof KeycloakCodeError) {
+        throw new BadRequestException(t('auth.googleSignInFailed'));
+      }
+      throw error;
+    }
+
+    const claims = readTokenClaims(tokens.accessToken);
+    try {
+      const user =
+        (await this.userService.findByKeycloakIdIncludingDeleted(claims.sub)) ??
+        (await this.createGoogleAccount(claims));
+
+      this.assertMaySignIn(user);
+      const mismatch = findPortalMismatch(user.role, Role.USER);
+      if (mismatch) {
+        // A lawyer or admin who just linked Google on Keycloak's page: their
+        // sign-in pages have no Google button, so the link goes again.
+        await this.keycloakService
+          .unlinkIdentityProvider(claims.sub, GOOGLE_IDP_ALIAS)
+          .catch((unlinkError) =>
+            this.logger.warn(`Failed to unlink Google: ${unlinkError}`),
+          );
+        throw new ForbiddenException(
+          new ResponseData(
+            { accountRole: user.role },
+            HttpStatus.FORBIDDEN,
+            mismatch,
+          ),
+        );
+      }
+      return this.toLoginResult(tokens, user);
+    } catch (error) {
+      await this.endSession(tokens.refreshToken);
+      throw error;
+    }
+  }
+
+  // No row for this Keycloak user: a first sign-in with Google, which makes
+  // a client account (the page says that continuing means agreeing to the
+  // terms). The email may still have a row of its own: an account from
+  // before Keycloak (no Keycloak user, so Keycloak had nothing to link to)
+  // or one waiting to be purged. Neither is taken over by a Google sign-in.
+  private async createGoogleAccount(claims: KeycloakTokenClaims) {
+    if (!claims.email) {
+      throw new BadRequestException(t('auth.googleSignInFailed'));
+    }
+    const existing = await this.userService.findByEmailWithPassword(
+      claims.email,
+    );
+    if (existing) {
+      throw new ConflictException(
+        t(
+          existing.deletedAt
+            ? 'user.emailPendingDeletion'
+            : 'auth.googleEmailNeedsPassword',
+        ),
+      );
+    }
+    return this.userService.createFromGoogle(
+      claims.sub,
+      claims.email,
+      claims.name,
+    );
+  }
+
+  // Keycloak down counts as "off": the button just isn't shown.
+  private async isGoogleEnabled(): Promise<boolean> {
+    const now = Date.now();
+    if (
+      this.googleStatus &&
+      now - this.googleStatus.checkedAt < GOOGLE_STATUS_TTL_MS
+    ) {
+      return this.googleStatus.enabled;
+    }
+    const enabled = await this.keycloakService
+      .isIdentityProviderEnabled(GOOGLE_IDP_ALIAS)
+      .catch(() => false);
+    this.googleStatus = { enabled, checkedAt: now };
+    return enabled;
   }
 
   // Signs one device out: its Keycloak session ends, and with it the

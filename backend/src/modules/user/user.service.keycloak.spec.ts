@@ -1,4 +1,4 @@
-import { ConflictException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { DataSource, Repository } from 'typeorm';
@@ -11,7 +11,9 @@ import {
 import { KeycloakService } from '../keycloak/keycloak.service';
 import { MinioService } from '../minio/minio.service';
 import { WalletService } from '../wallet/wallet.service';
+import { AccountDeletionCodeService } from './account-deletion-code.service';
 import { AccountDeletionCancellations } from './account-deletion.cancellations.service';
+import { DeletionReason } from './enums/deletion-reason.enum';
 import { AccountDeletionGuard } from './account-deletion.guard.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
@@ -36,6 +38,7 @@ describe('UserService and Keycloak', () => {
     save: jest.Mock;
     update: jest.Mock;
     exists: jest.Mock;
+    findOneByOrFail: jest.Mock;
     createQueryBuilder: jest.Mock;
   };
   let keycloak: jest.Mocked<
@@ -51,8 +54,15 @@ describe('UserService and Keycloak', () => {
       | 'sendVerifyEmail'
       | 'endAllSessions'
       | 'endOtherSessions'
+      | 'hasPassword'
+      | 'linkedIdentityProviders'
+      | 'unlinkIdentityProvider'
     >
   >;
+  let deletionCodes: jest.Mocked<
+    Pick<AccountDeletionCodeService, 'issue' | 'consume' | 'giveBack'>
+  >;
+  let deletionGuard: { assertDeletable: jest.Mock };
   let service: UserService;
   let storedUser: User | null;
 
@@ -66,6 +76,7 @@ describe('UserService and Keycloak', () => {
       save: jest.fn((user: User) => Promise.resolve({ ...user, id: 7 })),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
       exists: jest.fn().mockResolvedValue(false),
+      findOneByOrFail: jest.fn(() => Promise.resolve(storedUser)),
       // findByIdWithPassword
       createQueryBuilder: jest.fn(() => ({
         addSelect: jest.fn().mockReturnThis(),
@@ -84,7 +95,19 @@ describe('UserService and Keycloak', () => {
       sendVerifyEmail: jest.fn().mockResolvedValue(undefined),
       endAllSessions: jest.fn().mockResolvedValue(undefined),
       endOtherSessions: jest.fn().mockResolvedValue(undefined),
+      hasPassword: jest.fn().mockResolvedValue(true),
+      linkedIdentityProviders: jest.fn().mockResolvedValue([]),
+      unlinkIdentityProvider: jest.fn().mockResolvedValue(undefined),
     };
+    deletionCodes = {
+      issue: jest.fn().mockResolvedValue({
+        sentTo: 'g***@gmail.com',
+        expiresAt: new Date(),
+      }),
+      consume: jest.fn().mockResolvedValue(undefined),
+      giveBack: jest.fn().mockResolvedValue(undefined),
+    };
+    deletionGuard = { assertDeletable: jest.fn().mockResolvedValue(undefined) };
     service = new UserService(
       repository as unknown as Repository<User>,
       {} as MinioService,
@@ -93,11 +116,12 @@ describe('UserService and Keycloak', () => {
           key === 'FRONTEND_URL' ? 'http://localhost:3001' : undefined,
         getOrThrow: () => 'http://localhost:3000',
       } as unknown as ConfigService,
-      {} as AccountDeletionGuard,
+      deletionGuard as unknown as AccountDeletionGuard,
       {} as AccountDeletionCancellations,
       {} as WalletService,
       keycloak as unknown as KeycloakService,
       {} as DataSource,
+      deletionCodes as unknown as AccountDeletionCodeService,
     );
   });
 
@@ -334,5 +358,157 @@ describe('UserService and Keycloak', () => {
       'kc-7',
       'http://localhost:3001/lawyer/login?verified=1',
     );
+  });
+
+  describe('accounts made through Google', () => {
+    const googleUser = () =>
+      Object.assign(new User(), {
+        id: 9,
+        email: 'g@gmail.com',
+        role: Role.USER,
+        keycloakId: 'kc-g',
+        password: null,
+      });
+
+    it('creates a client account with only what Google gives, agreed to the terms', async () => {
+      await service.createFromGoogle('kc-g', 'g@gmail.com', ' Trần Thị G ');
+
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          email: 'g@gmail.com',
+          name: 'Trần Thị G',
+          phone: null,
+          dateOfBirth: null,
+          keycloakId: 'kc-g',
+          password: null,
+          role: Role.USER,
+          termsAcceptedAt: expect.any(Date) as Date,
+          termsVersion: expect.any(String) as string,
+        }),
+      );
+      expect(keycloak.createUser).not.toHaveBeenCalled();
+    });
+
+    it('names an account after its email when Google gave no name', async () => {
+      await service.createFromGoogle('kc-g', 'tran.g@gmail.com');
+
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'tran.g' }),
+      );
+    });
+
+    it('refuses an email another row holds', async () => {
+      repository.findOne.mockResolvedValue({ id: 3, deletedAt: null });
+
+      await expect(
+        service.createFromGoogle('kc-g', 'g@gmail.com', 'Trần Thị G'),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('reads the sign-in methods from Keycloak', async () => {
+      storedUser = googleUser();
+      keycloak.hasPassword.mockResolvedValue(false);
+      keycloak.linkedIdentityProviders.mockResolvedValue(['google']);
+
+      await expect(service.getSignInMethods(9)).resolves.toEqual({
+        password: false,
+        google: true,
+      });
+    });
+
+    it('counts an account not carried over yet as password-only', async () => {
+      storedUser = Object.assign(googleUser(), {
+        keycloakId: null,
+        password: 'hash',
+      });
+
+      await expect(service.getSignInMethods(9)).resolves.toEqual({
+        password: true,
+        google: false,
+      });
+      expect(keycloak.hasPassword).not.toHaveBeenCalled();
+    });
+
+    it('unlinks Google only from an account with a password', async () => {
+      storedUser = googleUser();
+      keycloak.linkedIdentityProviders.mockResolvedValue(['google']);
+      keycloak.hasPassword.mockResolvedValueOnce(false);
+
+      await expect(service.unlinkGoogle(9)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(keycloak.unlinkIdentityProvider).not.toHaveBeenCalled();
+
+      await expect(service.unlinkGoogle(9)).resolves.toEqual({
+        password: true,
+        google: false,
+      });
+      expect(keycloak.unlinkIdentityProvider).toHaveBeenCalledWith(
+        'kc-g',
+        'google',
+      );
+    });
+
+    describe('deleting the own account', () => {
+      let softDelete: jest.SpyInstance;
+      const reason = { reason: DeletionReason.NO_LONGER_NEEDED };
+
+      beforeEach(() => {
+        storedUser = googleUser();
+        softDelete = jest.spyOn(service, 'softDelete').mockResolvedValue(true);
+      });
+
+      it('takes the mailed code when there is no password', async () => {
+        keycloak.hasPassword.mockResolvedValue(false);
+
+        await service.deleteOwnAccount(9, { ...reason, code: '123456' });
+
+        expect(deletionCodes.consume).toHaveBeenCalledWith(9, '123456');
+        expect(softDelete).toHaveBeenCalledWith(9, 9, expect.anything());
+        expect(keycloak.passwordGrant).not.toHaveBeenCalled();
+      });
+
+      it('asks for the code, not a password, when there is no password', async () => {
+        keycloak.hasPassword.mockResolvedValue(false);
+
+        await expect(
+          service.deleteOwnAccount(9, { ...reason, password: 'guess' }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(softDelete).not.toHaveBeenCalled();
+      });
+
+      it('gives the code back when the deletion itself is refused', async () => {
+        keycloak.hasPassword.mockResolvedValue(false);
+        softDelete.mockRejectedValue(new ConflictException('money left'));
+
+        await expect(
+          service.deleteOwnAccount(9, { ...reason, code: '123456' }),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(deletionCodes.giveBack).toHaveBeenCalledWith(9);
+      });
+
+      it('still wants the password of an account that has one', async () => {
+        await expect(
+          service.deleteOwnAccount(9, { ...reason, code: '123456' }),
+        ).rejects.toBeInstanceOf(BadRequestException);
+        expect(deletionCodes.consume).not.toHaveBeenCalled();
+        expect(softDelete).not.toHaveBeenCalled();
+      });
+    });
+
+    it('mails a deletion code only to an account without a password', async () => {
+      storedUser = googleUser();
+      keycloak.hasPassword.mockResolvedValueOnce(true);
+
+      await expect(service.requestDeletionCode(9)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(deletionCodes.issue).not.toHaveBeenCalled();
+
+      keycloak.hasPassword.mockResolvedValueOnce(false);
+      await service.requestDeletionCode(9);
+      expect(deletionGuard.assertDeletable).toHaveBeenCalledWith(9);
+      expect(deletionCodes.issue).toHaveBeenCalledWith(storedUser);
+    });
   });
 });

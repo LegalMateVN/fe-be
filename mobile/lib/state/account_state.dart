@@ -43,6 +43,19 @@ final userProfileProvider = FutureProvider.autoDispose<UserProfile>(
   (ref) => ref.watch(accountServiceProvider).me(),
 );
 
+// How the signed-in account signs in; the screens as before (a password)
+// when the backend can't say.
+final signInMethodsProvider = FutureProvider.autoDispose<SignInMethods>((
+  ref,
+) async {
+  if (ref.watch(_userIdProvider) == null) return SignInMethods.passwordOnly;
+  try {
+    return await ref.watch(accountServiceProvider).signInMethods();
+  } on ApiException {
+    return SignInMethods.passwordOnly;
+  }
+});
+
 final deletionGraceDaysProvider = FutureProvider.autoDispose<int>(
   (ref) => ref.watch(accountServiceProvider).deletionGraceDays(),
 );

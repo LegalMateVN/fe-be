@@ -3,8 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import '../../models/account.dart';
 import '../../models/auth_user.dart';
 import '../../router/routes.dart';
+import '../../services/core/api_exception.dart';
 import '../../state/account_state.dart';
 import '../../state/auth_state.dart';
 import '../../state/messaging_state.dart';
@@ -18,6 +20,7 @@ import '../../widgets/layout/hero_scaffold.dart';
 import '../../widgets/layout/hero_top_bar.dart';
 import '../../widgets/layout/list_page_scaffold.dart';
 import '../../widgets/ui/count_badge.dart';
+import '../../widgets/ui/dialogs.dart';
 import '../../widgets/ui/menu_tile.dart';
 import '../../widgets/ui/stat_card.dart';
 
@@ -46,6 +49,8 @@ class AccountScreen extends ConsumerWidget {
     final wallet = ref.watch(walletSummaryProvider).value;
     final unread = ref.watch(unreadNotificationsProvider).value;
     final unreadMessages = ref.watch(unreadMessagesProvider).value ?? 0;
+    final signIn =
+        ref.watch(signInMethodsProvider).value ?? SignInMethods.passwordOnly;
     const gap = SizedBox(height: Space.sm);
 
     return HeroScaffold(
@@ -135,12 +140,35 @@ class AccountScreen extends ConsumerWidget {
           onTap: () => context.push(Routes.profile),
         ),
         gap,
-        MenuTile(
-          icon: Icons.lock_outline_rounded,
-          title: l10n.changePassword,
-          onTap: () => context.push(Routes.changePassword),
-        ),
+        // An account made through Google has no password to change: the
+        // forgot-password mail sets one (keycloak-auth.md).
+        if (signIn.password)
+          MenuTile(
+            icon: Icons.lock_outline_rounded,
+            title: l10n.changePassword,
+            onTap: () => context.push(Routes.changePassword),
+          )
+        else
+          MenuTile(
+            key: const Key('account.setPassword'),
+            icon: Icons.lock_reset_rounded,
+            title: l10n.setPassword,
+            subtitle: l10n.setPasswordHint,
+            onTap: () => _setPassword(context, ref, user.email),
+          ),
         gap,
+        // Google is for client accounts only.
+        if (user.role == UserRole.user) ...[
+          MenuTile(
+            key: const Key('account.google'),
+            icon: Icons.link_rounded,
+            title: l10n.googleSectionTitle,
+            subtitle: signIn.google ? l10n.googleLinked : l10n.googleNotLinked,
+            subtitleColor: signIn.google ? p.success : null,
+            onTap: () => _google(context, ref, signIn),
+          ),
+          gap,
+        ],
         MenuTile(
           key: const Key('account.legal'),
           icon: Icons.gavel_outlined,
@@ -175,5 +203,70 @@ class AccountScreen extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  // Mails the forgot-password link to the account's own address.
+  Future<void> _setPassword(
+    BuildContext context,
+    WidgetRef ref,
+    String email,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    final confirmed = await showConfirmDialog(
+      context,
+      title: l10n.setPassword,
+      message: l10n.setPasswordBody(email),
+      confirmLabel: l10n.setPasswordSend,
+      cancelLabel: l10n.cancel,
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      final message = await ref.read(authServiceProvider).forgotPassword(email);
+      if (context.mounted) showToast(context, message);
+    } on ApiException catch (error) {
+      if (context.mounted) {
+        showToast(context, error.message ?? l10n.connectionError);
+      }
+    }
+  }
+
+  // Linked: unlink after a confirmation, only with a password to fall back
+  // on. Not linked: how to link (signing in with Google on the sign-in
+  // screen, then the password once).
+  Future<void> _google(
+    BuildContext context,
+    WidgetRef ref,
+    SignInMethods signIn,
+  ) async {
+    final l10n = AppLocalizations.of(context);
+    if (!signIn.google || !signIn.password) {
+      await showInfoDialog(
+        context,
+        title: l10n.googleSectionTitle,
+        message: signIn.google
+            ? l10n.googleUnlinkNeedsPassword
+            : l10n.googleNotLinkedBody,
+        closeLabel: l10n.dialogClose,
+      );
+      return;
+    }
+    final confirmed = await showConfirmDialog(
+      context,
+      title: '${l10n.googleUnlink}?',
+      message: l10n.googleUnlinkConfirmBody,
+      confirmLabel: l10n.googleUnlinkConfirm,
+      cancelLabel: l10n.cancel,
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+    try {
+      final message = await ref.read(accountServiceProvider).unlinkGoogle();
+      ref.invalidate(signInMethodsProvider);
+      if (context.mounted) showToast(context, message);
+    } on ApiException catch (error) {
+      if (context.mounted) {
+        showToast(context, error.message ?? l10n.connectionError);
+      }
+    }
   }
 }

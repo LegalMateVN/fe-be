@@ -47,3 +47,12 @@ export interface ResetPasswordPayload {
   token: string;
   newPassword: string;
 }
+
+// Sign in with Google (keycloak-auth.md, "Đăng nhập bằng Google"): where to
+// send the browser, from GET /auth/google. enabled is false until Google is
+// set up on the Keycloak side; the buttons are hidden then.
+export interface GoogleSignInConfig {
+  enabled: boolean;
+  authorizationEndpoint: string;
+  clientId: string;
+}

@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 
 import { AuthShell } from "@/components/auth/auth-shell";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { RegisterForm } from "@/components/auth/register-form";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
@@ -36,6 +37,7 @@ function ClientRegisterPage() {
   return (
     <AuthShell portal="user" title={t("register.title")} subtitle={t("register.subtitle")}>
       <RegisterForm accountType="user" />
+      <GoogleSignInButton />
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         {t("register.hasAccount")}{" "}

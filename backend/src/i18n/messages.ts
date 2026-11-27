@@ -49,6 +49,10 @@ const vi = {
     'Hệ thống đăng nhập đang tạm gián đoạn, vui lòng thử lại sau ít phút',
   'auth.sessionExpired': 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại',
   'auth.loggedOut': 'Đã đăng xuất',
+  'auth.googleSignInFailed':
+    'Đăng nhập bằng Google không thành công, vui lòng thử lại',
+  'auth.googleEmailNeedsPassword':
+    'Email này đã có tài khoản LegalMateVN. Hãy đăng nhập bằng mật khẩu một lần, sau đó bạn có thể dùng Google',
 
   // validation — message dùng chung trong các DTO (class-validator)
   'validation.emailRequired': 'Email là bắt buộc',
@@ -83,6 +87,18 @@ const vi = {
   'user.emailPendingDeletion':
     'Email này thuộc một tài khoản đã bị xoá và đang chờ xoá vĩnh viễn',
   'user.passwordInvalid': 'Mật khẩu không đúng',
+  'user.deletionCodeSent': 'Đã gửi mã xác nhận xoá tài khoản tới email của bạn',
+  'user.deletionCodeCooldown':
+    'Bạn vừa yêu cầu mã, vui lòng chờ {seconds} giây rồi thử lại',
+  'user.deletionCodeInvalid': 'Mã xác nhận không đúng, còn {left} lần thử',
+  'user.deletionCodeExpired':
+    'Mã xác nhận đã hết hạn hoặc đã dùng hết số lần thử, vui lòng lấy mã mới',
+  'user.deletionCodeRequired': 'Vui lòng nhập mã xác nhận gồm 6 chữ số',
+  'user.deletionNeedsPassword':
+    'Tài khoản có mật khẩu: hãy xác nhận xoá bằng mật khẩu',
+  'user.googleUnlinked': 'Đã huỷ liên kết Google',
+  'user.googleUnlinkNeedsPassword':
+    'Hãy đặt mật khẩu trước khi huỷ liên kết Google, nếu không bạn sẽ không đăng nhập được nữa',
   'user.adminCannotBeDeleted': 'Không thể xoá tài khoản quản trị viên',
   'user.deleteAccountSuccess': 'Tài khoản đã được xoá',
   'user.restoreSuccess': 'Đã khôi phục tài khoản',
@@ -362,6 +378,12 @@ const vi = {
     'Mã có hiệu lực trong {minutes} phút và chỉ dùng được cho đúng yêu cầu này.',
   'mail.withdrawalCodeWarning':
     'Nếu bạn không yêu cầu rút tiền, đừng đưa mã này cho ai và hãy đổi mật khẩu ngay.',
+  'mail.deletionCodeSubject': 'Mã xác nhận xoá tài khoản LegalMateVN: {code}',
+  'mail.deletionCodeIntro':
+    'Bạn đang yêu cầu xoá tài khoản LegalMateVN. Mã xác nhận của bạn:',
+  'mail.deletionCodeExpiry': 'Mã có hiệu lực trong {minutes} phút.',
+  'mail.deletionCodeWarning':
+    'Nếu bạn không yêu cầu xoá tài khoản, đừng đưa mã này cho ai.',
   'mail.invoiceSubject':
     'Hóa đơn điện tử LegalMateVN – ký hiệu {series}, số {number}',
   'mail.invoiceGreeting': 'Xin chào {name},',
@@ -416,8 +438,7 @@ const vi = {
   'message.badCursor': 'Trang tin nhắn không hợp lệ',
   'message.no_active_consultation':
     'Chỉ nhắn tin được khi buổi tư vấn đang diễn ra, hoặc trước giờ hẹn {minutes} phút',
-  'message.consultation_ended':
-    'Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng',
+  'message.consultation_ended': 'Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng',
   'message.attachmentEmpty': 'File rỗng',
   'message.attachmentTooLarge': 'File tối đa 10MB',
   'message.attachmentTypeNotAllowed':
@@ -507,6 +528,9 @@ const en: Record<keyof typeof vi, string> = {
     'Sign-in is temporarily unavailable, please try again in a few minutes',
   'auth.sessionExpired': 'Your session has expired, please sign in again',
   'auth.loggedOut': 'Signed out',
+  'auth.googleSignInFailed': 'Signing in with Google failed, please try again',
+  'auth.googleEmailNeedsPassword':
+    'This email already has a LegalMateVN account. Sign in with its password once, then you can use Google',
 
   'validation.emailRequired': 'Email is required',
   'validation.emailInvalidFormat': 'Invalid email format',
@@ -542,6 +566,18 @@ const en: Record<keyof typeof vi, string> = {
   'user.emailPendingDeletion':
     'This email belongs to a deleted account waiting to be permanently removed',
   'user.passwordInvalid': 'Incorrect password',
+  'user.deletionCodeSent': 'An account deletion code was sent to your email',
+  'user.deletionCodeCooldown':
+    'You just asked for a code, please wait {seconds} seconds and try again',
+  'user.deletionCodeInvalid': 'Wrong confirmation code, {left} tries left',
+  'user.deletionCodeExpired':
+    'The confirmation code has expired or ran out of tries, please get a new one',
+  'user.deletionCodeRequired': 'Please enter the 6-digit confirmation code',
+  'user.deletionNeedsPassword':
+    'This account has a password: confirm the deletion with it',
+  'user.googleUnlinked': 'Google is no longer linked',
+  'user.googleUnlinkNeedsPassword':
+    'Set a password before unlinking Google, or you could no longer sign in',
   'user.adminCannotBeDeleted': 'Admin accounts cannot be deleted',
   'user.deleteAccountSuccess': 'Account deleted',
   'user.restoreSuccess': 'Account restored',
@@ -833,6 +869,12 @@ const en: Record<keyof typeof vi, string> = {
     'The code is valid for {minutes} minutes and only for this request.',
   'mail.withdrawalCodeWarning':
     "If you didn't ask to withdraw, don't share this code with anyone and change your password now.",
+  'mail.deletionCodeSubject': 'Your LegalMateVN account deletion code: {code}',
+  'mail.deletionCodeIntro':
+    'You asked to delete your LegalMateVN account. Your confirmation code:',
+  'mail.deletionCodeExpiry': 'The code works for {minutes} minutes.',
+  'mail.deletionCodeWarning':
+    'If you did not ask to delete your account, do not share this code with anyone.',
   'mail.invoiceSubject':
     'LegalMateVN e-invoice – series {series}, number {number}',
   'mail.invoiceGreeting': 'Hello {name},',

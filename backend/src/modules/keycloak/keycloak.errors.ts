@@ -23,6 +23,18 @@ export class KeycloakSessionError extends Error {
   }
 }
 
+// The authorization code from a sign-in in the browser (Google, through
+// Keycloak) wasn't accepted: already used, expired (Keycloak gives a minute),
+// or sent with another redirect_uri or PKCE verifier than it was issued for.
+// Keycloak answers 400 with invalid_grant or invalid_request.
+export class KeycloakCodeError extends Error {
+  constructor(readonly description?: string) {
+    super(
+      `Keycloak refused the authorization code: ${description ?? 'invalid'}`,
+    );
+  }
+}
+
 // The email already has a Keycloak user.
 export class KeycloakConflictError extends Error {
   constructor() {

@@ -90,7 +90,7 @@ rút gọn để trả lời nhanh.
 | Socket.IO + Redis làm broker | **Agora Signaling** | không phải tự dựng và giữ sống broker; Agora chỉ chở "hint" không mang nội dung, nên Agora chết thì chat vẫn chạy nhờ `GET /realtime/chat-sync` |
 | WebRTC P2P + Coturn/Metered (STUN/TURN) | **Agora RTC** | khỏi tự vận hành TURN — khoản hay vỡ nhất khi demo qua NAT; có luôn video |
 | Qdrant | **Elasticsearch** | ES đã cho hybrid KNN + BM25 hợp nhất RRF; thêm vector store thứ hai không đổi kết quả mà thêm một service phải chạy |
-| Keycloak | **Keycloak** (đúng đặc tả), sau trang đăng nhập của LegalMate | Keycloak giữ mật khẩu, phát token RS256 và gửi email xác nhận khi đăng ký; giữ trang đăng nhập riêng để giữ ba cổng và giao diện song ngữ. Thiết kế: [`keycloak-auth.md`](./keycloak-auth.md) |
+| Keycloak | **Keycloak** (đúng đặc tả), sau trang đăng nhập của LegalMate | Keycloak giữ mật khẩu, phát token RS256 và gửi email xác nhận khi đăng ký; giữ trang đăng nhập riêng để giữ ba cổng và giao diện song ngữ. Thiết kế: [`keycloak-auth.md`](./keycloak-auth.md). Thêm **đăng nhập bằng Google** cho khách hàng (Keycloak làm identity broker; email đã có tài khoản thì liên kết sau khi nhập mật khẩu) |
 | RabbitMQ | cron `@nestjs/schedule` | việc chạy tự động ở đây là **định kỳ** (hết hạn, bắt đầu, nhắc, chốt, đối soát, dọn), không phải hàng đợi giữa các service: một tiến trình, một DB, cron đặt cạnh code nó điều khiển |
 | Firebase Phone OTP cho giao dịch nhạy cảm | **OTP qua email** khi rút tiền | mã 6 số tới email đã được Keycloak xác thực, không tốn tiền SMS — xem dưới |
 

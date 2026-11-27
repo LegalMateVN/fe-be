@@ -4082,6 +4082,150 @@ abstract class AppLocalizations {
   /// **'Ảnh chụp màn hình bước {step}: {title}'**
   String guideImageLabel(int step, String title);
 
+  /// No description provided for @authOr.
+  ///
+  /// In vi, this message translates to:
+  /// **'hoặc'**
+  String get authOr;
+
+  /// No description provided for @continueWithGoogle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục với Google'**
+  String get continueWithGoogle;
+
+  /// No description provided for @googleTermsPrefix.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục với Google là bạn đồng ý với'**
+  String get googleTermsPrefix;
+
+  /// No description provided for @googleSignInFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng nhập bằng Google không thành công, vui lòng thử lại.'**
+  String get googleSignInFailed;
+
+  /// No description provided for @googleLawyerUsePassword.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản luật sư đăng nhập bằng email và mật khẩu.'**
+  String get googleLawyerUsePassword;
+
+  /// No description provided for @googleSectionTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng nhập bằng Google'**
+  String get googleSectionTitle;
+
+  /// No description provided for @googleLinked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã liên kết'**
+  String get googleLinked;
+
+  /// No description provided for @googleNotLinked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa liên kết'**
+  String get googleNotLinked;
+
+  /// No description provided for @googleNotLinkedBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Để liên kết, đăng xuất rồi bấm \"Tiếp tục với Google\" ở màn đăng nhập bằng tài khoản Google có cùng email này. Bạn sẽ cần nhập mật khẩu một lần để xác nhận.'**
+  String get googleNotLinkedBody;
+
+  /// No description provided for @googleUnlink.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ liên kết Google'**
+  String get googleUnlink;
+
+  /// No description provided for @googleUnlinkConfirmBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sau khi huỷ, bạn chỉ đăng nhập được bằng email và mật khẩu. Muốn dùng lại Google, bấm \"Tiếp tục với Google\" ở màn đăng nhập và nhập mật khẩu để liên kết lại.'**
+  String get googleUnlinkConfirmBody;
+
+  /// No description provided for @googleUnlinkConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Huỷ liên kết'**
+  String get googleUnlinkConfirm;
+
+  /// No description provided for @googleUnlinkNeedsPassword.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hãy đặt mật khẩu trước khi huỷ liên kết Google, nếu không bạn sẽ không đăng nhập được nữa.'**
+  String get googleUnlinkNeedsPassword;
+
+  /// No description provided for @setPassword.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt mật khẩu'**
+  String get setPassword;
+
+  /// No description provided for @setPasswordHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản đăng nhập bằng Google, chưa có mật khẩu'**
+  String get setPasswordHint;
+
+  /// No description provided for @setPasswordBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chúng tôi sẽ gửi liên kết đặt mật khẩu tới {email}. Đặt xong, bạn đăng nhập được bằng cả mật khẩu lẫn Google.'**
+  String setPasswordBody(String email);
+
+  /// No description provided for @setPasswordSend.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi email'**
+  String get setPasswordSend;
+
+  /// No description provided for @deleteCodeLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã xác nhận gửi qua email'**
+  String get deleteCodeLabel;
+
+  /// No description provided for @deleteCodeHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản đăng nhập bằng Google không có mật khẩu: bấm Gửi mã, rồi nhập mã 6 số trong email.'**
+  String get deleteCodeHint;
+
+  /// No description provided for @deleteCodeSent.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã gửi mã tới {email}. Mã có hiệu lực 10 phút.'**
+  String deleteCodeSent(String email);
+
+  /// No description provided for @deleteSendCode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi mã'**
+  String get deleteSendCode;
+
+  /// No description provided for @deleteResendCode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi lại'**
+  String get deleteResendCode;
+
+  /// No description provided for @deleteCodeRequired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập mã xác nhận gồm 6 chữ số.'**
+  String get deleteCodeRequired;
+
+  /// No description provided for @dialogClose.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đóng'**
+  String get dialogClose;
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

@@ -149,3 +149,22 @@ class AppNotification {
         readAt: DateTime.tryParse(json['readAt'] as String? ?? ''),
       );
 }
+
+// GET /users/me/sign-in-methods (keycloak-auth.md, "Đăng nhập bằng
+// Google"): an account made through Google has no password until one is
+// set, so it gets "Set a password" instead of "Change password" and
+// confirms its deletion with a mailed code.
+class SignInMethods {
+  const SignInMethods({required this.password, required this.google});
+
+  // What to assume when the backend can't say: the screens as before.
+  static const passwordOnly = SignInMethods(password: true, google: false);
+
+  final bool password;
+  final bool google;
+
+  factory SignInMethods.fromJson(Map<String, dynamic> json) => SignInMethods(
+    password: json['password'] as bool? ?? true,
+    google: json['google'] as bool? ?? false,
+  );
+}

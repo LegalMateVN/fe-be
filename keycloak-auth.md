@@ -218,7 +218,9 @@ Google (prompt=select_account) ──► Keycloak broker endpoint
   rồi dùng Google". Keycloak không có user để hỏi liên kết, và không lấy tài
   khoản đó mà không có mật khẩu. Email của tài khoản đang chờ xoá: `409`.
 - App mobile dùng đúng các API này, mở Keycloak bằng trình duyệt hệ thống
-  (Google chặn WebView nhúng) — chưa làm, xem bảng các bước.
+  (Google chặn WebView nhúng) và nhận code ở `legalmate://auth/google` (redirect
+  URI này do `npm run keycloak:google` thêm vào client). Máy thật chạy local thì
+  `adb reverse tcp:8080 tcp:8080` để trình duyệt của điện thoại mở được Keycloak.
 
 **Cấu hình Keycloak** (`backend/src/scripts/keycloak-google.ts`, chạy lại
 được nhiều lần):
@@ -279,7 +281,7 @@ kết), luật sư bị từ chối và không bị liên kết, callback giả 
 | G2 | Backend: `GET/POST /auth/google`, `GET /users/me/sign-in-methods`, `DELETE /users/me/sign-in-methods/google`, xoá tài khoản bằng mã (migration 063), `Users.phone` nullable (migration 064) | ✅ |
 | G3 | Web: nút Google + dòng điều khoản ở `/login`, `/register`, trang `/auth/google/callback`, trang hồ sơ (mục Google, đặt mật khẩu, xoá bằng mã, lưu được khi chưa có SĐT/ngày sinh) | ✅ |
 | G4 | Deploy: `GOOGLE_CLIENT_ID/SECRET` trong `.env`, `deploy.sh` chạy script, hướng dẫn tạo OAuth client ở [`deploy.md`](./deploy.md) | ✅ |
-| G5 | App mobile: nút Google (trình duyệt hệ thống + deep link), hồ sơ (ngày sinh có thể trống), xoá bằng mã | ⏳ chưa làm |
+| G5 | App mobile: nút Google (Chrome Auth Tab qua `flutter_web_auth_2`, về `legalmate://auth/google`), Đặt mật khẩu / Đăng nhập bằng Google ở menu Tài khoản, xoá bằng mã, hồ sơ lưu được khi chưa có SĐT / ngày sinh — chi tiết ở [`mobile-app.md`](./mobile-app.md) §10 | ✅ PR #124 |
 
 **OAuth client của Google** (khoá để Google biết app nào đang xin đăng
 nhập; một lần, miễn phí): làm theo [`deploy.md`](./deploy.md) §7.6 bước 6, với

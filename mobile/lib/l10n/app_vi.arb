@@ -1201,6 +1201,40 @@
       "title": { "type": "String" }
     }
   },
+  "authOr": "hoặc",
+  "continueWithGoogle": "Tiếp tục với Google",
+  "googleTermsPrefix": "Tiếp tục với Google là bạn đồng ý với",
+  "googleSignInFailed": "Đăng nhập bằng Google không thành công, vui lòng thử lại.",
+  "googleLawyerUsePassword": "Tài khoản luật sư đăng nhập bằng email và mật khẩu.",
+  "googleSectionTitle": "Đăng nhập bằng Google",
+  "googleLinked": "Đã liên kết",
+  "googleNotLinked": "Chưa liên kết",
+  "googleNotLinkedBody": "Để liên kết, đăng xuất rồi bấm \"Tiếp tục với Google\" ở màn đăng nhập bằng tài khoản Google có cùng email này. Bạn sẽ cần nhập mật khẩu một lần để xác nhận.",
+  "googleUnlink": "Huỷ liên kết Google",
+  "googleUnlinkConfirmBody": "Sau khi huỷ, bạn chỉ đăng nhập được bằng email và mật khẩu. Muốn dùng lại Google, bấm \"Tiếp tục với Google\" ở màn đăng nhập và nhập mật khẩu để liên kết lại.",
+  "googleUnlinkConfirm": "Huỷ liên kết",
+  "googleUnlinkNeedsPassword": "Hãy đặt mật khẩu trước khi huỷ liên kết Google, nếu không bạn sẽ không đăng nhập được nữa.",
+  "setPassword": "Đặt mật khẩu",
+  "setPasswordHint": "Tài khoản đăng nhập bằng Google, chưa có mật khẩu",
+  "setPasswordBody": "Chúng tôi sẽ gửi liên kết đặt mật khẩu tới {email}. Đặt xong, bạn đăng nhập được bằng cả mật khẩu lẫn Google.",
+  "@setPasswordBody": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "setPasswordSend": "Gửi email",
+  "deleteCodeLabel": "Mã xác nhận gửi qua email",
+  "deleteCodeHint": "Tài khoản đăng nhập bằng Google không có mật khẩu: bấm Gửi mã, rồi nhập mã 6 số trong email.",
+  "deleteCodeSent": "Đã gửi mã tới {email}. Mã có hiệu lực 10 phút.",
+  "@deleteCodeSent": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "deleteSendCode": "Gửi mã",
+  "deleteResendCode": "Gửi lại",
+  "deleteCodeRequired": "Vui lòng nhập mã xác nhận gồm 6 chữ số.",
+  "dialogClose": "Đóng",
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

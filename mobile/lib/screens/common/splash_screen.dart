@@ -17,7 +17,7 @@ class SplashScreen extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              BrandLogo(onBrand: true, size: 48),
+              BrandLogo(onBrand: true, size: 80, direction: Axis.vertical),
               SizedBox(height: Space.xl),
               SizedBox.square(
                 dimension: 24,

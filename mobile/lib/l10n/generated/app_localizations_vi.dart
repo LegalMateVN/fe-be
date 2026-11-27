@@ -3907,7 +3907,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get chatVoiceTapToRecord => 'Bấm để ghi âm';
 
   @override
-  String get chatVoiceTapToSpeak => 'Bấm rồi nói, lời nói sẽ hiện thành chữ';
+  String get chatVoiceTapToSpeak => 'Bấm rồi nói để chuyển thành văn bản';
 
   @override
   String get chatVoiceTapToStop => 'Bấm để dừng';

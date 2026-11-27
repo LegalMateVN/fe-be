@@ -6983,7 +6983,7 @@ abstract class AppLocalizations {
   /// No description provided for @chatVoiceTapToSpeak.
   ///
   /// In vi, this message translates to:
-  /// **'Bấm rồi nói, lời nói sẽ hiện thành chữ'**
+  /// **'Bấm rồi nói để chuyển thành văn bản'**
   String get chatVoiceTapToSpeak;
 
   /// No description provided for @chatVoiceTapToStop.

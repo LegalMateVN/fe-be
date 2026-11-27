@@ -98,6 +98,7 @@ export class ConsultationAttachmentService {
     conversationId: number,
     file: Express.Multer.File | undefined,
     durationMs: number,
+    waveform: number[] | null = null,
   ): Promise<MessageAttachment> {
     const mimeType = this.validate(
       file,
@@ -125,6 +126,7 @@ export class ConsultationAttachmentService {
       mimeType,
       size: valid.size,
       durationMs: Math.round(durationMs),
+      waveform,
     };
   }
 

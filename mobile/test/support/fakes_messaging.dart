@@ -160,11 +160,13 @@ Map<String, dynamic> attachmentJson({
   String mimeType = 'application/pdf',
   int size = 204800,
   int? durationMs,
+  List<int>? waveform,
 }) => {
   'fileName': fileName,
   'mimeType': mimeType,
   'size': size,
   'durationMs': durationMs,
+  'waveform': waveform,
   'url': 'http://localhost:23000/conversations/attachments/raw-file?token=t',
 };
 
@@ -524,6 +526,13 @@ class FakeVoiceRecorder implements VoiceRecorder {
   RecordedClip? clip;
   bool recording = false;
   bool cancelled = false;
+  final _levels = StreamController<double>.broadcast();
+
+  @override
+  Stream<double> get levels => _levels.stream;
+
+  // As the microphone would, while recording.
+  void hear(double level) => _levels.add(level);
 
   @override
   Future<RecorderError?> start() async {
@@ -536,7 +545,11 @@ class FakeVoiceRecorder implements VoiceRecorder {
   Future<RecordedClip?> stop() async {
     recording = false;
     return clip ??
-        (bytes: List<int>.filled(16, 1), duration: const Duration(seconds: 3));
+        (
+          bytes: List<int>.filled(16, 1),
+          duration: const Duration(seconds: 3),
+          waveform: const [10, 60, 100, 40],
+        );
   }
 
   @override

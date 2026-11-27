@@ -45,7 +45,14 @@ export class MessageAttachment {
   size: number;
   // Only on a voice clip: how long it plays, as the recorder measured it.
   durationMs?: number | null;
+  // Only on a voice clip: its loudness along its length (levels 0–100),
+  // drawn as the bubble's bars. Null on clips sent before it existed.
+  waveform?: number[] | null;
 }
+
+// A voice clip's waveform as the client sends it: 1 to 64 levels 0–100.
+export const MAX_VOICE_WAVEFORM_BARS = 64;
+export const VOICE_WAVEFORM_PATTERN = /^(100|\d{1,2})(,(100|\d{1,2})){0,63}$/;
 
 // What a reply quotes, snapshotted when it was sent so the quote reads the
 // same even after the original scrolls out of the loaded page. A recalled

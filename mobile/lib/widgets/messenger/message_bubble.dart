@@ -23,10 +23,13 @@ class MessageActions {
     required this.onJumpTo,
   });
 
-  // Null while the composer is closed: a reply is a message.
+  // Null while the room is closed: the thread is then read-only, so no
+  // replying, reacting or unsending — only copying.
   final VoidCallback? onReply;
-  final ValueChanged<String?> onReact;
-  final VoidCallback onRecall;
+  final ValueChanged<String?>? onReact;
+  final VoidCallback? onRecall;
+
+  bool get canAct => onReact != null;
   final ValueChanged<String> onJumpTo;
 }
 
@@ -177,7 +180,7 @@ class MessageBubble extends StatelessWidget {
           _Reactions(
             message: message,
             onToggle: (emoji, isMine) =>
-                actions?.onReact(isMine ? null : emoji),
+                actions?.onReact?.call(isMine ? null : emoji),
           ),
         Padding(
           padding: const EdgeInsets.only(top: 2, left: 4, right: 4),
@@ -208,10 +211,13 @@ class MessageBubble extends StatelessWidget {
               : _SwipeToReply(
                   key: Key('message.swipe.${message.id}'),
                   onReply: actions!.onReply,
-                  child: GestureDetector(
-                    onLongPress: () => _showMenu(context),
-                    child: body,
-                  ),
+                  child: actions!.canAct || message.caption.isNotEmpty
+                      ? _HoldToSelect(
+                          key: Key('message.hold.${message.id}'),
+                          onSelected: () => _showMenu(context),
+                          child: body,
+                        )
+                      : body,
                 ),
         ),
       ),
@@ -223,44 +229,73 @@ class MessageBubble extends StatelessWidget {
     final actions = this.actions!;
     final caption = message.caption;
     final recallable =
+        actions.onRecall != null &&
         message.mine &&
         DateTime.now().difference(message.createdAt) < recallWindow;
     final mine = message.myReaction?.emoji;
+    final preview = caption.isNotEmpty
+        ? caption
+        : message.type == MessageType.voice
+        ? l10n.chatQuoteVoice
+        : l10n.chatQuoteAttachment;
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
+      // Lighter than the default, so the held message stays clearly lit
+      // behind the sheet.
+      barrierColor: Colors.black.withValues(alpha: 0.25),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Which message this menu is for, in a line.
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: Space.page),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  for (final emoji in messageReactions)
-                    InkWell(
-                      key: Key('message.react.$emoji'),
-                      customBorder: const CircleBorder(),
-                      onTap: () => Navigator.pop(context, 'react:$emoji'),
-                      child: Container(
-                        padding: const EdgeInsets.all(Space.xs),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: emoji == mine
-                              ? context.palette.brand.withValues(alpha: 0.15)
-                              : null,
-                        ),
-                        child: Text(
-                          emoji,
-                          style: const TextStyle(fontSize: 28),
-                        ),
-                      ),
-                    ),
-                ],
+              padding: const EdgeInsets.fromLTRB(
+                Space.page,
+                0,
+                Space.page,
+                Space.xs,
+              ),
+              child: Text(
+                preview,
+                key: const Key('message.menu.preview'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium
+                    ?.copyWith(color: context.palette.textSecondary),
               ),
             ),
-            const Divider(),
+            if (actions.canAct) ...[
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: Space.page),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    for (final emoji in messageReactions)
+                      InkWell(
+                        key: Key('message.react.$emoji'),
+                        customBorder: const CircleBorder(),
+                        onTap: () => Navigator.pop(context, 'react:$emoji'),
+                        child: Container(
+                          padding: const EdgeInsets.all(Space.xs),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: emoji == mine
+                                ? context.palette.brand.withValues(alpha: 0.15)
+                                : null,
+                          ),
+                          child: Text(
+                            emoji,
+                            style: const TextStyle(fontSize: 28),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const Divider(),
+            ],
             if (actions.onReply != null)
               ListTile(
                 key: const Key('message.menu.reply'),
@@ -289,7 +324,7 @@ class MessageBubble extends StatelessWidget {
     if (choice == null || !context.mounted) return;
     if (choice.startsWith('react:')) {
       final emoji = choice.substring(6);
-      actions.onReact(emoji == mine ? null : emoji);
+      actions.onReact?.call(emoji == mine ? null : emoji);
     } else if (choice == 'reply') {
       actions.onReply?.call();
     } else if (choice == 'copy') {
@@ -304,7 +339,7 @@ class MessageBubble extends StatelessWidget {
         cancelLabel: l10n.cancel,
         destructive: true,
       );
-      if (confirmed) actions.onRecall();
+      if (confirmed) actions.onRecall?.call();
     }
   }
 }
@@ -356,6 +391,79 @@ class _Reactions extends StatelessWidget {
 }
 
 // Drag a message to the right to answer it, the way chat apps do.
+// Long-press on a message, as on Messenger: it sinks a little under the
+// finger, then — with a tap of the haptics — pops up lit while its menu is
+// open, so it is clear which message the reaction or reply is for.
+class _HoldToSelect extends StatefulWidget {
+  const _HoldToSelect({
+    super.key,
+    required this.onSelected,
+    required this.child,
+  });
+
+  // Opens the menu; the message stays lit until it closes.
+  final Future<void> Function() onSelected;
+  final Widget child;
+
+  @override
+  State<_HoldToSelect> createState() => _HoldToSelectState();
+}
+
+class _HoldToSelectState extends State<_HoldToSelect> {
+  bool _pressing = false;
+  bool _selected = false;
+
+  Future<void> _select() async {
+    HapticFeedback.mediumImpact();
+    setState(() {
+      _pressing = false;
+      _selected = true;
+    });
+    try {
+      await widget.onSelected();
+    } finally {
+      if (mounted) setState(() => _selected = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return GestureDetector(
+      onLongPressDown: (_) => setState(() => _pressing = true),
+      onLongPressCancel: () => setState(() => _pressing = false),
+      onLongPress: _select,
+      child: AnimatedScale(
+        key: const Key('message.holdScale'),
+        scale: _selected
+            ? 1.04
+            : _pressing
+            ? 0.97
+            : 1,
+        duration: Duration(milliseconds: _selected ? 160 : 220),
+        curve: _selected ? Curves.easeOutBack : Curves.easeOut,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(Radii.lg),
+            color: _selected ? p.textPrimary.withValues(alpha: 0.08) : null,
+            boxShadow: _selected
+                ? [
+                    BoxShadow(
+                      color: p.brand.withValues(alpha: 0.35),
+                      blurRadius: 18,
+                      spreadRadius: 1,
+                    ),
+                  ]
+                : null,
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
 class _SwipeToReply extends StatefulWidget {
   const _SwipeToReply({super.key, required this.onReply, required this.child});
 

@@ -1527,5 +1527,11 @@
   "chatVoicePause": "Pause",
   "chatVoiceDenied": "Microphone access was denied. Allow the microphone for the app and try again.",
   "chatVoiceFailed": "Could not record. Please try again.",
+  "chatVoiceOptions": "Voice message",
+  "chatVoiceModeRecording": "Send a recording",
+  "chatVoiceModeText": "Send as text",
+  "chatVoiceTapToRecord": "Tap to record",
+  "chatVoiceTapToSpeak": "Tap and speak, your words become text",
+  "chatVoiceTapToStop": "Tap to stop",
   "zzBlockHungEnd": ""
 }

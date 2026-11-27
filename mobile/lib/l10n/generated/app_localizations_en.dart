@@ -3957,5 +3957,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatVoiceFailed => 'Could not record. Please try again.';
 
   @override
+  String get chatVoiceOptions => 'Voice message';
+
+  @override
+  String get chatVoiceModeRecording => 'Send a recording';
+
+  @override
+  String get chatVoiceModeText => 'Send as text';
+
+  @override
+  String get chatVoiceTapToRecord => 'Tap to record';
+
+  @override
+  String get chatVoiceTapToSpeak => 'Tap and speak, your words become text';
+
+  @override
+  String get chatVoiceTapToStop => 'Tap to stop';
+
+  @override
   String get zzBlockHungEnd => '';
 }

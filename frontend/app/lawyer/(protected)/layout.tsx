@@ -1,10 +1,11 @@
 "use client";
 
-import { Banknote, BookOpen, BotMessageSquare, BriefcaseBusiness, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, ScrollText, User as UserIcon, UserRound, Wallet } from "lucide-react";
+import { Banknote, BookOpen, BotMessageSquare, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, ScrollText, User as UserIcon, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
 import { ChatWidget } from "@/components/chat-widget";
 import { HeaderMenu } from "@/components/header-menu";
 import { IncomingInstantRequest } from "@/components/lawyer/incoming-instant-request";
@@ -127,9 +128,7 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
             href="/lawyer/profile"
             className="flex h-16 items-center gap-3 p-4 transition-colors hover:bg-accent"
           >
-            <span className="rounded-lg bg-primary p-1.5">
-              <BriefcaseBusiness className="size-5 text-primary-foreground" />
-            </span>
+            <BrandMark />
             <span className="leading-tight">
               <span className="block text-lg font-bold text-foreground">LegalMateVN</span>
               <span className="block text-xs text-muted-foreground">{t("lawyerNav.portalTitle")}</span>

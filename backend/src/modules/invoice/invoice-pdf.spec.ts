@@ -62,6 +62,15 @@ describe('invoiceDocument', () => {
     expect(invoiceDocument(data).watermark).toBeUndefined();
   });
 
+  it('puts the LM logo above the seller brand', () => {
+    const header = invoiceDocument(data).content as {
+      columns: { stack: { image?: string }[] }[];
+    }[];
+    const [logo] = header[0].columns[0].stack;
+    // A data URL: pdfmake is allowed to read nothing but its fonts.
+    expect(logo.image).toMatch(/^data:image\/png;base64,iVBORw0KGgo/);
+  });
+
   it('stamps a cancelled or replaced invoice', () => {
     expect(
       invoiceDocument({ ...data, status: InvoiceStatus.CANCELLED }).watermark,

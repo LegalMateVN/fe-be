@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowRight, BookOpen, Bot, CalendarCheck, ChevronDown, CircleHelp, ListOrdered, LogOut, Menu, MessageSquare, Scale, ScrollText, User as UserIcon, UserRoundSearch, Wallet } from "lucide-react";
+import { ArrowRight, BookOpen, Bot, CalendarCheck, ChevronDown, CircleHelp, ListOrdered, LogOut, Menu, MessageSquare, ScrollText, User as UserIcon, UserRoundSearch, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
 import { HeaderMenu } from "@/components/header-menu";
 import { practiceAreaIcon, practiceAreaName } from "@/components/home/home-shared";
 import { NotificationBell } from "@/components/notification-bell";
@@ -147,9 +148,7 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
           )}
         >
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <span className="rounded-lg bg-white p-1.5">
-              <Scale className="size-5 text-primary" />
-            </span>
+            <BrandMark />
             <span className="text-lg font-bold">LegalMateVN</span>
           </Link>
 

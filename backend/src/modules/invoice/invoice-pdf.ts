@@ -1,3 +1,4 @@
+import { readFileSync } from 'fs';
 import * as path from 'path';
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import { InvoiceStatus } from './enums/invoice.enums';
@@ -74,6 +75,17 @@ export interface InvoicePdfData {
 const ACCENT = '#1e3a8a';
 const MUTED = '#475569';
 
+// The LM logo, drawn with the app's and the web's from one source by
+// mobile/tool/brand_assets.py (nest-cli.json copies it into dist). Handed to
+// pdfmake as a data URL: it may read only its fonts from disk.
+let logo: string | null = null;
+function logoDataUrl(): string {
+  logo ??= `data:image/png;base64,${readFileSync(
+    path.join(__dirname, 'assets', 'logo-mark.png'),
+  ).toString('base64')}`;
+  return logo;
+}
+
 export function renderInvoicePdf(data: InvoicePdfData): Promise<Buffer> {
   return loadPdfmake().createPdf(invoiceDocument(data)).getBuffer();
 }
@@ -131,6 +143,7 @@ function header(data: InvoicePdfData): Content {
       {
         width: 120,
         stack: [
+          { image: logoDataUrl(), fit: [46, 35], margin: [0, 0, 0, 3] },
           { text: 'LegalMateVN', bold: true, fontSize: 15, color: ACCENT },
           {
             text: 'Nền tảng tư vấn pháp lý',

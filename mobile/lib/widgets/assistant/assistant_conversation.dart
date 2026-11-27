@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/assistant_state.dart';
 import '../../state/composer_state.dart';
 import '../../state/thinking_level_state.dart';
+import '../layout/tab_reselect.dart';
 import '../ui/state_views.dart';
 import 'chat_composer.dart';
 import 'chat_message_view.dart';
@@ -93,17 +94,23 @@ class _AssistantConversationState extends ConsumerState<AssistantConversation> {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: body),
-        ChatComposer(
-          controller: _input,
-          sending: state.sending,
-          onSend: _send,
-          onStop: controller.stop,
-        ),
-      ],
+    // As the client's AI tab: back to the newest message (the reversed
+    // list's start) and fetch again.
+    return TabReselectListener(
+      controller: _scroll,
+      onReload: controller.reload,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: body),
+          ChatComposer(
+            controller: _input,
+            sending: state.sending,
+            onSend: _send,
+            onStop: controller.stop,
+          ),
+        ],
+      ),
     );
   }
 }

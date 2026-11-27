@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'tab_reselect.dart';
+
 // The tab pages of a StatefulShellRoute, switched with a sideways slide like
 // a pushed page: a tab to the right comes in from the right, one to the left
 // from the left, and the page it covers drifts a little the other way. Every
@@ -92,7 +94,7 @@ class _SlidingBranchesState extends State<SlidingBranches>
             ignoring: previous != null,
             child: FractionalTranslation(
               translation: offset,
-              child: widget.children[i],
+              child: TabBranch(index: i, child: widget.children[i]),
             ),
           ),
         ),

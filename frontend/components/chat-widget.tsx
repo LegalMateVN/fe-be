@@ -1,9 +1,10 @@
 "use client";
 
-import { BotMessageSquare, Scale, X } from "lucide-react";
+import { BotMessageSquare, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
 import ChatInterface from "@/components/chat-interface";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
@@ -150,9 +151,7 @@ function GuestPanel({ onClose }: { onClose: () => void }) {
   return (
     <>
       <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border px-4">
-        <div className="rounded-lg bg-primary p-1.5">
-          <Scale className="size-4 text-primary-foreground" />
-        </div>
+        <BrandMark size={28} />
         <span className="font-bold">LegalMateVN AI</span>
         <Button
           variant="ghost"

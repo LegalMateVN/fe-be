@@ -107,8 +107,12 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
           .read(accountServiceProvider)
           .updateProfile(
             name: _name.text.trim(),
-            phone: _phone.text.trim(),
-            dateOfBirth: DateFormat('yyyy-MM-dd').format(_dateOfBirth!),
+            // Left empty (an account made through Google has neither yet):
+            // not sent, so it stays as it is.
+            phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+            dateOfBirth: _dateOfBirth == null
+                ? null
+                : DateFormat('yyyy-MM-dd').format(_dateOfBirth!),
           );
       await ref
           .read(authControllerProvider.notifier)
@@ -160,20 +164,22 @@ class _ProfileFormState extends ConsumerState<_ProfileForm> {
                 controller: _phone,
                 fieldKey: const Key('profile.phone'),
                 label: l10n.phone,
-                required: true,
                 keyboardType: TextInputType.phone,
-                validator: l10n.phoneError,
+                validator: (value) => (value ?? '').trim().isEmpty
+                    ? null
+                    : l10n.phoneError(value),
               ),
               gap,
               AppTextField(
                 key: const Key('profile.dateOfBirth'),
                 controller: _dateText,
                 label: l10n.dateOfBirth,
-                required: true,
                 readOnly: true,
                 clearable: false,
                 onTap: _pickDate,
-                validator: (_) => l10n.dateOfBirthError(_dateOfBirth),
+                validator: (_) => _dateOfBirth == null
+                    ? null
+                    : l10n.dateOfBirthError(_dateOfBirth),
                 trailing: const Padding(
                   padding: EdgeInsets.all(Space.sm),
                   child: Icon(Icons.calendar_today_outlined),

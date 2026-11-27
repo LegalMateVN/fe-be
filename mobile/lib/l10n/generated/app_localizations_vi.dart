@@ -2313,6 +2313,89 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get authOr => 'hoặc';
+
+  @override
+  String get continueWithGoogle => 'Tiếp tục với Google';
+
+  @override
+  String get googleTermsPrefix => 'Tiếp tục với Google là bạn đồng ý với';
+
+  @override
+  String get googleSignInFailed =>
+      'Đăng nhập bằng Google không thành công, vui lòng thử lại.';
+
+  @override
+  String get googleLawyerUsePassword =>
+      'Tài khoản luật sư đăng nhập bằng email và mật khẩu.';
+
+  @override
+  String get googleSectionTitle => 'Đăng nhập bằng Google';
+
+  @override
+  String get googleLinked => 'Đã liên kết';
+
+  @override
+  String get googleNotLinked => 'Chưa liên kết';
+
+  @override
+  String get googleNotLinkedBody =>
+      'Để liên kết, đăng xuất rồi bấm \"Tiếp tục với Google\" ở màn đăng nhập bằng tài khoản Google có cùng email này. Bạn sẽ cần nhập mật khẩu một lần để xác nhận.';
+
+  @override
+  String get googleUnlink => 'Huỷ liên kết Google';
+
+  @override
+  String get googleUnlinkConfirmBody =>
+      'Sau khi huỷ, bạn chỉ đăng nhập được bằng email và mật khẩu. Muốn dùng lại Google, bấm \"Tiếp tục với Google\" ở màn đăng nhập và nhập mật khẩu để liên kết lại.';
+
+  @override
+  String get googleUnlinkConfirm => 'Huỷ liên kết';
+
+  @override
+  String get googleUnlinkNeedsPassword =>
+      'Hãy đặt mật khẩu trước khi huỷ liên kết Google, nếu không bạn sẽ không đăng nhập được nữa.';
+
+  @override
+  String get setPassword => 'Đặt mật khẩu';
+
+  @override
+  String get setPasswordHint =>
+      'Tài khoản đăng nhập bằng Google, chưa có mật khẩu';
+
+  @override
+  String setPasswordBody(String email) {
+    return 'Chúng tôi sẽ gửi liên kết đặt mật khẩu tới $email. Đặt xong, bạn đăng nhập được bằng cả mật khẩu lẫn Google.';
+  }
+
+  @override
+  String get setPasswordSend => 'Gửi email';
+
+  @override
+  String get deleteCodeLabel => 'Mã xác nhận gửi qua email';
+
+  @override
+  String get deleteCodeHint =>
+      'Tài khoản đăng nhập bằng Google không có mật khẩu: bấm Gửi mã, rồi nhập mã 6 số trong email.';
+
+  @override
+  String deleteCodeSent(String email) {
+    return 'Đã gửi mã tới $email. Mã có hiệu lực 10 phút.';
+  }
+
+  @override
+  String get deleteSendCode => 'Gửi mã';
+
+  @override
+  String get deleteResendCode => 'Gửi lại';
+
+  @override
+  String get deleteCodeRequired => 'Vui lòng nhập mã xác nhận gồm 6 chữ số.';
+
+  @override
+  String get dialogClose => 'Đóng';
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

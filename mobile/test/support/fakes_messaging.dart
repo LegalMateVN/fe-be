@@ -546,6 +546,28 @@ class FakeVoiceRecorder implements VoiceRecorder {
   }
 }
 
+// The phone's speech to text: hears `words` once started.
+class FakeVoiceInput implements VoiceInput {
+  FakeVoiceInput({this.words = ''});
+
+  final String words;
+  bool listening = false;
+
+  @override
+  Future<VoiceError?> start({
+    required String languageCode,
+    required void Function(String text) onText,
+    required void Function() onStopped,
+  }) async {
+    listening = true;
+    if (words.isNotEmpty) onText(words);
+    return null;
+  }
+
+  @override
+  Future<void> stop() async => listening = false;
+}
+
 class FakeClipPlayer implements ClipPlayer {
   final played = <String>[];
   final _playing = StreamController<bool>.broadcast();

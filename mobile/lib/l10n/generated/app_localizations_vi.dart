@@ -3895,5 +3895,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get chatVoiceFailed => 'Không ghi âm được. Vui lòng thử lại.';
 
   @override
+  String get chatVoiceOptions => 'Tin nhắn giọng nói';
+
+  @override
+  String get chatVoiceModeRecording => 'Gửi bản ghi âm';
+
+  @override
+  String get chatVoiceModeText => 'Gửi dạng văn bản';
+
+  @override
+  String get chatVoiceTapToRecord => 'Bấm để ghi âm';
+
+  @override
+  String get chatVoiceTapToSpeak => 'Bấm rồi nói, lời nói sẽ hiện thành chữ';
+
+  @override
+  String get chatVoiceTapToStop => 'Bấm để dừng';
+
+  @override
   String get zzBlockHungEnd => '';
 }

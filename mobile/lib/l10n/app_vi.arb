@@ -1960,6 +1960,12 @@
   "chatVoicePause": "Tạm dừng",
   "chatVoiceDenied": "Không có quyền dùng micro. Hãy cấp quyền micro cho ứng dụng rồi thử lại.",
   "chatVoiceFailed": "Không ghi âm được. Vui lòng thử lại.",
+  "chatVoiceOptions": "Tin nhắn giọng nói",
+  "chatVoiceModeRecording": "Gửi bản ghi âm",
+  "chatVoiceModeText": "Gửi dạng văn bản",
+  "chatVoiceTapToRecord": "Bấm để ghi âm",
+  "chatVoiceTapToSpeak": "Bấm rồi nói, lời nói sẽ hiện thành chữ",
+  "chatVoiceTapToStop": "Bấm để dừng",
   "zzBlockHungEnd": "",
   "@zzBlockHungEnd": {
     "description": "Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line."

@@ -15,6 +15,7 @@ import '../../widgets/layout/list_page_scaffold.dart';
 import '../../widgets/ui/app_chip.dart';
 import '../../widgets/ui/app_search_bar.dart';
 import '../../widgets/ui/circle_icon_button.dart';
+import '../../widgets/layout/tab_reselect.dart';
 
 // The web's /lawyers: search by name, quick chips and full filters, sort,
 // and the list loads more as it scrolls.
@@ -28,6 +29,7 @@ class LawyerSearchScreen extends ConsumerStatefulWidget {
 class _LawyerSearchScreenState extends ConsumerState<LawyerSearchScreen> {
   final _search = TextEditingController();
   final _scroll = ScrollController();
+  final _refreshKey = GlobalKey<RefreshIndicatorState>();
   Timer? _debounce;
 
   LawyerSearchController get _controller =>
@@ -70,86 +72,92 @@ class _LawyerSearchScreenState extends ConsumerState<LawyerSearchScreen> {
       if ((next ?? '') != _search.text) _search.text = next ?? '';
     });
 
-    return ListPageScaffold(
-      title: l10n.lawyerSearchTitle,
-      actions: [
-        CircleIconButton(
-          key: const Key('lawyers.sort'),
-          icon: Icons.swap_vert_rounded,
-          tooltip: l10n.sortBy,
-          onPressed: () async {
-            final sort = await SortSheet.show(context, query.sort);
-            if (sort != null) _controller.search(query.copyWith(sort: sort));
-          },
-        ),
-        CircleIconButton(
-          key: const Key('lawyers.filters'),
-          icon: Icons.tune_rounded,
-          tooltip: l10n.filters,
-          badge: query.filterCount,
-          onPressed: () async {
-            final next = await LawyerFilterSheet.show(context, query);
-            if (next != null) _controller.search(next);
-          },
-        ),
-      ],
-      search: AppSearchBar(
-        fieldKey: const Key('lawyers.search'),
-        controller: _search,
-        hint: l10n.lawyerSearchPlaceholder,
-        onChanged: _onSearchChanged,
-      ),
-      filters: ChipRow(
-        children: [
-          AppChip(
-            key: const Key('lawyers.chip.now'),
-            icon: Icons.bolt_rounded,
-            label: l10n.statusAvailableNow,
-            selected: query.availableNow,
-            onTap: () => _controller.search(
-              query.copyWith(availableNow: !query.availableNow),
-            ),
+    return TabReselectListener(
+      controller: _scroll,
+      refreshKey: _refreshKey,
+      onReload: _controller.refresh,
+      child: ListPageScaffold(
+        title: l10n.lawyerSearchTitle,
+        actions: [
+          CircleIconButton(
+            key: const Key('lawyers.sort'),
+            icon: Icons.swap_vert_rounded,
+            tooltip: l10n.sortBy,
+            onPressed: () async {
+              final sort = await SortSheet.show(context, query.sort);
+              if (sort != null) _controller.search(query.copyWith(sort: sort));
+            },
           ),
-          for (final area in areas)
+          CircleIconButton(
+            key: const Key('lawyers.filters'),
+            icon: Icons.tune_rounded,
+            tooltip: l10n.filters,
+            badge: query.filterCount,
+            onPressed: () async {
+              final next = await LawyerFilterSheet.show(context, query);
+              if (next != null) _controller.search(next);
+            },
+          ),
+        ],
+        search: AppSearchBar(
+          fieldKey: const Key('lawyers.search'),
+          controller: _search,
+          hint: l10n.lawyerSearchPlaceholder,
+          onChanged: _onSearchChanged,
+        ),
+        filters: ChipRow(
+          children: [
             AppChip(
-              label: area.label(l10n.localeName),
-              selected: query.practiceArea == area.slug,
+              key: const Key('lawyers.chip.now'),
+              icon: Icons.bolt_rounded,
+              label: l10n.statusAvailableNow,
+              selected: query.availableNow,
               onTap: () => _controller.search(
-                query.copyWith(
-                  practiceArea: () =>
-                      query.practiceArea == area.slug ? null : area.slug,
+                query.copyWith(availableNow: !query.availableNow),
+              ),
+            ),
+            for (final area in areas)
+              AppChip(
+                label: area.label(l10n.localeName),
+                selected: query.practiceArea == area.slug,
+                onTap: () => _controller.search(
+                  query.copyWith(
+                    practiceArea: () =>
+                        query.practiceArea == area.slug ? null : area.slug,
+                  ),
                 ),
               ),
-            ),
-        ],
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (!state.loading)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.page,
-                0,
-                Space.page,
-                Space.xs,
+          ],
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (!state.loading)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  Space.page,
+                  0,
+                  Space.page,
+                  Space.xs,
+                ),
+                child: Text(
+                  '${l10n.lawyerResultCount(state.total)} · ${l10n.sortLabel(query.sort)}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ),
-              child: Text(
-                '${l10n.lawyerResultCount(state.total)} · ${l10n.sortLabel(query.sort)}',
-                style: Theme.of(context).textTheme.bodySmall,
+            Expanded(
+              child: LawyerResults(
+                state: state,
+                controller: _scroll,
+                onRetry: _controller.refresh,
+                onLoadMore: _controller.loadMore,
+                onRefresh: _controller.refresh,
+                onClearFilters: () => _controller.search(query.clearFilters()),
+                refreshKey: _refreshKey,
               ),
             ),
-          Expanded(
-            child: LawyerResults(
-              state: state,
-              controller: _scroll,
-              onRetry: _controller.refresh,
-              onLoadMore: _controller.loadMore,
-              onRefresh: _controller.refresh,
-              onClearFilters: () => _controller.search(query.clearFilters()),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

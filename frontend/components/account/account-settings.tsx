@@ -14,9 +14,19 @@ import {
   Save,
   ShieldCheck,
   Trash2,
+  Unlink,
   User,
 } from "lucide-react";
 
+import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { AvatarZoom } from "@/components/ui/avatar-zoom";
 import { Badge } from "@/components/ui/badge";
@@ -25,10 +35,11 @@ import { Input } from "@/components/ui/input";
 import { DeleteAccountSection } from "@/components/delete-account-section";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { getDateOfBirthError, getPasswordError } from "@/lib/validation";
+import { forgotPassword } from "@/services/auth.service";
 import * as userService from "@/services/user.service";
 import { useAuthStore } from "@/store/auth-store";
 import type { AuthUser } from "@/types/auth";
-import type { User as UserProfile } from "@/types/user";
+import type { SignInMethods, User as UserProfile } from "@/types/user";
 import { useTranslation } from "@/hooks/use-translation";
 import type { Locale } from "@/store/locale-store";
 import { translate } from "@/lib/i18n/translations";
@@ -106,6 +117,12 @@ export function AccountSettings() {
   const [confirmPasswordFieldError, setConfirmPasswordFieldError] = useState<
     string | undefined
   >();
+
+  // null until loaded: the password form and the deletion dialog wait for
+  // it, so an account made through Google never sees a form it can't use.
+  const [signInMethods, setSignInMethods] = useState<SignInMethods | null>(
+    null,
+  );
 
   const userName = user?.name || t("common.user");
   const userId = user?.id;
@@ -198,6 +215,15 @@ export function AccountSettings() {
     }
 
     void loadProfile();
+    userService
+      .getSignInMethods()
+      .then((methods) => {
+        if (!ignore) setSignInMethods(methods);
+      })
+      // Unknown: behave as before (the password form, password to delete).
+      .catch(() => {
+        if (!ignore) setSignInMethods({ password: true, google: false });
+      });
 
     return () => {
       ignore = true;
@@ -225,10 +251,12 @@ export function AccountSettings() {
     setIsSavingProfile(true);
 
     try {
+      // Left empty (an account made through Google has neither yet): not
+      // sent, so the backend doesn't check an empty value.
       const updatedUser = await userService.updateCurrentUser({
         name,
-        phone,
-        dateOfBirth,
+        phone: phone.trim() || undefined,
+        dateOfBirth: dateOfBirth || undefined,
       });
 
       updateStoredUser(toAuthUser(updatedUser));
@@ -504,114 +532,277 @@ export function AccountSettings() {
             )}
           </section>
 
-          <section className="rounded-lg border bg-card p-5 shadow-sm">
-            <div className="mb-5">
-              <h2 className="text-lg font-semibold">
-                {t("profile.changePasswordTitle")}
-              </h2>
-            </div>
+          {signInMethods && !signInMethods.password && (
+            <SetPasswordSection email={user.email} />
+          )}
 
-            <form
-              className="grid gap-4"
-              onSubmit={handleChangePassword}
-              noValidate
-            >
-              <Field
-                icon={<LockKeyhole className="size-4" />}
-                id="current-password"
-                label={t("profile.currentPasswordLabel")}
+          {signInMethods?.password && (
+            <section className="rounded-lg border bg-card p-5 shadow-sm">
+              <div className="mb-5">
+                <h2 className="text-lg font-semibold">
+                  {t("profile.changePasswordTitle")}
+                </h2>
+              </div>
+
+              <form
+                className="grid gap-4"
+                onSubmit={handleChangePassword}
+                noValidate
               >
-                <Input
-                  id="current-password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder={t("profile.currentPasswordPlaceholder")}
-                  className="h-11 pl-10"
-                />
-              </Field>
-
-              <div className="grid gap-4 sm:grid-cols-2">
                 <Field
                   icon={<LockKeyhole className="size-4" />}
-                  id="new-password"
-                  label={t("profile.newPasswordLabel")}
-                  note={
-                    newPasswordFieldError ? (
-                      <p className="mt-1 text-xs text-destructive">
-                        {newPasswordFieldError}
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {t("register.passwordHint")}
-                      </p>
-                    )
-                  }
+                  id="current-password"
+                  label={t("profile.currentPasswordLabel")}
                 >
                   <Input
+                    id="current-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder={t("profile.currentPasswordPlaceholder")}
+                    className="h-11 pl-10"
+                  />
+                </Field>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Field
+                    icon={<LockKeyhole className="size-4" />}
                     id="new-password"
-                    type="password"
-                    autoComplete="new-password"
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder={t("common.minPasswordPlaceholder")}
-                    className="h-11 pl-10"
-                    aria-invalid={Boolean(newPasswordFieldError)}
-                  />
-                </Field>
+                    label={t("profile.newPasswordLabel")}
+                    note={
+                      newPasswordFieldError ? (
+                        <p className="mt-1 text-xs text-destructive">
+                          {newPasswordFieldError}
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {t("register.passwordHint")}
+                        </p>
+                      )
+                    }
+                  >
+                    <Input
+                      id="new-password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder={t("common.minPasswordPlaceholder")}
+                      className="h-11 pl-10"
+                      aria-invalid={Boolean(newPasswordFieldError)}
+                    />
+                  </Field>
 
-                <Field
-                  icon={<KeyRound className="size-4" />}
-                  id="confirm-password"
-                  label={t("common.confirmPassword")}
-                  note={
-                    confirmPasswordFieldError && (
-                      <p className="mt-1 text-xs text-destructive">
-                        {confirmPasswordFieldError}
-                      </p>
-                    )
-                  }
-                >
-                  <Input
+                  <Field
+                    icon={<KeyRound className="size-4" />}
                     id="confirm-password"
-                    type="password"
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder={t("profile.confirmNewPasswordPlaceholder")}
-                    className="h-11 pl-10"
-                    aria-invalid={Boolean(confirmPasswordFieldError)}
-                  />
-                </Field>
-              </div>
+                    label={t("common.confirmPassword")}
+                    note={
+                      confirmPasswordFieldError && (
+                        <p className="mt-1 text-xs text-destructive">
+                          {confirmPasswordFieldError}
+                        </p>
+                      )
+                    }
+                  >
+                    <Input
+                      id="confirm-password"
+                      type="password"
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder={t("profile.confirmNewPasswordPlaceholder")}
+                      className="h-11 pl-10"
+                      aria-invalid={Boolean(confirmPasswordFieldError)}
+                    />
+                  </Field>
+                </div>
 
-              <FeedbackMessage type="error" message={passwordError} />
-              <FeedbackMessage type="success" message={passwordSuccess} />
+                <FeedbackMessage type="error" message={passwordError} />
+                <FeedbackMessage type="success" message={passwordSuccess} />
 
-              <div className="flex justify-end pt-2">
-                <Button
-                  type="submit"
-                  disabled={isChangingPassword}
-                  className="h-10 w-full sm:w-auto"
-                >
-                  {isChangingPassword ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : (
-                    <KeyRound className="size-4" />
-                  )}
-                  {isChangingPassword
-                    ? t("profile.updatingPassword")
-                    : t("profile.updatePasswordButton")}
-                </Button>
-              </div>
-            </form>
-          </section>
+                <div className="flex justify-end pt-2">
+                  <Button
+                    type="submit"
+                    disabled={isChangingPassword}
+                    className="h-10 w-full sm:w-auto"
+                  >
+                    {isChangingPassword ? (
+                      <Loader2 className="size-4 animate-spin" />
+                    ) : (
+                      <KeyRound className="size-4" />
+                    )}
+                    {isChangingPassword
+                      ? t("profile.updatingPassword")
+                      : t("profile.updatePasswordButton")}
+                  </Button>
+                </div>
+              </form>
+            </section>
+          )}
 
-          {user.role !== "admin" && <DeleteAccountSection />}
+          {user.role === "user" && signInMethods && (
+            <GoogleSection
+              methods={signInMethods}
+              onChange={setSignInMethods}
+            />
+          )}
+
+          {user.role !== "admin" && signInMethods && (
+            <DeleteAccountSection hasPassword={signInMethods.password} />
+          )}
         </div>
       </div>
     </div>
+  );
+}
+
+// Whether Google is linked (client accounts only — lawyers and admins sign
+// in with a password). Linking happens by signing in with Google; unlinking
+// needs a password to sign in with instead.
+function GoogleSection({
+  methods,
+  onChange,
+}: {
+  methods: SignInMethods;
+  onChange: (methods: SignInMethods) => void;
+}) {
+  const { t } = useTranslation();
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [isUnlinking, setIsUnlinking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleUnlink = async () => {
+    setError(null);
+    setIsUnlinking(true);
+    try {
+      onChange(await userService.unlinkGoogle());
+      setIsConfirmOpen(false);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || t("google.unlinkError"));
+    } finally {
+      setIsUnlinking(false);
+    }
+  };
+
+  return (
+    <section
+      className="rounded-lg border border-destructive/30 bg-card p-5 shadow-sm"
+      data-testid="google-section"
+    >
+      <h2 className="text-lg font-semibold text-destructive">
+        {t("google.sectionTitle")}
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {methods.google ? t("google.linkedDesc") : t("google.notLinkedDesc")}
+      </p>
+      {methods.google && (
+        <>
+          {!methods.password && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              {t("google.unlinkNeedsPassword")}
+            </p>
+          )}
+          <div className="mt-4 flex justify-end">
+            <Button
+              variant="outline"
+              onClick={() => {
+                setError(null);
+                setIsConfirmOpen(true);
+              }}
+              disabled={!methods.password}
+              className="h-10 w-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive sm:w-auto"
+            >
+              <Unlink className="size-4" />
+              {t("google.unlink")}
+            </Button>
+          </div>
+        </>
+      )}
+
+      {/* Unlinking changes how the account signs in: asked once more. */}
+      <AlertDialog
+        open={isConfirmOpen}
+        onOpenChange={(open) => !isUnlinking && setIsConfirmOpen(open)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("google.unlinkConfirmTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("google.unlinkConfirmDesc")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <FeedbackMessage type="error" message={error} />
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isUnlinking}>
+              {t("common.cancel")}
+            </AlertDialogCancel>
+            {/* A plain button, not AlertDialogAction: the dialog stays open
+                until the request is done, so an error shows in it. */}
+            <Button
+              onClick={handleUnlink}
+              disabled={isUnlinking}
+              className="bg-destructive text-white hover:bg-destructive/90"
+            >
+              {isUnlinking && <Loader2 className="size-4 animate-spin" />}
+              {t("google.unlinkConfirmButton")}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}
+
+// An account made through Google has no password: instead of the change
+// form, the forgot-password mail sets one (from then on, both work).
+function SetPasswordSection({ email }: { email: string }) {
+  const { t } = useTranslation();
+  const [isSending, setIsSending] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSend = async () => {
+    setError(null);
+    setIsSending(true);
+    try {
+      setSent(await forgotPassword({ email }));
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || t("common.connectionError"));
+    } finally {
+      setIsSending(false);
+    }
+  };
+
+  return (
+    <section
+      className="rounded-lg border bg-card p-5 shadow-sm"
+      data-testid="set-password-section"
+    >
+      <h2 className="text-lg font-semibold">{t("google.setPasswordTitle")}</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {t("google.setPasswordDesc")}
+      </p>
+      <div className="mt-3 grid gap-2">
+        <FeedbackMessage type="error" message={error} />
+        <FeedbackMessage type="success" message={sent} />
+      </div>
+      <div className="mt-4 flex justify-end">
+        <Button
+          onClick={handleSend}
+          disabled={isSending}
+          className="h-10 w-full sm:w-auto"
+        >
+          {isSending ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <KeyRound className="size-4" />
+          )}
+          {t("google.setPasswordButton")}
+        </Button>
+      </div>
+    </section>
   );
 }
 

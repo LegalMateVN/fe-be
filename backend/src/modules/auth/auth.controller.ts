@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Post,
@@ -26,8 +27,9 @@ import {
   readRefreshCookie,
   setRefreshCookie,
 } from './auth-cookie';
-import { AuthService, LoginResult } from './auth.service';
+import { AuthService, GoogleSignInConfig, LoginResult } from './auth.service';
 import { ForgotPasswordDto } from './dto/forgotPassword.dto';
+import { GoogleSignInDto } from './dto/googleSignIn.dto';
 import { LoginRequestDto } from './dto/loginRequest.dto';
 import { RefreshTokenDto } from './dto/refreshToken.dto';
 import { ResendVerificationDto } from './dto/resendVerification.dto';
@@ -138,6 +140,60 @@ export class AuthController {
       dto.portal,
     );
 
+    return new ResponseData(
+      this.handOut(result, request, response),
+      HttpStatus.OK,
+      HttpMessage.OK,
+    );
+  }
+
+  @Get('/google')
+  @ApiOperation({
+    summary: 'How to start a sign-in with Google',
+    description:
+      'enabled is false until Google is set up in Keycloak (npm run keycloak:google); the sign-in pages then hide the button. To sign in, open authorizationEndpoint with client_id, response_type=code, scope=openid, redirect_uri, state and a PKCE code_challenge (S256), then send the code back to POST /auth/google.',
+  })
+  async googleConfig(): Promise<ResponseData<GoogleSignInConfig>> {
+    return new ResponseData(
+      await this.authService.googleSignInConfig(),
+      HttpStatus.OK,
+      HttpMessage.OK,
+    );
+  }
+
+  @Throttle(AUTH_THROTTLE)
+  @Post('/google')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Finish a sign-in with Google',
+    description:
+      "Client accounts only. Signs in like POST /auth/login (same response, cookie for the web app). A Google account with no LegalMateVN account gets a client account at once (name and email from Google, no password, terms recorded as accepted: the button says so); an email that already had an account was linked on Keycloak's page only after its password.",
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description:
+      'The code was not accepted (used, expired, other redirect_uri or verifier).',
+  })
+  @ApiResponse({
+    status: HttpStatus.CONFLICT,
+    description:
+      'The email has an account that is not in Keycloak yet (sign in with the password once), or one waiting to be purged.',
+  })
+  @ApiResponse({
+    status: HttpStatus.FORBIDDEN,
+    description:
+      'The account is a lawyer or admin (data.accountRole): Google is unlinked again.',
+  })
+  async googleSignIn(
+    @Body() dto: GoogleSignInDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ResponseData<LoginResult | WebLoginResult>> {
+    const result = await this.authService.googleSignIn(
+      dto.code,
+      dto.redirectUri,
+      dto.codeVerifier,
+    );
     return new ResponseData(
       this.handOut(result, request, response),
       HttpStatus.OK,

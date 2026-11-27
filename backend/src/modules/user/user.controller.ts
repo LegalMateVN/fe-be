@@ -42,7 +42,8 @@ import { QueryUserDto } from './dto/queryUser.dto';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
-import { ForcedDeletion, UserService } from './user.service';
+import type { IssuedDeletionCode } from './account-deletion-code.service';
+import { ForcedDeletion, SignInMethods, UserService } from './user.service';
 
 @ApiTags('Users')
 @Controller('users')
@@ -320,6 +321,50 @@ export class UserController {
     return new ResponseData<User>(updatedUser, HttpStatus.OK, HttpMessage.OK);
   }
 
+  @Get('me/sign-in-methods')
+  @ApiOperation({
+    summary: 'How the current account signs in',
+    description:
+      'password: whether it has a password (an account made through Google has none until one is set with forgot-password); google: whether Google is linked.',
+  })
+  async getSignInMethods(
+    @CurrentUser() currentUser: User,
+  ): Promise<ResponseData<SignInMethods>> {
+    const methods = await this.userService.getSignInMethods(currentUser.id);
+    return new ResponseData(methods, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Delete('me/sign-in-methods/google')
+  @ApiOperation({
+    summary: 'Unlink Google from the current account',
+    description:
+      'Only when the account has a password to sign in with instead. Signing in with Google again later offers to link it again.',
+  })
+  @ApiResponse({
+    status: HttpStatus.BAD_REQUEST,
+    description: 'The account has no password.',
+  })
+  async unlinkGoogle(
+    @CurrentUser() currentUser: User,
+  ): Promise<ResponseData<SignInMethods>> {
+    const methods = await this.userService.unlinkGoogle(currentUser.id);
+    return new ResponseData(methods, HttpStatus.OK, 'user.googleUnlinked');
+  }
+
+  @Post('me/deletion-code')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Mail a code to confirm deleting an account without a password',
+    description:
+      'For an account made through Google: DELETE /users/me then takes the 6-digit code (10 minutes, 5 tries) instead of a password. At most one code a minute. Refused for an account that has a password, or that cannot be deleted yet.',
+  })
+  async requestDeletionCode(
+    @CurrentUser() currentUser: User,
+  ): Promise<ResponseData<IssuedDeletionCode>> {
+    const issued = await this.userService.requestDeletionCode(currentUser.id);
+    return new ResponseData(issued, HttpStatus.OK, 'user.deletionCodeSent');
+  }
+
   // Declared before DELETE :id, which would otherwise catch "me".
   @Delete('me')
   @ApiOperation({
@@ -333,7 +378,8 @@ export class UserController {
   })
   @ApiResponse({
     status: HttpStatus.BAD_REQUEST,
-    description: 'Incorrect password.',
+    description:
+      'Incorrect password, or — for an account without one — a wrong or expired code.',
   })
   async deleteMe(
     @CurrentUser() currentUser: User,

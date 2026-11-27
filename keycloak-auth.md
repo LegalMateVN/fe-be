@@ -174,6 +174,123 @@ localStorage, tự refresh rồi gửi lại khi bị `401`, đăng xuất / đ�
 sang tab khác. Phiên dùng chung của bộ Playwright (`adminSession()`,
 `userSession()`) tự refresh khi token sắp hết hạn.
 
+## Đăng nhập bằng Google
+
+Chốt ngày 2026-11-27 (Hoàng), nhánh `feat/google-login`. Chạy được ngay trên
+localhost với Google thật: chỉ cần một OAuth client (§ cuối mục này). Facebook đã cân nhắc
+và bỏ (thủ tục app của Meta nhiều, phải duyệt mới cho người lạ dùng).
+
+| Câu hỏi | Chốt | Vì sao |
+|---|---|---|
+| Cổng nào có nút Google | **Chỉ cổng khách hàng** (`/login`, `/register`) | Luật sư phải nộp hồ sơ, admin không cần. Tài khoản luật sư/admin đi qua nút Google bị từ chối (403 kèm `accountRole`, trang hiện link sang đúng cổng) và **liên kết bị gỡ lại** |
+| Email Google đã có tài khoản LegalMate | **Hỏi rồi bắt nhập mật khẩu** của tài khoản đó (trang của Keycloak: "Email này đã có tài khoản" → "Liên kết Google" → "Nhập mật khẩu LegalMateVN"). Có nút "Huỷ, quay về LegalMateVN" | Không gộp lặng lẽ. Một email chỉ có một tài khoản (`Users.email` và Keycloak đều unique), nên chỉ có hai đường: liên kết hoặc không cho |
+| Phân biệt loại tài khoản (đổi mật khẩu, tự xoá) | Không theo "đăng ký bằng gì" mà theo **có mật khẩu không** và **đã liên kết Google chưa**, hỏi thẳng Keycloak: `GET /users/me/sign-in-methods` → `{ password, google }` | Hệ thống tương tự đánh dấu tài khoản mạng xã hội (`FirebaseUID`) rồi chặn đổi mật khẩu; cách đó sai với tài khoản đã liên kết (có cả hai). Không lưu cờ trong `Users`: Keycloak là nơi giữ mật khẩu và liên kết |
+| Đổi mật khẩu | Có mật khẩu → form như cũ. Không có → **ẩn form**, hiện nút "Gửi email đặt mật khẩu" (dùng lại luồng quên mật khẩu); đặt xong thì đăng nhập được cả hai cách | Không có "mật khẩu hiện tại" để nhập |
+| Tự xoá tài khoản | Có mật khẩu → nhập mật khẩu như cũ. Không có → **mã 6 số gửi email** (`POST /users/me/deletion-code`, rồi `DELETE /users/me` với `code`) | Phiên bị lộ vẫn không xoá được tài khoản; quy tắc như mã rút tiền (10 phút, 5 lần, 60 giây mới gửi lại), bảng `AccountDeletionCodes` (migration 063). Cái nào được kiểm tra do tài khoản quyết định, không do client gửi gì |
+| Lần đầu đăng nhập Google | **Tạo tài khoản khách hàng luôn**, chỉ với email và tên từ Google. Không hỏi SĐT, ngày sinh (thêm sau ở trang hồ sơ; `Users.phone` thành nullable, migration 064). Dưới nút Google có dòng "Tiếp tục với Google là bạn đồng ý với Điều khoản sử dụng và Chính sách bảo mật", backend ghi `termsAcceptedAt` / `termsVersion` | Hoàng muốn bấm Google, chọn tài khoản là vào. Hệ quả: tài khoản Google không qua bước kiểm tra ≥ 14 tuổi như form đăng ký |
+| Huỷ liên kết Google | Được, ở trang hồ sơ, **chỉ khi đã có mật khẩu** | Không thì tài khoản mất đường đăng nhập |
+| Khoá Google (client id/secret) để đâu | **Chỉ trong Keycloak** (identity provider `google`), đưa vào bằng `npm run keycloak:google`; backend và web không giữ | Realm file chỉ import một lần, khoá thường có sau lần chạy đầu |
+
+**Luồng web**
+
+```
+/login  "Tiếp tục với Google"
+  │  GET /auth/google → { enabled, authorizationEndpoint, clientId }
+  │  tạo state + PKCE (S256), lưu localStorage, ui_locales = ngôn ngữ đang chọn
+  ▼
+Keycloak /auth (client legalmate-backend, browser flow chỉ có "chuyển sang Google")
+  ▼
+Google (prompt=select_account) ──► Keycloak broker endpoint
+  │   tài khoản Google mới: tạo user Keycloak (emailVerified = true)
+  │   email đã có user Keycloak: trang liên kết → nhập mật khẩu
+  ▼
+/auth/google/callback?code&state
+     POST /auth/google { code, codeVerifier, redirectUri }
+     đã có tài khoản → như /auth/login (cookie refresh, kiểm tra khoá/xoá/cổng)
+     chưa có → tạo tài khoản khách hàng rồi đăng nhập luôn
+```
+
+- `state` và PKCE verifier nằm trong **localStorage**, không phải
+  sessionStorage: khi Keycloak phải xác nhận email trước (xem dưới), luồng kết
+  thúc ở tab mà link trong mail mở ra.
+- Email Google trùng một tài khoản **chưa chuyển sang Keycloak** (tài khoản
+  bcrypt cũ, chỉ còn admin/demo seed): `409`, "đăng nhập bằng mật khẩu một lần
+  rồi dùng Google". Keycloak không có user để hỏi liên kết, và không lấy tài
+  khoản đó mà không có mật khẩu. Email của tài khoản đang chờ xoá: `409`.
+- App mobile dùng đúng các API này, mở Keycloak bằng trình duyệt hệ thống
+  (Google chặn WebView nhúng) — chưa làm, xem bảng các bước.
+
+**Cấu hình Keycloak** (`backend/src/scripts/keycloak-google.ts`, chạy lại
+được nhiều lần):
+
+- Flow `legalmate first broker login`: Review Profile **tắt**, tạo user nếu
+  email chưa có, nếu có thì "Confirm link" rồi "Username Password Form for
+  identity provider reauthentication". Không có nhánh xác minh qua email.
+- Flow `legalmate google sign-in` gắn làm browser flow của client
+  `legalmate-backend`: chỉ có Identity Provider Redirector → `google`. Form mật
+  khẩu của Keycloak không thành cửa đăng nhập thứ hai.
+- Client `legalmate-backend`: bật standard flow, bắt PKCE `S256`.
+- Identity provider `google`: `trustEmail`, `hideOnLogin`, scope `openid
+  profile email`, `prompt=select_account`, first login flow ở trên.
+- Service account thêm `view-identity-providers` để backend biết Google đang
+  bật (`GET /auth/google` hỏi Keycloak, nhớ 1 phút; không hỏi được thì coi như
+  tắt và ẩn nút).
+- `-- --fake`: realm `fake-google` đóng vai Google (provider `oidc`), cho
+  test local và Playwright. `-- --off`: tắt.
+- Theme `legalmate` thêm `login-idp-link-confirm.ftl`, `login.ftl` (bản base
+  thêm chế độ liên kết: email chỉ đọc, "Quên mật khẩu?" và "Huỷ" về
+  LegalMateVN) và câu chữ vi/en cho trang lỗi khi huỷ ở Google.
+
+**Đã kiểm chứng trên Keycloak 26.4.2 (2026-11-27)** — không cần thử lại:
+
+- Tài khoản Google mới đi thẳng về callback, không trang trung gian nào; user
+  Keycloak có `emailVerified = true`, token có `email`, `name`.
+- Email đã có user: trang "Account already exists" (có nút "Review profile"
+  — đã bỏ khỏi theme vì sẽ tạo trùng email) rồi form mật khẩu. Sai mật khẩu báo
+  lỗi tại chỗ; đúng thì liên kết và trả code.
+- Form mật khẩu đó do `IdpUsernamePasswordForm` dựng: Keycloak đặt
+  `registrationDisabled`, **không** đặt `usernameHidden`, nên ô email vẫn sửa
+  được nếu theme không khoá.
+- Tài khoản cũ **chưa xác nhận email** được liên kết: Keycloak đòi
+  `VERIFY_EMAIL` ngay sau đó (gửi mail). Mở link trong mail ở tab mới → tab đó
+  nhận `code`; tab cũ bị trả về callback với
+  `error=temporarily_unavailable&error_description=authentication_expired`.
+- Huỷ ở Google (`error=access_denied`): Keycloak hiện trang lỗi của nó, không
+  tự về app; trang có nút về `client.baseUrl` (trang đăng nhập).
+- Trang của Keycloak theo ngôn ngữ trình duyệt nếu không gửi `ui_locales`.
+- Realm import không đọc lại biến môi trường → phải cấu hình qua Admin API.
+
+**Kiểm tra**: unit `keycloak.service.spec` (đổi code, mật khẩu, liên kết,
+IdP bật/tắt), `auth.service.google.spec` (đăng nhập, tạo tài khoản mới, email
+bị chiếm giữa chừng, tài khoản cũ/đang chờ xoá, khoá/xoá, luật sư bị gỡ liên
+kết), `user.service.keycloak.spec` (tạo từ Google, không có tên thì lấy phần
+trước @ của email,
+phương thức đăng nhập, huỷ liên kết, xoá bằng mã); DB `account-deletion-code`
+(e2e jest); Playwright `google-sign-in.spec.ts` chạy thật qua Keycloak với
+`--fake`: người dùng mới (dòng điều khoản, vào thẳng, lưu hồ sơ không có
+SĐT/ngày sinh, xoá tài khoản bằng mã rồi đăng nhập lại bị báo đã xoá), liên kết (huỷ, sai mật khẩu, đúng, huỷ liên
+kết), luật sư bị từ chối và không bị liên kết, callback giả bị từ chối.
+
+**Các bước**
+
+| # | Việc | Trạng thái |
+|---|---|---|
+| G1 | Keycloak: script `keycloak:google` (flow, client, IdP, `--fake`), theme trang liên kết vi/en | ✅ |
+| G2 | Backend: `GET/POST /auth/google`, `GET /users/me/sign-in-methods`, `DELETE /users/me/sign-in-methods/google`, xoá tài khoản bằng mã (migration 063), `Users.phone` nullable (migration 064) | ✅ |
+| G3 | Web: nút Google + dòng điều khoản ở `/login`, `/register`, trang `/auth/google/callback`, trang hồ sơ (mục Google, đặt mật khẩu, xoá bằng mã, lưu được khi chưa có SĐT/ngày sinh) | ✅ |
+| G4 | Deploy: `GOOGLE_CLIENT_ID/SECRET` trong `.env`, `deploy.sh` chạy script, hướng dẫn tạo OAuth client ở [`deploy.md`](./deploy.md) | ✅ |
+| G5 | App mobile: nút Google (trình duyệt hệ thống + deep link), hồ sơ (ngày sinh có thể trống), xoá bằng mã | ⏳ chưa làm |
+
+**OAuth client của Google** (khoá để Google biết app nào đang xin đăng
+nhập; một lần, miễn phí): làm theo [`deploy.md`](./deploy.md) §7.6 bước 6, với
+redirect URI local `http://localhost:8080/realms/legalmate/broker/google/endpoint`
+(đúng `KEYCLOAK_PUBLIC_URL`; máy dùng cổng khác thì đổi cổng). Chép khoá vào
+`backend/.env` rồi `npm run keycloak:google` — thay realm giả bằng Google thật.
+
+**Ngày demo**: OAuth consent screen của Google ở chế độ *Testing* chỉ cho tối
+đa 100 test user tự thêm tay → bấm *Publish app* (chỉ xin `openid`, `email`,
+`profile` nên Google không bắt duyệt).
+
 ## Hạ tầng
 
 - `backend/docker-compose.yml` thêm:
@@ -234,6 +351,7 @@ trước đây).
   `feat/auth-refresh-token` (mục "Phiên đăng nhập").
 - Thu hồi access token ngay khi đăng xuất (kiểm phiên ở mỗi request) — không
   làm: tốn một lượt hỏi Keycloak mỗi request, trong khi token chỉ sống 15 phút.
-- Đăng nhập Google/Facebook, SSO, 2FA — Keycloak làm được nhưng không trong đặc tả.
+- ~~Đăng nhập Google~~ — đã làm (mục "Đăng nhập bằng Google"). Facebook, SSO,
+  2FA — Keycloak làm được nhưng không làm.
 - Chuyển quên mật khẩu sang trang của Keycloak — giữ trang của LegalMate.
 - Bỏ hẳn cột `Users.password` — làm sau khi chắc mọi tài khoản đã chuyển.

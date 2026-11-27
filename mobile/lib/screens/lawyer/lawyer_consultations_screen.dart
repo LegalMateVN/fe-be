@@ -12,6 +12,7 @@ import '../../widgets/lawyer/available_now_card.dart';
 import '../../widgets/layout/list_page_scaffold.dart';
 import '../../widgets/ui/app_chip.dart';
 import '../../widgets/ui/state_views.dart';
+import '../../widgets/layout/tab_reselect.dart';
 
 // The lawyer's "Lịch hẹn" tab (mobile-app.md §8.3, step 8a), the web's
 // /lawyer/consultations: the "ready for an instant consultation" switch,
@@ -28,6 +29,7 @@ class LawyerConsultationsScreen extends ConsumerStatefulWidget {
 class _LawyerConsultationsScreenState
     extends ConsumerState<LawyerConsultationsScreen> {
   final _scroll = ScrollController();
+  final _refreshKey = GlobalKey<RefreshIndicatorState>();
 
   @override
   void initState() {
@@ -50,34 +52,41 @@ class _LawyerConsultationsScreenState
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final tab = ref.watch(lawyerConsultationsTabProvider);
-    return ListPageScaffold(
-      title: l10n.lawyerConsultationsTitle,
-      filters: ChipRow(
-        children: [
-          for (final (value, label) in [
-            (
-              LawyerConsultationTab.requests,
-              l10n.lawyerConsultationsTabRequests,
-            ),
-            (LawyerConsultationTab.upcoming, l10n.consultationsTabUpcoming),
-            (LawyerConsultationTab.inProgress, l10n.consultationsTabInProgress),
-            (
-              LawyerConsultationTab.awaitingSummary,
-              l10n.lawyerConsultationsTabAwaitingSummary,
-            ),
-            (LawyerConsultationTab.past, l10n.consultationsTabPast),
-          ])
-            AppChip(
-              key: Key('lawyerConsultations.tab.${value.value}'),
-              label: label,
-              selected: tab == value,
-              onTap: () => ref
-                  .read(lawyerConsultationsTabProvider.notifier)
-                  .select(value),
-            ),
-        ],
+    return TabReselectListener(
+      controller: _scroll,
+      refreshKey: _refreshKey,
+      child: ListPageScaffold(
+        title: l10n.lawyerConsultationsTitle,
+        filters: ChipRow(
+          children: [
+            for (final (value, label) in [
+              (
+                LawyerConsultationTab.requests,
+                l10n.lawyerConsultationsTabRequests,
+              ),
+              (LawyerConsultationTab.upcoming, l10n.consultationsTabUpcoming),
+              (
+                LawyerConsultationTab.inProgress,
+                l10n.consultationsTabInProgress,
+              ),
+              (
+                LawyerConsultationTab.awaitingSummary,
+                l10n.lawyerConsultationsTabAwaitingSummary,
+              ),
+              (LawyerConsultationTab.past, l10n.consultationsTabPast),
+            ])
+              AppChip(
+                key: Key('lawyerConsultations.tab.${value.value}'),
+                label: label,
+                selected: tab == value,
+                onTap: () => ref
+                    .read(lawyerConsultationsTabProvider.notifier)
+                    .select(value),
+              ),
+          ],
+        ),
+        body: _list(context, tab),
       ),
-      body: _list(context, tab),
     );
   }
 
@@ -103,6 +112,7 @@ class _LawyerConsultationsScreenState
       child: AvailableNowCard(),
     );
     return RefreshIndicator(
+      key: _refreshKey,
       onRefresh: refresh,
       child: ListView.separated(
         key: const Key('lawyerConsultations.list'),

@@ -19,6 +19,7 @@ class LawyerResults extends StatelessWidget {
     required this.onLoadMore,
     required this.onRefresh,
     required this.onClearFilters,
+    this.refreshKey,
   });
 
   final LawyerSearchState state;
@@ -27,6 +28,8 @@ class LawyerResults extends StatelessWidget {
   final VoidCallback onLoadMore;
   final Future<void> Function() onRefresh;
   final VoidCallback onClearFilters;
+  // For TabReselectListener to show the spinner.
+  final GlobalKey<RefreshIndicatorState>? refreshKey;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +59,7 @@ class LawyerResults extends StatelessWidget {
       );
     }
     return RefreshIndicator(
+      key: refreshKey,
       onRefresh: onRefresh,
       child: ListView.separated(
         controller: controller,

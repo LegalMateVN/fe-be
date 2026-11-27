@@ -1,6 +1,12 @@
 "use client";
 
-import { AlertCircle, Loader2, LockKeyhole, Trash2 } from "lucide-react";
+import {
+  AlertCircle,
+  Loader2,
+  LockKeyhole,
+  MailCheck,
+  Trash2,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -33,8 +39,13 @@ const NOTE_MAX_LENGTH = 500;
 
 // Self-deletion (a soft delete — see UserService.softDelete on the backend).
 // The profile page leaves it out for the admin account, which can't be
-// deleted.
-export function DeleteAccountSection() {
+// deleted. Confirmed with the password, or — an account made through Google,
+// which has none (hasPassword false) — with a code mailed to it.
+export function DeleteAccountSection({
+  hasPassword = true,
+}: {
+  hasPassword?: boolean;
+}) {
   const router = useRouter();
   const { t } = useTranslation();
   const role = useAuthStore((state) => state.user?.role ?? "user");
@@ -42,6 +53,9 @@ export function DeleteAccountSection() {
 
   const [isOpen, setIsOpen] = useState(false);
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [codeSentTo, setCodeSentTo] = useState<string | null>(null);
+  const [isSendingCode, setIsSendingCode] = useState(false);
   const [reason, setReason] = useState<DeletionReason | null>(null);
   const [note, setNote] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
@@ -51,9 +65,24 @@ export function DeleteAccountSection() {
     if (isDeleting) return;
     setIsOpen(open);
     setPassword("");
+    setCode("");
+    setCodeSentTo(null);
     setReason(null);
     setNote("");
     setError(null);
+  };
+
+  const sendCode = async () => {
+    setIsSendingCode(true);
+    setError(null);
+    try {
+      const issued = await userService.requestDeletionCode();
+      setCodeSentTo(issued.sentTo);
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err) || t("profile.deleteAccountError"));
+    } finally {
+      setIsSendingCode(false);
+    }
   };
 
   const pickReason = (next: DeletionReason) => {
@@ -70,15 +99,19 @@ export function DeleteAccountSection() {
       setError(t("profile.deleteAccountNoteRequired"));
       return;
     }
-    if (!password) {
+    if (hasPassword && !password) {
       setError(t("validation.passwordRequired"));
+      return;
+    }
+    if (!hasPassword && !/^\d{6}$/.test(code.trim())) {
+      setError(t("profile.deleteAccountCodeRequired"));
       return;
     }
     setIsDeleting(true);
     setError(null);
     try {
       await userService.deleteCurrentUser({
-        password,
+        ...(hasPassword ? { password } : { code: code.trim() }),
         reason,
         note: reason === "other" ? note.trim() : undefined,
       });
@@ -119,7 +152,11 @@ export function DeleteAccountSection() {
           <AlertDialogHeader>
             <AlertDialogTitle>{t("profile.deleteAccountDialogTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t("profile.deleteAccountDialogDesc")}
+              {t(
+                hasPassword
+                  ? "profile.deleteAccountDialogDesc"
+                  : "profile.deleteAccountDialogDescCode",
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <form
@@ -166,23 +203,62 @@ export function DeleteAccountSection() {
                 />
               )}
             </div>
-            <div>
-              <label htmlFor="delete-account-password" className="mb-1.5 block text-sm font-medium">
-                {t("profile.deleteAccountPasswordLabel")}
-              </label>
-              <div className="relative">
-                <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  id="delete-account-password"
-                  type="password"
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="h-11 pl-10"
-                  aria-invalid={Boolean(error)}
-                />
+            {hasPassword ? (
+              <div>
+                <label htmlFor="delete-account-password" className="mb-1.5 block text-sm font-medium">
+                  {t("profile.deleteAccountPasswordLabel")}
+                </label>
+                <div className="relative">
+                  <LockKeyhole className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    id="delete-account-password"
+                    type="password"
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    className="h-11 pl-10"
+                    aria-invalid={Boolean(error)}
+                  />
+                </div>
               </div>
-            </div>
+            ) : (
+              <div>
+                <label htmlFor="delete-account-code" className="mb-1.5 block text-sm font-medium">
+                  {t("profile.deleteAccountCodeLabel")}
+                </label>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <MailCheck className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="delete-account-code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={code}
+                      onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                      placeholder="123456"
+                      className="h-11 pl-10 tracking-widest"
+                      aria-invalid={Boolean(error)}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => void sendCode()}
+                    disabled={isSendingCode || isDeleting}
+                    className="h-11 shrink-0"
+                  >
+                    {isSendingCode && <Loader2 className="size-4 animate-spin" />}
+                    {codeSentTo ? t("profile.deleteAccountResendCode") : t("profile.deleteAccountSendCode")}
+                  </Button>
+                </div>
+                <p className="mt-1.5 text-xs text-muted-foreground">
+                  {codeSentTo
+                    ? interpolate(t("profile.deleteAccountCodeSent"), { email: codeSentTo })
+                    : t("profile.deleteAccountCodeHint")}
+                </p>
+              </div>
+            )}
             {error && (
               <p className="flex items-center gap-1.5 text-sm text-destructive">
                 <AlertCircle className="size-4 shrink-0" />

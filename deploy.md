@@ -22,6 +22,7 @@ stack bằng Docker Compose như local, **Caddy** đứng trước lo HTTPS cho 
 | 2026-11-27 | Hoàng | Credit GCP của Hoàng còn ~59% nhưng **hết hạn 9/12/2026** → không thuê máy bằng nó được, và Vertex ngừng từ 9/12 (kho luật phải upload trước đó). Mã GitHub Education chỉ để xác minh sinh viên, không gỡ được lỗi chống gian lận của Microsoft. Thứ tự mới: Azure for Students của Hùng → GCP trial của Hùng → VPS Việt Nam (§3) | Hỏi Hùng 2 cách miễn phí; tới ~30/11 chưa được thì thuê VPS. Ở nhà: tên miền, gom khoá |
 | 2026-11-27 | Hoàng | Hùng cũng không tạo được máy miễn phí → **chốt thuê VPS Việt Nam** (§3), viết hướng dẫn thuê chi tiết ở §7.2c (giá xem ngày 27/11). Khoá: key Vertex JSON còn trong máy và vẫn lấy được token; `.env` backend của Hùng đủ Agora / Firebase / PayOS; SMTP Gmail, `GEMINI_API_KEY`, `GCP_PROJECT_ID` có ở máy Ubuntu; bộ file luật có ở máy Windows | ✅ `TAVILY_API_KEY` đã có (`envai.rtf` Hùng gửi; `GEMINI_API_KEY`, `GCP_PROJECT_ID` trùng máy Ubuntu). Ở nhà: đăng ký tên miền. Thuê VPS (§7.2c) khi nhánh deploy đã lên `main`, **trễ nhất ~4/12** |
 | 2026-11-27 | Hoàng | Chuẩn bị xong, gửi **fe-be PR #122** (nhánh `chore/deploy-prod` cập nhật theo `develop` sau #121). Đã gom đủ khoá bắt buộc; Cohere / LangSmith không bắt buộc, lấy ở máy Windows nếu cần | Ở nhà: đăng ký tên miền, chép khoá + file key sang Windows. Hùng sửa bug xong → PR `develop` → `main` hai repo → thuê VPS (§7.2c) → §7.3 trở đi |
+| 2026-11-27 | Hoàng | Nhánh `feat/google-login`: đăng nhập bằng Google. `GOOGLE_CLIENT_ID/SECRET` trong `.env` (make-env.sh để trống), `deploy.sh` chạy `npm run keycloak:google` khi có khoá; cách tạo OAuth client ở §7.6 bước 6 | Có tên miền → tạo OAuth client (§7.6 bước 6) |
 
 ## 1. Hiện trạng trước khi làm
 
@@ -197,6 +198,7 @@ Ghi vào một ghi chú riêng tư (không commit, không gửi lên nhóm chat 
 | `TAVILY_API_KEY` | ✅ `envai.rtf` Hùng gửi | `ai/.env`. Thiếu thì AI không tìm web |
 | `COHERE_API_KEY`, `LANGSMITH_API_KEY` (không bắt buộc) | Máy Windows ở nhà, nếu có | `ai/.env`. Cohere chỉ dùng khi `RERANK_ENABLED=true` (mặc định tắt); LangSmith chỉ cho `evals/`, **không bật trên server** |
 | Bộ file văn bản luật | Hùng | Upload ở §7.6 |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (đăng nhập bằng Google, không bắt buộc) | Tạo theo §7.6 bước 6 (thử được ngay ở local); có tên miền thì thêm redirect URI của server vào cùng client | `fe-be/backend/.env`. Thiếu thì trang đăng nhập không có nút Google |
 
 Nếu Google không cho tạo key service account (policy của tổ chức): trên Windows cài
 gcloud, `gcloud auth application-default login`, rồi dùng file
@@ -469,9 +471,25 @@ Lần đầu ~15–20 phút (tải image, build LibreOffice, Next.js, Python). X
    docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm migrate \
      npm run payos:webhook -- https://api.legalmatevn.id.vn/payments/payos/webhook
    ```
-6. Thử tay: đăng ký tài khoản mới (thư xác thực về Gmail thật), đăng nhập web + app,
+6. Đăng nhập bằng Google (không bắt buộc, [`keycloak-auth.md`](./keycloak-auth.md) mục
+   "Đăng nhập bằng Google"). Làm ở <https://console.cloud.google.com> bằng tài khoản Google
+   của Hoàng, trong một **project mới không gắn billing** (ví dụ `legalmate-login`; OAuth
+   không tốn tiền, nên không phụ thuộc credit GCP hết hạn 9/12):
+   1. *APIs & Services → OAuth consent screen* (Google Auth Platform → Branding):
+      tên app `LegalMateVN`, email hỗ trợ, logo tuỳ ý; *Audience*: **External**;
+      *Data access*: chỉ `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`.
+   2. *Clients → Create client* → loại **Web application**, *Authorized redirect URIs*:
+      `https://auth.legalmatevn.id.vn/realms/legalmate/broker/google/endpoint`
+      (máy local thêm `http://localhost:8080/realms/legalmate/broker/google/endpoint`).
+   3. Chép *Client ID* / *Client secret* vào `fe-be/backend/.env` (`GOOGLE_CLIENT_ID`,
+      `GOOGLE_CLIENT_SECRET`) rồi chạy lại `deploy.sh` (tự chạy `npm run keycloak:google`;
+      hoặc chạy riêng: `docker compose -f docker-compose.yml -f docker-compose.prod.yml run --rm migrate npm run keycloak:google`).
+   4. *Audience → Publish app* (đang *Testing* thì chỉ tài khoản được thêm tay mới đăng
+      nhập được). Chỉ xin 3 scope cơ bản nên Google không bắt duyệt.
+   5. Thử: `/login` → "Tiếp tục với Google" → chọn tài khoản → vào thẳng trang chủ.
+7. Thử tay: đăng ký tài khoản mới (thư xác thực về Gmail thật), đăng nhập web + app,
    hỏi AI, đặt lịch, nạp tiền, chat, gọi (nếu có Agora), upload file.
-7. Trước hôm demo: nạp tiền AI Studio → `/admin/ai-management` chọn lại AI Studio.
+8. Trước hôm demo: nạp tiền AI Studio → `/admin/ai-management` chọn lại AI Studio.
 
 ### 7.7 App mobile
 

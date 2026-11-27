@@ -182,7 +182,7 @@ describe('Lawyer profile updates (database)', () => {
       snapshot: {
         name: lawyer.user.name,
         email: lawyer.user.email,
-        phone: lawyer.user.phone,
+        phone: lawyer.user.phone ?? '',
         bio: before.bio,
         yearsOfExperience: before.yearsOfExperience,
         licenseNumber: before.licenseNumber,

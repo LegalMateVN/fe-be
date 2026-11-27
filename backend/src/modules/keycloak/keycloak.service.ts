@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
+  KeycloakCodeError,
   KeycloakConflictError,
   KeycloakLoginError,
   KeycloakSessionError,
@@ -21,11 +22,18 @@ export interface KeycloakTokens {
 }
 
 // The claims of a Keycloak access token the backend reads outside the
-// JwtStrategy: who it was issued to and which session it belongs to.
+// JwtStrategy: who it was issued to, which session it belongs to, and — for
+// a Google sign-in that has no account yet — the email and name Google gave.
 export interface KeycloakTokenClaims {
   sub: string;
   sid?: string;
+  email?: string;
+  name?: string;
 }
+
+// The identity provider alias Google is configured under in the realm
+// (src/scripts/keycloak-google.ts).
+export const GOOGLE_IDP_ALIAS = 'google';
 
 export interface NewKeycloakUser {
   email: string;
@@ -75,6 +83,13 @@ export class KeycloakService {
     return this.configService.getOrThrow<string>('KEYCLOAK_CLIENT_ID');
   }
 
+  // Where a browser (or the app's system browser) starts a sign-in with
+  // Google: the client's browser flow sends it straight on to Google
+  // (keycloak-auth.md, "Đăng nhập bằng Google").
+  authorizationEndpoint(): string {
+    return `${this.issuer()}/protocol/openid-connect/auth`;
+  }
+
   async passwordGrant(
     email: string,
     password: string,
@@ -95,6 +110,32 @@ export class KeycloakService {
           throw new KeycloakLoginError('disabled');
         }
         throw new KeycloakLoginError('invalidCredentials');
+      }
+    }
+    throw new KeycloakUnavailableError(
+      `token endpoint HTTP ${response.status}`,
+    );
+  }
+
+  // The end of a sign-in in the browser: the code Keycloak handed the
+  // redirect URI, with the PKCE verifier only the page that started the
+  // sign-in holds. Opens a Keycloak session like the password grant does.
+  async codeGrant(
+    code: string,
+    redirectUri: string,
+    codeVerifier: string,
+  ): Promise<KeycloakTokens> {
+    const response = await this.tokenRequest({
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: redirectUri,
+      code_verifier: codeVerifier,
+    });
+    if (response.ok) return toTokens((await response.json()) as TokenResponse);
+    if (response.status === 400) {
+      const body = await readError(response);
+      if (body.error === 'invalid_grant' || body.error === 'invalid_request') {
+        throw new KeycloakCodeError(body.description);
       }
     }
     throw new KeycloakUnavailableError(
@@ -210,6 +251,47 @@ export class KeycloakService {
       temporary: false,
     });
     expectStatus(response, 204, 'set password');
+  }
+
+  // Whether the user can sign in with a password at all: an account made
+  // through Google has none until its owner sets one (forgot password).
+  async hasPassword(id: string): Promise<boolean> {
+    const response = await this.admin('GET', `/users/${id}/credentials`);
+    expectStatus(response, 200, 'list credentials');
+    const credentials = (await response.json()) as { type: string }[];
+    return credentials.some((credential) => credential.type === 'password');
+  }
+
+  // The identity providers (aliases) the user is linked to.
+  async linkedIdentityProviders(id: string): Promise<string[]> {
+    const response = await this.admin('GET', `/users/${id}/federated-identity`);
+    expectStatus(response, 200, 'list linked identity providers');
+    const links = (await response.json()) as { identityProvider: string }[];
+    return links.map((link) => link.identityProvider);
+  }
+
+  // Not linked (any more) counts as unlinked.
+  async unlinkIdentityProvider(id: string, alias: string): Promise<void> {
+    const response = await this.admin(
+      'DELETE',
+      `/users/${id}/federated-identity/${encodeURIComponent(alias)}`,
+    );
+    if (response.status === 404) return;
+    expectStatus(response, 204, 'unlink identity provider');
+  }
+
+  // Configured and switched on in the realm. Reading it needs the service
+  // account's view-identity-providers role, which the same setup script
+  // grants; without it (script never run) the answer is "no".
+  async isIdentityProviderEnabled(alias: string): Promise<boolean> {
+    const response = await this.admin(
+      'GET',
+      `/identity-provider/instances/${encodeURIComponent(alias)}`,
+    );
+    if (response.status === 404 || response.status === 403) return false;
+    expectStatus(response, 200, 'get identity provider');
+    const provider = (await response.json()) as { enabled?: boolean };
+    return provider.enabled === true;
   }
 
   // Every session of the user, on every device (the end of a password

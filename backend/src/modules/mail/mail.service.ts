@@ -115,6 +115,26 @@ export class MailService {
     await this.send(this.transporter, to, subject, html);
   }
 
+  // The code a Google-only account (no password to re-type) confirms its
+  // own deletion with (UserService.deleteOwnAccount).
+  async sendAccountDeletionCode(to: string, code: string, minutes: number) {
+    const subject = t('mail.deletionCodeSubject', { code });
+    const html = `
+      <p>${t('mail.deletionCodeIntro')}</p>
+      <p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p>
+      <p>${t('mail.deletionCodeExpiry', { minutes })}</p>
+      <p>${t('mail.deletionCodeWarning')}</p>
+    `;
+
+    if (!this.transporter) {
+      this.logger.warn(
+        `SMTP chưa được cấu hình — mã xoá tài khoản cho ${to}: ${code}`,
+      );
+      return;
+    }
+    await this.send(this.transporter, to, subject, html);
+  }
+
   isConfigured(): boolean {
     return this.transporter !== null;
   }

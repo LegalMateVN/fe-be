@@ -27,6 +27,7 @@ import 'draft_files.dart';
 import 'emoji_grid.dart';
 import 'voice_clip_view.dart';
 import 'voice_panel.dart';
+import 'waveform_bars.dart';
 
 // The room's composer (the web's ChatPanel footer): what the next message
 // answers, attach PDF or pictures (gallery or camera, five at most, sent
@@ -54,6 +55,9 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
   // Recording a voice message: when it started, ticking the timer.
   DateTime? _recordingSince;
   Timer? _recordingTimer;
+  // What the microphone hears while recording, newest last: the live bars.
+  StreamSubscription<double>? _levelsSubscription;
+  final _liveLevels = <int>[];
 
   ConversationController get _room =>
       ref.read(conversationProvider(widget.slug).notifier);
@@ -68,6 +72,7 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
   void dispose() {
     stopDictation();
     _recordingTimer?.cancel();
+    _levelsSubscription?.cancel();
     if (_recordingSince != null) ref.read(voiceRecorderProvider).cancel();
     _text.dispose();
     super.dispose();
@@ -92,7 +97,8 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
   Future<void> _startRecording() async {
     final l10n = AppLocalizations.of(context);
     stopDictation();
-    final error = await ref.read(voiceRecorderProvider).start();
+    final recorder = ref.read(voiceRecorderProvider);
+    final error = await recorder.start();
     if (!mounted) return;
     if (error != null) {
       showToast(
@@ -103,12 +109,18 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
       );
       return;
     }
+    _liveLevels.clear();
+    _levelsSubscription = recorder.levels.listen((level) {
+      _liveLevels.add((level * 100).round());
+      // Only the newest ones fit beside the timer.
+      if (_liveLevels.length > 60) _liveLevels.removeAt(0);
+    });
     setState(() {
       _emojiOpen = false;
       _voiceOpen = false;
       _recordingSince = DateTime.now();
     });
-    _recordingTimer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+    _recordingTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (!mounted) return;
       final since = _recordingSince;
       // Past the backend's limit it would be refused: send what we have.
@@ -124,6 +136,8 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
   Future<void> _finishRecording({required bool send}) async {
     _recordingTimer?.cancel();
     _recordingTimer = null;
+    unawaited(_levelsSubscription?.cancel());
+    _levelsSubscription = null;
     final recorder = ref.read(voiceRecorderProvider);
     setState(() => _recordingSince = null);
     if (!send) {
@@ -132,7 +146,11 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
     }
     final clip = await recorder.stop();
     if (clip == null || !mounted) return;
-    await _room.sendVoice(clip.bytes, clip.duration.inMilliseconds);
+    await _room.sendVoice(
+      clip.bytes,
+      clip.duration.inMilliseconds,
+      waveform: clip.waveform,
+    );
   }
 
   Future<void> _attach() async {
@@ -342,13 +360,33 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
                       const SizedBox(width: Space.sm),
                       Icon(Icons.fiber_manual_record, color: p.brand, size: 14),
                       const SizedBox(width: Space.xs),
-                      Expanded(
-                        child: Text(
-                          '${l10n.chatVoiceRecording} ${formatClipDuration(DateTime.now().difference(recordingSince))}',
-                          key: const Key('chat.recordingTime'),
-                          style: theme.textTheme.bodyLarge,
+                      Text(
+                        formatClipDuration(
+                          DateTime.now().difference(recordingSince),
+                        ),
+                        key: const Key('chat.recordingTime'),
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
+                      const SizedBox(width: Space.sm),
+                      // The microphone's level as it hears it, newest on
+                      // the right.
+                      Expanded(
+                        child: Semantics(
+                          label: l10n.chatVoiceRecording,
+                          child: Align(
+                            alignment: Alignment.centerRight,
+                            child: WaveformBars(
+                              key: const Key('chat.recordingLevels'),
+                              levels: _liveLevels,
+                              color: p.brand,
+                              alignEnd: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: Space.sm),
                       CircleIconButton(
                         key: const Key('chat.recordingSend'),
                         icon: Icons.arrow_upward_rounded,
@@ -378,6 +416,7 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
                               : _attach,
                         ),
                       ),
+                      const SizedBox(width: Space.xs),
                       Padding(
                         padding: const EdgeInsets.only(bottom: 3),
                         child: CircleIconButton(

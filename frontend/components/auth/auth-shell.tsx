@@ -4,11 +4,9 @@ import {
   ArrowLeft,
   BadgeCheck,
   Bot,
-  BriefcaseBusiness,
   CalendarCheck,
   CalendarClock,
   FileText,
-  Scale,
   ShieldCheck,
   UsersRound,
   type LucideIcon,
@@ -16,13 +14,14 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 
+import { BrandMark } from "@/components/brand-mark";
 import { HeaderMenu } from "@/components/header-menu";
 import { useTranslation } from "@/hooks/use-translation";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import type { Role } from "@/lib/portal";
 
+// Every portal shows the same LM logo; the badge beside it names the portal.
 type PortalLook = {
-  icon: LucideIcon;
   image: string;
   badge?: TranslationKey;
   pitchTitle: TranslationKey;
@@ -34,7 +33,6 @@ type PortalLook = {
 
 const LOOKS: Record<Role, PortalLook> = {
   user: {
-    icon: Scale,
     image: "/images/hero-consultation.jpg",
     pitchTitle: "userAuth.pitchTitle",
     pitch: [
@@ -45,7 +43,6 @@ const LOOKS: Record<Role, PortalLook> = {
     linksHome: true,
   },
   lawyer: {
-    icon: BriefcaseBusiness,
     image: "/images/hero-office.jpg",
     badge: "lawyerAuth.badge",
     pitchTitle: "lawyerAuth.pitchTitle",
@@ -57,7 +54,6 @@ const LOOKS: Record<Role, PortalLook> = {
     linksHome: true,
   },
   admin: {
-    icon: ShieldCheck,
     image: "/images/hero-justice.jpg",
     badge: "adminAuth.badge",
     pitchTitle: "adminAuth.pitchTitle",
@@ -87,13 +83,10 @@ export function AuthShell({
 }) {
   const { t } = useTranslation();
   const look = LOOKS[portal];
-  const Icon = look.icon;
 
   const brand = (
     <>
-      <span className="rounded-lg bg-white p-1.5">
-        <Icon className="size-5 text-primary" />
-      </span>
+      <BrandMark className="ring-0" />
       <span className="text-lg font-bold">LegalMateVN</span>
       {look.badge && (
         <span className="rounded-full bg-white/15 px-2.5 py-0.5 text-xs font-medium">
@@ -158,9 +151,7 @@ export function AuthShell({
         <div className="flex flex-1 flex-col justify-center px-4 pb-12 sm:px-6">
           <div className="mx-auto w-full max-w-md">
             <div className="flex justify-center lg:hidden">
-              <span className="rounded-xl bg-primary p-3 shadow-lg">
-                <Icon className="size-8 text-primary-foreground" />
-              </span>
+              <BrandMark size={64} className="rounded-2xl shadow-lg" />
             </div>
             <h2 className="mt-6 text-center text-3xl font-extrabold text-foreground lg:mt-0">
               {title}

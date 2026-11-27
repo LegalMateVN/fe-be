@@ -13,7 +13,6 @@ import {
   ThumbsDown,
   ChevronsUpDown,
   LayoutDashboard,
-  Scale,
   Settings,
   Star,
   Tags,
@@ -25,6 +24,7 @@ import {
   Receipt,
 } from "lucide-react";
 
+import { BrandMark } from "@/components/brand-mark";
 import { AssistantButton, AssistantOverlay } from "@/components/assistant-overlay";
 import { ChatWidget } from "@/components/chat-widget";
 import { NotificationBell } from "@/components/notification-bell";
@@ -138,9 +138,7 @@ export default function AdminLayout({
             onClick={() => router.push("/admin/dashboard")}
             className="flex items-center gap-3 p-4 h-16 text-left transition-colors hover:bg-accent"
           >
-            <div className="bg-primary p-1.5 rounded-lg">
-              <Scale className="text-primary-foreground w-5 h-5" />
-            </div>
+            <BrandMark />
             <span className="font-bold text-lg text-foreground">
               LegalMateVN Admin
             </span>

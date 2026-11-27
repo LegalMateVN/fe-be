@@ -6,15 +6,19 @@
 import 'dotenv/config';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
 import { corsOrigins } from './common/cors-origins';
+import { trustProxyHops } from './common/trust-proxy';
 import { AllExceptionsFilter } from './filters/http-exception.filter';
 import { LocalizationInterceptor } from './interceptors/localization.interceptor';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const proxyHops = trustProxyHops();
+  if (proxyHops !== undefined) app.set('trust proxy', proxyHops);
   const allowedOrigins = corsOrigins();
 
   app.enableCors({

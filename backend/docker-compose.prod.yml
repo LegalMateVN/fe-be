@@ -1,0 +1,79 @@
+# The server (deploy.md), layered over docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml <command>
+#
+# deploy/deploy.sh runs it that way. Differences from local dev:
+# - Only Caddy publishes ports (80/443, HTTPS). Everything else is reached by
+#   container name on legalai_net — Docker's published ports go around ufw,
+#   and Elasticsearch/MinIO/Mongo have no password worth the name here.
+# - Keycloak runs `start` (not `start-dev`) on its own database in the shared
+#   Postgres, behind Caddy.
+# - No Mailpit: mail goes through the real SMTP in .env.
+#
+# `!reset` / `!override` need Docker Compose 2.24 or newer (plain override
+# files can only add ports, never take them away).
+
+services:
+  db:
+    ports: !reset []
+
+  mongo:
+    ports: !reset []
+
+  minio:
+    ports: !reset []
+
+  mailpit:
+    profiles: [dev]
+
+  keycloak:
+    command: ["start", "--import-realm"]
+    environment:
+      # deploy.sh creates this database before Keycloak's first start.
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://db:5432/keycloak
+      KC_DB_USERNAME: ${DB_USERNAME}
+      KC_DB_PASSWORD: ${DB_PASSWORD}
+      # HTTPS ends at Caddy, which talks plain HTTP to Keycloak and says what
+      # the browser used in X-Forwarded-*.
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+    ports: !reset []
+    depends_on: !override
+      - db
+
+  backend:
+    ports: !reset []
+
+  frontend:
+    ports: !reset []
+
+  # HTTPS for the three public names (deploy/Caddyfile); certificates from
+  # Let's Encrypt, kept in caddy_data across restarts.
+  caddy:
+    image: caddy:2.10
+    container_name: legalai_caddy
+    restart: always
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN}
+      API_DOMAIN: ${API_DOMAIN}
+      AUTH_DOMAIN: ${AUTH_DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+      - keycloak
+    networks:
+      - legalai_net
+
+volumes:
+  caddy_data:
+  caddy_config:

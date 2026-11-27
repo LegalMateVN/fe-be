@@ -737,9 +737,13 @@ ship with unit tests for their service.
 
 ## Deployment note
 
-No CI/CD: the production server has no git checkout; code is copied over and
-rebuilt manually via SSH (`docker compose build backend frontend && docker
-compose up -d --no-deps backend frontend`). Merging a PR does not deploy it.
+The thesis deployment (a rented VPS until 2026-12-23) is written up step by
+step in [`deploy.md`](./deploy.md): `backend/docker-compose.prod.yml` layered
+over the dev compose file, Caddy for HTTPS, and three scripts in
+`backend/deploy/` (`server-setup.sh` once, `make-env.sh` once, `deploy.sh`
+for every deploy). There is no CI/CD: merging a PR does not deploy it; run
+`deploy.sh` on the server. Behind a proxy set `TRUST_PROXY=1`, or the rate
+limits see every visitor as the proxy's IP.
 
 The refresh cookie needs the site and the API on the same registrable domain
 (`legalmate.vn` and `api.legalmate.vn`), served over HTTPS, with the site's

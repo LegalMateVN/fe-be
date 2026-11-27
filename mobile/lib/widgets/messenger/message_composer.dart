@@ -463,15 +463,20 @@ class _MessageComposerState extends ConsumerState<MessageComposer>
                                 onPressed: state.sending
                                     ? null
                                     : _toggleVoicePanel,
-                                icon: Icon(
-                                  listening
-                                      ? Icons.graphic_eq_rounded
-                                      : voiceModeIcon(voiceMode),
-                                  key: Key('chat.voiceIcon.${voiceMode.name}'),
-                                  color: listening || _voiceOpen
-                                      ? p.brand
-                                      : p.textSecondary,
-                                ),
+                                icon: listening
+                                    ? Icon(
+                                        Icons.graphic_eq_rounded,
+                                        color: p.brand,
+                                      )
+                                    : VoiceModeIcon(
+                                        key: Key(
+                                          'chat.voiceIcon.${voiceMode.name}',
+                                        ),
+                                        mode: voiceMode,
+                                        color: _voiceOpen
+                                            ? p.brand
+                                            : p.textSecondary,
+                                      ),
                               ),
                             ],
                           ),

@@ -48,6 +48,7 @@ import {
   MessageAttachment,
   MessageReplyTo,
   MessageType,
+  VOICE_WAVEFORM_PATTERN,
 } from './schemas/consultation-message.schema';
 
 const MAX_CONTENT_LENGTH = 4000;
@@ -93,6 +94,9 @@ export interface MessageAttachmentView {
   url: string;
   // A voice clip's length; null on any other file.
   durationMs: number | null;
+  // A voice clip's loudness along its length (levels 0–100); null on any
+  // other file and on clips recorded before waveforms were kept.
+  waveform: number[] | null;
 }
 
 // The message a reply quotes, as the viewer sees it.
@@ -219,14 +223,17 @@ export class ConsultationMessagesService {
     durationMs: number,
     clientMessageId: string,
     replyToId: string | null = null,
+    waveform: string | null = null,
   ): Promise<MessageView> {
     if (!file) throw new BadRequestException(t('validation.fileRequired'));
+    const levels = parseWaveform(waveform);
     const open = await this.assertMayTalk(viewer, conversationSlug);
     const replyTo = await this.replySnapshot(open, replyToId);
     const attachment = await this.attachments.storeVoice(
       open.party.conversation.id,
       file,
       durationMs,
+      levels,
     );
     return this.store(viewer, conversationSlug, open, {
       type: MessageType.VOICE,
@@ -333,11 +340,10 @@ export class ConsultationMessagesService {
   }
 
   // One reaction per person and message (§3.2): reacting again replaces
-  // it, `emoji` null takes it off. Either side of the thread may react,
-  // also after the consultation — it says nothing new, so the rule that
-  // keeps the composer closed outside a consultation does not apply. The
-  // other side is woken by re-arming the message's own hint, the same
-  // content-free knock a new message sends.
+  // it, `emoji` null takes it off. Only while the room is open, like a
+  // message: once the consultation's room closes the thread is read-only
+  // for both sides. The other side is woken by re-arming the message's own
+  // hint, the same content-free knock a new message sends.
   async react(
     viewer: MessageViewer,
     conversationSlug: string,
@@ -350,11 +356,7 @@ export class ConsultationMessagesService {
     ) {
       throw new BadRequestException(t('message.reactionNotAllowed'));
     }
-    const party = await this.conversations.findForParticipant(
-      conversationSlug,
-      viewer.userId,
-      viewer.isLawyer,
-    );
+    const { party } = await this.assertMayTalk(viewer, conversationSlug);
     const message = await this.findInThread(party.conversation.id, messageId);
     if (message.recalledAt || message.type === (MessageType.SYSTEM as string)) {
       throw new BadRequestException(t('message.cannotActOnRecalled'));
@@ -386,7 +388,7 @@ export class ConsultationMessagesService {
   }
 
   // Takes a message back (§3.2): only its sender, only within
-  // RECALL_WINDOW_HOURS. The document keeps everything — it is evidence
+  // RECALL_WINDOW_HOURS, and only while the room is open. The document keeps everything — it is evidence
   // (§7), and the admin transcript reads it — the two parties just stop
   // seeing it, files included.
   async recall(
@@ -394,11 +396,7 @@ export class ConsultationMessagesService {
     conversationSlug: string,
     messageId: string,
   ): Promise<MessageView> {
-    const party = await this.conversations.findForParticipant(
-      conversationSlug,
-      viewer.userId,
-      viewer.isLawyer,
-    );
+    const { party } = await this.assertMayTalk(viewer, conversationSlug);
     const message = await this.findInThread(party.conversation.id, messageId);
     if (message.senderId !== viewer.userId) {
       throw new ForbiddenException(t('message.recallNotMine'));
@@ -1136,6 +1134,7 @@ export class ConsultationMessagesService {
       size: attachment.size,
       url: this.attachments.viewUrl(attachment.objectKey),
       durationMs: attachment.durationMs ?? null,
+      waveform: attachment.waveform ?? null,
     }));
   }
 
@@ -1310,4 +1309,14 @@ export interface CurrentCallView {
   serviceName: string;
   otherParty: ChatParty;
   call: ActiveCall;
+}
+
+// "12,40,85" → [12, 40, 85]; anything else is refused. The DTO already
+// checks the shape on the HTTP path; this also guards direct callers.
+export function parseWaveform(waveform: string | null): number[] | null {
+  if (waveform == null || waveform === '') return null;
+  if (!VOICE_WAVEFORM_PATTERN.test(waveform)) {
+    throw new BadRequestException(t('message.voiceWaveformInvalid'));
+  }
+  return waveform.split(',').map(Number);
 }

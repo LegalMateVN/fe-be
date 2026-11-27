@@ -1,6 +1,6 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:legalmate/services/device_input_service.dart';
 import 'package:legalmate/services/voice_clip_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:legalmate/state/composer_state.dart';
@@ -208,6 +208,65 @@ void main() {
     expect(find.byKey(const Key('chat.replyBar')), findsNothing);
   });
 
+  testWidgets('the held message pops up lit while its menu is open', (
+    tester,
+  ) async {
+    await start(tester);
+    double scaleOf(String id) => tester
+        .widget<AnimatedScale>(
+          find.descendant(
+            of: find.byKey(Key('message.hold.$id')),
+            matching: find.byType(AnimatedScale),
+          ),
+        )
+        .scale;
+    expect(scaleOf('m2'), 1);
+    await tester.longPress(find.byKey(const Key('message.m2')));
+    await tester.pumpAndSettle();
+    // Only the held one is lifted, and the menu names it.
+    expect(scaleOf('m2'), greaterThan(1));
+    expect(scaleOf('m1'), 1);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('message.menu.preview'))).data,
+      'Có, anh gửi hợp đồng nhé',
+    );
+    // Closing the menu puts it back.
+    await tester.tapAt(const Offset(20, 20));
+    await tester.pumpAndSettle();
+    expect(scaleOf('m2'), 1);
+  });
+
+  testWidgets(
+    'a closed room is read-only: no reacting, replying or unsending',
+    (tester) async {
+      backend.on(
+        'GET $path',
+        (_) => FakeResponse.ok(
+          roomJson(
+            canSend: false,
+            consultation: false,
+            blockedReason: 'consultation_ended',
+          ),
+        ),
+      );
+      await start(tester);
+      await tester.longPress(find.byKey(const Key('message.m1')));
+      await tester.pumpAndSettle();
+      // Only copying is left.
+      expect(find.byKey(const Key('message.menu.copy')), findsOneWidget);
+      expect(find.byKey(const Key('message.react.👍')), findsNothing);
+      expect(find.byKey(const Key('message.menu.reply')), findsNothing);
+      expect(find.byKey(const Key('message.menu.recall')), findsNothing);
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pumpAndSettle();
+      // Tapping my reaction no longer takes it off.
+      await tester.tap(find.byKey(const Key('message.reaction.m2.👍')));
+      await tester.pumpAndSettle();
+      expect(backend.requestsTo('DELETE $path/messages/m2/reaction'), isEmpty);
+      expect(backend.requestsTo('PUT $path/messages/m2/reaction'), isEmpty);
+    },
+  );
+
   testWidgets('swiping a message right starts a reply', (tester) async {
     await start(tester);
     await tester.drag(find.byKey(const Key('message.m2')), const Offset(90, 0));
@@ -333,6 +392,7 @@ void main() {
               mimeType: 'audio/mp4',
               size: 16,
               durationMs: 3000,
+              waveform: [10, 60, 100, 40],
             ),
           ],
         ),
@@ -359,9 +419,19 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('chat.voiceAction')));
     await tester.pump();
+    // What the microphone hears shows as live bars beside the timer.
+    recorder
+      ..hear(0.2)
+      ..hear(0.9);
+    await tester.pump(const Duration(milliseconds: 150));
+    expect(find.byKey(const Key('chat.recordingLevels')), findsOneWidget);
     await tester.tap(find.byKey(const Key('chat.recordingSend')));
     await tester.pumpAndSettle();
-    expect(backend.requestsTo('POST $path/messages/voice'), hasLength(1));
+    final form =
+        backend.requestsTo('POST $path/messages/voice').single.data as FormData;
+    // The recorder's levels go with the clip, comma-separated.
+    expect(Map.fromEntries(form.fields)['waveform'], '10,60,100,40');
+    expect(find.byKey(const Key('message.voiceWaveform')), findsOneWidget);
     expect(find.byKey(const Key('message.voice')), findsOneWidget);
     expect(find.text('0:03'), findsOneWidget);
 

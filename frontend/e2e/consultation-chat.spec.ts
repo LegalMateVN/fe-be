@@ -655,7 +655,7 @@ test.describe.serial("chatting inside a consultation", () => {
 
   // Recorded with Chromium's fake microphone (playwright.config.ts): the
   // clip goes up as a voice message and plays from the bubble.
-  test("the client records and sends a voice message", async () => {
+  test("the client records and sends a voice message with its waveform", async () => {
     await clientPage.context().grantPermissions(["microphone"]);
     await clientPage.getByTestId("chat-record").click();
     // The first microphone of a browser can take a moment to open.
@@ -666,13 +666,43 @@ test.describe.serial("chatting inside a consultation", () => {
       "0:02",
       { timeout: 10_000 },
     );
+    // The fake microphone plays a steady beep: the live bars show it.
+    await expect(
+      clientPage.getByTestId("chat-recording-levels").locator("[data-level]").first(),
+    ).toBeVisible();
+    const uploaded = clientPage.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().includes("/messages/voice"),
+    );
     await clientPage.getByTestId("chat-recording-send").click();
+    // The levels the recorder heard went up with the clip and came back.
+    const sent = (await (await uploaded).json()).data;
+    const waveform: number[] = sent.attachments[0].waveform;
+    expect(waveform.length).toBeGreaterThanOrEqual(10);
+    expect(waveform.length).toBeLessThanOrEqual(48);
+    expect(waveform.every((level) => level >= 0 && level <= 100)).toBe(true);
+    // A beep, not silence.
+    expect(Math.max(...waveform)).toBeGreaterThan(20);
     const clip = clientPage.getByTestId("chat-voice").last();
     await expect(clip).toBeVisible();
     await expect(clip.getByTestId("chat-voice-duration")).toHaveText(/0:0[2-4]/);
+    await expect(
+      clip.getByTestId("chat-voice-waveform").locator("[data-level]"),
+    ).toHaveCount(28);
 
     const onLawyer = lawyerPage.getByTestId("chat-voice").last();
     await expect(onLawyer).toBeVisible({ timeout: SYNC_TIMEOUT_MS });
+    // The other side draws the same bars.
+    const lawyerBars = await onLawyer
+      .getByTestId("chat-voice-waveform")
+      .locator("[data-level]")
+      .evaluateAll((bars) => bars.map((bar) => Number(bar.getAttribute("data-level"))));
+    const clientBars = await clip
+      .getByTestId("chat-voice-waveform")
+      .locator("[data-level]")
+      .evaluateAll((bars) => bars.map((bar) => Number(bar.getAttribute("data-level"))));
+    expect(lawyerBars).toEqual(clientBars);
     const src = await onLawyer.locator("audio").getAttribute("src");
     const served = await lawyerPage.request.get(src!, {
       headers: { Range: "bytes=0-1" },

@@ -604,6 +604,15 @@ describe('ConsultationMessagesService (database)', () => {
     await expect(
       messages.send(asLawyer(room), slug, 'Còn một ý', randomUUID()),
     ).rejects.toThrow(BadRequestException);
+    // Read-only for both sides: no reacting or unsending either.
+    const last = (await messages.history(asLawyer(room), slug, undefined, 1))
+      .messages[0];
+    await expect(
+      messages.react(asLawyer(room), slug, last.id, '👍'),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      messages.recall(asClient(room), slug, last.id),
+    ).rejects.toThrow(BadRequestException);
 
     // The cron moves it to awaiting_summary: the room says the same.
     await expect(lifecycle.closeRoom(room.consultation.id)).resolves.toBe(true);
@@ -1334,6 +1343,8 @@ describe('ConsultationMessagesService (database)', () => {
       expect(sent.attachments![0]).toMatchObject({
         mimeType: 'audio/ogg',
         durationMs: 4200,
+        // Sent without one: older clients draw their own bars.
+        waveform: null,
       });
       const [thread] = (await inboxOf(asLawyer(room))).filter(
         (candidate) => candidate.conversationSlug === room.conversation.slug,
@@ -1358,6 +1369,50 @@ describe('ConsultationMessagesService (database)', () => {
           randomUUID(),
         ),
       ).rejects.toThrow(BadRequestException);
+    });
+
+    it('keeps the waveform the recorder heard, and refuses a malformed one', async () => {
+      const room = await openRoom();
+      const sent = await messages.sendVoice(
+        asClient(room),
+        room.conversation.slug,
+        voice(),
+        3000,
+        randomUUID(),
+        null,
+        '0,12,57,100,33',
+      );
+      expect(sent.attachments![0].waveform).toEqual([0, 12, 57, 100, 33]);
+      // The other side reads the same bars from the thread.
+      const page = await messages.history(
+        asLawyer(room),
+        room.conversation.slug,
+        undefined,
+        20,
+      );
+      expect(
+        page.messages.find((m) => m.id === sent.id)?.attachments?.[0].waveform,
+      ).toEqual([0, 12, 57, 100, 33]);
+
+      for (const bad of [
+        '101',
+        '1,,2',
+        'a,b',
+        '-1',
+        Array(65).fill(5).join(','),
+      ]) {
+        await expect(
+          messages.sendVoice(
+            asClient(room),
+            room.conversation.slug,
+            voice(),
+            3000,
+            randomUUID(),
+            null,
+            bad,
+          ),
+        ).rejects.toThrow(BadRequestException);
+      }
     });
 
     it('shows the admin the original, the quote and the reactions of an unsent message', async () => {

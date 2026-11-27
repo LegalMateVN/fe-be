@@ -55,6 +55,7 @@ import {
   type RecorderError,
 } from "@/hooks/use-voice-recorder";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
+import { WaveformBars } from "@/components/consultation/waveform-bars";
 import { openCallWindow } from "@/lib/call-window";
 import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
@@ -597,6 +598,7 @@ export function ChatPanel({
         clip.durationMs,
         crypto.randomUUID(),
         replyTo?.id ?? null,
+        clip.waveform,
       );
       setReplyTo(null);
       setMessages((current) =>
@@ -825,6 +827,7 @@ export function ChatPanel({
                     message={message}
                     partyName={partyName}
                     canReply={room.canSend && !message.recalled}
+                    canAct={room.canSend}
                     highlighted={highlightId === message.id}
                     status={
                       message.id === lastMineId
@@ -969,12 +972,18 @@ export function ChatPanel({
                 <Trash2 className="size-4" />
               </Button>
               <span className="size-2.5 animate-pulse rounded-full bg-destructive" />
-              <span className="flex-1 text-sm">
-                {t("chat.voiceRecording")}{" "}
-                <span className="tabular-nums" data-testid="chat-recording-time">
-                  {formatClipDuration(recorder.elapsedMs)}
-                </span>
+              <span className="text-sm tabular-nums" data-testid="chat-recording-time">
+                {formatClipDuration(recorder.elapsedMs)}
               </span>
+              {/* What the microphone hears, newest on the right. */}
+              <span className="sr-only">{t("chat.voiceRecording")}</span>
+              <WaveformBars
+                levels={recorder.levels}
+                bars={40}
+                live
+                className="min-w-0 flex-1 overflow-hidden text-destructive"
+                testId="chat-recording-levels"
+              />
               <Button
                 type="button"
                 size="icon"

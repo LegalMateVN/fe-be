@@ -510,7 +510,11 @@ class ConversationController extends Notifier<ConversationState> {
   }
 
   // A recorded voice clip, sent as a message of its own.
-  Future<bool> sendVoice(List<int> bytes, int durationMs) async {
+  Future<bool> sendVoice(
+    List<int> bytes,
+    int durationMs, {
+    List<int> waveform = const [],
+  }) async {
     if (state.sending || bytes.isEmpty) return false;
     state = state.copyWith(sending: true);
     try {
@@ -520,6 +524,7 @@ class ConversationController extends Notifier<ConversationState> {
         durationMs,
         uuidV4(),
         replyToId: state.replyTo?.id,
+        waveform: waveform,
       );
       if (!ref.mounted) return true;
       state = state.copyWith(

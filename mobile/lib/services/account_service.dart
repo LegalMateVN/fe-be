@@ -19,15 +19,17 @@ class AccountService {
     return UserProfile.fromJson(response.data!['data'] as Map<String, dynamic>);
   });
 
-  // Name, phone, date of birth (yyyy-MM-dd); the email can't change.
+  // Name, phone, date of birth (yyyy-MM-dd); the email can't change. A
+  // phone or date left out stays as it is (an account made through Google
+  // starts without them).
   Future<UserProfile> updateProfile({
     required String name,
-    required String phone,
-    required String dateOfBirth,
+    String? phone,
+    String? dateOfBirth,
   }) => guardApi(() async {
     final response = await _dio.patch<Map<String, dynamic>>(
       '/users/me',
-      data: {'name': name, 'phone': phone, 'dateOfBirth': dateOfBirth},
+      data: {'name': name, 'phone': ?phone, 'dateOfBirth': ?dateOfBirth},
     );
     return UserProfile.fromJson(response.data!['data'] as Map<String, dynamic>);
   });
@@ -79,18 +81,53 @@ class AccountService {
     return (data['graceDays'] as num?)?.toInt() ?? 14;
   });
 
-  // Soft delete. Refused (with the blockers in `data`) while the wallet has
-  // money, a withdrawal is pending or a consultation is under way.
+  // Soft delete, confirmed with the password — or, for an account without
+  // one, the code from requestDeletionCode. Refused (with the blockers in
+  // `data`) while the wallet has money, a withdrawal is pending or a
+  // consultation is under way.
   Future<void> deleteAccount({
-    required String password,
+    String? password,
+    String? code,
     required DeletionReason reason,
     String? note,
   }) => guardApi(
     () => _dio.delete<void>(
       '/users/me',
-      data: {'password': password, 'reason': reason.value, 'note': ?note},
+      data: {
+        'password': ?password,
+        'code': ?code,
+        'reason': reason.value,
+        'note': ?note,
+      },
     ),
   );
+
+  Future<SignInMethods> signInMethods() => guardApi(() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/users/me/sign-in-methods',
+    );
+    return SignInMethods.fromJson(
+      response.data!['data'] as Map<String, dynamic>,
+    );
+  });
+
+  // Only when the account has a password to sign in with instead.
+  Future<String> unlinkGoogle() => guardApi(() async {
+    final response = await _dio.delete<Map<String, dynamic>>(
+      '/users/me/sign-in-methods/google',
+    );
+    return response.data!['message'] as String? ?? '';
+  });
+
+  // Mails the 6-digit code (10 minutes, a new one at most once a minute).
+  // Answers the masked address it went to.
+  Future<String> requestDeletionCode() => guardApi(() async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '/users/me/deletion-code',
+    );
+    final data = response.data!['data'] as Map<String, dynamic>;
+    return data['sentTo'] as String? ?? '';
+  });
 
   Future<WalletSummary> wallet() => guardApi(() async {
     final response = await _dio.get<Map<String, dynamic>>('/wallets/me');

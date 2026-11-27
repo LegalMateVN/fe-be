@@ -23,6 +23,7 @@ class AppButton extends StatelessWidget {
     required this.onPressed,
     this.variant = AppButtonVariant.primary,
     this.icon,
+    this.leading,
     this.loading = false,
     this.expand = true,
     this.compact = false,
@@ -32,6 +33,8 @@ class AppButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final AppButtonVariant variant;
   final IconData? icon;
+  // A picture in place of `icon` (the Google logo).
+  final Widget? leading;
   final bool loading;
   final bool expand;
   // 40 high instead of 52, for buttons inside cards and rows.
@@ -61,7 +64,10 @@ class AppButton extends StatelessWidget {
         : Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (icon != null) ...[
+              if (leading != null) ...[
+                leading!,
+                const SizedBox(width: Space.sm),
+              ] else if (icon != null) ...[
                 Icon(icon, size: compact ? 18 : 20, color: foreground),
                 const SizedBox(width: Space.xs),
               ],

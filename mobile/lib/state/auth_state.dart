@@ -4,12 +4,15 @@ import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/env.dart';
+import '../models/auth.dart';
 import '../models/auth_user.dart';
 import '../services/core/api_client.dart';
 import '../services/core/api_exception.dart';
 import '../services/auth_service.dart';
 import '../services/core/auth_session.dart';
 import '../services/core/session_store.dart';
+import '../services/google_sign_in_browser.dart';
+import '../utils/pkce.dart';
 import 'preferences_state.dart';
 
 sealed class AuthState {
@@ -38,6 +41,12 @@ class SignedIn extends AuthState {
 // Thrown by AuthController.login for an admin account: admins use the web.
 class AdminNotSupported implements Exception {
   const AdminNotSupported();
+}
+
+// Thrown by AuthController.loginWithGoogle when the trip to Google ended on
+// an error, or came back with an answer this sign-in didn't ask for.
+class GoogleSignInFailed implements Exception {
+  const GoogleSignInFailed();
 }
 
 // "vi" unless the phone is set to English, as the web defaults to "vi".
@@ -77,6 +86,22 @@ final authSessionProvider = Provider((ref) {
   ref.onDispose(session.dispose);
   return session;
 });
+
+final googleSignInBrowserProvider = Provider<GoogleSignInBrowser>(
+  (_) => DeviceGoogleSignInBrowser(),
+);
+
+// Whether to show "Continue with Google": null (no button) until Google is
+// set up on the Keycloak side, or when the backend can't say.
+final googleSignInConfigProvider =
+    FutureProvider.autoDispose<GoogleSignInConfig?>((ref) async {
+      try {
+        final config = await ref.watch(authServiceProvider).googleConfig();
+        return config.enabled ? config : null;
+      } on ApiException {
+        return null;
+      }
+    });
 
 final authControllerProvider = NotifierProvider<AuthController, AuthState>(
   AuthController.new,
@@ -168,6 +193,46 @@ class AuthController extends Notifier<AuthState> {
       throw const AdminNotSupported();
     }
     await _session.start(result);
+  }
+
+  // Sign in with Google (keycloak-auth.md, "Đăng nhập bằng Google"),
+  // clients only. False when the user closed the browser or cancelled at
+  // Google. Throws GoogleSignInFailed, or ApiException from the backend (a
+  // lawyer's account: 403 with data.accountRole).
+  Future<bool> loginWithGoogle(GoogleSignInConfig config) async {
+    final pkce = Pkce.generate();
+    final state = randomUrlToken(16);
+    final url = Uri.parse(config.authorizationEndpoint).replace(
+      queryParameters: {
+        'client_id': config.clientId,
+        'response_type': 'code',
+        'scope': 'openid',
+        'redirect_uri': GoogleSignInBrowser.redirectUri,
+        'state': state,
+        'code_challenge': pkce.challenge,
+        'code_challenge_method': 'S256',
+        // Keycloak's own pages on the way speak the app's language.
+        'ui_locales':
+            ref.read(settingsProvider).languageCode ?? phoneLanguage(),
+      },
+    );
+    final returned = await ref
+        .read(googleSignInBrowserProvider)
+        .open(url.toString());
+    if (returned == null) return false;
+    final query = returned.queryParameters;
+    if (query['error'] == 'access_denied') return false;
+    final code = query['code'];
+    if (query['error'] != null || code == null || query['state'] != state) {
+      throw const GoogleSignInFailed();
+    }
+    final result = await _authService.googleSignIn(
+      code: code,
+      codeVerifier: pkce.verifier,
+      redirectUri: GoogleSignInBrowser.redirectUri,
+    );
+    await _session.start(result);
+    return true;
   }
 
   // After an edit of the profile, so headers and the account page show it.

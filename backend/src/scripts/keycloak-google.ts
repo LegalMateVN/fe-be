@@ -225,14 +225,21 @@ async function ensureBrowserFlow(): Promise<string> {
   return created.id;
 }
 
+// Where the app's in-app browser comes back with the code (mobile
+// services/google_sign_in_browser.dart); the web's pages are already
+// allowed by the realm file (FRONTEND_URL/*).
+const APP_REDIRECT_URI = 'legalmate://auth/google';
+
 interface Client {
   id: string;
   standardFlowEnabled?: boolean;
+  redirectUris?: string[];
   attributes?: Record<string, string>;
   authenticationFlowBindingOverrides?: Record<string, string>;
 }
 
-// The code flow with PKCE, for the sign-in pages and the app.
+// The code flow with PKCE, for the sign-in pages and the app (which comes
+// back on its own scheme).
 async function configureClient(browserFlowId: string): Promise<void> {
   const { data } = await admin<Client[]>(
     'GET',
@@ -241,6 +248,9 @@ async function configureClient(browserFlowId: string): Promise<void> {
   const client = data[0];
   if (!client) throw new Error(`Client ${clientId} not found in ${realm}`);
   client.standardFlowEnabled = true;
+  if (!client.redirectUris?.includes(APP_REDIRECT_URI)) {
+    client.redirectUris = [...(client.redirectUris ?? []), APP_REDIRECT_URI];
+  }
   client.attributes = {
     ...client.attributes,
     'pkce.code.challenge.method': 'S256',

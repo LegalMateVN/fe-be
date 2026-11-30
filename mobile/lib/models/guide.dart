@@ -1,12 +1,16 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 // The user guide (Account → Hướng dẫn sử dụng), as the web's /guide
 // (frontend/lib/guide.ts): topics of a few steps, each step a screenshot
 // of the app with the places to tap boxed in red and numbered as in its
-// sentence. The screenshots are taken on a phone by
-// integration_test/guide_capture_test.dart and saved as
-// assets/guide/<topic>-<step>.jpg; the sentences are in
-// l10n/guide_texts.dart.
+// sentence. The screenshots are taken by
+// integration_test/guide_capture_test.dart (tool/guide_capture.py), on an
+// Android phone as assets/guide/<topic>-<step>.jpg and on an iPhone
+// simulator as assets/guide/ios/<topic>-<step>.jpg: each platform shows
+// its own. The sentences are in l10n/guide_texts.dart.
 
 enum GuideAudience { client, lawyer }
 
@@ -18,7 +22,9 @@ class GuideTopic {
   final IconData icon;
   final int steps;
 
-  String image(int step) => 'assets/guide/$slug-$step.jpg';
+  String image(int step) => !kIsWeb && Platform.isIOS
+      ? 'assets/guide/ios/$slug-$step.jpg'
+      : 'assets/guide/$slug-$step.jpg';
 }
 
 const guideTopics = [

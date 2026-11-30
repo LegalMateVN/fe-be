@@ -23,6 +23,7 @@ stack bằng Docker Compose như local, **Caddy** đứng trước lo HTTPS cho 
 | 2026-11-27 | Hoàng | Hùng cũng không tạo được máy miễn phí → **chốt thuê VPS Việt Nam** (§3), viết hướng dẫn thuê chi tiết ở §7.2c (giá xem ngày 27/11). Khoá: key Vertex JSON còn trong máy và vẫn lấy được token; `.env` backend của Hùng đủ Agora / Firebase / PayOS; SMTP Gmail, `GEMINI_API_KEY`, `GCP_PROJECT_ID` có ở máy Ubuntu; bộ file luật có ở máy Windows | ✅ `TAVILY_API_KEY` đã có (`envai.rtf` Hùng gửi; `GEMINI_API_KEY`, `GCP_PROJECT_ID` trùng máy Ubuntu). Ở nhà: đăng ký tên miền. Thuê VPS (§7.2c) khi nhánh deploy đã lên `main`, **trễ nhất ~4/12** |
 | 2026-11-27 | Hoàng | Chuẩn bị xong, gửi **fe-be PR #122** (nhánh `chore/deploy-prod` cập nhật theo `develop` sau #121). Đã gom đủ khoá bắt buộc; Cohere / LangSmith không bắt buộc, lấy ở máy Windows nếu cần | Ở nhà: đăng ký tên miền, chép khoá + file key sang Windows. Hùng sửa bug xong → PR `develop` → `main` hai repo → thuê VPS (§7.2c) → §7.3 trở đi |
 | 2026-11-27 | Hoàng | Nhánh `feat/google-login`: đăng nhập bằng Google. `GOOGLE_CLIENT_ID/SECRET` trong `.env` (make-env.sh để trống), `deploy.sh` chạy `npm run keycloak:google` khi có khoá; cách tạo OAuth client ở §7.6 bước 6 | Có tên miền → tạo OAuth client (§7.6 bước 6) |
+| 2026-11-30 | Hoàng | Soát lại trước khi deploy: `develop` (sau #127, #128 của Hùng) qua hết test, không có gì đổi cấu hình deploy. Hai file env lấy từ máy Windows chỉ là cấu hình local (Mailpit, thiếu Agora/Firebase/PayOS/Tavily); khoá cho server vẫn gom từ các nguồn ở §7.1 và **đã đủ**. Chốt: server giữ `PAYOS_PAYOUT_ENABLED=true` (demo bằng tiền thật, tạo một luật sư có dịch vụ 1–2 nghìn đồng — §7.6 bước 9); đăng nhập Google dùng **OAuth client có sẵn** trong project `gen-lang-client-0438246962` (không tạo được project mới), chỉ thêm redirect URI của server; hoá đơn in thông tin người bán (`INVOICE_SELLER_*`) | Đăng ký tên miền (§7.0), thuê VPS (§7.2c, trễ nhất ~4/12), rồi PR `develop` → `main` |
 
 ## 1. Hiện trạng trước khi làm
 
@@ -194,11 +195,12 @@ Ghi vào một ghi chú riêng tư (không commit, không gửi lên nhóm chat 
 | Key Vertex (file JSON) | ✅ Đã có: `~/Downloads/gen-lang-client-0438246962-07554a5e3900.json` trên máy Ubuntu (service account `legal-ai-vertex`, project của Hoàng, kiểm tra 27/11 vẫn lấy được token; chỉ chạy tới 9/12) → chép sang Windows. Mất thì tạo lại: Google Cloud Console → project `gen-lang-client-0438246962` → IAM & Admin → Service Accounts → `legal-ai-vertex` (hoặc Create, vai trò **Vertex AI User**) → tab Keys → Add key → JSON | `/etc/legalmate/gcp-vertex-key.json` trên server |
 | Agora (`AGORA_APP_ID`, `AGORA_APP_CERTIFICATE`, `AGORA_CUSTOMER_ID`, `AGORA_CUSTOMER_SECRET`, `AGORA_HINT_SIGNING_KEY`) | Hùng | `fe-be/backend/.env` + `AGORA_ENABLED=true`. Thiếu thì chat vẫn chạy, **không gọi được** |
 | `FIREBASE_SERVICE_ACCOUNT_BASE64` | Hùng (project Firebase `legalmatevn`) | `fe-be/backend/.env`. Thiếu thì app không có push |
-| `PAYOS_*` | Hùng / my.payos.vn | `fe-be/backend/.env`. Thiếu thì chỉ có MoMo sandbox |
+| `PAYOS_*` | Hùng / my.payos.vn | `fe-be/backend/.env`. Thiếu thì chỉ có MoMo sandbox. Giữ `PAYOS_PAYOUT_ENABLED=true` như file của Hùng: duyệt rút tiền là **chuyển tiền thật** (đã chốt, demo bằng tiền thật) |
 | `TAVILY_API_KEY` | ✅ `envai.rtf` Hùng gửi | `ai/.env`. Thiếu thì AI không tìm web |
 | `COHERE_API_KEY`, `LANGSMITH_API_KEY` (không bắt buộc) | Máy Windows ở nhà, nếu có | `ai/.env`. Cohere chỉ dùng khi `RERANK_ENABLED=true` (mặc định tắt); LangSmith chỉ cho `evals/`, **không bật trên server** |
 | Bộ file văn bản luật | Hùng | Upload ở §7.6 |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (đăng nhập bằng Google, không bắt buộc) | Tạo theo §7.6 bước 6 (thử được ngay ở local); có tên miền thì thêm redirect URI của server vào cùng client | `fe-be/backend/.env`. Thiếu thì trang đăng nhập không có nút Google |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (đăng nhập bằng Google, không bắt buộc) | ✅ Đã có: client trong project `gen-lang-client-0438246962` (file `client_secret_….json`, cũng nằm trong `fe-be/backend/.env` máy Ubuntu). Có tên miền thì thêm redirect URI của server vào client này (§7.6 bước 6) | `fe-be/backend/.env`. Thiếu thì trang đăng nhập không có nút Google |
+| `INVOICE_SELLER_NAME`, `_TAX_CODE`, `_ADDRESS` (không bắt buộc) | `.env` backend trên máy Windows | `fe-be/backend/.env`. Đã chốt in lên hoá đơn cho giống thật; thiếu thì hoá đơn chỉ ghi tên LegalMateVN |
 
 Nếu Google không cho tạo key service account (policy của tổ chức): trên Windows cài
 gcloud, `gcloud auth application-default login`, rồi dùng file
@@ -473,8 +475,11 @@ Lần đầu ~15–20 phút (tải image, build LibreOffice, Next.js, Python). X
    ```
 6. Đăng nhập bằng Google (không bắt buộc, [`keycloak-auth.md`](./keycloak-auth.md) mục
    "Đăng nhập bằng Google"). Làm ở <https://console.cloud.google.com> bằng tài khoản Google
-   của Hoàng, trong một **project mới không gắn billing** (ví dụ `legalmate-login`; OAuth
-   không tốn tiền, nên không phụ thuộc credit GCP hết hạn 9/12):
+   của Hoàng. **Client đã có sẵn** trong project `gen-lang-client-0438246962` (tài khoản
+   của Hoàng không tạo thêm project được), nên chỉ cần làm bước 2 với client đó: *Clients* →
+   mở client → thêm redirect URI của server → Save, rồi bước 3–5. OAuth không tính tiền;
+   credit của project hết hạn 9/12 thì sau ngày đó thử lại nút Google một lần cho chắc.
+   Các bước dưới là cách tạo từ đầu nếu cần:
    1. *APIs & Services → OAuth consent screen* (Google Auth Platform → Branding):
       tên app `LegalMateVN`, email hỗ trợ, logo tuỳ ý; *Audience*: **External**;
       *Data access*: chỉ `openid`, `.../auth/userinfo.email`, `.../auth/userinfo.profile`.
@@ -490,6 +495,9 @@ Lần đầu ~15–20 phút (tải image, build LibreOffice, Next.js, Python). X
 7. Thử tay: đăng ký tài khoản mới (thư xác thực về Gmail thật), đăng nhập web + app,
    hỏi AI, đặt lịch, nạp tiền, chat, gọi (nếu có Agora), upload file.
 8. Trước hôm demo: nạp tiền AI Studio → `/admin/ai-management` chọn lại AI Studio.
+9. Demo bằng tiền thật: `/admin/settings` hạ **giá dịch vụ tối thiểu** (mặc định 50.000đ)
+   rồi cho một luật sư demo tạo dịch vụ 1.000–2.000đ. Mức rút tối thiểu (cùng trang) thấp
+   nhất là 10.000đ; nạp tiền tối thiểu 10.000đ (cố định trong code, `MIN_TOPUP_AMOUNT`).
 
 ### 7.7 App mobile
 

@@ -12,6 +12,13 @@ It runs against the local stack with the demo data (`npm run seed:demo` in
 npx playwright test -c playwright.guide.config.ts
 ```
 
+The sign-in shots show the "Tiếp tục với Google" button, so Google sign-in
+must be on (`npm run keycloak:google` in `backend`, or `-- --fake` locally).
+The backend needs the PayOS pay-in keys (the top-up step shows PayOS as
+available) and Agora (`AGORA_ENABLED=true` with its keys: the call step rings
+the lawyer for real, then hangs up). The app's capture
+(`mobile/tool/guide_capture.py`) uses the same stack and scenario.
+
 `scenario.ts` first books four consultations between the two and moves them to
 the states the guide shows (completed with an invoice, in progress, a new
 request, accepted), tops the client's wallet up and adds a bank account to each

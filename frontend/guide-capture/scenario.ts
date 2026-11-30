@@ -99,10 +99,13 @@ export async function buildScenario(request: APIRequestContext): Promise<Scenari
     }
   }
 
-  const services = await data<{ services: { id: number; durationMinutes: number; allowScheduled: boolean; isActive: boolean }[] }>(
-    await request.get(`${API_URL}/lawyers/me/services`, { headers: auth(lawyer) }),
-  );
-  const service = services.services.find((item) => item.allowScheduled && item.isActive);
+  const services = await data<{
+    services: { id: number; durationMinutes: number; allowsCall: boolean; allowScheduled: boolean; isActive: boolean }[];
+  }>(await request.get(`${API_URL}/lawyers/me/services`, { headers: auth(lawyer) }));
+  // One with calls, so the running consultation's call buttons work (the
+  // call step).
+  const bookable = services.services.filter((item) => item.allowScheduled && item.isActive);
+  const service = bookable.find((item) => item.allowsCall) ?? bookable[0];
   if (!service) throw new Error("The demo lawyer has no bookable service");
   const step = Math.ceil(service.durationMinutes / 30) * 30;
 

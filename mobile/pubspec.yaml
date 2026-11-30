@@ -70,6 +70,7 @@ flutter:
     - assets/images/banner-5.jpg
     # The user guide's screenshots (integration_test/guide_capture_test.dart).
     - assets/guide/
+    - assets/guide/ios/
     # The LM logo of the wait screen (widgets/ui/brand_logo.dart).
     - assets/branding/logo_mark.png
 

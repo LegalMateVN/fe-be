@@ -157,3 +157,25 @@ Voice input and the file pickers need a real phone (the emulator has no
 microphone or files); their logic is covered by widget tests with fakes.
 
 Screenshots of each step are written to `build/screenshots/`.
+
+### User guide screenshots
+
+The in-app guide (Account → Hướng dẫn sử dụng) shows screenshots taken by
+`integration_test/guide_capture_test.dart`: Android shows `assets/guide/`,
+iOS `assets/guide/ios/` (same names). Run the web guide's capture first
+(`frontend/guide-capture/README.md`, it books the consultations shown), then,
+with Pillow installed:
+
+```bash
+python3 tool/guide_capture.py -d <android serial>          # assets/guide/
+API_BASE_URL=http://localhost:23000 \
+  python3 tool/guide_capture.py --ios -d <simulator id>    # assets/guide/ios/
+```
+
+`API_BASE_URL` is the backend the device reaches (default
+`http://localhost:3000`; the Docker stack publishes it on `23000`).
+The sign-up and sign-in shots mark "Tiếp tục với Google", which shows only
+once Google is set up in Keycloak (locally: `npm run keycloak:google -- --fake`
+in `../backend`, `-- --off` afterwards).
+`--dart-define=GUIDE_ONLY=wallet,booking` retakes some sections only. Look at
+every shot before committing: a box on the wrong element still passes.

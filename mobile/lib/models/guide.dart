@@ -26,7 +26,7 @@ const guideTopics = [
     'account',
     GuideAudience.client,
     Icons.person_add_alt_1_outlined,
-    3,
+    5,
   ),
   GuideTopic('assistant', GuideAudience.client, Icons.smart_toy_outlined, 3),
   GuideTopic(
@@ -38,14 +38,14 @@ const guideTopics = [
   GuideTopic('find-lawyer', GuideAudience.client, Icons.search_rounded, 2),
   GuideTopic('booking', GuideAudience.client, Icons.edit_calendar_outlined, 4),
   GuideTopic('instant', GuideAudience.client, Icons.bolt_rounded, 2),
-  GuideTopic('during', GuideAudience.client, Icons.forum_outlined, 3),
-  GuideTopic('after', GuideAudience.client, Icons.receipt_long_outlined, 3),
+  GuideTopic('during', GuideAudience.client, Icons.forum_outlined, 5),
+  GuideTopic('after', GuideAudience.client, Icons.receipt_long_outlined, 4),
   GuideTopic('withdraw', GuideAudience.client, Icons.payments_outlined, 2),
   GuideTopic(
     'lawyer-signup',
     GuideAudience.lawyer,
     Icons.work_outline_rounded,
-    4,
+    5,
   ),
   GuideTopic(
     'lawyer-services',
@@ -63,7 +63,7 @@ const guideTopics = [
     'lawyer-earnings',
     GuideAudience.lawyer,
     Icons.savings_outlined,
-    2,
+    3,
   ),
   GuideTopic(
     'lawyer-assistant',

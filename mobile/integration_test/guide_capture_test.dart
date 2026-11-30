@@ -383,6 +383,13 @@ void main() {
       await fill(tester, 'topup.amount', '500000');
       FocusManager.instance.primaryFocus?.unfocus();
       await harness.settle(tester);
+      // The field was scrolled up out of the keyboard's way (on an iPhone
+      // the methods above it went out of the list): back to the top.
+      await tester.drag(
+        find.byKey(const Key('topup.amount')),
+        const Offset(0, 2000),
+      );
+      await harness.settle(tester);
       await shot(tester, 'topup-2', [
         [
           byKeyPrefix('topup.provider.').first,
@@ -457,6 +464,10 @@ void main() {
         byKeyPrefix('booking.service.').first,
       ]);
       await waitFor(tester, byKeyPrefix('booking.slot.'));
+      // Built but still below the screen's edge on the iPhone: scrolled to
+      // first, or the tap lands nowhere.
+      await tester.ensureVisible(byKeyPrefix('booking.slot.').first);
+      await harness.settle(tester);
       await tester.tap(byKeyPrefix('booking.slot.').first);
       await harness.settle(tester);
       await shot(tester, 'booking-2', [byKeyPrefix('booking.slot.').first]);

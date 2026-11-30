@@ -10,6 +10,7 @@ import {
   Min,
 } from 'class-validator';
 import { t } from 'src/i18n/messages';
+import { GeminiThinkingLevel } from '../enums/gemini-thinking-level.enum';
 import { ResponseStyle } from '../enums/response-style.enum';
 
 export class UpdateThinkingLevelDto {
@@ -83,4 +84,17 @@ export class UpdateThinkingLevelDto {
     message: () => t('thinkingLevel.styleKeyInvalid'),
   })
   styleKey?: ResponseStyle;
+
+  @ApiProperty({
+    description:
+      'Mức suy nghĩ của Gemini (thinking_level). Null = tự động, model tự quyết.',
+    required: false,
+    nullable: true,
+    enum: GeminiThinkingLevel,
+  })
+  @IsOptional()
+  @IsEnum(GeminiThinkingLevel, {
+    message: () => t('thinkingLevel.geminiThinkingLevelInvalid'),
+  })
+  geminiThinkingLevel?: GeminiThinkingLevel | null;
 }

@@ -58,6 +58,19 @@ void main() {
     expect(find.text('Searching the web...'), findsOneWidget);
   });
 
+  testWidgets("each new status (the AI's thought headings) replaces the last", (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      answer('Đang tra cứu văn bản pháp luật...', status: true),
+    );
+    await pump(tester, answer('Đang xác định khung hình phạt', status: true));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Đang xác định khung hình phạt'), findsOneWidget);
+    expect(find.text('Đang tra cứu văn bản pháp luật...'), findsNothing);
+  });
+
   testWidgets('while writing, "Answering" sits under the card', (tester) async {
     await pump(tester, answer('Theo Điều 123'));
     expect(card(), findsOneWidget);

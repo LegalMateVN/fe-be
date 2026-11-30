@@ -306,6 +306,7 @@ export class AiService {
     practiceAreas?: AskPracticeArea[],
     historySummary?: string | null,
     staff?: AskStaffContext | null,
+    thinkingLevel?: string | null,
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -321,6 +322,7 @@ export class AiService {
         gemini_model: geminiModel,
         practice_areas: practiceAreas,
         history_summary: historySummary ?? null,
+        thinking_level: thinkingLevel ?? null,
         ...staffFields(staff),
       }),
     );
@@ -383,6 +385,7 @@ export class AiService {
     practiceAreas?: AskPracticeArea[],
     historySummary?: string | null,
     staff?: AskStaffContext | null,
+    thinkingLevel?: string | null,
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -400,6 +403,7 @@ export class AiService {
           gemini_model: geminiModel,
           practice_areas: practiceAreas,
           history_summary: historySummary ?? null,
+          thinking_level: thinkingLevel ?? null,
           ...staffFields(staff),
         },
         { responseType: 'stream' },

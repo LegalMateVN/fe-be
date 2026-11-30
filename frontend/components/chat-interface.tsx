@@ -3077,7 +3077,12 @@ export default function ChatInterface({
                       {msg.isStatusPlaceholder ? (
                         <div className="flex items-center gap-2">
                           <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" />
-                          <span className="text-xs sm:text-sm text-muted-foreground font-medium">
+                          {/* Keyed by the text: each new status (the AI's
+                          thought headings while it thinks) fades in. */}
+                          <span
+                            key={msg.content}
+                            className="text-xs sm:text-sm text-muted-foreground font-medium duration-300 animate-in fade-in"
+                          >
                             {msg.content}
                           </span>
                         </div>
@@ -3109,6 +3114,20 @@ export default function ChatInterface({
                           {msg.content}
                         </ReactMarkdown>
                       )}
+                      {/* Like the mobile app: while the answer is still
+                          being written, a progress line under it. */}
+                      {isGenerating &&
+                        idx === messages.length - 1 &&
+                        !msg.isStatusPlaceholder &&
+                        msg.status !== "error" &&
+                        msg.content.trim() && (
+                          <div className="mt-2 flex items-center gap-2">
+                            <Loader2 className="w-3.5 h-3.5 text-primary animate-spin shrink-0" />
+                            <span className="text-xs sm:text-sm text-muted-foreground font-medium">
+                              {t("chat.answering")}
+                            </span>
+                          </div>
+                        )}
                       {msg.citations && msg.citations.length > 0 && (
                         <AnswerSources
                           citations={msg.citations}

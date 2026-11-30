@@ -1,11 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:legalmate/router/app_router.dart';
 import 'package:legalmate/router/routes.dart';
+import 'package:legalmate/widgets/call/call_round_button.dart';
+import 'package:legalmate/widgets/ui/app_search_bar.dart';
+import 'package:legalmate/widgets/ui/app_text_field.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import 'harness.dart';
 
@@ -38,6 +43,12 @@ void main() {
     IntegrationTestWidgetsFlutterBinding.ensureInitialized(),
   );
   setUp(harness.resetPerTest);
+  // The call step needs the microphone. Asked before the first shot: the
+  // system's prompt pauses the app, and a shot taken after that pause can
+  // come back as the frame before it. tool/guide_capture.py taps "Allow".
+  setUpAll(() async {
+    await Permission.microphone.request();
+  });
 
   Finder byKeyPrefix(String prefix) => find.byWidgetPredicate(
     (widget) =>
@@ -45,11 +56,22 @@ void main() {
         (widget.key! as ValueKey<String>).value.startsWith(prefix),
   );
 
+  // The option of a segmented control (AppSegmented) with this label.
+  Finder segment(String label) => find
+      .ancestor(
+        of: find.textContaining(label, findRichText: true),
+        matching: byKeyPrefix('segment.'),
+      )
+      .first;
+
   // A `.first` finder throws when nothing matches; this just says no.
   bool found(Finder finder) {
     try {
       return finder.evaluate().isNotEmpty;
     } on StateError {
+      return false;
+    } on RangeError {
+      // An `.at(n)` past what the lazy list has built yet.
       return false;
     }
   }
@@ -82,12 +104,14 @@ void main() {
 
   // Boxes each mark (one finder, or several boxed together) in red with its
   // number, takes the shot, removes the boxes. The first mark is scrolled
-  // into view.
+  // to the top, or [top] when the marks above it should show too.
   Future<void> shot(
     WidgetTester tester,
     String name,
-    List<Object> marks,
-  ) async {
+    List<Object> marks, {
+    Finder? top,
+    bool scroll = true,
+  }) async {
     List<Finder> parts(Object mark) =>
         mark is Finder ? [mark] : (mark as List<Finder>);
     for (final mark in marks) {
@@ -95,16 +119,48 @@ void main() {
         await waitFor(tester, finder);
       }
     }
-    if (marks.isNotEmpty) {
-      await tester.ensureVisible(parts(marks.first).first.first);
+    if (scroll && (top != null || marks.isNotEmpty)) {
+      await tester.ensureVisible(top ?? parts(marks.first).first.first);
       await harness.settle(tester);
     }
-    final rects = [
+    // A text field's key is on the text it holds: its box is the whole
+    // field, label, icon and border included.
+    Rect box(Finder finder) {
+      final field = find.ancestor(
+        of: finder.first,
+        matching: find.byType(AppTextField),
+      );
+      if (!found(field)) {
+        final search = find.ancestor(
+          of: finder.first,
+          matching: find.byType(AppSearchBar),
+        );
+        return tester.getRect(found(search) ? search.first : finder.first);
+      }
+      return tester.getRect(
+        find
+            .descendant(
+              of: field.first,
+              matching: find.byType(AnimatedContainer),
+            )
+            .first,
+      );
+    }
+
+    List<Rect> measure() => [
       for (final mark in marks)
-        parts(mark)
-            .map((finder) => tester.getRect(finder.first))
-            .reduce((a, b) => a.expandToInclude(b)),
+        parts(mark).map(box).reduce((a, b) => a.expandToInclude(b)),
     ];
+    // A page still sliding in (a route's transition, a list settling)
+    // would leave the boxes where its widgets were a moment ago: measured
+    // again until two frames apart agree.
+    var rects = measure();
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      final again = measure();
+      if (listEquals(again, rects)) break;
+      rects = again;
+    }
     final overlay = tester.state<OverlayState>(find.byType(Overlay).first);
     final entry = OverlayEntry(
       builder: (_) => IgnorePointer(
@@ -151,7 +207,9 @@ void main() {
       ),
     );
     overlay.insert(entry);
+    // One frame is not always on screen yet when the shot is taken.
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
     await harness.screenshot(tester, 'guide-$name');
     entry.remove();
     await tester.pump();
@@ -159,6 +217,7 @@ void main() {
 
   // A tab of the shell is gone to; any other page is pushed over it.
   const tabs = {
+    Routes.account,
     Routes.assistant,
     Routes.lawyers,
     Routes.consultations,
@@ -201,18 +260,37 @@ void main() {
     await fill(tester, 'register.confirmPassword', 'StrongPassword123@');
     FocusManager.instance.primaryFocus?.unfocus();
     // The date of birth comes from a picker: its default date is fine.
-    await tester.ensureVisible(find.byKey(const Key('register.dateOfBirth')));
-    await tester.tap(find.byKey(const Key('register.dateOfBirth')));
+    final dateOfBirth = find.byKey(const Key('register.dateOfBirth'));
+    final picker = find.byType(DatePickerDialog);
+    await tester.ensureVisible(dateOfBirth);
     await harness.settle(tester);
-    await tester.tap(find.byType(TextButton).last);
+    await tester.tap(dateOfBirth);
+    await harness.settle(tester);
+    // The keyboard closing can swallow the first tap.
+    if (!found(picker)) {
+      await tester.tap(dateOfBirth);
+      await harness.settle(tester);
+    }
+    await waitFor(tester, picker);
+    await tester.tap(
+      find.descendant(of: picker, matching: find.byType(TextButton)).last,
+    );
     await harness.settle(tester);
     final agree = find.byType(Checkbox);
     await tester.ensureVisible(agree);
     await tester.tap(agree);
     await harness.settle(tester);
+    // The form is longer than the screen: two shots, top and bottom.
     await shot(tester, 'account-1', [
+      find.byKey(const Key('google.continue')),
       [
         find.byKey(const Key('register.name')),
+        find.byKey(const Key('register.dateOfBirth')),
+      ],
+    ]);
+    await shot(tester, 'account-2', [
+      [
+        find.byKey(const Key('register.password')),
         find.byKey(const Key('register.confirmPassword')),
       ],
       agree,
@@ -221,21 +299,34 @@ void main() {
     await tester.tap(find.byKey(const Key('register.submit')));
     final resend = find.textContaining('Gửi lại');
     await waitFor(tester, resend);
-    await shot(tester, 'account-2', [resend]);
+    await shot(tester, 'account-3', [resend]);
     await _deleteUser(email);
 
     await open(tester, Routes.login, find.byKey(const Key('login.email')));
-    await shot(tester, 'account-3', [
+    await shot(tester, 'account-4', [
       [
         find.byKey(const Key('login.email')),
         find.byKey(const Key('login.password')),
       ],
       find.textContaining('Quên mật khẩu'),
+      find.byKey(const Key('google.continue')),
     ]);
   });
 
   testWidgets('client topics', (tester) async {
     await harness.start(tester, email: demoClient);
+
+    if (_want('account')) {
+      // How the account signs in: the demo client has a password, no Google.
+      await open(
+        tester,
+        Routes.account,
+        find.byKey(const Key('account.google')),
+      );
+      await shot(tester, 'account-5', [
+        find.byKey(const Key('account.google')),
+      ]);
+    }
 
     if (_want('assistant')) {
       // Assistant.
@@ -246,7 +337,8 @@ void main() {
       );
       await shot(tester, 'assistant-1', [
         find.text('Trợ lý AI').last,
-        find.byKey(const Key('assistant.input')),
+        // The whole box, not just the text in it.
+        find.byKey(const Key('assistant.inputBox')),
         find.byKey(const Key('assistant.attach')),
       ]);
       await tester.tap(find.byKey(const Key('assistant.history')));
@@ -333,17 +425,23 @@ void main() {
         Routes.lawyerProfile(_lawyerSlug),
         find.byKey(const Key('profile.book')),
       );
-      final firstService = find.textContaining('Hỏi nhanh về sổ đỏ');
-      final lastService = find.textContaining('Tư vấn thừa kế, di chúc');
-      await tester.scrollUntilVisible(
-        lastService.first,
-        300,
-        scrollable: find.byType(Scrollable).first,
+      // The services, whole cards: as many as fit above the booking bar.
+      final services = find.byWidgetPredicate(
+        (widget) => widget.runtimeType.toString() == 'ServiceCard',
       );
+      await waitFor(tester, services);
+      // The section's title at the top, clear of the floating back button.
+      await tester.ensureVisible(find.text('Dịch vụ tư vấn & chi phí').first);
       await harness.settle(tester);
-      await shot(tester, 'find-lawyer-2', [
-        [firstService.first, lastService.first],
-      ]);
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 120));
+      await harness.settle(tester);
+      final barTop = tester.getRect(find.byKey(const Key('profile.book'))).top;
+      final shown = [
+        for (var i = 0; i < services.evaluate().length; i++)
+          if (tester.getRect(services.at(i)).bottom < barTop - 16)
+            services.at(i),
+      ];
+      await shot(tester, 'find-lawyer-2', [shown], scroll: false);
     }
 
     if (_want('booking')) {
@@ -355,7 +453,7 @@ void main() {
       );
       // A long screen: two shots, the top (mode, service) then the times.
       await shot(tester, 'booking-1', [
-        find.textContaining('Đặt lịch hẹn', findRichText: true).first,
+        segment('Đặt lịch hẹn'),
         byKeyPrefix('booking.service.').first,
       ]);
       await waitFor(tester, byKeyPrefix('booking.slot.'));
@@ -388,9 +486,7 @@ void main() {
         find.textContaining('Tư vấn ngay', findRichText: true).first,
       );
       await harness.settle(tester);
-      await shot(tester, 'instant-2', [
-        find.textContaining('Tư vấn ngay', findRichText: true).first,
-      ]);
+      await shot(tester, 'instant-2', [segment('Tư vấn ngay')]);
     }
 
     if (_want('consultations')) {
@@ -413,20 +509,66 @@ void main() {
         Routes.consultation(_inProgress),
         find.byKey(const Key('consultation.openChat')),
       );
+      // The lawyer has not written in the consultation's time yet: the
+      // absence card the step mentions is up.
       await shot(tester, 'during-2', [
         find.byKey(const Key('consultation.openChat')),
-      ]);
+        find.byKey(const Key('consultation.absence')),
+      ], top: find.byKey(const Key('consultation.absence')));
       await open(
         tester,
         Routes.conversation(_conversation),
         find.byKey(const Key('chat.input')),
       );
+      // The voice panel open, as the step describes it.
+      await tester.tap(find.byKey(const Key('chat.voice')));
+      await harness.settle(tester);
       await shot(tester, 'during-3', [
         [
           find.byKey(const Key('chat.attach')),
-          find.byKey(const Key('chat.record')),
+          find.byKey(const Key('chat.emoji')),
+        ],
+        find.byKey(const Key('chat.voice')),
+        [
+          find.byKey(const Key('chat.voiceMode.recording')),
+          find.byKey(const Key('chat.voiceMode.dictation')),
         ],
       ]);
+      // A call: the buttons, then the call screen ringing the lawyer (a
+      // real Agora call, hung up right after the shot). The microphone
+      // prompt it may raise is answered from outside by
+      // tool/guide_capture.py.
+      await tester.tap(find.byKey(const Key('chat.voice')));
+      await harness.settle(tester);
+      await shot(tester, 'during-4', [
+        [
+          find.byKey(const Key('call.start')),
+          find.byKey(const Key('call.startVideo')),
+        ],
+      ]);
+      await tester.tap(find.byKey(const Key('call.start')));
+      final hangUp = find.byKey(const Key('call.hangUp'));
+      await waitFor(tester, hangUp);
+      await harness.pumpUntil(
+        tester,
+        () =>
+            tester
+                .widget<CallRoundButton>(find.byKey(const Key('call.mute')))
+                .onPressed !=
+            null,
+        timeout: const Duration(seconds: 30),
+      );
+      await harness.settle(tester);
+      await shot(tester, 'during-5', [
+        find.byKey(const Key('call.status')),
+        [
+          find.byKey(const Key('call.mute')),
+          find.byKey(const Key('call.speaker')),
+        ],
+        hangUp,
+      ]);
+      await tester.tap(hangUp);
+      await harness.settle(tester);
 
       await open(
         tester,
@@ -441,8 +583,11 @@ void main() {
       ]);
       // The invoice's PDF screen is a native view Flutter can't capture:
       // the invoices step says where its share button is instead.
+      // Review and dispute don't fit one screen: a shot each.
       await shot(tester, 'after-3', [
         find.byKey(const Key('consultation.review')),
+      ]);
+      await shot(tester, 'after-4', [
         find.byKey(const Key('consultation.dispute')),
       ]);
     }
@@ -451,17 +596,26 @@ void main() {
   testWidgets('lawyer signup', skip: !_want('lawyer-signup'), (tester) async {
     await harness.start(tester);
     await open(tester, Routes.register, find.byKey(const Key('register.name')));
+    final role = find.byWidgetPredicate(
+      (widget) => widget.runtimeType.toString().startsWith('AppSegmented'),
+    );
     await tester.tap(find.text('Luật sư').first);
     await harness.settle(tester);
-    final agree = find.byType(Checkbox);
-    await tester.ensureVisible(agree);
-    await harness.settle(tester);
+    // The form is longer than the screen: two shots, top and bottom.
     await shot(tester, 'lawyer-signup-1', [
+      role,
       [
         find.byKey(const Key('register.name')),
+        find.byKey(const Key('register.dateOfBirth')),
+      ],
+    ]);
+    await shot(tester, 'lawyer-signup-2', [
+      [
+        find.byKey(const Key('register.password')),
         find.byKey(const Key('register.confirmPassword')),
       ],
-      agree,
+      find.byType(Checkbox),
+      find.byKey(const Key('register.submit')),
     ]);
   });
 
@@ -473,7 +627,7 @@ void main() {
       Routes.lawyerPractice,
       find.byKey(const Key('practice.list')),
     );
-    await shot(tester, 'lawyer-signup-2', [byKeyPrefix('practice.').first]);
+    await shot(tester, 'lawyer-signup-3', [find.text('Hồ sơ hành nghề').first]);
     final documents = find.textContaining('Giấy tờ');
     await tester.scrollUntilVisible(
       documents.first,
@@ -486,10 +640,20 @@ void main() {
           .first,
     );
     await harness.settle(tester);
-    await shot(tester, 'lawyer-signup-3', [documents.first]);
+    await shot(tester, 'lawyer-signup-4', [
+      find
+          .ancestor(
+            of: documents.first,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget.runtimeType.toString() == 'PracticeDocumentsCard',
+            ),
+          )
+          .first,
+    ]);
     // An approved profile changes only through an update request.
     await waitFor(tester, find.byKey(const Key('credential.start')));
-    await shot(tester, 'lawyer-signup-4', [
+    await shot(tester, 'lawyer-signup-5', [
       find.byKey(const Key('credential.start')),
     ]);
 
@@ -550,16 +714,28 @@ void main() {
       Routes.lawyerEarnings,
       find.byKey(const Key('earnings.summary')),
     );
+    // The summary fills the screen: the rows below it get their own shot.
     await shot(tester, 'lawyer-earnings-1', [
       find.byKey(const Key('earnings.summary')),
-      byKeyPrefix('earnings.row.').first,
+    ]);
+    // Two consultations' rows (not their status pills, keyed below them).
+    final rows = find.byWidgetPredicate(
+      (widget) =>
+          widget.key is ValueKey<String> &&
+          RegExp(r'^earnings\.row\.[^.]+$')
+              .hasMatch((widget.key! as ValueKey<String>).value),
+    );
+    await tester.ensureVisible(rows.first);
+    await harness.settle(tester);
+    await shot(tester, 'lawyer-earnings-2', [
+      [rows.at(0), rows.at(1)],
     ]);
     await open(
       tester,
       Routes.withdraw,
       find.byKey(const Key('withdraw.amount')),
     );
-    await shot(tester, 'lawyer-earnings-2', [
+    await shot(tester, 'lawyer-earnings-3', [
       [
         find.byKey(const Key('withdraw.amount')),
         find.byKey(const Key('withdraw.submit')),
@@ -587,7 +763,7 @@ void main() {
         find.byKey(const Key('lawyerAssistant.suggestion.0')),
         find.byKey(const Key('lawyerAssistant.suggestion.3')),
       ],
-      find.byKey(const Key('assistant.input')),
+      find.byKey(const Key('assistant.inputBox')),
     ]);
     await tester.tap(find.byKey(const Key('lawyerAssistant.suggestion.0')));
     await waitFor(

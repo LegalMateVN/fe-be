@@ -69,6 +69,10 @@ async function shoot(
         button.style.visibility = "hidden";
       });
     }
+    // Nor is the dev server's "N" badge (next dev).
+    document.querySelectorAll<HTMLElement>("nextjs-portal").forEach((node) => {
+      node.style.visibility = "hidden";
+    });
   });
   const boxes = [];
   for (const mark of marks) {
@@ -149,10 +153,12 @@ test("account", async ({ browser, request }) => {
     [page.getByText("Họ và tên", { exact: true }), page.getByPlaceholder("Nhập lại mật khẩu")],
     page.getByRole("checkbox"),
     page.getByRole("button", { name: "Đăng ký", exact: true }),
-  ]);
+    page.getByRole("button", { name: "Tiếp tục với Google" }),
+  ], { height: 1100 });
   await page.getByPlaceholder("ban@example.com").fill(email);
   await page.getByRole("button", { name: "Đăng ký", exact: true }).click();
-  await expect(page.getByText("Kiểm tra email của bạn")).toBeVisible();
+  // Keycloak makes the account and sends the mail: slow on a cold start.
+  await expect(page.getByText("Kiểm tra email của bạn")).toBeVisible({ timeout: 20_000 });
   await settle(page);
   await page.evaluate((address) => {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -170,8 +176,16 @@ test("account", async ({ browser, request }) => {
   await shoot(page, "account-3", [
     page.locator("form").first(),
     page.getByRole("link", { name: "Quên mật khẩu" }),
+    page.getByRole("button", { name: "Tiếp tục với Google" }),
   ]);
   await page.context().close();
+
+  // How the account signs in: the demo client has a password and no Google.
+  const client = await pageAs(browser, scenario.client);
+  await client.goto("/profile");
+  await settle(client);
+  await shoot(client, "account-4", [client.getByTestId("google-section")], { height: 1250 });
+  await client.context().close();
 });
 
 test("assistant", async ({ browser }) => {
@@ -290,13 +304,27 @@ test("during", async ({ browser }) => {
   await shoot(page, "during-1", [page.getByRole("tab", { name: "Đang diễn ra" })]);
   await page.goto(`/consultations/${scenario.inProgress}`);
   await settle(page);
-  await shoot(page, "during-2", [page.getByTestId("open-chat")]);
+  // The lawyer has not written in the consultation's time yet: the
+  // absence card the step mentions is up.
+  await shoot(page, "during-2", [page.getByTestId("open-chat"), page.getByTestId("lawyer-absence")]);
   await page.goto(`/messages/${scenario.conversationSlug}`);
   await settle(page);
-  await shoot(page, "during-3", [
-    page.getByTestId("chat-input").locator("xpath=../.."),
-    page.getByRole("button", { name: /Gọi/ }).first(),
+  await shoot(page, "during-3", [page.getByTestId("chat-input").locator("xpath=../..")]);
+  // A call: the buttons, then the call's own window ringing the lawyer
+  // (a real Agora call, hung up right after the shot).
+  await shoot(page, "during-4", [[page.getByTestId("call-start"), page.getByTestId("call-start-video")]]);
+  const [call] = await Promise.all([page.waitForEvent("popup"), page.getByTestId("call-start").click()]);
+  // The size lib/call-window.ts opens it at (a popup here gets the page's).
+  await call.setViewportSize({ width: 960, height: 640 });
+  await expect(call.getByTestId("call-mute")).toBeEnabled({ timeout: 30_000 });
+  await call.waitForTimeout(1500);
+  await shoot(call, "during-5", [
+    call.getByTestId("call-window-status").first(),
+    [call.getByTestId("call-mute"), call.getByTestId("call-camera")],
+    call.getByTestId("call-hangup"),
   ]);
+  await call.getByTestId("call-hangup").click();
+  await call.close().catch(() => undefined);
   await page.context().close();
 });
 
@@ -373,7 +401,8 @@ test("lawyer-services", async ({ browser }) => {
   await page.goto("/lawyer/schedule");
   await settle(page);
   await shoot(page, "lawyer-services-2", [
-    [page.getByText("Chọn ngày", { exact: true }), page.getByText("Đã có khung giờ", { exact: true })],
+    // The calendar's block: its heading, all seven columns and the hint.
+    page.getByText("Chọn ngày", { exact: true }).locator("xpath=../.."),
     [page.getByRole("combobox", { name: "Từ" }), page.getByRole("button", { name: "Mở khung giờ", exact: true })],
   ], { height: 1250 });
   await page.context().close();
@@ -400,7 +429,7 @@ test("lawyer-earnings", async ({ browser }) => {
   await page.goto("/lawyer/earnings");
   await settle(page);
   await shoot(page, "lawyer-earnings-1", [
-    [page.getByText("Rút được", { exact: true }), page.getByText("Đã trừ sẵn trong các phiên trên.")],
+    page.getByTestId("earnings-summary"),
     [page.getByRole("tablist"), page.getByRole("main").getByRole("listitem").first()],
   ]);
   await page.goto("/lawyer/withdraw");

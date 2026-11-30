@@ -2489,8 +2489,8 @@ export const en: Record<keyof typeof vi, string> = {
   "adminThinkingLevels.editTitle": "Edit thinking level",
   "adminThinkingLevels.formDescription":
     "Set a name and pick the answer length that fits this level.",
-  "adminThinkingLevels.labelViLabel": "Display name (Vietnamese)",
-  "adminThinkingLevels.labelEnLabel": "Display name (English)",
+  "adminThinkingLevels.labelViLabel": "Name (Vietnamese)",
+  "adminThinkingLevels.labelEnLabel": "Name (English)",
   "adminThinkingLevels.lengthLabel": "Answer length",
   "adminThinkingLevels.presetShort": "Short",
   "adminThinkingLevels.presetBalanced": "Balanced",

@@ -454,6 +454,7 @@ export class ChatMessagesService {
         practiceAreas,
         historySummary,
         staff,
+        thinkingLevel.geminiThinkingLevel,
       );
 
       const onClientClose = () => {
@@ -736,6 +737,7 @@ export class ChatMessagesService {
         practiceAreas,
         historySummary,
         staff,
+        thinkingLevel.geminiThinkingLevel,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 

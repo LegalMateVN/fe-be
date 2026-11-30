@@ -1,5 +1,9 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
-import type { ResponseStyle, ThinkingLevelOption } from "@/types/chat";
+import type {
+  GeminiThinkingLevel,
+  ResponseStyle,
+  ThinkingLevelOption,
+} from "@/types/chat";
 
 // Public — used by the composer's picker, only returns enabled levels.
 export async function getActiveThinkingLevels(): Promise<
@@ -38,6 +42,8 @@ export interface UpdateThinkingLevelInput {
   // Answer style — a fixed enum, replacing the old promptGuidance (free
   // text).
   styleKey?: ResponseStyle;
+  // null = automatic thinking.
+  geminiThinkingLevel?: GeminiThinkingLevel | null;
 }
 
 export async function updateThinkingLevel(

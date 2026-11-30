@@ -200,7 +200,8 @@ const vi = {
   'thinkingLevel.targetWordsTooHigh':
     'Số từ mục tiêu vượt quá giới hạn cho phép',
   'thinkingLevel.styleKeyInvalid': 'Phong cách trả lời không hợp lệ',
-  'thinkingLevel.geminiThinkingLevelInvalid': 'Mức suy nghĩ của Gemini không hợp lệ',
+  'thinkingLevel.geminiThinkingLevelInvalid':
+    'Mức suy nghĩ của Gemini không hợp lệ',
   'thinkingLevel.notFound': 'Không tìm thấy mức độ suy nghĩ',
   'thinkingLevel.noneActive':
     'Không còn mức độ suy nghĩ nào đang bật — admin cần kích hoạt lại ít nhất 1 mức',
@@ -450,7 +451,8 @@ const vi = {
   'message.voiceSent': 'Tin nhắn thoại',
   'message.voiceTypeNotAllowed': 'Tệp ghi âm không hợp lệ',
   'message.voiceDurationInvalid': 'Tin nhắn thoại dài tối đa 5 phút',
-  'message.voiceWaveformInvalid': 'Dữ liệu sóng âm của tin nhắn thoại không hợp lệ',
+  'message.voiceWaveformInvalid':
+    'Dữ liệu sóng âm của tin nhắn thoại không hợp lệ',
   'message.notFound': 'Không tìm thấy tin nhắn',
   'message.replyNotFound': 'Không tìm thấy tin nhắn được trả lời',
   'message.recalled': 'Tin nhắn đã được thu hồi',

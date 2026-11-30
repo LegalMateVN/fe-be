@@ -5,6 +5,10 @@
 // ai/src/services/generation_service.py::STYLE_PROMPT_FRAGMENTS).
 export type ResponseStyle = "neutral" | "formal" | "friendly";
 
+// Matches the GeminiThinkingLevel enum on the BE — Gemini's own thinking
+// level for the answer; null = automatic (the model decides).
+export type GeminiThinkingLevel = "minimal" | "low" | "medium" | "high";
+
 // The shape returned from GET /thinking-levels (only enabled levels) and
 // GET /admin/thinking-levels (admin, including hidden ones) — matches the
 // ThinkingLevel entity on the BE. The number/content of levels is admin
@@ -32,6 +36,8 @@ export interface ThinkingLevelOption {
   // Answer style — a fixed enum, ALWAYS appended by the AI service ON TOP
   // OF the automatic length guidance, never replacing it.
   styleKey: ResponseStyle;
+  // How much Gemini thinks before answering; null = automatic.
+  geminiThinkingLevel: GeminiThinkingLevel | null;
 }
 
 // Matches the field names (snake_case) of the Citation schema on the AI

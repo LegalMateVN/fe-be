@@ -3077,7 +3077,12 @@ export default function ChatInterface({
                       {msg.isStatusPlaceholder ? (
                         <div className="flex items-center gap-2">
                           <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" />
-                          <span className="text-xs sm:text-sm text-muted-foreground font-medium">
+                          {/* Keyed by the text: each new status (the AI's
+                          thought headings while it thinks) fades in. */}
+                          <span
+                            key={msg.content}
+                            className="text-xs sm:text-sm text-muted-foreground font-medium duration-300 animate-in fade-in"
+                          >
                             {msg.content}
                           </span>
                         </div>

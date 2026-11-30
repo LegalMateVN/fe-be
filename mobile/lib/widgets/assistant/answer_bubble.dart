@@ -249,10 +249,20 @@ class _Progress extends StatelessWidget {
         ),
         const SizedBox(width: Space.xs),
         Expanded(
-          child: Text(
-            text,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: context.palette.textSecondary,
+          // Each new status (the AI's thought headings while it thinks)
+          // fades in over the previous one.
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 250),
+            layoutBuilder: (current, previous) => Stack(
+              alignment: Alignment.centerLeft,
+              children: [...previous, ?current],
+            ),
+            child: Text(
+              text,
+              key: ValueKey(text),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: context.palette.textSecondary,
+              ),
             ),
           ),
         ),

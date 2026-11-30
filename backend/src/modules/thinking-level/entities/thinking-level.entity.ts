@@ -5,6 +5,7 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
+import { GeminiThinkingLevel } from '../enums/gemini-thinking-level.enum';
 import { ResponseStyle } from '../enums/response-style.enum';
 
 // Full admin CRUD over the number of levels + token thresholds — NO
@@ -54,6 +55,16 @@ export class ThinkingLevel {
   // GenerationService.STYLE_PROMPT_FRAGMENTS.
   @Column({ type: 'enum', enum: ResponseStyle, default: ResponseStyle.NEUTRAL })
   styleKey: ResponseStyle;
+
+  // How much Gemini thinks before answering — its own levels, see
+  // GeminiThinkingLevel. Null = automatic (the model decides).
+  @Column({
+    type: 'enum',
+    enum: GeminiThinkingLevel,
+    nullable: true,
+    default: null,
+  })
+  geminiThinkingLevel: GeminiThinkingLevel | null;
 
   // Display order in the composer's picker — not derived from
   // maxOutputTokens since the admin may want an order different from the

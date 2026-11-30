@@ -429,6 +429,30 @@ export default function AiManagementPage() {
       aiStudioModelId !== savedAiStudioModelId ||
       vertexAiModelId !== savedVertexAiModelId);
 
+
+  const renderGeminiThinkingOption = (
+    option: (typeof GEMINI_THINKING_OPTIONS)[number],
+  ) => {
+    const isSelected = form?.geminiThinkingLevel === option.value;
+    return (
+      <button
+        key={option.value ?? "auto"}
+        type="button"
+        onClick={() =>
+          setForm((f) => f && { ...f, geminiThinkingLevel: option.value })
+        }
+        disabled={isSubmitting}
+        className={cn(
+          "min-w-0 truncate rounded-lg border px-1 py-2.5 text-center text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+          isSelected
+            ? "border-primary bg-primary/5 font-medium text-primary ring-1 ring-primary"
+            : "border-border hover:border-primary/40 hover:bg-accent/40",
+        )}
+      >
+        {t(option.labelKey)}
+      </button>
+    );
+  };
   return (
     <div>
       <div className="mb-8">
@@ -748,8 +772,11 @@ export default function AiManagementPage() {
                 </div>
               )}
 
+              {/* Each column bottom-aligned: a label that wraps to two
+                  lines ("Display name (Vietnamese)") no longer pushes its
+                  input below the other one. */}
               <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
+                <div className="flex flex-col justify-end gap-2">
                   <Label htmlFor="labelVi">
                     {t("adminThinkingLevels.labelViLabel")}
                   </Label>
@@ -763,7 +790,7 @@ export default function AiManagementPage() {
                     disabled={isSubmitting}
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="flex flex-col justify-end gap-2">
                   <Label htmlFor="labelEn">
                     {t("adminThinkingLevels.labelEnLabel")}
                   </Label>
@@ -830,30 +857,16 @@ export default function AiManagementPage() {
 
               <div className="space-y-2">
                 <Label>{t("adminThinkingLevels.geminiThinkingLabel")}</Label>
-                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
-                  {GEMINI_THINKING_OPTIONS.map((option) => {
-                    const isSelected = form.geminiThinkingLevel === option.value;
-                    return (
-                      <button
-                        key={option.value ?? "auto"}
-                        type="button"
-                        onClick={() =>
-                          setForm(
-                            (f) => f && { ...f, geminiThinkingLevel: option.value },
-                          )
-                        }
-                        disabled={isSubmitting}
-                        className={cn(
-                          "rounded-lg border px-3 py-2.5 text-center text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-                          isSelected
-                            ? "border-primary bg-primary/5 font-medium text-primary ring-1 ring-primary"
-                            : "border-border hover:border-primary/40 hover:bg-accent/40",
-                        )}
-                      >
-                        {t(option.labelKey)}
-                      </button>
-                    );
-                  })}
+                {/* "Automatic" (the model decides) on its own row, Gemini's
+                    four levels in four columns under it: five in one row
+                    overflowed the modal ("Automatic", "Trung bình"). */}
+                <div className="grid">
+                  {renderGeminiThinkingOption(GEMINI_THINKING_OPTIONS[0])}
+                </div>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {GEMINI_THINKING_OPTIONS.slice(1).map(
+                    renderGeminiThinkingOption,
+                  )}
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {t("adminThinkingLevels.geminiThinkingHint")}

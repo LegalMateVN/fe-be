@@ -34,13 +34,13 @@ export interface GuideTopic {
 }
 
 export const GUIDE_TOPICS: GuideTopic[] = [
-  { slug: "account", audience: "client", icon: UserPlus, steps: 3 },
+  { slug: "account", audience: "client", icon: UserPlus, steps: 4 },
   { slug: "assistant", audience: "client", icon: Bot, steps: 3 },
   { slug: "topup", audience: "client", icon: Wallet, steps: 3 },
   { slug: "find-lawyer", audience: "client", icon: Search, steps: 2 },
   { slug: "booking", audience: "client", icon: CalendarPlus, steps: 3 },
   { slug: "instant", audience: "client", icon: Zap, steps: 2 },
-  { slug: "during", audience: "client", icon: MessagesSquare, steps: 3 },
+  { slug: "during", audience: "client", icon: MessagesSquare, steps: 5 },
   { slug: "after", audience: "client", icon: FileCheck2, steps: 4 },
   { slug: "withdraw", audience: "client", icon: Banknote, steps: 2 },
   { slug: "lawyer-signup", audience: "lawyer", icon: BriefcaseBusiness, steps: 4 },

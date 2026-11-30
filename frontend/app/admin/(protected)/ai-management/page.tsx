@@ -51,7 +51,11 @@ import * as geminiModelService from "@/services/gemini-model.service";
 import type { GeminiModel } from "@/services/gemini-model.service";
 import * as geminiProviderService from "@/services/gemini-provider.service";
 import type { GeminiProvider } from "@/services/gemini-provider.service";
-import type { ResponseStyle, ThinkingLevelOption } from "@/types/chat";
+import type {
+  GeminiThinkingLevel,
+  ResponseStyle,
+  ThinkingLevelOption,
+} from "@/types/chat";
 import type { TranslationKey } from "@/lib/i18n/translations";
 
 // 5 answer-length presets — hides the "token" concept entirely from admins
@@ -135,6 +139,17 @@ function presetIndexForLevel(level: ThinkingLevelOption): number {
   return byWords !== -1 ? byWords : presetIndexForTokens(level.maxOutputTokens);
 }
 
+const GEMINI_THINKING_OPTIONS: {
+  value: GeminiThinkingLevel | null;
+  labelKey: TranslationKey;
+}[] = [
+  { value: null, labelKey: "adminThinkingLevels.geminiThinkingAuto" },
+  { value: "minimal", labelKey: "adminThinkingLevels.geminiThinkingMinimal" },
+  { value: "low", labelKey: "adminThinkingLevels.geminiThinkingLow" },
+  { value: "medium", labelKey: "adminThinkingLevels.geminiThinkingMedium" },
+  { value: "high", labelKey: "adminThinkingLevels.geminiThinkingHigh" },
+];
+
 const STYLE_OPTIONS: { value: ResponseStyle; labelKey: TranslationKey }[] = [
   { value: "neutral", labelKey: "adminThinkingLevels.styleNeutral" },
   { value: "formal", labelKey: "adminThinkingLevels.styleFormal" },
@@ -148,6 +163,7 @@ interface FormState {
   isDefault: boolean;
   isActive: boolean;
   styleKey: ResponseStyle;
+  geminiThinkingLevel: GeminiThinkingLevel | null;
 }
 
 function toFormState(level: ThinkingLevelOption): FormState {
@@ -158,6 +174,7 @@ function toFormState(level: ThinkingLevelOption): FormState {
     isDefault: level.isDefault,
     isActive: level.isActive,
     styleKey: level.styleKey,
+    geminiThinkingLevel: level.geminiThinkingLevel ?? null,
   };
 }
 
@@ -324,6 +341,7 @@ export default function AiManagementPage() {
         isDefault: form.isDefault,
         isActive: form.isActive,
         styleKey: form.styleKey,
+        geminiThinkingLevel: form.geminiThinkingLevel,
       });
       handleCloseModal();
       await loadLevels();
@@ -808,6 +826,38 @@ export default function AiManagementPage() {
                     </span>
                   ))}
                 </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>{t("adminThinkingLevels.geminiThinkingLabel")}</Label>
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {GEMINI_THINKING_OPTIONS.map((option) => {
+                    const isSelected = form.geminiThinkingLevel === option.value;
+                    return (
+                      <button
+                        key={option.value ?? "auto"}
+                        type="button"
+                        onClick={() =>
+                          setForm(
+                            (f) => f && { ...f, geminiThinkingLevel: option.value },
+                          )
+                        }
+                        disabled={isSubmitting}
+                        className={cn(
+                          "rounded-lg border px-3 py-2.5 text-center text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                          isSelected
+                            ? "border-primary bg-primary/5 font-medium text-primary ring-1 ring-primary"
+                            : "border-border hover:border-primary/40 hover:bg-accent/40",
+                        )}
+                      >
+                        {t(option.labelKey)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {t("adminThinkingLevels.geminiThinkingHint")}
+                </p>
               </div>
 
               <div className="space-y-2">

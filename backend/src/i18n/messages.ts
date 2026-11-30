@@ -200,6 +200,7 @@ const vi = {
   'thinkingLevel.targetWordsTooHigh':
     'Số từ mục tiêu vượt quá giới hạn cho phép',
   'thinkingLevel.styleKeyInvalid': 'Phong cách trả lời không hợp lệ',
+  'thinkingLevel.geminiThinkingLevelInvalid': 'Mức suy nghĩ của Gemini không hợp lệ',
   'thinkingLevel.notFound': 'Không tìm thấy mức độ suy nghĩ',
   'thinkingLevel.noneActive':
     'Không còn mức độ suy nghĩ nào đang bật — admin cần kích hoạt lại ít nhất 1 mức',
@@ -679,6 +680,7 @@ const en: Record<keyof typeof vi, string> = {
   'thinkingLevel.targetWordsTooHigh':
     'Target word count exceeds the allowed limit',
   'thinkingLevel.styleKeyInvalid': 'Invalid response style',
+  'thinkingLevel.geminiThinkingLevelInvalid': 'Invalid Gemini thinking level',
   'thinkingLevel.notFound': 'Thinking level not found',
   'thinkingLevel.noneActive':
     'No thinking level is currently active — an admin needs to re-enable at least one',

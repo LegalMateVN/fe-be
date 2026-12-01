@@ -17,6 +17,7 @@ import { AiService } from '../ai/ai.service';
 import { MinioService } from '../minio/minio.service';
 import { DocumentConversionService } from './document-conversion.service';
 import { DocumentRelationService } from './document-relation.service';
+import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
 import { pickValidity, validityPayload } from './document-validity';
 import { CreateDocumentDto } from './dtos/create-document.dto';
 import {
@@ -60,6 +61,7 @@ export class DocumentService {
     private readonly documentConversionService: DocumentConversionService,
     private readonly configService: ConfigService,
     private readonly relationService: DocumentRelationService,
+    private readonly geminiProviderService: GeminiProviderService,
   ) {}
 
   async uploadDocument(
@@ -162,6 +164,11 @@ export class DocumentService {
 
   private async processIngestion(document: Document): Promise<void> {
     try {
+      // Embeds with the provider the admin picked at /admin/ai-management,
+      // as the chat does — not the AI service's DEFAULT_GEMINI_PROVIDER,
+      // which may point at a provider that has run out of credit.
+      const { provider: geminiProvider } =
+        await this.geminiProviderService.getCurrentConfig();
       const result = await this.aiService.ingestDocument({
         documentId: document.id,
         objectKey: document.objectKey,
@@ -169,6 +176,7 @@ export class DocumentService {
         title: document.title,
         ...validityPayload(document),
         ...(await this.relationService.relationPayload(document.id)),
+        geminiProvider,
       });
 
       if (result.cancelled) {

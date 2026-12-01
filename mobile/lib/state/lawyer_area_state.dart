@@ -9,6 +9,7 @@ import '../models/paged.dart';
 import '../services/lawyer_area_service.dart';
 import 'account_state.dart';
 import 'auth_state.dart';
+import 'consultation_clock.dart';
 import 'consultation_state.dart' show instantPollInterval;
 import 'earnings_state.dart';
 import 'realtime_state.dart';
@@ -80,7 +81,8 @@ final lawyerConsultationsProvider = NotifierProvider.autoDispose
     >(LawyerConsultationsController.new);
 
 class LawyerConsultationsController
-    extends PagedListController<LawyerConsultation> {
+    extends PagedListController<LawyerConsultation>
+    with ClockReloadList<LawyerConsultation> {
   LawyerConsultationsController(this.tab);
 
   final LawyerConsultationTab tab;
@@ -133,6 +135,7 @@ class LawyerConsultationController
           .watch(lawyerAreaServiceProvider)
           .consultation(slug);
       if (detail.isWaitingInstant) _pollSoon();
+      reloadAtClockChange(detail, ref.invalidateSelf, ref.onDispose);
       return detail;
     } catch (_) {
       if (ringing) _pollSoon();

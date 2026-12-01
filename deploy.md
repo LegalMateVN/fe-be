@@ -8,10 +8,12 @@ Tóm tắt: một **VPS Việt Nam** Ubuntu 8 GB RAM (§3, cách thuê §7.2c), 
 stack bằng Docker Compose như local, **Caddy** đứng trước lo HTTPS cho ba tên
 `legalmatevn.id.vn` (web), `api.` (backend), `auth.` (Keycloak). Chạy tới **23/12/2026**.
 
-**Đang ở đâu (1/12/2026):** ✅ tên miền `legalmatevn.id.vn` đã đăng ký (iNET, hết hạn
-01/12/2028); ⏳ VPS: đã chọn **Bizfly Cloud, loại VPS 2 vCPU / 8 GB / 40 GB SSD, 374.000đ/tháng
-gồm VAT**, đã nhắn tư vấn xin dùng thử 24 giờ, Bizfly hẹn liên hệ lại — chưa thuê, chưa có IP.
-Việc tiếp theo: xem §7.2c "Bizfly — đang làm".
+**Đang ở đâu (1/12/2026 chiều):** ✅ **đang chạy thật** ở https://legalmatevn.id.vn
+(`api.`, `auth.`, HTTPS Let's Encrypt). Server **Bizfly Cloud** loại VPS 2 vCPU / 8 GB / 40 GB SSD,
+IP `14.225.215.74`, **dùng thử tới 14:19 4/12** — trước giờ đó phải nâng cấp trả phí (374.000đ/tháng
+gồm VAT, chọn gói theo số đo ở Nhật ký 1/12). Tên miền `legalmatevn.id.vn` (iNET, hết hạn 01/12/2028).
+Đã test luồng chính trên web + app thật (Nhật ký 1/12); còn: gọi có tiếng (máy có micro), nạp/rút
+PayOS thật (Hùng), đăng ký mới / Google do người thật làm.
 
 ## Nhật ký
 
@@ -30,6 +32,7 @@ Việc tiếp theo: xem §7.2c "Bizfly — đang làm".
 | 2026-11-27 | Hoàng | Nhánh `feat/google-login`: đăng nhập bằng Google. `GOOGLE_CLIENT_ID/SECRET` trong `.env` (make-env.sh để trống), `deploy.sh` chạy `npm run keycloak:google` khi có khoá; cách tạo OAuth client ở §7.6 bước 6 | Có tên miền → tạo OAuth client (§7.6 bước 6) |
 | 2026-11-30 | Hoàng | Soát lại trước khi deploy: `develop` (sau #127, #128 của Hùng) qua hết test, không có gì đổi cấu hình deploy. Hai file env lấy từ máy Windows chỉ là cấu hình local (Mailpit, thiếu Agora/Firebase/PayOS/Tavily); khoá cho server vẫn gom từ các nguồn ở §7.1 và **đã đủ**. Chốt: server giữ `PAYOS_PAYOUT_ENABLED=true` (demo bằng tiền thật, tạo một luật sư có dịch vụ 1–2 nghìn đồng — §7.6 bước 9); đăng nhập Google dùng **OAuth client có sẵn** trong project `gen-lang-client-0438246962` (không tạo được project mới), chỉ thêm redirect URI của server; hoá đơn in thông tin người bán (`INVOICE_SELLER_*`) | Đăng ký tên miền (§7.0), thuê VPS (§7.2c, trễ nhất ~4/12), rồi PR `develop` → `main` |
 | 2026-12-01 | Hoàng | Hai repo sạch, `develop` mới nhất (fe-be sau #133, ai sau #48); `main` còn thiếu `develop` (fe-be 233, ai 135 commit). **Đăng ký xong tên miền `legalmatevn.id.vn`** ở iNET (Đang hoạt động, hết hạn 01/12/2028); VNNIC đã trỏ về DNS của iNET (`sapa/laocai.vclouddns.com`), chưa có bản ghi nào. **Sửa giá VPS** ở §7.2c: Vietnix 420k là gói 2 GB, gói 8 GB tháng lẻ là 920k → chọn **Bizfly Cloud** loại VPS 2 vCPU / 8 GB / 40 GB SSD, Subscription 1 tháng, **374.000đ gồm VAT** (đã xem trong trang tạo máy). Đã nhắn tư vấn Bizfly hỏi KVM/Docker, IP, ổ ephemeral, sao lưu, và xin dùng thử 24 giờ cấu hình 8 GB (gói dùng thử mặc định chỉ 2 GB, 3 ngày); Bizfly hẹn liên hệ | Chờ Bizfly trả lời → thuê (§7.2c "Bizfly — đang làm") → 3 bản ghi A ở iNET → PR `develop` → `main` hai repo → §7.3 trở đi. Vertex còn tới 9/12: upload kho luật trước ngày đó |
+| 2026-12-01 | Hoàng + Claude | **Deploy lần đầu xong.** Bizfly cho dùng thử 3 ngày (14:19 1/12 → 14:19 4/12) và nâng quota lên 8 GB. Máy: Ubuntu 24.04, KVM, 2 CPU, 7,8 GB, ổ 38 GB, cổng 80/443 thông. `sshd_config` của Bizfly **không có dòng `Include`** → tắt đăng nhập mật khẩu/root phải sửa thẳng file chính (bản gốc lưu `sshd_config.bizfly-orig`); user `legalmate` sudo không mật khẩu, chỉ SSH key. DNS: 3 bản ghi A ở iNET, trang "Bản ghi" là OneShield — **phải tắt "Bảo vệ" (Chỉ DNS)**, để bật thì traffic đi qua proxy của iNET. Deploy key chỉ đọc cho 2 repo (thêm qua `gh`). `deploy.sh` (lần đầu `NO_PULL=1`) chạy hết: migration 001–065, `seed:demo`, webhook PayOS đã đăng ký. Google OAuth: thêm redirect URI server, điền Branding (`/legal/privacy-policy`, `/legal/terms-of-use` — **không** phải `/legal/privacy`), Publish. APK release trỏ về server (ký khoá debug). **Test thật** (3 profile Chrome + điện thoại): đặt lịch web và app, luật sư nhận/từ chối, khách huỷ, hoàn tiền, chat 2 chiều, thông báo đẩy, gửi file, AI khách/admin, upload Bộ luật Hình sự (150 trang OCR ~22 phút, 533 đoạn) và AI trích đúng Điều 173, góp ý AI, quên mật khẩu. **Lỗi tìm ra → fe-be PR #136, ai PR #50:** upload văn bản embed bằng `DEFAULT_GEMINI_PROVIDER` (AI Studio hết tiền) thay vì nguồn admin chọn; app hiện số dư ví cũ sau hoàn tiền; lịch hẹn trên app không tự sang "Đang diễn ra". **Số đo:** RAM đỉnh 3,1 GB / 7,8 GB (cả lúc OCR), swap 0, ổ 20 GB; CPU là chỗ nghẽn — lúc OCR một câu AI 9 s → 38 s. Gọi chưa nghe được tiếng: PC không có micro | Nâng cấp Bizfly **trước 14:19 4/12** (giữ 2/8/40 374k hoặc 4 vCPU/4 GB/60 GB 396k). Kho luật từ máy Windows trước 9/12. Test gọi trên máy có micro; Hùng test nạp/rút PayOS thật. Hôm demo: mỗi tài khoản mở 1 nơi (Agora đá phiên cũ), không upload văn bản lúc trình bày, không duyệt rút tiền tài khoản `@demo.legalmate.vn` |
 
 ## 1. Hiện trạng trước khi làm
 
@@ -291,7 +294,7 @@ giá Vietnix — 420k là gói **2 GB**):
 
 Gói dùng thử mặc định của Bizfly chỉ là máy 2 GB trong 3 ngày → không chạy nổi stack.
 
-**Bizfly — đang làm (1/12/2026)**
+**Bizfly — đã làm (1/12/2026; server chạy từ chiều 1/12, xem Nhật ký)**
 
 Tài khoản Bizfly của Hoàng đã tạo (`manage.bizflycloud.vn`, số dư 0đ, còn phải bấm
 **"Xác thực thông tin"** ở dải vàng trên Dashboard). Đã chọn sẵn trong trang tạo máy
@@ -508,6 +511,9 @@ Lần đầu ~15–20 phút (tải image, build LibreOffice, Next.js, Python). X
 1. Đăng nhập `https://legalmatevn.id.vn/admin/login` bằng `admin@gmail.com` / `admin` →
    **đổi mật khẩu ngay**.
 2. `/admin/ai-management` → chọn **Vertex AI** (AI Studio đang hết tiền). Vertex của Hoàng chỉ chạy tới **9/12** → bước 3 phải xong trước ngày đó, sau đó dùng AI Studio.
+   Từ fe-be #136 / ai #50 việc upload văn bản cũng theo lựa chọn này. Server chạy bản cũ hơn thì
+   phải đặt thêm `DEFAULT_GEMINI_PROVIDER` trong `ai/.env` cho khớp rồi `cd ~/legalmate/ai &&
+   docker compose up -d` (không thì bước 3 lỗi "prepayment credits are depleted").
 3. `/admin/documents` → upload kho luật, đợi từng văn bản xong ingestion.
 4. Dữ liệu demo:
    ```bash

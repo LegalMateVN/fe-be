@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AiModule } from '../ai/ai.module';
+import { GeminiProviderModule } from '../gemini-provider/gemini-provider.module';
 import { MinioModule } from '../minio/minio.module';
 import { DocumentConversionService } from './document-conversion.service';
 import { DocumentController } from './document.controller';
@@ -17,6 +18,7 @@ import { DocumentRelationService } from './document-relation.service';
     TypeOrmModule.forFeature([Document, DocumentRelation]),
     MinioModule,
     AiModule,
+    GeminiProviderModule,
   ],
   controllers: [
     DocumentController,

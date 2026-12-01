@@ -77,6 +77,24 @@ void main() {
     expect(find.byKey(const Key('wallet.withdraw')), findsOneWidget);
   });
 
+  testWidgets('the balance is read again each time the wallet opens', (
+    tester,
+  ) async {
+    await openWallet(tester);
+    expect(find.text('₫1,500,000'), findsWidgets);
+    // A refund lands on the server while the account tab keeps the old
+    // summary alive.
+    backend.on(
+      'GET /wallets/me',
+      (_) => FakeResponse.ok(walletJson(balance: 2345000)),
+    );
+    await tester.tap(find.byKey(const Key('page.back')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('account.walletMenu')));
+    await tester.pumpAndSettle();
+    expect(find.text('₫2,345,000'), findsWidgets);
+  });
+
   testWidgets('a lawyer sees the pending earnings and no top-up', (
     tester,
   ) async {

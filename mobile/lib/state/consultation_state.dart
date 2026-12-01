@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/consultation.dart';
 import '../models/paged.dart';
 import 'booking_state.dart';
+import 'consultation_clock.dart';
 import 'wallet_state.dart' show PagedListController, PagedListState;
 
 // How often a ringing instant request is checked for the lawyer's answer,
@@ -32,6 +33,7 @@ class ClientConsultationController
     try {
       final detail = await ref.watch(consultationServiceProvider).detail(slug);
       if (detail.isWaitingInstant) _pollSoon();
+      reloadAtClockChange(detail, ref.invalidateSelf, ref.onDispose);
       return detail;
     } catch (_) {
       if (ringing) _pollSoon();
@@ -113,7 +115,8 @@ final clientConsultationsProvider = NotifierProvider.autoDispose
     >(ClientConsultationsController.new);
 
 class ClientConsultationsController
-    extends PagedListController<ClientConsultation> {
+    extends PagedListController<ClientConsultation>
+    with ClockReloadList<ClientConsultation> {
   ClientConsultationsController(this.tab);
 
   final ClientConsultationTab tab;

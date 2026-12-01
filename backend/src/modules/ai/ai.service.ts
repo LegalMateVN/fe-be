@@ -27,6 +27,9 @@ export interface IngestDocumentPayload extends DocumentValidityPayload {
   objectKey: string;
   originalFileName: string;
   title: string;
+  // Who embeds the chunks (the admin's choice); an AI service that doesn't
+  // know the field falls back to its DEFAULT_GEMINI_PROVIDER.
+  geminiProvider?: GeminiProvider;
 }
 
 export interface UpdateDocumentMetadataPayload extends DocumentValidityPayload {

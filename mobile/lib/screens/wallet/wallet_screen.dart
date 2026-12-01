@@ -31,6 +31,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   @override
   void initState() {
     super.initState();
+    // walletSummaryProvider stays alive for the account tab, so it can hold
+    // a balance from before a change made on the server (a refund, an admin
+    // adjustment) while the ledger below is read fresh: read it again.
+    Future.microtask(() {
+      if (mounted) ref.invalidate(walletSummaryProvider);
+    });
     _scroll.addListener(() {
       if (_scroll.position.extentAfter < 300) {
         ref.read(walletTransactionsProvider.notifier).loadMore();

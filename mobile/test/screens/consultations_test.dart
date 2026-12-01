@@ -86,6 +86,35 @@ void main() {
   }
 
   group('the bookings tab', () {
+    testWidgets('a booking left on screen moves on by itself when it starts', (
+      tester,
+    ) async {
+      // The scheduler starts it on the server; no realtime event says so.
+      var started = false;
+      backend.on(
+        'GET /consultations',
+        (_) => pagedResponse([
+          if (!started)
+            consultationJson(
+              slug: 'c-1',
+              status: 'confirmed',
+              startAt: DateTime.now().add(const Duration(seconds: 2)),
+            ),
+        ]),
+      );
+      await pumpTestApp(tester, backend, store, height: 2000);
+      await tester.tap(find.byKey(const Key('nav.Bookings')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('consultation.c-1')), findsOneWidget);
+      final reads = backend.requestsTo('GET /consultations').length;
+
+      started = true;
+      await tester.pump(const Duration(seconds: 8));
+      await tester.pumpAndSettle();
+      expect(backend.requestsTo('GET /consultations').length, reads + 1);
+      expect(find.byKey(const Key('consultation.c-1')), findsNothing);
+    });
+
     testWidgets('lists what is coming, what is on, what awaits, what is over', (
       tester,
     ) async {

@@ -72,6 +72,7 @@ test.describe.serial("reports and disputes", () => {
 
     await request.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: clientName,
         email: clientEmail,
         phone: "0912345678",
@@ -112,6 +113,35 @@ test.describe.serial("reports and disputes", () => {
     await deleteUserByEmail(request, admin, clientEmail);
     await clientPage?.context().close();
     await adminPage?.context().close();
+  });
+
+  // §3.4: completing it issued the client's VAT invoice for the full price.
+  test("the client finds the invoice and looks it up by its code", async () => {
+    await clientPage.goto(`/consultations/${slug}`);
+    const section = clientPage.getByTestId("invoice-section");
+    const row = section.getByTestId("invoice-row");
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText("Đã phát hành");
+    await expect(row).toContainText("300.000");
+    const pdfHref = await row.getByRole("link", { name: "Xem hóa đơn" }).getAttribute("href");
+    const code = pdfHref!.match(/\/invoices\/lookup\/([A-Z0-9]+)\/pdf/)![1];
+
+    const pdf = await clientPage.request.get(pdfHref!);
+    expect(pdf.headers()["content-type"]).toBe("application/pdf");
+    expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+
+    // The QR code's link, without an account.
+    const guest = await clientPage.context().browser()!.newPage();
+    await guest.goto(`/invoices/lookup?code=${code.toLowerCase()}`);
+    const summary = guest.getByTestId("invoice-summary");
+    await expect(summary).toContainText(clientName);
+    await expect(summary).toContainText("Tư vấn tranh chấp lao động");
+    await expect(summary).toContainText("272.727");
+    await expect(summary).toContainText("27.273");
+    await guest.getByLabel("Mã tra cứu").fill("KHONGCOMA2");
+    await guest.getByRole("button", { name: "Tra cứu" }).click();
+    await expect(guest.getByText("Không tìm thấy hóa đơn với mã tra cứu này")).toBeVisible();
+    await guest.close();
   });
 
   test("the client reports the lawyer and disputes the consultation", async () => {
@@ -201,9 +231,31 @@ test.describe.serial("reports and disputes", () => {
     await expect(reports.filter({ hasText: disputeText })).toContainText("Đã hoàn 100.000");
     await expect(reports.filter({ hasText: reportText })).toContainText("Bác bỏ");
     await expect(reports.filter({ hasText: reportText })).toContainText("Không đủ cơ sở");
+    // The partial refund replaced the invoice with one for what was paid.
+    const invoices = clientPage.getByTestId("invoice-row");
+    await expect(invoices).toHaveCount(2);
+    await expect(invoices.first()).toContainText("Đã phát hành");
+    await expect(invoices.first()).toContainText("200.000");
+    await expect(invoices.last()).toContainText("Đã bị thay thế");
 
     await clientPage.goto("/wallet");
     await expect(clientPage.getByTestId("wallet-balance")).toContainText("100.000");
+  });
+
+  test("an admin finds both invoices, the replacement counted", async () => {
+    await adminPage.goto("/admin/invoices");
+    await adminPage.getByPlaceholder("Tên, email người mua").fill(clientEmail);
+    const rows = adminPage.getByTestId("invoice-table-row");
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText("Đã phát hành");
+    await expect(rows.first()).toContainText("200.000");
+    await expect(rows.last()).toContainText("Đã bị thay thế");
+    const cards = adminPage.getByTestId("invoice-summary-cards");
+    await expect(cards).toContainText("trên tổng 2 hóa đơn");
+    await expect(cards).toContainText("181.818");
+    // Only a live invoice can be resent.
+    await expect(rows.first().getByRole("button", { name: "Gửi lại email" })).toBeVisible();
+    await expect(rows.last().getByRole("button", { name: "Gửi lại email" })).toHaveCount(0);
   });
 
   test("the lawyer keeps the rest, withdrawable at once", async ({ browser }) => {

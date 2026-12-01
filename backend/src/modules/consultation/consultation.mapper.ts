@@ -10,6 +10,7 @@ import {
 } from './consultation-lifecycle.rules';
 import { ConsultationEvent } from './entities/consultation-event.entity';
 import { Consultation } from './entities/consultation.entity';
+import { ConsultationStatus } from './enums/consultation.enums';
 
 export interface MappingRules {
   now: Date;
@@ -71,6 +72,12 @@ function toConsultationBase(consultation: Consultation, lawyerUserId: number) {
         ? null
         : partyOf(consultation, lawyerUserId, consultation.cancelledById),
     cancelReason: consultation.cancelReason,
+    // Cancelled because the lawyer never turned up (§4, "Vắng mặt"): the
+    // only cancellation with nobody as the canceller — the no-show run,
+    // or the client giving up on an absent lawyer.
+    lawyerNoShow:
+      consultation.status === ConsultationStatus.CANCELLED &&
+      consultation.cancelledById === null,
     outcome: consultation.summarySubmittedAt
       ? {
           summary: consultation.summary,
@@ -204,9 +211,46 @@ export function toAdminConsultationMessage(
       consultation.lawyerProfile.userId,
       message.senderId,
     ),
+    // The original, even when recalled: the transcript is the evidence
+    // in a dispute (§7), and a recall only hides it from the two parties.
     content: message.content,
     readAt: message.readAt,
     createdAt: message.createdAt,
+    recalledAt: message.recalledAt ?? null,
+    // A call in the thread: the sender is the one who called.
+    call: message.call
+      ? {
+          outcome: message.call.outcome,
+          durationSeconds: message.call.durationSeconds,
+        }
+      : null,
+    attachments: (message.attachments ?? []).map((attachment) => ({
+      fileName: attachment.fileName,
+      mimeType: attachment.mimeType,
+      size: attachment.size,
+      durationMs: attachment.durationMs ?? null,
+      waveform: attachment.waveform ?? null,
+    })),
+    replyTo: message.replyTo
+      ? {
+          messageId: message.replyTo.messageId,
+          sender: actorOf(
+            consultation,
+            consultation.lawyerProfile.userId,
+            message.replyTo.senderId,
+          ),
+          excerpt: message.replyTo.excerpt,
+          hasAttachments: message.replyTo.hasAttachments,
+        }
+      : null,
+    reactions: (message.reactions ?? []).map((reaction) => ({
+      emoji: reaction.emoji,
+      by: actorOf(
+        consultation,
+        consultation.lawyerProfile.userId,
+        reaction.userId,
+      ),
+    })),
   };
 }
 

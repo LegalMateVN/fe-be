@@ -73,8 +73,9 @@ export interface SupersededDocument extends LawyerDocument {
 }
 
 export interface LawyerPermissions {
+  // Edit the practice profile directly — only before the first approval;
+  // afterwards every change is a profile update request.
   canEditProfile: boolean;
-  canEditSensitiveFields: boolean;
   canManageDocuments: boolean;
   // Edit education/work entries directly — only before the first approval;
   // afterwards they change through the credential update request.
@@ -83,18 +84,18 @@ export interface LawyerPermissions {
   canRequestCredentialUpdate: boolean;
 }
 
-interface Credentials {
-  licenseNumber: string | null;
-  barAssociation: string | null;
+// The practice profile's own fields as an update request carries them.
+export interface ProfileValues extends LawyerProfileFields {
+  practiceAreas: Pick<PracticeAreaSummary, "id" | "name" | "nameEn">[];
 }
 
-// One credential update request, old → new. Mirrors
+// One profile update request, old → new. Mirrors
 // toCredentialUpdateResponse in the backend's lawyer.mapper.ts.
 export interface CredentialUpdate {
   id: number;
   status: Exclude<VerificationRequestStatus, "cancelled">;
-  previous: Credentials;
-  proposed: Credentials;
+  previous: ProfileValues;
+  proposed: ProfileValues;
   // Pending/draft: active documents it will replace. Approved: the ones it
   // replaced (now superseded).
   supersededDocuments: LawyerDocument[];
@@ -110,12 +111,10 @@ export interface CredentialUpdate {
   missingRequirements: ProfileRequirement[];
 }
 
-export interface UpdateCredentialUpdatePayload {
-  licenseNumber?: string | null;
-  barAssociation?: string | null;
+export type UpdateCredentialUpdatePayload = UpdateLawyerProfilePayload & {
   supersedeDocumentIds?: number[];
   supersedeExperienceIds?: number[];
-}
+};
 
 interface LawyerProfileFields {
   bio: string | null;

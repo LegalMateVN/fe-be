@@ -10,9 +10,9 @@ import {
   Flag,
   BrainCircuit,
   HelpCircle,
+  ThumbsDown,
   ChevronsUpDown,
   LayoutDashboard,
-  Scale,
   Settings,
   Star,
   Tags,
@@ -21,12 +21,18 @@ import {
   FileText,
   LogOut,
   User as UserIcon,
+  Receipt,
 } from "lucide-react";
 
+import { BrandMark } from "@/components/brand-mark";
+import { AssistantButton, AssistantOverlay } from "@/components/assistant-overlay";
+import { ChatWidget } from "@/components/chat-widget";
 import { NotificationBell } from "@/components/notification-bell";
 import { logStoreError } from "@/lib/api-error";
+import { signOut } from "@/lib/auth-session";
 import * as lawyerAdminService from "@/services/lawyer-admin.service";
 import { useAuthStore } from "@/store/auth-store";
+import { useChatWidgetStore } from "@/store/chat-widget-store";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -71,8 +77,10 @@ export default function AdminLayout({
 }) {
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
-  const logout = useAuthStore((state) => state.logout);
   const router = useRouter();
+  // The bubble panel's expand button: the same conversation over the
+  // whole content area.
+  const expandAssistant = useChatWidgetStore((state) => state.expand);
   const pathname = usePathname();
   const { t } = useTranslation();
   // A confirmation dialog before logging out — avoids accidentally
@@ -107,12 +115,15 @@ export default function AdminLayout({
     return null;
   }
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await signOut();
     router.push("/admin/login");
   };
 
   const userName = user.name || t("common.user");
+  // The AI assistant's full page is an app screen, as in the lawyer
+  // portal: the height of the viewport under the header, scrolling inside.
+  const onAssistant = pathname.startsWith("/admin/assistant");
   const avatarUrl = user.avatarUrl;
   const avatarChar = userName.charAt(0).toUpperCase();
 
@@ -127,9 +138,7 @@ export default function AdminLayout({
             onClick={() => router.push("/admin/dashboard")}
             className="flex items-center gap-3 p-4 h-16 text-left transition-colors hover:bg-accent"
           >
-            <div className="bg-primary p-1.5 rounded-lg">
-              <Scale className="text-primary-foreground w-5 h-5" />
-            </div>
+            <BrandMark />
             <span className="font-bold text-lg text-foreground">
               LegalMateVN Admin
             </span>
@@ -220,6 +229,16 @@ export default function AdminLayout({
                 </SidebarMenuItem>
                 <SidebarMenuItem>
                   <SidebarMenuButton
+                    isActive={pathname === "/admin/invoices"}
+                    render={<Link href="/admin/invoices" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <Receipt />
+                    <span>{t("adminLayout.navInvoices")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
                     isActive={pathname === "/admin/withdrawals"}
                     render={<Link href="/admin/withdrawals" />}
                     className="h-10 text-[15px] [&_svg]:size-4.5"
@@ -256,6 +275,16 @@ export default function AdminLayout({
                   >
                     <HelpCircle />
                     <span>{t("adminLayout.navQuestions")}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    isActive={pathname === "/admin/chat-feedback"}
+                    render={<Link href="/admin/chat-feedback" />}
+                    className="h-10 text-[15px] [&_svg]:size-4.5"
+                  >
+                    <ThumbsDown />
+                    <span>{t("adminLayout.navChatFeedback")}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
@@ -339,12 +368,31 @@ export default function AdminLayout({
             Admin Dashboard
           </span>
           <div className="ml-auto flex items-center gap-1">
+            {/* The assistant's own page needs no way to it. */}
+            {onAssistant ? null : <AssistantButton />}
             <NotificationBell />
             <HeaderMenu />
           </div>
         </header>
-        <div className="flex-1 p-6 overflow-y-auto">{children}</div>
+        {onAssistant ? (
+          <div className="h-[calc(100svh-3.5rem)] min-h-0">{children}</div>
+        ) : (
+          <div className="flex-1 p-6 overflow-y-auto">{children}</div>
+        )}
       </SidebarInset>
+      {/* The AI assistant, over the content area or in the bubble's panel:
+          everywhere but its own page, where the bubble would sit on the
+          composer. */}
+      {onAssistant ? null : (
+        <>
+          <AssistantOverlay basePath="/admin/assistant" />
+          <ChatWidget
+            basePath="/admin/assistant"
+            onExpand={expandAssistant}
+            persistent
+          />
+        </>
+      )}
       <DocumentProcessingWidget />
 
       <AlertDialog

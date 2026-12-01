@@ -35,6 +35,24 @@ const vi = {
   'auth.useAdminPortal':
     'Đây là tài khoản quản trị, vui lòng đăng nhập ở trang quản trị',
   'auth.notAdmin': 'Tài khoản này không có quyền quản trị',
+  'auth.registerCheckEmail':
+    'Đăng ký thành công. Hãy mở email chúng tôi vừa gửi để xác nhận tài khoản',
+  'auth.termsRequired':
+    'Bạn cần đồng ý với Điều khoản sử dụng và Chính sách bảo mật để đăng ký',
+  'auth.emailNotVerified':
+    'Email này chưa được xác nhận. Hãy mở liên kết trong email chúng tôi đã gửi khi bạn đăng ký',
+  'auth.verificationEmailSent':
+    'Nếu email này đang chờ xác nhận, chúng tôi đã gửi lại liên kết. Hãy kiểm tra hộp thư, cả mục Spam',
+  'auth.verificationEmailCooldown':
+    'Bạn vừa yêu cầu gửi lại email xác nhận, vui lòng thử lại sau ít phút',
+  'auth.identityUnavailable':
+    'Hệ thống đăng nhập đang tạm gián đoạn, vui lòng thử lại sau ít phút',
+  'auth.sessionExpired': 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại',
+  'auth.loggedOut': 'Đã đăng xuất',
+  'auth.googleSignInFailed':
+    'Đăng nhập bằng Google không thành công, vui lòng thử lại',
+  'auth.googleEmailNeedsPassword':
+    'Email này đã có tài khoản LegalMateVN. Hãy đăng nhập bằng mật khẩu một lần, sau đó bạn có thể dùng Google',
 
   // validation — message dùng chung trong các DTO (class-validator)
   'validation.emailRequired': 'Email là bắt buộc',
@@ -69,6 +87,18 @@ const vi = {
   'user.emailPendingDeletion':
     'Email này thuộc một tài khoản đã bị xoá và đang chờ xoá vĩnh viễn',
   'user.passwordInvalid': 'Mật khẩu không đúng',
+  'user.deletionCodeSent': 'Đã gửi mã xác nhận xoá tài khoản tới email của bạn',
+  'user.deletionCodeCooldown':
+    'Bạn vừa yêu cầu mã, vui lòng chờ {seconds} giây rồi thử lại',
+  'user.deletionCodeInvalid': 'Mã xác nhận không đúng, còn {left} lần thử',
+  'user.deletionCodeExpired':
+    'Mã xác nhận đã hết hạn hoặc đã dùng hết số lần thử, vui lòng lấy mã mới',
+  'user.deletionCodeRequired': 'Vui lòng nhập mã xác nhận gồm 6 chữ số',
+  'user.deletionNeedsPassword':
+    'Tài khoản có mật khẩu: hãy xác nhận xoá bằng mật khẩu',
+  'user.googleUnlinked': 'Đã huỷ liên kết Google',
+  'user.googleUnlinkNeedsPassword':
+    'Hãy đặt mật khẩu trước khi huỷ liên kết Google, nếu không bạn sẽ không đăng nhập được nữa',
   'user.adminCannotBeDeleted': 'Không thể xoá tài khoản quản trị viên',
   'user.deleteAccountSuccess': 'Tài khoản đã được xoá',
   'user.restoreSuccess': 'Đã khôi phục tài khoản',
@@ -80,12 +110,19 @@ const vi = {
   'wallet.adjustmentNoteRequired': 'Vui lòng ghi lý do điều chỉnh',
   'wallet.adjustSuccess': 'Đã điều chỉnh số dư ví',
   'topup.providerInvalid': 'Cổng thanh toán không hợp lệ',
+  'topup.clientInvalid': 'Nơi bắt đầu nạp tiền không hợp lệ',
   'topup.providerUnavailable': 'Cổng thanh toán này hiện chưa sẵn sàng',
   'topup.amountInvalid':
     'Số tiền nạp phải là số nguyên từ 10.000đ đến 50.000.000đ',
   'topup.gatewayError':
     'Không tạo được giao dịch với cổng thanh toán, vui lòng thử lại sau',
   'topup.notFound': 'Không tìm thấy lệnh nạp tiền',
+
+  // invoices
+  'invoice.notFound': 'Không tìm thấy hóa đơn với mã tra cứu này',
+  'invoice.notIssued': 'Hóa đơn đã bị hủy hoặc thay thế, không gửi lại được',
+  'invoice.mailUnavailable': 'Máy chủ gửi email chưa được cấu hình',
+  'invoice.mailFailed': 'Không gửi được email, vui lòng thử lại sau',
   'user.deletionBlocked':
     'Không thể xoá tài khoản khi còn tiền trong ví hoặc còn việc chưa xong',
   'user.deletionBlockedByConsultation':
@@ -108,6 +145,15 @@ const vi = {
   'withdrawal.amountInvalid': 'Số tiền rút không hợp lệ',
   'withdrawal.belowMinimum': 'Số tiền rút thấp hơn mức tối thiểu',
   'withdrawal.dailyLimitReached': 'Bạn đã đạt hạn mức rút tiền trong ngày',
+  'withdrawal.codeSent': 'Đã gửi mã xác nhận tới email của bạn',
+  'withdrawal.codeRequired': 'Vui lòng nhập mã xác nhận gồm 6 chữ số',
+  'withdrawal.codeCooldown':
+    'Bạn vừa yêu cầu mã xác nhận, vui lòng đợi {seconds} giây rồi thử lại',
+  'withdrawal.codeInvalid': 'Mã xác nhận không đúng, còn {left} lần thử',
+  'withdrawal.codeExpired':
+    'Mã xác nhận đã hết hạn hoặc không còn dùng được, hãy lấy mã mới',
+  'withdrawal.codeOtherRequest':
+    'Mã này được gửi cho một yêu cầu khác (số tiền hoặc tài khoản đã đổi), hãy lấy mã mới',
   'withdrawal.notPending': 'Lệnh rút tiền này đã được xử lý',
   'withdrawal.payoutReferenceRequired': 'Vui lòng nhập mã giao dịch ngân hàng',
   'withdrawal.adminNoteRequired': 'Vui lòng ghi lý do từ chối',
@@ -131,6 +177,14 @@ const vi = {
     'Tài liệu này chưa có bản nội dung đã chuẩn hóa',
   'document.restoreFileMissing':
     'Không thể khôi phục: file gốc không còn tồn tại trên hệ thống lưu trữ.',
+  'document.previewFailed':
+    'Không hiển thị được tài liệu này, vui lòng thử lại sau',
+  'document.relationSelf': 'Không thể liên kết một văn bản với chính nó',
+  'document.relationDuplicate': 'Mỗi văn bản cũ chỉ được liên kết một lần',
+  'document.relationTargetMissing':
+    'Văn bản cũ được liên kết không tồn tại hoặc đã bị xóa',
+  'document.relationCycle':
+    'Văn bản cũ này đang liên kết ngược lại văn bản hiện tại',
 
   // thinking level
   'thinkingLevel.keyRequired': 'Key là bắt buộc',
@@ -146,6 +200,8 @@ const vi = {
   'thinkingLevel.targetWordsTooHigh':
     'Số từ mục tiêu vượt quá giới hạn cho phép',
   'thinkingLevel.styleKeyInvalid': 'Phong cách trả lời không hợp lệ',
+  'thinkingLevel.geminiThinkingLevelInvalid':
+    'Mức suy nghĩ của Gemini không hợp lệ',
   'thinkingLevel.notFound': 'Không tìm thấy mức độ suy nghĩ',
   'thinkingLevel.noneActive':
     'Không còn mức độ suy nghĩ nào đang bật — admin cần kích hoạt lại ít nhất 1 mức',
@@ -166,6 +222,9 @@ const vi = {
     'File "{fileName}" đã hết hạn (đính kèm quá lâu mà chưa gửi), vui lòng xoá và đính kèm lại file này.',
   'chat.contentTooLong':
     'Nội dung tin nhắn quá dài, vui lòng rút gọn hoặc gửi dưới dạng file đính kèm.',
+  'chat.messageNotFound': 'Không tìm thấy tin nhắn',
+  'chat.exportFailed': 'Không tạo được file Word, vui lòng thử lại sau',
+  'chat.feedbackOnlyAssistant': 'Chỉ có thể đánh giá câu trả lời của trợ lý AI',
   'chat.tokenQuotaExceeded':
     'Bạn đã dùng hết giới hạn token trong khung giờ hiện tại. Vui lòng thử lại sau khoảng {minutes} phút.',
 
@@ -185,6 +244,9 @@ const vi = {
   'practiceArea.invalidSelection': 'Có lĩnh vực không tồn tại hoặc đã bị ẩn',
   'practiceArea.slugInvalid': 'Slug chỉ gồm chữ thường, số và dấu gạch ngang',
 
+  // legal documents
+  'legal.notFound': 'Không tìm thấy văn bản này',
+
   // platform settings
   'platformSettings.servicePriceRange':
     'Giá dịch vụ tối thiểu không được lớn hơn giá tối đa',
@@ -194,8 +256,8 @@ const vi = {
   // lawyer profile & verification
   'lawyer.profileNotFound': 'Không tìm thấy hồ sơ luật sư',
   'lawyer.profileLockedPending': 'Hồ sơ đang chờ duyệt nên chưa thể chỉnh sửa',
-  'lawyer.sensitiveFieldLocked':
-    'Số chứng chỉ hành nghề và đoàn luật sư đã được duyệt. Hãy gửi yêu cầu ở mục Cập nhật chứng chỉ, giấy tờ.',
+  'lawyer.profileNeedsUpdateRequest':
+    'Hồ sơ đã được duyệt. Muốn thay đổi, hãy tạo yêu cầu ở mục Cập nhật hồ sơ hành nghề và chờ quản trị viên duyệt.',
   'lawyer.licenseNumberInUse':
     'Số chứng chỉ hành nghề này đã được dùng cho một hồ sơ khác',
   'lawyer.experienceNotFound': 'Không tìm thấy mục học vấn hoặc công tác',
@@ -203,8 +265,6 @@ const vi = {
     'Chỉ được thêm tối đa {max} mục học vấn và công tác',
   'lawyer.experienceDateRange': 'Ngày kết thúc phải sau ngày bắt đầu',
   'lawyer.workAddressRequired': 'Nơi đang công tác cần có địa chỉ',
-  'lawyer.experiencesNeedUpdateRequest':
-    'Học vấn và công tác đã được duyệt. Hãy gửi thay đổi qua mục Cập nhật chứng chỉ, giấy tờ.',
   'lawyer.documentsLocked':
     'Chỉ có thể thay đổi giấy tờ khi hồ sơ ở trạng thái nháp hoặc bị từ chối',
   'lawyer.documentTypeNotAllowed':
@@ -222,7 +282,7 @@ const vi = {
   'lawyer.notPendingReview': 'Hồ sơ không ở trạng thái chờ duyệt',
   'lawyer.rejectReasonLength': 'Lý do từ chối phải từ 10 đến 1000 ký tự',
   'lawyer.credentialUpdateNotAllowed':
-    'Chỉ luật sư đã được duyệt mới gửi được yêu cầu cập nhật chứng chỉ, giấy tờ',
+    'Chỉ luật sư đã được duyệt mới gửi được yêu cầu cập nhật hồ sơ',
   'lawyer.credentialUpdateExists':
     'Bạn đang có một yêu cầu cập nhật chưa hoàn tất',
   'lawyer.credentialUpdateNotFound': 'Không có yêu cầu cập nhật nào đang mở',
@@ -268,7 +328,6 @@ const vi = {
     'Luật sư không còn mở lịch vào giờ này, vui lòng chọn giờ khác',
   'consultation.slotTaken': 'Giờ này vừa có người đặt, vui lòng chọn giờ khác',
   'consultation.clientBusy': 'Bạn đã có một lịch tư vấn khác trùng giờ này',
-  'consultation.callNotOffered': 'Gói dịch vụ này không có hình thức gọi điện',
   'consultation.problemRequired': 'Vui lòng mô tả vấn đề cần tư vấn',
   'consultation.problemTooLong': 'Mô tả vấn đề tối đa {max} ký tự',
   'consultation.notFound': 'Không tìm thấy lịch hẹn',
@@ -301,6 +360,10 @@ const vi = {
   'consultation.adminCancelNotAllowed':
     'Chỉ huỷ được phiên đã hết giờ mà luật sư chưa gửi kết quả tư vấn',
   'consultation.adminCancelled': 'Đã huỷ phiên và hoàn tiền cho khách hàng',
+  'consultation.cannotCancelForAbsence':
+    'Chỉ huỷ được khi luật sư chưa nhắn tin hay gọi cho bạn sau {minutes} phút kể từ giờ bắt đầu',
+  'consultation.cancelledForAbsence':
+    'Đã huỷ lịch hẹn vì luật sư không có mặt, bạn được hoàn toàn bộ tiền',
   'consultation.transcriptNotAvailable':
     'Chỉ xem được tin nhắn của phiên quá giờ chưa có kết quả, đang khiếu nại hoặc bị báo cáo',
 
@@ -310,6 +373,29 @@ const vi = {
   'mail.consultationReminderBody':
     'Buổi tư vấn "{service}" với {counterpart} sẽ bắt đầu sau khoảng {minutes} phút, lúc {startAt}.',
   'mail.consultationReminderCta': 'Xem lịch hẹn',
+  'mail.withdrawalCodeSubject': 'Mã xác nhận rút tiền LegalMateVN: {code}',
+  'mail.withdrawalCodeIntro':
+    'Bạn đang yêu cầu rút {amount}đ về tài khoản {account}. Mã xác nhận của bạn:',
+  'mail.withdrawalCodeExpiry':
+    'Mã có hiệu lực trong {minutes} phút và chỉ dùng được cho đúng yêu cầu này.',
+  'mail.withdrawalCodeWarning':
+    'Nếu bạn không yêu cầu rút tiền, đừng đưa mã này cho ai và hãy đổi mật khẩu ngay.',
+  'mail.deletionCodeSubject': 'Mã xác nhận xoá tài khoản LegalMateVN: {code}',
+  'mail.deletionCodeIntro':
+    'Bạn đang yêu cầu xoá tài khoản LegalMateVN. Mã xác nhận của bạn:',
+  'mail.deletionCodeExpiry': 'Mã có hiệu lực trong {minutes} phút.',
+  'mail.deletionCodeWarning':
+    'Nếu bạn không yêu cầu xoá tài khoản, đừng đưa mã này cho ai.',
+  'mail.invoiceSubject':
+    'Hóa đơn điện tử LegalMateVN – ký hiệu {series}, số {number}',
+  'mail.invoiceGreeting': 'Xin chào {name},',
+  'mail.invoiceBody':
+    'LegalMateVN gửi bạn hóa đơn giá trị gia tăng cho dịch vụ đã hoàn thành, đính kèm thư này dưới dạng PDF.',
+  'mail.invoiceDetails':
+    'Ký hiệu: {series} · Số: {number} · Ngày: {date}<br>Dịch vụ: {item}<br>Tổng tiền thanh toán: {amount} đ',
+  'mail.invoiceLookup':
+    'Mã tra cứu: {code}. Bạn có thể tra cứu và tải lại hóa đơn tại',
+  'mail.invoiceCta': 'trang tra cứu hóa đơn',
 
   // reviews
   'review.notFound': 'Không tìm thấy đánh giá',
@@ -354,6 +440,7 @@ const vi = {
   'message.badCursor': 'Trang tin nhắn không hợp lệ',
   'message.no_active_consultation':
     'Chỉ nhắn tin được khi buổi tư vấn đang diễn ra, hoặc trước giờ hẹn {minutes} phút',
+  'message.consultation_ended': 'Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng',
   'message.attachmentEmpty': 'File rỗng',
   'message.attachmentTooLarge': 'File tối đa 10MB',
   'message.attachmentTypeNotAllowed':
@@ -361,6 +448,28 @@ const vi = {
   'message.invalidFileToken': 'Liên kết file không hợp lệ hoặc đã hết hạn',
   'message.recipient_deleted': 'Bạn không thể nhắn cho tài khoản này nữa',
   'message.recipient_inactive': 'Tài khoản tạm thời không hoạt động',
+  'message.voiceSent': 'Tin nhắn thoại',
+  'message.voiceTypeNotAllowed': 'Tệp ghi âm không hợp lệ',
+  'message.voiceDurationInvalid': 'Tin nhắn thoại dài tối đa 5 phút',
+  'message.voiceWaveformInvalid':
+    'Dữ liệu sóng âm của tin nhắn thoại không hợp lệ',
+  'message.notFound': 'Không tìm thấy tin nhắn',
+  'message.replyNotFound': 'Không tìm thấy tin nhắn được trả lời',
+  'message.recalled': 'Tin nhắn đã được thu hồi',
+  'message.recallNotMine': 'Chỉ thu hồi được tin nhắn của chính bạn',
+  'message.recallExpired': 'Chỉ thu hồi được tin nhắn trong vòng {hours} giờ',
+  'message.reactionNotAllowed': 'Biểu cảm không hợp lệ',
+  'message.cannotActOnRecalled': 'Tin nhắn đã được thu hồi',
+  'message.cannotActOnCall':
+    'Cuộc gọi trong luồng tin không trả lời, thả cảm xúc hay thu hồi được',
+  'message.callAnswered': 'Cuộc gọi · {duration}',
+  'message.callMissed': 'Cuộc gọi nhỡ',
+  'message.callNoAnswer': 'Không có người trả lời',
+  'message.callDeclined': 'Cuộc gọi bị từ chối',
+  'message.callDeclinedByYou': 'Bạn đã từ chối cuộc gọi',
+  'message.durationMinutesSeconds': '{minutes} phút {seconds} giây',
+  'message.durationMinutes': '{minutes} phút',
+  'message.durationSeconds': '{seconds} giây',
   'realtime.deviceRequired': 'Thiếu mã thiết bị',
   'realtime.deviceNotRegistered': 'Thiết bị chưa được đăng ký',
   'realtime.unavailable': 'Chưa bật kết nối realtime',
@@ -369,6 +478,13 @@ const vi = {
   'call.unavailable': 'Tính năng gọi điện chưa được bật',
   'call.notACallService': 'Dịch vụ của phiên này không bao gồm gọi điện',
   'call.notInProgress': 'Chỉ gọi được trong lúc phiên tư vấn đang diễn ra',
+
+  // assistant data — dữ liệu trợ lý AI đọc cho luật sư/admin
+  'assistantData.invalidToken': 'Token dữ liệu không hợp lệ hoặc đã hết hạn',
+  'assistantData.wrongRole': 'Token dữ liệu không dành cho vai này',
+  'assistantData.badDate': 'Ngày phải có dạng YYYY-MM-DD',
+  'assistantData.badRange': 'Ngày bắt đầu phải trước ngày kết thúc',
+  'assistantData.rangeTooLong': 'Khoảng thời gian tối đa là 366 ngày',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -402,6 +518,23 @@ const en: Record<keyof typeof vi, string> = {
   'auth.useAdminPortal':
     'This is an administrator account, please sign in on the admin page',
   'auth.notAdmin': 'This account does not have administrator access',
+  'auth.registerCheckEmail':
+    'Signed up. Open the email we just sent to confirm your account',
+  'auth.termsRequired':
+    'You need to agree to the Terms of Use and the Privacy Policy to sign up',
+  'auth.emailNotVerified':
+    'This email address is not confirmed yet. Open the link in the email we sent when you signed up',
+  'auth.verificationEmailSent':
+    'If this email is waiting to be confirmed, we have sent the link again. Check your inbox, including Spam',
+  'auth.verificationEmailCooldown':
+    'You just asked for a new confirmation email, please try again in a few minutes',
+  'auth.identityUnavailable':
+    'Sign-in is temporarily unavailable, please try again in a few minutes',
+  'auth.sessionExpired': 'Your session has expired, please sign in again',
+  'auth.loggedOut': 'Signed out',
+  'auth.googleSignInFailed': 'Signing in with Google failed, please try again',
+  'auth.googleEmailNeedsPassword':
+    'This email already has a LegalMateVN account. Sign in with its password once, then you can use Google',
 
   'validation.emailRequired': 'Email is required',
   'validation.emailInvalidFormat': 'Invalid email format',
@@ -437,6 +570,18 @@ const en: Record<keyof typeof vi, string> = {
   'user.emailPendingDeletion':
     'This email belongs to a deleted account waiting to be permanently removed',
   'user.passwordInvalid': 'Incorrect password',
+  'user.deletionCodeSent': 'An account deletion code was sent to your email',
+  'user.deletionCodeCooldown':
+    'You just asked for a code, please wait {seconds} seconds and try again',
+  'user.deletionCodeInvalid': 'Wrong confirmation code, {left} tries left',
+  'user.deletionCodeExpired':
+    'The confirmation code has expired or ran out of tries, please get a new one',
+  'user.deletionCodeRequired': 'Please enter the 6-digit confirmation code',
+  'user.deletionNeedsPassword':
+    'This account has a password: confirm the deletion with it',
+  'user.googleUnlinked': 'Google is no longer linked',
+  'user.googleUnlinkNeedsPassword':
+    'Set a password before unlinking Google, or you could no longer sign in',
   'user.adminCannotBeDeleted': 'Admin accounts cannot be deleted',
   'user.deleteAccountSuccess': 'Account deleted',
   'user.restoreSuccess': 'Account restored',
@@ -447,6 +592,7 @@ const en: Record<keyof typeof vi, string> = {
   'wallet.adjustmentNoteRequired': 'Please give a reason for the adjustment',
   'wallet.adjustSuccess': 'Wallet balance adjusted',
   'topup.providerInvalid': 'Invalid payment gateway',
+  'topup.clientInvalid': 'Invalid top-up client',
   'topup.providerUnavailable':
     'This payment gateway is not available right now',
   'topup.amountInvalid':
@@ -454,6 +600,13 @@ const en: Record<keyof typeof vi, string> = {
   'topup.gatewayError':
     'Could not create the payment with the gateway, please try again later',
   'topup.notFound': 'Top-up order not found',
+
+  // invoices
+  'invoice.notFound': 'No invoice has this lookup code',
+  'invoice.notIssued':
+    'This invoice was cancelled or replaced and cannot be resent',
+  'invoice.mailUnavailable': 'No mail server is configured',
+  'invoice.mailFailed': 'The email could not be sent, please try again later',
   'user.deletionBlocked':
     'This account cannot be deleted while it still holds money or has unfinished business',
   'user.deletionBlockedByConsultation':
@@ -476,6 +629,15 @@ const en: Record<keyof typeof vi, string> = {
   'withdrawal.belowMinimum': 'The amount is below the withdrawal minimum',
   'withdrawal.dailyLimitReached':
     'You have reached your withdrawal limit for today',
+  'withdrawal.codeSent': 'A confirmation code was sent to your email',
+  'withdrawal.codeRequired': 'Please enter the 6-digit confirmation code',
+  'withdrawal.codeCooldown':
+    'You just asked for a code, please wait {seconds} seconds and try again',
+  'withdrawal.codeInvalid': 'Wrong confirmation code, {left} tries left',
+  'withdrawal.codeExpired':
+    'The confirmation code has expired or can no longer be used, ask for a new one',
+  'withdrawal.codeOtherRequest':
+    'This code was sent for another request (the amount or account changed), ask for a new one',
   'withdrawal.notPending': 'This withdrawal request has already been processed',
   'withdrawal.payoutReferenceRequired':
     'Please enter the bank transaction reference',
@@ -498,6 +660,14 @@ const en: Record<keyof typeof vi, string> = {
     'Normalized content is not available for this document yet',
   'document.restoreFileMissing':
     'Cannot restore: the original file no longer exists in storage.',
+  'document.previewFailed':
+    'This document cannot be shown right now, please try again later',
+  'document.relationSelf': 'A document cannot be linked to itself',
+  'document.relationDuplicate': 'Each older document can only be linked once',
+  'document.relationTargetMissing':
+    'The linked older document does not exist or has been deleted',
+  'document.relationCycle':
+    'This older document already links back to the current document',
 
   'thinkingLevel.keyRequired': 'Key is required',
   'thinkingLevel.keyFormat':
@@ -512,6 +682,7 @@ const en: Record<keyof typeof vi, string> = {
   'thinkingLevel.targetWordsTooHigh':
     'Target word count exceeds the allowed limit',
   'thinkingLevel.styleKeyInvalid': 'Invalid response style',
+  'thinkingLevel.geminiThinkingLevelInvalid': 'Invalid Gemini thinking level',
   'thinkingLevel.notFound': 'Thinking level not found',
   'thinkingLevel.noneActive':
     'No thinking level is currently active — an admin needs to re-enable at least one',
@@ -531,6 +702,11 @@ const en: Record<keyof typeof vi, string> = {
     'File "{fileName}" has expired (it was attached too long before sending) — please remove it and attach the file again.',
   'chat.contentTooLong':
     'The message content is too long — please shorten it or send it as an attachment instead.',
+  'chat.messageNotFound': 'Message not found',
+  'chat.exportFailed':
+    'The Word file could not be made, please try again later',
+  'chat.feedbackOnlyAssistant':
+    'Only answers from the AI assistant can be rated',
   'chat.tokenQuotaExceeded':
     'You have used up your token quota for the current window. Please try again in about {minutes} minute(s).',
 
@@ -551,6 +727,8 @@ const en: Record<keyof typeof vi, string> = {
   'practiceArea.slugInvalid':
     'Slug may only contain lowercase letters, digits and hyphens',
 
+  'legal.notFound': 'This document does not exist',
+
   'platformSettings.servicePriceRange':
     'The minimum service price cannot exceed the maximum',
   'platformSettings.withdrawalRange':
@@ -559,8 +737,8 @@ const en: Record<keyof typeof vi, string> = {
   'lawyer.profileNotFound': 'Lawyer profile not found',
   'lawyer.profileLockedPending':
     'Your profile is under review and cannot be edited yet',
-  'lawyer.sensitiveFieldLocked':
-    'Your license number and bar association are approved. Send a request from the credential update section instead.',
+  'lawyer.profileNeedsUpdateRequest':
+    'Your profile is approved. To change it, send a request from the profile update section and wait for an admin to approve it.',
   'lawyer.licenseNumberInUse':
     'This license number is already used by another profile',
   'lawyer.experienceNotFound': 'Education or work entry not found',
@@ -568,8 +746,6 @@ const en: Record<keyof typeof vi, string> = {
     'You can add at most {max} education and work entries',
   'lawyer.experienceDateRange': 'The end date must be after the start date',
   'lawyer.workAddressRequired': 'A current workplace needs its address',
-  'lawyer.experiencesNeedUpdateRequest':
-    'Your education and work history are approved. Send changes through the credential update section.',
   'lawyer.documentsLocked':
     'Documents can only be changed while the profile is a draft or rejected',
   'lawyer.documentTypeNotAllowed':
@@ -589,16 +765,15 @@ const en: Record<keyof typeof vi, string> = {
   'lawyer.rejectReasonLength':
     'The rejection reason must be between 10 and 1000 characters',
   'lawyer.credentialUpdateNotAllowed':
-    'Only approved lawyers can request a credential update',
+    'Only approved lawyers can request a profile update',
   'lawyer.credentialUpdateExists':
-    'You already have a credential update in progress',
-  'lawyer.credentialUpdateNotFound':
-    'There is no open credential update request',
+    'You already have a profile update in progress',
+  'lawyer.credentialUpdateNotFound': 'There is no open profile update request',
   'lawyer.credentialUpdateEmpty': 'The request does not change anything yet',
   'lawyer.credentialUpdateIncomplete':
     'After this update the profile would miss required information',
   'lawyer.noPendingCredentialUpdate':
-    'This profile has no credential update waiting for review',
+    'This profile has no update waiting for review',
 
   // lawyer services & open hours
   'lawyer.serviceNotFound': 'Service not found',
@@ -643,7 +818,6 @@ const en: Record<keyof typeof vi, string> = {
     'Someone just booked this time, please pick another one',
   'consultation.clientBusy':
     'You already have another consultation at this time',
-  'consultation.callNotOffered': 'This service is not offered as a call',
   'consultation.problemRequired': 'Please describe what you need advice on',
   'consultation.problemTooLong':
     'The description can be at most {max} characters',
@@ -680,6 +854,10 @@ const en: Record<keyof typeof vi, string> = {
     'Only a consultation past its time with no outcome can be cancelled here',
   'consultation.adminCancelled':
     'Consultation cancelled and the client refunded',
+  'consultation.cannotCancelForAbsence':
+    'You can cancel only when the lawyer has not messaged or called you {minutes} minutes after the start',
+  'consultation.cancelledForAbsence':
+    'Booking cancelled because the lawyer did not turn up; you get everything back',
   'consultation.transcriptNotAvailable':
     'Messages are only shown for a consultation past its time with no outcome, under dispute or reported',
 
@@ -689,6 +867,29 @@ const en: Record<keyof typeof vi, string> = {
   'mail.consultationReminderBody':
     'Your consultation "{service}" with {counterpart} starts in about {minutes} minutes, at {startAt}.',
   'mail.consultationReminderCta': 'View the consultation',
+  'mail.withdrawalCodeSubject': 'Your LegalMateVN withdrawal code: {code}',
+  'mail.withdrawalCodeIntro':
+    'You are asking to withdraw {amount} VND to {account}. Your confirmation code:',
+  'mail.withdrawalCodeExpiry':
+    'The code is valid for {minutes} minutes and only for this request.',
+  'mail.withdrawalCodeWarning':
+    "If you didn't ask to withdraw, don't share this code with anyone and change your password now.",
+  'mail.deletionCodeSubject': 'Your LegalMateVN account deletion code: {code}',
+  'mail.deletionCodeIntro':
+    'You asked to delete your LegalMateVN account. Your confirmation code:',
+  'mail.deletionCodeExpiry': 'The code works for {minutes} minutes.',
+  'mail.deletionCodeWarning':
+    'If you did not ask to delete your account, do not share this code with anyone.',
+  'mail.invoiceSubject':
+    'LegalMateVN e-invoice – series {series}, number {number}',
+  'mail.invoiceGreeting': 'Hello {name},',
+  'mail.invoiceBody':
+    'LegalMateVN sends you the VAT invoice for the service you received, attached to this email as a PDF.',
+  'mail.invoiceDetails':
+    'Series: {series} · Number: {number} · Date: {date}<br>Service: {item}<br>Total paid: {amount} VND',
+  'mail.invoiceLookup':
+    'Lookup code: {code}. You can look the invoice up and download it again on',
+  'mail.invoiceCta': 'the invoice lookup page',
 
   // reviews
   'review.notFound': 'Review not found',
@@ -732,6 +933,8 @@ const en: Record<keyof typeof vi, string> = {
   'message.badCursor': 'Invalid message page',
   'message.no_active_consultation':
     'You can only send messages while the consultation is in progress, or {minutes} minutes before it starts',
+  'message.consultation_ended':
+    'The consultation is over and its room has closed',
   'message.attachmentEmpty': 'The file is empty',
   'message.attachmentTooLarge': 'A file can be at most 10MB',
   'message.attachmentTypeNotAllowed':
@@ -739,6 +942,27 @@ const en: Record<keyof typeof vi, string> = {
   'message.invalidFileToken': 'This file link is invalid or has expired',
   'message.recipient_deleted': 'You can no longer message this account',
   'message.recipient_inactive': 'This account is temporarily inactive',
+  'message.voiceSent': 'Voice message',
+  'message.voiceTypeNotAllowed': 'This recording is not a valid audio file',
+  'message.voiceDurationInvalid': 'A voice message can be at most 5 minutes',
+  'message.voiceWaveformInvalid': 'The voice message waveform is not valid',
+  'message.notFound': 'Message not found',
+  'message.replyNotFound': 'The message being replied to was not found',
+  'message.recalled': 'This message was unsent',
+  'message.recallNotMine': 'You can only unsend your own messages',
+  'message.recallExpired': 'Messages can only be unsent within {hours} hours',
+  'message.reactionNotAllowed': 'This reaction is not available',
+  'message.cannotActOnRecalled': 'This message was unsent',
+  'message.cannotActOnCall':
+    'A call in the thread cannot be replied to, reacted to or unsent',
+  'message.callAnswered': 'Call · {duration}',
+  'message.callMissed': 'Missed call',
+  'message.callNoAnswer': 'No answer',
+  'message.callDeclined': 'Call declined',
+  'message.callDeclinedByYou': 'You declined the call',
+  'message.durationMinutesSeconds': '{minutes} min {seconds} s',
+  'message.durationMinutes': '{minutes} min',
+  'message.durationSeconds': '{seconds} s',
   'realtime.deviceRequired': 'Device id is required',
   'realtime.deviceNotRegistered': 'This device is not registered',
   'realtime.unavailable': 'Realtime is not enabled',
@@ -746,6 +970,12 @@ const en: Record<keyof typeof vi, string> = {
   'call.unavailable': 'Calling is not enabled',
   'call.notACallService': 'This consultation was not hired as a call',
   'call.notInProgress': 'Calls are only possible while the consultation runs',
+
+  'assistantData.invalidToken': 'The data token is invalid or has expired',
+  'assistantData.wrongRole': 'This data token is not for this role',
+  'assistantData.badDate': 'Dates must look like YYYY-MM-DD',
+  'assistantData.badRange': 'The start date must come before the end date',
+  'assistantData.rangeTooLong': 'A range can be at most 366 days',
 };
 
 export type MessageKey = keyof typeof vi;
@@ -753,7 +983,7 @@ export type MessageKey = keyof typeof vi;
 const dictionaries: Record<Locale, Record<MessageKey, string>> = { vi, en };
 
 function isMessageKey(value: string): value is MessageKey {
-  return Object.prototype.hasOwnProperty.call(vi, value);
+  return Object.hasOwn(vi, value);
 }
 
 const DEFAULT_LOCALE_FALLBACK: Locale = 'vi';

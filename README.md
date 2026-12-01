@@ -53,10 +53,11 @@ HTTP; this repo contains no RAG logic itself.
 
 | Feature | Status | Notes |
 |---|---|---|
-| Register / login / forgot & reset password / profile + avatar | ✅ | `auth`, `user` modules |
+| Register (email confirmed through a Keycloak link) / login / forgot & reset password / profile + avatar | ✅ | `auth`, `user`, `keycloak` modules — see [`keycloak-auth.md`](./keycloak-auth.md) |
+| Terms of use, privacy policy, rules for lawyers; agreeing to them at sign-up | ✅ | `legal` module: the documents are versioned markdown in `backend/src/modules/legal/content/` (vi + en, Vietnamese prevails), served by the public `GET /legal/:slug` with the fee, deadlines and limits filled live from `PlatformSettings`. Web `/legal/[slug]` (outside every portal's shell so lawyers and admins can read it too) and the app's `/legal/:slug`; links in the site footer, and `/legal` (the documents with the account's agreement on record) as an item of its own in the client's and the lawyer's account menus — not the admin's, who owns the platform rather than agreeing to it. The sign-up forms (web and app) have an unticked "I agree" box — the lawyer one adds the rules for lawyers — and the backend refuses a sign-up without `acceptTerms: true` (Luật Bảo vệ dữ liệu cá nhân 91/2025, Điều 9: silence is not consent); `Users.termsAcceptedAt` / `termsVersion` record it (migration 058). Bump `LEGAL_DOCUMENTS_VERSION` when a document changes in substance |
 | Delete own account (re-enter password, pick a reason) | ✅ | Soft delete: blocked at once, an admin can restore it for `ACCOUNT_DELETION_GRACE_DAYS` (14), then `AccountPurgeService` anonymizes it — see `phase2-data-model.md` §7 |
 | Public home page (banner + 3 entry points, top-rated lawyers filterable by practice area, AI assistant, how it works, FAQ) | ✅ | `app/(site)`, shared red header/footer in `components/site/`. Lawyers come from the public `GET /lawyers` (filterable by area via `/?area=<slug>`; the header's "Lĩnh vực" menu goes to the search page instead). "Đặt lịch hẹn" opens the lawyer search (booking starts from a lawyer's page); "Tư vấn ngay" opens the search filtered to lawyers available now (`/lawyers?now=1`). Stock photos in `frontend/public/images` (sources in `SOURCES.md`) |
-| AI assistant chat (streaming, citations, attachments, history, rename/pin, export to DOCX) | ✅ | Full page at `/assistant`, plus a floating widget on public pages (`components/chat-widget.tsx`) sharing the same state. Suggested questions come from articles actually in the corpus (public `GET /legal-topics`, built from `document_chunks.metadata`), so they're always answerable; picking one sends it. `chat-session` (Postgres), `chat-messages` (Mongo), `ai` client |
+| AI assistant chat (streaming, citations, attachments, history, rename/pin, export to DOCX) | ✅ | Full page at `/assistant`, plus a floating widget on public pages (`components/chat-widget.tsx`) sharing the same state. Suggested questions come from articles actually in the corpus (public `GET /legal-topics`, built from `document_chunks.metadata`), so they're always answerable; picking one sends it. `chat-session` (Postgres), `chat-messages` (Mongo), `ai` client. The Word export: "Download" saves the `.docx` from a signed link, "View" opens that link in the Office Online viewer (needs `BACKEND_PUBLIC_URL` to be public); the mobile app downloads it through `GET /chats/sessions/:id/messages/:id/export` instead and opens it in the share sheet, and "View" shows `…/export/pdf` (the same file as a PDF) in the app's own PDF viewer, since many Android phones have no app that opens .docx |
 | "Not found" fallback → suggest hiring a lawyer | ✅ | The backend sends the active practice areas with each question; the AI's intent guard tags the question with one (`practice_area`). Under a `no_context` answer the chat shows the 3 best-rated lawyers in that area (or overall) and a link to the lawyer search (`components/lawyer-suggestions.tsx`). `status` and `practiceArea` are saved on the chat message so a reloaded session still shows them |
 | AI answers questions about lawyers ("who practises land law in Hà Nội", "who is available now", "is LS X free on Thursday") | ✅ | The AI service labels them `LAWYER` and answers with Gemini function calling over the public lawyer endpoints, read live; status `lawyer_info` plus the named lawyers' slugs, saved on the chat message as `lawyers`. The chat shows a card per lawyer, fetched fresh with `GET /lawyers?slugs=` (`AnswerLawyers` in `components/lawyer-suggestions.tsx`) |
 | AI pre-fills a booking ("book LS X on Thursday at 9") | ✅ | The AI's `prepare_booking` tool checks the service, the free time (or that the lawyer is available now) and the problem description it wrote from the conversation, and returns a draft saved as `bookingDraft`. The chat's "Form đặt lịch đã điền sẵn" card (`components/booking-draft-card.tsx`) links to `/lawyers/[slug]?mode=&service=&start=&problem=#booking` (`lib/booking-prefill.ts`), which opens the booking panel filled in; the user books it themselves — nothing is booked or charged by the AI |
@@ -65,7 +66,8 @@ HTTP; this repo contains no RAG logic itself.
 | Search/filter lawyers | ✅ | `/lawyers`: name, practice area, province, price range, minimum rating, sort; filters live in the URL so the header's "Lĩnh vực" menu links to `/lawyers?area=<slug>`. `GET /lawyers` + `GET /lawyers/provinces`. The home page lists them 8 at a time with left/right arrows (next page fetched on demand) |
 | Pick a service offering and send a hire request | ✅ | The profile's sticky booking panel works on real data (services, open times = `LawyerAvailabilities` minus live `Consultations`, rules from `PlatformSettings`). A scheduled booking is confirmed in a dialog against the wallet balance and sent to `POST /consultations` (`ConsultationBookingService`): the price is held in `ESCROW` and the lawyer is notified. Guests sign in first (`/login?next=…`). An instant request (`POST /consultations/instant`, only while the lawyer is available now and free) goes through the same dialog to a waiting page with a countdown; the lawyer answers in a dialog that appears anywhere in their portal, and accepting starts the consultation at once |
 | My bookings: upcoming and past, details, cancel, the lawyer's outcome | ✅ | `/consultations`, `/consultations/[slug]` (also in the account menu). Cancelling up to `cancelCutoffMinutes` before the start refunds in full; declined, expired and cancelled bookings show the refund. Reminders in the app and by email before the start — `phase2-data-model.md` §4, §7 |
-| Realtime chat within a consultation | ✅ | A three-column messenger for both sides (`/messages`, `/lawyer/messages`): threads, the room, and what the conversation is about. The consultation page links to the thread rather than carrying the room itself, and a floating dock (`components/messenger/chat-dock.tsx`) puts the same list and room in the corner of every other page. Sending is only possible while the consultation is in progress; the history stays readable afterwards as dispute evidence |
+| Book the same lawyer again from a consultation that is over | ✅ | A card on `/consultations/[slug]` once it has ended (`rebook` in `GET /consultations/:slug`): it reopens that lawyer's booking panel with the package and the channel of the finished consultation preselected (`lib/booking-prefill.ts`), so only a new time is left to pick. It opens the instant half only when an instant request would be taken right now (same mode as before, the package on instant, the lawyer available and not busy), otherwise scheduling. A lawyer who can no longer be hired, or who has no package on offer, gets the reason instead of a button. Nothing is booked from the card: `POST /consultations` checks everything again, overlapping times included — `phase2-data-model.md` §4 |
+| Realtime chat within a consultation | ✅ | A three-column messenger for both sides (`/messages`, `/lawyer/messages`): threads, the room, and what the conversation is about. The thread column loads 20 at a time as it scrolls and searches names on the server (`GET /conversations/threads`, the mobile app's inbox too) — `phase2-data-model.md` §4. The consultation page links to the thread rather than carrying the room itself, and a floating dock (`components/messenger/chat-dock.tsx`) puts the same list and room in the corner of every other page. Sending is only possible while the consultation is in progress; the history stays readable afterwards as dispute evidence |
 | 1-1 audio/video call within a consultation | ✅ | The call gets a window of its own (`/call/[slug]`, 960×640, no site frame) so the conversation stays on screen behind it, and closing the window hangs up. Only that window touches a microphone: the room keeps the call buttons and a strip that opens it or hangs up. An incoming call rings on **any** page (`components/consultation/call-ringer.tsx`, from `GET /conversations/current-call`), not only in the room. Agora RTC; a refused camera leaves the call running on sound, and with `AGORA_ENABLED=false` the room says so instead of offering the button — `phase2-data-model.md` §4, "Gọi điện trong phiên" |
 | Review / report a lawyer after a completed consultation | ✅ | On `/consultations/[slug]` once completed: 1–5 stars, optional comment, anonymous on the public page; editable. Updates the lawyer's rating and notifies them. Report the lawyer, or dispute a completed consultation while the earning is on hold (it stays frozen until an admin decides) — `phase2-data-model.md` §3.2, §6 |
 | Wallet: balance and transaction history | ✅ | `/wallet` for users, `/lawyer/wallet` in the lawyer portal, `wallet` module: double-entry ledger (`Wallets`, `WalletTransactions`), see `phase2-data-model.md` §3.3 / §6 |
@@ -122,8 +124,8 @@ Browser (Next.js) ──REST (axios)──▶ NestJS API ──HTTP──▶ ai 
 | Structured DB | PostgreSQL | ✅ (pgvector image) via TypeORM — accounts, sessions, documents, settings, lawyer profiles/services/open hours, consultations and reviews (read-only so far), wallet ledger |
 | Unstructured DB | MongoDB | ✅ via Mongoose — AI chat messages and consultation chat messages (`consultation_messages`, which carry their own hint-delivery state) |
 | File storage | MinIO | ✅ documents, avatars, chat attachments, exports, lawyer credentials |
-| Auth | passport-local + JWT (spec also lists Keycloak) | ✅ passport-local + `@nestjs/jwt` (`auth` module). Keycloak is deferred — see [Decisions](#decisions) |
-| Phone OTP for sensitive actions | Firebase Phone OTP | ❌ deferred — see [Decisions](#decisions) |
+| Auth | Keycloak | ✅ Keycloak 26 (realm `legalmate`) holds the passwords, issues the RS256 access tokens and sends the sign-up confirmation email; the backend checks tokens against the realm's JWKS (`passport-jwt` + `jwks-rsa`). LegalMate keeps its own sign-in pages — see [Decisions](#decisions) and [`keycloak-auth.md`](./keycloak-auth.md) |
+| OTP for sensitive actions | Firebase Phone OTP | ✅ by email instead of SMS: withdrawals need a code mailed to the verified address — see [Decisions](#decisions) |
 | Realtime chat | Agora Signaling (RTM 2.x) carrying signed, content-free hints; messages always fetched over REST | ✅ `realtime` + `consultation-messages` modules. Replaces the Socket.IO plan: no WebSocket to hold open, and chat still works with `AGORA_ENABLED=false` (the browser reconciles on a timer). See `phase2-data-model.md` §4, realtime |
 | 1-1 audio/video call | Agora RTC, on the same Agora project as the chat | ✅ `consultation-call` module: `ConsultationCallSessions`, RTC tokens for one call's channel, and a sweep cron for calls nobody closed. Unlike chat there is no fallback — media needs the server — so the button is off when Agora is |
 | Background jobs | RabbitMQ | ❌ not used — see [Decisions](#decisions). Everything that runs by itself is a `@nestjs/schedule` cron: the consultation lifecycle and reminders (every minute), instant requests (every 10 seconds), stale calls, top-up reconciliation (every 5 minutes), payout reconciliation, message retention and the daily account purge |
@@ -150,9 +152,10 @@ change them as a side effect of another task.
 | Topic | Decision | Notes |
 |---|---|---|
 | Vector DB (in `ai`) | **Keep Elasticsearch**, Qdrant from the spec is dropped | Elasticsearch already provides vector (KNN) + BM25 hybrid search with RRF fusion; a second vector store adds nothing |
-| Identity provider | **Keep passport-local + `@nestjs/jwt`** (users in Postgres `Users`). Keycloak is **deferred** — optional, only if time allows after the Phase 2 features ship | New features must use the existing `JwtAuthGuard` / `RolesGuard` / `@Roles`. A Keycloak migration would touch login/register/reset-password, `JwtStrategy` and the FE auth store, so it gets its own PR |
+| Identity provider | **Keycloak, behind LegalMate's own pages.** The backend signs in with Keycloak's password grant and creates users through its Admin API; Keycloak holds the passwords, issues the tokens (RS256 access token for 15 minutes, renewed with a refresh token; a session lasts 30 days idle, 90 at most) and mails the sign-up confirmation link. The `Users` table still decides role, lock and deletion. An email can't be changed after sign-up | New features keep using `JwtAuthGuard` / `RolesGuard` / `@Roles` — nothing changes for them. Accounts from before Keycloak move over at their first sign-in. Full design: [`keycloak-auth.md`](./keycloak-auth.md) |
 | Background jobs | **No RabbitMQ.** Everything that runs by itself is a `@nestjs/schedule` cron in the module that owns it | The work is periodic (expire, start, remind, settle, reconcile, purge), not a queue of messages between services: one process, one database, and a cron that can be read next to the code it drives. A broker would add a service to run and keep alive for no behaviour this platform needs |
-| SMS OTP on withdrawals | **Deferred.** Withdrawals ship without it | Firebase Phone Auth has needed the Blaze plan (a billing card) since Sept 2024, bills every SMS sent — including codes nobody types — and only the first 10 a day are free. An admin reviews every payout by hand, so the risk is low. If a confirmation step is wanted later, an email OTP over the existing SMTP costs nothing |
+| Sign-in sessions | **Short access token, refresh token kept out of JavaScript.** `POST /auth/login` and `POST /auth/refresh` hand out a 15-minute access token and the Keycloak refresh token; `POST /auth/logout` ends the session. The web app (requests whose `Origin` is in `CORS_ORIGINS`) gets the refresh token as an `HttpOnly; Secure; SameSite=Strict; Path=/auth` cookie and keeps the access token in memory only; the mobile app sends no `Origin` and gets it in the body. One session per device, no rotation. A password reset signs every device out, a password change every device but the current one | XSS can't steal a 30-day credential, and logout means something. CSRF: `SameSite=Strict` plus the `Origin` check. The frontend and backend must share a registrable domain (e.g. `legalmate.vn` + `api.legalmate.vn`) or browsers drop the cookie. An access token already handed out still passes for up to 15 minutes after logout. Full design: [`keycloak-auth.md`](./keycloak-auth.md) |
+| OTP on withdrawals | **By email, not SMS.** A withdrawal needs a 6-digit code mailed to the address Keycloak verified at sign-up (`POST /wallets/me/withdrawals/code`, then the code with the request) | Firebase Phone Auth has needed the Blaze plan (a billing card) since Sept 2024 and bills every SMS sent, including codes nobody types. The code is tied to one account and amount, lives 10 minutes, allows 5 tries and is used once — `phase2-data-model.md` §3.3 |
 
 Both of the questions the spec left open have been answered and are now
 admin-editable rows in `PlatformSettings`, written up in
@@ -177,7 +180,7 @@ fe-be/
 │       ├── global/                ResponseData envelope, HttpMessage keys, Role enum
 │       ├── guards/                JwtAuthGuard, RolesGuard, throttler
 │       ├── i18n/                  locale middleware + vi/en message dictionary
-│       ├── passports/             local + jwt strategies
+│       ├── passports/             jwt strategy (Keycloak tokens via JWKS)
 │       └── modules/<feature>/     one folder per domain (see conventions)
 └── frontend/                      Next.js app
     ├── app/                       App Router: (chat) = AI chat, admin/ = admin dashboard
@@ -187,11 +190,15 @@ fe-be/
     ├── services/                  one file per backend resource, all calls go through api-client.ts
     ├── store/                     Zustand stores
     └── types/                     shared TS types mirroring backend payloads
+└── mobile/                        Flutter app (Android) for clients and lawyers, see mobile/README.md
+    ├── lib/services/              Dio client, auth_session.dart (refresh token), one file per resource
+    ├── lib/state/ router/         Riverpod state; go_router keeps each role in its own area
+    └── lib/screens/ widgets/ l10n/  screens per area, shared widgets, vi/en ARB files
 
 ../ai/                             sibling repo — FastAPI RAG service
 ```
 
-Existing backend modules: `auth`, `user`, `chat-session`, `chat-messages`,
+Existing backend modules: `auth`, `user`, `keycloak` (REST client for the realm), `chat-session`, `chat-messages`,
 `ai` (HTTP client to the `ai` service), `document`, `document_chunk`,
 `dashboard`, `thinking-level`, `gemini-provider`, `gemini-model`, `minio`,
 `mail`, `health`, `practice-area`, `platform-settings`, `notification`,
@@ -208,7 +215,10 @@ of `review` (entity + the queries the public profile needs).
 - Docker Desktop (for the Docker path, and for Postgres/MongoDB/MinIO either way)
 - The [`ai`](../ai) repo checked out as a **sibling directory** (`<parent>/fe-be` + `<parent>/ai`)
 - LibreOffice, if you want DOCX→PDF preview outside Docker (already in the
-  backend image) — see `backend/src/modules/document/document-conversion.service.ts`
+  backend image, the x86_64 or aarch64 build to match the machine — the image
+  build stops if `soffice --version` does not run) — see
+  `backend/src/modules/document/document-conversion.service.ts`. Without it,
+  DOCX/TXT previews, DOCX attachments and Word exports answer 503
 
 ### Quick start — Docker (recommended)
 
@@ -228,6 +238,38 @@ docker compose run --rm migrate   # run DB migrations once db is healthy
 - Frontend: http://localhost:3001
 - Backend: http://localhost:3000 (Swagger UI: http://localhost:3000/api/docs)
 - MinIO console: http://localhost:9001 (`minioadmin` / `minioadmin123` by default)
+- Keycloak admin console: http://localhost:8080/admin (`admin` / `admin` by default, realm `legalmate`)
+- Mailpit (the mail Keycloak sends locally, e.g. confirmation links): http://localhost:8025
+
+Set `KEYCLOAK_CLIENT_SECRET` before the first `up`: Keycloak reads it when it
+imports the realm, once. **Never delete the `backend_keycloak_data` volume** —
+the passwords live nowhere else.
+
+The realm file is only imported into an empty Keycloak, so a change to
+`backend/keycloak/import/realm-legalmate.json` also has to be applied to a
+running one. Token lifetimes (`feat/auth-refresh-token`: access token 15
+minutes, session 30 days idle / 90 days at most):
+
+```bash
+KC=http://localhost:8080   # KEYCLOAK_HOST_PORT
+ADMIN_TOKEN=$(curl -s -X POST "$KC/realms/master/protocol/openid-connect/token" \
+  -d client_id=admin-cli -d grant_type=password \
+  -d username=admin -d password=admin | jq -r .access_token)
+curl -s -X PUT "$KC/admin/realms/legalmate" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" -H 'Content-Type: application/json' \
+  -d '{"accessTokenLifespan":900,"ssoSessionIdleTimeout":2592000,"ssoSessionMaxLifespan":7776000}'
+```
+
+Sign in with Google is set up the same way, on the running Keycloak
+(`keycloak-auth.md`, "Đăng nhập bằng Google"): with `GOOGLE_CLIENT_ID` /
+`GOOGLE_CLIENT_SECRET` in `.env`, or — locally and for Playwright — with a
+stand-in realm instead of Google:
+
+```bash
+npm run keycloak:google              # Google itself (keys from .env)
+npm run keycloak:google -- --fake    # realm "fake-google" plays Google
+npm run keycloak:google -- --off     # hide the Google buttons again
+```
 
 Also start the [`ai`](../ai) service on the same `legalai_net` network — the
 backend reaches it at `http://legalai_ai_service:8000` in Docker mode. Without
@@ -248,7 +290,7 @@ Infra in Docker, apps natively:
 ```bash
 cd backend
 docker network create legalai_net    # first time only
-docker compose up -d db mongo minio
+docker compose up -d db mongo minio keycloak mailpit
 ```
 
 Backend:
@@ -285,24 +327,28 @@ Full reference with comments: [`backend/.env.example`](backend/.env.example).
 |---|---|
 | `DB_HOST`, `DB_PORT`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` | PostgreSQL connection (also used by the `ai` service — same DB) |
 | `DB_SYNCHRONIZE` | Dev-only escape hatch to auto-sync schema — leave `false` |
-| `JWT_SECRET`, `JWT_EXPIRES_IN` | Auth token signing |
+| `JWT_SECRET` | Signs the short-lived file links (sign-in tokens come from Keycloak) |
+| `KEYCLOAK_URL`, `KEYCLOAK_PUBLIC_URL`, `KEYCLOAK_REALM`, `KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET` | Keycloak as the backend reaches it / as browsers see it (the token issuer), and the backend's client |
+| `KEYCLOAK_ADMIN_USERNAME`, `KEYCLOAK_ADMIN_PASSWORD`, `KEYCLOAK_SMTP_*` | Keycloak's own admin console, and the SMTP server it mails confirmation links with (Mailpit when unset) |
 | `MONGODB_URI` | MongoDB connection (chat messages) |
 | `MINIO_BUCKET`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_REGION`, `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_USE_SSL` | Object storage (shared bucket with `ai`) |
 | `PORT` | Backend listen port inside the process/container |
-| `CORS_ORIGINS` | Comma-separated allowed frontend origins |
+| `CORS_ORIGINS` | Comma-separated allowed frontend origins. Also decides who gets the refresh token as a cookie: a request from one of these origins is the web app |
+| `AUTH_COOKIE_SECURE` | `false` drops `Secure` from the refresh cookie — only for a dev backend reached over plain HTTP on a host other than `localhost` (a LAN IP). Leave unset otherwise |
 | `BACKEND_HOST_PORT`, `FRONTEND_HOST_PORT` | Host-side Docker ports, only if 3000/3001 are taken |
 | `AI_SERVICE_URL` | Base URL of the `ai` service |
 | `TOKEN_QUOTA_MAX_TOKENS`, `TOKEN_QUOTA_WINDOW_HOURS` | Per-user AI token quota (anti-abuse) |
 | `FRONTEND_URL` | Builds password-reset email links |
 | `BACKEND_PUBLIC_URL` | Browser-reachable backend URL used for signed file URLs — must be a public domain in production |
 | `NEXT_PUBLIC_API_URL` | Backend URL the browser calls — baked into the FE bundle at build time |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` | Outgoing email; empty `SMTP_HOST` logs the reset link to the console instead |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` | The backend's own mail (password reset, reminders, withdrawal codes). Locally Mailpit: `localhost:1025` (native) or `mailpit:1025` (Docker), no user/password; empty `SMTP_HOST` only logs the link or code to the console |
 | `PAYOS_PAYOUT_ENABLED`, `PAYOS_PAYOUT_CLIENT_ID/API_KEY/CHECKSUM_KEY` | Step 5.10, PayOS Chi hộ: an admin sends the transfer from the payout queue instead of making it by hand. Off by default; the keys come from "Kênh chuyển tiền" at my.payos.vn and fall back to the collecting channel's. The money comes from the payOS wallet balance |
 | `AGORA_ENABLED` | `false` by default — chat then runs entirely over REST (the browser polls `/realtime/chat-sync`) and no Agora account is needed |
 | `AGORA_APP_ID`, `AGORA_APP_CERTIFICATE` | From the Agora Console project (App Certificate must be enabled); both are 32 hex characters. Needed to issue Signaling tokens, and the RTC tokens calls join with |
 | `AGORA_CUSTOMER_ID`, `AGORA_CUSTOMER_SECRET` | Agora Console → RESTful API key. Only the backend uses them, to push hints |
 | `AGORA_HINT_SIGNING_KEY` | **Ours, not Agora's**: base64 PKCS8 RSA (≥2048-bit) key that signs the hints. Generate with `openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \| openssl pkcs8 -topk8 -nocrypt -outform DER \| base64 -w0`. The `pkcs8` step matters: `-outform DER` on its own writes PKCS#1 on some OpenSSL builds and the backend logs `wrong tag` and signs nothing. A good key starts with `MIIEv` |
 | `REALTIME_THROTTLE_LIMIT` | Signaling-token requests per minute per account (default 20); raised for the e2e suite |
+| `LEGAL_CONTACT_EMAIL` | The contact address the terms of use and privacy policy give (default `support@legalmate.vn`) |
 
 New integrations (PayOS, Redis, RabbitMQ, TURN, Firebase, ...) must add their
 variables to `backend/.env.example` **with placeholder values and a comment**
@@ -359,7 +405,8 @@ Local and demo use only, never production.
 ## Default admin account
 
 A migration seeds a bootstrap admin: `admin@gmail.com` / `admin`. **Change it
-immediately in any real deployment.**
+immediately in any real deployment.** Like every account from before Keycloak
+it moves to Keycloak, already confirmed, the first time it signs in.
 
 ## Development conventions
 
@@ -408,9 +455,11 @@ mirroring the admin pattern.
 export class ThinkingLevelAdminController { ... }
 ```
 
-Get the caller with `@CurrentUser()` (`{ id, email, role }`). `JwtStrategy`
-re-checks `isActive` on every request, so locking an account takes effect
-immediately. Ownership checks ("this consultation belongs to this user/lawyer")
+Get the caller with `@CurrentUser()` (`{ id, email, role, sessionId }`,
+`sessionId` being the Keycloak session of the device). `JwtStrategy`
+checks the Keycloak token's signature, then looks the account up by
+`keycloakId` on every request — role, `isActive` and `deletedAt` come from the
+database, so locking an account takes effect immediately. Ownership checks ("this consultation belongs to this user/lawyer")
 live in the service, not the controller.
 
 **Response envelope** — every JSON endpoint returns `ResponseData`
@@ -516,8 +565,11 @@ signature check and the idempotency are already in place and covered by
 falls back to the same reconcile pass. PayOS has **no** webhook for payouts
 (Chi hộ) at all — that side always polls (§3.3).
 - Paying for a consultation moves money into a held/pending state; it becomes
-  withdrawable for the lawyer only after completion (rules TBD, see
-  [Decisions](#decisions)).
+  withdrawable for the lawyer only after completion and after the earning has
+  waited out `earningHoldHours` (72 by default, the window a client has to open
+  a dispute). Those numbers, the cancel cutoff and the fee are
+  admin-editable rows in `PlatformSettings` — `phase2-data-model.md` §1 lists
+  them.
 - Sensitive actions (withdrawals, bank-account changes) require OTP — **deferred**, see [Decisions](#decisions).
 
 ### Realtime (chat and calls: ✅)
@@ -586,6 +638,11 @@ matter when touching this code:
   `@base-ui/react`, icons from `lucide-react`). Add new primitives with the
   shadcn CLI rather than hand-writing them; feature components live directly
   in `components/`. Support light/dark theme and mobile widths.
+- **Logo**: the red LM logo is `components/brand-mark.tsx` (a white tile on
+  the red header, footer and sign-in pages, and beside "LegalMateVN" in the
+  sidebars and the AI chat), never a lucide icon. Its images, the favicon and
+  `app/icon.png` / `app/apple-icon.png` come from the app's
+  `mobile/assets/branding/logo_mark.png` via `mobile/tool/brand_assets.py`.
 - Admin list pages use `usePaginatedQuery` + `components/ui/pagination.tsx` +
   `sortable-table-head.tsx`, like `app/admin/(protected)/users/page.tsx`.
 - **Route guards** are done in `(protected)` layouts using `useAuthStore`
@@ -655,7 +712,10 @@ on `Unexpected token 'export'` inside `marked.esm.js`, reached through
 The frontend E2E tests (`frontend/e2e/`) drive a real browser against a
 running stack (`docker compose up -d` in `backend/`, migrations applied) and
 clean up the accounts they create. First run `npx playwright install
-chromium` once. Specs that need a consultation further in its life than the
+chromium` once. Keycloak and Mailpit must be up: a new account confirms its
+email before it can sign in, and `apiLogin` (`e2e/helpers.ts`) does that by
+opening the link from Mailpit (`E2E_MAILPIT_URL`, default
+`http://localhost:8025`). Specs that need a consultation further in its life than the
 clock allows (e.g. a completed one to review) move it in time through
 `e2e/db.ts`, which connects with `backend/.env`'s database settings — so the
 database must be reachable from the machine running the tests. They default to ports 3001/3000; when the stack runs on other
@@ -687,9 +747,19 @@ ship with unit tests for their service.
 
 ## Deployment note
 
-No CI/CD: the production server has no git checkout; code is copied over and
-rebuilt manually via SSH (`docker compose build backend frontend && docker
-compose up -d --no-deps backend frontend`). Merging a PR does not deploy it.
+The thesis deployment (a rented VPS until 2026-12-23) is written up step by
+step in [`deploy.md`](./deploy.md): `backend/docker-compose.prod.yml` layered
+over the dev compose file, Caddy for HTTPS, and three scripts in
+`backend/deploy/` (`server-setup.sh` once, `make-env.sh` once, `deploy.sh`
+for every deploy). There is no CI/CD: merging a PR does not deploy it; run
+`deploy.sh` on the server. Behind a proxy set `TRUST_PROXY=1`, or the rate
+limits see every visitor as the proxy's IP.
+
+The refresh cookie needs the site and the API on the same registrable domain
+(`legalmate.vn` and `api.legalmate.vn`), served over HTTPS, with the site's
+origin in `CORS_ORIGINS`. After deploying `feat/auth-refresh-token`, apply the
+token lifetimes to the running Keycloak (command under
+[Quick start](#quick-start--docker-recommended)); everyone signs in once more.
 
 One step waits for that server: registering the PayOS top-up webhook, which
 needs a public URL. Money arrives without it — see
@@ -703,4 +773,7 @@ for the command and why it is left until then.
   **Phase 1** (chatbot) system; Phase 2 components aren't in them yet.
 - [`phase2-data-model.md`](phase2-data-model.md) — Phase 2 data model and
   business rules: lawyers, scheduling and instant consultations, wallet, disputes.
+- [`spec-coverage.md`](spec-coverage.md) — what the project spec asks for,
+  where each of those features lives, and what was deliberately dropped (in
+  Vietnamese, written to be read side by side with the spec PDF).
 - [`../ai/README.md`](../ai/README.md) — AI service setup, RAG pipeline, API contract.

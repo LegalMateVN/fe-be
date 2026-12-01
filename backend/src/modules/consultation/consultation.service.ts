@@ -18,6 +18,12 @@ import {
   SelectQueryBuilder,
 } from 'typeorm';
 import { ConsultationMessage } from '../consultation-messages/schemas/consultation-message.schema';
+import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
+import { LawyerService as LawyerOffering } from '../lawyer/entities/lawyer-service.entity';
+import {
+  AvailabilityStatus,
+  VerificationStatus,
+} from '../lawyer/enums/lawyer.enums';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { ConsultationReport } from '../report/report.mapper';
 import { canDispute, canReport } from '../report/report.rules';
@@ -26,7 +32,18 @@ import { ConsultationReview } from '../review/review.mapper';
 import { canReview } from '../review/review.rules';
 import { ReviewService } from '../review/review.service';
 import { UserService } from '../user/user.service';
-import { canAdminReadTranscript } from './consultation-lifecycle.rules';
+import {
+  RebookLawyerState,
+  RebookOffer,
+  isRebookable,
+  rebookOffer,
+} from './consultation-booking.rules';
+import {
+  canAdminReadTranscript,
+  canCancelForAbsence,
+  noShowCancelFrom,
+  roomOpenEndAfter,
+} from './consultation-lifecycle.rules';
 import {
   AdminConsultation,
   AdminConsultationEvent,
@@ -48,10 +65,13 @@ import {
   QueryClientConsultationsDto,
   QueryLawyerConsultationsDto,
 } from './dto/query-consultation.dto';
+import { ConsultationInvoice } from '../invoice/invoice.mapper';
+import { InvoiceService } from '../invoice/invoice.service';
 import { ConsultationEvent } from './entities/consultation-event.entity';
 import { Consultation } from './entities/consultation.entity';
 import {
   ConsultationMode,
+  ConsultationEventType,
   ConsultationStatus,
   LIVE_CONSULTATION_STATUSES,
   PAST_CONSULTATION_STATUSES,
@@ -77,13 +97,28 @@ export type ScheduledBooking = Pick<
 export type ClientConsultationDetail = ClientConsultation & {
   review: ConsultationReview | null;
   canReview: boolean;
+  // Hiring this lawyer again once the consultation is over (isRebookable);
+  // null while it is still live, or disputed.
+  rebook: RebookOffer | null;
   // The client's own reports on it, and what they can still file.
   reports: ConsultationReport[];
   canReport: boolean;
   canDispute: boolean;
   // Until when it can be disputed (the earning's settleAt).
   disputeDeadline: Date | null;
+  // Its VAT invoices, newest first: issued on completion, then cancelled or
+  // replaced after a dispute refund.
+  invoices: ConsultationInvoice[];
+  // While it runs, whether the lawyer has turned up (a message, a call) and
+  // from when the client may cancel if not (§4, "Vắng mặt"); null outside
+  // it.
+  attendance: ConsultationAttendance | null;
 };
+export interface ConsultationAttendance {
+  lawyerPresent: boolean;
+  cancelFrom: Date;
+  canCancel: boolean;
+}
 export type LawyerConsultationDetail = LawyerConsultation & {
   review: ConsultationReview | null;
   dispute: ConsultationReport | null;
@@ -107,8 +142,11 @@ export function whereAwaitingOutcome<T extends ObjectLiteral>(
   now: Date,
 ): SelectQueryBuilder<T> {
   return qb
-    .andWhere('consultation.status = :awaitingStatus', {
-      awaitingStatus: ConsultationStatus.IN_PROGRESS,
+    .andWhere('consultation.status IN (:...awaitingStatuses)', {
+      awaitingStatuses: [
+        ConsultationStatus.IN_PROGRESS,
+        ConsultationStatus.AWAITING_SUMMARY,
+      ],
     })
     .andWhere('consultation.settlementStatus = :awaitingHeld', {
       awaitingHeld: SettlementStatus.HELD,
@@ -122,13 +160,26 @@ const CLIENT_TABS: Record<
   { statuses: ConsultationStatus[]; orderBy: string; order: 'ASC' | 'DESC' }
 > = {
   [ClientConsultationTab.UPCOMING]: {
-    statuses: LIVE_CONSULTATION_STATUSES,
+    statuses: [ConsultationStatus.REQUESTED, ConsultationStatus.CONFIRMED],
     orderBy: 'consultation.startAt',
     order: 'ASC',
   },
+  [ClientConsultationTab.IN_PROGRESS]: {
+    statuses: [ConsultationStatus.IN_PROGRESS],
+    orderBy: 'consultation.startAt',
+    order: 'ASC',
+  },
+  // The room closed and the outcome is still to come (§4, "Kết thúc"):
+  // the longest-waiting first.
+  [ClientConsultationTab.AWAITING_SUMMARY]: {
+    statuses: [ConsultationStatus.AWAITING_SUMMARY],
+    orderBy: 'consultation.endAt',
+    order: 'ASC',
+  },
+  // What just ended (cancelled, completed, disputed...) first.
   [ClientConsultationTab.PAST]: {
     statuses: PAST_CONSULTATION_STATUSES,
-    orderBy: 'consultation.startAt',
+    orderBy: 'consultation.statusChangedAt',
     order: 'DESC',
   },
 };
@@ -143,11 +194,17 @@ const LAWYER_TABS: Record<
     orderBy: 'consultation.respondBy',
     order: 'ASC',
   },
+  // Accepted, not started yet; running ones have their own tab (they used to
+  // sit here, listed as "upcoming").
   [LawyerConsultationTab.UPCOMING]: {
-    statuses: [ConsultationStatus.CONFIRMED, ConsultationStatus.IN_PROGRESS],
+    statuses: [ConsultationStatus.CONFIRMED],
     orderBy: 'consultation.startAt',
     order: 'ASC',
   },
+  [LawyerConsultationTab.IN_PROGRESS]:
+    CLIENT_TABS[ClientConsultationTab.IN_PROGRESS],
+  [LawyerConsultationTab.AWAITING_SUMMARY]:
+    CLIENT_TABS[ClientConsultationTab.AWAITING_SUMMARY],
   [LawyerConsultationTab.PAST]: CLIENT_TABS[ClientConsultationTab.PAST],
 };
 
@@ -161,12 +218,17 @@ export class ConsultationService {
     private readonly consultationRepository: Repository<Consultation>,
     @InjectRepository(ConsultationEvent)
     private readonly eventRepository: Repository<ConsultationEvent>,
+    // The lawyer's packages, for the "book again" card of a finished
+    // consultation (read through the entity, like the booking service).
+    @InjectRepository(LawyerOffering)
+    private readonly offeringRepository: Repository<LawyerOffering>,
     @InjectModel(ConsultationMessage.name)
     private readonly messageModel: Model<ConsultationMessage>,
     private readonly userService: UserService,
     private readonly platformSettingsService: PlatformSettingsService,
     private readonly reviewService: ReviewService,
     private readonly reportService: ReportService,
+    private readonly invoiceService: InvoiceService,
   ) {}
 
   // ── The client ─────────────────────────────────────────────────────────
@@ -203,20 +265,52 @@ export class ConsultationService {
     if (!consultation) {
       throw new NotFoundException(t('consultation.notFound'));
     }
-    const [review, reports, rules] = await Promise.all([
-      this.reviewService.findForConsultation(consultation.id),
-      this.reportService.findForReporter(consultation.id, clientId),
-      this.mappingRules(),
-    ]);
+    const [review, reports, rules, rebook, invoices, attendance] =
+      await Promise.all([
+        this.reviewService.findForConsultation(consultation.id),
+        this.reportService.findForReporter(consultation.id, clientId),
+        this.mappingRules(),
+        this.rebookFor(consultation),
+        this.invoiceService.findForConsultation(consultation.id),
+        this.attendanceOf(consultation),
+      ]);
     const disputable = canDispute(consultation, rules.now);
     return {
       ...this.toClient(consultation, rules),
       review,
       canReview: review === null && canReview(consultation.status),
+      rebook,
       reports,
       canReport: canReport(consultation.status),
       canDispute: disputable,
       disputeDeadline: disputable ? consultation.settleAt : null,
+      invoices,
+      attendance,
+    };
+  }
+
+  private async attendanceOf(
+    consultation: Consultation,
+  ): Promise<ConsultationAttendance | null> {
+    if (consultation.status !== ConsultationStatus.IN_PROGRESS) return null;
+    const [{ noShowCancelMinutes }, lawyerPresent] = await Promise.all([
+      this.platformSettingsService.get(),
+      this.eventRepository.exists({
+        where: {
+          consultationId: consultation.id,
+          type: ConsultationEventType.LAWYER_JOINED,
+        },
+      }),
+    ]);
+    return {
+      lawyerPresent,
+      cancelFrom: noShowCancelFrom(consultation.startAt, noShowCancelMinutes),
+      canCancel: canCancelForAbsence(
+        consultation,
+        lawyerPresent,
+        new Date(),
+        noShowCancelMinutes,
+      ),
     };
   }
 
@@ -414,9 +508,19 @@ export class ConsultationService {
       where: {
         lawyerProfileId: In(lawyerProfileIds),
         status: ConsultationStatus.IN_PROGRESS,
+        endAt: MoreThan(await this.inSessionEndAfter()),
       },
     });
     return new Set(rows.map((row) => row.lawyerProfileId));
+  }
+
+  // In session means in a consultation whose room is still open: in
+  // progress, and not past its end by more than roomGraceMinutes (§4,
+  // "Kết thúc"). Past that the lawyer is free for the next client, even
+  // with an outcome still to write. For `endAt > :value`.
+  async inSessionEndAfter(now = new Date()): Promise<Date> {
+    const { roomGraceMinutes } = await this.platformSettingsService.get();
+    return roomOpenEndAfter(now, roomGraceMinutes);
   }
 
   // Live scheduled consultations overlapping [from, to) — the ones booked
@@ -496,6 +600,53 @@ export class ConsultationService {
   private async mappingRules(): Promise<MappingRules> {
     const { cancelCutoffMinutes } = await this.platformSettingsService.get();
     return { now: new Date(), cancelCutoffMinutes };
+  }
+
+  // What the "book again" card needs: null while the consultation can still
+  // be continued in its own room, otherwise whether this lawyer can be
+  // hired again and on which package. Only a hint for the booking panel —
+  // POST /consultations checks everything again when the client books.
+  private async rebookFor(
+    consultation: Consultation,
+  ): Promise<RebookOffer | null> {
+    if (!isRebookable(consultation.status)) return null;
+    const lawyer = consultation.lawyerProfile;
+    const [offerings, busy] = await Promise.all([
+      this.offeringRepository.find({
+        where: { lawyerProfileId: lawyer.id, isActive: true },
+        select: { id: true, allowInstant: true },
+      }),
+      // `busy` is derived, never stored (LawyerPresenceService): a lawyer in
+      // a consultation cannot take an instant request, whatever their
+      // status says.
+      this.consultationRepository.existsBy({
+        lawyerProfileId: lawyer.id,
+        status: ConsultationStatus.IN_PROGRESS,
+        endAt: MoreThan(await this.inSessionEndAfter()),
+      }),
+    ]);
+    const state: RebookLawyerState = {
+      isApproved: lawyer.verificationStatus === VerificationStatus.APPROVED,
+      isAcceptingRequests: lawyer.isAcceptingRequests,
+      isAccountOpen: this.isAccountOpen(lawyer),
+      activeServices: offerings.map((offering) => ({
+        id: offering.id,
+        allowsInstant: offering.allowInstant,
+      })),
+      isAvailableNow:
+        !busy && lawyer.availabilityStatus === AvailabilityStatus.AVAILABLE_NOW,
+    };
+    return rebookOffer(
+      { serviceId: consultation.serviceId, mode: consultation.mode },
+      state,
+    );
+  }
+
+  // The client's query reads with `withDeleted`, so a lawyer whose account
+  // is gone still joins — the detail page keeps working — and has to be
+  // ruled out here by hand.
+  private isAccountOpen(lawyer: LawyerProfile): boolean {
+    return lawyer.user.isActive && lawyer.user.deletedAt === null;
   }
 
   private toClient(

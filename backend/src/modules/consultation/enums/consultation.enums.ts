@@ -20,6 +20,10 @@ export enum ConsultationStatus {
   REQUESTED = 'requested',
   CONFIRMED = 'confirmed',
   IN_PROGRESS = 'in_progress',
+  // The room closed (endAt + roomGraceMinutes) and the outcome is still to
+  // come (§4, "Kết thúc"); the outcome completes it, the money stays held
+  // until then.
+  AWAITING_SUMMARY = 'awaiting_summary',
   REJECTED = 'rejected',
   EXPIRED = 'expired',
   CANCELLED = 'cancelled',
@@ -56,9 +60,10 @@ export enum ConsultationEventType {
   // Also what keeps the cron from sending the same reminder twice.
   REMINDER_SENT = 'reminder_sent',
   SUMMARY_SUBMITTED = 'summary_submitted',
-  // Written once per side the first time they open the chat room while
-  // the consultation is in progress (step 6). The no-show check of §7
-  // looks for LAWYER_JOINED.
+  // Written once per side while the consultation is in progress: the
+  // client opening the chat room, the lawyer turning up — their first
+  // message, or a call they make or answer (§4, "Vắng mặt"). The no-show
+  // checks look for LAWYER_JOINED.
   USER_JOINED = 'user_joined',
   LAWYER_JOINED = 'lawyer_joined',
   // The calls of step 8 (phase2-data-model.md §4, "Gọi điện trong phiên").
@@ -68,9 +73,19 @@ export enum ConsultationEventType {
   CALL_ENDED = 'call_ended',
 }
 
+// SUMMARY goes out when the room closes and the consultation moves to
+// awaiting_summary (§4, "Kết thúc"); the other two chase an outcome that
+// is still missing an hour and a day after the end.
 export enum ReminderKind {
   START = 'start',
   SUMMARY = 'summary',
+  SUMMARY_HOUR = 'summary_hour',
+  SUMMARY_DAY = 'summary_day',
+  // The lawyer has not turned up yet (§4, "Vắng mặt"): the lawyer warned
+  // a few minutes before the client may cancel, then the client told
+  // they may.
+  ABSENCE_LAWYER = 'absence_lawyer',
+  ABSENCE_CLIENT = 'absence_client',
 }
 
 // The statuses after which nothing more happens to a consultation, except a

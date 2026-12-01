@@ -15,6 +15,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { ChatPanel } from "@/components/consultation/chat-panel";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarZoom } from "@/components/ui/avatar-zoom";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useTranslation } from "@/hooks/use-translation";
 import { logStoreError } from "@/lib/api-error";
@@ -219,14 +220,16 @@ function ThreadDetails({
       className="hidden w-80 shrink-0 overflow-y-auto border-l p-5 xl:block"
     >
       <div className="flex flex-col items-center text-center">
-        <Avatar className="size-20">
-          {room.otherParty.avatarUrl ? (
-            <AvatarImage src={room.otherParty.avatarUrl} alt={name} />
-          ) : null}
-          <AvatarFallback className="text-xl">
-            {name.charAt(0) || "?"}
-          </AvatarFallback>
-        </Avatar>
+        <AvatarZoom src={room.otherParty.avatarUrl} name={name}>
+          <Avatar className="size-20">
+            {room.otherParty.avatarUrl ? (
+              <AvatarImage src={room.otherParty.avatarUrl} alt={name} />
+            ) : null}
+            <AvatarFallback className="text-xl">
+              {name.charAt(0) || "?"}
+            </AvatarFallback>
+          </Avatar>
+        </AvatarZoom>
         <p className="mt-3 font-semibold">{name}</p>
         {!room.otherParty.isActive && !room.otherParty.isDeleted ? (
           <p className="mt-1 text-xs text-muted-foreground">

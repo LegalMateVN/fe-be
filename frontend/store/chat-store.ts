@@ -8,6 +8,7 @@ import type {
   Citation,
   ComposerAttachment,
   Message,
+  MessageFeedback,
 } from "@/types/chat";
 import { translate } from "@/lib/i18n/translations";
 import { useLocaleStore } from "@/store/locale-store";
@@ -102,15 +103,26 @@ interface ChatState {
     attachments?: AttachmentPayload[],
   ) => Promise<void>;
   stopGenerating: (sessionId: number) => void;
+  // Patches the user's 👍/👎 on one answer in local state (the caller
+  // has already sent it, or is about to — see AnswerFeedback).
+  setMessageFeedback: (
+    sessionId: number,
+    messageId: string | number,
+    feedback: MessageFeedback | null,
+  ) => void;
 }
 
-const now = () => new Date().toLocaleTimeString();
+// "11:40": hours and minutes, like every other time in the app (the
+// browser's default toLocaleTimeString() gave "11:40:12 AM").
+const formatTime = (date: Date) =>
+  date.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
+const now = () => formatTime(new Date());
 
 const toMessage = (dto: ChatMessageDto, index: number): Message => ({
   id: dto.id ?? dto._id ?? `msg-${index}-${Date.now()}`,
   role: dto.role,
   content: dto.content,
-  timestamp: dto.createdAt ? new Date(dto.createdAt).toLocaleTimeString() : now(),
+  timestamp: dto.createdAt ? formatTime(new Date(dto.createdAt)) : now(),
   citations: dto.citations ?? undefined,
   language: dto.language ?? undefined,
   attachments: dto.attachments ?? undefined,
@@ -118,6 +130,8 @@ const toMessage = (dto: ChatMessageDto, index: number): Message => ({
   practiceArea: dto.practiceArea ?? undefined,
   lawyers: dto.lawyers ?? undefined,
   bookingDraft: dto.bookingDraft ?? undefined,
+  links: dto.links ?? undefined,
+  feedback: dto.feedback ?? null,
 });
 
 export const useChatStore = create<ChatState>((set, get) => ({
@@ -704,6 +718,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
           practiceArea,
           lawyers,
           bookingDraft,
+          links,
         }) => {
           set((state) => ({
             messagesBySession: {
@@ -718,6 +733,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
                       practiceArea,
                       lawyers,
                       bookingDraft,
+                      links,
                     }
                   : m,
               ),
@@ -789,6 +805,17 @@ export const useChatStore = create<ChatState>((set, get) => ({
         };
       });
     }
+  },
+
+  setMessageFeedback: (sessionId, messageId, feedback) => {
+    set((state) => ({
+      messagesBySession: {
+        ...state.messagesBySession,
+        [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
+          m.id === messageId ? { ...m, feedback } : m,
+        ),
+      },
+    }));
   },
 
   stopGenerating: (sessionId) => {

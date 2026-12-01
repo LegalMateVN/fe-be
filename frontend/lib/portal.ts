@@ -17,12 +17,42 @@ const HOME_PATH: Record<Role, string> = {
   admin: "/admin/dashboard",
 };
 
+// Where a guest goes back to after signing in (?next=). Only a path on this
+// site: "//host", "/\host" (browsers read "\" as "/") or "https://…" would
+// turn the sign-in page into an open redirect.
+export function safeNextPath(next: string | null | undefined): string {
+  return next && /^\/(?![/\\])/.test(next) ? next : "/";
+}
+
 export function loginPathFor(role: Role): string {
   return LOGIN_PATH[role];
 }
 
 export function homePathFor(role: Role): string {
   return HOME_PATH[role];
+}
+
+// The public site is the client's interface: a lawyer or an admin who opens
+// one of its pages (an old link, a typed address) is sent to the same page
+// in their own area when it has one, else to their home there.
+export function ownAreaPathFor(role: Exclude<Role, "user">, pathname: string): string {
+  if (pathname === "/profile") return role === "lawyer" ? "/lawyer/account" : "/admin/account";
+  if (role === "lawyer") {
+    const page = /^\/(consultations|messages)(\/[^/]+)?$/.exec(pathname);
+    if (page) return `/lawyer/${page[1]}${page[2] ?? ""}`;
+    if (pathname === "/wallet/withdraw") return "/lawyer/withdraw";
+    // The wallet and its top-up pages: a lawyer's wallet has no top-up.
+    if (/^\/wallet(\/|$)/.test(pathname)) return "/lawyer/wallet";
+    // The AI assistant and its conversations (the same sessions).
+    if (/^\/assistant(\/|$)/.test(pathname)) return `/lawyer${pathname}`;
+    // The terms and the user guide, in the lawyer portal's frame.
+    if (/^\/(legal|guide)(\/|$)/.test(pathname)) return `/lawyer${pathname}`;
+  }
+  // The AI assistant and its conversations, as for a lawyer.
+  if (role === "admin" && /^\/assistant(\/|$)/.test(pathname)) {
+    return `/admin${pathname}`;
+  }
+  return homePathFor(role);
 }
 
 // The sign-in page for the area a path belongs to, e.g. where a 401 sends

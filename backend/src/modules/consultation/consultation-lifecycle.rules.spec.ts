@@ -6,6 +6,12 @@ import {
   findCancelViolation,
   instantEnd,
   isAwaitingOutcome,
+  absenceReminderAt,
+  canCancelForAbsence,
+  isRoomOpen,
+  noShowCancelFrom,
+  roomClosesAt,
+  roomOpenEndAfter,
   settleAtFor,
   windowWithdrawal,
 } from './consultation-lifecycle.rules';
@@ -15,8 +21,14 @@ import {
 } from './enums/consultation.enums';
 
 const { SCHEDULED, INSTANT } = ConsultationMode;
-const { REQUESTED, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED } =
-  ConsultationStatus;
+const {
+  REQUESTED,
+  CONFIRMED,
+  IN_PROGRESS,
+  AWAITING_SUMMARY,
+  COMPLETED,
+  CANCELLED,
+} = ConsultationStatus;
 
 describe('findCancelViolation', () => {
   const startAt = new Date('2026-10-28T03:00:00Z');
@@ -149,8 +161,65 @@ describe('windowWithdrawal', () => {
 describe('canSubmitSummary', () => {
   it('needs the consultation to be in progress', () => {
     expect(canSubmitSummary({ status: IN_PROGRESS })).toBe(true);
+    // Its room closed while the outcome was still to come.
+    expect(canSubmitSummary({ status: AWAITING_SUMMARY })).toBe(true);
     expect(canSubmitSummary({ status: CONFIRMED })).toBe(false);
     expect(canSubmitSummary({ status: COMPLETED })).toBe(false);
+  });
+});
+
+describe('an absent lawyer', () => {
+  const startAt = new Date('2026-10-28T03:00:00Z');
+  const at = (minutes: number) =>
+    new Date(startAt.getTime() + minutes * 60_000);
+  const running = { status: IN_PROGRESS, startAt };
+
+  it('is reminded five minutes before the client may cancel', () => {
+    expect(noShowCancelFrom(startAt, 10)).toEqual(at(10));
+    expect(absenceReminderAt(startAt, 10)).toEqual(at(5));
+    // A short wait: reminded at the start rather than before it.
+    expect(absenceReminderAt(startAt, 3)).toEqual(startAt);
+  });
+
+  it('can be cancelled by the client once the wait is over', () => {
+    expect(canCancelForAbsence(running, false, at(9), 10)).toBe(false);
+    expect(canCancelForAbsence(running, false, at(10), 10)).toBe(true);
+  });
+
+  it('cannot be once the lawyer turned up, or outside the session', () => {
+    expect(canCancelForAbsence(running, true, at(30), 10)).toBe(false);
+    expect(
+      canCancelForAbsence({ status: COMPLETED, startAt }, false, at(30), 10),
+    ).toBe(false);
+    expect(
+      canCancelForAbsence({ status: CONFIRMED, startAt }, false, at(30), 10),
+    ).toBe(false);
+  });
+});
+
+describe('isRoomOpen', () => {
+  const endAt = new Date('2026-10-28T04:00:00Z');
+  const at = (minutes: number) => new Date(endAt.getTime() + minutes * 60_000);
+
+  it('closes the room the grace minutes after the end', () => {
+    expect(roomClosesAt(endAt, 5)).toEqual(at(5));
+    expect(isRoomOpen({ status: IN_PROGRESS, endAt }, at(-1), 5)).toBe(true);
+    // The grace: still open after the end time.
+    expect(isRoomOpen({ status: IN_PROGRESS, endAt }, at(4), 5)).toBe(true);
+    expect(isRoomOpen({ status: IN_PROGRESS, endAt }, at(5), 5)).toBe(false);
+    // No grace: it closes at the end itself.
+    expect(isRoomOpen({ status: IN_PROGRESS, endAt }, endAt, 0)).toBe(false);
+  });
+
+  it('is only ever open while the consultation runs', () => {
+    expect(isRoomOpen({ status: CONFIRMED, endAt }, at(-30), 5)).toBe(false);
+    expect(isRoomOpen({ status: COMPLETED, endAt }, at(-30), 5)).toBe(false);
+  });
+
+  it('gives the SQL bound the same answer', () => {
+    // endAt > roomOpenEndAfter(now) ⇔ now < roomClosesAt(endAt).
+    expect(endAt > roomOpenEndAfter(at(4), 5)).toBe(true);
+    expect(endAt > roomOpenEndAfter(at(5), 5)).toBe(false);
   });
 });
 
@@ -160,6 +229,9 @@ describe('isAwaitingOutcome', () => {
 
   it('is a consultation still in progress after its time is up', () => {
     expect(isAwaitingOutcome({ status: IN_PROGRESS, endAt }, after)).toBe(true);
+    expect(isAwaitingOutcome({ status: AWAITING_SUMMARY, endAt }, after)).toBe(
+      true,
+    );
     // Not yet: the lawyer still has until the end.
     expect(isAwaitingOutcome({ status: IN_PROGRESS, endAt }, endAt)).toBe(
       false,

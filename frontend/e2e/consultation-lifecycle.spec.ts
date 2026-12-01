@@ -78,6 +78,7 @@ test.describe.serial("following a consultation on both sides", () => {
 
     const registered = await request.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: clientName,
         email: clientEmail,
         phone: "0912345678",
@@ -169,6 +170,8 @@ test.describe.serial("following a consultation on both sides", () => {
       .click();
     await clientPage.waitForURL(`**/consultations/${slugs.accepted}`);
     await expect(clientPage.getByTestId("consultation-status")).toHaveText("Đã xác nhận");
+    // Still live: the room is where they talk, so there is nothing to book again yet.
+    await expect(clientPage.getByTestId("rebook-card")).toBeHidden();
 
     await clientPage.goto("/consultations");
     const rows = clientPage.getByTestId("consultation-row");
@@ -216,6 +219,27 @@ test.describe.serial("following a consultation on both sides", () => {
     );
     await clientPage.goto("/wallet");
     await expect(clientPage.getByTestId("wallet-balance")).toContainText("1.200.000");
+  });
+
+  test("the client books the same lawyer again once a consultation is over", async () => {
+    await clientPage.goto(`/consultations/${slugs.rejected}`);
+    const card = clientPage.getByTestId("rebook-card");
+    await expect(card).toContainText("Tư vấn tiếp với luật sư này");
+    await card.getByTestId("rebook-open").click();
+    await clientPage.waitForURL(`**/lawyers/${lawyer.slug}?**`);
+    // Opens on the package the finished consultation used, so the client only
+    // picks a new time. Booking itself is consultation-booking.spec.ts.
+    const panel = clientPage.locator("#booking");
+    // The panel says who filled it in: this came from the consultation, not
+    // from the AI assistant.
+    await expect(panel).toContainText("gói dịch vụ của phiên trước");
+    await expect(panel).not.toContainText("Trợ lý AI đã điền sẵn");
+    await expect(panel.getByRole("radio", { name: new RegExp(serviceName) })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    // No channel to pick (§3.1): the package decides whether calls come with it.
+    await expect(panel.getByTestId("booking-wants-call")).toHaveCount(0);
   });
 
   test("each side only sees their own consultations", async ({ request }) => {

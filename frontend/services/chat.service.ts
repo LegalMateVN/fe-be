@@ -1,11 +1,15 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
-import { useAuthStore } from "@/store/auth-store";
+import { getAccessToken } from "@/lib/auth-session";
 import type {
   AttachmentPayload,
   ChatBookingDraft,
+  ChatLink,
   ChatMessageDto,
   ChatSessionDto,
   Citation,
+  FeedbackRating,
+  FeedbackReasonCode,
+  MessageFeedback,
   GetMessagesPage,
   GetSessionsPage,
   UploadedAttachment,
@@ -103,6 +107,25 @@ export async function getMessageExportUrl(
   return response.data.data.url;
 }
 
+// 👍/👎 on an AI answer (only the chat's owner, only assistant messages).
+// rating=null clears it. Returns the rating now stored (null if cleared).
+export async function setMessageFeedback(
+  messageId: string | number,
+  rating: FeedbackRating | null,
+  reasonCode?: FeedbackReasonCode | null,
+  reason?: string | null,
+): Promise<MessageFeedback | null> {
+  const response = await apiClient.post<ApiEnvelope<MessageFeedback | null>>(
+    `/chats/messages/${messageId}/feedback`,
+    {
+      rating,
+      ...(reasonCode !== undefined ? { reasonCode } : {}),
+      ...(reason !== undefined ? { reason } : {}),
+    },
+  );
+  return response.data.data;
+}
+
 export async function sendMessage(
   sessionId: number,
   content: string,
@@ -151,6 +174,7 @@ export interface SavedAnswer {
   practiceArea: string | null;
   lawyers: string[] | null;
   bookingDraft: ChatBookingDraft | null;
+  links: ChatLink[] | null;
 }
 
 // Sends a message and receives the AI's answer as SSE (server-sent
@@ -165,7 +189,8 @@ export async function sendMessageStream(
   signal?: AbortSignal,
   attachments?: AttachmentPayload[],
 ): Promise<void> {
-  const token = useAuthStore.getState().token;
+  // A plain fetch skips apiClient's interceptors, so refresh here.
+  const token = await getAccessToken();
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 
   const response = await fetch(
@@ -233,6 +258,7 @@ interface StreamEvent {
   practiceArea?: string | null;
   lawyers?: string[] | null;
   bookingDraft?: ChatBookingDraft | null;
+  links?: ChatLink[] | null;
   attachments?: AttachmentPayload[];
 }
 
@@ -261,6 +287,7 @@ function dispatchStreamEvent(
         practiceArea: event.practiceArea ?? null,
         lawyers: event.lawyers ?? null,
         bookingDraft: event.bookingDraft ?? null,
+        links: event.links ?? null,
       });
       break;
     case "title_chunk":

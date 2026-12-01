@@ -6,8 +6,6 @@ import {
   CircleAlert,
   Clock,
   Info,
-  MessageSquareText,
-  Phone,
   ShieldCheck,
   Zap,
 } from "lucide-react";
@@ -120,10 +118,6 @@ export function LawyerBookingPanel({
     prefillStart?.toISOString() ?? null,
   );
   const [problem, setProblem] = useState(prefill?.problem ?? "");
-  // What the client wants: writing only, or writing plus a call. Resolved
-  // against the chosen service, so picking a chat-only service after
-  // asking for a call never books a call (§3.1).
-  const [wantsCall, setWantsCall] = useState(false);
   const [draft, setDraft] = useState<BookingDraft | null>(null);
   const [draftKey, setDraftKey] = useState(0);
   const day =
@@ -140,8 +134,9 @@ export function LawyerBookingPanel({
     pickedSlot === prefillStart.toISOString() &&
     slot === null;
 
-  const channel: ConsultationChannel =
-    service?.allowsCall && wantsCall ? "call" : "chat";
+  // The service decides (§3.1): every consultation has its chat, and one on
+  // a service that allows calls can call too — nothing for the client to pick.
+  const channel: ConsultationChannel = service?.allowsCall ? "call" : "chat";
 
   const minPrice = lawyer.services.length
     ? Math.min(...lawyer.services.map((item) => item.price))
@@ -149,13 +144,10 @@ export function LawyerBookingPanel({
   const rules = availability.status === "ready" ? availability.data.rules : null;
   const instantMinutes = rules ? Math.ceil(rules.instantResponseSeconds / 60) : null;
   const isInstantReady = lawyer.availabilityStatus === "available_now";
-  // Only clients book: a lawyer can't book themselves or a colleague.
-  const isWrongRole = !preview && user !== null && user.role !== "user";
 
   const canSubmit =
     !preview &&
     lawyer.isAcceptingRequests &&
-    !isWrongRole &&
     service !== null &&
     problem.trim().length > 0 &&
     (mode === "instant" ? isInstantReady : slot !== null);
@@ -215,7 +207,13 @@ export function LawyerBookingPanel({
           <Notice tone="warning">{t("lawyerPage.notAccepting")}</Notice>
         )}
         {prefill && !preview && (
-          <Notice tone="muted">{t("aiSuggest.prefilled")}</Notice>
+          <Notice tone="muted">
+            {t(
+              prefill.origin === "rebook"
+                ? "lawyerPage.rebookPrefilled"
+                : "aiSuggest.prefilled",
+            )}
+          </Notice>
         )}
 
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
@@ -285,39 +283,6 @@ export function LawyerBookingPanel({
                   </button>
                 );
               })}
-            </div>
-          )}
-          {/* Only worth asking when the service offers both; a chat-only
-              service has nothing to choose (§3.1). */}
-          {service?.allowsCall && (
-            <div className="mt-3 grid gap-2 sm:grid-cols-2" role="radiogroup">
-              {[false, true].map((call) => (
-                <button
-                  key={String(call)}
-                  type="button"
-                  role="radio"
-                  aria-checked={wantsCall === call}
-                  data-testid={call ? "booking-wants-call" : "booking-chat-only"}
-                  onClick={() => setWantsCall(call)}
-                  className={cn(
-                    "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm transition-colors",
-                    wantsCall === call
-                      ? "border-primary bg-primary/5 ring-1 ring-primary"
-                      : "border-border hover:border-primary/40",
-                  )}
-                >
-                  {call ? (
-                    <Phone className="size-4 shrink-0" />
-                  ) : (
-                    <MessageSquareText className="size-4 shrink-0" />
-                  )}
-                  {t(
-                    call
-                      ? "lawyerPage.channelChatAndCall"
-                      : "lawyerPage.channelChatOnly",
-                  )}
-                </button>
-              ))}
             </div>
           )}
         </Step>
@@ -475,7 +440,6 @@ export function LawyerBookingPanel({
           </dl>
         )}
 
-        {isWrongRole && <Notice tone="muted">{t("lawyerPage.onlyUsers")}</Notice>}
         {preview && <Notice tone="muted">{t("lawyerPreview.bookingNotice")}</Notice>}
 
         <Button

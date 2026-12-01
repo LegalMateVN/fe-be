@@ -1,0 +1,126 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Plain HTTP to the backend only where usesCleartextTraffic says so:
+         debug builds, or a release built with -PallowCleartext=true
+         (android/app/build.gradle.kts). Otherwise HTTPS only. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Voice input in the AI assistant (speech_to_text) and calls. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Calls (Agora RTC): the camera for video, the speaker / earpiece
+         switch, and a Bluetooth headset. Asked for at runtime when a call
+         starts or the camera is turned on. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <!-- The proximity sensor turns the screen off at the ear during a call. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- Push (step 9): showing notifications (Android 13+) and an incoming
+         call as a full-screen notification. The activity deliberately does
+         not show over the lock screen (showWhenLocked would open the whole
+         app on a locked phone): there the call rings as a lock-screen
+         notification with Answer / Decline. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
+    <application
+        android:label="LegalMateVN"
+        android:name="${applicationName}"
+        android:usesCleartextTraffic="${usesCleartextTraffic}"
+        android:icon="@mipmap/ic_launcher">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:screenOrientation="portrait"
+            android:taskAffinity=""
+            android:theme="@style/LaunchTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true"
+            android:windowSoftInputMode="adjustResize">
+            <!-- Specifies an Android theme to apply to this Activity as soon as
+                 the Android process has started. This theme is visible to the user
+                 while the Flutter UI initializes. After that, this theme continues
+                 to determine the Window background behind the Flutter UI. -->
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Links open their page through app_links and the router
+                 (state/deep_link_state.dart), not Flutter's own deep
+                 linking, which would push the bare path. -->
+            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
+            <!-- App Links: the web's pages the emails and the gateways link
+                 to open in the app (step 10). The host is the web's domain,
+                 the Gradle property webLinkHost (android/app/build.gradle.kts).
+                 Verified only once that domain serves
+                 /.well-known/assetlinks.json with the release key's SHA-256;
+                 until then the links open in the browser (mobile-app.md §7).
+                 Debug builds also take the local web, see src/debug. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${webLinkHost}" />
+                <data android:path="/reset-password" />
+                <data android:path="/login" />
+                <data android:path="/lawyer/login" />
+                <data android:pathPrefix="/wallet/topups/" />
+            </intent-filter>
+        </activity>
+        <!-- Catches the app's scheme, legalmate://: the gateways' return
+             (legalmate://topup-result/:orderCode, the backend's
+             APP_TOPUP_RETURN_URL) goes to flutter_web_auth_2
+             (services/payment_browser.dart) while the in-app browser waits
+             for it, any other link on to MainActivity, then the app comes
+             back over the browser. Replaces the plugin's CallbackActivity,
+             which leaves a Custom Tab on screen on Android 15+. -->
+        <activity
+            android:name=".PaymentCallbackActivity"
+            android:exported="true"
+            android:taskAffinity="">
+            <intent-filter android:label="flutter_web_auth_2">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="legalmate" />
+            </intent-filter>
+        </activity>
+        <!-- A push with a notification block that Android shows itself
+             (the app in the background) gets the same status bar icon and
+             red as the app's own (services/push_notifier.dart). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notification_accent" />
+        <!-- Don't delete the meta-data below.
+             This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
+        <meta-data
+            android:name="flutterEmbedding"
+            android:value="2" />
+    </application>
+    <!-- Required to query activities that can process text, see:
+         https://developer.android.com/training/package-visibility and
+         https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
+
+         In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <queries>
+        <!-- Lets speech_to_text find the phone's speech recognizer
+             (Android 11+ package visibility). -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT"/>
+            <data android:mimeType="text/plain"/>
+        </intent>
+    </queries>
+</manifest>

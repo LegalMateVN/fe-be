@@ -3,6 +3,10 @@
   "collection": "@nestjs/schematics",
   "sourceRoot": "src",
   "compilerOptions": {
-    "deleteOutDir": true
+    "deleteOutDir": true,
+    "assets": [
+      { "include": "modules/legal/content/*.md", "watchAssets": true },
+      { "include": "modules/invoice/assets/*.png", "watchAssets": true }
+    ]
   }
 }

@@ -1,11 +1,13 @@
 "use client";
 
-import { Scale } from "lucide-react";
 import Link from "next/link";
 
+import { BrandMark } from "@/components/brand-mark";
 import { LAWYER_REGISTER_HREF, lawyersHref } from "@/components/site/site-header";
 import { useTranslation } from "@/hooks/use-translation";
+import { GUIDE_INDEX_HREF } from "@/lib/guide";
 import type { TranslationKey } from "@/lib/i18n/translations";
+import { LEGAL_DOCUMENTS, legalHref } from "@/lib/legal";
 import { loginPathFor } from "@/lib/portal";
 
 const COLUMNS: {
@@ -29,6 +31,7 @@ const COLUMNS: {
   {
     title: "site.footerSupport",
     links: [
+      { href: GUIDE_INDEX_HREF, label: "site.navUserGuide" },
       { href: "/#how-it-works", label: "site.navHowItWorks" },
       { href: "/#faq", label: "home.faqTitle" },
     ],
@@ -43,9 +46,7 @@ export function SiteFooter() {
       <div className="mx-auto flex max-w-7xl flex-col gap-10 px-4 py-12 sm:px-6 lg:flex-row lg:justify-between">
         <div className="space-y-4">
           <Link href="/" className="inline-flex items-center gap-2.5">
-            <span className="rounded-lg bg-white p-1.5">
-              <Scale className="size-5 text-primary" />
-            </span>
+            <BrandMark className="ring-0" />
             <span className="text-lg font-bold text-white">LegalMateVN</span>
           </Link>
           <p className="max-w-sm text-sm leading-relaxed text-red-100/75">
@@ -79,9 +80,25 @@ export function SiteFooter() {
 
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-red-100/60 sm:px-6 md:flex-row md:items-center md:justify-between">
-          <p>
-            © {new Date().getFullYear()} {t("site.footerRights")}
-          </p>
+          <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-5">
+            <p>
+              © {new Date().getFullYear()} {t("site.footerRights")}
+            </p>
+            <nav
+              aria-label={t("legal.sectionTitle")}
+              className="flex flex-wrap gap-x-4 gap-y-1"
+            >
+              {LEGAL_DOCUMENTS.map((document) => (
+                <Link
+                  key={document.slug}
+                  href={legalHref(document.slug)}
+                  className="transition-colors hover:text-white"
+                >
+                  {t(document.label)}
+                </Link>
+              ))}
+            </nav>
+          </div>
           <p className="md:max-w-xl md:text-right">{t("site.footerDisclaimer")}</p>
         </div>
       </div>

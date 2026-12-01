@@ -22,14 +22,26 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Học vấn/công tác qua duyệt (§5): sau khi luật sư được duyệt, thêm/sửa/gỡ mục học vấn, công tác đi qua yêu cầu cập nhật chứng chỉ như giấy tờ (mục đề xuất `pending`, mục bị gỡ `superseded` giữ lại, trang công khai chỉ hiện `active`); mục công tác có địa chỉ nơi công tác, bắt buộc với nơi đang công tác, admin kiểm tra và liên hệ xác minh khi cần; thêm loại giấy tờ "Bằng cấp"; công cụ xem hồ sơ của trợ lý AI trả nơi đang công tác kèm địa chỉ | ✅ migration 048, nhánh `feat/ai-lawyer-suggestions` |
 | — | Xoá tài khoản: xoá mềm, bắt buộc lý do khi tự xoá, admin khôi phục trong 14 ngày, sau đó ẩn danh hoá (§7) | ✅ fe-be PR #8 (migration 035) |
 | — | Trang chủ công khai, trợ lý AI nổi, danh sách luật sư theo lĩnh vực, seed dữ liệu demo (`npm run seed:demo`) | ✅ fe-be PR #7 |
-| 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration). Xoá khung giờ còn lịch hẹn bằng "huỷ cưỡng bức" (§3.1): nhánh `feat/availability-force-cancel` (không thêm migration). Gói dịch vụ bỏ `channel`, chỉ còn cờ `allowsCall`; khách chọn "chỉ nhắn tin" hay "nhắn tin + gọi điện" lúc đặt (migration 049) |
-| 4 | Phiên tư vấn | ✅ 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Màn admin theo dõi phiên `/admin/consultations` (chỉ xem): mọi phiên lọc theo trạng thái, nơi tiền nằm, loại phiên, ngày bắt đầu, tên/email hoặc mã phiên; tab "Quá giờ chưa có kết quả" (cùng điều kiện với cảnh báo ở `/admin/finance`, nối từ đó sang); trang chi tiết có tiền chốt lúc thuê, nhật ký `ConsultationEvents` kèm người thao tác, kết quả tư vấn, đánh giá và báo cáo dẫn sang `/admin/reports` (fe-be PR #24, không thêm migration). 4c tư vấn ngay: `POST /consultations/instant` (chỉ khi luật sư đang `available_now`, không bận, dịch vụ cho tư vấn ngay), giữ tiền và giữ chỗ `[bây giờ, bây giờ + thời lượng]`, báo `instant_request_incoming`; luật sư nhận thì phiên `in_progress` ngay, thời gian tính lại từ lúc nhận; từ chối / hết `instantResponseSeconds` thì hoàn 100% (cron riêng 10 giây/lần); khách rút lại được trước khi luật sư nhận; trang chờ có đếm ngược, luật sư có hộp thoại "Có yêu cầu tư vấn ngay" ở mọi trang trong khu luật sư; `busy` hiện trên trang công khai, bộ lọc "Sẵn sàng tư vấn ngay" ở `/lawyers` (`?now=1`, nút "Tư vấn ngay" trang chủ dẫn tới đây) ; admin xử lý phiên quá giờ mà luật sư có vào phòng: đọc tin nhắn của phiên (chỉ khi phiên quá giờ, đang khiếu nại hoặc bị báo cáo) và "Huỷ và hoàn tiền cho khách" bắt buộc ghi lý do (nhánh `feat/instant-consultation`, không thêm migration) |
-| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration). 5.10 chi hộ tự động qua PayOS (§3.3 mục "Chi hộ tự động", migration 047): trạng thái `processing`, `POST /admin/withdrawals/:id/payout` gửi lệnh với `referenceId` + idempotency key cố định, tiền chỉ rời `ESCROW` khi PayOS báo `SUCCEEDED`, cron mỗi phút đối soát (PayOS không có webhook cho chi hộ), lệnh hỏng quay lại hàng đợi kèm lý do, `BANK_BINS` ánh xạ mã ngân hàng sang BIN; chưa cấu hình `PAYOS_PAYOUT_*` thì hàng đợi chạy y như cũ (admin chi tay) |
+| 3 | Dịch vụ, lịch rảnh, tìm kiếm luật sư | ✅ Bảng và trang hồ sơ công khai `/lawyers/[slug]`: fe-be PR #9 (migration 036–038). Luật sư tự quản lý dịch vụ (`/lawyer/services`) và lịch rảnh (`/lawyer/schedule`), trang tìm kiếm `/lawyers` (lọc lĩnh vực, khu vực, giá, đánh giá), danh sách luật sư trang chủ trượt từng trang; tách khu luật sư thành cổng riêng (đăng nhập/đăng ký riêng, menu trái như admin, "Xem trang công khai"), trang tài khoản của luật sư và admin nằm trong khu của mình (§2): fe-be PR #13 (không thêm migration). Xoá khung giờ còn lịch hẹn bằng "huỷ cưỡng bức" (§3.1): nhánh `feat/availability-force-cancel` (không thêm migration). Gói dịch vụ bỏ `channel`, chỉ còn cờ `allowsCall`; khách chọn "chỉ nhắn tin" hay "nhắn tin + gọi điện" lúc đặt (migration 049); lựa chọn này bỏ ở fe-be PR #119, gói cho gọi thì phiên có gọi |
+| 4 | Phiên tư vấn | ✅ 4a đặt lịch: `POST /consultations` (giữ tiền vào `ESCROW`, ghi `ConsultationEvents`, báo luật sư), hộp thoại xác nhận trên trang hồ sơ, `settlementStatus` / `settleAt` (migration 040, fe-be PR #14). 4b vòng đời: luật sư nhận/từ chối, hai bên huỷ, luật sư nộp kết quả tư vấn (hoàn thành, giải ngân), cron mỗi phút (hết hạn, bắt đầu, nhắc lịch trong app + email, nhắc nộp kết quả, chốt thu nhập), trang "Lịch hẹn của tôi" (`/consultations`) và "Lịch hẹn" của luật sư (`/lawyer/consultations`), lịch hẹn demo giữ tiền thật (fe-be PR #19, không thêm migration). Màn admin theo dõi phiên `/admin/consultations` (chỉ xem): mọi phiên lọc theo trạng thái, nơi tiền nằm, loại phiên, ngày bắt đầu, tên/email hoặc mã phiên; tab "Quá giờ chưa có kết quả" (cùng điều kiện với cảnh báo ở `/admin/finance`, nối từ đó sang); trang chi tiết có tiền chốt lúc thuê, nhật ký `ConsultationEvents` kèm người thao tác, kết quả tư vấn, đánh giá và báo cáo dẫn sang `/admin/reports` (fe-be PR #24, không thêm migration). 4c tư vấn ngay: `POST /consultations/instant` (chỉ khi luật sư đang `available_now`, không bận, dịch vụ cho tư vấn ngay), giữ tiền và giữ chỗ `[bây giờ, bây giờ + thời lượng]`, báo `instant_request_incoming`; luật sư nhận thì phiên `in_progress` ngay, thời gian tính lại từ lúc nhận; từ chối / hết `instantResponseSeconds` thì hoàn 100% (cron riêng 10 giây/lần); khách rút lại được trước khi luật sư nhận; trang chờ có đếm ngược, luật sư có hộp thoại "Có yêu cầu tư vấn ngay" ở mọi trang trong khu luật sư; `busy` hiện trên trang công khai, bộ lọc "Sẵn sàng tư vấn ngay" ở `/lawyers` (`?now=1`, nút "Tư vấn ngay" trang chủ dẫn tới đây) ; admin xử lý phiên quá giờ mà luật sư có vào phòng: đọc tin nhắn của phiên (chỉ khi phiên quá giờ, đang khiếu nại hoặc bị báo cáo) và "Huỷ và hoàn tiền cho khách" bắt buộc ghi lý do (nhánh `feat/instant-consultation`, không thêm migration). 4d đặt lịch tiếp: phiên đã kết thúc có thẻ "Tư vấn tiếp với luật sư này" trên trang chi tiết, mở lại bảng đặt lịch của luật sư đó với gói dịch vụ và hình thức của phiên cũ chọn sẵn (`rebook` trong `GET /consultations/:slug`); luật sư không thuê được nữa hoặc không còn gói nào thì hiện lý do thay vì nút (nhánh `feat/rebook-from-consultation`, không thêm migration) |
+| 5 | Ví và thanh toán (PayOS + MoMo sandbox) | ✅ 5.1 lõi ví: `Wallets`, `WalletTransactions`, API ví cho phiên tư vấn, trang "Ví của tôi", admin điều chỉnh ví (migration 039, fe-be PR #11). 5.2 nạp tiền PayOS + MoMo sandbox: trang nạp tiền và trang kết quả, huỷ lệnh đang chờ, webhook/IPN và đối soát bằng cách hỏi lại cổng (migration 041, fe-be PR #16). 5.3 rút tiền: `BankAccounts`, `WithdrawalRequests`, trang rút tiền cho user và luật sư, hàng đợi duyệt của admin, chặn xoá tài khoản khi ví còn tiền (migration 042, fe-be PR #17). 5.4 màn tài chính admin: tổng quan dòng tiền, sổ cái toàn hệ thống, kiểm tra bất biến §6, xoá cưỡng bức kèm ghi hoàn số dư (migration 043, fe-be PR #18). 5.5 kiểm trọn vòng tiền sau khi bước 4b nối hai nửa lại: test `money-loop.e2e-spec.ts` đi hết nạp → giữ → giải ngân → chốt → rút → chi trả, và dọn dữ liệu demo cho các bảng rút tiền; mỗi suite e2e có chạm ví hệ thống thì trả lại ví như cũ khi kết thúc (`test/system-wallets.ts`) nên chạy test không làm lệch bất biến §6. 5.6 xoá cưỡng bức huỷ luôn phiên tư vấn chưa kết thúc (§7), chặn khi có phiên `disputed`. 5.7 trang thu nhập của luật sư `/lawyer/earnings`: rút được / đang chờ (kèm ngày khoản gần nhất về ví) / tổng đã nhận / phí đã trả, danh sách từng phiên lọc theo nơi tiền đang nằm, module `earnings` chỉ đọc. 5.8 màn tài chính admin thêm danh sách phiên đang giữ tiền và cảnh báo phiên quá giờ chưa có kết quả tư vấn. 5.9 dữ liệu demo chạy qua sổ cái thật (ví luật sư demo có số dư đúng), bỏ nút nạp tiền của luật sư (không thêm migration). 5.10 chi hộ tự động qua PayOS (§3.3 mục "Chi hộ tự động", migration 047): trạng thái `processing`, `POST /admin/withdrawals/:id/payout` gửi lệnh với `referenceId` + idempotency key cố định, tiền chỉ rời `ESCROW` khi PayOS báo `SUCCEEDED`, cron mỗi phút đối soát (PayOS không có webhook cho chi hộ), lệnh hỏng quay lại hàng đợi kèm lý do, `BANK_BINS` ánh xạ mã ngân hàng sang BIN; chưa cấu hình `PAYOS_PAYOUT_*` thì hàng đợi chạy y như cũ (admin chi tay). 5.11 nạp tiền từ app mobile: `POST /wallets/me/topups` nhận `client` (`web` mặc định | `app`); lệnh của app cho cổng quay về `APP_TOPUP_RETURN_URL/:orderCode` (mặc định `legalmate://topup-result`) thay vì trang kết quả web (fe-be PR #56, không thêm migration) |
 | 6 | Chat realtime | ✅ 6a: nền tảng realtime qua **Agora Signaling** thay Socket.IO (§4 phần realtime) — `Conversations`, `RealtimeDevices`, `consultation_messages` (Mongo, mang luôn trạng thái gửi hint), `POST /realtime/devices` (đăng ký + nhịp tim), `POST /realtime/signaling-token`, `GET /realtime/hint-verification-key`, `GET /realtime/chat-sync`, worker gửi hint 2 giây/lượt; phòng chat trong phiên tư vấn cho cả hai bên (`/conversations/:slug`), hộp thư `/messages` và `/lawyer/messages`, badge tin chưa đọc; trạng thái online theo nhịp tim + cron hạ `offline`, luật sư bật/tắt `available_now`; xét vắng mặt của luật sư lúc hết giờ phiên (§7) nhờ sự kiện `lawyer_joined`; chạy được khi `AGORA_ENABLED=false` (client hỏi lại `chat-sync` định kỳ); phòng mở trước giờ hẹn `joinEarlyMinutes` (§1) nhưng mở sớm không tính là có mặt; tin nhắn hết hạn lưu 3 năm thì cron xoá (§7) (migration 045, nhánh `feat/realtime-chat-agora`). 6b: gửi file trong phòng chat — một request vừa tải lên vừa gửi tin (`POST /conversations/:slug/messages/file`), nhận PDF/JPG/PNG/WEBP tối đa 10MB xét theo magic bytes, **cả hai bên** xem được (khác chat AI chỉ người tải lên xem được), phục vụ qua link ký ngắn hạn trên tên miền backend; cron xoá hết hạn lưu xoá luôn file trên MinIO. Đổ chuông tư vấn ngay: `bookInstant` gửi hint cho luật sư sau khi commit, hộp thoại phát 2 tiếng bíp (Web Audio, không cần file âm thanh) (không thêm migration) |
 | 7 | Đánh giá, báo cáo, tranh chấp | ✅ 7a đánh giá: khách đánh giá phiên đã hoàn thành (mỗi phiên một lần, sửa được, ẩn danh tuỳ chọn), điểm luật sư tính lại từ đánh giá đang hiện, báo luật sư khi có đánh giá mới hoặc khách sửa, lọc/sắp xếp đánh giá trên trang công khai, admin lọc, tìm theo tên/email và ẩn/hiện ở `/admin/reviews` (fe-be PR #21). 7b báo cáo và tranh chấp: khách báo cáo luật sư hoặc khiếu nại phiên đã hoàn thành trong thời gian thu nhập còn chờ (phiên `disputed`, cron ngừng chốt), luật sư thấy nội dung khiếu nại, admin xử lý ở `/admin/reports`: bác (luật sư giữ thu nhập) hoặc hoàn một phần/toàn bộ 90/10 (`WalletService.refundDisputedConsultation`, phần còn lại chốt ngay) (migration 044, fe-be PR #22) |
 | 8 | Gọi điện | ✅ Gọi thoại trong phòng chat của phiên có `channel = call` đang diễn ra (§4 mục "Gọi điện trong phiên"): `ConsultationCallSessions` (migration 046, mỗi phiên tối đa một cuộc đang mở bằng unique index một phần), `POST /consultations/:slug/call` (gọi / bắt máy / vào lại, phát token Agora RTC, `uid` là vai chứ không phải id tài khoản) và `POST /consultations/:slug/call/end` (lý do do backend suy ra: `hung_up` / `declined` / `cancelled`); bên kia biết qua `activeCall` trong `GET /conversations/:slug` + hint của bước 6, kèm tiếng bíp; cuộc gọi nhỡ vào chuông `call_missed`; nhật ký `call_started` / `call_answered` / `call_ended`; cron mỗi phút dọn cuộc treo (`no_answer`, `session_ended`). Agora tắt thì phòng báo "chưa bật" thay vì đưa nút không bấm được. Có cả camera: bật/tắt trong cuộc gọi, camera bị từ chối vẫn gọi tiếng bình thường. **Sau nhánh `feat/messenger-ui`** cuộc gọi chuyển sang cửa sổ riêng `/call/[slug]` và chuông đổ ở mọi trang qua `GET /conversations/current-call` — xem §4 mục "Gọi điện trong phiên" |
 | 9 | AI gợi ý luật sư khi không trả lời được | ✅ 9a gợi ý khi không trả lời được: backend gửi danh sách `PracticeAreas` đang bật kèm mỗi câu hỏi, intent guard của AI gắn luôn lĩnh vực (`practice_area`, cùng một lượt gọi Gemini, chỉ nhận slug có trong danh sách); câu trả lời `no_context` dùng đúng câu của đặc tả; `chat_messages` lưu thêm `status` và `practiceArea` (Mongo, không thêm migration) nên tải lại phiên vẫn thấy gợi ý; dưới câu trả lời `no_context` hiện 3 luật sư đánh giá cao nhất cùng lĩnh vực (không có ai thì lấy 3 người cao nhất mọi lĩnh vực) và link sang `/lawyers?area=…`, ở cả `/assistant` lẫn widget nổi (nhánh `feat/ai-lawyer-suggestions` ở `fe-be` và `ai`). 9b hỏi về luật sư: guard thêm nhãn `LAWYER` (tìm luật sư theo lĩnh vực/tỉnh/giá/đánh giá, ai đang sẵn sàng tư vấn ngay, ai rảnh ngày nào; câu hỏi nội dung pháp luật vẫn là `LEGAL`), AI trả lời bằng function calling với 3 công cụ cố định đọc API công khai `GET /lawyers`, `/lawyers/:slug`, `/lawyers/:slug/availability` lúc hỏi (không nạp sẵn dữ liệu vào prompt; lĩnh vực và tỉnh là enum nên luôn lọc khớp; giờ trống tính đúng như khung đặt lịch), trạng thái `lawyer_info` kèm `lawyers` (slug các luật sư câu trả lời nhắc tới), `chat_messages.lawyers` lưu lại, frontend hiện thẻ từng luật sư lấy mới qua `GET /lawyers?slugs=` (không thêm migration). 9c điền sẵn form đặt lịch (tham khảo hệ thống tương tự: AI điền form rồi mở deeplink, người dùng tự bấm đặt): công cụ `prepare_booking` kiểm tra dịch vụ, giờ còn trống (hoặc luật sư đang sẵn sàng tư vấn ngay) và mô tả vấn đề AI viết từ cuộc trò chuyện, trả bản nháp `booking`; `chat_messages.bookingDraft` lưu lại; thẻ "Form đặt lịch đã điền sẵn" dẫn tới `/lawyers/[slug]?mode=&service=&start=&problem=#booking`, panel đặt lịch chọn sẵn chế độ, dịch vụ, giờ và điền mô tả, báo khi giờ AI chọn đã kín; AI không bao giờ tự đặt hay giữ tiền, `POST /consultations` vẫn kiểm tra lại mọi thứ khi người dùng xác nhận (không thêm migration). 9d hướng dẫn sử dụng (tham khảo route `policy` của hệ thống tương tự, nhưng không cần RAG vì tài liệu nhỏ): guard thêm nhãn `GUIDE` (cách dùng LegalMateVN: đăng ký, nạp ví, đặt lịch, huỷ, đánh giá, khiếu nại, rút tiền, xoá tài khoản, đăng ký làm luật sư...; thủ tục pháp lý ngoài đời vẫn là `LEGAL`), AI trả lời từ file hướng dẫn viết tay `ai/src/prompts/platform_guide/guide.md` nạp nguyên vào prompt, trạng thái `guide`; link tới trang trong site (`/wallet`...) mở ngay trong trang, link ngoài mở tab mới. Các con số trong hướng dẫn (hạn huỷ, hạn phản hồi, phí, giới hạn nạp/rút, thời hạn khiếu nại, xoá tài khoản...) không viết cứng: AI đọc `GET /platform-settings` (công khai, chỉ những quy định người dùng và luật sư được biết, liệt kê từng trường) mỗi lần trả lời, không đọc được thì không nêu con số. Sửa giao diện, nhãn nút hay luồng nghiệp vụ thì cập nhật file hướng dẫn trong cùng PR. Thống nhất tên hiển thị của AI là "LegalMateVN" (không thêm migration) |
 | 10 | Thống kê câu hỏi phổ biến cho trợ lý AI | ✅ Màn admin `/admin/questions` + module `question-stats` (chỉ đọc, §9): đếm thẳng trên `chat_messages` trong Mongo, không gọi Gemini nên cùng một khoảng thời gian luôn ra cùng một bảng. Có: số câu hỏi và số cuộc trò chuyện theo 7/30/90 ngày hoặc toàn bộ; phân bố câu trả lời theo `status`; lĩnh vực được hỏi kèm số câu tài liệu chưa trả lời được; cụm từ xuất hiện ở từ hai cuộc trò chuyện trở lên; câu hỏi lặp lại; danh sách câu `no_context`/`out_of_scope`/`error` mới nhất để biết cần bổ sung tài liệu gì. Thêm index Mongo cho `chat_messages`, và `npm run seed:demo` nay tạo sẵn ~21 cuộc chat AI để màn này có dữ liệu lúc demo (không thêm migration) |
+| — | Tách cổng chặt hơn và làm lại giao diện trợ lý AI cho hợp khung site mới | ✅ Luật sư/admin đang đăng nhập mở trang của khách hàng (gõ địa chỉ, link cũ, mở lại trình duyệt khi token còn hạn) bị đưa về khu của mình, sang đúng trang tương ứng nếu có; trang đăng nhập/đăng ký cũng vậy (§2). `/assistant`: cột lịch sử như cột "Tin nhắn" (bỏ logo trùng header, mobile mở dưới header), thanh trên khung chat chỉ còn nút mở cột và cuộc trò chuyện mới, ô nhập viền trung tính, một nút đính kèm, nhãn mức trả lời luôn hiện, mobile/widget xếp nút xuống hàng dưới, giờ tin `HH:mm`, câu trả lời lỗi có màu cảnh báo và nút thử lại, bong bóng người dùng đọc được ở dark mode, nút chat nổi không đè nút gửi của widget AI trên mobile (nhánh `fix/role-redirect-and-assistant-ui` ở `fe-be` và `ai`, không thêm migration) |
+| — | Xác nhận rút tiền bằng mã gửi email | ✅ Nhánh `feat/keycloak-auth`: §3.3 mục "Xác nhận rút tiền bằng email" — thay OTP SMS của đặc tả bằng mã 6 số gửi tới email đã được Keycloak xác thực; `POST /wallets/me/withdrawals/code` kiểm tra rồi gửi mã, `POST /wallets/me/withdrawals` cần mã đúng tài khoản + số tiền (10 phút, 5 lần thử, dùng một lần); hộp thoại nhập mã ở trang rút tiền của khách và luật sư; SMTP local là Mailpit (migration 051) |
+| — | Keycloak + xác thực email khi đăng ký | ✅ Nhánh `feat/keycloak-auth`, thiết kế và kiểm chứng ở [`keycloak-auth.md`](./keycloak-auth.md). Keycloak 26 (realm `legalmate`, chạy trong `docker compose` cùng Mailpit) giữ mật khẩu, phát access token RS256 sống 1 ngày (frontend vẫn gửi Bearer như cũ, không refresh token — nay đã thay bằng 15 phút + refresh token, xem dòng "Phiên đăng nhập" bên dưới) và tự gửi email xác nhận khi đăng ký (theme tiếng Việt/Anh, trang xác nhận tự về `/login?verified=1` đúng cổng). Giữ trang đăng nhập của LegalMate; chưa xác nhận email thì đăng nhập trả 403 `emailNotVerified` kèm nút gửi lại (`POST /auth/resend-verification`). Bảng `Users` vẫn quyết định vai trò, khoá, xoá; email không đổi được sau khi đăng ký. Tài khoản cũ tự chuyển sang Keycloak lần đăng nhập đầu, coi như đã xác nhận (migration 050: `Users.keycloakId`, `password` cho phép null) |
+| — | Phiên đăng nhập: refresh token, đăng xuất thật, cookie HttpOnly | ✅ Nhánh `feat/auth-refresh-token`, chi tiết ở [`keycloak-auth.md`](./keycloak-auth.md) mục "Phiên đăng nhập". Access token 15 phút, phiên 30 ngày không dùng / tối đa 90 ngày (realm Keycloak); `POST /auth/refresh` (hỏi lại bảng `Users`: khoá/xoá thì không refresh được và phiên bị kết thúc) và `POST /auth/logout` (kết thúc phiên Keycloak của thiết bị đó, thiết bị khác không ảnh hưởng). Web nhận refresh token trong cookie `HttpOnly; Secure; SameSite=Strict; Path=/auth` (request có `Origin` thuộc `CORS_ORIGINS`), access token chỉ trong bộ nhớ, tự refresh và gửi lại khi `401`, đồng bộ nhiều tab bằng `BroadcastChannel` + Web Lock; app mobile nhận refresh token trong body. Đặt lại mật khẩu đăng xuất mọi thiết bị, đổi mật khẩu đăng xuất các thiết bị khác (không thêm migration) |
+| — | App mobile (Flutter, Android) | 🚧 Thiết kế và thứ tự việc ở [`mobile-app.md`](./mobile-app.md): một app điều hướng theo vai (khách / luật sư, không có admin), code ở `fe-be/mobile/`. Bước 1 (refresh token cho backend) xong ở dòng trên. Bước 2, lớp 1 (nhánh `feat/mobile-app-shell`, không thêm migration): khung app Flutter 3.47 + Riverpod + go_router + Dio, đăng nhập (một màn chung cho khách và luật sư), đăng ký khách / luật sư kèm "Kiểm tra email" và gửi lại email xác nhận, quên mật khẩu (link mở trang web); refresh token trong `flutter_secure_storage`, access token chỉ trong bộ nhớ, interceptor tự refresh trước khi hết hạn và khi gặp `401` (một lần refresh cho mọi request hỏng cùng lúc), phiên bị backend kết thúc thì về đăng xuất kèm lý do, mất mạng lúc mở app thì vào bằng user đã lưu; điều hướng theo vai: khu khách công khai (4 tab), khu luật sư chỉ cho luật sư (4 tab), admin đăng nhập thì kết thúc phiên ngay và báo dùng web. Các tab ngoài "Tài khoản" là chỗ giữ cho các lớp sau (fe-be PR #49). Lớp 2, màn chỉ đọc của khách (nhánh `feat/mobile-client-browse`, không sửa backend, không thêm migration): trang chủ (tư vấn ngay / đặt lịch / hỏi AI, luật sư đánh giá cao theo lĩnh vực), tab "Luật sư" như `/lawyers` (tìm theo tên, lọc lĩnh vực / khu vực / giá / đánh giá / đang sẵn sàng, sắp xếp, cuộn tải thêm), hồ sơ luật sư công khai (dịch vụ và giá, kinh nghiệm, điểm và đánh giá tải thêm; nút đặt lịch báo sẽ có ở lớp sau), tab "Trợ lý AI" (cần đăng nhập như web: danh sách cuộc trò chuyện, nhấn giữ để xoá, câu trả lời stream qua SSE, markdown kèm nguồn `[[n]]` mở được, gợi ý luật sư dưới câu `no_context`, thẻ luật sư của câu `lawyer_info`, form đặt lịch AI điền sẵn mở hồ sơ luật sư). Chưa có trên app: đính kèm tệp, ghim/đổi tên cuộc trò chuyện, chọn mức suy nghĩ, tải câu trả lời ra Word. Bước 2 (nhánh `feat/mobile-tammi-design`): Hùng yêu cầu giao diện theo Viettel Tammi, chia component như frontend, đủ chức năng như web cho hai vai, chạy cả Android và iOS — `mobile-app.md` viết lại thành kế hoạch đầy đủ (quy tắc thiết kế, cây thư mục, danh mục chức năng web → app, lộ trình 10 bước) và mọi màn đã có được làm lại theo đó (fe-be PR #51). Bước 3 (fe-be PR #52, không sửa backend): trợ lý AI trên app đủ mọi chức năng web (mức suy nghĩ, tệp/ảnh/chụp ảnh, giọng nói, giới hạn 2000 từ, sao chép, hỏi lại, xuất Word, PDF nguồn, tìm/ghim/đổi tên/sắp xếp cuộc trò chuyện) và trang tài khoản cho cả hai vai (thông tin + ảnh đại diện, đổi mật khẩu, xoá tài khoản, cài đặt ngôn ngữ/giao diện, thông báo). Từ 2026-11-11 các bước 4–10 chia cho hai người làm song song (`mobile-app.md` §11): Hoàng làm đặt lịch, lịch hẹn và khu luật sư (bước 4, 8); Hùng làm PR khung chung rồi ví, chat, gọi, push, hoàn thiện (bước 5, 6, 7, 9, 10). PR khung chung (không sửa backend): router tách file theo luồng, mọi route bước 4–10 khai báo trước kèm màn giữ chỗ, menu Tài khoản đủ thẻ cho hai vai, điểm gắn hộp thoại tư vấn ngay ở khu luật sư, bấm thông báo đi qua hàm của từng luồng, mốc ARB và fake test theo miền (fe-be PR #54); từ đây hai luồng chạy song song: Hoàng bắt đầu bước 4a, Hùng bắt đầu bước 5. Bước 5 (fe-be PR #56, sửa backend như 5.11, không thêm migration): ví, nạp tiền PayOS/MoMo trong in-app browser tự đóng khi cổng trả về, màn kết quả, rút tiền có mã email, tài khoản ngân hàng, cho cả hai vai. Bước 4a (H1 của Hoàng, fe-be PR #58, không sửa backend): trang đặt lịch trên app như bảng đặt lịch của web (đặt lịch hẹn / tư vấn ngay, dịch vụ, nhắn tin hoặc nhắn tin + gọi, ngày giờ trống, mô tả, xác nhận với số dư ví và nút nạp tiền khi thiếu), form AI điền sẵn mở thẳng trang đặt lịch, trang chi tiết phiên có đếm ngược tư vấn ngay, rút lại / huỷ kèm lý do. Bước 6 (B2 của Hùng, fe-be PR #60, không sửa backend): tin nhắn trên app cho hai vai (hộp thư, phòng chat, gửi PDF/ảnh kèm chú thích, chưa đọc, bảng thông tin như cột phải của web), đồng bộ bằng polling + heartbeat thiết bị (`/realtime/devices`, giữ luật sư online); khách giữ 5 tab, Tin nhắn mở từ header trang chủ và Tài khoản; Agora RTM để PR sau. Bước 4b (H2 của Hoàng, fe-be PR #62, migration 052): tab Lịch hẹn trên app (Sắp tới / Đang diễn ra / Đã qua, tải thêm, làm mới; backend và web cùng thêm tab Đang diễn ra và xếp Đã qua theo lúc kết thúc, xem §4 "Danh sách"; trang chi tiết phiên trên app và web tách "Khiếu nại hoàn tiền" và "Báo cáo luật sư" thành hai khối riêng, khiếu nại tô đỏ nhạt) và trang chi tiết phiên đủ như web: mở tin nhắn / gọi sang màn của Hùng, đặt lịch tiếp, kết quả tư vấn, đánh giá (sửa, ẩn danh), báo cáo luật sư và khiếu nại hoàn tiền; bấm thông báo lịch hẹn mở đúng phiên. Bước 6b (B2b của Hùng, fe-be PR #61, không sửa backend): app nhận hint Agora Signaling (RTM 2.x) như web, kiểm chữ ký RS256 / người nhận / hạn / trùng lặp rồi đồng bộ ngay, polling giữ làm đường lui. Bước 7 (B3 của Hùng, fe-be PR #63, không sửa backend, không thêm migration): gọi thoại/video trên app bằng Agora RTC như cửa sổ gọi của web (§4 "Gọi điện trong phiên": mở màn là gọi/bắt máy, rời màn là cúp, micro bị từ chối thì cúp ngay, camera bị từ chối vẫn gọi tiếng), nút gọi và thanh cuộc gọi trong phòng chat, chuông cuộc gọi đến đè mọi màn khi app mở (`GET /conversations/current-call` + hint); đổ chuông khi app ở nền chờ push (bước 9). Bước 9 (B4 của Hùng, fe-be PR #64, migration 053): push FCM cho app, §4 mục "Push lên app mobile (FCM)": bảng `PushTokens`, `/push/tokens`, outbox trên `Notifications.pushedAt`, push cuộc gọi đến / kết thúc; app hiện thông báo bằng câu của chuông, bấm mở đúng màn, cuộc gọi đến toàn màn hình khi app ở nền hoặc đã tắt (Android; iOS gắn Firebase ở PR #65, thử trên Simulator bằng `xcrun simctl push`, push iOS thật chờ APNs key). Bước 8a (H3 của Hoàng, fe-be PR #66, không sửa backend, không thêm migration): khu luật sư trên app có Tổng quan (công tắc sẵn sàng tư vấn ngay, việc cần làm, thu nhập tóm tắt), hộp thoại yêu cầu tư vấn ngay ở mọi màn (polling 5 giây + `syncTick` từ hint/push, rung và âm báo, nhận / từ chối / để sau), tab Lịch hẹn (Yêu cầu mới / Sắp tới / Đã qua) và trang chi tiết phiên đủ như web (nhận, từ chối, huỷ kèm lý do, gửi kết quả tư vấn, khiếu nại và đánh giá của khách); bấm thông báo lịch hẹn của luật sư mở đúng phiên. Kèm sửa Dockerfile: LibreOffice 26.2.6 bị gỡ khỏi trang stable, nâng 26.2.7. Bước 10, phần deep link (B5 của Hùng, nhánh `feat/mobile-deep-links`, không sửa backend, không thêm migration): link trong email và của cổng thanh toán mở thẳng màn trong app (`app_links`): link đặt lại mật khẩu `FRONTEND_URL/reset-password?token=` mở màn đặt lại mật khẩu trên app (kiểm như web, `POST /auth/reset-password`, xong thì sang đăng nhập; mở được cả khi đang đăng nhập), link xác nhận email kết thúc ở `FRONTEND_URL/login?verified=1` (hoặc `/lawyer/login`) mở màn đăng nhập kèm thông báo đã xác nhận, `legalmate://topup-result/:orderCode` hay `/wallet/topups/:orderCode` mở ngoài in-app browser thì vào màn kết quả nạp tiền; mọi đường dẫn đó cũng nhận dạng `legalmate://<đường dẫn>`. Link web chỉ mở app khi web có tên miền thật phục vụ `/.well-known/assetlinks.json` (Android) / Universal Links (iOS), xem `mobile-app.md` §7; Bước 10, phần icon + splash + APK release (nhánh `feat/mobile-icon-splash-release`, không sửa backend): icon và splash LegalMateVN cho Android/iOS, ký release bằng upload key ngoài git, APK release theo ABI. Bước 10, phần chạy thử iOS (nhánh `fix/ios-sim-check-b5`, không sửa backend): `develop` chạy trên iOS Simulator của MacBook với backend local, các luồng của khách và luật sư, push bằng `xcrun simctl push` và deep link `legalmate://` đều qua (kết quả ở `mobile-app.md` §10); sửa icon thanh trạng thái bị trắng trên các tab nền sáng. Universal Links và push iOS thật bỏ qua vì chưa có tài khoản Apple Developer. Giao diện trang chủ và ví (nhánh `feat/mobile-home-arc-logos`, không sửa backend, không thêm migration): dịch vụ trên trang chủ khách thành dải cong vuốt vòng tròn kiểu Tammi kèm "Xem tất cả" (thêm Tin nhắn, Ví của tôi); logo PayOS/MoMo và logo ngân hàng như `payment-logo.tsx` của web ở chọn cổng, lệnh nạp, kết quả nạp, lệnh rút; ảnh đại diện thật ở header trang chủ; ảnh Unsplash của web ở thẻ trang chủ và màn đăng nhập (`mobile-app.md` §4.4) Bước 8b (H4 của Hoàng, fe-be PR #71, không sửa backend, không thêm migration): luật sư quản lý dịch vụ tư vấn trên app như `/lawyer/services` (thêm / sửa / bật tắt / xoá, giá trong khoảng admin đặt, thời lượng theo bước, tiền nhận sau phí) và lịch rảnh như `/lawyer/schedule` (chọn ngày trên lịch theo tháng, đổi cả trang web cùng kiểu; mở một khung giờ cho nhiều ngày, xoá khung trống, huỷ cưỡng bức khung có lịch hẹn kèm lý do, khách được hoàn tiền). Bước 8c (H5 của Hoàng, fe-be PR #74, không sửa backend, không thêm migration): hồ sơ hành nghề trên app như `/lawyer/profile` (trạng thái duyệt + checklist + gửi duyệt, thông tin hành nghề và lĩnh vực, học vấn/công tác, giấy tờ tải lên từ tệp / ảnh / máy ảnh, xem bằng link ký; sau duyệt là yêu cầu cập nhật chứng chỉ, giấy tờ với bảng cũ → mới), xem trước trang công khai như `/lawyer/preview`, bấm thông báo duyệt hồ sơ mở đúng trang. Bước 8d (H6 của Hoàng, fe-be PR #76, không sửa backend, không thêm migration): tab Thu nhập của luật sư trên app như `/lawyer/earnings` (rút được, đang chờ và ngày về ví, tổng thu nhập, phí nền tảng, tiền dự kiến của phiên đang diễn ra, nút Rút tiền sang màn rút tiền; danh sách theo phiên lọc theo trạng thái tiền, cuộn tải thêm, bấm mở chi tiết phiên); xong phần app của Hoàng (H1–H6). |
+| — | Trợ lý AI cho luật sư và admin | ✅ Thiết kế và thứ tự việc ở [`staff-ai-assistant.md`](./staff-ai-assistant.md): luật sư rồi admin hỏi dữ liệu của chính họ (lịch hẹn, khách, thu nhập; số liệu nền tảng) bằng công cụ cố định như bước 9b, AI đọc qua route `/assistant-data/*` bằng token dữ liệu do backend ký (không dùng token đăng nhập), chỉ đọc. L0 tài liệu + L1 backend `assistant-data` (token dữ liệu, 9 route cho luật sư), AI nhãn `MY_DATA` + `StaffAssistantService`, `chat_messages.links`, `question-stats` chỉ đếm câu hỏi của khách; L2 web luật sư: bong bóng AI ở mọi trang khu luật sư, `/lawyer/assistant`, thẻ "Xem chi tiết" (không thêm migration); L3 app luật sư: nút AI nổi trên 5 tab, trang trợ lý toàn màn hình kiểu Tammi. L0–L3: ✅ fe-be PR #92, ai PR #26 (nhánh `feat/lawyer-ai-assistant`). A1 backend `/assistant-data/admin/*` (9 route, dùng lại service của các màn admin) + AI công cụ và prompt cho admin; A2 web admin: bong bóng AI để hỏi nhanh cạnh trang, nút "✦ Trợ lý AI" trên header (theo cách Google Cloud, AWS, Salesforce, Jira đặt trợ lý) mở trợ lý trượt ra phủ cả vùng nội dung mà trang bên dưới giữ nguyên, `/admin/assistant` cho link, thẻ "Xem chi tiết" sang trang admin (không thêm migration). A1–A2: ✅ fe-be PR #94, ai PR #29 (nhánh `feat/admin-ai-assistant`) |
+| — | Điều khoản sử dụng, chính sách bảo mật, quy định dành cho luật sư; đồng ý khi đăng ký | ✅ Module `legal`: 3 văn bản markdown có phiên bản (vi + en) trong `backend/src/modules/legal/content/`, `GET /legal/:slug` công khai, số liệu lấy trực tiếp từ `PlatformSettings`. Web `/legal/[slug]`, footer, và trang `/legal` là một mục riêng trong menu tài khoản của khách và luật sư (admin không có — admin là chủ hệ thống); app `/legal/:slug`, Tài khoản → Điều khoản & chính sách. Ô "Tôi đồng ý" không tick sẵn ở form đăng ký web và app (luật sư thêm quy định dành cho luật sư); backend từ chối khi thiếu `acceptTerms`; lưu `Users.termsAcceptedAt` / `termsVersion` (migration 058). Tài khoản cũ không bị hỏi lại |
+| — | Hóa đơn GTGT cho khách khi phiên tư vấn hoàn tất (§3.4): PDF, email, tra cứu bằng mã/QR, hủy hoặc thay thế khi hoàn tiền tranh chấp | ✅ migration 059; web: thẻ "Hóa đơn" trong chi tiết phiên của khách, trang công khai `/invoices/lookup`, admin `/admin/invoices`; app: thẻ "Hóa đơn" + xem PDF. fe-be PR #108 |
+| — | Góp ý sau khi thử (2026-11-26): bỏ chọn hình thức lúc đặt lịch, hồ sơ đã duyệt chỉ sửa qua yêu cầu cập nhật, xem ảnh đại diện, bộ lọc đánh giá trên app, hướng dẫn sử dụng có trợ lý AI cho luật sư | ✅ fe-be PR #119, ai PR #43 (không thêm migration). (1) Khách không còn chọn "chỉ nhắn tin" / "nhắn tin + gọi điện": gói cho gọi thì phiên có gọi, `channel` của `POST /consultations` bị bỏ qua (§3.1). (2) Luật sư đã duyệt không sửa thẳng hồ sơ hành nghề nữa, kể cả giới thiệu, số năm kinh nghiệm, công ty luật, tỉnh/thành, lĩnh vực: mọi thay đổi đi qua yêu cầu cập nhật (đổi tên "Cập nhật hồ sơ hành nghề"), admin thấy cũ → mới cho từng trường (§5). (3) Bấm ảnh đại diện để xem ảnh lớn: web (hồ sơ luật sư, tài khoản, chi tiết phiên hai phía, cột thông tin tin nhắn, admin xem luật sư) và app (hồ sơ luật sư, tài khoản, chi tiết phiên hai phía, thông tin hội thoại); nút đóng của trình xem ảnh trên app có nền tối, không còn lẫn vào ảnh sáng. (4) App: trang "Đánh giá" riêng như Shopee — lọc Tất cả / Có nhận xét / số sao (kèm số đếm), sắp xếp, tìm trong nhận xét (`q` mới của `QueryReviewsDto`), `commentedReviewCount` mới trên hồ sơ công khai; hồ sơ hiện 3 đánh giá mới nhất và "Xem tất cả". (5) Hướng dẫn sử dụng (web + app): chủ đề "Trợ lý AI cho luật sư", bước 4 của "Đăng ký làm luật sư" (yêu cầu cập nhật hồ sơ) |
+| — | Deploy cho báo cáo khoá luận (VPS Việt Nam tới 23/12/2026) | ✅ fe-be PR #122: chuẩn bị xong, chưa chạy trên server — các bước ở [`deploy.md`](./deploy.md). `TRUST_PROXY` để giới hạn request đếm theo IP người dùng sau Caddy; `backend/docker-compose.prod.yml` (chỉ Caddy mở 80/443, Keycloak `start` + database riêng trong Postgres, không Mailpit); `backend/deploy/` (`Caddyfile`, `server-setup.sh`, `make-env.sh`, `deploy.sh`), diễn tập trọn trên máy local. 1/12: ✅ tên miền `legalmatevn.id.vn` (iNET); ⏳ VPS Bizfly 2 vCPU / 8 GB, 374k/tháng, chờ tư vấn — tiến độ chi tiết ở đầu `deploy.md` |
+| — | Đăng nhập bằng Google (chỉ cổng khách hàng) | ✅ Web: fe-be PR #123 — thiết kế và kiểm chứng ở [`keycloak-auth.md`](./keycloak-auth.md) mục "Đăng nhập bằng Google". Keycloak làm identity broker (`npm run keycloak:google`, `-- --fake` cho test); email đã có tài khoản thì Keycloak hỏi rồi bắt nhập mật khẩu trước khi liên kết; lần đầu dùng Google tạo tài khoản luôn (email, tên từ Google; dòng "tiếp tục là đồng ý điều khoản" dưới nút; `Users.phone` nullable, migration 064). Đổi mật khẩu / tự xoá theo "tài khoản có mật khẩu không" (`GET /users/me/sign-in-methods`): không có thì ẩn form đổi, đặt qua email quên mật khẩu, và xoá bằng mã 6 số gửi email (`AccountDeletionCodes`, migration 063, §7). App mobile: fe-be PR #126 ([`mobile-app.md`](./mobile-app.md) §10) |
+| — | Hướng dẫn sử dụng cập nhật theo đăng nhập Google, bảng giọng nói của app, luật sư vắng mặt, phòng đóng và gọi điện | ✅ fe-be PR #131, ai PR #47 (không thêm migration). Web `/guide` và app: bài "Đăng ký và đăng nhập" thêm nút **Tiếp tục với Google** và một bước cuối (Thông tin cá nhân / tab Tài khoản: liên kết Google, đặt mật khẩu, xoá tài khoản bằng mã); màn quá dài cho một ảnh thì tách hai bước (app: form đăng ký khách và luật sư, đánh giá / khiếu nại sau buổi tư vấn, tổng quan thu nhập / thu nhập từng buổi); bài "Trong buổi tư vấn" thêm thẻ **Luật sư chưa có mặt** / **Huỷ và hoàn tiền**, phòng đóng sau giờ kết thúc, nhập bằng giọng nói (web: nút sóng âm; app: bảng giọng nói "Gửi bản ghi âm" / "Gửi dạng văn bản") và hai bước gọi điện (nút gọi thoại / video, màn cuộc gọi). Ảnh nạp tiền chụp với PayOS đã cấu hình. Chụp lại ảnh (`frontend/guide-capture`, kịch bản chọn dịch vụ có gọi điện; `mobile/tool/guide_capture.py`, khung đỏ đo lại tới khi trang đứng yên và bao cả ô nhập (nhãn, viền) thay vì chỉ phần chữ); hướng dẫn của trợ lý AI (`guide.md`) thêm đăng nhập Google và nhập bằng giọng nói. Kiểm tra phần này trên iOS: Hùng |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
@@ -107,7 +119,12 @@ cũng đã xong:
   chuyện nên bấm gọi lần nữa là nâng đúng cửa sổ đang mở chứ không mở cái thứ
   hai; popup bị chặn thì rơi về tab mới, chặn nốt thì đi thẳng trong trang
   hiện tại. Video người kia chiếm cả khung, mình nằm góc dưới phải, người kia
-  không bật camera thì hiện avatar + tên + trạng thái. **Media chỉ còn ở cửa
+  không bật camera thì hiện avatar + tên + trạng thái. Hình người kia hiện đủ
+  khung (`fit: "contain"`: điện thoại cầm dọc gửi hình dọc, phủ kín cửa sổ
+  ngang thì mất đầu), phần trống là chính hình đó phóng to và làm mờ (một
+  `<video>` thường chạy cùng track); nhấn đúp để phủ kín cửa sổ. Người kia tắt
+  micro thì hiện biểu tượng micro gạch cạnh tên (`user-unpublished` audio khi
+  app tắt micro, `user-info-updated` khi web tắt). **Media chỉ còn ở cửa
   sổ**: `use-call.ts` nay chỉ cửa sổ dùng, phòng chat không chạm micro nữa —
   nút gọi mở cửa sổ, thanh cuộc gọi trong phòng chỉ còn "mở cửa sổ" và "cúp
   máy / từ chối" (hai việc này không cần micro).
@@ -141,6 +158,64 @@ phòng chat ra khỏi trang phiên tư vấn:
   mục "Tin nhắn" mang badge lấy từ `selectUnreadMessages`, cùng con số với dock
   và tắt ngay khi đọc phòng (trạng thái lạc quan ở `readThreads`).
 
+**Tính năng chat kiểu messenger — nhánh `feat/chat-messenger-features`, đã
+xong (web và mobile).** Không có migration: mọi trường mới nằm trên document
+Mongo `consultation_messages` (§3.2).
+
+- ✅ **Nút gọi thoại và gọi video luôn ở header**, bên phải tên người kia.
+  Trước đây `CallHeaderButtons` (web và app) không vẽ gì khi `canCall = false`,
+  nên ngoài lúc phiên gói gọi đang diễn ra người dùng không thấy nút nào. Nay
+  nút luôn hiện (trừ khi đang có cuộc gọi, lúc đó là thanh cuộc gọi), mờ đi khi
+  không gọi được, bấm thì báo đúng lý do theo `callBlockedReason`
+  (`not_a_call_service` → "Gói tư vấn này chỉ có nhắn tin…", `not_in_progress`,
+  `calls_unavailable`). Quy tắc gọi ở backend giữ nguyên: chỉ phiên
+  `in_progress` thuê kênh `call`.
+- ✅ **Trả lời tin nhắn**: `replyToId` trên cả tin chữ, file và tin thoại; backend
+  kiểm tin gốc cùng cuộc trò chuyện (khác phòng là 404, không nói gì về phòng
+  khác) và chụp lại `replyTo` (160 ký tự đầu). Bấm trích dẫn thì cuộn về tin
+  gốc (web nạp thêm tối đa 5 trang cũ nếu cần). Web: nút trên thanh thao tác
+  khi rê chuột; app: nhấn giữ → "Trả lời", hoặc vuốt tin sang phải.
+- ✅ **Thả cảm xúc** từ bộ cố định 👍 ❤️ 😂 😮 😢 🙏, mỗi người một cảm xúc mỗi tin
+  (chọn cái khác là thay, chọn lại là gỡ): `PUT/DELETE
+  /conversations/:slug/messages/:id/reaction`. Thả được cả sau khi phiên đã
+  xong — nó không nói gì mới nên quy tắc đóng ô nhập không áp dụng.
+- ✅ **Thu hồi tin nhắn của chính mình** trong 24 giờ
+  (`POST …/messages/:id/recall`, `RECALL_WINDOW_HOURS`): hai bên chỉ thấy "Tin
+  nhắn đã được thu hồi", file ngừng phục vụ ngay cả với link vừa phát, trích
+  dẫn của nó cũng ẩn nội dung, hộp thư xem trước đổi theo. **Document giữ
+  nguyên nội dung và file** vì là bằng chứng tranh chấp (§7): transcript admin
+  vẫn đọc bản gốc, kèm dòng "Người gửi đã thu hồi lúc …".
+- ✅ **Tin nhắn thoại**: `POST …/messages/voice` (một file + `durationMs` ≤ 5
+  phút), kiểm magic bytes bằng `detectAudioMimeType` riêng (WebM, Ogg, MP4/M4A,
+  WAV, MP3) — `detectMimeType` của giấy tờ và chat không nhận âm thanh. Web ghi
+  bằng `MediaRecorder` (ưu tiên AAC/MP4 để iPhone phát được, rơi về WebM/Opus),
+  app ghi M4A/AAC bằng gói `record`, phát bằng `audioplayers`. Route file trả
+  `Range`/206 vì Safari và AVPlayer chỉ phát âm thanh khi server trả được byte
+  range.
+- ✅ **Nói để nhập chữ** dùng đúng cơ chế của trợ lý AI: web tách thành hook
+  chung `hooks/use-voice-input.ts` (Web Speech API) cho cả `chat-interface.tsx`
+  và phòng chat; app tách `DictationMixin` (`widgets/ui/dictation.dart`) cho cả
+  ô hỏi AI và ô nhắn tin.
+- ✅ **Biểu tượng cảm xúc trong ô nhập**: lưới dựng sẵn (~90 emoji, cùng danh
+  sách ở web và app), chèn đúng chỗ con trỏ — không thêm gói picker.
+- ✅ **"Đã xem / Đã gửi"** dưới tin mới nhất của mình (từ `readAt` có sẵn),
+  **dòng ngăn ngày** (Hôm nay / Hôm qua / ngày), **sao chép** nội dung tin.
+- ⏭️ **Đang soạn tin (typing)**: bỏ qua. Theo thiết kế hint (§4), Agora chỉ gõ
+  cửa còn nội dung luôn lấy từ backend; "đang soạn" là trạng thái thoáng qua
+  theo từng phím, muốn đúng thiết kế phải ghi xuống backend mỗi vài giây (Mongo
+  chạy một node, không có Redis) rồi gửi hint, và khi tắt Agora thì nhịp poll
+  3 giây đã trễ hơn chính cái nó muốn báo. Làm sau nếu có kênh tạm thời riêng.
+- **Đồng bộ chỉnh sửa trên tin cũ.** Phòng refetch trang mới nhất sau mỗi hint,
+  nhưng trước đây giữ nguyên object của tin đã thấy (để ảnh không nháy) nên
+  `readAt`, cảm xúc, thu hồi không bao giờ hiện ra. Nay so `changedAt` (trường
+  mới, đổi khi gửi/đọc/thả cảm xúc/thu hồi; không dùng `updatedAt` vì worker
+  hint bump nó mỗi lần gửi): khác thì lấy bản mới nhưng giữ link file cũ. Tin
+  nằm trên trang mới nhất (đã cuộn lên) thì hỏi thêm
+  `GET …/messages/changes?since=<changedAt mới nhất đang giữ>`. Cảm xúc và thu
+  hồi đánh thức bên kia bằng cách **nạp lại hint của chính tin đó**
+  (`notify = freshNotify(targetUserId)`, `targetUserId` là người không thao
+  tác — có khi là người gửi tin), nên vẫn là một document, không thêm bảng.
+
 Theo đúng convention hiện có của `backend/`: bảng PascalCase số nhiều, `id`
 integer tự tăng, cột `slug` uuid cho những gì lộ ra URL, cột camelCase, enum là
 Postgres enum, migration SQL viết tay đánh số tiếp từ `1700000000029`, tin nhắn
@@ -161,7 +236,9 @@ lưu MongoDB.
 | Bước lịch | 30 phút | Thời lượng dịch vụ là bội số của 30 |
 | Nhắc lịch | 10 phút trước giờ hẹn | Cho cả hai bên |
 | Mở lịch tối đa | 14 ngày tới | |
-| Vào phòng sớm | 5 phút trước giờ hẹn | `joinEarlyMinutes`. Nhắn tin được từ mốc này (gửi trước hợp đồng, bối cảnh) cho tới khi phiên kết thúc |
+| Vào phòng sớm | 5 phút trước giờ hẹn | `joinEarlyMinutes`. Nhắn tin được từ mốc này (gửi trước hợp đồng, bối cảnh) cho tới khi phòng đóng |
+| Luật sư vắng mặt | 10 phút sau `startAt` | `noShowCancelMinutes`. Luật sư chưa nhắn tin hay gọi cho khách (gọi đi hoặc nghe máy) tới mốc này thì khách được huỷ và hoàn 100%, tính là một lần vắng mặt; luật sư được nhắc trước 5 phút (§4 "Vắng mặt") |
+| Ân hạn sau giờ kết thúc | 5 phút sau `endAt` | `roomGraceMinutes`. Phòng còn mở để nói nốt; hết mốc này thì đóng nhắn tin và gọi (cuộc gọi đang diễn ra bị ngắt), luật sư vẫn nộp kết quả được (§4 "Kết thúc") |
 | Thời hạn lưu tin nhắn | 3 năm (1095 ngày) sau khi tin nhắn được gửi | `MESSAGE_RETENTION_DAYS`; cron 3 giờ sáng xoá nội dung quá hạn, giữ lại cuộc trò chuyện và phiên tư vấn (§7) |
 
 Tất cả nằm trong bảng `PlatformSettings` để admin chỉnh.
@@ -178,9 +255,16 @@ Tất cả nằm trong bảng `PlatformSettings` để admin chỉnh.
    bị từ chối 403 kèm `accountRole` để giao diện dẫn sang đúng trang (không
    gửi `portal` thì không kiểm tra, cho script API). Trang tài khoản
    (`/profile`) và ví (`/wallet`) chỉ cho khách hàng; luật sư có
-   `/lawyer/account`, `/lawyer/wallet`, admin có `/admin/account`. Khu luật sư không có lối nào sang trang công khai (đó là
-   giao diện của khách hàng); nếu luật sư tự gõ địa chỉ vào thì cũng không có
-   trợ lý AI, không đặt lịch được. Luật sư xem trang của mình bằng nút "Xem
+   `/lawyer/account`, `/lawyer/wallet`, admin có `/admin/account`. Trang công
+   khai là giao diện của khách hàng và khách vãng lai: luật sư hay admin đang
+   đăng nhập mà mở bất kỳ trang nào trong đó (gõ địa chỉ, link cũ, mở lại
+   trình duyệt khi token còn hạn) đều bị đẩy về khu của mình — sang đúng trang
+   tương ứng nếu khu đó có (`/wallet` → `/lawyer/wallet`, `/consultations/:slug`
+   → `/lawyer/consultations/:slug`, `/profile` → `/lawyer/account` hoặc
+   `/admin/account`…), còn lại về trang chủ của khu (`ownAreaPathFor` trong
+   `frontend/lib/portal.ts`, chặn ở `SiteShell`). Trang đăng nhập nào cũng vậy:
+   đã đăng nhập thì về khu của mình, muốn đổi tài khoản thì đăng xuất trước.
+   Luật sư xem trang của mình bằng nút "Xem
    trang công khai" ở trang Dịch vụ: `/lawyer/preview`
    (`GET /lawyers/me/preview`) dựng lại trang đúng như khách hàng thấy, ngoài
    khung menu, chỉ có nút thoát, được cả khi hồ sơ chưa duyệt.
@@ -342,20 +426,23 @@ erDiagram
   30 phút. Cách này hợp với dịch vụ dài 30/60/90 phút hơn là cắt slot cố định.
 - Luật sư quản lý dịch vụ và lịch rảnh ở mọi trạng thái kiểm duyệt (hồ sơ nháp
   chuẩn bị trước được), nhưng người dùng chỉ thấy khi hồ sơ đã duyệt.
-- **Gói dịch vụ không quyết định hình thức, khách quyết định.** `LawyerServices`
-  chỉ có cờ `allowsCall`: gói này có cho thuê dạng gọi điện không. Nhắn tin
-  không cần cờ nào vì **mọi phiên đều có phòng chat** (§3.2) — luật sư không
-  có gì để tắt ở đó. Lúc đặt lịch khách chọn "chỉ nhắn tin" hay "nhắn tin +
-  gọi điện", và lựa chọn đó nằm ở `Consultations.channel`; chọn gọi trên gói
-  không cho gọi thì bị từ chối ngay ở API. Nhờ vậy luật sư chỉ tạo **một** gói
-  cho mỗi loại việc thay vì hai gói nội dung giống nhau, mà vẫn giữ được quyền
-  từ chối gọi điện. Bản đầu `channel` nằm trên gói (`chat`/`call`) và khách
-  không có quyền chọn — migration 049 đổi sang cách này, gói cũ bán dạng gọi
+- **Gói dịch vụ quyết định có gọi điện hay không.** `LawyerServices` chỉ có cờ
+  `allowsCall`. Nhắn tin không cần cờ nào vì **mọi phiên đều có phòng chat**
+  (§3.2) — luật sư không có gì để tắt ở đó. Thuê gói có `allowsCall` thì phiên
+  có gọi (`Consultations.channel = call`), không thì chỉ nhắn tin (`chat`);
+  `channel` ghi lại điều đó lúc thuê, gói đổi cờ sau cũng không ảnh hưởng phiên
+  đã đặt. Khách **không** chọn hình thức: muốn chỉ nhắn tin thì không gọi là
+  được (Hoàng, 2026-11-26 — trước đó lúc đặt có hai lựa chọn "chỉ nhắn tin" /
+  "nhắn tin + gọi điện", thừa và khó hiểu). `channel` trong body của
+  `POST /consultations` và `/consultations/instant` vẫn nhận nhưng bỏ qua, để
+  bản app cũ còn gửi nó vẫn đặt được. Luật sư chỉ tạo **một** gói cho mỗi loại
+  việc và vẫn giữ quyền không nhận gọi điện (tắt cờ). Bản đầu `channel` nằm
+  trên gói (`chat`/`call`) — migration 049 chuyển sang cờ, gói cũ bán dạng gọi
   thì thành `allowsCall = true`. Vì vậy mọi chỗ đọc gói dịch vụ qua API công
   khai đều lấy `allowsCall` chứ không còn `channel`: công cụ xem hồ sơ của trợ
   lý AI (`lawyer_directory_client` ở repo `ai`) và bản nháp đặt lịch 9c
   (`allows_call` → `ChatBookingDraft.allowsCall`, thẻ hiện "chỉ nhắn tin" /
-  "nhắn tin + gọi điện"). AI không bao giờ chọn kênh — khách chọn trong panel.
+  "nhắn tin + gọi điện" theo gói).
 - Dịch vụ (`LawyerServices`): lĩnh vực phải là một lĩnh vực hành nghề của luật
   sư; giá trong `[minServicePrice, maxServicePrice]`, thời lượng là bội số của
   `slotStepMinutes` (tối đa 240 phút), phải bật ít nhất một trong đặt lịch /
@@ -436,6 +523,7 @@ erDiagram
     int cancelledById FK
     text cancelReason
     timestamptz completedAt
+    timestamptz statusChangedAt "lần đổi trạng thái gần nhất"
   }
   ConsultationEvents {
     int id PK
@@ -544,15 +632,23 @@ chồng lên phiên đã đặt lịch. Ngoài ra, code kiểm tra giờ đặt 
   vẫn thấy kèm ghi chú; sửa không làm nó hiện lại.
   Luật sư được báo khi có đánh giá mới (`review_received`) và khi khách đổi số
   sao hoặc nhận xét (`review_updated`, kèm số sao cũ); chỉ đổi ẩn danh thì
-  không báo. Danh sách công khai lọc theo số sao, chỉ đánh giá có nhận xét, sắp
-  xếp mới nhất / điểm cao nhất / thấp nhất (`QueryReviewsDto`); danh sách admin
+  không báo. Danh sách công khai lọc theo số sao, chỉ đánh giá có nhận xét, tìm
+  trong nhận xét (`q`, không phân biệt dấu và hoa thường, `%` `_` là chữ
+  thường), sắp xếp mới nhất / điểm cao nhất / thấp nhất (`QueryReviewsDto`);
+  hồ sơ công khai trả `ratingBreakdown` và `commentedReviewCount` để các nút lọc
+  hiện số đếm (trang "Đánh giá" của app, như Shopee); danh sách admin
   thêm lọc ẩn danh, đang hiện/đã ẩn, và tìm theo tên hoặc email của khách và
   luật sư.
 - MongoDB, collection `consultation_messages` (cùng Mongo với tin nhắn chat AI
   cho đồng bộ, nhưng tách collection): `conversationId`, `consultationId`,
-  `senderId`, `recipientId`, `type` (text / file / system), `content`,
-  `attachments[]` (`objectKey`, `fileName`, `mimeType`, `size`), `clientMessageId`,
-  `readAt`, `createdAt`. Index (`conversationId`, `_id`), (`recipientId`, `readAt`).
+  `senderId`, `recipientId`, `type` (text / file / voice / system), `content`,
+  `attachments[]` (`objectKey`, `fileName`, `mimeType`, `size`, `durationMs` của
+  tin thoại), `clientMessageId`, `readAt`, `replyTo` (`messageId`, `senderId`,
+  `excerpt`, `hasAttachments`, `type` — chụp lúc gửi), `reactions[]` (`userId`,
+  `emoji`, `createdAt`; mỗi người tối đa một), `recalledAt` (thu hồi: hai bên
+  không thấy nội dung, document giữ nguyên làm bằng chứng), `changedAt` (lần
+  cuối thứ hai bên thấy đổi: gửi, đọc, cảm xúc, thu hồi), `createdAt`. Index
+  (`conversationId`, `_id`), (`conversationId`, `changedAt`), (`recipientId`, `readAt`).
   Mỗi document còn mang luôn **trạng thái gửi hint** của chính nó (`notify`, xem
   §4 phần realtime) thay vì một bảng outbox riêng như hệ thống tương tự: Mongo local chạy một
   node, không có transaction nhiều document, nên gộp vào một `insertOne` là cách
@@ -566,7 +662,8 @@ chồng lên phiên đã đặt lịch. Ngoài ra, code kiểm tra giờ đặt 
   Nhờ vậy mỗi object dưới `consultation-attachments/{conversationId}/` luôn
   thuộc về một tin nhắn có thật, không cần staging. Kiểm tra theo đúng thứ tự:
   được phép nhắn trong phòng (giống tin nhắn chữ) → rỗng/quá 10MB → magic bytes
-  (`common/file-signature.ts`, nhận PDF/JPG/PNG/WEBP) → mới tải lên, nên file bị
+  (`common/file-signature.ts`, nhận PDF/JPG/PNG/WEBP; tin thoại dùng
+  `detectAudioMimeType` riêng) → mới tải lên, nên file bị
   từ chối không để lại gì. Không có chú thích thì `content` là tên file, để hộp
   thư có cái mà xem trước.
   **Quyền xem theo cuộc trò chuyện, không theo người tải lên**: chat AI suy ra
@@ -666,6 +763,8 @@ erDiagram
     int reminderBeforeMinutes
     int scheduleHorizonDays
     int joinEarlyMinutes
+    int roomGraceMinutes
+    int noShowCancelMinutes
     int earningHoldHours
     bigint minWithdrawalAmount
     bigint dailyWithdrawalLimit
@@ -703,6 +802,10 @@ erDiagram
   Chốt đơn trong transaction có khoá dòng; `paid` thắng mọi trạng thái khác
   (tiền đã về thì luôn cộng ví), số tiền cổng báo khác số trên đơn → `failed`,
   không cộng.
+- **Nạp từ app mobile** (`client: app`): cổng quay về
+  `APP_TOPUP_RETURN_URL/:orderCode` (mặc định `legalmate://topup-result`),
+  in-app browser của app bắt URL đó và tự đóng; xác nhận vẫn bằng cách hỏi lại
+  cổng như trên.
 - **Người dùng huỷ lệnh đang chờ** (`POST /wallets/me/topups/:orderCode/cancel`):
   nút "Quay về" của MoMo sandbox chỉ tải lại trang MoMo, nên LegalMateVN có nút huỷ
   riêng (trang kết quả, dải nhắc trên trang Nạp tiền khi bấm Back của trình
@@ -725,6 +828,32 @@ erDiagram
   lệnh khi admin chưa xử lý, đối xứng với nút huỷ đơn nạp). Giá trị enum khai
   báo theo đúng thứ tự đó nên `ORDER BY status` cho ra hàng đợi admin (chờ
   duyệt lên đầu) mà không cần cột phụ.
+- **Xác nhận rút tiền bằng email.** Đặc tả muốn OTP cho giao dịch nhạy cảm;
+  thay SMS (Firebase tính tiền từng tin) bằng mã gửi tới email đã được
+  Keycloak xác thực lúc đăng ký (`keycloak-auth.md`). Mã do **backend** gửi qua
+  SMTP (`MailService`), không phải Keycloak: Keycloak chỉ gửi mail cho việc của
+  tài khoản (xác thực email, đặt lại mật khẩu), không có API gửi mã cho một
+  giao dịch của ứng dụng. Hai bước, giống inquiry → confirm của hệ thống tương tự:
+  1. `POST /wallets/me/withdrawals/code { bankAccountId, amount }` kiểm tra
+     yêu cầu y như lúc tạo thật (tài khoản của chính mình, tối thiểu, hạn mức
+     ngày, số dư) mà **không** động tới tiền, rồi gửi mã 6 số. Yêu cầu chắc
+     chắn bị từ chối thì không gửi mã.
+  2. `POST /wallets/me/withdrawals { bankAccountId, amount, code }` mới tạo
+     lệnh và giữ tiền như trước.
+  - Mã gắn với **đúng tài khoản và số tiền** đã xin (đổi một trong hai là mã
+    không dùng được), hiệu lực 10 phút (dài hơn 2 phút SMS của hệ thống tương tự vì mail
+    có thể tới chậm), sai 5 lần là mã chết, dùng một lần, mã mới vô hiệu mã
+    cũ. Mã đang chờ nhập thì phải đợi 60 giây mới xin mã mới (chống spam
+    mail); mã đã dùng để rút thì xin mã mới ngay được.
+  - Bảng `WithdrawalCodes` (migration 051) chỉ lưu sha256 của `id:mã`. Lấy mã
+    bằng `UPDATE … WHERE "usedAt" IS NULL AND attempts < 5 AND "expiresAt" >
+    now()` có điều kiện nên hai lần bấm cùng một mã chỉ một lần qua; tạo lệnh
+    thất bại (số dư đổi ngay giữa hai bước) thì trả mã lại để thử tiếp.
+  - Mail ghi số tiền và 4 số cuối tài khoản nhận, để một mã không ai xin trông
+    ra ngay là có người đang thử rút tiền, kèm lời dặn đổi mật khẩu.
+  - Mã là dữ liệu cá nhân: ẩn danh hoá xoá `WithdrawalCodes` của tài khoản (§7).
+  - `WithdrawalService.create` giữ nguyên chữ ký (test e2e gọi thẳng); qua HTTP
+    chỉ tới được nó bằng `WithdrawalCodeService.confirm`.
 - **Chi hộ tự động qua PayOS (bước 5.10).** Admin vẫn là người duyệt — nút
   "Chi qua PayOS" chỉ thay việc mở app ngân hàng gõ tay, chứ tiền không tự đi
   khi người dùng bấm rút. Chi tay vẫn còn nguyên, dùng khi chưa cấu hình kênh
@@ -791,13 +920,62 @@ erDiagram
   qua sổ cái lệnh rút còn `pending`. Mỗi bảng tiền mới trỏ tới `Users` phải
   được thêm vào `removeDemoData` cùng lúc với migration của nó.
 - **Luật sư không nạp tiền.** Ví của họ chỉ đầy lên từ thu nhập, và trang nạp
-  tiền nằm ở khu khách hàng mà cổng luật sư không có lối sang (§2), nên
-  `/lawyer/wallet` không có nút nạp và `RequireWalletOwner` đưa luật sư về
-  `/lawyer/wallet` nếu họ tự gõ địa chỉ trang nạp.
+  tiền nằm ở khu khách hàng mà luật sư không vào được (§2), nên
+  `/lawyer/wallet` không có nút nạp và luật sư tự gõ địa chỉ trang nạp thì
+  `SiteShell` đưa về `/lawyer/wallet`.
 - **Hạn mức ngày** tính theo ngày dương lịch giờ Việt Nam, cộng các lệnh
   `pending` + `paid` trong ngày; lệnh bị từ chối hoặc huỷ đã trả tiền về ví nên
   không tính. Tham khảo hệ thống tương tự: họ không có hạn mức ngày và tự ghi `TODO` về
   nguy cơ rửa tiền.
+
+### 3.4. Hóa đơn
+
+Nền tảng là bên bán dịch vụ tư vấn: khách trả nền tảng toàn bộ giá, phần của
+luật sư là chi phí của nền tảng (giống flow 5 của hệ thống tương tự). Vì vậy khách nhận
+**một hóa đơn GTGT cho toàn bộ giá, đã gồm thuế**, lập khi phiên tư vấn
+**hoàn tất** — thời điểm hoàn thành cung cấp dịch vụ (Nghị định 123/2020,
+Điều 9, khoản 2). Nạp ví không có hóa đơn (tiền trả trước, chưa mua gì).
+Luật sư không nhận hóa đơn: phí nền tảng đã nằm trong hóa đơn của khách, phí
+rút tiền đang bằng 0.
+
+- **`Invoices`** (migration 059): ký hiệu, số, mã tra cứu, `consultationId`,
+  `userId`, ngày lập, thông tin bên bán và người mua **chép tại thời điểm
+  lập**, tên dịch vụ, `amountBeforeTax + vatAmount = totalAmount`, thuế suất,
+  trạng thái `issued` / `cancelled` / `replaced`, `replacesInvoiceId`,
+  `emailedAt`. Mỗi phiên chỉ có một hóa đơn `issued` (unique index một phần).
+- **`InvoiceSeries`**: bộ đếm số hóa đơn theo ký hiệu, tăng bằng upsert nên
+  hai phiên hoàn tất cùng lúc vẫn ra số liên tiếp, không trùng, không nhảy.
+- **Ký hiệu** theo Thông tư 78/2021, Điều 4: `1K26TLM` = hóa đơn GTGT (`1`),
+  không có mã của cơ quan thuế (`K` — nền tảng không gửi hóa đơn lên cơ quan
+  thuế nên không tự in mã CQT), năm lập (`26`, số đếm lại từ 1 mỗi năm), `T`,
+  hai chữ do bên bán chọn (`INVOICE_SERIES_SUFFIX`).
+- **Thuế**: giá dịch vụ đã gồm VAT (`INVOICE_VAT_PERCENT`, mặc định 10%); tiền
+  thuế làm tròn tới đồng, phần còn lại là tiền trước thuế.
+- **Hoàn tiền sau tranh chấp** (§7 báo cáo): hoàn toàn bộ → hóa đơn `cancelled`;
+  hoàn một phần → hóa đơn cũ `replaced`, lập hóa đơn thay thế cho số tiền khách
+  thực trả, ghi "Thay thế cho hóa đơn ký hiệu …, số …, ngày …".
+- **PDF** dựng bằng pdfmake (font Roboto có đủ dấu tiếng Việt, QR vẽ sẵn) từ
+  bản ghi mỗi lần tải, không lưu MinIO. Hóa đơn đã hủy / bị thay thế có dấu
+  "ĐÃ HỦY" / "ĐÃ BỊ THAY THẾ".
+- **Gửi email**: lập trong transaction hoàn tất phiên; cron mỗi phút gửi PDF
+  đính kèm cho hóa đơn chưa gửi (thử lại tới 3 ngày), tắt khi chưa cấu hình SMTP.
+- **Tra cứu**: `GET /invoices/lookup/:code` và `/invoices/lookup/:code/pdf`
+  công khai — mã tra cứu (10 ký tự, không có 0/O/1/I) là đủ, như trang tra cứu
+  của các nhà cung cấp hóa đơn điện tử; QR trên hóa đơn dẫn tới trang web
+  `/invoices/lookup?code=…`. Khách thấy hóa đơn của phiên trong trang chi tiết phiên (`invoices` của `GET /consultations/:slug`), như hóa đơn nằm trong chi tiết đơn hàng trên Shopee.
+- **Admin** (`/admin/invoices`, giống trang hóa đơn của các trang quản trị tương tự): danh
+  sách mọi hóa đơn, tìm theo tên/email người mua, số hóa đơn hoặc mã tra cứu,
+  lọc trạng thái và ngày lập, thẻ tổng (số hóa đơn còn hiệu lực, doanh thu
+  trước thuế, thuế GTGT, tổng tiền — chỉ tính hóa đơn `issued`), xem PDF, gửi
+  lại email. Admin không tự hủy được hóa đơn: hủy / thay thế chỉ đi qua quyết
+  định khiếu nại, để hóa đơn luôn khớp với tiền.
+- **App**: thẻ "Hóa đơn" trong chi tiết phiên của khách, bấm mở PDF trong app
+  (`/invoices/:code`), nút chia sẻ để lưu hoặc gửi đi.
+- **Bên bán**: `INVOICE_SELLER_NAME`, `INVOICE_SELLER_TAX_CODE`,
+  `INVOICE_SELLER_ADDRESS`, `INVOICE_SELLER_PHONE`, `INVOICE_SELLER_EMAIL`;
+  dòng nào không cấu hình thì không in.
+- Cột `provider` (`internal`) để chừa chỗ cho nhà cung cấp hóa đơn điện tử thật
+  (MISA meInvoice, M-Invoice… cần pháp nhân và tài khoản).
 
 ## 4. Vòng đời phiên tư vấn
 
@@ -813,6 +991,9 @@ stateDiagram-v2
   confirmed --> in_progress : tới startAt
   in_progress --> cancelled : tới endAt mà luật sư vắng mặt
   in_progress --> completed : luật sư nộp kết quả tư vấn
+  in_progress --> awaiting_summary : phòng đóng (endAt + roomGraceMinutes) chưa có kết quả
+  awaiting_summary --> completed : luật sư nộp kết quả tư vấn
+  awaiting_summary --> cancelled : admin huỷ và hoàn tiền
   completed --> disputed : user khiếu nại trong 72 giờ
   disputed --> completed : admin xử lý xong
   rejected --> [*]
@@ -828,9 +1009,9 @@ stateDiagram-v2
 | Luật sư nhận | `confirmed`, tới `startAt` cron chuyển `in_progress` | `in_progress` ngay; `startAt` = lúc nhận, `endAt` = lúc nhận + thời lượng |
 | Huỷ | User hoặc luật sư, khi `requested`/`confirmed`, chậm nhất 30 phút trước `startAt`; hoàn 100% | User huỷ khi luật sư chưa nhận; hoàn 100% |
 | Bị từ chối / hết hạn | Hoàn 100% | Hoàn 100%, gợi ý luật sư khác đang sẵn sàng |
-| Vắng mặt | Tới `endAt` mà không có sự kiện `lawyer_joined`: `cancelled`, hoàn 100%, `noShowCount + 1`. User vắng mà luật sư có mặt: phiên vẫn tính | Như đặt lịch |
-| Kết thúc | Luật sư nộp kết quả tư vấn (được nộp sớm). Sau `endAt` chưa nộp thì hệ thống nhắc, admin thấy danh sách quá hạn, tiền vẫn giữ | Như đặt lịch |
-| Nhắn tin | Từ `startAt - joinEarlyMinutes` (phiên đã `confirmed`) tới khi phiên kết thúc | Chỉ khi `in_progress` |
+| Vắng mặt | Luật sư có mặt (`lawyer_joined`) khi, từ `startAt`, gửi tin nhắn đầu tiên (chữ, tệp, tin thoại) hoặc gọi đi / nghe máy (gọi mà khách không nghe vẫn tính); chỉ mở phòng chat không tính (trước đây mở phòng là có mặt; hệ thống tương tự tính bác sĩ vào phòng gọi, chat ngay thì tin nhắn đầu tiên). `startAt + noShowCancelMinutes - 5 phút` chưa có mặt: nhắc luật sư `consultation_absence_reminder`. `startAt + noShowCancelMinutes` (10 phút) chưa có mặt: báo khách `consultation_absence_cancellable`, trang chi tiết có "Huỷ và hoàn tiền" (`POST /consultations/:slug/cancel-absent`): `cancelled`, hoàn 100%, `noShowCount + 1`. Tới `endAt` vẫn chưa có mặt: cron huỷ như vậy. Hai cách huỷ này là phiên `cancelled` duy nhất có `cancelledById` null, view trả `lawyerNoShow` để nói đúng lý do. Số lần vắng mặt hiện ở hồ sơ luật sư của admin. User vắng mà luật sư có mặt: phiên vẫn tính | Như đặt lịch |
+| Kết thúc | Luật sư nộp kết quả tư vấn (được nộp sớm). Phòng còn mở thêm `roomGraceMinutes` (5 phút) sau `endAt` để nói nốt, rồi đóng: không nhắn, không gọi nữa, cuộc gọi đang diễn ra bị ngắt, phiên chuyển sang `awaiting_summary` (Chờ kết quả, tab riêng ở danh sách của hai bên; không giữ lịch của ai, tức không nằm trong ràng buộc trùng giờ; vẫn chặn xoá tài khoản; khách đặt lịch tiếp được). Lúc phòng đóng mà chưa có kết quả thì khách nhận `consultation_ended` ("luật sư sẽ gửi kết quả"), luật sư nhận `summary_required`, nhắc lại sau 1 giờ và 24 giờ tính từ `endAt`; admin thấy danh sách quá hạn, tiền vẫn giữ. Phòng đóng thì luật sư hết `busy` | Như đặt lịch |
+| Nhắn tin | Từ `startAt - joinEarlyMinutes` (phiên đã `confirmed`) tới `endAt + roomGraceMinutes` | Chỉ khi `in_progress`, tới `endAt + roomGraceMinutes` |
 | Đổi lịch | Chưa có trong bản đầu: huỷ rồi đặt lại | Không áp dụng |
 
 Luật sư huỷ phiên được tính vào `cancelCount` để admin theo dõi.
@@ -868,13 +1049,61 @@ bên thành công, bên kia nhận 409.
 | Luật sư | `…/reject` (lý do tuỳ chọn, lưu ở `cancelReason`) | như trên | `rejected`, hoàn tiền, báo khách kèm số tiền |
 | Khách | `POST /consultations/:slug/cancel` (lý do tuỳ chọn) | `requested`/`confirmed`, trước giờ hẹn `cancelCutoffMinutes` | `cancelled`, hoàn tiền, báo luật sư |
 | Luật sư | `…/cancel` (bắt buộc lý do) | chỉ `confirmed`, trước mốc trên | `cancelled`, hoàn tiền, `cancelCount + 1`, báo khách |
-| Luật sư | `…/summary` (tóm tắt, căn cứ pháp lý, khuyến nghị: bắt buộc cả ba) | `in_progress` (nộp sớm được) | `completed`, giải ngân (`released`, `settleAt`), `completedCount + 1`, báo khách |
+| Luật sư | `…/summary` (tóm tắt, căn cứ pháp lý, khuyến nghị: bắt buộc cả ba) | `in_progress` (nộp sớm được) hoặc `awaiting_summary` | `completed`, giải ngân (`released`, `settleAt`), `completedCount + 1`, báo khách |
 
-Danh sách: khách `GET /consultations?tab=upcoming|past`; luật sư
-`GET /lawyer/consultations?tab=requests|upcoming|past` (yêu cầu sắp hết hạn
-lên đầu). Mỗi phiên trả kèm `actions` (được huỷ không, đến mấy giờ; được
+Danh sách: khách `GET /consultations?tab=upcoming|in_progress|awaiting_summary|past`
+(Sắp tới = `requested`/`confirmed`, giờ hẹn gần nhất lên đầu; Đang diễn ra =
+`in_progress`; Chờ kết quả = `awaiting_summary`, phiên chờ lâu nhất lên đầu;
+Đã qua = phiên đã kết thúc, **phiên vừa kết thúc lên đầu**);
+luật sư `GET /lawyer/consultations?tab=requests|upcoming|in_progress|awaiting_summary|past`
+(yêu cầu sắp hết hạn lên đầu; Sắp tới = `confirmed`; Đang diễn ra, Chờ gửi
+kết quả và Đã qua như của khách — tab Đang diễn ra của luật sư thêm sau, trước đó phiên đang
+diễn ra nằm lẫn trong Sắp tới). "Vừa kết thúc" đọc cột
+`statusChangedAt`: mỗi lần đổi trạng thái (cùng lúc ghi sự kiện
+`STATUS_CHANGED`) thì đóng dấu giờ (migration 052), nên phiên vừa huỷ, vừa
+hoàn thành, vừa bị khiếu nại nằm trên cùng. Không dùng `updatedAt` vì cron
+chốt thu nhập cũng sửa dòng đó vài ngày sau. Mỗi phiên trả kèm `actions` (được huỷ không, đến mấy giờ; được
 nhận/từ chối, nộp kết quả không) để giao diện khỏi tự suy luận quy tắc. Tài
 khoản đã xoá vẫn thấy trong danh sách của bên kia, tên hiện "Tài khoản đã xoá".
+
+**Đặt lịch tiếp** (`rebook` trong `GET /consultations/:slug`, quy tắc thuần
+`isRebookable` / `rebookOffer` ở `consultation-booking.rules.ts`). Phiên đã
+kết thúc thì phòng chat chỉ còn để đọc lại, nên trang chi tiết đưa luôn một
+nút mở lại bảng đặt lịch của chính luật sư đó, chọn sẵn gói dịch vụ của
+phiên cũ — khách chỉ còn chọn giờ. Backend không đặt gì ở bước này, chỉ trả gợi ý:
+
+- Chỉ có khi phiên đã xong hẳn (`completed`, `cancelled`, `rejected`,
+  `expired`). Phiên còn sống thì chỗ để nói tiếp là phòng chat, nên `rebook`
+  là `null`; phiên `disputed` cũng `null` vì hai bên giải quyết khiếu nại
+  trước đã.
+- `serviceId` là gói của phiên cũ nếu luật sư còn mở gói đó, không thì `null`
+  và bảng đặt lịch tự mở gói đầu tiên (gói cũ đã tắt hoặc đổi giá thành dòng
+  mới).
+- `mode` là nửa nào của bảng đặt lịch được mở. Chỉ `instant` khi yêu cầu tư vấn
+  ngay gửi lúc này sẽ nhận được: phiên cũ là tư vấn ngay, gói cũ còn bật
+  `allowInstant`, luật sư đang `available_now` **và** không bận (không có phiên
+  nào `in_progress` — `busy` suy ra chứ không lưu, giống
+  `LawyerPresenceService`). Các trường hợp còn lại là `scheduled`, vì đặt lịch
+  hẹn lúc nào cũng có giờ để chọn; khách không bị rơi vào cái tab chỉ biết báo
+  "luật sư hiện không sẵn sàng". Phiên cũ là đặt lịch thì vẫn mở đặt lịch kể cả
+  khi luật sư đang rảnh — giữ đúng ý khách lần trước.
+- `blockedReason` = `lawyer_unavailable` khi luật sư không thuê được nữa (hồ
+  sơ không còn `approved`, tài khoản bị khoá hoặc đã xoá, hoặc tắt
+  `isAcceptingRequests`), `no_service` khi không còn gói nào đang bật. Hai
+  trường hợp này hiện câu giải thích thay vì một cái nút dẫn vào chỗ không đặt
+  được. Điều kiện lấy đúng theo `findBookableServiceOrThrow` của
+  `ConsultationBookingService`, nên gợi ý không bao giờ rộng hơn cái mà
+  `POST /consultations` cho phép.
+- Trùng lịch không kiểm ở đây: bảng đặt lịch chỉ hiện giờ còn trống, và
+  `POST /consultations` kiểm lại tất cả — hai ràng buộc `EXCLUDE` phân biệt
+  luật sư bận với chính khách bận (khách đã có phiên khác cùng giờ, kể cả với
+  luật sư khác). Đặt lịch tiếp đi đúng một đường với đặt lịch lần đầu, không
+  có đường riêng nào.
+
+Giao diện: link mang `?mode=&service=&channel=&from=rebook#booking`
+(`lib/booking-prefill.ts`, cùng cơ chế với form AI điền sẵn ở bước 9c).
+`from=rebook` chỉ để bảng đặt lịch ghi đúng câu "đã chọn sẵn gói dịch vụ và
+hình thức của phiên trước" thay vì câu của trợ lý AI.
 
 ### Luồng tư vấn ngay
 
@@ -937,8 +1166,8 @@ sequenceDiagram
   tương tác thì bỏ qua, hộp thoại và đồng hồ đếm ngược vẫn là lời báo chính.
 - Danh sách luật sư (`GET /lawyers?availableNow=true`) dùng đúng các điều kiện
   trên, để ai hiện trong danh sách thì gửi yêu cầu được. Trang công khai và thẻ
-  luật sư hiện `busy` khi luật sư có phiên đang diễn ra (`busy` không đè
-  `offline`).
+  luật sư hiện `busy` khi luật sư có phiên đang diễn ra mà phòng chưa đóng
+  (`busy` không đè `offline`).
 
 ### Trạng thái sẵn sàng của luật sư
 
@@ -950,8 +1179,8 @@ stateDiagram-v2
   available_now --> online : tắt tư vấn ngay
   available_now --> busy : phiên bắt đầu
   online --> busy : phiên đặt lịch bắt đầu
-  busy --> available_now : phiên kết thúc, vẫn bật
-  busy --> online : phiên kết thúc, đã tắt
+  busy --> available_now : phòng đóng (endAt + ân hạn), vẫn bật
+  busy --> online : phòng đóng (endAt + ân hạn), đã tắt
   online --> offline : mất kết nối 2 phút
   available_now --> offline : mất kết nối 2 phút
 ```
@@ -961,7 +1190,8 @@ một kết nối socket mở sẵn: còn tab nào của luật sư gửi nhịp
 `online`. Cron mỗi phút hạ `offline` khi `lastSeenAt` quá 2 phút.
 
 **Chỉ lưu `offline` / `online` / `available_now`; `busy` suy ra lúc đọc** từ việc
-luật sư có phiên nào đang `in_progress`. Nếu lưu `busy` thì phải nhớ lúc xong
+luật sư có phiên nào đang `in_progress` mà phòng chưa đóng (`endAt +
+roomGraceMinutes` chưa tới; còn nợ kết quả không tính là bận). Nếu lưu `busy` thì phải nhớ lúc xong
 phiên quay về đâu, và mất trạng thái đó khi server restart; suy ra thì không bao
 giờ kẹt. Luật sư tự bật/tắt `available_now` ở `PATCH /lawyers/me/availability`
 (đang `offline` thì bỏ qua, vì không có đường nào tới họ).
@@ -1054,6 +1284,19 @@ Riêng admin đọc bằng chứng tranh chấp thì
 `GET /admin/consultations/:slug/messages` trả **toàn bộ** tin của đúng phiên
 đó, không phân trang.
 
+**Danh sách hội thoại theo trang** (`GET /conversations/threads?cursor=&limit=&q=`).
+Cột hội thoại bên trái của web (trang tin nhắn hai bên và dock) và hộp thư của app mobile tải 20 dòng
+đầu, cuộn tới cuối thì lấy trang tiếp, như lịch sử trợ lý AI. Thứ tự là
+`lastMessageAt DESC NULLS LAST, id DESC`; cursor là `"<lastMessageAt ISO hoặc
+rỗng>|<id>"` của dòng cuối trang, so khớp chính xác vì `lastMessageAt` ghi từ
+`Date` của JS (mili giây). Một hội thoại có tin mới chỉ đi *lên*, nên trang sau
+không lặp dòng. Ô tìm kiếm hỏi server (`q`, `unaccent(LOWER(...)) LIKE` trên tên người bên kia
+như các ô tìm tên khác: không phân biệt dấu và hoa thường, "vinh" ra "Vĩnh"; ký
+tự `%` `_` là chữ thường), nên tìm thấy cả hội thoại chưa tải; tài khoản đã xoá không còn tên để khớp. Một lượt đồng bộ chỉ nạp lại trang
+đầu và đặt lên phần đã cuộn tới, giữ nguyên cursor của trang kế. Người bên kia
+của cả trang lấy trong một truy vấn. Không còn route trả toàn bộ hộp thư
+(`GET /conversations` đã bỏ).
+
 **Đồng bộ** (`GET /realtime/chat-sync?cursor=&limit=`). Quét tin nhắn của chính
 mình, mới nhất trước, phân trang bằng cursor đặc (base64 của `ownerId` +
 `_id`): cursor chỉ để đi tiếp, quyền luôn lấy từ token, và cursor của người khác
@@ -1081,9 +1324,11 @@ chat có đường lùi (hỏi lại backend thay cho tiếng gõ cửa), còn t
 không có gì thay được đường truyền. Nên Agora tắt là nút gọi tắt theo, chat vẫn
 chạy y như cũ.
 
-**Ai gọi được, khi nào.** Chỉ hai bên của phiên, chỉ khi phiên `in_progress` và
-phiên được thuê dạng `channel = call` — tức là khách đã chọn "nhắn tin + gọi
-điện" lúc đặt (§3.1). Phòng chat mở sớm `joinEarlyMinutes` (§1) nhưng gọi thì
+**Ai gọi được, khi nào.** Chỉ hai bên của phiên, chỉ khi phiên `in_progress`
+mà phòng chưa đóng (`endAt + roomGraceMinutes`, §4 "Kết thúc"; tới mốc đó cron
+dọn cuộc gọi ngắt cuộc đang diễn ra với `session_ended`) và
+phiên được thuê dạng `channel = call` — tức là gói dịch vụ lúc thuê cho gọi
+điện (§3.1). Phòng chat mở sớm `joinEarlyMinutes` (§1) nhưng gọi thì
 không, vì cuộc gọi ăn vào giờ tư vấn thật. Phiên `channel = chat` không gọi
 được: khách thuê hình thức nào thì dùng đúng hình thức đó. Phòng
 chat trả thêm `canCall` và `callBlockedReason` (`not_a_call_service`,
@@ -1174,6 +1419,30 @@ thuần tiếng trông y như trước. Không thêm cột nào để ghi "cuộ
 `durationSeconds` đã đủ làm bằng chứng, và bật/tắt camera giữa chừng thì một cờ
 cũng không mô tả nổi.
 
+**Cuộc gọi trong luồng tin.** Như Messenger/Zalo, mỗi cuộc gọi đã đóng thành
+một dòng giữa các tin nhắn: tin `type: 'call'` trong `consultation_messages`
+do backend ghi (`CallMessageService`) ngay sau khi `end()` hoặc cron đóng cuộc
+gọi, trước khi rung bên kia. Người gửi là **người gọi**, người nhận là người
+được gọi, nên dòng nằm bên phía người gọi và đi qua đúng đường của một tin
+thường: hint, số chưa đọc, dòng tin cuối trong hộp thư, đồng bộ. Tin mang
+`call: { callId, outcome, durationSeconds }`, `content` rỗng. `outcome` tính
+một lần lúc đóng (`callOutcome` trong `consultation-call.rules.ts`): đã bắt
+máy là `answered` (kể cả bị cắt vì hết phiên), từ chối là `declined`, còn lại
+(hết giờ đổ chuông, người gọi huỷ, hết phiên lúc đang đổ chuông) là `missed`.
+Mỗi bên tự diễn đạt: `missed` là "Cuộc gọi nhỡ" (chữ đỏ) với người được gọi và
+"Không có người trả lời" với người gọi; `declined` là "Bạn đã từ chối cuộc gọi" /
+"Cuộc gọi bị từ chối"; `answered` là "Cuộc gọi đi / đến · 12 phút 30 giây". Chỉ
+cuộc gọi nhỡ để chưa đọc cho người bị nhỡ; các kiểu khác `readAt` là lúc đóng
+vì cả hai đều đã thấy. Hộp thư dùng `previewOfCall` ("Cuộc gọi · 5 phút",
+"Cuộc gọi nhỡ"). Chỉ ghi "Cuộc gọi", không tách thoại / video, vì backend
+không biết cuộc gọi có bật camera (mục trên). Không trả lời, thả cảm xúc hay
+thu hồi được (`message.cannotActOnCall`), và "Đã xem" không gắn vào nó.
+Mongo không nằm trong transaction Postgres của cuộc gọi, nên dòng được ghi sau
+khi cuộc gọi đã đóng, với `clientMessageId = call-<id>`: ghi lại (cron chạy lại,
+thử lại) vẫn chỉ một dòng; ghi hỏng thì chỉ log, không làm hỏng việc cúp máy.
+Không tạo dòng cho các cuộc gọi trước khi có tính năng này (chốt 2026-11-26).
+Bản ghi hội thoại của admin hiện dòng này với người gọi là người gửi.
+
 **Kiểm tới đâu được.** `RtcTokenBuilder` chỉ là phép ký, không gọi ra ngoài,
 nên e2e dựng được token bằng App ID/Certificate giả (32 ký tự hex) và kiểm trọn
 vòng một cuộc gọi qua service thật: tạo, bắt máy, cúp, thời lượng, không ai
@@ -1181,6 +1450,42 @@ bắt, phiên sai trạng thái, người ngoài. Âm thanh thật thì cần Ag
 Playwright chỉ kiểm phần giao diện quyết định được tại chỗ (nút gọi hiện/ẩn
 đúng, lý do khi không gọi được, bấm gọi mở đúng cửa sổ, và chuông hiện trên một
 trang không liên quan gì tới cuộc trò chuyện rồi nhận máy mở cửa sổ).
+
+### Push lên app mobile (FCM)
+
+Bước 9 của app (`mobile-app.md`). Khi app đang mở thì hint Agora và polling
+đã đủ; push là đường duy nhất báo tin cho một điện thoại đang để app ở nền
+hoặc đã tắt app.
+
+- **Thiết bị**: bảng `PushTokens` (migration 053: `userId` → `Users` ON DELETE
+  CASCADE, `token` unique, `platform` android/ios, `language` vi/en,
+  `lastSeenAt`), tách khỏi `RealtimeDevices` vì dòng ở đó hết hạn đúng lúc
+  app tắt. `POST /push/tokens` đăng ký hoặc làm mới (token đã thuộc tài khoản
+  khác thì chuyển sang tài khoản mới: máy đổi người dùng), `POST
+  /push/tokens/remove` trước khi đăng xuất (token đi trong body, không nằm
+  trên URL). Chỉ khách và luật sư; FCM báo token chết thì xoá.
+- **Gửi gì**: mọi dòng chuông (`Notifications`) của người nhận, cộng hai push
+  riêng của cuộc gọi: `ringing` (ai gọi, phiên nào, `ringingUntil`, sống tới
+  lúc hết đổ chuông) và `ended` (gỡ màn đổ chuông). Push chỉ mang id, `type`
+  và `data` của chuông, không mang nội dung tin nhắn (như hệ thống tương tự). Android nhận
+  push chỉ có dữ liệu và app tự hiện thông báo bằng đúng câu của chuông trong
+  app; iOS không đánh thức app cho push chỉ dữ liệu nên kèm một câu chung
+  theo nhóm (tin nhắn, cuộc gọi, lịch hẹn, ví...) theo ngôn ngữ của máy, không
+  có tên người hay tên dịch vụ trên màn hình khoá.
+- **Outbox, không gửi trong transaction**: nhiều chuông được ghi trong
+  transaction của nghiệp vụ; gửi ngay có thể báo một việc rồi bị rollback.
+  `Notifications.pushedAt` (null = chưa gửi, các dòng có trước migration được
+  đánh dấu đã gửi) là outbox: ghi chuông chỉ "huých" `PushDispatcherService`
+  (0,3 giây và 3 giây sau), dispatcher nhận các dòng đã commit bằng `UPDATE …
+  WHERE id IN (SELECT … FOR UPDATE SKIP LOCKED) RETURNING`, hai instance không
+  gửi trùng; cứ 30 giây quét lại phòng khi huých sớm quá. Chuông quá 10 phút
+  chưa gửi thì bỏ, không gửi tin cũ.
+- **Ưu tiên**: yêu cầu tư vấn ngay và cuộc gọi gửi ưu tiên cao, hạn sống ngắn
+  (5 phút / tới lúc hết đổ chuông); còn lại ưu tiên thường, sống 1 ngày.
+- **Cấu hình**: `FIREBASE_SERVICE_ACCOUNT_BASE64` (service account JSON của
+  Firebase, base64) hoặc `FIREBASE_SERVICE_ACCOUNT_FILE`. Không đặt thì push
+  tắt, mọi thứ khác chạy như cũ. Firebase gói miễn phí (Spark) đủ dùng; push
+  iOS thật cần thêm APNs key trong Firebase (tài khoản Apple Developer).
 
 ## 5. Kiểm duyệt luật sư
 
@@ -1197,8 +1502,26 @@ stateDiagram-v2
 |---|---|---|---|---|
 | `draft` | ✓ | ✓ | ✓ | ✓ |
 | `pending` | ✗ | ✗ | ✗ | ✗ |
-| `approved` | ✓ | ✗ (qua yêu cầu cập nhật) | ✗ (qua yêu cầu cập nhật) | ✗ |
+| `approved` | ✗ (qua yêu cầu cập nhật) | ✗ (qua yêu cầu cập nhật) | ✗ (qua yêu cầu cập nhật) | ✗ |
 | `rejected` | ✓ | ✓ | ✓ | ✓ |
+
+**Hồ sơ đã duyệt chỉ đổi qua yêu cầu cập nhật** (Hoàng, 2026-11-26). Mọi
+trường của hồ sơ hành nghề là thứ admin đã xác nhận khi duyệt, không riêng số
+chứng chỉ: sửa thẳng thì luật sư tự nâng lên "50 năm kinh nghiệm" hay thêm lĩnh
+vực chưa được kiểm mà khách vẫn thấy dấu "Đã xác minh". Nên sau khi duyệt,
+`PATCH /lawyers/me` từ chối mọi trường (`lawyer.profileNeedsUpdateRequest`), và
+yêu cầu cập nhật (`LawyerVerificationRequests` loại `update`) mang cả giới
+thiệu, số năm kinh nghiệm, công ty luật, tỉnh/thành, lĩnh vực (kèm tên, để đọc
+lại không đổi nếu lĩnh vực bị đổi tên) bên cạnh số chứng chỉ, đoàn luật sư,
+học vấn/công tác và giấy tờ. Bắt đầu yêu cầu thì `proposedChanges` chép toàn bộ
+giá trị đang hiện; thay đổi là chỗ khác với hồ sơ. Gửi duyệt cần có thay đổi và
+hồ sơ sau cập nhật vẫn đủ điều kiện như lần gửi đầu (giới thiệu, kinh nghiệm,
+ít nhất 1 lĩnh vực…). Duyệt thì áp hết một lượt; lĩnh vực admin đã ẩn từ lúc
+gửi thì bị bỏ thay vì chặn việc duyệt. Yêu cầu gửi trước thay đổi này chỉ có số
+chứng chỉ và đoàn luật sư: các trường khác giữ nguyên khi duyệt. Tên, số điện
+thoại, ảnh đại diện là thông tin tài khoản, vẫn sửa thẳng. Code giữ tên
+`CredentialUpdate` cho yêu cầu này; giao diện gọi là "Cập nhật hồ sơ hành
+nghề".
 
 **Học vấn/công tác cũng là thông tin admin xác nhận** (bằng cấp, nơi công tác
 là căn cứ để khách tin hồ sơ "Đã xác minh"). Trước lần duyệt đầu luật sư sửa
@@ -1353,12 +1676,18 @@ không gây hại.
 | Hết hạn yêu cầu | `requested` và `respondBy <= now` | `expired`, hoàn tiền, báo user |
 | Bắt đầu phiên | `confirmed` và `startAt <= now` | `in_progress`, báo hai bên (luật sư `busy`: bước 4c/6) |
 | Nhắc lịch | `confirmed` và `startAt - reminderBeforeMinutes <= now < startAt`, chưa có `reminder_sent` `{kind: start}` | Thông báo + email hai bên (email gửi sau commit, lỗi mail không làm lại), ghi `reminder_sent` |
-| Kết thúc giờ phiên | `in_progress` và `endAt <= now`, chưa có `reminder_sent` `{kind: summary}` | Nhắc luật sư nộp kết quả (`summary_required`); xét vắng mặt từ bước 6 |
+| Nhắc luật sư vắng | `in_progress`, `startAt + noShowCancelMinutes - 5 phút <= now < endAt`, chưa `lawyer_joined`, chưa có `reminder_sent` `{kind: absence_lawyer}` | Nhắc luật sư `consultation_absence_reminder` `{minutes}` |
+| Báo khách được huỷ | `in_progress`, `startAt + noShowCancelMinutes <= now < endAt`, chưa `lawyer_joined`, chưa có `reminder_sent` `{kind: absence_client}` | Báo khách `consultation_absence_cancellable` |
+| Kết thúc giờ phiên | `in_progress` và `endAt <= now`, luật sư chưa có mặt | Vắng mặt: `cancelled`, hoàn 100% (từ bước 6) |
+| Phòng đóng | `in_progress` và `endAt + roomGraceMinutes <= now` | `awaiting_summary` (ghi `status_changed`); chưa có `reminder_sent` `{kind: summary}` thì báo khách `consultation_ended`, nhắc luật sư `summary_required`. Bản thân phòng đóng theo giờ, cron chuyển trạng thái và báo. Phiên quá giờ từ trước khi có trạng thái này được chuyển ở lần chạy đầu, không báo lại nếu đã nhắc |
+| Nhắc lại kết quả | `awaiting_summary`, `endAt` đã qua 1 giờ (và chưa quá 24 giờ) / đã qua 24 giờ, chưa có `reminder_sent` `{kind: summary_hour}` / `{kind: summary_day}` | Nhắc luật sư `summary_required`. Phiên đã quá 24 giờ chỉ nhận lời nhắc 24 giờ |
 | Chốt thu nhập | `settlementStatus = released`, `settleAt <= now`, không `disputed` | `pendingBalance` → `balance`, `settled` |
 | Đối soát đơn nạp (5 phút/lần) | `TopupOrders.pending` tạo quá 2 phút | Hỏi lại cổng: `paid` → cộng ví; huỷ/thất bại → cập nhật; quá `expiresAt` → `expired` |
 | Luật sư mất kết nối | `lastSeenAt` quá 2 phút | `offline` |
 
-**Xoá tài khoản.** Người dùng tự xoá (nhập lại mật khẩu, bắt buộc chọn một lý
+**Xoá tài khoản.** Người dùng tự xoá (nhập lại mật khẩu — tài khoản tạo bằng
+Google chưa đặt mật khẩu thì nhập mã 6 số gửi email, bảng `AccountDeletionCodes`,
+xem `keycloak-auth.md` mục "Đăng nhập bằng Google" —, bắt buộc chọn một lý
 do: không còn nhu cầu, đã dùng dịch vụ khác, trải nghiệm chưa tốt, lo ngại
 quyền riêng tư, hoặc lý do khác kèm ghi chú; lưu ở `Users.deletionReason` và
 `Users.deletionNote`) hoặc admin xoá đều là xoá mềm: ghi `Users.deletedAt`, tài khoản bị chặn ngay (đăng nhập, token đang
@@ -1368,7 +1697,7 @@ dùng, danh sách duyệt luật sư) và chỉ admin khôi phục được. M�
 
 | Giữ lại | Xoá |
 |---|---|
-| Hàng `Users` (id, role, ngày tạo, `deletedAt`, `anonymizedAt`, `deletionReason` để thống kê) | Ghi chú lý do khác (`deletionNote`), tên, email (đổi thành `deleted-<id>@deleted.invalid` để email thật đăng ký lại được), SĐT, mật khẩu, ngày sinh, ảnh đại diện, `BankAccounts` |
+| Hàng `Users` (id, role, ngày tạo, `deletedAt`, `anonymizedAt`, `deletionReason` để thống kê) | Ghi chú lý do khác (`deletionNote`), tên, email (đổi thành `deleted-<id>@deleted.invalid` để email thật đăng ký lại được), SĐT, mật khẩu, ngày sinh, ảnh đại diện, `BankAccounts`, `WithdrawalCodes`, **user Keycloak** (giữ email và mật khẩu; xoá sau transaction ẩn danh hoá, lỗi thì cron lượt sau xoá tiếp — `keycloak-auth.md`) |
 | Hàng `LawyerProfiles` (id, slug, điểm đánh giá, số phiên, lĩnh vực); `LawyerServices` (tắt `isActive`) | Giới thiệu, số chứng chỉ, đoàn luật sư, công ty, tỉnh; `LawyerExperiences`, `LawyerDocuments` (kèm file), `LawyerVerificationRequests`, `LawyerAvailabilities` |
 | Các bản ghi phải giữ ở bước 4–5: phiên tư vấn, đánh giá, giao dịch ví | `ChatSessions` + tin nhắn Mongo + file đính kèm, `Notifications`, `PasswordResetTokens` |
 
@@ -1519,10 +1848,11 @@ di chuyển từ màn ví, nạp tiền và rút tiền.
 | 2. Luật sư và kiểm duyệt | `Role.lawyer`, `LawyerProfiles`, `LawyerExperiences`, `LawyerDocuments`, `LawyerVerificationRequests`, `PracticeAreas`, `LawyerPracticeAreas`, `PlatformSettings`, `Notifications` |
 | 3. Dịch vụ và lịch | `LawyerServices`, `LawyerAvailabilities` (✅ migration 036) |
 | 4. Phiên tư vấn | `Consultations` kèm 2 ràng buộc `EXCLUDE` (✅ migration 037), `settlementStatus` / `settleAt` và `ConsultationEvents` (✅ migration 040), `Conversations`, cron |
-| 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions` (✅ migration 039), `TopupOrders` (✅ migration 041), `BankAccounts` và `WithdrawalRequests` (✅ migration 042), loại `account_deletion_refund` (✅ migration 043) |
+| 5. Ví và thanh toán | `Wallets` (+ 2 ví hệ thống), `WalletTransactions` (✅ migration 039), `TopupOrders` (✅ migration 041), `BankAccounts` và `WithdrawalRequests` (✅ migration 042), loại `account_deletion_refund` (✅ migration 043), `WithdrawalCodes` (✅ migration 051) |
 | 6. Chat realtime | `Conversations`, `RealtimeDevices`, `consultation_messages` (MongoDB, mang luôn trạng thái gửi hint), Agora Signaling thay cho Socket.IO (§4 phần realtime), trạng thái sẵn sàng, đổ chuông tư vấn ngay |
 | 7. Đánh giá, báo cáo | `Reviews` (✅ migration 038), `Reports` (✅ migration 044), xử lý tranh chấp |
 | 8. Gọi điện | `ConsultationCallSessions` (migration 046; Agora RTC trên nền signaling của bước 6) |
+| 10. Hóa đơn | `Invoices`, `InvoiceSeries` (migration 059) |
 | 9. AI gợi ý luật sư | Không thêm bảng: AI trả `status: "no_context"`, backend gợi ý luật sư theo `PracticeAreas` |
 
 Tư vấn ngay có dữ liệu từ bước 3–4, nhưng chỉ chạy trọn vẹn sau bước 6 (cần
@@ -1532,7 +1862,7 @@ realtime để đổ chuông và theo dõi `lastSeenAt`).
 `verification_rejected`, `consultation_requested`, `instant_request_incoming`,
 `consultation_confirmed`, `consultation_rejected`, `consultation_expired`,
 `consultation_cancelled`, `consultation_reminder`, `consultation_started`,
-`summary_required`, `consultation_completed`, `new_message`, `dispute_opened`,
+`summary_required`, `consultation_ended` (gửi khách lúc phòng đóng), `consultation_absence_reminder` (gửi luật sư chưa có mặt), `consultation_absence_cancellable` (gửi khách khi được huỷ vì luật sư vắng), `consultation_completed`, `new_message`, `dispute_opened`,
 `dispute_resolved`, `dispute_dismissed`, `report_submitted` (gửi admin), `report_resolved`, `review_received`, `review_updated` (gửi luật sư), `topup_succeeded`, `withdrawal_paid`, `withdrawal_rejected`.
 
 `data` của thông báo chỉ là tham số để frontend dựng câu trong ngôn ngữ người

@@ -1,22 +1,31 @@
+// First, before anything reads process.env: the rate limits are read
+// when their modules load (ThrottlerModule.forRoot, the @Throttle
+// decorators), which is before ConfigModule gets to load .env. Docker
+// passes .env in as the environment, but a backend started directly
+// (`npm run start:dev`) would otherwise run on the default limits.
+import 'dotenv/config';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { AppModule } from './app.module';
+import { corsOrigins } from './common/cors-origins';
+import { trustProxyHops } from './common/trust-proxy';
 import { AllExceptionsFilter } from './filters/http-exception.filter';
 import { LocalizationInterceptor } from './interceptors/localization.interceptor';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
-  const allowedOrigins = (
-    process.env.CORS_ORIGINS ?? 'http://localhost:3000,http://localhost:3001'
-  )
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const proxyHops = trustProxyHops();
+  if (proxyHops !== undefined) app.set('trust proxy', proxyHops);
+  const allowedOrigins = corsOrigins();
 
   app.enableCors({
-    origin: (origin, callback) => {
+    origin: (
+      origin: string | undefined,
+      callback: (error: Error | null, allow?: boolean) => void,
+    ) => {
       if (!origin || allowedOrigins.includes(origin)) {
         callback(null, true);
         return;

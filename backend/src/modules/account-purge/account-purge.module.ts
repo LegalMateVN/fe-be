@@ -7,6 +7,7 @@ import {
 } from '../chat-messages/schemas/chat-message.schema';
 import { ChatSession } from '../chat-session/entities/chat-session.entity';
 import { LawyerDocument } from '../lawyer/entities/lawyer-document.entity';
+import { KeycloakModule } from '../keycloak/keycloak.module';
 import { MinioModule } from '../minio/minio.module';
 import { User } from '../user/entities/user.entity';
 import { AccountPurgeService } from './account-purge.service';
@@ -18,6 +19,7 @@ import { AccountPurgeService } from './account-purge.service';
       { name: ChatMessage.name, schema: ChatMessageSchema },
     ]),
     MinioModule,
+    KeycloakModule,
   ],
   providers: [AccountPurgeService],
 })

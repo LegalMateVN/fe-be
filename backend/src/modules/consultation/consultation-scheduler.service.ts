@@ -3,6 +3,10 @@ import { Cron, CronExpression, Interval } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import {
+  ABSENCE_REMINDER_LEAD_MINUTES,
+  roomOpenEndAfter,
+} from './consultation-lifecycle.rules';
 import { ConsultationLifecycleService } from './consultation-lifecycle.service';
 import { Consultation } from './entities/consultation.entity';
 import {
@@ -20,14 +24,20 @@ const MINUTE_MS = 60_000;
 // once-a-minute run would leave the client waiting up to a minute more for
 // their refund and the "try another lawyer" step.
 const INSTANT_EXPIRY_INTERVAL_MS = 10_000;
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 
 export type SchedulerTask =
   | 'expire'
   | 'expireInstant'
   | 'start'
   | 'remindStart'
+  | 'remindAbsentLawyer'
+  | 'offerAbsenceCancel'
   | 'noShow'
-  | 'remindSummary'
+  | 'roomClosed'
+  | 'remindSummaryHour'
+  | 'remindSummaryDay'
   | 'settle';
 
 // The deadlines of phase2-data-model.md §7, checked every minute: no Redis,
@@ -66,14 +76,28 @@ export class ConsultationSchedulerService {
       await this.runTask('remindStart', now, (id) =>
         this.lifecycleService.remindStart(id),
       );
+      // A lawyer who has not turned up a few minutes in is warned, then
+      // the client is told they may cancel (§4, "Vắng mặt").
+      await this.runTask('remindAbsentLawyer', now, (id) =>
+        this.lifecycleService.remindAbsentLawyer(id),
+      );
+      await this.runTask('offerAbsenceCancel', now, (id) =>
+        this.lifecycleService.offerAbsenceCancel(id),
+      );
       // Before the summary reminder: a consultation the lawyer never
       // joined is cancelled and refunded rather than chased for an
       // outcome (§4, §7).
       await this.runTask('noShow', now, (id) =>
         this.lifecycleService.cancelNoShow(id, now),
       );
-      await this.runTask('remindSummary', now, (id) =>
-        this.lifecycleService.remindSummary(id),
+      await this.runTask('roomClosed', now, (id) =>
+        this.lifecycleService.closeRoom(id, now),
+      );
+      await this.runTask('remindSummaryHour', now, (id) =>
+        this.lifecycleService.remindSummaryAgain(id, ReminderKind.SUMMARY_HOUR),
+      );
+      await this.runTask('remindSummaryDay', now, (id) =>
+        this.lifecycleService.remindSummaryAgain(id, ReminderKind.SUMMARY_DAY),
       );
       await this.runTask('settle', now, (id) =>
         this.lifecycleService.settle(id, now),
@@ -148,6 +172,34 @@ export class ConsultationSchedulerService {
         notReminded(qb, ReminderKind.START);
         break;
       }
+      // Running, the lawyer not turned up, and `minutesIn` into it: a few
+      // minutes before the client may cancel, then when they may.
+      case 'remindAbsentLawyer':
+      case 'offerAbsenceCancel': {
+        const { noShowCancelMinutes } =
+          await this.platformSettingsService.get();
+        const minutesIn =
+          task === 'offerAbsenceCancel'
+            ? noShowCancelMinutes
+            : noShowCancelMinutes -
+              Math.min(ABSENCE_REMINDER_LEAD_MINUTES, noShowCancelMinutes);
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.IN_PROGRESS,
+        })
+          .andWhere('consultation.startAt <= :startedBy', {
+            startedBy: new Date(now.getTime() - minutesIn * MINUTE_MS),
+          })
+          .andWhere('consultation.endAt > :now', { now })
+          .orderBy('consultation.startAt', 'ASC');
+        neverJoined(qb);
+        notReminded(
+          qb,
+          task === 'offerAbsenceCancel'
+            ? ReminderKind.ABSENCE_CLIENT
+            : ReminderKind.ABSENCE_LAWYER,
+        );
+        break;
+      }
       case 'noShow':
         qb.where('consultation.status = :status', {
           status: ConsultationStatus.IN_PROGRESS,
@@ -156,13 +208,46 @@ export class ConsultationSchedulerService {
           .orderBy('consultation.endAt', 'ASC');
         neverJoined(qb);
         break;
-      case 'remindSummary':
+      // The room closes roomGraceMinutes after the end (§4, "Kết thúc"):
+      // the rooms themselves go by the clock, this moves the consultation
+      // to awaiting_summary and tells both sides. Those overdue from
+      // before the status existed move on the first run.
+      case 'roomClosed': {
+        const { roomGraceMinutes } = await this.platformSettingsService.get();
         qb.where('consultation.status = :status', {
           status: ConsultationStatus.IN_PROGRESS,
         })
-          .andWhere('consultation.endAt <= :now', { now })
+          .andWhere('consultation.endAt <= :closedBy', {
+            closedBy: roomOpenEndAfter(now, roomGraceMinutes),
+          })
           .orderBy('consultation.endAt', 'ASC');
-        notReminded(qb, ReminderKind.SUMMARY);
+        break;
+      }
+      // Only within its own day, so a consultation already a day overdue
+      // (one from before these reminders existed) gets the one reminder
+      // that fits rather than two at once.
+      case 'remindSummaryHour':
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.AWAITING_SUMMARY,
+        })
+          .andWhere('consultation.endAt <= :hourAgo', {
+            hourAgo: new Date(now.getTime() - HOUR_MS),
+          })
+          .andWhere('consultation.endAt > :dayAgo', {
+            dayAgo: new Date(now.getTime() - DAY_MS),
+          })
+          .orderBy('consultation.endAt', 'ASC');
+        notReminded(qb, ReminderKind.SUMMARY_HOUR);
+        break;
+      case 'remindSummaryDay':
+        qb.where('consultation.status = :status', {
+          status: ConsultationStatus.AWAITING_SUMMARY,
+        })
+          .andWhere('consultation.endAt <= :dayAgo', {
+            dayAgo: new Date(now.getTime() - DAY_MS),
+          })
+          .orderBy('consultation.endAt', 'ASC');
+        notReminded(qb, ReminderKind.SUMMARY_DAY);
         break;
       case 'settle':
         qb.where('consultation.status = :status', {
@@ -208,7 +293,8 @@ function notReminded(
   );
 }
 
-// The lawyer never opened the chat room for this consultation (step 6).
+// The lawyer has not turned up — no message, no call made or answered —
+// since the consultation started (§4, "Vắng mặt").
 function neverJoined(qb: SelectQueryBuilder<Consultation>): void {
   qb.andWhere(
     `NOT EXISTS (SELECT 1 FROM "ConsultationEvents" e WHERE e."consultationId" = consultation.id AND e."type" = :joinedType)`,

@@ -3,6 +3,8 @@ import type {
   ChangePasswordPayload,
   CreateUserPayload,
   DeleteAccountPayload,
+  IssuedDeletionCode,
+  SignInMethods,
   UpdateProfilePayload,
   UpdateUserPayload,
   User,
@@ -120,6 +122,29 @@ export async function deleteCurrentUser(
   payload: DeleteAccountPayload,
 ): Promise<void> {
   await apiClient.delete("/users/me", { data: payload });
+}
+
+export async function getSignInMethods(): Promise<SignInMethods> {
+  const response = await apiClient.get<ApiEnvelope<SignInMethods>>(
+    "/users/me/sign-in-methods",
+  );
+  return response.data.data;
+}
+
+// Only when the account has a password to sign in with instead.
+export async function unlinkGoogle(): Promise<SignInMethods> {
+  const response = await apiClient.delete<ApiEnvelope<SignInMethods>>(
+    "/users/me/sign-in-methods/google",
+  );
+  return response.data.data;
+}
+
+// For an account without a password: deleteCurrentUser then takes the code.
+export async function requestDeletionCode(): Promise<IssuedDeletionCode> {
+  const response = await apiClient.post<ApiEnvelope<IssuedDeletionCode>>(
+    "/users/me/deletion-code",
+  );
+  return response.data.data;
 }
 
 export async function getDeletionGraceDays(): Promise<number> {

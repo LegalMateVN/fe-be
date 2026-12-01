@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowRight, Bot, CalendarCheck, ChevronDown, CircleHelp, LayoutDashboard, ListOrdered, LogOut, Menu, MessageSquare, Scale, User as UserIcon, UserRoundSearch, Wallet } from "lucide-react";
+import { ArrowRight, BookOpen, Bot, CalendarCheck, ChevronDown, CircleHelp, ListOrdered, LogOut, Menu, MessageSquare, ScrollText, User as UserIcon, UserRoundSearch, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
 import { HeaderMenu } from "@/components/header-menu";
 import { practiceAreaIcon, practiceAreaName } from "@/components/home/home-shared";
 import { NotificationBell } from "@/components/notification-bell";
@@ -34,7 +35,10 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { useTranslation } from "@/hooks/use-translation";
-import { homePathFor, loginPathFor } from "@/lib/portal";
+import { signOut } from "@/lib/auth-session";
+import { GUIDE_INDEX_HREF } from "@/lib/guide";
+import { LEGAL_INDEX_HREF } from "@/lib/legal";
+import { loginPathFor } from "@/lib/portal";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
 import {
@@ -63,7 +67,6 @@ const BAR_ICON_BUTTON =
 export function SiteHeader({ compact = false }: { compact?: boolean }) {
   const user = useAuthStore((state) => state.user);
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
-  const logout = useAuthStore((state) => state.logout);
   // Kept current by the realtime store: a hint, a reconnect or its poll
   // timer refreshes it (phase2-data-model.md §4, realtime).
   const unreadMessages = useRealtimeStore(selectUnreadMessages);
@@ -80,19 +83,8 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
     fetchAreas();
   }, [fetchAreas]);
 
-  // Lawyers and admins don't use the AI chat (see ChatWidget).
-  const canUseAssistant = !user || user.role === "user";
   const isOnAssistant = pathname.startsWith("/assistant");
   const userName = user?.name || t("common.user");
-  // Lawyers and admins work in their own area; on the public site they
-  // only browse, so the menu leads back there instead of to user pages.
-  const workspace =
-    user?.role === "lawyer"
-      ? { href: homePathFor("lawyer"), label: t("site.lawyerArea") }
-      : user?.role === "admin"
-        ? { href: homePathFor("admin"), label: t("site.adminArea") }
-        : null;
-
   // Users get the full page; guests get the widget's login prompt.
   const handleOpenAssistant = () => {
     setIsMenuOpen(false);
@@ -103,13 +95,14 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
     }
   };
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await signOut();
     setShowLogoutConfirm(false);
     router.push("/");
   };
 
   const guideLinks = [
+    { href: GUIDE_INDEX_HREF, label: t("site.navUserGuide"), icon: BookOpen },
     { href: "/#how-it-works", label: t("site.navHowItWorks"), icon: ListOrdered },
     { href: "/#faq", label: t("site.navFaq"), icon: CircleHelp },
   ];
@@ -155,9 +148,7 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
           )}
         >
           <Link href="/" className="flex shrink-0 items-center gap-2.5">
-            <span className="rounded-lg bg-white p-1.5">
-              <Scale className="size-5 text-primary" />
-            </span>
+            <BrandMark />
             <span className="text-lg font-bold">LegalMateVN</span>
           </Link>
 
@@ -198,16 +189,14 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
               {t("site.navLawyers")}
             </Link>
 
-            {canUseAssistant && (
-              <button
-                type="button"
-                onClick={handleOpenAssistant}
-                className={cn(BAR_LINK, isOnAssistant && "bg-white/15")}
-              >
-                <Bot className="size-4" />
-                {t("site.navAssistant")}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleOpenAssistant}
+              className={cn(BAR_LINK, isOnAssistant && "bg-white/15")}
+            >
+              <Bot className="size-4" />
+              {t("site.navAssistant")}
+            </button>
 
             <DropdownMenu>
               <DropdownMenuTrigger openOnHover delay={80} className={BAR_LINK}>
@@ -282,62 +271,60 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
                   <ChevronDown className="size-4 opacity-80" />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="min-w-52">
-                  {workspace ? (
-                    <DropdownMenuItem
-                      onClick={() => router.push(workspace.href)}
-                      className="h-9"
-                    >
-                      <LayoutDashboard />
-                      {workspace.label}
-                    </DropdownMenuItem>
-                  ) : (
-                    <DropdownMenuItem
-                      onClick={() => router.push("/assistant")}
-                      className="h-9"
-                    >
-                      <Bot />
-                      {t("site.navAssistant")}
-                    </DropdownMenuItem>
-                  )}
-                  {/* Client pages only: lawyers have their account and
-                      wallet in /lawyer, admins in /admin. */}
-                  {user.role === "user" && (
-                    <>
-                      <DropdownMenuItem
-                        onClick={() => router.push("/profile")}
-                        className="h-9"
-                      >
-                        <UserIcon />
-                        {t("profile.title")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => router.push("/consultations")}
-                        className="h-9"
-                      >
-                        <CalendarCheck />
-                        {t("consultations.title")}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => router.push("/messages")}
-                        className="h-9"
-                      >
-                        <MessageSquare />
-                        {t("chat.inboxTitle")}
-                        {unreadMessages > 0 && (
-                          <span className="ml-auto rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">
-                            {unreadMessages}
-                          </span>
-                        )}
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        onClick={() => router.push("/wallet")}
-                        className="h-9"
-                      >
-                        <Wallet />
-                        {t("wallet.title")}
-                      </DropdownMenuItem>
-                    </>
-                  )}
+                  <DropdownMenuItem
+                    onClick={() => router.push("/assistant")}
+                    className="h-9"
+                  >
+                    <Bot />
+                    {t("site.navAssistant")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push("/profile")}
+                    className="h-9"
+                  >
+                    <UserIcon />
+                    {t("profile.title")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push("/consultations")}
+                    className="h-9"
+                  >
+                    <CalendarCheck />
+                    {t("consultations.title")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push("/messages")}
+                    className="h-9"
+                  >
+                    <MessageSquare />
+                    {t("chat.inboxTitle")}
+                    {unreadMessages > 0 && (
+                      <span className="ml-auto rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">
+                        {unreadMessages}
+                      </span>
+                    )}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push("/wallet")}
+                    className="h-9"
+                  >
+                    <Wallet />
+                    {t("wallet.title")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push(LEGAL_INDEX_HREF)}
+                    className="h-9"
+                  >
+                    <ScrollText />
+                    {t("legal.sectionTitle")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push(GUIDE_INDEX_HREF)}
+                    className="h-9"
+                  >
+                    <BookOpen />
+                    {t("guide.title")}
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     variant="destructive"
@@ -378,16 +365,14 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
               <UserRoundSearch className="size-4 text-primary" />
               {t("site.navLawyers")}
             </Link>
-            {canUseAssistant && (
-              <button
-                type="button"
-                onClick={handleOpenAssistant}
-                className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-muted"
-              >
-                <Bot className="size-4 text-primary" />
-                {t("site.navAssistant")}
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={handleOpenAssistant}
+              className="flex items-center gap-2 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-muted"
+            >
+              <Bot className="size-4 text-primary" />
+              {t("site.navAssistant")}
+            </button>
             {guideLinks.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}

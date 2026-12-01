@@ -141,6 +141,7 @@ export default function LawyerHomePage() {
       <LawyerCredentialUpdateSection
         key={`${profile.credentialUpdate?.id}-${profile.credentialUpdate?.status}`}
         profile={profile}
+        practiceAreas={practiceAreas}
         onChange={handleProfileChange}
       />
     </div>

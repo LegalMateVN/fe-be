@@ -92,7 +92,7 @@ export default function AdminReviewsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       <div className="mb-6">
         <h1 className="text-2xl font-bold">{t("adminReviews.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("adminReviews.subtitle")}</p>
@@ -228,7 +228,7 @@ export default function AdminReviewsPage() {
                     {" · "}
                     {review.reviewer.email}
                     {" → "}
-                    <Link href={`/lawyers/${review.lawyer.slug}`} target="_blank" className="hover:text-primary">
+                    <Link href={`/admin/lawyers/${review.lawyer.profileId}`} className="hover:text-primary">
                       {review.lawyer.name}
                     </Link>
                     {" · "}

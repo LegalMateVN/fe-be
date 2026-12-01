@@ -2,28 +2,21 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { homePathFor, loginPathFor } from "@/lib/portal";
+import { loginPathFor } from "@/lib/portal";
 import { useAuthStore } from "@/store/auth-store";
 
+// The AI chat needs a signed-in client. Lawyers and admins never get here:
+// SiteShell sends them to their own area.
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
   const hasHydrated = useAuthStore((state) => state.hasHydrated);
   const user = useAuthStore((state) => state.user);
   const router = useRouter();
 
   useEffect(() => {
-    if (!hasHydrated) return;
-    if (!user) {
-      router.push(loginPathFor("user"));
-      return;
-    }
-    // Admin is managed separately under /admin and lawyers under /lawyer —
-    // neither shares the chat UI.
-    if (user.role !== "user") {
-      router.push(homePathFor(user.role));
-    }
+    if (hasHydrated && !user) router.push(loginPathFor("user"));
   }, [hasHydrated, user, router]);
 
-  if (!hasHydrated || !user || user.role !== "user") {
+  if (!hasHydrated || !user) {
     return null;
   }
 

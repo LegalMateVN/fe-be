@@ -124,23 +124,95 @@ export function instantEnd(
 }
 
 // The outcome can be sent once the consultation has started (early is
-// fine), and closes it.
+// fine), or after its room closed while it waits for it, and completes it.
 export function canSubmitSummary(consultation: {
   status: ConsultationStatus;
 }): boolean {
-  return consultation.status === ConsultationStatus.IN_PROGRESS;
+  return (
+    consultation.status === ConsultationStatus.IN_PROGRESS ||
+    consultation.status === ConsultationStatus.AWAITING_SUMMARY
+  );
 }
 
-// The time is up and the outcome never came (§4 "Kết thúc"). Nothing moves
-// such a consultation on its own — the cron only reminds the lawyer — so
-// the money stays held until an admin looks at it.
+// When the room closes (§4 "Kết thúc"): the end time plus a few minutes
+// (roomGraceMinutes) to finish the sentence. From then on nobody can
+// message or call in it, while the lawyer can still send the outcome.
+export function roomClosesAt(endAt: Date, roomGraceMinutes: number): Date {
+  return new Date(endAt.getTime() + roomGraceMinutes * MINUTE_MS);
+}
+
+// The earliest end time an in-progress consultation can have and still
+// have its room open at `now` — the SQL side of isRoomOpen, for
+// `endAt > :value`.
+export function roomOpenEndAfter(now: Date, roomGraceMinutes: number): Date {
+  return new Date(now.getTime() - roomGraceMinutes * MINUTE_MS);
+}
+
+// The two of them may still talk: the consultation is running and its
+// room has not closed. Also what makes a lawyer busy (§4, "Trạng thái
+// sẵn sàng"): once the room closes they can take the next client while
+// the outcome is still to write.
+export function isRoomOpen(
+  consultation: { status: ConsultationStatus; endAt: Date },
+  now: Date,
+  roomGraceMinutes: number,
+): boolean {
+  return (
+    consultation.status === ConsultationStatus.IN_PROGRESS &&
+    now < roomClosesAt(consultation.endAt, roomGraceMinutes)
+  );
+}
+
+// The lawyer turns up by sending a message, calling, or answering a call
+// once the consultation has started (§4, "Vắng mặt"); merely opening the
+// room does not count. Still absent noShowCancelMinutes in, the client may
+// cancel with a full refund, which counts as a no-show.
+export function noShowCancelFrom(
+  startAt: Date,
+  noShowCancelMinutes: number,
+): Date {
+  return new Date(startAt.getTime() + noShowCancelMinutes * MINUTE_MS);
+}
+
+// How long before the client may cancel the lawyer is warned.
+export const ABSENCE_REMINDER_LEAD_MINUTES = 5;
+
+// When an absent lawyer is reminded: a few minutes before the client may
+// cancel, and never before the start.
+export function absenceReminderAt(
+  startAt: Date,
+  noShowCancelMinutes: number,
+): Date {
+  const lead = Math.min(ABSENCE_REMINDER_LEAD_MINUTES, noShowCancelMinutes);
+  return new Date(startAt.getTime() + (noShowCancelMinutes - lead) * MINUTE_MS);
+}
+
+export function canCancelForAbsence(
+  consultation: { status: ConsultationStatus; startAt: Date },
+  lawyerPresent: boolean,
+  now: Date,
+  noShowCancelMinutes: number,
+): boolean {
+  return (
+    consultation.status === ConsultationStatus.IN_PROGRESS &&
+    !lawyerPresent &&
+    now >= noShowCancelFrom(consultation.startAt, noShowCancelMinutes)
+  );
+}
+
+// The time is up and the outcome never came (§4 "Kết thúc"): awaiting it,
+// or still in progress past the end for the few minutes before the cron
+// moves it. Nothing settles such a consultation on its own — the cron
+// only reminds the lawyer — so the money stays held until an admin looks
+// at it.
 export function isAwaitingOutcome(
   consultation: { status: ConsultationStatus; endAt: Date },
   now: Date,
 ): boolean {
   return (
-    consultation.status === ConsultationStatus.IN_PROGRESS &&
-    consultation.endAt < now
+    consultation.status === ConsultationStatus.AWAITING_SUMMARY ||
+    (consultation.status === ConsultationStatus.IN_PROGRESS &&
+      consultation.endAt < now)
   );
 }
 

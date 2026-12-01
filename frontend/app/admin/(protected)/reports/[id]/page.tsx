@@ -52,7 +52,7 @@ export default function AdminReportPage() {
 
   if (loadError) {
     return (
-      <p className="mx-auto flex max-w-4xl items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
+      <p className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
         <AlertCircle className="size-5" />
         {loadError}
       </p>
@@ -71,7 +71,7 @@ export default function AdminReportPage() {
   const isOpen = report.status === "open" || report.status === "reviewing";
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="space-y-5">
       <Link
         href="/admin/reports"
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"

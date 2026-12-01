@@ -25,10 +25,17 @@ export interface RegisterPayload {
   phone: string;
   password: string;
   dateOfBirth: string;
+  // The sign-up checkbox: the legal documents (lib/legal.ts). The backend
+  // refuses a sign-up without it.
+  acceptTerms: boolean;
 }
 
+// The refresh token is not here: the browser gets it as an HttpOnly cookie.
 export interface LoginResult {
   access_token: string;
+  // Seconds.
+  expires_in: number;
+  refresh_expires_in: number;
   user: AuthUser;
 }
 
@@ -39,4 +46,13 @@ export interface ForgotPasswordPayload {
 export interface ResetPasswordPayload {
   token: string;
   newPassword: string;
+}
+
+// Sign in with Google (keycloak-auth.md, "Đăng nhập bằng Google"): where to
+// send the browser, from GET /auth/google. enabled is false until Google is
+// set up on the Keycloak side; the buttons are hidden then.
+export interface GoogleSignInConfig {
+  enabled: boolean;
+  authorizationEndpoint: string;
+  clientId: string;
 }

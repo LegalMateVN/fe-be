@@ -7,10 +7,18 @@ import {
   AskAttachment,
   AskBookingDraft,
   AskChatTurn,
+  AskLink,
   AskPracticeArea,
+  AskStaffContext,
   Citation,
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
+import {
+  AssistantDataTokenService,
+  isDataRole,
+} from '../assistant-data/assistant-data-token.service';
+import { ChatFeedbackService } from '../chat-feedback/chat-feedback.service';
+import { MyFeedbackDto } from '../chat-feedback/dto/set-feedback.dto';
 import { ChatSessionService } from '../chat-session/chat-session.service';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
@@ -19,10 +27,14 @@ import { ThinkingLevel } from '../thinking-level/entities/thinking-level.entity'
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { UserService } from '../user/user.service';
 import { formatSseEvent, parseSseStream } from '../../global/sse';
+import { Role } from '../../global/globalEnum';
 import { t } from '../../i18n/messages';
 import { ChatAttachmentService } from './chat-attachment.service';
+import { toChatLinks } from './chat-links';
+import { ChatHistoryMemoryService } from './chat-history-memory.service';
 import {
   ChatBookingDraft,
+  ChatLink,
   ChatMessage,
   TokenUsage,
 } from './schemas/chat-message.schema';
@@ -31,6 +43,24 @@ import { CreateMessageDto, MessageRole } from './dto/create-message.dto';
 // The AI service returns token_usage in snake_case (raw JSON from
 // FastAPI) — converted to camelCase to match the fields in the
 // ChatMessage schema/ChatSession entity.
+// What the AI service streams back (src/api/ask.py, titles.py), snake_case
+// as FastAPI sends it. Events of another type are ignored.
+type AiStreamEvent =
+  | { type: 'status'; text: string }
+  | { type: 'citations'; citations: Citation[] }
+  | { type: 'chunk'; text: string }
+  | {
+      type: 'done';
+      status?: string;
+      language?: string | null;
+      token_usage?: AiTokenUsage | null;
+      practice_area?: string | null;
+      lawyers?: string[];
+      booking?: AskBookingDraft | null;
+      links?: AskLink[];
+      request_id?: string | null;
+    };
+
 const toMongoTokenUsage = (usage: AiTokenUsage): TokenUsage => ({
   promptTokens: usage.prompt_tokens,
   answerTokens: usage.answer_tokens,
@@ -58,22 +88,15 @@ const toChatBookingDraft = (
       }
     : null;
 
-const HISTORY_LIMIT = 10;
-// Used instead of HISTORY_LIMIT when the question looks like a request to
-// summarize the WHOLE conversation (see looksLikeFullConversationSummaryRequest)
-// — the AI service's reformat node needs to actually see the whole thing
-// in that case, not just the last few turns. Matches
-// settings.full_history_summary_max_turns on the ai repo side (that's the
-// AI service's own hard ceiling — kept in sync so this fetch isn't bigger
-// than what the AI service will actually use).
-const FULL_HISTORY_SUMMARY_LIMIT = 40;
 const MESSAGES_PAGE_SIZE = 30;
 
 // A heuristic, NOT the authoritative decision (the AI service's own intent
 // guard — see ai/src/prompts/intent_guard/guard.md — decides that for
 // real). Its only job is deciding how much history to FETCH before
 // calling the AI service, since that decision has to happen before the
-// guard classifies the question. Safe when wrong either way: a false
+// guard classifies the question: the whole conversation word for word, or
+// the usual summary + recent window (see
+// ChatHistoryMemoryService.buildAskHistory). Safe when wrong either way: a false
 // positive just fetches more messages than needed (harmless, the guard
 // still won't treat it as a full-conversation summary if it isn't one); a
 // false negative just means the AI service falls back to summarizing
@@ -101,8 +124,33 @@ function looksLikeFullConversationSummaryRequest(content: string): boolean {
   );
 }
 
+// "Dịch câu trả lời đầu tiên", "câu trước nữa cơ": a pointer at an answer
+// that may have left the recent window. Same kind of heuristic as above —
+// a false positive only fetches more messages.
+const ANSWER_NOUN_RE = /\bcau\b|tra loi|tin nhan|answer|reply|message/;
+const EARLIER_RE =
+  /dau tien|ban dau|luc dau|truoc nua|truoc do nua|\bfirst\b|\bearlier\b/;
+
+function pointsAtAnEarlierAnswer(content: string): boolean {
+  const normalized = stripDiacritics(content);
+  return ANSWER_NOUN_RE.test(normalized) && EARLIER_RE.test(normalized);
+}
+
+export function needsWholeConversation(content: string): boolean {
+  return (
+    looksLikeFullConversationSummaryRequest(content) ||
+    pointsAtAnEarlierAnswer(content)
+  );
+}
+
+// A message as GET .../messages returns it: the stored fields plus, on an
+// assistant message the current user rated, their 👍/👎 (null otherwise).
+export type ChatMessageWithFeedback = Record<string, unknown> & {
+  feedback: MyFeedbackDto | null;
+};
+
 export interface GetSessionMessagesResult {
-  messages: ChatMessage[];
+  messages: ChatMessageWithFeedback[];
   // The _id of the oldest message in this page — passed back as the
   // cursor to fetch the next older page. null means the very first
   // message has been reached.
@@ -129,6 +177,9 @@ export class ChatMessagesService {
     private readonly practiceAreaService: PracticeAreaService,
     @InjectModel(ChatMessage.name)
     private readonly chatMessageModel: Model<ChatMessage>,
+    private readonly historyMemory: ChatHistoryMemoryService,
+    private readonly dataTokens: AssistantDataTokenService,
+    private readonly chatFeedbackService: ChatFeedbackService,
   ) {}
 
   // Lazy-loaded: by default returns the MOST RECENT page (the user always
@@ -158,9 +209,18 @@ export class ChatMessagesService {
 
     const hasMore = page.length > limit;
     const messages = (hasMore ? page.slice(0, limit) : page).reverse();
+    const feedback = await this.chatFeedbackService.getMyFeedback(
+      userId,
+      messages
+        .filter((message) => message.role === 'assistant')
+        .map((message) => String(message._id)),
+    );
 
     return {
-      messages,
+      messages: messages.map((message) => ({
+        ...(message.toJSON() as unknown as Record<string, unknown>),
+        feedback: feedback.get(String(message._id)) ?? null,
+      })),
       nextCursor: hasMore ? String(messages[0]._id) : null,
     };
   }
@@ -175,12 +235,11 @@ export class ChatMessagesService {
       await this.userService.ensureWithinTokenQuota(userId);
     }
 
-    const historyLimit = looksLikeFullConversationSummaryRequest(
-      createMessageDto.content,
-    )
-      ? FULL_HISTORY_SUMMARY_LIMIT
-      : HISTORY_LIMIT;
-    const history = await this.getRecentHistory(sessionId, historyLimit);
+    const { history, historySummary } =
+      await this.historyMemory.buildAskHistory(
+        sessionId,
+        needsWholeConversation(createMessageDto.content),
+      );
 
     // MUST commit (move out of staging) BEFORE saving the message/calling
     // the AI service — see the full explanation in
@@ -209,7 +268,7 @@ export class ChatMessagesService {
       return userMessage;
     }
 
-    const isFirstMessage = history.length === 0;
+    const isFirstMessage = history.length === 0 && !historySummary;
     // 2 independent lookups (neither depends on the other's result) — run
     // in parallel instead of sequentially to save a few dozen ms before
     // calling the AI service, see latency-optimization-notes.md in the
@@ -219,12 +278,14 @@ export class ChatMessagesService {
       thinkingLevel,
       { provider: geminiProvider, model: geminiModel },
       practiceAreas,
+      staff,
     ] = await Promise.all([
       this.thinkingLevelService.resolveForRequest(
         createMessageDto.thinkingLevelId,
       ),
       this.geminiProviderService.getCurrentConfig(),
       this.getAskPracticeAreas(),
+      this.staffContext(userId),
     ]);
 
     return this.replyWithAi(
@@ -232,11 +293,13 @@ export class ChatMessagesService {
       userId,
       createMessageDto.content,
       history,
+      historySummary,
       isFirstMessage,
       thinkingLevel,
       geminiProvider,
       geminiModel,
       practiceAreas,
+      staff,
       attachments,
     );
   }
@@ -257,12 +320,11 @@ export class ChatMessagesService {
       await this.userService.ensureWithinTokenQuota(userId);
     }
 
-    const historyLimit = looksLikeFullConversationSummaryRequest(
-      createMessageDto.content,
-    )
-      ? FULL_HISTORY_SUMMARY_LIMIT
-      : HISTORY_LIMIT;
-    const history = await this.getRecentHistory(sessionId, historyLimit);
+    const { history, historySummary } =
+      await this.historyMemory.buildAskHistory(
+        sessionId,
+        needsWholeConversation(createMessageDto.content),
+      );
 
     // See the matching comment in addMessage() — same reason, same
     // handling. An error here propagates OUTSIDE this function (caught by
@@ -303,7 +365,7 @@ export class ChatMessagesService {
       return;
     }
 
-    const isFirstMessage = history.length === 0;
+    const isFirstMessage = history.length === 0 && !historySummary;
     // 2 independent lookups (neither depends on the other's result) — run
     // in parallel instead of sequentially to save a few dozen ms before
     // calling the AI service, see latency-optimization-notes.md in the
@@ -313,12 +375,14 @@ export class ChatMessagesService {
       thinkingLevel,
       { provider: geminiProvider, model: geminiModel },
       practiceAreas,
+      staff,
     ] = await Promise.all([
       this.thinkingLevelService.resolveForRequest(
         createMessageDto.thinkingLevelId,
       ),
       this.geminiProviderService.getCurrentConfig(),
       this.getAskPracticeAreas(),
+      this.staffContext(userId),
     ]);
 
     await this.streamAiReply(
@@ -326,11 +390,13 @@ export class ChatMessagesService {
       userId,
       createMessageDto.content,
       history,
+      historySummary,
       isFirstMessage,
       thinkingLevel,
       geminiProvider,
       geminiModel,
       practiceAreas,
+      staff,
       res,
       attachments,
     );
@@ -341,11 +407,13 @@ export class ChatMessagesService {
     userId: number,
     question: string,
     history: AskChatTurn[],
+    historySummary: string | null,
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
     geminiProvider: GeminiProvider,
     geminiModel: string,
     practiceAreas: AskPracticeArea[],
+    staff: AskStaffContext | null,
     res: Response,
     attachments?: AskAttachment[],
   ): Promise<void> {
@@ -356,6 +424,8 @@ export class ChatMessagesService {
     let practiceArea: string | null = null;
     let lawyers: string[] | null = null;
     let bookingDraft: ChatBookingDraft | null = null;
+    let links: ChatLink[] | null = null;
+    let requestId: string | null = null;
     let tokenUsage: TokenUsage = {
       promptTokens: 0,
       answerTokens: 0,
@@ -382,6 +452,9 @@ export class ChatMessagesService {
         geminiProvider,
         geminiModel,
         practiceAreas,
+        historySummary,
+        staff,
+        thinkingLevel.geminiThinkingLevel,
       );
 
       const onClientClose = () => {
@@ -401,7 +474,7 @@ export class ChatMessagesService {
       res.on('close', onClientClose);
 
       try {
-        for await (const event of parseSseStream(upstream)) {
+        for await (const event of parseSseStream<AiStreamEvent>(upstream)) {
           if (event.type === 'status') {
             // Just relayed verbatim for the FE to show temporarily (e.g.
             // "Đang đọc tệp đính kèm...") while waiting on OCR/parsing —
@@ -420,21 +493,20 @@ export class ChatMessagesService {
               res.write(formatSseEvent({ type: 'chunk', text: event.text }));
             }
           } else if (event.type === 'done') {
-            status = event.status;
+            if (event.status) {
+              status = event.status;
+            }
             if (event.language) {
               language = event.language;
             }
             if (event.token_usage) {
               tokenUsage = toMongoTokenUsage(event.token_usage);
             }
-            const done = event as {
-              practice_area?: string | null;
-              lawyers?: string[];
-              booking?: AskBookingDraft | null;
-            };
-            practiceArea = done.practice_area ?? null;
-            lawyers = done.lawyers?.length ? done.lawyers : null;
-            bookingDraft = toChatBookingDraft(done.booking);
+            practiceArea = event.practice_area ?? null;
+            requestId = event.request_id ?? null;
+            lawyers = event.lawyers?.length ? event.lawyers : null;
+            bookingDraft = toChatBookingDraft(event.booking);
+            links = toChatLinks(event.links);
           }
         }
       } finally {
@@ -456,13 +528,22 @@ export class ChatMessagesService {
         practiceArea,
         lawyers,
         bookingDraft,
+        links,
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
         thinkingLevelLabelEn: thinkingLevel.labelEn,
         responseTimeMs: Date.now() - startedAt,
+        requestId,
       });
       const savedMessage = await assistantMessage.save();
+      // Background, never awaited — see ChatHistoryMemoryService.
+      this.historyMemory.scheduleSummary(
+        sessionId,
+        userId,
+        language,
+        geminiProvider,
+      );
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
       await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
 
@@ -475,6 +556,7 @@ export class ChatMessagesService {
           practiceArea,
           lawyers,
           bookingDraft,
+          links,
         }),
       );
 
@@ -579,7 +661,7 @@ export class ChatMessagesService {
         embeddingCharacters: 0,
       };
 
-      for await (const event of parseSseStream(upstream)) {
+      for await (const event of parseSseStream<AiStreamEvent>(upstream)) {
         if (event.type === 'chunk') {
           title += event.text;
           res.write(formatSseEvent({ type: 'title_chunk', text: event.text }));
@@ -606,40 +688,22 @@ export class ChatMessagesService {
     }
   }
 
-  private async getRecentHistory(
-    sessionId: number,
-    limit: number = HISTORY_LIMIT,
-  ): Promise<AskChatTurn[]> {
-    const messages = await this.chatMessageModel
-      .find({ sessionId })
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .exec();
-
-    return messages.reverse().map((message) => ({
-      role: message.role as 'user' | 'assistant',
-      content: message.content,
-      // Resend this past turn's attachments (if any) — see the
-      // AskChatTurn.attachments comment for why: without this, a
-      // follow-up question in the same session that doesn't re-attach
-      // the file has no way to see it again.
-      attachments: message.attachments?.length
-        ? message.attachments.map((attachment) => ({
-            objectKey: attachment.objectKey,
-            fileName: attachment.fileName,
-            mimeType: attachment.mimeType,
-            extractedText: attachment.extractedText ?? undefined,
-          }))
-        : undefined,
-      // Resend this past turn's citations (if any) — see the
-      // AskChatTurn.citations comment: a later reformat-only turn needs
-      // these to re-attach sources to the markers it copies forward.
-      citations: message.citations?.length ? message.citations : undefined,
-    }));
-  }
-
   // The active practice areas, sent with every question so the AI service
   // can tag which one it belongs to (see AskResult.practice_area).
+  // A lawyer's or an admin's question goes with a data token, so the AI
+  // can read the lawyer's own consultations, clients and earnings, or the
+  // admin's platform figures, to answer it (staff-ai-assistant.md §4); the
+  // role comes from the account, never from the request. A client's
+  // question carries none.
+  private async staffContext(userId: number): Promise<AskStaffContext | null> {
+    const user = await this.userService.findOne(userId);
+    if (!user || !isDataRole(user.role)) return null;
+    return {
+      persona: user.role === Role.ADMIN ? 'admin' : 'lawyer',
+      dataToken: this.dataTokens.sign(user.id, user.role),
+    };
+  }
+
   private async getAskPracticeAreas(): Promise<AskPracticeArea[]> {
     const areas = await this.practiceAreaService.findActive();
     return areas.map(({ slug, name }) => ({ slug, name }));
@@ -650,11 +714,13 @@ export class ChatMessagesService {
     userId: number,
     question: string,
     history: AskChatTurn[],
+    historySummary: string | null,
     isFirstMessage: boolean,
     thinkingLevel: ThinkingLevel,
     geminiProvider: GeminiProvider,
     geminiModel: string,
     practiceAreas: AskPracticeArea[],
+    staff: AskStaffContext | null,
     attachments?: AskAttachment[],
   ) {
     const startedAt = Date.now();
@@ -669,6 +735,9 @@ export class ChatMessagesService {
         geminiProvider,
         geminiModel,
         practiceAreas,
+        historySummary,
+        staff,
+        thinkingLevel.geminiThinkingLevel,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);
 
@@ -682,14 +751,23 @@ export class ChatMessagesService {
         practiceArea: aiResult.practice_area ?? null,
         lawyers: aiResult.lawyers?.length ? aiResult.lawyers : null,
         bookingDraft: toChatBookingDraft(aiResult.booking),
+        links: toChatLinks(aiResult.links),
         tokenUsage,
         thinkingLevelId: thinkingLevel.id,
         thinkingLevelLabelVi: thinkingLevel.labelVi,
         thinkingLevelLabelEn: thinkingLevel.labelEn,
         responseTimeMs: Date.now() - startedAt,
+        requestId: aiResult.request_id ?? null,
       });
 
       const savedMessage = await assistantMessage.save();
+      // Background, never awaited — see ChatHistoryMemoryService.
+      this.historyMemory.scheduleSummary(
+        sessionId,
+        userId,
+        aiResult.language,
+        geminiProvider,
+      );
       await this.chatSessionService.addTokenUsage(sessionId, tokenUsage);
       await this.userService.recordTokenUsage(userId, tokenUsage.totalTokens);
 

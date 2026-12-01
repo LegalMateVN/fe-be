@@ -784,6 +784,7 @@ const CONSULTATION_COLUMNS = [
   'cancelledById',
   'cancelReason',
   'completedAt',
+  'statusChangedAt',
   'createdAt',
 ];
 
@@ -858,6 +859,12 @@ function toConsultationValues(
     row.cancelReason ? row.userId : null,
     row.cancelReason ?? null,
     completedAt,
+    // When it ended, for the "past" lists: done, or the answer deadline of
+    // a request that was declined or ran out; otherwise when it was made.
+    completedAt ??
+      (row.status === 'rejected' || row.status === 'expired'
+        ? respondBy
+        : row.createdAt),
     row.createdAt,
   ];
 }

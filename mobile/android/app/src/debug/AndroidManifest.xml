@@ -1,0 +1,33 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The INTERNET permission is required for development. Specifically,
+         the Flutter tool needs it to communicate with the running application
+         to allow setting breakpoints, to provide hot reload, etc.
+    -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The local backend runs on plain HTTP (http://10.0.2.2:23000 from the
+         emulator, a LAN address from a phone), which Android blocks since API
+         28: debug builds allow it through the usesCleartextTraffic
+         placeholder (android/app/build.gradle.kts). -->
+    <application>
+        <!-- The local web's links (FRONTEND_URL=http://localhost:23001), so
+             the reset / confirmation emails from the local backend open in
+             the app. Not verifiable: an unverified link reaches the app
+             when chosen in Settings > Open by default, or with
+             `adb shell am start -a android.intent.action.VIEW -d <url>
+             vn.legalmate.legalmate`. -->
+        <activity android:name=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:host="localhost" />
+                <data android:port="23001" />
+                <data android:path="/reset-password" />
+                <data android:path="/login" />
+                <data android:path="/lawyer/login" />
+                <data android:pathPrefix="/wallet/topups/" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

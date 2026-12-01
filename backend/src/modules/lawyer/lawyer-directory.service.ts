@@ -116,8 +116,12 @@ export class LawyerDirectoryService {
           `EXISTS (SELECT 1 FROM "LawyerServices" s WHERE s."lawyerProfileId" = profile.id AND s."isActive" = true AND s."allowInstant" = true)`,
         )
         .andWhere(
-          `NOT EXISTS (SELECT 1 FROM "Consultations" c WHERE c."lawyerProfileId" = profile.id AND c.status = :inProgress)`,
-          { inProgress: ConsultationStatus.IN_PROGRESS },
+          `NOT EXISTS (SELECT 1 FROM "Consultations" c WHERE c."lawyerProfileId" = profile.id AND c.status = :inProgress AND c."endAt" > :inSessionEndAfter)`,
+          {
+            inProgress: ConsultationStatus.IN_PROGRESS,
+            inSessionEndAfter:
+              await this.consultationService.inSessionEndAfter(),
+          },
         );
     }
     if (query.minRating) {
@@ -263,13 +267,15 @@ export class LawyerDirectoryService {
   }
 
   private async toPublic(profile: LawyerProfile): Promise<LawyerPublicProfile> {
-    const [ratingBreakdown, inSession] = await Promise.all([
-      this.reviewService.getRatingBreakdown(profile.id),
-      this.consultationService.findLawyersInSession([profile.id]),
-    ]);
+    const [ratingBreakdown, commentedReviewCount, inSession] =
+      await Promise.all([
+        this.reviewService.getRatingBreakdown(profile.id),
+        this.reviewService.countWithComment(profile.id),
+        this.consultationService.findLawyersInSession([profile.id]),
+      ]);
     this.userService.withAvatarUrl(profile.user);
     return withBusy(
-      toPublicProfile(profile, ratingBreakdown),
+      toPublicProfile(profile, ratingBreakdown, commentedReviewCount),
       inSession.has(profile.id),
     );
   }

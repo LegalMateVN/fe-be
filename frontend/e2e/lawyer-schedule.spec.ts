@@ -150,9 +150,22 @@ test.describe.serial("lawyer services, open hours and search", () => {
       day: "2-digit",
       month: "2-digit",
     });
-    for (const day of days) {
-      await page.getByRole("button", { name: dayLabel.format(day), exact: true }).click();
-    }
+    // The calendar shows a month at a time: turn to the day's month first.
+    const pickDay = async (day: Date) => {
+      const button = page.getByRole("button", { name: dayLabel.format(day), exact: true });
+      // The days only get their labels once the page has loaded its
+      // settings. isVisible() does not wait, so on a busy machine it said
+      // "not this month" too early and the spec turned to the wrong one.
+      const shown = await button
+        .waitFor({ state: "visible", timeout: 5_000 })
+        .then(() => true, () => false);
+      if (!shown) {
+        const next = page.getByRole("button", { name: "Tháng sau" });
+        await ((await next.isEnabled()) ? next : page.getByRole("button", { name: "Tháng trước" })).click();
+      }
+      await button.click();
+    };
+    for (const day of days) await pickDay(day);
     await pickTime(page, "Từ", "09:00");
     await pickTime(page, "Đến", "11:00");
     await page.getByRole("button", { name: "Mở cho 2 ngày" }).click();
@@ -165,7 +178,7 @@ test.describe.serial("lawyer services, open hours and search", () => {
     ).data;
     expect(availability.windows).toHaveLength(2);
 
-    await page.getByRole("button", { name: dayLabel.format(days[0]), exact: true }).click();
+    await pickDay(days[0]);
     await pickTime(page, "Từ", "10:00");
     await pickTime(page, "Đến", "12:00");
     await page.getByRole("button", { name: "Mở khung giờ", exact: true }).click();
@@ -196,6 +209,32 @@ test.describe.serial("lawyer services, open hours and search", () => {
     await expect(guest).toHaveURL(new RegExp(`q=Lich`));
     await expect(guest.getByRole("article")).toHaveCount(1);
     await expect(guest.getByRole("article")).toContainText(lawyerName);
+    await guest.close();
+  });
+
+  test("a card clicked right after typing opens the lawyer, not the list again", async ({
+    browser,
+  }) => {
+    const guest = await browser.newPage();
+    await guest.goto(`/lawyers?province=${encodeURIComponent(province)}`);
+    const link = guest.locator(`a[href="/lawyers/${lawyer.slug}"]`).first();
+    await expect(link).toBeVisible();
+    // The lawyer's page takes a moment to load, as on a slow connection, so
+    // the search box's 350 ms debounce runs out while the navigation is
+    // still under way. It used to router.replace back to the list.
+    await guest.route(
+      (url) => url.pathname === `/lawyers/${lawyer.slug}`,
+      async (route) => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+        await route.continue();
+      },
+    );
+    await guest.getByLabel("Tìm theo tên luật sư...").fill(`Lich ${suffix}`);
+    await link.click();
+    await guest.waitForURL(`**/lawyers/${lawyer.slug}`);
+    // And it stays there once the debounce has long run out.
+    await guest.waitForTimeout(1000);
+    expect(new URL(guest.url()).pathname).toBe(`/lawyers/${lawyer.slug}`);
     await guest.close();
   });
 });

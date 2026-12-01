@@ -11,6 +11,8 @@ export interface PlatformSettings {
   reminderBeforeMinutes: number;
   scheduleHorizonDays: number;
   joinEarlyMinutes: number;
+  roomGraceMinutes: number;
+  noShowCancelMinutes: number;
   earningHoldHours: number;
   minWithdrawalAmount: number;
   dailyWithdrawalLimit: number;

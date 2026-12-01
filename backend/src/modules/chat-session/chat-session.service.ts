@@ -29,6 +29,11 @@ export interface GetUserSessionsResult {
   nextCursor: string | null;
 }
 
+export interface ChatHistoryMemory {
+  historySummary: string | null;
+  summarizedUpToMessageId: string | null;
+}
+
 // A 2-column keyset cursor "updatedAt|id" (not offset/skip — gets slower
 // as the list grows, same reason getSessionMessages uses an _id-based
 // cursor instead of skip). updatedAt alone isn't enough: reorderSession()
@@ -191,6 +196,58 @@ export class ChatSessionService {
         totalTokens: usage.totalTokens,
       })
       .execute();
+  }
+
+  // The AI conversation memory of a session (see ChatHistoryMemoryService)
+  // — both columns are select: false, so they are read only here.
+  async getHistoryMemory(sessionId: number): Promise<ChatHistoryMemory> {
+    const session = await this.sessionRepository
+      .createQueryBuilder('session')
+      .select([
+        'session.id',
+        'session.historySummary',
+        'session.summarizedUpToMessageId',
+      ])
+      .where('session.id = :id', { id: sessionId })
+      .getOne();
+
+    return {
+      historySummary: session?.historySummary ?? null,
+      summarizedUpToMessageId: session?.summarizedUpToMessageId ?? null,
+    };
+  }
+
+  // Saves a new rolling summary only if nobody else moved the summary on
+  // since `expectedUpToMessageId` was read (another backend instance
+  // summarizing the same session at the same time) — returns false when
+  // it lost that race, so a stale summary never overwrites a newer one.
+  // Like addTokenUsage, keeps updatedAt: this is not chat activity.
+  async saveHistorySummary(
+    sessionId: number,
+    summary: string,
+    summarizedUpToMessageId: string,
+    expectedUpToMessageId: string | null,
+  ): Promise<boolean> {
+    const query = this.sessionRepository
+      .createQueryBuilder()
+      .update(ChatSession)
+      .set({
+        historySummary: summary,
+        summarizedUpToMessageId,
+        updatedAt: () => '"updatedAt"',
+      })
+      .where('id = :id', { id: sessionId });
+
+    if (expectedUpToMessageId === null) {
+      query.andWhere('"summarizedUpToMessageId" IS NULL');
+    } else {
+      query.andWhere('"summarizedUpToMessageId" = :expected', {
+        expected: expectedUpToMessageId,
+      });
+    }
+
+    const result = await query.execute();
+    return (result.affected ?? 0) > 0;
   }
 
   // Pinning/renaming (including AI auto-naming) is a metadata edit, not

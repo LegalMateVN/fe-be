@@ -15,16 +15,20 @@ import {
 } from "@/components/consultation/consultation-detail-parts";
 import { OpenChatCard } from "@/components/consultation/open-chat-card";
 import { InstantCountdown } from "@/components/consultation/instant-countdown";
+import { LawyerAbsenceCard } from "@/components/consultation/lawyer-absence-card";
 import { ConsultationOutcomeView } from "@/components/consultation/consultation-outcome";
 import { ConsultationStatusBadge } from "@/components/consultation/consultation-status-badge";
 import { ReasonDialog } from "@/components/consultation/reason-dialog";
+import { RebookCard } from "@/components/consultation/rebook-card";
 import { ReportCard } from "@/components/consultation/report-card";
 import { ReportDialog } from "@/components/consultation/report-dialog";
 import { ReviewCard } from "@/components/consultation/review-card";
 import { ReviewForm } from "@/components/consultation/review-form";
 import { RequireClient } from "@/components/consultation/require-client";
+import { InvoiceSection } from "@/components/invoice/invoice-section";
 import { INSTANT_LAWYERS_HREF } from "@/components/site/site-header";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarZoom } from "@/components/ui/avatar-zoom";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
@@ -157,13 +161,27 @@ function MyConsultation() {
             )}
           </section>
 
+          {consultation.attendance && !consultation.attendance.lawyerPresent && (
+            <LawyerAbsenceCard
+              consultation={consultation}
+              attendance={consultation.attendance}
+              onCancelled={setConsultation}
+            />
+          )}
           {consultation.conversationSlug && (
             <OpenChatCard
               conversationSlug={consultation.conversationSlug}
               basePath="/messages"
             />
           )}
+          {consultation.rebook && (
+            <RebookCard
+              lawyerSlug={consultation.lawyer.slug}
+              rebook={consultation.rebook}
+            />
+          )}
           {consultation.outcome && <ConsultationOutcomeView outcome={consultation.outcome} />}
+          {consultation.invoices.length > 0 && <InvoiceSection invoices={consultation.invoices} />}
           {(consultation.canReview || consultation.review) && (
             <ReviewSection
               consultation={consultation}
@@ -195,8 +213,9 @@ function MyConsultation() {
   );
 }
 
-// Reporting the lawyer and disputing the consultation, with what the
-// client already filed and how it ended.
+// Disputing the consultation (money back) and reporting the lawyer (to the
+// admins only), each in its own block with what the client already filed
+// there, so the two never read as one list.
 function ReportsSection({
   consultation,
   onFiled,
@@ -206,42 +225,59 @@ function ReportsSection({
 }) {
   const { t, locale } = useTranslation();
   const [dialog, setDialog] = useState<"report" | "dispute" | null>(null);
+  const disputes = consultation.reports.filter((report) => report.category === "dispute_refund");
+  const reports = consultation.reports.filter((report) => report.category !== "dispute_refund");
+  // A completed consultation says so when its dispute window is over.
+  const showDisputes =
+    consultation.canDispute || disputes.length > 0 || consultation.status === "completed";
+  const showReports = consultation.canReport || reports.length > 0;
   return (
     <section className="rounded-lg border bg-card p-5 shadow-sm" data-testid="reports-section">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <Flag className="size-5 text-primary" />
-        {t("report.sectionTitle")}
-      </h2>
-      {consultation.canDispute && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          {interpolate(t("report.disputeHint"), {
-            time: formatDateTime(consultation.disputeDeadline, locale),
-          })}
-        </p>
-      )}
-      {consultation.reports.length > 0 && (
-        <div className="mt-4 space-y-3">
-          {consultation.reports.map((report) => (
-            <ReportCard key={report.id} report={report} />
-          ))}
-        </div>
-      )}
-      {(consultation.canDispute || consultation.canReport) && (
-        <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:justify-end">
-          {consultation.canReport && (
-            <Button variant="outline" onClick={() => setDialog("report")}>
-              <Flag />
-              {t("report.reportOpen")}
-            </Button>
-          )}
-          {consultation.canDispute && (
-            <Button variant="destructive" onClick={() => setDialog("dispute")}>
-              <Scale />
-              {t("report.disputeOpen")}
-            </Button>
-          )}
-        </div>
-      )}
+      <h2 className="text-lg font-semibold">{t("report.sectionTitle")}</h2>
+      <div className="mt-4 divide-y">
+        {showDisputes && (
+          <ReportBlock
+            testId="disputes-block"
+            icon={<Scale className="size-5 text-destructive" />}
+            title={t("report.disputeSectionTitle")}
+            hint={
+              consultation.canDispute
+                ? interpolate(t("report.disputeHint"), {
+                    time: formatDateTime(consultation.disputeDeadline, locale),
+                  })
+                : disputes.length === 0
+                  ? t("report.disputeClosed")
+                  : null
+            }
+            filed={disputes}
+            action={
+              consultation.canDispute && (
+                <Button variant="destructive" onClick={() => setDialog("dispute")}>
+                  <Scale />
+                  {t("report.disputeOpen")}
+                </Button>
+              )
+            }
+          />
+        )}
+        {showReports && (
+          <ReportBlock
+            testId="lawyer-reports-block"
+            icon={<Flag className="size-5 text-muted-foreground" />}
+            title={t("report.reportTitle")}
+            hint={t("report.reportHint")}
+            filed={reports}
+            action={
+              consultation.canReport && (
+                <Button variant="outline" onClick={() => setDialog("report")}>
+                  <Flag />
+                  {t("report.reportOpen")}
+                </Button>
+              )
+            }
+          />
+        )}
+      </div>
       {dialog && (
         <ReportDialog
           kind={dialog}
@@ -261,6 +297,39 @@ function ReportsSection({
         />
       )}
     </section>
+  );
+}
+
+// One kind of filing: what it is for, what was filed, the button.
+function ReportBlock({
+  testId,
+  icon,
+  title,
+  hint,
+  filed,
+  action,
+}: {
+  testId: string;
+  icon: React.ReactNode;
+  title: string;
+  hint: string | null;
+  filed: ClientConsultationDetail["reports"];
+  action: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-3 py-4 first:pt-0 last:pb-0" data-testid={testId}>
+      <div>
+        <h3 className="flex items-center gap-2 font-medium">
+          {icon}
+          {title}
+        </h3>
+        {hint && <p className="mt-1 text-sm text-muted-foreground">{hint}</p>}
+      </div>
+      {filed.map((report) => (
+        <ReportCard key={report.id} report={report} />
+      ))}
+      {action && <div className="flex sm:justify-end">{action}</div>}
+    </div>
   );
 }
 
@@ -320,12 +389,14 @@ function LawyerHeader({ consultation }: { consultation: ClientConsultation }) {
   const name = personName(lawyer, t);
   return (
     <div className="flex items-center gap-3">
-      <Avatar className="size-12">
-        {lawyer.avatarUrl && <AvatarImage src={lawyer.avatarUrl} alt={name} />}
-        <AvatarFallback className="bg-primary/10 font-semibold text-primary">
-          {name.charAt(0).toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
+      <AvatarZoom src={lawyer.avatarUrl} name={name}>
+        <Avatar className="size-12">
+          {lawyer.avatarUrl && <AvatarImage src={lawyer.avatarUrl} alt={name} />}
+          <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+            {name.charAt(0).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+      </AvatarZoom>
       <div>
         <p className="text-xs text-muted-foreground">{t("booking.lawyer")}</p>
         {lawyer.name ? (
@@ -346,6 +417,7 @@ function noticeTone(consultation: ClientConsultation): NoticeTone {
       return "waiting";
     case "confirmed":
     case "in_progress":
+    case "awaiting_summary":
       return "info";
     case "completed":
       return "success";
@@ -386,6 +458,8 @@ function clientNotice(
       return t("consultations.noticeConfirmed");
     case "in_progress":
       return t("consultations.noticeInProgress");
+    case "awaiting_summary":
+      return t("consultations.noticeAwaitingSummary");
     case "completed":
       return (
         <>
@@ -426,11 +500,13 @@ function clientNotice(
         <>
           <p>
             {t(
-              consultation.cancelledBy === "admin"
-                ? "consultations.noticeCancelledByAdmin"
-                : consultation.cancelledBy === "lawyer"
-                  ? "consultations.noticeCancelledByLawyer"
-                  : "consultations.noticeCancelledByYou",
+              consultation.lawyerNoShow
+                ? "consultations.noticeLawyerNoShow"
+                : consultation.cancelledBy === "admin"
+                  ? "consultations.noticeCancelledByAdmin"
+                  : consultation.cancelledBy === "lawyer"
+                    ? "consultations.noticeCancelledByLawyer"
+                    : "consultations.noticeCancelledByYou",
             )}
           </p>
           {reason}

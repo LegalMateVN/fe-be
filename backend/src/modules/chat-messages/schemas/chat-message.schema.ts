@@ -57,6 +57,12 @@ export class ChatBookingDraft {
   problemDescription: string;
 }
 
+// See ChatMessage.links.
+export interface ChatLink {
+  label: string;
+  href: string;
+}
+
 @Schema({ timestamps: true })
 export class ChatMessage extends Document {
   // Points to the ChatSessions table on the Postgres side (no real FK,
@@ -88,7 +94,9 @@ export class ChatMessage extends Document {
   @Prop({ type: String, required: false, default: null })
   language: string | null;
 
-  // The AI service's status for this answer ("answered", "no_context",
+  // The AI service's status for this answer ("answered", "clarify" — the
+  // AI asks back instead of answering, one message that may hold several
+  // questions (any length), "no_context",
   // "out_of_scope", "error"...) — only on role="assistant" messages, null
   // for user messages, an answer the user stopped mid-way, and messages
   // predating this field. Kept so a reloaded session still shows what
@@ -113,6 +121,12 @@ export class ChatMessage extends Document {
   // See ChatBookingDraft — null on every answer that didn't pre-fill one.
   @Prop({ type: Object, required: false, default: null })
   bookingDraft: ChatBookingDraft | null;
+
+  // Portal pages a "staff_data" answer (a lawyer's or admin's question
+  // about their own data, staff-ai-assistant.md) links to, in order —
+  // { label, href } with the web portal's path. null on every other answer.
+  @Prop({ type: [Object], required: false, default: null })
+  links: ChatLink[] | null;
 
   @Prop({ type: Object, required: false, default: null })
   tokenUsage: TokenUsage | null;
@@ -143,6 +157,13 @@ export class ChatMessage extends Document {
   // existed, or a message saved partway when the user hit Stop.
   @Prop({ type: Number, required: false, default: null })
   responseTimeMs: number | null;
+
+  // The AI service's request_id for this answer (AskResult.request_id) —
+  // the key to look the turn up in the AI's node_metrics.jsonl and logs,
+  // copied onto 👍/👎 feedback (see ChatFeedbackService). null for user
+  // messages, stopped answers and answers from before this field.
+  @Prop({ type: String, required: false, default: null })
+  requestId: string | null;
 }
 
 export const ChatMessageSchema = SchemaFactory.createForClass(ChatMessage);

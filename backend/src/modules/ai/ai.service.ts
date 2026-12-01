@@ -5,11 +5,32 @@ import { firstValueFrom } from 'rxjs';
 import { Readable } from 'stream';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 
-export interface IngestDocumentPayload {
+// Validity of a legal document (see Document.validityStatus), in the
+// shape the AI service's IngestDocumentRequest/UpdateDocumentMetadataRequest
+// accept. Optional on both sides, so either service can be deployed first.
+export interface DocumentValidityPayload {
+  documentNumber?: string | null;
+  issuedDate?: string | null;
+  effectiveDate?: string | null;
+  expiredDate?: string | null;
+  validityStatus?: string | null;
+  replacedBy?: string | null;
+  // Links to other documents of the store, as labels ("title (số
+  // hiệu)"). An empty list clears. See document/document-relations.ts.
+  replaces?: string[];
+  amends?: string[];
+  amendedBy?: string[];
+}
+
+export interface IngestDocumentPayload extends DocumentValidityPayload {
   documentId: number;
   objectKey: string;
   originalFileName: string;
   title: string;
+}
+
+export interface UpdateDocumentMetadataPayload extends DocumentValidityPayload {
+  title?: string;
 }
 
 export interface IngestDocumentResult {
@@ -31,7 +52,7 @@ export interface DeleteDocumentChunksResult {
 
 export interface UpdateDocumentMetadataResult {
   document_id: number;
-  title: string;
+  title: string | null;
   postgres_updated: number;
   elasticsearch_updated: number;
 }
@@ -54,6 +75,15 @@ export interface AskChatTurn {
   // markers it copies into the reformatted text have nothing to point to
   // and render as plain, unclickable numbers on the FE.
   citations?: Citation[];
+  // The AI service's status for THIS past assistant answer ("answered",
+  // "clarify", "unsafe", "out_of_scope"...; see ChatMessage.status) — only
+  // on role="assistant" turns. Lets the AI service see how many times in a
+  // row the user got the same kind of refusal, so it can answer a repeated
+  // harmful/off-topic question more fully instead of repeating itself, and
+  // that the last answer asked back ("clarify", one or more questions):
+  // the user is now replying to it, and the AI must answer instead of
+  // asking again.
+  status?: string;
 }
 
 // A reference to a file already uploaded to Minio (not bytes) — the AI
@@ -113,6 +143,13 @@ export interface Citation {
   // only uses it as a fallback for scanned PDFs, which have no text
   // layer to search for the exact passage — see pdf-citation-viewer.tsx.
   page: number | null;
+  // "web" when the AI service found nothing in the legal document store
+  // and answered from a web search — such a citation has no document_id
+  // and carries the page's url/site instead. Missing on citations saved
+  // before web search existed (treat as "internal").
+  source_type?: 'internal' | 'web';
+  url?: string | null;
+  site?: string | null;
 }
 
 export interface AskResult {
@@ -136,6 +173,28 @@ export interface AskResult {
   // The booking a "lawyer_info" answer pre-filled, if the user asked to
   // book — see AskBookingDraft.
   booking?: AskBookingDraft | null;
+  // The AI service's id for this turn — the key of its node_metrics.jsonl
+  // rows and log lines. Absent from an AI service older than this field.
+  request_id?: string | null;
+  // Pages a "staff_data" answer points to ("Xem chi tiết"), see AskLink.
+  links?: AskLink[];
+}
+
+// Who asks, when it isn't a client: a lawyer (later an admin) asking about
+// their own data (staff-ai-assistant.md). The AI service reads that data
+// with `dataToken` — signed by AssistantDataTokenService for this account,
+// good only for /assistant-data/* — never with the user's login token.
+export interface AskStaffContext {
+  persona: 'lawyer' | 'admin';
+  dataToken: string;
+}
+
+// A portal page a "staff_data" answer links to, e.g.
+// { label: 'Thu nhập', href: '/lawyer/earnings' }. The paths are the web
+// portal's; the app maps them to its own screens.
+export interface AskLink {
+  label: string;
+  href: string;
 }
 
 // A practice area the AI service's intent guard may tag the question with
@@ -165,9 +224,20 @@ export interface AskBookingDraft {
   problem_description: string;
 }
 
+export interface SummarizeHistoryResult {
+  summary: string;
+  token_usage: TokenUsage;
+}
+
 export interface GenerateTitleResult {
   title: string;
   token_usage: TokenUsage;
+}
+
+// A client's question sends neither field: the AI service then answers as
+// for a client, with no data tools.
+function staffFields(staff: AskStaffContext | null | undefined) {
+  return staff ? { persona: staff.persona, data_token: staff.dataToken } : {};
 }
 
 @Injectable()
@@ -206,16 +276,18 @@ export class AiService {
     return response.data;
   }
 
+  // Only the fields in `payload` change on the AI side (a missing field is
+  // left as is, null clears it).
   async updateDocumentMetadata(
     documentId: number,
-    title: string,
+    payload: UpdateDocumentMetadataPayload,
   ): Promise<UpdateDocumentMetadataResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
       this.httpService.patch<UpdateDocumentMetadataResult>(
         `${baseUrl}/ingestions/documents/${documentId}/metadata`,
-        { title },
+        payload,
       ),
     );
 
@@ -232,6 +304,9 @@ export class AiService {
     geminiProvider?: GeminiProvider,
     geminiModel?: string,
     practiceAreas?: AskPracticeArea[],
+    historySummary?: string | null,
+    staff?: AskStaffContext | null,
+    thinkingLevel?: string | null,
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
@@ -246,6 +321,9 @@ export class AiService {
         gemini_provider: geminiProvider,
         gemini_model: geminiModel,
         practice_areas: practiceAreas,
+        history_summary: historySummary ?? null,
+        thinking_level: thinkingLevel ?? null,
+        ...staffFields(staff),
       }),
     );
 
@@ -305,11 +383,14 @@ export class AiService {
     geminiProvider?: GeminiProvider,
     geminiModel?: string,
     practiceAreas?: AskPracticeArea[],
+    historySummary?: string | null,
+    staff?: AskStaffContext | null,
+    thinkingLevel?: string | null,
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
-      this.httpService.post(
+      this.httpService.post<Readable>(
         `${baseUrl}/ask/stream`,
         {
           question,
@@ -321,6 +402,9 @@ export class AiService {
           gemini_provider: geminiProvider,
           gemini_model: geminiModel,
           practice_areas: practiceAreas,
+          history_summary: historySummary ?? null,
+          thinking_level: thinkingLevel ?? null,
+          ...staffFields(staff),
         },
         { responseType: 'stream' },
       ),
@@ -339,7 +423,7 @@ export class AiService {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
 
     const response = await firstValueFrom(
-      this.httpService.post(
+      this.httpService.post<Readable>(
         `${baseUrl}/titles/stream`,
         {
           question,
@@ -349,6 +433,32 @@ export class AiService {
           gemini_model: geminiModel,
         },
         { responseType: 'stream' },
+      ),
+    );
+
+    return response.data;
+  }
+
+  // Folds turns that left a session's recent window into its rolling
+  // summary (see ChatHistoryMemoryService) — the AI service always uses its
+  // lite model for this. Rejects (HTTP 502) when Gemini fails.
+  async summarizeHistory(
+    oldSummary: string | null,
+    turns: AskChatTurn[],
+    language?: string,
+    geminiProvider?: GeminiProvider,
+  ): Promise<SummarizeHistoryResult> {
+    const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
+
+    const response = await firstValueFrom(
+      this.httpService.post<SummarizeHistoryResult>(
+        `${baseUrl}/summarize-history`,
+        {
+          old_summary: oldSummary,
+          turns,
+          language,
+          gemini_provider: geminiProvider,
+        },
       ),
     );
 

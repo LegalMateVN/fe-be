@@ -1,4 +1,6 @@
+import type { ChatCall } from "@/types/conversation";
 import type { ConsultationChannel } from "@/types/lawyer";
+import type { ConsultationInvoice } from "@/types/invoice";
 import type { ConsultationReport } from "@/types/report";
 
 // Mirrors backend/src/modules/consultation (consultation.enums.ts,
@@ -10,6 +12,8 @@ export type ConsultationStatus =
   | "requested"
   | "confirmed"
   | "in_progress"
+  // The room closed and the outcome is still to come.
+  | "awaiting_summary"
   | "rejected"
   | "expired"
   | "cancelled"
@@ -59,6 +63,9 @@ interface ConsultationBase {
   cancelledBy: CancelledBy | null;
   // A cancellation's or a rejection's reason.
   cancelReason: string | null;
+  // Cancelled because the lawyer never turned up (the no-show run, or the
+  // client giving up on an absent lawyer).
+  lawyerNoShow: boolean;
   outcome: ConsultationOutcome | null;
   completedAt: string | null;
   createdAt: string;
@@ -94,14 +101,44 @@ export interface ConsultationReview {
   updatedAt: string;
 }
 
+// Why hiring this lawyer again is not on offer: their profile is closed to
+// requests, or they have no bookable package left.
+export type RebookBlock = "lawyer_unavailable" | "no_service";
+
+// Hiring the same lawyer again from a consultation that is over: the package to
+// open the booking panel on (null when it is gone), and why the card cannot be
+// offered at all. Only a hint — the panel reads the live services and free
+// times, and POST /consultations checks everything again.
+export interface ConsultationRebook {
+  serviceId: number | null;
+  // Which half of the booking panel to open: instant only when a request
+  // would be taken right now, otherwise scheduling.
+  mode: ConsultationMode;
+  blockedReason: RebookBlock | null;
+}
+
 export interface ClientConsultationDetail extends ClientConsultation {
   review: ConsultationReview | null;
   canReview: boolean;
+  // null while the consultation is still live, and on a disputed one.
+  rebook: ConsultationRebook | null;
   // The client's own reports on it, newest first.
   reports: ConsultationReport[];
   canReport: boolean;
   canDispute: boolean;
   disputeDeadline: string | null;
+  // Its VAT invoices, newest first: issued on completion, then cancelled or
+  // replaced after a dispute refund.
+  invoices: ConsultationInvoice[];
+  // While it runs: whether the lawyer has turned up (a message, a call) and
+  // from when the client may cancel if not; null outside it.
+  attendance: ConsultationAttendance | null;
+}
+
+export interface ConsultationAttendance {
+  lawyerPresent: boolean;
+  cancelFrom: string;
+  canCancel: boolean;
 }
 
 export interface LawyerConsultationDetail extends LawyerConsultation {
@@ -115,8 +152,13 @@ export interface ReviewPayload {
   isAnonymous: boolean;
 }
 
-export type ClientConsultationTab = "upcoming" | "past";
-export type LawyerConsultationTab = "requests" | "upcoming" | "past";
+export type ClientConsultationTab = "upcoming" | "in_progress" | "awaiting_summary" | "past";
+export type LawyerConsultationTab =
+  | "requests"
+  | "upcoming"
+  | "in_progress"
+  | "awaiting_summary"
+  | "past";
 export type AdminConsultationTab = "all" | "overdue";
 
 // Who acted on a consultation: one of its two sides, an admin (a forced
@@ -166,9 +208,27 @@ export interface AdminConsultationMessage {
   id: string;
   type: string;
   sender: ConsultationActor;
+  // The original, even when the sender unsent it.
   content: string;
   readAt: string | null;
   createdAt: string;
+  // Absent from an older backend.
+  recalledAt?: string | null;
+  attachments?: {
+    fileName: string;
+    mimeType: string;
+    size: number;
+    durationMs: number | null;
+  }[];
+  replyTo?: {
+    messageId: string;
+    sender: ConsultationActor;
+    excerpt: string;
+    hasAttachments: boolean;
+  } | null;
+  reactions?: { emoji: string; by: ConsultationActor }[];
+  // A call in the thread; `sender` is the one who called.
+  call?: ChatCall | null;
 }
 
 export interface AdminConsultationFilters {
@@ -188,15 +248,11 @@ export interface ConsultationOutcomePayload {
 // No time to pick: it starts when the lawyer accepts.
 export interface CreateInstantConsultationPayload {
   serviceId: number;
-  // Left out means chat; "call" only works on a service that allows it.
-  channel?: ConsultationChannel;
   problemDescription: string;
 }
 
 export interface CreateConsultationPayload {
   serviceId: number;
-  // Left out means chat; "call" only works on a service that allows it.
-  channel?: ConsultationChannel;
   startAt: string;
   problemDescription: string;
 }

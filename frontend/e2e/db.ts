@@ -92,6 +92,27 @@ export async function startConsultationNow(slug: string): Promise<void> {
   });
 }
 
+// An accepted consultation moved into progress, started `startedMinutesAgo`
+// and lasting `minutes` (so possibly already over): for setups that need a
+// time of their own, clear of the lawyer's other live consultations.
+export async function startConsultationAt(
+  slug: string,
+  startedMinutesAgo: number,
+  minutes: number,
+): Promise<void> {
+  await withDatabase(async (client) => {
+    const { rowCount } = await client.query(
+      `UPDATE "Consultations"
+       SET "status" = 'in_progress',
+           "startAt" = now() - ($2::int * interval '1 minute'),
+           "endAt" = now() - (($2::int - $3::int) * interval '1 minute')
+       WHERE "slug" = $1 AND "status" = 'confirmed'`,
+      [slug, startedMinutesAgo, minutes],
+    );
+    if (rowCount !== 1) throw new Error(`Consultation ${slug} is not confirmed`);
+  });
+}
+
 // An accepted consultation whose start is `minutes` away, so the chat room
 // is inside (or outside) the joinEarlyMinutes window of §1 without the
 // test having to wait for the clock.
@@ -112,17 +133,61 @@ export async function confirmConsultationStartingIn(
   });
 }
 
-// A consultation in progress whose time has just run out, with no outcome
-// sent: what the admin's overdue queue is for. Unlike
-// startConsultationInThePast it keeps the joins the room recorded while it
-// ran, so the no-show run leaves it to the admin.
+// An accepted consultation moved into progress, started `minutesAgo`
+// minutes ago and running for another hour: for the minutes after the
+// start in which an absent lawyer is warned and the client may cancel
+// (phase2-data-model.md §4, "Vắng mặt").
+export async function startConsultationMinutesAgo(
+  slug: string,
+  minutesAgo: number,
+): Promise<void> {
+  await withDatabase(async (client) => {
+    const { rowCount } = await client.query(
+      `UPDATE "Consultations"
+       SET "status" = 'in_progress',
+           "startAt" = now() - ($2::int * interval '1 minute'),
+           "endAt" = now() + interval '1 hour'
+       WHERE "slug" = $1 AND "status" IN ('confirmed', 'in_progress')`,
+      [slug, minutesAgo],
+    );
+    if (rowCount !== 1) throw new Error(`Consultation ${slug} is not accepted`);
+  });
+}
+
+// A consultation in progress whose time ran out `secondsAgo` seconds ago,
+// keeping the joins its room recorded: for the few minutes after the end
+// while the room still counts down, and its closing (backend
+// roomGraceMinutes, 5 by default; phase2-data-model.md §4 "Kết thúc").
+export async function endConsultationSecondsAgo(
+  slug: string,
+  secondsAgo: number,
+): Promise<void> {
+  await withDatabase(async (client) => {
+    const { rowCount } = await client.query(
+      `UPDATE "Consultations"
+       SET "startAt" = now() - (($2::int + 3600) * interval '1 second'),
+           "endAt" = now() - ($2::int * interval '1 second')
+       WHERE "slug" = $1 AND "status" = 'in_progress'`,
+      [slug, secondsAgo],
+    );
+    if (rowCount !== 1) throw new Error(`Consultation ${slug} is not in progress`);
+  });
+}
+
+// A consultation in progress whose time ran out an hour ago, with no
+// outcome sent: its room has closed and it waits for the outcome
+// (awaiting_summary, where the cron would have moved it) — what the
+// admin's overdue queue is for. Unlike startConsultationInThePast it keeps
+// the joins the room recorded while it ran, so the no-show run leaves it
+// to the admin.
 export async function runOutConsultation(slug: string): Promise<void> {
   await withDatabase(async (client) => {
     const { rowCount } = await client.query(
       `UPDATE "Consultations"
-       SET "startAt" = now() - interval '2 hours',
+       SET "status" = 'awaiting_summary',
+           "startAt" = now() - interval '2 hours',
            "endAt" = now() - interval '1 hour'
-       WHERE "slug" = $1 AND "status" = 'in_progress'`,
+       WHERE "slug" = $1 AND "status" IN ('in_progress', 'awaiting_summary')`,
       [slug],
     );
     if (rowCount !== 1) throw new Error(`Consultation ${slug} is not in progress`);

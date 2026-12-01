@@ -21,6 +21,7 @@ import { ReasonDialog } from "@/components/consultation/reason-dialog";
 import { ReportCard } from "@/components/consultation/report-card";
 import { ReviewCard } from "@/components/consultation/review-card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarZoom } from "@/components/ui/avatar-zoom";
 import { Button } from "@/components/ui/button";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
@@ -89,7 +90,7 @@ export default function LawyerConsultationPage() {
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
+    <div className="space-y-5">
       <BackLink href="/lawyer/consultations" label={t("lawyerConsultations.title")} />
       {loadError ? (
         <p className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-sm text-destructive">
@@ -268,14 +269,16 @@ function ClientHeader({ consultation }: { consultation: LawyerConsultation }) {
   const name = personName(consultation.client, t);
   return (
     <div className="flex items-center gap-3">
-      <Avatar className="size-12">
-        {consultation.client.avatarUrl && (
-          <AvatarImage src={consultation.client.avatarUrl} alt={name} />
-        )}
-        <AvatarFallback className="bg-primary/10 font-semibold text-primary">
-          {name.charAt(0).toUpperCase()}
-        </AvatarFallback>
-      </Avatar>
+      <AvatarZoom src={consultation.client.avatarUrl} name={name}>
+        <Avatar className="size-12">
+          {consultation.client.avatarUrl && (
+            <AvatarImage src={consultation.client.avatarUrl} alt={name} />
+          )}
+          <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+            {name.charAt(0).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
+      </AvatarZoom>
       <div>
         <p className="text-xs text-muted-foreground">{t("lawyerConsultations.client")}</p>
         <p className="font-semibold">{name}</p>
@@ -285,7 +288,10 @@ function ClientHeader({ consultation }: { consultation: LawyerConsultation }) {
 }
 
 function isOverdue(consultation: LawyerConsultation, loadedAt: number): boolean {
-  return consultation.status === "in_progress" && new Date(consultation.endAt).getTime() <= loadedAt;
+  return (
+    consultation.status === "awaiting_summary" ||
+    (consultation.status === "in_progress" && new Date(consultation.endAt).getTime() <= loadedAt)
+  );
 }
 
 function noticeTone(consultation: LawyerConsultation, loadedAt: number): NoticeTone {
@@ -334,6 +340,7 @@ function lawyerNotice(
     case "confirmed":
       return t("lawyerConsultations.noticeConfirmed");
     case "in_progress":
+    case "awaiting_summary":
       return t(
         isOverdue(consultation, loadedAt)
           ? "lawyerConsultations.noticeOverdue"
@@ -371,11 +378,13 @@ function lawyerNotice(
         <>
           <p>
             {t(
-              consultation.cancelledBy === "admin"
-                ? "lawyerConsultations.noticeCancelledByAdmin"
-                : consultation.cancelledBy === "lawyer"
-                  ? "lawyerConsultations.noticeCancelledByYou"
-                  : "lawyerConsultations.noticeCancelledByClient",
+              consultation.lawyerNoShow
+                ? "lawyerConsultations.noticeNoShow"
+                : consultation.cancelledBy === "admin"
+                  ? "lawyerConsultations.noticeCancelledByAdmin"
+                  : consultation.cancelledBy === "lawyer"
+                    ? "lawyerConsultations.noticeCancelledByYou"
+                    : "lawyerConsultations.noticeCancelledByClient",
             )}
           </p>
           {reason}

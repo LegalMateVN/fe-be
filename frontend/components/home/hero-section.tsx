@@ -25,14 +25,12 @@ interface CtaTile {
 export function HeroSection({
   verifiedLawyerCount,
   practiceAreaCount,
-  canUseAssistant,
   onInstantConsult,
   onBook,
   onAskAssistant,
 }: {
   verifiedLawyerCount: number | null;
   practiceAreaCount: number | null;
-  canUseAssistant: boolean;
   onInstantConsult: () => void;
   onBook: () => void;
   onAskAssistant: () => void;
@@ -64,18 +62,14 @@ export function HeroSection({
       className: "bg-amber-400 text-red-950 hover:bg-amber-300",
       iconClassName: "bg-red-950/10 text-red-950",
     },
-    ...(canUseAssistant
-      ? [
-          {
-            icon: Bot,
-            title: t("home.ctaAiTitle"),
-            desc: t("home.ctaAiDesc"),
-            onClick: onAskAssistant,
-            className: "bg-red-600 text-white hover:bg-red-700",
-            iconClassName: "bg-white/15 text-white",
-          },
-        ]
-      : []),
+    {
+      icon: Bot,
+      title: t("home.ctaAiTitle"),
+      desc: t("home.ctaAiDesc"),
+      onClick: onAskAssistant,
+      className: "bg-red-600 text-white hover:bg-red-700",
+      iconClassName: "bg-white/15 text-white",
+    },
   ];
 
   return (
@@ -118,12 +112,7 @@ export function HeroSection({
 
       {/* Overlaps the bottom of the banner, like the reference design. */}
       <div className="relative z-10 mx-auto -mt-14 max-w-5xl px-4 sm:-mt-16 sm:px-6">
-        <div
-          className={cn(
-            "grid grid-cols-1 overflow-hidden rounded-2xl shadow-2xl shadow-red-950/25",
-            tiles.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2",
-          )}
-        >
+        <div className="grid grid-cols-1 overflow-hidden rounded-2xl shadow-2xl shadow-red-950/25 sm:grid-cols-3">
           {tiles.map(({ icon: Icon, title, desc, onClick, className, iconClassName }) => (
             <button
               key={title}

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "825401727202",
+    "project_id": "legalmatevn",
+    "storage_bucket": "legalmatevn.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:825401727202:android:309144bb945650e4cfa6bb",
+        "android_client_info": {
+          "package_name": "vn.legalmate.legalmate"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAQgHF6Fns32VNl5u7gFZZgb61nzgda2IA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

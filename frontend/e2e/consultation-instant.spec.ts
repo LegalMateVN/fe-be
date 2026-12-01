@@ -75,6 +75,7 @@ test.describe.serial("instant consultations", () => {
 
     await request.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: clientName,
         email: clientEmail,
         phone: "0912345678",
@@ -163,6 +164,24 @@ test.describe.serial("instant consultations", () => {
     // And from there the thread is one click away, open for writing.
     await clientPage.getByTestId("open-chat").click();
     await expect(clientPage.getByTestId("chat-input")).toBeEnabled();
+
+    // "Lịch hẹn của tôi" keeps it under its own tab while it is on.
+    await clientPage.goto("/consultations");
+    const rows = clientPage.getByTestId("consultation-row");
+    await expect(rows).toHaveCount(0);
+    await clientPage.getByRole("tab", { name: "Đang diễn ra" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("Đang diễn ra");
+  });
+
+  test("the lawyer's list has it under in progress, not upcoming", async () => {
+    await lawyerPage.goto("/lawyer/consultations");
+    const rows = lawyerPage.getByTestId("consultation-row");
+    await lawyerPage.getByRole("tab", { name: "Sắp tới" }).click();
+    await expect(lawyerPage.getByText("Chưa có buổi tư vấn nào sắp tới.")).toBeVisible();
+    await lawyerPage.getByRole("tab", { name: "Đang diễn ra" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText(clientName);
   });
 
   test("the lawyer shows as busy until the consultation is over", async ({ request }) => {

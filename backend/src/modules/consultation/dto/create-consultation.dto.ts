@@ -26,10 +26,14 @@ export class CreateConsultationDto {
   @Min(1)
   serviceId: number;
 
-  // How the client wants to be advised (phase2-data-model.md §3.1). Chat
-  // is always possible, so this really asks "do I want a call too?" — and
-  // only a service with allowsCall may answer yes. Left out means chat.
-  @ApiPropertyOptional({ enum: ConsultationChannel })
+  // Ignored: the service decides (phase2-data-model.md §3.1). Still
+  // accepted so app builds that send it keep booking.
+  @ApiPropertyOptional({
+    enum: ConsultationChannel,
+    deprecated: true,
+    description:
+      'Ignored — a service with allowsCall is always hired with calls',
+  })
   @IsOptional()
   @IsEnum(ConsultationChannel)
   channel?: ConsultationChannel;
@@ -60,10 +64,14 @@ export class CreateInstantConsultationDto {
   @Min(1)
   serviceId: number;
 
-  // How the client wants to be advised (phase2-data-model.md §3.1). Chat
-  // is always possible, so this really asks "do I want a call too?" — and
-  // only a service with allowsCall may answer yes. Left out means chat.
-  @ApiPropertyOptional({ enum: ConsultationChannel })
+  // Ignored: the service decides (phase2-data-model.md §3.1). Still
+  // accepted so app builds that send it keep booking.
+  @ApiPropertyOptional({
+    enum: ConsultationChannel,
+    deprecated: true,
+    description:
+      'Ignored — a service with allowsCall is always hired with calls',
+  })
   @IsOptional()
   @IsEnum(ConsultationChannel)
   channel?: ConsultationChannel;

@@ -11,6 +11,7 @@ import { AppThrottlerGuard, throttleLimit } from './guards/throttler.guard';
 import { LocaleMiddleware } from './i18n/locale.middleware';
 import { AccountPurgeModule } from './modules/account-purge/account-purge.module';
 import { AiModule } from './modules/ai/ai.module';
+import { AssistantDataModule } from './modules/assistant-data/assistant-data.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { ChatMessagesModule } from './modules/chat-messages/chat-messages.module';
 import { ChatSessionModule } from './modules/chat-session/chat-session.module';
@@ -20,16 +21,20 @@ import { ConsultationCallModule } from './modules/consultation-call/consultation
 import { ConversationModule } from './modules/conversation/conversation.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { QuestionStatsModule } from './modules/question-stats/question-stats.module';
+import { ChatFeedbackModule } from './modules/chat-feedback/chat-feedback.module';
 import { DocumentModule } from './modules/document/document.module';
 import { DocumentChunkModule } from './modules/document_chunk/document-chunk.module';
 import { GeminiModelModule } from './modules/gemini-model/gemini-model.module';
 import { GeminiProviderModule } from './modules/gemini-provider/gemini-provider.module';
 import { HealthModule } from './modules/health/health.module';
 import { LawyerModule } from './modules/lawyer/lawyer.module';
+import { PushModule } from './modules/push/push.module';
 import { NotificationModule } from './modules/notification/notification.module';
 import { PlatformSettingsModule } from './modules/platform-settings/platform-settings.module';
+import { LegalModule } from './modules/legal/legal.module';
 import { PracticeAreaModule } from './modules/practice-area/practice-area.module';
 import { ReportModule } from './modules/report/report.module';
+import { InvoiceModule } from './modules/invoice/invoice.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { ReviewModule } from './modules/review/review.module';
 import { ThinkingLevelModule } from './modules/thinking-level/thinking-level.module';
@@ -97,18 +102,22 @@ import { WalletModule } from './modules/wallet/wallet.module';
     AiModule,
     DashboardModule,
     QuestionStatsModule,
+    ChatFeedbackModule,
     ThinkingLevelModule,
     GeminiProviderModule,
     GeminiModelModule,
     PracticeAreaModule,
     PlatformSettingsModule,
+    LegalModule,
     NotificationModule,
+    PushModule,
     LawyerModule,
     ConsultationModule,
     ReviewModule,
     ReportModule,
     WalletModule,
     TopupModule,
+    InvoiceModule,
     WithdrawalModule,
     EarningsModule,
     FinanceModule,
@@ -116,6 +125,7 @@ import { WalletModule } from './modules/wallet/wallet.module';
     RealtimeModule,
     ConsultationMessagesModule,
     ConsultationCallModule,
+    AssistantDataModule,
   ],
   controllers: [AppController],
   providers: [

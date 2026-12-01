@@ -34,7 +34,11 @@ function topicQuestion(
 // corpus (GET /legal-topics), so the assistant can always answer them.
 // Renders nothing when there's no ingested document yet. Picking one sends
 // it right away (onPick), it doesn't go through the composer.
+//
+// `questions` replaces the topics with a fixed list — a lawyer's assistant
+// suggests questions about their own work (staff-ai-assistant.md §8).
 export function SuggestedQuestions({
+  questions,
   count = 4,
   title,
   onPick,
@@ -43,6 +47,7 @@ export function SuggestedQuestions({
   columns = 1,
   className,
 }: {
+  questions?: string[];
   count?: number;
   title?: string;
   onPick: (question: string) => void;
@@ -55,6 +60,7 @@ export function SuggestedQuestions({
   const [topics, setTopics] = useState<LegalTopic[] | null>(null);
 
   useEffect(() => {
+    if (questions) return;
     let cancelled = false;
     getLegalTopics(count)
       .then((result) => {
@@ -66,17 +72,23 @@ export function SuggestedQuestions({
     return () => {
       cancelled = true;
     };
-  }, [count]);
+  }, [count, questions]);
 
-  if (!topics || topics.length === 0) return null;
+  const items = questions
+    ? questions.map((question) => ({ key: question, question }))
+    : (topics ?? []).map((topic) => ({
+        key: `${topic.documentTitle}-${topic.article}`,
+        question: topicQuestion(topic, t, locale),
+      }));
+  if (items.length === 0) return null;
 
   return (
-    <div className={cn("space-y-2", className)}>
+    <div data-testid="suggested-questions" className={cn("space-y-2", className)}>
       {title && (
         <p
           className={cn(
             "font-medium text-muted-foreground",
-            size === "lg" ? "text-sm font-semibold" : "text-xs",
+            size === "lg" ? "text-sm font-semibold" : "text-sm",
           )}
         >
           {title}
@@ -89,11 +101,10 @@ export function SuggestedQuestions({
           columns === 2 && "sm:grid-cols-2",
         )}
       >
-        {topics.map((topic) => {
-          const question = topicQuestion(topic, t, locale);
+        {items.map(({ key, question }) => {
           return (
             <button
-              key={`${topic.documentTitle}-${topic.article}`}
+              key={key}
               type="button"
               disabled={disabled}
               onClick={() => onPick(question)}

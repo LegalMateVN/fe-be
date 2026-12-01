@@ -1,6 +1,27 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator';
+import {
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsMongoId,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+import { CONVERSATION_CURSOR_PATTERN } from '../../conversation/conversation.service';
+import {
+  INBOX_PAGE_SIZE,
+  MAX_INBOX_PAGE,
+} from '../consultation-messages.service';
+import {
+  MESSAGE_REACTIONS,
+  VOICE_WAVEFORM_PATTERN,
+} from '../schemas/consultation-message.schema';
 
 export class SendMessageDto {
   @ApiProperty({ maxLength: 4000 })
@@ -12,6 +33,12 @@ export class SendMessageDto {
   @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
   @IsUUID()
   clientMessageId: string;
+
+  // The message this one answers, in the same thread.
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId()
+  replyToId?: string;
 }
 
 // Multipart, so every field arrives as a string: `caption` is optional and
@@ -25,6 +52,60 @@ export class SendFileDto {
   @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
   @IsUUID()
   clientMessageId: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId()
+  replyToId?: string;
+}
+
+// Multipart too: the recording, how long it plays, and the usual id.
+export class SendVoiceDto {
+  @ApiProperty({ minimum: 1, maximum: 300000 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(300_000)
+  durationMs: number;
+
+  // How loud the clip is along its length, as the recorder heard it:
+  // comma-separated levels 0–100 (multipart has no arrays), at most
+  // MAX_VOICE_WAVEFORM_BARS of them. Drawn as the bubble's bars.
+  @ApiPropertyOptional({ example: '12,40,85,60,20' })
+  @IsOptional()
+  @IsString()
+  @Matches(VOICE_WAVEFORM_PATTERN)
+  waveform?: string;
+
+  @ApiProperty({ example: '550e8400-e29b-41d4-a716-446655440000' })
+  @IsUUID()
+  clientMessageId: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsMongoId()
+  replyToId?: string;
+}
+
+export class ReactDto {
+  @ApiProperty({ enum: MESSAGE_REACTIONS })
+  @IsIn(MESSAGE_REACTIONS)
+  emoji: string;
+}
+
+export class MessageChangesQueryDto {
+  // The newest changedAt the room holds.
+  @ApiProperty()
+  @IsDateString()
+  since: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }
 
 export class MessageHistoryQueryDto {
@@ -56,4 +137,32 @@ export class ChatSyncQueryDto {
   @Min(1)
   @Max(100)
   limit?: number;
+}
+
+// One page of the web inbox (GET /conversations/threads).
+export class InboxPageQueryDto {
+  // The previous page's nextCursor.
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(CONVERSATION_CURSOR_PATTERN)
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: MAX_INBOX_PAGE,
+    default: INBOX_PAGE_SIZE,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(MAX_INBOX_PAGE)
+  limit?: number;
+
+  // Part of the other side's name.
+  @ApiPropertyOptional({ maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
 }

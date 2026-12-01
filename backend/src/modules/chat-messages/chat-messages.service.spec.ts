@@ -1,8 +1,12 @@
+import { ConfigService } from '@nestjs/config';
 import type { Response } from 'express';
 import { Model } from 'mongoose';
 import { Readable } from 'stream';
+import { Role } from '../../global/globalEnum';
 import { formatSseEvent } from '../../global/sse';
 import { AiService } from '../ai/ai.service';
+import { AssistantDataTokenService } from '../assistant-data/assistant-data-token.service';
+import { ChatFeedbackService } from '../chat-feedback/chat-feedback.service';
 import { ChatSessionService } from '../chat-session/chat-session.service';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
 import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
@@ -10,7 +14,11 @@ import { PracticeAreaService } from '../practice-area/practice-area.service';
 import { ThinkingLevelService } from '../thinking-level/thinking-level.service';
 import { UserService } from '../user/user.service';
 import { ChatAttachmentService } from './chat-attachment.service';
-import { ChatMessagesService } from './chat-messages.service';
+import { ChatHistoryMemoryService } from './chat-history-memory.service';
+import {
+  ChatMessagesService,
+  needsWholeConversation,
+} from './chat-messages.service';
 import { MessageRole } from './dto/create-message.dto';
 import { ChatMessage } from './schemas/chat-message.schema';
 
@@ -78,16 +86,34 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     embedding_characters: 0,
   };
 
-  function setup(askStream: jest.Mock) {
-    const { model, saved } = fakeMessageModel([
-      { role: 'user', content: 'câu hỏi trước' },
-    ]);
+  function setup(
+    askStream: jest.Mock,
+    history: Row[] = [{ role: 'user', content: 'câu hỏi trước' }],
+    memory: { historySummary: string | null } = { historySummary: null },
+    role: Role = Role.USER,
+  ) {
+    const { model, saved } = fakeMessageModel(history);
+    const chatSessionService = {
+      getSessionForUser: jest.fn().mockResolvedValue({}),
+      touchSession: jest.fn().mockResolvedValue(undefined),
+      addTokenUsage: jest.fn().mockResolvedValue(undefined),
+      getHistoryMemory: jest.fn().mockResolvedValue({
+        historySummary: memory.historySummary,
+        summarizedUpToMessageId: memory.historySummary ? 'm0' : null,
+      }),
+    } as unknown as ChatSessionService;
+    const historyMemory = new ChatHistoryMemoryService(
+      chatSessionService,
+      {} as AiService,
+      {} as UserService,
+      { get: () => undefined } as unknown as ConfigService,
+      model as unknown as Model<ChatMessage>,
+    );
+    const scheduleSummary = jest
+      .spyOn(historyMemory, 'scheduleSummary')
+      .mockImplementation(() => undefined);
     const service = new ChatMessagesService(
-      {
-        getSessionForUser: jest.fn().mockResolvedValue({}),
-        touchSession: jest.fn().mockResolvedValue(undefined),
-        addTokenUsage: jest.fn().mockResolvedValue(undefined),
-      } as unknown as ChatSessionService,
+      chatSessionService,
       { askStream } as unknown as AiService,
       {
         resolveForRequest: jest.fn().mockResolvedValue(thinkingLevel),
@@ -102,6 +128,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
       {
         ensureWithinTokenQuota: jest.fn().mockResolvedValue(undefined),
         recordTokenUsage: jest.fn().mockResolvedValue(undefined),
+        findOne: jest.fn().mockResolvedValue({ id: 3, role }),
       } as unknown as UserService,
       {
         findActive: jest
@@ -111,8 +138,17 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
           ]),
       } as unknown as PracticeAreaService,
       model as unknown as Model<ChatMessage>,
+      historyMemory,
+      {
+        sign: jest.fn(
+          (userId: number, signedRole: Role) => `token:${userId}:${signedRole}`,
+        ),
+      } as unknown as AssistantDataTokenService,
+      {
+        getMyFeedback: jest.fn().mockResolvedValue(new Map()),
+      } as unknown as ChatFeedbackService,
     );
-    return { service, saved };
+    return { service, saved, scheduleSummary };
   }
 
   it('sends the active practice areas and keeps the tagged one on a no_context answer', async () => {
@@ -126,6 +162,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
           token_usage: tokenUsage,
           language: 'Vietnamese',
           practice_area: 'dat-dai',
+          request_id: 'req-abc',
         },
       ),
     );
@@ -147,6 +184,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     expect(answer).toMatchObject({
       status: 'no_context',
       practiceArea: 'dat-dai',
+      requestId: 'req-abc',
     });
     expect(events).toContainEqual(
       expect.objectContaining({
@@ -155,6 +193,79 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
         practiceArea: 'dat-dai',
       }),
     );
+  });
+
+  it('stores a clarifying question as status clarify and resends it next turn', async () => {
+    const askStream = jest
+      .fn()
+      .mockResolvedValue(
+        aiStream(
+          { type: 'citations', citations: [] },
+          { type: 'chunk', text: 'Bạn ký hợp đồng lao động loại nào?' },
+          { type: 'done', status: 'clarify', token_usage: tokenUsage },
+        ),
+      );
+    const { service, saved } = setup(askStream, [
+      {
+        role: 'assistant',
+        content: 'Bạn ký hợp đồng lao động loại nào?',
+        status: 'clarify',
+      },
+      { role: 'user', content: 'Công ty cho tôi nghỉ việc có đúng không?' },
+    ]);
+    const { res, events } = fakeResponse();
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'Không xác định thời hạn' },
+      res,
+    );
+
+    const askArgs = askStream.mock.calls[0] as Parameters<
+      AiService['askStream']
+    >;
+    expect(askArgs[1]).toContainEqual(
+      expect.objectContaining({ role: 'assistant', status: 'clarify' }),
+    );
+    expect(
+      saved.find((row) => row.role === MessageRole.ASSISTANT),
+    ).toMatchObject({ status: 'clarify', citations: [] });
+    expect(events).toContainEqual(
+      expect.objectContaining({ type: 'message_saved', status: 'clarify' }),
+    );
+  });
+
+  it('resends each past answer status with the history', async () => {
+    const askStream = jest
+      .fn()
+      .mockResolvedValue(
+        aiStream(
+          { type: 'chunk', text: 'Mình không thể giúp việc đó…' },
+          { type: 'done', status: 'unsafe', token_usage: tokenUsage },
+        ),
+      );
+    // find().sort({ createdAt: -1 }) returns newest first.
+    const { service } = setup(askStream, [
+      { role: 'assistant', content: 'Mình không thể giúp…', status: 'unsafe' },
+      { role: 'user', content: 'tôi muốn trả thù', status: null },
+    ]);
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'tôi vẫn muốn trả thù' },
+      fakeResponse().res,
+    );
+
+    const askArgs = askStream.mock.calls[0] as Parameters<
+      AiService['askStream']
+    >;
+    const history = askArgs[1] as unknown as Row[];
+    expect(history).toEqual([
+      expect.objectContaining({ role: 'user', status: undefined }),
+      expect.objectContaining({ role: 'assistant', status: 'unsafe' }),
+    ]);
   });
 
   it('stores no practice area when the AI service does not send one', async () => {
@@ -257,5 +368,154 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     expect(
       saved.find((row) => row.role === MessageRole.ASSISTANT),
     ).toMatchObject({ status: 'error' });
+  });
+  it('sends the rolling summary with the pairs it does not cover yet', async () => {
+    const askStream = jest
+      .fn()
+      .mockResolvedValue(
+        aiStream(
+          { type: 'chunk', text: 'Bạn được bồi thường 12 triệu…' },
+          { type: 'done', status: 'answered', token_usage: tokenUsage },
+        ),
+      );
+    // Newest first, as find().sort({ _id: -1 }) returns them: 5 pairs
+    // after the summary boundary, the oldest of them starting with a
+    // stray answer.
+    const rows: Row[] = [];
+    for (let n = 5; n >= 1; n--) {
+      rows.push({ _id: `a${n}`, role: 'assistant', content: `Trả lời ${n}` });
+      rows.push({ _id: `q${n}`, role: 'user', content: `Câu hỏi ${n}` });
+    }
+    rows.push({ _id: 'a0', role: 'assistant', content: 'Trả lời mồ côi' });
+    const { service, scheduleSummary } = setup(askStream, rows, {
+      historySummary: '- Nợ lương 12 triệu từ 01/03/2026',
+    });
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'Vậy tôi được bồi thường bao nhiêu?' },
+      fakeResponse().res,
+    );
+
+    const askArgs = askStream.mock.calls[0] as Parameters<
+      AiService['askStream']
+    >;
+    const history = askArgs[1] as unknown as Row[];
+    // Window (3 pairs) + one pair that may still wait for the summary.
+    expect(history.map((turn) => turn.content)).toEqual([
+      'Câu hỏi 2',
+      'Trả lời 2',
+      'Câu hỏi 3',
+      'Trả lời 3',
+      'Câu hỏi 4',
+      'Trả lời 4',
+      'Câu hỏi 5',
+      'Trả lời 5',
+    ]);
+    expect(askArgs[9]).toBe('- Nợ lương 12 triệu từ 01/03/2026');
+    expect(scheduleSummary).toHaveBeenCalledWith(
+      7,
+      3,
+      'Vietnamese',
+      GeminiProvider.AI_STUDIO,
+    );
+  });
+
+  it('does not summarize after a failed answer', async () => {
+    const askStream = jest.fn().mockRejectedValue(new Error('ECONNREFUSED'));
+    const { service, scheduleSummary } = setup(askStream);
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'hàng xóm lấn đất nhà tôi' },
+      fakeResponse().res,
+    );
+
+    expect(scheduleSummary).not.toHaveBeenCalled();
+  });
+
+  it('sends no staff context with a client question', async () => {
+    const askStream = jest
+      .fn()
+      .mockResolvedValue(
+        aiStream({ type: 'done', status: 'answered', token_usage: tokenUsage }),
+      );
+    const { service } = setup(askStream);
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'doanh thu tháng này của tôi' },
+      fakeResponse().res,
+    );
+
+    const askArgs = askStream.mock.calls[0] as Parameters<
+      AiService['askStream']
+    >;
+    expect(askArgs[10]).toBeNull();
+  });
+
+  it('signs a data token for a lawyer and keeps the cleaned links', async () => {
+    const askStream = jest.fn().mockResolvedValue(
+      aiStream(
+        { type: 'chunk', text: 'Tháng này bạn nhận 2.700.000đ…' },
+        {
+          type: 'done',
+          status: 'staff_data',
+          token_usage: tokenUsage,
+          links: [
+            { label: 'Thu nhập', href: '/lawyer/earnings' },
+            { label: 'Lừa đảo', href: 'https://evil.example' },
+          ],
+        },
+      ),
+    );
+    const { service, saved } = setup(askStream, [], undefined, Role.LAWYER);
+    const { res, events } = fakeResponse();
+
+    await service.addMessageStream(
+      7,
+      3,
+      { role: MessageRole.USER, content: 'thu nhập tháng này của tôi' },
+      res,
+    );
+
+    const askArgs = askStream.mock.calls[0] as Parameters<
+      AiService['askStream']
+    >;
+    expect(askArgs[10]).toEqual({
+      persona: 'lawyer',
+      dataToken: 'token:3:lawyer',
+    });
+    const links = [{ label: 'Thu nhập', href: '/lawyer/earnings' }];
+    expect(
+      saved.find((row) => row.role === MessageRole.ASSISTANT),
+    ).toMatchObject({ status: 'staff_data', links });
+    expect(
+      events.find((event) => event.type === 'message_saved'),
+    ).toMatchObject({ status: 'staff_data', links });
+  });
+});
+
+describe('needsWholeConversation', () => {
+  it.each([
+    'Tóm tắt lại cuộc trò chuyện',
+    'tom tat doan chat nay',
+    'Dịch câu trả lời đầu tiên sang tiếng Anh',
+    'câu trả lời đầu tiên',
+    'cau truoc nua co',
+    'translate your first answer',
+  ])('fetches the whole conversation for "%s"', (content) => {
+    expect(needsWholeConversation(content)).toBe(true);
+  });
+
+  it.each([
+    'Thu nhập tháng này so với tháng trước?',
+    'Lần đầu tiên vi phạm nồng độ cồn bị phạt bao nhiêu?',
+    'dịch sang tiếng Anh',
+  ])('keeps the usual window for "%s"', (content) => {
+    expect(needsWholeConversation(content)).toBe(false);
   });
 });

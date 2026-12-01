@@ -1,0 +1,2007 @@
+{
+  "appName": "LegalMateVN",
+  "connectionError": "Không thể kết nối đến máy chủ. Vui lòng thử lại sau.",
+  "email": "Email",
+  "password": "Mật khẩu",
+  "confirmPassword": "Xác nhận mật khẩu",
+  "showPassword": "Hiện mật khẩu",
+  "hidePassword": "Ẩn mật khẩu",
+  "fullName": "Họ và tên",
+  "namePlaceholder": "Nguyễn Văn A",
+  "phone": "Số điện thoại",
+  "dateOfBirth": "Ngày sinh",
+  "minPasswordPlaceholder": "Tối thiểu 8 ký tự",
+  "confirmPasswordPlaceholder": "Nhập lại mật khẩu",
+  "passwordHint": "Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.",
+  "signIn": "Đăng nhập",
+  "signingIn": "Đang xử lý...",
+  "signOut": "Đăng xuất",
+  "signOutTitle": "Đăng xuất?",
+  "signOutBody": "Bạn có chắc chắn muốn đăng xuất khỏi tài khoản này không?",
+  "cancel": "Hủy",
+  "register": "Đăng ký",
+  "registering": "Đang tạo tài khoản...",
+  "loginTitle": "Đăng nhập",
+  "loginSubtitle": "Dùng chung cho khách hàng và luật sư",
+  "noAccount": "Chưa có tài khoản?",
+  "hasAccount": "Đã có tài khoản?",
+  "forgotPassword": "Quên mật khẩu?",
+  "registerTitle": "Đăng ký LegalMateVN",
+  "registerSubtitle": "Tạo tài khoản để đặt lịch tư vấn với luật sư",
+  "registerAsClient": "Khách hàng",
+  "registerAsLawyer": "Luật sư",
+  "lawyerRegisterHint": "Sau khi đăng ký, hãy đăng nhập để hoàn thiện hồ sơ hành nghề và gửi duyệt.",
+  "registerError": "Không thể tạo tài khoản. Vui lòng thử lại sau.",
+  "forgotPasswordTitle": "Quên mật khẩu",
+  "forgotPasswordSubtitle": "Nhập email đã đăng ký, chúng tôi sẽ gửi hướng dẫn đặt lại mật khẩu.",
+  "forgotPasswordSubmit": "Gửi yêu cầu",
+  "backToLogin": "Quay lại đăng nhập",
+  "verifySentTitle": "Kiểm tra email của bạn",
+  "verifySentBody": "Chúng tôi đã gửi liên kết xác nhận tới {email}. Mở liên kết trong email để kích hoạt tài khoản, sau đó quay lại app để đăng nhập.",
+  "@verifySentBody": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "verifySentHint": "Không thấy email? Hãy xem mục Spam hoặc Quảng cáo, hoặc gửi lại.",
+  "verifyResend": "Gửi lại email xác nhận",
+  "verifyResendIn": "Gửi lại sau {seconds} giây",
+  "@verifyResendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "adminUseWeb": "Tài khoản quản trị không dùng được trên app. Vui lòng đăng nhập trang quản trị trên web: {url}",
+  "@adminUseWeb": {
+    "placeholders": {
+      "url": {
+        "type": "String"
+      }
+    }
+  },
+  "validationEmailRequired": "Email là bắt buộc",
+  "validationEmailInvalid": "Email không đúng định dạng",
+  "validationPasswordRequired": "Mật khẩu là bắt buộc",
+  "validationNameRequired": "Họ tên là bắt buộc",
+  "validationNameTooShort": "Họ tên phải có ít nhất 4 ký tự",
+  "validationPhoneRequired": "Số điện thoại là bắt buộc",
+  "validationPhoneInvalid": "Số điện thoại phải là số điện thoại Việt Nam hợp lệ",
+  "validationDobRequired": "Ngày sinh là bắt buộc",
+  "validationDobTooYoung": "Bạn phải từ 14 tuổi trở lên",
+  "validationPasswordTooShort": "Mật khẩu phải có ít nhất 8 ký tự",
+  "validationPasswordWeak": "Mật khẩu phải có chữ hoa, chữ thường, số và ký tự đặc biệt",
+  "validationConfirmPasswordRequired": "Vui lòng nhập lại mật khẩu",
+  "validationPasswordMismatch": "Mật khẩu xác nhận không khớp.",
+  "tabHome": "Trang chủ",
+  "tabLawyers": "Luật sư",
+  "tabConsultations": "Lịch hẹn",
+  "tabMessages": "Tin nhắn",
+  "tabEarnings": "Thu nhập",
+  "tabAccount": "Tài khoản",
+  "comingSoon": "Màn hình này sẽ có ở bản cập nhật sau.",
+  "homeGuestTitle": "Tư vấn pháp luật cùng luật sư đã kiểm duyệt",
+  "homeGuestBody": "Đăng nhập để đặt lịch, tư vấn ngay và nhắn tin với luật sư.",
+  "homeGreeting": "Xin chào, {name}",
+  "@homeGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "signInPrompt": "Đăng nhập để xem mục này.",
+  "lawyerArea": "Khu vực luật sư",
+  "roleClient": "Khách hàng",
+  "roleLawyer": "Luật sư",
+  "retry": "Thử lại",
+  "tabAssistant": "Trợ lý AI",
+  "loadError": "Không tải được dữ liệu.",
+  "seeAll": "Xem tất cả",
+  "homeAllServices": "Tất cả dịch vụ",
+  "allAreas": "Tất cả lĩnh vực",
+  "allProvinces": "Tất cả khu vực",
+  "homeInstantTitle": "Tư vấn ngay",
+  "homeInstantBody": "Luật sư đang trực tuyến",
+  "homeBookTitle": "Đặt lịch hẹn",
+  "homeBookBody": "Chọn luật sư và khung giờ",
+  "homeAiTitle": "Hỏi Trợ lý AI",
+  "homeAiBody": "Trả lời ngay, có trích dẫn luật",
+  "homeLawyersTitle": "Luật sư được đánh giá cao",
+  "lawyersEmptyArea": "Chưa có luật sư nào trong lĩnh vực này.",
+  "lawyersError": "Không tải được danh sách luật sư.",
+  "lawyersEmpty": "Không có luật sư phù hợp với bộ lọc.",
+  "lawyerSearchTitle": "Tìm luật sư",
+  "lawyerSearchPlaceholder": "Tìm theo tên luật sư...",
+  "lawyerResultCount": "{count} luật sư",
+  "@lawyerResultCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filters": "Bộ lọc",
+  "filterArea": "Lĩnh vực",
+  "filterProvince": "Khu vực",
+  "filterPrice": "Chi phí",
+  "filterRating": "Đánh giá",
+  "clearFilters": "Xoá bộ lọc",
+  "applyFilters": "Áp dụng",
+  "priceUnder": "Dưới {amount}",
+  "@priceUnder": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "priceOver": "Từ {amount} trở lên",
+  "@priceOver": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "priceBetween": "{min} – {max}",
+  "@priceBetween": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "ratingAtLeast": "Từ {n} sao",
+  "@ratingAtLeast": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "sortRating": "Đánh giá cao nhất",
+  "sortReviews": "Nhiều đánh giá nhất",
+  "sortExperience": "Nhiều kinh nghiệm nhất",
+  "sortPriceAsc": "Giá thấp đến cao",
+  "sortPriceDesc": "Giá cao đến thấp",
+  "statusAvailableNow": "Sẵn sàng tư vấn ngay",
+  "statusOnline": "Đang trực tuyến",
+  "statusBusy": "Đang trong phiên tư vấn",
+  "statusOffline": "Ngoại tuyến",
+  "lawyerPrefix": "LS.",
+  "lawyerYears": "{n} năm kinh nghiệm",
+  "@lawyerYears": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerReviewCount": "({count} đánh giá)",
+  "@lawyerReviewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerNoReviews": "Chưa có đánh giá",
+  "lawyerPriceFrom": "Từ {price}",
+  "@lawyerPriceFrom": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNotFound": "Hồ sơ này không tồn tại hoặc luật sư đang tạm ngưng hoạt động.",
+  "completedSessions": "{count} phiên tư vấn đã hoàn thành",
+  "@completedSessions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notAccepting": "Luật sư đang tạm ngưng nhận yêu cầu mới.",
+  "about": "Giới thiệu",
+  "practiceInfo": "Thông tin hành nghề",
+  "barAssociation": "Đoàn luật sư",
+  "lawFirm": "Tổ chức hành nghề",
+  "province": "Khu vực",
+  "experience": "Kinh nghiệm",
+  "yearsValue": "{n} năm",
+  "@yearsValue": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "memberSince": "Tham gia từ",
+  "verifiedNote": "Chứng chỉ hành nghề và thẻ luật sư đã được LegalMateVN kiểm tra trước khi hồ sơ được hiển thị.",
+  "practiceAreas": "Lĩnh vực chuyên môn",
+  "services": "Dịch vụ tư vấn & chi phí",
+  "servicesEmpty": "Luật sư chưa mở dịch vụ tư vấn nào.",
+  "consultationDetailTitle": "Chi tiết lịch hẹn",
+  "lawyerServicesTitle": "Dịch vụ tư vấn",
+  "lawyerScheduleTitle": "Lịch rảnh",
+  "lawyerPracticeTitle": "Hồ sơ hành nghề",
+  "lawyerPreviewTitle": "Xem trước trang công khai",
+  "bookingModeScheduled": "Đặt lịch hẹn",
+  "bookingModeInstant": "Tư vấn ngay",
+  "bookingStepService": "Chọn dịch vụ",
+  "bookingStepTime": "Chọn ngày và giờ",
+  "bookingStepProblem": "Mô tả vấn đề của bạn",
+  "bookingProblemLabel": "Vấn đề cần tư vấn",
+  "bookingProblemHint": "Tóm tắt sự việc, câu hỏi chính và giấy tờ bạn đang có để luật sư chuẩn bị trước.",
+  "bookingNoSlots": "Luật sư chưa còn giờ trống trong {days} ngày tới cho dịch vụ này.",
+  "@bookingNoSlots": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingAvailabilityError": "Không tải được lịch trống.",
+  "bookingNoScheduledServices": "Luật sư chưa có dịch vụ nhận đặt lịch.",
+  "bookingNoInstantServices": "Luật sư chưa mở dịch vụ tư vấn ngay.",
+  "bookingInstantReady": "Luật sư đang sẵn sàng và sẽ phản hồi trong vòng {minutes} phút.",
+  "@bookingInstantReady": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingInstantUnavailable": "Luật sư hiện không sẵn sàng tư vấn ngay. Bạn có thể đặt lịch hẹn.",
+  "bookingNotAccepting": "Luật sư đang tạm ngưng nhận yêu cầu mới.",
+  "bookingPrefilledAssistant": "Trợ lý AI đã điền sẵn form theo cuộc trò chuyện. Bạn kiểm tra lại rồi bấm đặt.",
+  "bookingPrefilledRebook": "Đã chọn sẵn gói dịch vụ và hình thức của phiên trước. Bạn chỉ cần chọn giờ rồi bấm đặt.",
+  "bookingPrefillSlotGone": "Giờ trợ lý AI chọn không còn trống, bạn chọn giờ khác nhé.",
+  "bookingSummaryService": "Dịch vụ",
+  "bookingSummaryTime": "Thời gian",
+  "bookingSummaryTimeNow": "Ngay khi luật sư nhận",
+  "bookingSummaryChannel": "Hình thức",
+  "bookingSummaryTotal": "Tổng thanh toán",
+  "bookingChannelChat": "Nhắn tin",
+  "bookingSubmitScheduled": "Gửi yêu cầu đặt lịch",
+  "bookingSubmitInstant": "Gửi yêu cầu tư vấn ngay",
+  "bookingRulesTitle": "Lưu ý khi đặt lịch",
+  "bookingRuleWallet": "Thanh toán bằng ví LegalMateVN. Tiền được nền tảng giữ trung gian và chỉ chuyển cho luật sư khi phiên tư vấn hoàn thành.",
+  "bookingRuleRespond": "Luật sư phản hồi trong {hours} giờ (tư vấn ngay: {minutes} phút). Bị từ chối hoặc quá hạn được hoàn 100%.",
+  "@bookingRuleRespond": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingRuleCancel": "Huỷ trước giờ hẹn ít nhất {minutes} phút được hoàn 100%.",
+  "@bookingRuleCancel": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingRuleSummary": "Sau buổi tư vấn, luật sư gửi bạn bản tóm tắt, căn cứ pháp lý và khuyến nghị.",
+  "bookingSignIn": "Đăng nhập để đặt lịch tư vấn với luật sư.",
+  "bookingConfirmTitle": "Xác nhận đặt lịch",
+  "bookingConfirmInstantTitle": "Xác nhận yêu cầu tư vấn ngay",
+  "bookingConfirmDescription": "Kiểm tra lại thông tin trước khi gửi yêu cầu cho luật sư.",
+  "bookingLawyer": "Luật sư",
+  "bookingBalance": "Số dư ví",
+  "bookingBalanceAfter": "Số dư sau khi đặt",
+  "bookingWalletError": "Không tải được số dư ví.",
+  "bookingInsufficient": "Số dư ví chưa đủ, bạn cần thêm {amount}.",
+  "@bookingInsufficient": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingTopUp": "Nạp tiền",
+  "bookingHoldNotice": "Số tiền được nền tảng giữ trung gian và hoàn 100% nếu luật sư từ chối hoặc không phản hồi kịp.",
+  "bookingInstantHoldNotice": "Số tiền sẽ được giữ lại cho tới khi buổi tư vấn kết thúc. Luật sư có {minutes} phút để nhận; nếu luật sư từ chối hoặc không nhận kịp, bạn được hoàn 100%.",
+  "@bookingInstantHoldNotice": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "bookingConfirm": "Xác nhận và thanh toán",
+  "bookingConfirmInstant": "Gửi yêu cầu",
+  "bookingBack": "Quay lại",
+  "bookingError": "Không gửi được yêu cầu, vui lòng thử lại.",
+  "bookingSuccessTitle": "Đã gửi yêu cầu đặt lịch",
+  "bookingSuccessBody": "Luật sư {lawyerName} sẽ xác nhận trước {respondBy}. {amount} đang được giữ trong ví và được hoàn 100% nếu yêu cầu bị từ chối hoặc quá hạn.",
+  "@bookingSuccessBody": {
+    "placeholders": {
+      "lawyerName": {
+        "type": "String"
+      },
+      "respondBy": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "bookingClose": "Đóng",
+  "bookingViewConsultation": "Xem lịch hẹn",
+  "bookingDraftOpen": "Mở form đặt lịch",
+  "bookingDraftNote": "Bạn kiểm tra lại rồi tự bấm đặt — tiền trong ví chỉ được giữ khi bạn xác nhận.",
+  "consultationStatusRequested": "Chờ xác nhận",
+  "consultationStatusConfirmed": "Đã xác nhận",
+  "consultationStatusInProgress": "Đang diễn ra",
+  "consultationStatusAwaitingSummary": "Chờ kết quả",
+  "consultationStatusRejected": "Bị từ chối",
+  "consultationStatusExpired": "Quá hạn",
+  "consultationStatusCancelled": "Đã huỷ",
+  "consultationStatusCompleted": "Hoàn thành",
+  "consultationStatusDisputed": "Đang khiếu nại",
+  "consultationDeletedAccount": "Tài khoản đã xoá",
+  "consultationPaid": "Đã thanh toán",
+  "consultationProblemTitle": "Vấn đề cần tư vấn",
+  "consultationSignIn": "Đăng nhập để xem lịch hẹn của bạn.",
+  "consultationCancelUntil": "Huỷ được đến {time}, hoàn 100%.",
+  "@consultationCancelUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationCancelInstantHint": "Bạn có thể rút lại yêu cầu trước khi luật sư nhận, tiền được hoàn 100%.",
+  "consultationCancel": "Huỷ lịch hẹn",
+  "consultationWithdraw": "Rút lại yêu cầu",
+  "consultationCancelTitle": "Huỷ lịch hẹn này?",
+  "consultationWithdrawTitle": "Rút lại yêu cầu tư vấn ngay?",
+  "consultationCancelDescription": "{amount} sẽ được hoàn vào ví của bạn ngay.",
+  "@consultationCancelDescription": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReasonLabel": "Lý do (không bắt buộc, luật sư sẽ thấy)",
+  "consultationCancelError": "Không thực hiện được, vui lòng thử lại.",
+  "consultationRefunded": "Đã hoàn {amount} vào ví của bạn.",
+  "@consultationRefunded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReason": "Lý do: {reason}",
+  "@consultationReason": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationNoticeRequested": "Đang chờ luật sư xác nhận trước {time}. Nếu luật sư từ chối hoặc không phản hồi kịp, bạn được hoàn 100%.",
+  "@consultationNoticeRequested": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationNoticeInstantRequested": "Đang chờ luật sư nhận yêu cầu tư vấn ngay. Còn",
+  "consultationNoticeInstantRunningOut": "Luật sư chưa nhận kịp, hệ thống đang hoàn tiền cho bạn…",
+  "consultationNoticeConfirmed": "Luật sư đã xác nhận. Bạn sẽ nhận thông báo nhắc lịch trước giờ hẹn.",
+  "consultationNoticeInProgress": "Buổi tư vấn đang diễn ra. Sau buổi tư vấn, luật sư sẽ gửi bạn kết quả tư vấn.",
+  "consultationNoticeAwaitingSummary": "Buổi tư vấn đã kết thúc và phòng tư vấn đã đóng. Luật sư sẽ gửi kết quả tư vấn cho bạn; số tiền vẫn được giữ cho tới khi đó.",
+  "consultationNoticeLawyerNoShow": "Luật sư không có mặt trong buổi tư vấn nên lịch hẹn đã được huỷ.",
+  "consultationAbsenceTitle": "Luật sư chưa có mặt",
+  "consultationAbsenceWaiting": "Luật sư chưa nhắn tin hay gọi cho bạn. Nếu tới {time} luật sư vẫn chưa có mặt, bạn có thể huỷ lịch hẹn và được hoàn 100%.",
+  "@consultationAbsenceWaiting": {"placeholders": {"time": {"type": "String"}}},
+  "consultationAbsenceCancellable": "Luật sư vẫn chưa nhắn tin hay gọi cho bạn. Bạn có thể huỷ lịch hẹn và được hoàn {amount} vào ví.",
+  "@consultationAbsenceCancellable": {"placeholders": {"amount": {"type": "String"}}},
+  "consultationAbsenceCancel": "Huỷ và hoàn tiền",
+  "consultationAbsenceConfirmTitle": "Huỷ vì luật sư không có mặt?",
+  "consultationAbsenceConfirmMessage": "Lịch hẹn sẽ bị huỷ, bạn được hoàn {amount} vào ví ngay, và đây được tính là một lần vắng mặt của luật sư.",
+  "@consultationAbsenceConfirmMessage": {"placeholders": {"amount": {"type": "String"}}},
+  "consultationNoticeCompleted": "Buổi tư vấn đã hoàn thành lúc {time}.",
+  "@consultationNoticeCompleted": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationNoticeDisputeRefunded": "Khiếu nại của bạn đã được chấp nhận, xem số tiền hoàn ở mục Báo cáo và khiếu nại.",
+  "consultationNoticeRejected": "Luật sư đã từ chối yêu cầu này.",
+  "consultationNoticeExpired": "Luật sư không phản hồi kịp nên yêu cầu đã tự huỷ.",
+  "consultationNoticeInstantExpired": "Luật sư không nhận yêu cầu kịp thời gian.",
+  "consultationNoticeCancelledByYou": "Bạn đã huỷ lịch hẹn này.",
+  "consultationNoticeCancelledByLawyer": "Luật sư đã huỷ lịch hẹn này.",
+  "consultationNoticeCancelledByAdmin": "LegalMateVN đã huỷ lịch hẹn này.",
+  "consultationNoticeDisputed": "Lịch hẹn đang được xử lý khiếu nại.",
+  "consultationFindAnother": "Tìm luật sư khác đang sẵn sàng",
+  "consultationsTitle": "Lịch hẹn của tôi",
+  "consultationsTabUpcoming": "Sắp tới",
+  "consultationsTabPast": "Đã qua",
+  "consultationsEmptyUpcoming": "Bạn chưa có lịch hẹn nào sắp tới.",
+  "consultationsEmptyPast": "Chưa có lịch hẹn nào đã qua.",
+  "consultationsBookCta": "Đặt lịch mới",
+  "consultationsLoadError": "Không tải được lịch hẹn.",
+  "consultationsWaitingUntil": "Luật sư xác nhận trước {time}",
+  "@consultationsWaitingUntil": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationChatHint": "Tin nhắn của phiên này nằm trong hộp thư, mở ra để trao đổi với nhau.",
+  "consultationChatOpen": "Mở tin nhắn",
+  "consultationCallOpen": "Gọi luật sư",
+  "consultationOutcomeTitle": "Kết quả tư vấn",
+  "consultationOutcomeSummary": "Tóm tắt buổi tư vấn",
+  "consultationOutcomeLegalBasis": "Căn cứ pháp lý",
+  "consultationOutcomeRecommendations": "Khuyến nghị",
+  "consultationRebookTitle": "Tư vấn tiếp với luật sư này",
+  "consultationRebookHint": "Phiên đã kết thúc nên phòng chat chỉ còn để đọc lại. Muốn nhắn tin hay gọi điện tiếp thì đặt một lịch mới với luật sư này.",
+  "consultationRebookCta": "Đặt lịch tiếp",
+  "consultationRebookUnavailable": "Luật sư này hiện không nhận yêu cầu tư vấn mới. Bạn có thể tìm luật sư khác cùng lĩnh vực.",
+  "consultationRebookNoService": "Luật sư này hiện chưa mở gói dịch vụ nào để đặt. Bạn có thể tìm luật sư khác cùng lĩnh vực.",
+  "consultationReviewTitle": "Đánh giá buổi tư vấn",
+  "consultationReviewPrompt": "Đánh giá của bạn giúp người khác chọn đúng luật sư.",
+  "consultationReviewYours": "Đánh giá của bạn",
+  "consultationReviewRatingRequired": "Vui lòng chọn số sao",
+  "consultationReviewCommentLabel": "Nhận xét (không bắt buộc)",
+  "consultationReviewCommentHint": "Luật sư tư vấn có rõ ràng, đúng trọng tâm không?",
+  "consultationReviewAnonymous": "Đánh giá ẩn danh",
+  "consultationReviewAnonymousHint": "Tên của bạn không hiện trên trang luật sư. Luật sư vẫn biết đánh giá này của buổi tư vấn nào.",
+  "consultationReviewAnonymousBadge": "Ẩn danh",
+  "consultationReviewHidden": "Đánh giá đã bị quản trị viên ẩn khỏi trang luật sư.",
+  "consultationReviewSubmit": "Gửi đánh giá",
+  "consultationReviewSave": "Lưu thay đổi",
+  "consultationReviewEdit": "Sửa",
+  "consultationReportsTitle": "Báo cáo và khiếu nại",
+  "consultationDisputeHint": "Nếu buổi tư vấn không như cam kết, bạn có thể khiếu nại đến {time}. Thu nhập của luật sư được giữ lại cho đến khi quản trị viên xử lý.",
+  "@consultationDisputeHint": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReportOpen": "Báo cáo luật sư",
+  "consultationDisputeOpen": "Khiếu nại, yêu cầu hoàn tiền",
+  "consultationReportTitle": "Báo cáo luật sư",
+  "consultationReportDescription": "Quản trị viên sẽ xem xét và phản hồi bạn. Luật sư không thấy báo cáo này.",
+  "consultationDisputeTitle": "Khiếu nại buổi tư vấn",
+  "consultationDisputeDescription": "Quản trị viên sẽ xem xét và có thể hoàn một phần hoặc toàn bộ {amount}. Luật sư sẽ thấy nội dung khiếu nại.",
+  "@consultationDisputeDescription": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReportCategoryLabel": "Vấn đề",
+  "consultationReportCategoryRequired": "Vui lòng chọn vấn đề",
+  "consultationReportDetailsLabel": "Mô tả cụ thể",
+  "consultationDisputeLabel": "Buổi tư vấn chưa đạt ở điểm nào?",
+  "consultationReportTooShort": "Vui lòng mô tả ít nhất {min} ký tự",
+  "@consultationReportTooShort": {
+    "placeholders": {
+      "min": {
+        "type": "int"
+      }
+    }
+  },
+  "consultationReportSubmit": "Gửi báo cáo",
+  "consultationDisputeSubmit": "Gửi khiếu nại",
+  "consultationReportAdminAnswer": "Phản hồi của quản trị viên",
+  "consultationReportRefunded": "Đã hoàn {amount} cho bạn",
+  "@consultationReportRefunded": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "consultationReportCategoryMisconduct": "Vi phạm, thái độ",
+  "consultationReportCategoryQuality": "Chất lượng tư vấn",
+  "consultationReportCategoryDispute": "Khiếu nại, yêu cầu hoàn tiền",
+  "consultationReportCategoryOther": "Khác",
+  "consultationReportStatusOpen": "Chờ xử lý",
+  "consultationReportStatusReviewing": "Đang xem xét",
+  "consultationReportStatusResolved": "Đã xử lý",
+  "consultationReportStatusDismissed": "Bác bỏ",
+  "consultationDisputeSectionTitle": "Khiếu nại hoàn tiền",
+  "consultationDisputeClosed": "Đã hết hạn khiếu nại cho buổi tư vấn này.",
+  "consultationReportHint": "Báo vi phạm, thái độ hoặc chất lượng tư vấn của luật sư. Quản trị viên xem xét, luật sư không thấy báo cáo này.",
+  "consultationsTabInProgress": "Đang diễn ra",
+  "consultationsEmptyInProgress": "Không có buổi tư vấn nào đang diễn ra.",
+  "consultationsTabAwaitingSummary": "Chờ kết quả",
+  "consultationsEmptyAwaitingSummary": "Không có buổi tư vấn nào đang chờ luật sư gửi kết quả.",
+  "lawyerAvailableNow": "Sẵn sàng tư vấn ngay",
+  "lawyerAvailableNowHint": "Bật để khách có thể yêu cầu tư vấn ngay với bạn.",
+  "lawyerAvailableNowOffline": "Bạn đang offline. Kéo xuống để làm mới hoặc mở lại ứng dụng để kết nối.",
+  "lawyerAvailableNowFailed": "Không đổi được trạng thái. Vui lòng thử lại.",
+  "lawyerTodoTitle": "Việc cần làm",
+  "lawyerTodoEmpty": "Không có việc nào đang chờ bạn.",
+  "lawyerTodoRequests": "{count} yêu cầu chờ bạn trả lời",
+  "@lawyerTodoRequests": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerTodoOutcome": "{count} phiên đã kết thúc đang chờ bạn gửi kết quả",
+  "@lawyerTodoOutcome": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerTodoUpcoming": "{count} buổi tư vấn đã nhận",
+  "@lawyerTodoUpcoming": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerTodoNext": "Tiếp theo",
+  "lawyerTodoLoadError": "Không tải được việc cần làm.",
+  "lawyerEarningsAvailable": "Rút được",
+  "lawyerEarningsPending": "Đang chờ",
+  "lawyerEarningsPendingNext": "Khoản gần nhất về ví {date}.",
+  "@lawyerEarningsPendingNext": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerEarningsUpcoming": "{count} phiên đang diễn ra sẽ mang lại {amount} nếu hoàn thành. Tiền này đang giữ hộ, chưa phải của bạn.",
+  "@lawyerEarningsUpcoming": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerConsultationsTitle": "Lịch hẹn",
+  "lawyerConsultationsTabRequests": "Yêu cầu mới",
+  "lawyerConsultationsEmptyRequests": "Không có yêu cầu nào đang chờ bạn trả lời.",
+  "lawyerConsultationsEmptyUpcoming": "Chưa có buổi tư vấn nào sắp tới.",
+  "lawyerConsultationsEmptyInProgress": "Không có buổi tư vấn nào đang diễn ra.",
+  "lawyerConsultationsTabAwaitingSummary": "Chờ gửi kết quả",
+  "lawyerConsultationsEmptyAwaitingSummary": "Không có buổi tư vấn nào đang chờ bạn gửi kết quả.",
+  "lawyerConsultationsEmptyPast": "Chưa có buổi tư vấn nào đã qua.",
+  "lawyerConsultationsAnswerBy": "Trả lời trước {time}",
+  "@lawyerConsultationsAnswerBy": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerConsultationEarning": "Bạn nhận",
+  "lawyerConsultationClient": "Khách hàng",
+  "lawyerConsultationClientPays": "Khách trả",
+  "lawyerConsultationPlatformFee": "Phí nền tảng",
+  "lawyerConsultationAccept": "Nhận lịch",
+  "lawyerConsultationReject": "Từ chối",
+  "lawyerConsultationCancel": "Huỷ lịch",
+  "lawyerConsultationRejectTitle": "Từ chối yêu cầu này?",
+  "lawyerConsultationRejectDescription": "Khách hàng được hoàn 100% ngay.",
+  "lawyerConsultationCancelTitle": "Huỷ lịch đã nhận?",
+  "lawyerConsultationCancelDescription": "Khách hàng được hoàn 100% và lần huỷ này được tính vào hồ sơ của bạn.",
+  "lawyerConsultationReasonOptional": "Lý do (không bắt buộc, khách hàng sẽ thấy)",
+  "lawyerConsultationReasonRequired": "Lý do (khách hàng sẽ thấy)",
+  "lawyerConsultationReasonMissing": "Vui lòng cho khách hàng biết lý do",
+  "lawyerConsultationActionError": "Không thực hiện được, vui lòng thử lại.",
+  "lawyerOutcomeOpen": "Gửi kết quả tư vấn",
+  "lawyerOutcomeDescription": "Khách hàng sẽ lưu lại kết quả này. Gửi xong, phiên tư vấn hoàn thành và thu nhập chuyển vào số dư chờ của bạn.",
+  "lawyerOutcomeSubmit": "Gửi và hoàn thành",
+  "lawyerOutcomeIncomplete": "Vui lòng điền đủ ba mục.",
+  "lawyerOutcomeSummaryHint": "Những gì đã trao đổi và kết luận chính.",
+  "lawyerOutcomeLegalBasisHint": "Văn bản, điều khoản pháp luật áp dụng.",
+  "lawyerOutcomeRecommendationsHint": "Khách hàng nên làm gì tiếp theo.",
+  "lawyerNoticeRequested": "Khách hàng đang chờ bạn xác nhận trước {time}. Quá hạn, yêu cầu tự huỷ và khách được hoàn tiền.",
+  "@lawyerNoticeRequested": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeInstantRequested": "Khách hàng đang chờ bạn nhận yêu cầu tư vấn ngay. Còn",
+  "lawyerNoticeConfirmed": "Bạn đã nhận lịch. Phiên tư vấn tự bắt đầu đúng giờ hẹn; hai bên nhận nhắc lịch trước đó.",
+  "lawyerNoticeInProgress": "Phiên đang diễn ra. Trao đổi với khách trong phòng tin nhắn; sau buổi tư vấn, gửi kết quả tư vấn để hoàn thành phiên.",
+  "lawyerNoticeOverdue": "Đã hết giờ tư vấn. Gửi kết quả tư vấn để hoàn thành phiên và nhận thu nhập.",
+  "lawyerNoticeReleased": "Đã hoàn thành. {amount} đang chờ đến {time} rồi chuyển vào số dư rút được.",
+  "@lawyerNoticeReleased": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeSettled": "Đã hoàn thành. {amount} đã chuyển vào số dư rút được.",
+  "@lawyerNoticeSettled": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeFullyRefunded": "Khiếu nại được chấp nhận: hoàn toàn bộ cho khách hàng, bạn không nhận thu nhập phiên này.",
+  "lawyerNoticePartlyRefunded": "Khiếu nại được chấp nhận một phần: hoàn {refund} cho khách hàng, phần thu nhập còn lại đã chuyển vào số dư rút được.",
+  "@lawyerNoticePartlyRefunded": {
+    "placeholders": {
+      "refund": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerNoticeRejected": "Bạn đã từ chối yêu cầu này. Khách hàng đã được hoàn tiền.",
+  "lawyerNoticeExpired": "Yêu cầu đã tự huỷ vì không được trả lời kịp. Khách hàng đã được hoàn tiền.",
+  "lawyerNoticeCancelledByYou": "Bạn đã huỷ lịch hẹn này. Khách hàng đã được hoàn tiền.",
+  "lawyerNoticeCancelledByClient": "Khách hàng đã huỷ lịch hẹn này.",
+  "lawyerNoticeNoShow": "Lịch hẹn bị huỷ vì bạn không nhắn tin hay gọi cho khách trong buổi tư vấn. Khách hàng đã được hoàn tiền và lần vắng mặt được ghi vào hồ sơ.",
+  "lawyerNoticeCancelledByAdmin": "LegalMateVN đã huỷ lịch hẹn này. Khách hàng đã được hoàn tiền.",
+  "lawyerNoticeDisputed": "Khách hàng đang khiếu nại phiên này.",
+  "lawyerDisputeTitle": "Khiếu nại của khách hàng",
+  "lawyerClientReviewTitle": "Đánh giá của khách hàng",
+  "lawyerInstantTitle": "Có yêu cầu tư vấn ngay",
+  "lawyerInstantDescription": "{name} muốn được tư vấn ngay. Còn",
+  "@lawyerInstantDescription": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerInstantTimeUp": "đã hết giờ nhận",
+  "lawyerInstantLater": "Để sau",
+  "lawyerInstantAccept": "Nhận và bắt đầu",
+  "lawyerConsultationCallClient": "Gọi khách",
+  "lawyerConsultationProblemTitle": "Vấn đề cần tư vấn",
+  "lawyerServicesSubtitle": "Các gói tư vấn khách hàng chọn khi đặt lịch trên trang hồ sơ của bạn.",
+  "lawyerServicesLoadError": "Không tải được danh sách dịch vụ.",
+  "lawyerServicesNotListed": "Hồ sơ chưa được duyệt nên khách hàng chưa thấy dịch vụ của bạn. Bạn vẫn có thể chuẩn bị trước.",
+  "lawyerServicesRules": "Giá từ {min} đến {max}, thời lượng theo bước {step} phút. Nền tảng thu phí {fee}% trên mỗi phiên.",
+  "@lawyerServicesRules": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      },
+      "step": {
+        "type": "int"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServicesAdd": "Thêm dịch vụ",
+  "lawyerServicesEmpty": "Bạn chưa có dịch vụ nào. Thêm ít nhất một dịch vụ để khách hàng đặt lịch được.",
+  "lawyerServicesNoAreas": "Hãy chọn lĩnh vực hành nghề trong Hồ sơ hành nghề trước khi thêm dịch vụ.",
+  "lawyerServicesInactive": "Đã tắt",
+  "lawyerServicesToggle": "Nhận đặt dịch vụ này",
+  "lawyerServicesToggleError": "Không đổi được trạng thái dịch vụ.",
+  "lawyerServiceAddTitle": "Thêm dịch vụ",
+  "lawyerServiceEditTitle": "Sửa dịch vụ",
+  "lawyerServiceFormHint": "Tên và giá được chốt vào từng lượt đặt, nên sửa sau này không ảnh hưởng các lịch đã đặt.",
+  "lawyerServiceName": "Tên dịch vụ",
+  "lawyerServiceNameHint": "VD: Tư vấn tranh chấp đất đai",
+  "lawyerServiceArea": "Lĩnh vực",
+  "lawyerServiceChannel": "Hình thức",
+  "lawyerServiceCall": "Cho phép gọi điện",
+  "lawyerServiceCallHint": "Khách luôn nhắn tin được; bật mục này thì họ có thể chọn gọi điện khi đặt lịch.",
+  "lawyerServiceDuration": "Thời lượng",
+  "lawyerServicePrice": "Giá (VNĐ)",
+  "lawyerServicePriceHint": "Từ {min} đến {max}",
+  "@lawyerServicePriceHint": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceEarningHint": "Bạn nhận khoảng {amount} sau phí nền tảng {fee}%",
+  "@lawyerServiceEarningHint": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceModes": "Cách khách đặt",
+  "lawyerServiceScheduled": "Đặt lịch hẹn",
+  "lawyerServiceScheduledHint": "Khách chọn giờ trong lịch rảnh của bạn",
+  "lawyerServiceInstant": "Tư vấn ngay",
+  "lawyerServiceInstantHint": "Khách gửi yêu cầu khi bạn bật Sẵn sàng tư vấn ngay",
+  "lawyerServiceDescription": "Mô tả (không bắt buộc)",
+  "lawyerServiceDescriptionHint": "Nội dung tư vấn, giấy tờ khách nên chuẩn bị...",
+  "lawyerServiceSave": "Lưu dịch vụ",
+  "lawyerServiceRequired": "Vui lòng nhập tên dịch vụ, chọn lĩnh vực và nhập giá.",
+  "lawyerServiceModeError": "Chọn ít nhất một cách đặt.",
+  "lawyerServicePriceError": "Giá phải từ {min} đến {max}.",
+  "@lawyerServicePriceError": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceSaveError": "Không lưu được dịch vụ, vui lòng thử lại.",
+  "lawyerServiceEdit": "Sửa",
+  "lawyerServiceDelete": "Xoá",
+  "lawyerServiceDeleteTitle": "Xoá dịch vụ này?",
+  "lawyerServiceDeleteBody": "{name}. Chỉ xoá được dịch vụ chưa có ai đặt. Dịch vụ đã có lượt đặt thì hãy tắt để khách không đặt thêm.",
+  "@lawyerServiceDeleteBody": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerServiceDeleteConfirm": "Xoá dịch vụ",
+  "lawyerServiceDeleteError": "Không xoá được dịch vụ.",
+  "lawyerServiceNotFound": "Không tìm thấy dịch vụ này.",
+  "lawyerScheduleSubtitle": "Mở các khung giờ bạn nhận tư vấn. Khách chỉ đặt được giờ nằm trong các khung này.",
+  "lawyerScheduleLoadError": "Không tải được lịch rảnh.",
+  "lawyerScheduleNotListed": "Hồ sơ chưa được duyệt nên khách hàng chưa thấy lịch của bạn.",
+  "lawyerScheduleAddTitle": "Mở khung giờ",
+  "lawyerScheduleRules": "Giờ theo bước {step} phút, trong {days} ngày tới.",
+  "@lawyerScheduleRules": {
+    "placeholders": {
+      "step": {
+        "type": "int"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerSchedulePickDays": "Chọn ngày",
+  "lawyerSchedulePickDaysHint": "Chọn nhiều ngày (có thể qua tháng sau) để mở cùng một khung giờ.",
+  "lawyerScheduleWeekdays": "Thứ 2 – Thứ 6",
+  "lawyerScheduleClearDays": "Bỏ chọn",
+  "lawyerScheduleToday": "Hôm nay",
+  "lawyerScheduleFrom": "Từ",
+  "lawyerScheduleTo": "Đến",
+  "lawyerScheduleAddOne": "Mở khung giờ",
+  "lawyerScheduleAddMany": "Mở cho {count} ngày",
+  "@lawyerScheduleAddMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleNoDays": "Chọn ít nhất một ngày.",
+  "lawyerScheduleRangeError": "Giờ kết thúc phải sau giờ bắt đầu.",
+  "lawyerScheduleSaveError": "Không mở được khung giờ.",
+  "lawyerScheduleAdded": "Đã mở khung giờ cho {count} ngày.",
+  "@lawyerScheduleAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleUpcoming": "Các khung giờ đã mở",
+  "lawyerScheduleEmpty": "Bạn chưa mở khung giờ nào trong {days} ngày tới.",
+  "@lawyerScheduleEmpty": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleDayEmpty": "Chưa mở",
+  "lawyerScheduleBooked": "{count} lịch hẹn",
+  "@lawyerScheduleBooked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleDelete": "Xoá khung giờ",
+  "lawyerScheduleDeleteBooked": "Xoá khung giờ và huỷ các lịch hẹn bên trong",
+  "lawyerScheduleDeleteError": "Không xoá được khung giờ.",
+  "lawyerScheduleForceTitle": "Xoá khung giờ có lịch hẹn",
+  "lawyerScheduleForceDescription": "Khung giờ {label} có {count} lịch hẹn. Yêu cầu chưa trả lời sẽ bị từ chối, lịch đã nhận sẽ bị huỷ và tính vào số lần huỷ của bạn. Khách được hoàn 100% và nhận lý do dưới đây.",
+  "@lawyerScheduleForceDescription": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleForceReason": "Lý do (gửi cho khách)",
+  "lawyerScheduleForceConfirm": "Huỷ {count} lịch hẹn và xoá",
+  "@lawyerScheduleForceConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleForceItemLocked": "Không huỷ được nữa",
+  "lawyerScheduleForceLocked": "Có lịch hẹn đã bắt đầu hoặc đã quá hạn huỷ nên chưa xoá được khung giờ này.",
+  "lawyerScheduleForceDone": "Đã xoá khung giờ và huỷ {count} lịch hẹn, khách đã được hoàn tiền.",
+  "@lawyerScheduleForceDone": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerScheduleWeekHeader": "T2,T3,T4,T5,T6,T7,CN",
+  "lawyerSchedulePrevMonth": "Tháng trước",
+  "lawyerScheduleNextMonth": "Tháng sau",
+  "lawyerScheduleLegendOpen": "Chọn được",
+  "lawyerScheduleLegendPicked": "Đang chọn",
+  "lawyerScheduleLegendClosed": "Không chọn được",
+  "lawyerScheduleLegendHasHours": "Đã có khung giờ",
+  "practiceLoadError": "Không thể tải hồ sơ hành nghề.",
+  "practiceIntro": "Hoàn thiện hồ sơ hành nghề và gửi để quản trị viên kiểm duyệt.",
+  "practicePreviewAction": "Xem trang công khai",
+  "practiceStatusTitle": "Trạng thái hồ sơ",
+  "practiceStatusDraft": "Nháp",
+  "practiceStatusPending": "Chờ duyệt",
+  "practiceStatusApproved": "Đã duyệt",
+  "practiceStatusRejected": "Bị từ chối",
+  "practiceStatusDraftBody": "Hồ sơ chưa được gửi. Hoàn thành các mục bên dưới rồi bấm \"Gửi duyệt\".",
+  "practiceStatusPendingBody": "Hồ sơ đang được quản trị viên kiểm duyệt. Bạn chưa thể chỉnh sửa trong thời gian này.",
+  "practiceStatusApprovedBody": "Hồ sơ đã được duyệt. Người dùng có thể tìm thấy và thuê bạn.",
+  "practiceStatusRejectedBody": "Hồ sơ bị từ chối. Hãy chỉnh sửa theo lý do bên dưới rồi gửi duyệt lại.",
+  "practiceSubmittedAt": "Gửi lúc {time}",
+  "@practiceSubmittedAt": {"placeholders": {"time": {"type": "String"}}},
+  "practiceRejectionReason": "Lý do: {reason}",
+  "@practiceRejectionReason": {"placeholders": {"reason": {"type": "String"}}},
+  "practiceChecklistTitle": "Cần hoàn thành trước khi gửi duyệt",
+  "practiceChecklistComplete": "Hồ sơ đã đủ thông tin, bạn có thể gửi duyệt",
+  "practiceSubmit": "Gửi duyệt",
+  "practiceResubmit": "Gửi duyệt lại",
+  "practiceSubmitError": "Không thể gửi hồ sơ, vui lòng thử lại.",
+  "practiceSubmitted": "Đã gửi hồ sơ, quản trị viên sẽ kiểm duyệt sớm.",
+  "practiceRequirementBio": "Giới thiệu bản thân",
+  "practiceRequirementYears": "Số năm kinh nghiệm",
+  "practiceRequirementLicenseNumber": "Số chứng chỉ hành nghề",
+  "practiceRequirementBarAssociation": "Đoàn luật sư",
+  "practiceRequirementAreas": "Ít nhất 1 lĩnh vực",
+  "practiceRequirementLicenseDocument": "Ảnh/bản scan chứng chỉ hành nghề",
+  "practiceRequirementBarCardDocument": "Ảnh/bản scan thẻ luật sư",
+  "practiceInfoTitle": "Thông tin hành nghề",
+  "practiceInfoSubtitle": "Thông tin này hiển thị trên hồ sơ công khai sau khi được duyệt.",
+  "practiceInfoLocked": "Hồ sơ đang chờ duyệt nên tạm khóa chỉnh sửa.",
+  "practiceLicenseNumber": "Số chứng chỉ hành nghề",
+  "practiceBarAssociationHint": "VD: Đoàn Luật sư TP. Hồ Chí Minh",
+  "practiceInfoApproved": "Hồ sơ đã được duyệt và đang hiển thị như dưới đây.",
+  "practiceInfoApprovedHint": "Muốn thay đổi bất kỳ thông tin nào, hãy tạo yêu cầu ở mục Cập nhật hồ sơ hành nghề bên dưới. Hồ sơ giữ nguyên cho đến khi quản trị viên duyệt.",
+  "practiceYears": "Số năm kinh nghiệm",
+  "practiceYearsInvalid": "Số năm kinh nghiệm phải là số nguyên từ 0 đến 70",
+  "practiceProvince": "Tỉnh/thành phố",
+  "practiceProvinceHint": "VD: TP. Hồ Chí Minh",
+  "practiceLawFirm": "Văn phòng/công ty luật",
+  "practiceLawFirmHint": "Không bắt buộc",
+  "practiceBio": "Giới thiệu",
+  "practiceBioHint": "Kinh nghiệm, thế mạnh và các vụ việc tiêu biểu của bạn...",
+  "practiceBioCount": "{count}/{max} ký tự",
+  "@practiceBioCount": {"placeholders": {"count": {"type": "int"}, "max": {"type": "int"}}},
+  "practiceAreasLabel": "Lĩnh vực tư vấn",
+  "practiceAreasHint": "Chọn tối đa {max} lĩnh vực.",
+  "@practiceAreasHint": {"placeholders": {"max": {"type": "int"}}},
+  "practiceSave": "Lưu thông tin",
+  "practiceSaved": "Đã lưu thông tin hành nghề.",
+  "practiceSaveError": "Không thể lưu thông tin, vui lòng thử lại.",
+  "practiceExperienceTitle": "Học vấn & công tác",
+  "practiceExperienceSubtitle": "Quá trình đào tạo và làm việc hiển thị trên hồ sơ.",
+  "practiceExperienceEmpty": "Chưa có mục nào.",
+  "practiceExperienceAdd": "Thêm",
+  "practiceExperienceAddTitle": "Thêm học vấn/công tác",
+  "practiceExperienceEditTitle": "Sửa học vấn/công tác",
+  "practiceExperienceEdit": "Sửa",
+  "practiceExperienceDelete": "Xóa",
+  "practiceExperienceFormHint": "Bỏ trống ngày kết thúc nếu bạn vẫn đang học/làm việc tại đây.",
+  "practiceExperienceEducation": "Học vấn",
+  "practiceExperienceWork": "Công tác",
+  "practiceExperienceDegree": "Bằng cấp",
+  "practiceExperiencePosition": "Chức danh",
+  "practiceExperienceSchool": "Trường/cơ sở đào tạo",
+  "practiceExperienceOrganization": "Nơi công tác",
+  "practiceExperienceFrom": "Từ ngày",
+  "practiceExperienceTo": "Đến ngày",
+  "practiceExperienceToHint": "Để trống nếu đang tiếp tục",
+  "practiceExperienceRequired": "Vui lòng nhập đủ tên và nơi học/công tác.",
+  "practiceExperienceDateRange": "Ngày kết thúc phải sau ngày bắt đầu.",
+  "practiceExperienceSave": "Lưu",
+  "practiceExperienceSaveError": "Không thể lưu, vui lòng thử lại.",
+  "practiceExperienceDeleteTitle": "Xóa mục này?",
+  "practiceExperienceDeleteBody": "{title} — {organization}",
+  "@practiceExperienceDeleteBody": {"placeholders": {"title": {"type": "String"}, "organization": {"type": "String"}}},
+  "practiceExperienceDeleteError": "Không thể xóa, vui lòng thử lại.",
+  "practiceExperienceAddress": "Địa chỉ nơi công tác",
+  "practiceExperienceAddressHint": "Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành phố",
+  "practiceExperienceAddressRequiredHint": "Bắt buộc với nơi bạn đang công tác. Quản trị viên sẽ kiểm tra và có thể liên hệ để xác minh.",
+  "practiceExperienceAddressOptionalHint": "Không bắt buộc với nơi đã nghỉ.",
+  "practiceExperienceAddressRequired": "Vui lòng nhập địa chỉ nơi bạn đang công tác.",
+  "practiceExperienceLocked": "Học vấn và công tác đã được duyệt. Muốn thêm, sửa hoặc gỡ, hãy gửi yêu cầu ở mục Cập nhật hồ sơ hành nghề bên dưới.",
+  "practiceDocumentsTitle": "Giấy tờ hành nghề",
+  "practiceDocumentsSubtitle": "Chỉ quản trị viên và bạn xem được các giấy tờ này.",
+  "practiceDocumentsLocked": "Giấy tờ chỉ thay đổi được khi hồ sơ ở trạng thái nháp hoặc bị từ chối.",
+  "practiceDocumentRequired": "Bắt buộc",
+  "practiceDocumentLicense": "Chứng chỉ hành nghề",
+  "practiceDocumentBarCard": "Thẻ luật sư",
+  "practiceDocumentIdCard": "CCCD",
+  "practiceDocumentDegree": "Bằng cấp",
+  "practiceDocumentOther": "Giấy tờ khác",
+  "practiceDocumentUpload": "Tải lên",
+  "practiceDocumentUploadTitle": "Tải lên: {type}",
+  "@practiceDocumentUploadTitle": {"placeholders": {"type": {"type": "String"}}},
+  "practiceDocumentPickFile": "Chọn tệp PDF hoặc ảnh",
+  "practiceDocumentTakePhoto": "Chụp ảnh",
+  "practiceDocumentFormatHint": "PDF, JPEG, PNG hoặc WEBP, tối đa 10MB mỗi file.",
+  "practiceDocumentTypeNotAllowed": "Chỉ chấp nhận file PDF, JPEG, PNG hoặc WEBP.",
+  "practiceDocumentTooLarge": "Kích thước file không được vượt quá 10MB.",
+  "practiceDocumentEmpty": "File rỗng, vui lòng chọn file khác.",
+  "practiceDocumentUploadError": "Không thể tải file lên, vui lòng thử lại.",
+  "practiceDocumentUploaded": "Đã tải lên {name}.",
+  "@practiceDocumentUploaded": {"placeholders": {"name": {"type": "String"}}},
+  "practiceDocumentView": "Xem",
+  "practiceDocumentViewError": "Không thể mở file, vui lòng thử lại.",
+  "practiceDocumentDelete": "Xóa",
+  "practiceDocumentDeleteTitle": "Xóa giấy tờ này?",
+  "practiceDocumentDeleteError": "Không thể xóa giấy tờ, vui lòng thử lại.",
+  "practiceDocumentMeta": "{size} · {date}",
+  "@practiceDocumentMeta": {"placeholders": {"size": {"type": "String"}, "date": {"type": "String"}}},
+  "practiceDocumentPreviousTitle": "Giấy tờ cũ đã được thay thế",
+  "practiceDocumentPreviousHint": "Vẫn được lưu lại để đối chiếu, không còn hiệu lực trên hồ sơ.",
+  "practiceDocumentReplacedOn": "{name} · thay thế ngày {date}",
+  "@practiceDocumentReplacedOn": {"placeholders": {"name": {"type": "String"}, "date": {"type": "String"}}},
+  "credentialUpdateTitle": "Cập nhật hồ sơ hành nghề",
+  "credentialUpdateSubtitle": "Mọi thay đổi của hồ sơ đã duyệt (giới thiệu, kinh nghiệm, lĩnh vực, chứng chỉ, đoàn luật sư, học vấn, công tác, giấy tờ) đều qua một yêu cầu. Hồ sơ hiện tại giữ nguyên cho đến khi quản trị viên duyệt.",
+  "credentialUpdateBioChanged": "Phần giới thiệu đã được sửa so với bản đang hiển thị.",
+  "credentialUpdateStart": "Tạo yêu cầu cập nhật",
+  "credentialUpdateActionError": "Không thể thực hiện, vui lòng thử lại.",
+  "credentialUpdateLastRejected": "Yêu cầu cập nhật gần nhất bị từ chối: {reason}",
+  "@credentialUpdateLastRejected": {"placeholders": {"reason": {"type": "String"}}},
+  "credentialUpdateLastApproved": "Yêu cầu cập nhật gần nhất đã được duyệt lúc {time}",
+  "@credentialUpdateLastApproved": {"placeholders": {"time": {"type": "String"}}},
+  "credentialUpdatePending": "Yêu cầu đang chờ quản trị viên duyệt. Gửi lúc {time}",
+  "@credentialUpdatePending": {"placeholders": {"time": {"type": "String"}}},
+  "credentialUpdateCurrentValue": "Hiện tại: {value}",
+  "@credentialUpdateCurrentValue": {"placeholders": {"value": {"type": "String"}}},
+  "credentialUpdateCurrent": "Hiện tại",
+  "credentialUpdateProposed": "Đề xuất",
+  "credentialUpdateBefore": "Cũ",
+  "credentialUpdateAfter": "Mới",
+  "credentialUpdateUnchanged": "Không đổi",
+  "credentialUpdateSaveFields": "Lưu thay đổi",
+  "credentialUpdateCurrentDocuments": "Giấy tờ đang có hiệu lực",
+  "credentialUpdateReplaceHint": "Đánh dấu giấy tờ cần thay. Sau khi được duyệt, giấy tờ cũ vẫn được lưu lại làm bản cũ.",
+  "credentialUpdateReplace": "Thay thế",
+  "credentialUpdateNewDocuments": "Giấy tờ mới",
+  "credentialUpdateNoNewDocuments": "Không có giấy tờ mới.",
+  "credentialUpdateReplacedDocuments": "Giấy tờ được thay thế",
+  "credentialUpdateNoReplacedDocuments": "Không thay giấy tờ nào.",
+  "credentialUpdateNewBadge": "Mới",
+  "credentialUpdateOldBadge": "Bản cũ · vẫn được lưu",
+  "credentialUpdateDocumentType": "Loại giấy tờ",
+  "credentialUpdateUploadNew": "Tải giấy tờ mới",
+  "credentialUpdateWouldMiss": "Sau khi cập nhật, hồ sơ sẽ thiếu: {items}",
+  "@credentialUpdateWouldMiss": {"placeholders": {"items": {"type": "String"}}},
+  "credentialUpdateSubmit": "Gửi duyệt cập nhật",
+  "credentialUpdateCancel": "Hủy yêu cầu",
+  "credentialUpdateCancelTitle": "Hủy yêu cầu cập nhật?",
+  "credentialUpdateCancelBody": "Các giấy tờ mới trong yêu cầu sẽ bị xóa. Hồ sơ hiện tại không thay đổi.",
+  "credentialUpdateCurrentExperiences": "Học vấn & công tác đang hiển thị",
+  "credentialUpdateExperienceHint": "Bấm Sửa để đề xuất bản mới (mục cũ được gỡ khi yêu cầu được duyệt), hoặc đánh dấu Gỡ để bỏ một mục. Nên tải kèm bằng cấp hoặc giấy tờ chứng minh ở phần giấy tờ mới.",
+  "credentialUpdateRemove": "Gỡ",
+  "credentialUpdateAddExperience": "Thêm học vấn/công tác",
+  "credentialUpdateEditExperienceTitle": "Đề xuất bản mới",
+  "credentialUpdateExperienceFormHint": "Mục này chỉ hiển thị trên hồ sơ sau khi quản trị viên duyệt yêu cầu. Bỏ trống ngày kết thúc nếu bạn vẫn đang học/làm việc tại đây.",
+  "credentialUpdateNewExperiences": "Học vấn & công tác mới",
+  "credentialUpdateNoNewExperiences": "Không thêm mục nào.",
+  "credentialUpdateRemovedExperiences": "Học vấn & công tác được gỡ",
+  "credentialUpdateRemovedBadge": "Gỡ khỏi hồ sơ · vẫn được lưu",
+  "credentialUpdateNoRemovedExperiences": "Không gỡ mục nào.",
+  "lawyerPreviewBanner": "Bạn đang xem trang của mình như khách hàng thấy",
+  "lawyerPreviewNotListed": "Hồ sơ chưa được duyệt nên khách hàng chưa thấy trang này. Đây là bản xem trước.",
+  "lawyerPreviewBookingNotice": "Bản xem trước: khách hàng chọn dịch vụ, thời gian và gửi yêu cầu tư vấn tại đây.",
+  "lawyerPreviewLoadError": "Không tải được trang xem trước.",
+  "lawyerEarningsLoadError": "Không tải được thu nhập. Vui lòng thử lại.",
+  "lawyerEarningsAvailableHint": "Đã qua thời hạn khiếu nại, rút bất cứ lúc nào.",
+  "lawyerEarningsPendingHint": "Thu nhập còn trong thời hạn khiếu nại của khách.",
+  "lawyerEarningsTotalEarned": "Tổng thu nhập",
+  "lawyerEarningsTotalEarnedHint": "Từ {count} phiên đã hoàn thành",
+  "@lawyerEarningsTotalEarnedHint": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lawyerEarningsTotalFee": "Phí nền tảng đã trả",
+  "lawyerEarningsTotalFeeHint": "Đã trừ sẵn trong các phiên trên",
+  "lawyerEarningsEmpty": "Chưa có phiên tư vấn nào ở mục này.",
+  "lawyerEarningsTabAll": "Tất cả",
+  "lawyerEarningsTabSettled": "Đã nhận",
+  "lawyerEarningsTabReleased": "Đang chờ",
+  "lawyerEarningsTabHeld": "Đang giữ",
+  "lawyerEarningsTabDisputed": "Bị hoàn một phần",
+  "lawyerEarningsStateHeld": "Đang giữ",
+  "lawyerEarningsStateReleased": "Chờ hết hạn khiếu nại",
+  "lawyerEarningsStateSettled": "Đã vào ví",
+  "lawyerEarningsStateRefunded": "Đã hoàn khách",
+  "lawyerEarningsStatePartiallyRefunded": "Hoàn một phần",
+  "lawyerEarningsSettleOn": "Về ví {date}",
+  "@lawyerEarningsSettleOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerEarningsBreakdown": "Giá {price} · phí {fee}",
+  "@lawyerEarningsBreakdown": {
+    "placeholders": {
+      "price": {
+        "type": "String"
+      },
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerAssistantName": "LegalMateVN AI",
+  "@lawyerAssistantName": {
+    "description": "Name in the lawyer's AI assistant header"
+  },
+  "lawyerAssistantSubtitle": "Trợ lý AI cho luật sư",
+  "@lawyerAssistantSubtitle": {
+    "description": "Under the name in the lawyer's AI assistant header"
+  },
+  "lawyerAssistantOpen": "Hỏi Trợ lý AI",
+  "@lawyerAssistantOpen": {
+    "description": "Tooltip of the round AI button over the lawyer tabs"
+  },
+  "lawyerAssistantGreeting": "Chào luật sư {name} 👋",
+  "@lawyerAssistantGreeting": {
+    "description": "Greeting on a new conversation of the lawyer's AI assistant",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerAssistantWelcome": "Hỏi về lịch hẹn, khách hàng, thu nhập của bạn, hoặc hỏi luật.",
+  "@lawyerAssistantWelcome": {
+    "description": "Under the greeting of the lawyer's AI assistant"
+  },
+  "lawyerAssistantQSchedule": "Hôm nay tôi có lịch nào?",
+  "@lawyerAssistantQSchedule": {
+    "description": "Suggested question"
+  },
+  "lawyerAssistantQEarnings": "Thu nhập tháng này so với tháng trước thế nào?",
+  "@lawyerAssistantQEarnings": {
+    "description": "Suggested question"
+  },
+  "lawyerAssistantQPending": "Có yêu cầu nào đang chờ tôi không?",
+  "@lawyerAssistantQPending": {
+    "description": "Suggested question"
+  },
+  "lawyerAssistantQClients": "Khách nào quay lại nhiều nhất?",
+  "@lawyerAssistantQClients": {
+    "description": "Suggested question"
+  },
+  "answerSeeDetails": "Xem chi tiết",
+  "@answerSeeDetails": {
+    "description": "Above the page cards under a lawyer's data answer"
+  },
+  "answerPdfFallback": "Không xem được câu trả lời trong ứng dụng lúc này. Bạn vẫn có thể lưu hoặc chia sẻ file Word để mở bằng ứng dụng khác.",
+  "@answerPdfFallback": {
+    "description": "When the answer's Word file can't be shown as a PDF in the app, above the save/share button"
+  },
+  "legalTermsOfUse": "Điều khoản sử dụng",
+  "legalPrivacyPolicy": "Chính sách bảo mật",
+  "legalLawyerTerms": "Quy định dành cho luật sư",
+  "legalSectionTitle": "Điều khoản & chính sách",
+  "legalSectionHint": "Điều khoản sử dụng, chính sách bảo mật",
+  "legalAgreePrefix": "Tôi đã đọc và đồng ý với",
+  "legalAnd": "và",
+  "legalRequired": "Bạn cần đồng ý với các điều khoản để đăng ký.",
+  "legalAcceptedOn": "Bạn đã đồng ý phiên bản {version} vào ngày {date}.",
+  "@legalAcceptedOn": {
+    "description": "Account → Terms & policies: the agreement on record from sign-up",
+    "placeholders": {
+      "version": { "type": "String" },
+      "date": { "type": "String" }
+    }
+  },
+  "legalLoadError": "Không tải được văn bản. Vui lòng thử lại.",
+  "legalNotFound": "Không tìm thấy văn bản này.",
+  "invoiceSectionTitle": "Hóa đơn",
+  "invoiceSectionHint": "Hóa đơn giá trị gia tăng của phiên tư vấn này. Bản PDF cũng đã được gửi tới email của bạn.",
+  "invoiceNumber": "Ký hiệu {series} · Số {number}",
+  "@invoiceNumber": {
+    "description": "Consultation page → Invoices: an invoice's series and number",
+    "placeholders": {
+      "series": { "type": "String" },
+      "number": { "type": "String" }
+    }
+  },
+  "invoiceIssuedOn": "Ngày lập {date}",
+  "@invoiceIssuedOn": {
+    "placeholders": {
+      "date": { "type": "String" }
+    }
+  },
+  "invoiceStatusIssued": "Đã phát hành",
+  "invoiceStatusCancelled": "Đã hủy",
+  "invoiceStatusReplaced": "Đã bị thay thế",
+  "invoiceDownload": "Lưu hoặc chia sẻ PDF",
+  "invoiceLoadError": "Không tải được hóa đơn. Vui lòng thử lại.",
+  "guideTitle": "Hướng dẫn sử dụng",
+  "guideMenuHint": "Từng bước dùng LegalMateVN, có ảnh minh hoạ",
+  "guideSubtitle": "Từng bước dùng LegalMateVN, kèm ảnh chụp màn hình. Ô đỏ có số là chỗ cần chạm.",
+  "guideForClients": "Dành cho khách hàng",
+  "guideForLawyers": "Dành cho luật sư",
+  "guideNext": "Bài tiếp theo",
+  "guideNotFound": "Không tìm thấy bài hướng dẫn này.",
+  "guideStillStuck": "Vẫn chưa rõ? Hỏi Trợ lý AI trong ứng dụng.",
+  "guideImageLabel": "Ảnh chụp màn hình bước {step}: {title}",
+  "@guideImageLabel": {
+    "placeholders": {
+      "step": { "type": "int" },
+      "title": { "type": "String" }
+    }
+  },
+  "authOr": "hoặc",
+  "continueWithGoogle": "Tiếp tục với Google",
+  "googleTermsPrefix": "Tiếp tục với Google là bạn đồng ý với",
+  "googleSignInFailed": "Đăng nhập bằng Google không thành công, vui lòng thử lại.",
+  "googleLawyerUsePassword": "Tài khoản luật sư đăng nhập bằng email và mật khẩu.",
+  "googleSectionTitle": "Đăng nhập bằng Google",
+  "googleLinked": "Đã liên kết",
+  "googleNotLinked": "Chưa liên kết",
+  "googleNotLinkedBody": "Để liên kết, đăng xuất rồi bấm \"Tiếp tục với Google\" ở màn đăng nhập bằng tài khoản Google có cùng email này. Bạn sẽ cần nhập mật khẩu một lần để xác nhận.",
+  "googleUnlink": "Huỷ liên kết Google",
+  "googleUnlinkConfirmBody": "Sau khi huỷ, bạn chỉ đăng nhập được bằng email và mật khẩu. Muốn dùng lại Google, bấm \"Tiếp tục với Google\" ở màn đăng nhập và nhập mật khẩu để liên kết lại.",
+  "googleUnlinkConfirm": "Huỷ liên kết",
+  "googleUnlinkNeedsPassword": "Hãy đặt mật khẩu trước khi huỷ liên kết Google, nếu không bạn sẽ không đăng nhập được nữa.",
+  "setPassword": "Đặt mật khẩu",
+  "setPasswordHint": "Tài khoản đăng nhập bằng Google, chưa có mật khẩu",
+  "setPasswordBody": "Chúng tôi sẽ gửi liên kết đặt mật khẩu tới {email}. Đặt xong, bạn đăng nhập được bằng cả mật khẩu lẫn Google.",
+  "@setPasswordBody": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "setPasswordSend": "Gửi email",
+  "deleteCodeLabel": "Mã xác nhận gửi qua email",
+  "deleteCodeHint": "Tài khoản đăng nhập bằng Google không có mật khẩu: bấm Gửi mã, rồi nhập mã 6 số trong email.",
+  "deleteCodeSent": "Đã gửi mã tới {email}. Mã có hiệu lực 10 phút.",
+  "@deleteCodeSent": {
+    "placeholders": {
+      "email": { "type": "String" }
+    }
+  },
+  "deleteSendCode": "Gửi mã",
+  "deleteResendCode": "Gửi lại",
+  "deleteCodeRequired": "Vui lòng nhập mã xác nhận gồm 6 chữ số.",
+  "dialogClose": "Đóng",
+  "zzBlockHoangEnd": "",
+  "@zzBlockHoangEnd": {
+    "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."
+  },
+  "minutes": "{n} phút",
+  "@minutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "channelChatOnly": "Chỉ nhắn tin",
+  "channelChatAndCall": "Nhắn tin + gọi điện",
+  "instantBadge": "Có tư vấn ngay",
+  "work": "Quá trình công tác",
+  "education": "Học vấn",
+  "present": "nay",
+  "reviewsTitle": "Đánh giá của khách hàng",
+  "reviewsEmpty": "Chưa có đánh giá nào. Đánh giá chỉ được gửi sau khi phiên tư vấn hoàn thành.",
+  "reviewsSeeAll": "Xem tất cả đánh giá ({count})",
+  "@reviewsSeeAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewsCount": "{count} đánh giá",
+  "@reviewsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewsPageTitle": "Đánh giá",
+  "reviewsSatisfied": "{percent}% khách hài lòng (4–5 sao)",
+  "@reviewsSatisfied": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewsFilterAll": "Tất cả",
+  "reviewsFilterWithComment": "Có nhận xét",
+  "reviewsFilterStars": "Sao",
+  "reviewsStarsTitle": "Lọc theo số sao",
+  "reviewsStarOption": "{count} sao",
+  "@reviewsStarOption": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewsSortNewest": "Mới nhất",
+  "reviewsSortHighest": "Điểm cao",
+  "reviewsSortLowest": "Điểm thấp",
+  "reviewsSearchHint": "Tìm trong nhận xét của khách",
+  "reviewsNoMatchTitle": "Không có đánh giá phù hợp",
+  "reviewsNoMatchBody": "Thử bỏ bớt bộ lọc hoặc đổi từ khoá.",
+  "reviewsService": "Dịch vụ: {name}",
+  "@reviewsService": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "reviewsReadMore": "Xem thêm",
+  "reviewsReadLess": "Thu gọn",
+  "anonymousReviewer": "Người dùng ẩn danh",
+  "priceFromLabel": "Chỉ từ",
+  "bookConsultation": "Đặt lịch tư vấn",
+  "bookingComingSoon": "Đặt lịch trên app sẽ có ở bản cập nhật sau. Hiện bạn có thể đặt trên web.",
+  "assistantSignIn": "Đăng nhập để hỏi Trợ lý AI và xem lại các cuộc trò chuyện.",
+  "assistantGreeting": "Xin chào {name}",
+  "@assistantGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantWelcome": "Tôi có thể giúp gì cho bạn về các vấn đề pháp lý hôm nay?",
+  "tryAsking": "Thử hỏi",
+  "suggestionQuestion": "Pháp luật quy định thế nào về {title}?",
+  "@suggestionQuestion": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestionCrimeQuestion": "{title} bị xử lý thế nào?",
+  "@suggestionCrimeQuestion": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "assistantPlaceholder": "Hỏi tôi bất cứ điều gì...",
+  "aiDisclaimer": "AI có thể tạo ra thông tin không chính xác. Hãy xác minh các thông tin quan trọng.",
+  "send": "Gửi",
+  "stopAnswer": "Dừng trả lời",
+  "newChat": "Cuộc trò chuyện mới",
+  "noChats": "Chưa có cuộc trò chuyện nào.",
+  "pinnedChats": "Đã ghim",
+  "recentChats": "Gần đây",
+  "untitledChat": "Cuộc trò chuyện mới",
+  "deleteChatHint": "Nhấn giữ một cuộc trò chuyện để xoá.",
+  "deleteChatTitle": "Xoá cuộc trò chuyện?",
+  "deleteChatBody": "\"{title}\" sẽ bị xoá vĩnh viễn.",
+  "@deleteChatBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "delete": "Xoá",
+  "thinking": "Đang suy nghĩ...",
+  "answering": "Đang trả lời...",
+  "answerError": "Không nhận được câu trả lời. Vui lòng thử lại.",
+  "sources": "Nguồn",
+  "suggestAreaTitle": "Luật sư {area} có thể giúp bạn",
+  "@suggestAreaTitle": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestTopTitle": "Luật sư được đánh giá cao có thể giúp bạn",
+  "suggestSeeArea": "Xem tất cả luật sư {area}",
+  "@suggestSeeArea": {
+    "placeholders": {
+      "area": {
+        "type": "String"
+      }
+    }
+  },
+  "suggestSeeAll": "Tìm luật sư",
+  "draftTitle": "Form đặt lịch đã điền sẵn",
+  "draftInstant": "Tư vấn ngay, khi luật sư nhận",
+  "draftOpenProfile": "Xem hồ sơ luật sư",
+  "accountSignInTitle": "Tài khoản của bạn",
+  "assistantSignInTitle": "Trợ lý AI pháp luật",
+  "authHello": "Xin chào!",
+  "authGreeting": "Chào mừng\nbạn quay lại,",
+  "createAccount": "Tạo tài khoản mới",
+  "changePassword": "Đổi mật khẩu",
+  "chatHistory": "Lịch sử trò chuyện",
+  "comingSoonShort": "Sắp có",
+  "comingSoonTitle": "Đang được xây dựng",
+  "consultationsDone": "Phiên đã tư vấn",
+  "draftService": "Dịch vụ",
+  "draftDuration": "Thời lượng",
+  "draftPrice": "Chi phí",
+  "draftTime": "Thời gian",
+  "editProfile": "Chỉnh sửa thông tin",
+  "emailVerified": "Email đã xác thực",
+  "forgotPasswordHeading": "Lấy lại mật khẩu",
+  "homeBannerAiTitle": "Hỏi luật cùng AI\nTrích dẫn rõ ràng",
+  "homeBannerAiBody": "Trợ lý AI trả lời 24/7, dẫn đúng điều luật để bạn tự kiểm chứng.",
+  "homeBannerLawyersTitle": "Luật sư uy tín\nLuôn đồng hành",
+  "homeBannerLegalBody": "Hỏi AI tra cứu luật hoặc chọn luật sư phù hợp để được tư vấn.",
+  "homeBannerLawyersBody": "Luật sư đã xác minh, có đánh giá thật từ khách hàng.",
+  "homeBannerCallTitle": "Tư vấn qua video\nRiêng tư, an toàn",
+  "homeBannerBookTitle": "Đặt lịch hẹn\nChủ động thời gian",
+  "homeBannerBookBody": "Chọn giờ trống của luật sư, nhận nhắc lịch và xác nhận ngay trong app.",
+  "homeBannerCallBody": "Đặt lịch, nhắn tin và gọi video ngay trong ứng dụng, thanh toán qua ví.",
+  "homeBannerFindLawyer": "Tìm luật sư",
+  "homePromoTitle": "Tư vấn pháp lý\ngọn trong 1 chạm",
+  "homeSearchHint": "Tìm luật sư, lĩnh vực...",
+  "lawyerHello": "Chào LS. {name}",
+  "@lawyerHello": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lawyerProfileTitle": "Hồ sơ luật sư",
+  "lawyerSchedule": "Lịch rảnh",
+  "lawyerServices": "Dịch vụ",
+  "lawyersEmptyHint": "Thử bỏ bớt bộ lọc hoặc tìm theo tên khác.",
+  "notAcceptingShort": "Tạm ngưng nhận yêu cầu",
+  "notifications": "Thông báo",
+  "personalInfo": "Thông tin cá nhân",
+  "profileApproved": "Hồ sơ đã được duyệt",
+  "profileApprovedHint": "Khách hàng đang thấy hồ sơ và đặt lịch với bạn.",
+  "profilePending": "Hồ sơ đang chờ duyệt",
+  "profilePendingHint": "LegalMateVN đang kiểm tra chứng chỉ và giấy tờ của bạn.",
+  "profileRejected": "Hồ sơ bị từ chối",
+  "profileRejectedHint": "Hãy cập nhật hồ sơ theo góp ý rồi gửi duyệt lại.",
+  "profileDraft": "Hoàn thiện hồ sơ hành nghề",
+  "profileDraftHint": "Điền thông tin, tải giấy tờ rồi gửi duyệt để nhận khách.",
+  "reviewsEmptyTitle": "Chưa có đánh giá",
+  "ruleLength": "Mật khẩu ít nhất 8 ký tự",
+  "ruleLowercase": "Có chứa chữ thường",
+  "ruleUppercase": "Có chứa chữ hoa",
+  "ruleDigit": "Có chứa chữ số",
+  "ruleSpecial": "Có chứa ký tự đặc biệt",
+  "settings": "Cài đặt",
+  "signInPromptTitle": "Bạn chưa đăng nhập",
+  "sortBy": "Sắp xếp theo",
+  "tabAssistantShort": "Trợ lý AI",
+  "tabOverview": "Tổng quan",
+  "walletBalance": "Số dư ví",
+  "tabConsultationsShort": "Lịch hẹn",
+  "attach": "Đính kèm",
+  "attachFile": "Đính kèm tệp",
+  "attachFileHint": "PDF, Word (.docx), TXT, tối đa 10 MB",
+  "attachImage": "Đính kèm hình ảnh",
+  "attachImageHint": "JPG, PNG, WEBP, GIF, tối đa 10 MB",
+  "takePhoto": "Chụp ảnh",
+  "attachmentLimitHit": "Chỉ được đính kèm tối đa {max} tệp mỗi tin nhắn.",
+  "@attachmentLimitHit": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "attachmentOpenError": "Không mở được tệp đính kèm này.",
+  "attachmentPickError": "Không lấy được tệp. Hãy cấp quyền truy cập rồi thử lại.",
+  "attachmentReady": "Đã sẵn sàng",
+  "attachmentUploadError": "Không tải được tệp lên",
+  "attachmentUploading": "Đang tải lên...",
+  "removeAttachment": "Bỏ đính kèm",
+  "chatTitle": "Tên cuộc trò chuyện",
+  "copy": "Sao chép",
+  "exportDownload": "Lưu / chia sẻ file Word",
+  "exportView": "Xem file Word",
+  "exportError": "Không tạo được file Word. Vui lòng thử lại.",
+  "moreOptions": "Tuỳ chọn khác",
+  "feedbackGood": "Câu trả lời tốt",
+  "feedbackBad": "Câu trả lời chưa tốt",
+  "feedbackReasonTitle": "Câu trả lời chưa tốt ở đâu?",
+  "feedbackReasonDescription": "Không bắt buộc. Góp ý giúp trợ lý trả lời tốt hơn.",
+  "feedbackReasonWrong": "Sai thông tin",
+  "feedbackReasonOutdated": "Luật đã cũ",
+  "feedbackReasonIncomplete": "Thiếu ý",
+  "feedbackReasonOffTopic": "Không đúng câu hỏi",
+  "feedbackReasonHardToRead": "Khó hiểu",
+  "feedbackReasonOther": "Khác",
+  "feedbackReasonPlaceholder": "Thêm chi tiết (tuỳ chọn)",
+  "feedbackSkip": "Bỏ qua",
+  "feedbackSend": "Gửi",
+  "feedbackError": "Không lưu được đánh giá. Vui lòng thử lại.",
+  "noChatResults": "Không tìm thấy cuộc trò chuyện nào.",
+  "openSourceDocument": "Mở văn bản gốc",
+  "webSource": "Nguồn web",
+  "openWebSource": "Mở trang gốc",
+  "webSourceNote": "Thông tin này được tìm trên web, không phải từ cơ sở dữ liệu văn bản luật của LegalMateVN. Hãy kiểm tra lại hiệu lực văn bản trước khi áp dụng.",
+  "sourceDocument": "Văn bản nguồn",
+  "pin": "Ghim",
+  "unpin": "Bỏ ghim",
+  "rename": "Đổi tên",
+  "save": "Lưu",
+  "searchChats": "Tìm cuộc trò chuyện...",
+  "sessionsHint": "Nhấn giữ rồi kéo để sắp xếp. Bấm ⋯ để đổi tên, ghim hoặc xoá.",
+  "thinkingLevel": "Mức độ suy nghĩ",
+  "thinkingLevelMostUsed": "Được nhiều người tin dùng",
+  "voiceStart": "Nhập bằng giọng nói",
+  "voiceStop": "Dừng ghi âm",
+  "voiceListening": "Đang nghe...",
+  "voiceUnavailable": "Điện thoại này chưa hỗ trợ nhận dạng giọng nói.",
+  "voicePermissionDenied": "Không có quyền dùng micro. Hãy cấp quyền micro cho LegalMateVN rồi thử lại.",
+  "voiceError": "Không nhận diện được giọng nói. Vui lòng thử lại.",
+  "accountInfo": "Thông tin tài khoản",
+  "accountStatus": "Trạng thái",
+  "accountCreatedAt": "Ngày tạo tài khoản",
+  "statusActive": "Đang hoạt động",
+  "statusLocked": "Đã khoá",
+  "appearance": "Giao diện",
+  "language": "Ngôn ngữ",
+  "followPhone": "Theo máy",
+  "themeLight": "Sáng",
+  "themeDark": "Tối",
+  "avatarHint": "JPEG, PNG hoặc WEBP, tối đa 3 MB",
+  "avatarInvalidType": "Chỉ chấp nhận ảnh JPEG, PNG, hoặc WEBP.",
+  "avatarTooLarge": "Ảnh đại diện tối đa 3MB.",
+  "changeAvatar": "Đổi ảnh đại diện",
+  "viewPhoto": "Xem ảnh",
+  "removeAvatar": "Xoá ảnh đại diện",
+  "chooseFromGallery": "Chọn từ thư viện ảnh",
+  "saveChanges": "Lưu thay đổi",
+  "profileSaved": "Cập nhật thông tin thành công.",
+  "changePasswordHeading": "Thiết lập mật khẩu mới",
+  "changePasswordHint": "Sau khi đổi, các thiết bị khác sẽ bị đăng xuất.",
+  "currentPassword": "Mật khẩu hiện tại",
+  "newPassword": "Mật khẩu mới",
+  "passwordChanged": "Đổi mật khẩu thành công.",
+  "done": "Hoàn thành",
+  "deleteAccount": "Xoá tài khoản",
+  "deleteAccountHeading": "Bạn muốn xoá tài khoản?",
+  "deleteAccountWarning": "Tài khoản sẽ bị khoá ngay và bị xoá vĩnh viễn sau {days} ngày, kèm toàn bộ lịch sử trò chuyện và hồ sơ luật sư (nếu có). Trong thời gian đó, chỉ quản trị viên mới khôi phục được.",
+  "@deleteAccountWarning": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteAccountConfirmTitle": "Bạn chắc chắn muốn xoá tài khoản?",
+  "deleteAccountConfirmBody": "Bạn sẽ bị đăng xuất ngay sau khi xoá.",
+  "deleteAccountError": "Không thể xoá tài khoản.",
+  "deleteReasonLabel": "Vì sao bạn muốn xoá tài khoản?",
+  "deleteReasonRequired": "Vui lòng chọn lý do xoá tài khoản.",
+  "deleteNoteLabel": "Lý do khác",
+  "deleteNotePlaceholder": "Cho chúng tôi biết lý do của bạn...",
+  "deleteNoteRequired": "Vui lòng ghi rõ lý do khác.",
+  "deletePasswordHint": "Nhập mật khẩu để xác nhận",
+  "reasonNoLongerNeeded": "Không còn nhu cầu sử dụng",
+  "reasonFoundAlternative": "Đã dùng dịch vụ khác",
+  "reasonPoorExperience": "Trải nghiệm chưa tốt",
+  "reasonPrivacyConcern": "Lo ngại về quyền riêng tư",
+  "reasonOther": "Lý do khác",
+  "blockerWalletBalance": "Ví vẫn còn tiền.",
+  "blockerPendingWithdrawal": "Còn lệnh rút tiền đang chờ duyệt.",
+  "blockerActiveConsultation": "Còn phiên tư vấn chưa kết thúc.",
+  "markAllRead": "Đánh dấu đã đọc",
+  "notificationsEmpty": "Chưa có thông báo nào",
+  "settingsHint": "Ngôn ngữ, giao diện sáng/tối",
+  "walletTitle": "Ví của tôi",
+  "walletTopupTitle": "Nạp tiền",
+  "topupResultTitle": "Kết quả nạp tiền",
+  "withdrawTitle": "Rút tiền",
+  "bankAccountsTitle": "Tài khoản ngân hàng",
+  "callTitle": "Cuộc gọi",
+  "walletAvailable": "Số dư khả dụng",
+  "walletAvailableHint": "Dùng để thanh toán phiên tư vấn và rút về tài khoản ngân hàng.",
+  "walletPending": "Đang chờ đối soát",
+  "walletPendingHint": "Thu nhập từ phiên tư vấn đã hoàn thành, chuyển sang số dư khả dụng khi hết thời gian khiếu nại.",
+  "walletPendingBadge": "Đang chờ",
+  "walletHistoryTitle": "Lịch sử giao dịch",
+  "walletEmpty": "Chưa có giao dịch nào",
+  "walletLoadError": "Không thể tải thông tin ví.",
+  "walletBalanceAfter": "Số dư: {amount}",
+  "@walletBalanceAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "walletPendingAfter": "Đang chờ: {amount}",
+  "@walletPendingAfter": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "walletTypeTopup": "Nạp tiền",
+  "walletTypeConsultationHold": "Thanh toán phiên tư vấn",
+  "walletTypeConsultationRefund": "Hoàn tiền phiên tư vấn",
+  "walletTypeConsultationRelease": "Thu nhập phiên tư vấn",
+  "walletTypePlatformFee": "Phí nền tảng",
+  "walletTypeEarningSettle": "Thu nhập được đối soát",
+  "walletTypeWithdrawalHold": "Yêu cầu rút tiền",
+  "walletTypeWithdrawalRefund": "Hoàn tiền yêu cầu rút",
+  "walletTypeWithdrawalPayout": "Đã chuyển khoản rút tiền",
+  "walletTypeAccountDeletionRefund": "Hoàn số dư khi xoá tài khoản",
+  "walletTypeAdjustment": "Điều chỉnh bởi quản trị viên",
+  "walletTypeOther": "Giao dịch khác",
+  "walletTopupCta": "Nạp tiền",
+  "walletWithdrawCta": "Rút tiền",
+  "topupHeading": "Nạp tiền vào ví",
+  "topupSubtitle": "Chọn cách thanh toán và số tiền; tiền vào ví ngay khi thanh toán thành công.",
+  "topupMethodLabel": "Phương thức",
+  "topupProviderPayos": "Chuyển khoản ngân hàng (PayOS)",
+  "topupProviderMomo": "MoMo",
+  "topupPayosHint": "Quét mã VietQR bằng ứng dụng ngân hàng bất kỳ.",
+  "topupMomoHint": "Ví MoMo, thẻ ATM nội địa hoặc Visa/Master.",
+  "topupProviderOff": "Chưa được cấu hình trên hệ thống.",
+  "topupSandboxBadge": "Thử nghiệm",
+  "topupSandboxHint": "Môi trường thử nghiệm của MoMo, không trừ tiền thật. Chọn “Thanh toán bằng thẻ ATM” và dùng thẻ test: số thẻ 9704 0000 0000 0018, tên NGUYEN VAN A, ngày phát hành 03/07 (gõ liền 0307), mã OTP: OTP.",
+  "topupAmountLabel": "Số tiền",
+  "topupAmountRange": "Từ {min} đến {max}.",
+  "@topupAmountRange": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "topupSubmit": "Tiếp tục thanh toán",
+  "topupCreateError": "Không tạo được giao dịch, vui lòng thử lại.",
+  "topupLoadError": "Không tải được thông tin nạp tiền.",
+  "topupRecentTitle": "Lệnh nạp gần đây",
+  "topupStatusPending": "Đang chờ thanh toán",
+  "topupStatusPaid": "Thành công",
+  "topupStatusCancelled": "Đã huỷ",
+  "topupStatusExpired": "Hết hạn",
+  "topupStatusFailed": "Không thành công",
+  "topupPaidTitle": "Nạp tiền thành công",
+  "topupPaidHint": "Số tiền đã được cộng vào số dư khả dụng của bạn.",
+  "topupPendingTitle": "Đang xác nhận thanh toán",
+  "topupPendingHint": "Vui lòng chờ trong giây lát.",
+  "topupPendingSlowHint": "Chưa nhận được xác nhận. Nếu bạn đã thanh toán, ví sẽ tự được cộng khi cổng thanh toán xác nhận.",
+  "topupReopenCheckout": "Mở lại trang thanh toán",
+  "topupCancelOrder": "Huỷ lệnh nạp",
+  "topupKeepOrder": "Không huỷ",
+  "topupCancelDialogTitle": "Huỷ lệnh nạp tiền này?",
+  "topupCancelDialogDesc": "Lệnh sẽ được đánh dấu đã huỷ. Nếu bạn đã thanh toán xong trên trang của cổng thanh toán, tiền vẫn được cộng vào ví.",
+  "topupCancelError": "Không huỷ được lệnh nạp, vui lòng thử lại.",
+  "topupPendingBanner": "Bạn có một lệnh nạp {amount} qua {provider} chưa thanh toán xong.",
+  "@topupPendingBanner": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "topupAttemptFailedTitle": "Thanh toán chưa thành công",
+  "topupAttemptFailedHint": "Cổng thanh toán đã từ chối lần thanh toán này nên ví chưa bị thay đổi. Bạn có thể thử lại với thẻ hoặc tài khoản khác trên cùng trang thanh toán.",
+  "topupRefresh": "Kiểm tra lại",
+  "topupCancelledTitle": "Giao dịch đã bị huỷ",
+  "topupExpiredTitle": "Giao dịch đã hết hạn",
+  "topupFailedTitle": "Thanh toán không thành công",
+  "topupNotChargedHint": "Ví của bạn không thay đổi. Nếu tài khoản đã bị trừ tiền, hãy liên hệ hỗ trợ kèm mã lệnh bên dưới.",
+  "topupTryAgain": "Nạp lại",
+  "topupOrderCode": "Mã lệnh",
+  "topupCreatedAt": "Thời gian tạo",
+  "topupLawyerOnly": "Ví luật sư nhận tiền từ thu nhập phiên tư vấn, không nạp tiền.",
+  "withdrawSubtitle": "Tiền được chuyển về tài khoản ngân hàng của bạn sau khi quản trị viên duyệt.",
+  "withdrawAvailable": "Có thể rút",
+  "withdrawRemainingToday": "Còn lại hôm nay",
+  "withdrawAmountLabel": "Số tiền rút",
+  "withdrawLimitsHint": "Tối thiểu {min} mỗi lệnh, tối đa {daily} mỗi ngày. Không mất phí.",
+  "@withdrawLimitsHint": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "daily": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawAmountMin": "Số tiền tối thiểu là {min}.",
+  "@withdrawAmountMin": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawAmountMax": "Bạn chỉ có thể rút tối đa {max} lúc này.",
+  "@withdrawAmountMax": {
+    "placeholders": {
+      "max": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawSubmit": "Gửi yêu cầu rút tiền",
+  "withdrawCreated": "Đã gửi yêu cầu rút {amount}. Tiền được giữ lại cho tới khi quản trị viên xử lý.",
+  "@withdrawCreated": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawHistoryTitle": "Lệnh rút tiền của tôi",
+  "withdrawEmpty": "Bạn chưa có lệnh rút tiền nào.",
+  "withdrawCancelButton": "Huỷ lệnh",
+  "withdrawCancelTitle": "Huỷ lệnh rút tiền này?",
+  "withdrawCancelDesc": "Số tiền được hoàn lại vào số dư khả dụng ngay.",
+  "withdrawKeep": "Không huỷ",
+  "withdrawStatusPending": "Chờ duyệt",
+  "withdrawStatusProcessing": "Đang chi",
+  "withdrawStatusPaid": "Đã chuyển",
+  "withdrawStatusRejected": "Bị từ chối",
+  "withdrawStatusCancelled": "Đã huỷ",
+  "withdrawLoadError": "Không tải được thông tin rút tiền.",
+  "withdrawCreateError": "Không gửi được yêu cầu rút tiền.",
+  "withdrawCodeTitle": "Xác nhận rút tiền",
+  "withdrawCodeSummary": "Rút {amount} về {account}.",
+  "@withdrawCodeSummary": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawCodeSentTo": "Mã xác nhận 6 chữ số đã được gửi tới {email}, có hiệu lực tới {time}.",
+  "@withdrawCodeSentTo": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "withdrawCodeLabel": "Mã xác nhận",
+  "withdrawCodeConfirm": "Xác nhận rút tiền",
+  "withdrawCodeResend": "Gửi lại mã",
+  "withdrawCodeResendIn": "Gửi lại mã sau {seconds} giây",
+  "@withdrawCodeResendIn": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "withdrawCodeSendError": "Không gửi được mã xác nhận.",
+  "withdrawCancelError": "Không huỷ được lệnh rút tiền.",
+  "withdrawToAccount": "Tài khoản nhận tiền",
+  "withdrawChooseAccount": "Chọn tài khoản nhận tiền",
+  "withdrawChangeAccount": "Đổi",
+  "withdrawManageAccounts": "Quản lý tài khoản ngân hàng",
+  "withdrawBankAdd": "Thêm tài khoản",
+  "withdrawBankAddTitle": "Thêm tài khoản ngân hàng",
+  "withdrawBankEditTitle": "Sửa tài khoản ngân hàng",
+  "withdrawBankNameHint": "Tên chủ tài khoản phải trùng với tên ngân hàng đang lưu, nếu không giao dịch sẽ bị trả lại.",
+  "withdrawBankLabel": "Ngân hàng",
+  "withdrawBankPlaceholder": "Chọn ngân hàng",
+  "withdrawBankNumberLabel": "Số tài khoản",
+  "withdrawBankHolderLabel": "Tên chủ tài khoản",
+  "withdrawBankSave": "Lưu tài khoản",
+  "withdrawBankSaved": "Đã lưu tài khoản ngân hàng.",
+  "withdrawBankDefault": "Mặc định",
+  "withdrawBankMakeDefault": "Đặt làm mặc định",
+  "withdrawBankEdit": "Sửa",
+  "withdrawBankRemove": "Xoá tài khoản",
+  "withdrawBankRemoveTitle": "Xoá tài khoản này?",
+  "withdrawBankRemoveDesc": "Các lệnh rút đã gửi vẫn giữ thông tin cũ.",
+  "withdrawBankEmpty": "Chưa có tài khoản ngân hàng nào. Thêm một tài khoản để rút tiền.",
+  "withdrawBankSaveError": "Không lưu được tài khoản ngân hàng.",
+  "withdrawBankRemoveError": "Không xoá được tài khoản ngân hàng.",
+  "withdrawBankRequired": "Vui lòng chọn ngân hàng.",
+  "withdrawBankNumberInvalid": "Số tài khoản gồm 6 đến 32 chữ số.",
+  "withdrawBankHolderRequired": "Vui lòng nhập tên chủ tài khoản.",
+  "chatSearchPeople": "Tìm người nhắn...",
+  "chatInboxEmpty": "Chưa có cuộc trò chuyện nào. Tin nhắn mở khi bạn có phiên tư vấn.",
+  "chatNoSearchResults": "Không tìm thấy cuộc trò chuyện nào.",
+  "chatLoadError": "Không tải được cuộc trò chuyện.",
+  "chatNoMessagesYet": "Chưa có tin nhắn",
+  "chatYouSaid": "Bạn: {text}",
+  "@chatYouSaid": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "chatJustNow": "vừa xong",
+  "chatMinutesAgo": "{count} phút",
+  "@chatMinutesAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatHoursAgo": "{count} giờ",
+  "@chatHoursAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatDaysAgo": "{count} ngày",
+  "@chatDaysAgo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatDeletedAccount": "Tài khoản đã xoá",
+  "chatEmpty": "Chưa có tin nhắn nào. Hãy mở lời nhé.",
+  "chatPlaceholder": "Nhập tin nhắn…",
+  "chatSendError": "Không gửi được tin nhắn. Vui lòng thử lại.",
+  "chatNoActiveConsultation": "Không có phiên nào đang diễn ra",
+  "chatNotStartedYet": "{service} · chưa tới giờ, bạn gửi trước được",
+  "@chatNotStartedYet": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "chatBlockedNoConsultation": "Chỉ nhắn tin được khi buổi tư vấn đang diễn ra. Phòng mở trước giờ hẹn {minutes} phút.",
+  "@chatBlockedNoConsultation": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "chatBlockedConsultationEnded": "Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng. Luật sư sẽ gửi kết quả tư vấn cho bạn.",
+  "chatBlockedConsultationEndedLawyer": "Buổi tư vấn đã kết thúc, phòng tư vấn đã đóng. Hãy gửi kết quả tư vấn để hoàn thành phiên.",
+  "chatSendOutcome": "Gửi kết quả tư vấn",
+  "chatRoomClosingIn": "Đã hết giờ tư vấn. Phòng sẽ đóng sau {time}, sau đó không nhắn tin hay gọi được nữa.",
+  "@chatRoomClosingIn": {"placeholders": {"time": {"type": "String"}}},
+  "chatBlockedDeleted": "Bạn không thể nhắn cho tài khoản này nữa.",
+  "chatBlockedInactive": "Tài khoản tạm thời không hoạt động.",
+  "chatFileTooLarge": "Mỗi tệp tối đa 10 MB.",
+  "chatTooManyFiles": "Mỗi tin nhắn chỉ gửi tối đa {max} tệp.",
+  "@chatTooManyFiles": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "chatFileUnsupported": "Chỉ gửi được PDF và ảnh JPG, PNG, WEBP.",
+  "chatAttachDocumentHint": "PDF, tối đa 10 MB",
+  "chatFileOpenError": "Không mở được tệp này.",
+  "chatDetails": "Thông tin cuộc trò chuyện",
+  "chatDetailsConsultation": "Phiên tư vấn",
+  "chatDetailsFiles": "File đã gửi ({count})",
+  "@chatDetailsFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatDetailsNoFiles": "Chưa có file nào trong đoạn chat này.",
+  "chatDetailsLinks": "Liên kết ({count})",
+  "@chatDetailsLinks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chatDetailsNoLinks": "Chưa có liên kết nào được gửi.",
+  "chatDetailsNoConsultation": "Hiện không có phiên tư vấn nào đang diễn ra giữa hai bên.",
+  "chatOpenConsultation": "Mở phiên tư vấn",
+  "callStart": "Gọi thoại",
+  "callStartVideo": "Gọi video",
+  "callCalling": "Đang gọi…",
+  "callIncoming": "{name} đang gọi cho bạn",
+  "@callIncoming": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "callAnswer": "Trả lời",
+  "callDecline": "Từ chối",
+  "callHangUp": "Kết thúc",
+  "callInCall": "Đang trong cuộc gọi",
+  "callConnecting": "Đang kết nối…",
+  "callMute": "Tắt micro",
+  "callUnmute": "Mở micro",
+  "callCameraOn": "Bật camera",
+  "callCameraOff": "Tắt camera",
+  "callSpeakerOn": "Bật loa ngoài",
+  "callSpeakerOff": "Tắt loa ngoài",
+  "callSwitchCamera": "Đổi camera",
+  "callCameraDenied": "Không truy cập được camera. Hãy cho LegalMateVN dùng camera trong Cài đặt của máy rồi thử lại.",
+  "callMicDenied": "Không truy cập được micro. Hãy cho LegalMateVN dùng micro trong Cài đặt của máy rồi gọi lại.",
+  "callFailed": "Không kết nối được cuộc gọi. Hãy thử lại.",
+  "callUnavailable": "Tính năng gọi điện chưa được bật",
+  "callNotInProgress": "Chỉ gọi được khi buổi tư vấn đang diễn ra.",
+  "callEnded": "Cuộc gọi đã kết thúc.",
+  "callEndedRoomClosed": "Buổi tư vấn đã kết thúc nên cuộc gọi đã dừng.",
+  "callBack": "Quay lại",
+  "callJoin": "Vào cuộc gọi",
+  "callLater": "Để sau",
+  "callRetry": "Thử lại",
+  "callChat": "Tin nhắn",
+  "callOutputEarpiece": "Loa trong",
+  "callOutputSpeaker": "Loa ngoài",
+  "callOutputHeadset": "Tai nghe",
+  "callOutputBluetooth": "Bluetooth",
+  "callNoOtherOutput": "Chưa kết nối tai nghe hay loa Bluetooth nào. Gọi video luôn phát ra loa ngoài.",
+  "callPartyJoined": "{name} đã vào cuộc gọi",
+  "@callPartyJoined": {"placeholders": {"name": {"type": "String"}}},
+  "callPartyLeft": "{name} đã rời cuộc gọi",
+  "@callPartyLeft": {"placeholders": {"name": {"type": "String"}}},
+  "callPartyMuted": "{name} đã tắt micro",
+  "@callPartyMuted": {"placeholders": {"name": {"type": "String"}}},
+  "callLinkWeak": "Kết nối yếu",
+  "callLinkReconnecting": "Đang kết nối lại…",
+  "callTimeLeft": "Buổi tư vấn còn {time}",
+  "@callTimeLeft": {"placeholders": {"time": {"type": "String"}}},
+  "callRoomClosingIn": "Hết giờ · cuộc gọi kết thúc sau {time}",
+  "@callRoomClosingIn": {"placeholders": {"time": {"type": "String"}}},
+  "callOpenSettings": "Mở Cài đặt",
+  "callYou": "Bạn",
+  "callMinimize": "Thu nhỏ",
+  "chatCallOutgoing": "Cuộc gọi đi",
+  "chatCallIncoming": "Cuộc gọi đến",
+  "chatCallMissed": "Cuộc gọi nhỡ",
+  "chatCallNoAnswer": "Không có người trả lời",
+  "chatCallDeclined": "Cuộc gọi bị từ chối",
+  "chatCallDeclinedByYou": "Bạn đã từ chối cuộc gọi",
+  "callDurationMinutesSeconds": "{minutes} phút {seconds} giây",
+  "@callDurationMinutesSeconds": {"placeholders": {"minutes": {"type": "int"}, "seconds": {"type": "int"}}},
+  "callDurationMinutes": "{minutes} phút",
+  "@callDurationMinutes": {"placeholders": {"minutes": {"type": "int"}}},
+  "callDurationSeconds": "{seconds} giây",
+  "@callDurationSeconds": {"placeholders": {"seconds": {"type": "int"}}},
+  "pushChannelGeneral": "Thông báo chung",
+  "pushChannelMessages": "Tin nhắn",
+  "pushChannelUrgent": "Yêu cầu tư vấn ngay",
+  "pushChannelCalls": "Cuộc gọi đến",
+  "resetPasswordTitle": "Đặt lại mật khẩu",
+  "resetPasswordHeading": "Tạo mật khẩu mới",
+  "resetPasswordSubtitle": "Nhập mật khẩu mới cho tài khoản của bạn.",
+  "resetPasswordSubmit": "Đặt lại mật khẩu",
+  "resetPasswordInvalidLink": "Liên kết đặt lại mật khẩu không hợp lệ. Vui lòng yêu cầu lại từ trang quên mật khẩu.",
+  "resetPasswordFailed": "Không thể đặt lại mật khẩu. Vui lòng thử lại sau.",
+  "resetPasswordDone": "Đặt lại mật khẩu thành công. Đang chuyển đến trang đăng nhập...",
+  "emailConfirmedNotice": "Email đã được xác nhận. Mời bạn đăng nhập.",
+  "callBlockedNotACallService": "Gói tư vấn này chỉ có nhắn tin, không bao gồm gọi điện.",
+  "chatReply": "Trả lời",
+  "chatReplyingTo": "Đang trả lời {name}",
+  "@chatReplyingTo": { "placeholders": { "name": { "type": "String" } } },
+  "chatReplyingToSelf": "Đang trả lời chính bạn",
+  "chatCancelReply": "Huỷ trả lời",
+  "chatQuoteYou": "Bạn",
+  "chatQuoteAttachment": "Tệp đính kèm",
+  "chatQuoteVoice": "Tin nhắn thoại",
+  "chatCopy": "Sao chép",
+  "chatCopied": "Đã sao chép",
+  "chatRecall": "Thu hồi",
+  "chatRecallConfirm": "Thu hồi tin nhắn này? Cả hai bên sẽ chỉ còn thấy \"Tin nhắn đã được thu hồi\".",
+  "chatRecalled": "Tin nhắn đã được thu hồi",
+  "chatActionFailed": "Không thực hiện được. Vui lòng thử lại.",
+  "chatSeen": "Đã xem",
+  "chatSent": "Đã gửi",
+  "chatToday": "Hôm nay",
+  "chatYesterday": "Hôm qua",
+  "chatEmoji": "Biểu tượng cảm xúc",
+  "chatRecordVoice": "Ghi âm tin nhắn thoại",
+  "chatVoiceRecording": "Đang ghi âm",
+  "chatVoiceCancel": "Huỷ ghi âm",
+  "chatVoiceSend": "Gửi tin nhắn thoại",
+  "chatVoicePlay": "Phát",
+  "chatVoicePause": "Tạm dừng",
+  "chatVoiceDenied": "Không có quyền dùng micro. Hãy cấp quyền micro cho ứng dụng rồi thử lại.",
+  "chatVoiceFailed": "Không ghi âm được. Vui lòng thử lại.",
+  "chatVoiceOptions": "Tin nhắn giọng nói",
+  "chatVoiceModeRecording": "Gửi bản ghi âm",
+  "chatVoiceModeText": "Gửi dạng văn bản",
+  "chatVoiceTapToRecord": "Bấm để ghi âm",
+  "chatVoiceTapToSpeak": "Bấm rồi nói để chuyển thành văn bản",
+  "chatVoiceTapToStop": "Bấm để dừng",
+  "zzBlockHungEnd": "",
+  "@zzBlockHungEnd": {
+    "description": "Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line."
+  }
+}

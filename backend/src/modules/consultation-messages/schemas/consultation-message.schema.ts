@@ -1,11 +1,31 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Document } from 'mongoose';
+import { CallOutcome } from '../../consultation-call/enums/call.enums';
 
 export enum MessageType {
   TEXT = 'text',
   FILE = 'file',
+  // A recorded voice clip: one audio attachment carrying its length.
+  VOICE = 'voice',
   SYSTEM = 'system',
+  // A call that took place in the thread, written by the backend when the
+  // call closes (phase2-data-model.md §4, "Cuộc gọi trong luồng tin").
+  CALL = 'call',
 }
+
+// What a call message carries. The sender is the caller.
+export class MessageCall {
+  callId: number;
+  outcome: CallOutcome;
+  // How long they talked; 0 unless answered.
+  durationSeconds: number;
+}
+
+// The reactions a message can get. A fixed set, like a chat app's quick
+// bar: free-form emoji would make the field a second, unmoderated text
+// channel beside the message itself.
+export const MESSAGE_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'] as const;
+export type MessageReactionEmoji = (typeof MESSAGE_REACTIONS)[number];
 
 // Where the hint for this message currently stands.
 export enum NotifyState {
@@ -23,6 +43,36 @@ export class MessageAttachment {
   fileName: string;
   mimeType: string;
   size: number;
+  // Only on a voice clip: how long it plays, as the recorder measured it.
+  durationMs?: number | null;
+  // Only on a voice clip: its loudness along its length (levels 0–100),
+  // drawn as the bubble's bars. Null on clips sent before it existed.
+  waveform?: number[] | null;
+}
+
+// A voice clip's waveform as the client sends it: 1 to 64 levels 0–100.
+export const MAX_VOICE_WAVEFORM_BARS = 64;
+export const VOICE_WAVEFORM_PATTERN = /^(100|\d{1,2})(,(100|\d{1,2})){0,63}$/;
+
+// What a reply quotes, snapshotted when it was sent so the quote reads the
+// same even after the original scrolls out of the loaded page. A recalled
+// original is hidden at read time (see ConsultationMessagesService.toView),
+// never by rewriting this.
+export class MessageReplyTo {
+  messageId: string;
+  senderId: number | null;
+  // The first characters of what the original said.
+  excerpt: string;
+  hasAttachments: boolean;
+  type: string;
+}
+
+// One person's reaction. At most one per person and message: reacting
+// again replaces it.
+export class MessageReaction {
+  userId: number;
+  emoji: string;
+  createdAt: Date;
 }
 
 // The delivery state of this message's Agora hint, carried by the message
@@ -48,6 +98,11 @@ export class MessageNotify {
   // a classification only. Provider errors can quote credentials, so
   // their text is never stored.
   lastErrorClass: string | null;
+  // Who this hint is for, when it is not the message's recipient: a
+  // reaction or a recall re-arms the hint of an existing message, and the
+  // person to wake is whoever did NOT act — on a message they sent
+  // themselves, that is its sender. Absent on a new message.
+  targetUserId?: number | null;
 }
 
 // One message between a client and a lawyer (phase2-data-model.md §3.2).
@@ -105,6 +160,31 @@ export class ConsultationMessage extends Document {
   @Prop({ type: Object, required: true })
   notify: MessageNotify;
 
+  @Prop({ type: Object, required: false, default: null })
+  replyTo: MessageReplyTo | null;
+
+  @Prop({ type: [Object], required: false, default: [] })
+  reactions: MessageReaction[];
+
+  // Set when the sender took the message back. The content stays in the
+  // document — it is the evidence in a dispute (§7) and the admin
+  // transcript still reads it — but the two parties only see that it was
+  // recalled.
+  @Prop({ type: Date, required: false, default: null })
+  recalledAt: Date | null;
+
+  // Only on a call message.
+  @Prop({ type: Object, required: false, default: null })
+  call: MessageCall | null;
+
+  // When what the parties see of this message last changed: sent, read,
+  // reacted to or recalled. Not `updatedAt`, which the hint worker bumps
+  // on every delivery attempt. A room that has scrolled up past the newest
+  // page asks for what changed since its newest stamp, so a reaction on an
+  // old message still reaches it.
+  @Prop({ type: Date, required: false, default: () => new Date() })
+  changedAt: Date;
+
   // Added by timestamps: true.
   createdAt: Date;
   updatedAt: Date;
@@ -118,6 +198,8 @@ ConsultationMessageSchema.index({ conversationId: 1, _id: -1 });
 // A person's own messages, newest first — what /realtime/chat-sync scans.
 ConsultationMessageSchema.index({ senderId: 1, _id: -1 });
 ConsultationMessageSchema.index({ recipientId: 1, _id: -1 });
+// What changed in a thread since a moment (the room's changedSince).
+ConsultationMessageSchema.index({ conversationId: 1, changedAt: 1 });
 // Unread badges.
 ConsultationMessageSchema.index({ recipientId: 1, readAt: 1 });
 // What the hint worker claims from. Partial so it stays small: published

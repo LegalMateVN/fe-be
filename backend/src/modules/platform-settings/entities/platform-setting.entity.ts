@@ -47,6 +47,17 @@ export class PlatformSetting {
   @Column({ type: 'int' })
   joinEarlyMinutes: number;
 
+  // How long the room stays open after the end time, before messages and
+  // calls close (§4, "Kết thúc").
+  @Column({ type: 'int' })
+  roomGraceMinutes: number;
+
+  // How long into a consultation the lawyer has to turn up (a message, a
+  // call) before the client may cancel it with a full refund (§4, "Vắng
+  // mặt").
+  @Column({ type: 'int' })
+  noShowCancelMinutes: number;
+
   @Column({ type: 'int' })
   earningHoldHours: number;
 

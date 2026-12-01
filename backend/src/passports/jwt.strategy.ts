@@ -1,43 +1,66 @@
 import { ExtractJwt, Strategy } from 'passport-jwt';
 import { PassportStrategy } from '@nestjs/passport';
 import { Injectable, UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
+import { passportJwtSecret } from 'jwks-rsa';
 import { Role } from '../global/globalEnum';
 import { t } from '../i18n/messages';
+import { KeycloakService } from '../modules/keycloak/keycloak.service';
 import { UserService } from '../modules/user/user.service';
 
-// What AuthService.login signs.
-interface JwtPayload {
-  sub: number;
-  email: string;
-  role: Role;
+// The claims of a Keycloak access token this strategy reads.
+interface KeycloakAccessToken {
+  sub: string;
+  azp?: string;
+  sid?: string;
 }
 
+// What every guarded handler gets as req.user / @CurrentUser().
+export interface AuthenticatedUser {
+  id: number;
+  email: string;
+  role: Role;
+  // The Keycloak session the token belongs to — one per signed-in device.
+  sessionId?: string;
+}
+
+// Access tokens come from Keycloak (keycloak-auth.md): RS256, checked against
+// the realm's published keys (fetched once and cached), issued by the realm
+// to this backend's client.
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
-    private configService: ConfigService,
-    private userService: UserService,
+    private readonly keycloakService: KeycloakService,
+    private readonly userService: UserService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: configService.get<string>('JWT_SECRET')!,
+      algorithms: ['RS256'],
+      issuer: keycloakService.issuer(),
+      secretOrKeyProvider: passportJwtSecret({
+        jwksUri: keycloakService.jwksUri(),
+        cache: true,
+        rateLimit: true,
+        jwksRequestsPerMinute: 10,
+      }),
     });
   }
 
-  // A JWT is only checked for a valid signature + expiry by default — its
-  // payload (id/email/role) is whatever was true at LOGIN time, not now.
-  // Without this DB lookup, an admin locking a user's account
-  // (isActive: false, see UserService.update) has NO effect until that
-  // user's token naturally expires (JWT_EXPIRES_IN, 1 day by default) —
-  // tested in practice: the old token kept working for every endpoint,
-  // including creating new chat sessions, right after being locked. Only
-  // a FRESH login was rejected. This adds one query per authenticated
-  // request to catch that immediately instead. A deleted account (see
-  // UserService.softDelete) is cut off the same way, with its own message.
-  async validate(payload: JwtPayload) {
-    const user = await this.userService.findOneIncludingDeleted(payload.sub);
+  // A valid signature only says who the token was issued to and that it
+  // hasn't expired — not that the account may still be used. This lookup
+  // makes an admin locking an account (isActive: false, see
+  // UserService.update) or a deletion (UserService.softDelete) take effect
+  // on the very next request instead of when the token expires; it is also
+  // where the role comes from, so a role change needs no new token.
+  async validate(payload: KeycloakAccessToken): Promise<AuthenticatedUser> {
+    // Another client of the same realm (the admin console, a future app)
+    // can get tokens too; only this backend's are accepted.
+    if (payload.azp !== this.keycloakService.clientId()) {
+      throw new UnauthorizedException(t('common.unauthorized'));
+    }
+    const user = await this.userService.findByKeycloakIdIncludingDeleted(
+      payload.sub,
+    );
     if (!user || user.deletedAt) {
       throw new UnauthorizedException(t('auth.accountDeleted'));
     }
@@ -45,6 +68,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException(t('auth.accountLocked'));
     }
 
-    return { id: payload.sub, email: payload.email, role: payload.role };
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      sessionId: payload.sid,
+    };
   }
 }

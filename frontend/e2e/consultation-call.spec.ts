@@ -78,6 +78,7 @@ test.describe.serial("calling inside a consultation", () => {
 
     const registered = await request.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: `Khách Gọi Điện ${suffix}`,
         email: clientEmail,
         phone: "0912345678",
@@ -133,10 +134,16 @@ test.describe.serial("calling inside a consultation", () => {
     await deleteUserByEmail(request, admin, clientEmail);
   });
 
+  // The room polls, so a patched request can still be in flight when a test
+  // has already passed; closing the page under it would fail that test.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+  });
+
   // Whether a call can be placed depends on the deployment's Agora keys, so
   // the room is checked against what the backend says rather than against
-  // one assumed setup: with Agora the button is there, without it the room
-  // says so instead of offering a button that could only fail.
+  // one assumed setup. The buttons are there either way, like a chat app
+  // keeps them; without Agora they are dimmed and pressing one says why.
   test("offers a call, or says calling is off — whichever is true here", async ({
     page,
   }) => {
@@ -147,12 +154,22 @@ test.describe.serial("calling inside a consultation", () => {
     await page.getByTestId("open-chat").click();
     await expect(page.getByTestId("chat-panel")).toBeVisible();
 
+    await expect(page.getByTestId("call-start")).toBeVisible();
+    await expect(page.getByTestId("call-start-video")).toBeVisible();
     if (canCall) {
-      await expect(page.getByTestId("call-start")).toBeVisible();
-      await expect(page.getByTestId("call-unavailable")).toHaveCount(0);
+      await expect(page.getByTestId("call-start")).not.toHaveAttribute(
+        "data-blocked",
+        "true",
+      );
     } else {
-      await expect(page.getByTestId("call-unavailable")).toBeVisible();
-      await expect(page.getByTestId("call-start")).toHaveCount(0);
+      await expect(page.getByTestId("call-start")).toHaveAttribute(
+        "data-blocked",
+        "true",
+      );
+      await page.getByTestId("call-start").click();
+      await expect(page.getByTestId("call-blocked-hint")).toContainText(
+        "Tính năng gọi điện chưa được bật",
+      );
     }
     // Chat is unaffected either way: it has its own fallback.
     await expect(page.getByTestId("chat-input")).toBeVisible();
@@ -191,7 +208,30 @@ test.describe.serial("calling inside a consultation", () => {
     await page.goto(`/consultations/${slug}`);
     await page.getByTestId("open-chat").click();
     await expect(page.getByTestId("call-start")).toBeVisible();
-    await expect(page.getByTestId("call-unavailable")).toHaveCount(0);
+    await expect(page.getByTestId("call-start")).not.toHaveAttribute(
+      "data-blocked",
+      "true",
+    );
+  });
+
+  // A chat-only consultation keeps the buttons too, and says why they do
+  // nothing rather than leaving the reader to wonder where calling went.
+  test("explains why a chat-only consultation cannot call", async ({ page }) => {
+    await useSession(page, client);
+    await page.route(
+      roomRoute,
+      patchRoom({ canCall: false, callBlockedReason: "not_a_call_service" }),
+    );
+    await page.goto(`/consultations/${slug}`);
+    await page.getByTestId("open-chat").click();
+    const video = page.getByTestId("call-start-video");
+    await expect(video).toHaveAttribute("data-blocked", "true");
+    await video.click();
+    await expect(page.getByTestId("call-blocked-hint")).toContainText(
+      "chỉ có nhắn tin",
+    );
+    // Nothing was opened: no call window, still the same page.
+    expect(page.context().pages()).toHaveLength(1);
   });
 
   test("shows a call coming in from the other side", async ({ page }) => {

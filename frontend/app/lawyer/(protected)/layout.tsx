@@ -1,10 +1,12 @@
 "use client";
 
-import { Banknote, BriefcaseBusiness, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, User as UserIcon, UserRound, Wallet } from "lucide-react";
+import { Banknote, BookOpen, BotMessageSquare, CalendarCheck, CalendarClock, ChevronsUpDown, ListChecks, LogOut, MessageSquare, PiggyBank, ScrollText, User as UserIcon, UserRound, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { BrandMark } from "@/components/brand-mark";
+import { ChatWidget } from "@/components/chat-widget";
 import { HeaderMenu } from "@/components/header-menu";
 import { IncomingInstantRequest } from "@/components/lawyer/incoming-instant-request";
 import { ChatDock } from "@/components/messenger/chat-dock";
@@ -46,9 +48,11 @@ import {
 import { useLawyerGuard } from "@/hooks/use-lawyer-guard";
 import { useTranslation } from "@/hooks/use-translation";
 import type { TranslationKey } from "@/lib/i18n/translations";
+import { signOut } from "@/lib/auth-session";
 import { loginPathFor } from "@/lib/portal";
-import { useAuthStore } from "@/store/auth-store";
 import { selectUnreadMessages, useRealtimeStore } from "@/store/realtime-store";
+import { LAWYER_GUIDE_INDEX_HREF } from "@/lib/guide";
+import { LAWYER_LEGAL_INDEX_HREF } from "@/lib/legal";
 
 // `unread` marks the item that carries the messenger's unread count, so
 // the sidebar says the same thing as the client header's menu and the
@@ -68,6 +72,7 @@ const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
     items: [
       { href: "/lawyer/consultations", label: "lawyerNav.consultations", icon: CalendarCheck },
       { href: "/lawyer/messages", label: "chat.inboxTitle", icon: MessageSquare, unread: true },
+      { href: "/lawyer/assistant", label: "site.navAssistant", icon: BotMessageSquare },
     ],
   },
   {
@@ -94,7 +99,6 @@ const NAV_GROUPS: { label: TranslationKey; items: NavItem[] }[] = [
 // (/lawyer/preview, opened from the services page).
 export default function LawyerLayout({ children }: { children: React.ReactNode }) {
   const user = useLawyerGuard();
-  const logout = useAuthStore((state) => state.logout);
   const router = useRouter();
   const pathname = usePathname();
   const { t } = useTranslation();
@@ -105,13 +109,16 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
 
   if (!user) return null;
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await signOut();
     router.push(loginPathFor("lawyer"));
   };
 
   const userName = user.name || t("common.user");
   const onMessages = pathname.startsWith("/lawyer/messages");
+  // The AI assistant's full page is, like the messenger, an app screen:
+  // the height of the viewport under the header, scrolling inside.
+  const onAssistant = pathname.startsWith("/lawyer/assistant");
 
   return (
     <SidebarProvider style={{ "--sidebar-width": "17rem" } as React.CSSProperties}>
@@ -121,9 +128,7 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
             href="/lawyer/profile"
             className="flex h-16 items-center gap-3 p-4 transition-colors hover:bg-accent"
           >
-            <span className="rounded-lg bg-primary p-1.5">
-              <BriefcaseBusiness className="size-5 text-primary-foreground" />
-            </span>
+            <BrandMark />
             <span className="leading-tight">
               <span className="block text-lg font-bold text-foreground">LegalMateVN</span>
               <span className="block text-xs text-muted-foreground">{t("lawyerNav.portalTitle")}</span>
@@ -192,6 +197,20 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
                     <UserIcon />
                     {t("profile.title")}
                   </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push(LAWYER_LEGAL_INDEX_HREF)}
+                    className="h-9"
+                  >
+                    <ScrollText />
+                    {t("legal.sectionTitle")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push(LAWYER_GUIDE_INDEX_HREF)}
+                    className="h-9"
+                  >
+                    <BookOpen />
+                    {t("guide.title")}
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     variant="destructive"
@@ -222,16 +241,22 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
             and it scrolls inside instead of growing the page. */}
         {onMessages ? (
           <div className="min-h-0 flex-1">{children}</div>
+        ) : onAssistant ? (
+          <div className="h-[calc(100svh-3.5rem)] min-h-0">{children}</div>
         ) : (
-          <div className="flex-1 p-4 sm:p-6">
-            <div className="mx-auto w-full max-w-5xl">{children}</div>
-          </div>
+          // Full width, like the admin area: tables and cards use the
+          // whole content area instead of a centred column.
+          <div className="min-w-0 flex-1 p-4 sm:p-6">{children}</div>
         )}
       </SidebarInset>
       <IncomingInstantRequest />
-      {/* Everywhere but the messages screen, which is this dock full
-          size. */}
-      {onMessages ? null : <ChatDock />}
+      {/* The AI bubble and the messages dock: everywhere but the screens
+          that are their full-size versions. Both leave the assistant's
+          page alone, where they would sit on its composer. */}
+      {onAssistant ? null : (
+        <ChatWidget basePath="/lawyer/assistant" persistent />
+      )}
+      {onMessages || onAssistant ? null : <ChatDock />}
 
       <AlertDialog open={showLogoutConfirm} onOpenChange={setShowLogoutConfirm}>
         <AlertDialogContent>

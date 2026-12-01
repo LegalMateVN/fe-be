@@ -1,6 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { confirmConsultationStartingIn, startConsultationNow } from "./db";
+import {
+  confirmConsultationStartingIn,
+  endConsultationSecondsAgo,
+  runOutConsultation,
+  startConsultationNow,
+} from "./db";
 import {
   adminSession,
   API_URL,
@@ -92,6 +97,7 @@ test.describe.serial("chatting inside a consultation", () => {
 
     const registered = await request.post(`${API_URL}/auth/register`, {
       data: {
+        acceptTerms: true,
         name: clientName,
         email: clientEmail,
         phone: "0912345678",
@@ -451,6 +457,269 @@ test.describe.serial("chatting inside a consultation", () => {
     await expect(badge).toHaveCount(0);
   });
 
+  let questionId = "";
+
+  // §3.2: a reply quotes the message it answers, and pressing the quote
+  // takes the reader back to it.
+  test("the lawyer replies to a message and the quote leads back to it", async () => {
+    await openThread(clientPage, "client");
+    await clientPage.getByTestId("chat-input").fill("Câu hỏi cần trả lời riêng.");
+    await clientPage.getByTestId("chat-send").click();
+
+    await openThread(lawyerPage, "lawyer");
+    const panel = lawyerPage.getByTestId("chat-panel");
+    // By id: once answered, the reply quotes the same words.
+    questionId = (await panel
+      .getByTestId("chat-message")
+      .filter({ hasText: "Câu hỏi cần trả lời riêng." })
+      .last()
+      .getAttribute("data-message-id"))!;
+    const original = panel.locator(`[data-message-id="${questionId}"]`);
+    await original.hover();
+    await original.getByTestId("chat-action-reply").click();
+    await expect(lawyerPage.getByTestId("chat-reply-bar")).toContainText(
+      `Đang trả lời ${clientName}`,
+    );
+    await lawyerPage.getByTestId("chat-input").fill("Đây là câu trả lời.");
+    await lawyerPage.getByTestId("chat-send").click();
+    await expect(lawyerPage.getByTestId("chat-reply-bar")).toHaveCount(0);
+    const reply = panel
+      .getByTestId("chat-message")
+      .filter({ hasText: "Đây là câu trả lời." })
+      .last();
+    await expect(reply.getByTestId("chat-quote")).toContainText(
+      "Câu hỏi cần trả lời riêng.",
+    );
+
+    // The client gets the quote with the answer, and it is "Bạn" there.
+    const clientReply = clientPage
+      .getByTestId("chat-message")
+      .filter({ hasText: "Đây là câu trả lời." })
+      .last();
+    await expect(clientReply.getByTestId("chat-quote")).toContainText("Bạn", {
+      timeout: SYNC_TIMEOUT_MS,
+    });
+    await clientReply.getByTestId("chat-quote").click();
+    await expect(
+      clientPage.locator(`[data-message-id="${questionId}"]`),
+    ).toHaveClass(/ring-4/);
+  });
+
+  test("a reaction reaches the other side, and a second one replaces it", async () => {
+    const panel = lawyerPage.getByTestId("chat-panel");
+    const message = panel.locator(`[data-message-id="${questionId}"]`);
+    await message.hover();
+    await message.getByTestId("chat-action-react").click();
+    await message.getByTestId("chat-reaction-option").filter({ hasText: "👍" }).click();
+    await expect(message.getByTestId("chat-reaction-chip")).toHaveText("👍");
+
+    // One reaction per person: another one replaces it.
+    await message.hover();
+    await message.getByTestId("chat-action-react").click();
+    await message.getByTestId("chat-reaction-option").filter({ hasText: "❤️" }).click();
+    await expect(message.getByTestId("chat-reaction-chip")).toHaveText("❤️");
+
+    const onClient = clientPage.locator(`[data-message-id="${questionId}"]`);
+    await expect(onClient.getByTestId("chat-reaction-chip")).toHaveText("❤️", {
+      timeout: SYNC_TIMEOUT_MS,
+    });
+  });
+
+  test("the emoji picker puts an emoji where the caret is", async () => {
+    const input = clientPage.getByTestId("chat-input");
+    await input.fill("Cảm ơn luật sư");
+    await clientPage.getByTestId("chat-emoji").click();
+    await clientPage
+      .getByTestId("chat-emoji-option")
+      .filter({ hasText: "🙏" })
+      .click();
+    await expect(input).toHaveValue("Cảm ơn luật sư🙏");
+    await clientPage.getByTestId("chat-send").click();
+    await expect(clientPage.getByTestId("chat-panel")).toContainText(
+      "Cảm ơn luật sư🙏",
+    );
+  });
+
+  // "Đã xem" hangs off the readAt the backend already keeps.
+  test("my newest message says when the other side has seen it", async () => {
+    const status = clientPage.getByTestId("chat-read-status");
+    await expect(status).toHaveCount(1);
+    await openThread(lawyerPage, "lawyer");
+    await expect(status).toContainText("Đã xem", { timeout: SYNC_TIMEOUT_MS });
+  });
+
+  // A call is written into the thread by the backend when it closes (§4,
+  // "Cuộc gọi trong luồng tin"); placing a real one needs Agora, so the
+  // three outcomes are added to the page the room reads (that the backend
+  // writes and words them is covered by consultation-call.e2e-spec.ts).
+  test("calls in the thread say how they went, from this side", async ({
+    request,
+  }) => {
+    const detail = await request.get(`${API_URL}/consultations/${slug}`, {
+      headers: { Authorization: `Bearer ${client.token}` },
+    });
+    const conversationSlug: string = (await detail.json()).data
+      .conversationSlug;
+    const at = new Date().toISOString();
+    const call = (
+      id: string,
+      mine: boolean,
+      outcome: "answered" | "missed" | "declined",
+      durationSeconds = 0,
+    ) => ({
+      id,
+      conversationSlug,
+      consultationSlug: slug,
+      type: "call",
+      content: "",
+      attachments: null,
+      mine,
+      readAt: at,
+      createdAt: at,
+      replyTo: null,
+      reactions: [],
+      recalled: false,
+      changedAt: at,
+      call: { outcome, durationSeconds },
+    });
+    const history = `${API_URL}/conversations/${conversationSlug}/messages`;
+    // Every newest page the room asks for while this test looks: the room
+    // fetches it more than once as it opens (and again on each sync), and
+    // an unpatched answer would replace the patched one. Taken off again
+    // at the end, so nothing is left patched for the tests after this one.
+    const opening = (url: URL) => url.href.split("?")[0] === history;
+    await clientPage.route(opening, async (route) => {
+      const response = await route.fetch();
+      const body = await response.json();
+      // Newest first: these three are the latest lines of the thread.
+      body.data.messages.unshift(
+        call("e2e-call-declined", true, "declined"),
+        call("e2e-call-missed", false, "missed"),
+        call("e2e-call-answered", true, "answered", 90),
+      );
+      await route.fulfill({ response, json: body });
+    });
+
+    await clientPage.goto(`/messages/${conversationSlug}`);
+    const calls = clientPage.getByTestId("chat-call");
+    await expect(calls).toHaveCount(3);
+    const answered = calls.and(clientPage.locator('[data-outcome="answered"]'));
+    await expect(answered).toContainText("Cuộc gọi đi");
+    await expect(answered).toContainText("1 phút 30 giây");
+    // The lawyer called and the client did not pick up.
+    await expect(
+      calls.and(clientPage.locator('[data-outcome="missed"]')),
+    ).toContainText("Cuộc gọi nhỡ");
+    await expect(
+      calls.and(clientPage.locator('[data-outcome="declined"]')),
+    ).toContainText("Cuộc gọi bị từ chối");
+    // A record of a call: nothing to reply to, react to or unsend.
+    await expect(calls.getByTestId("chat-message-actions")).toHaveCount(0);
+    // "Seen" stays on the last message the client actually wrote.
+    await expect(calls.getByTestId("chat-read-status")).toHaveCount(0);
+    await expect(clientPage.getByTestId("chat-read-status")).toHaveCount(1);
+
+    // Back to the room as the tests after this one expect it.
+    await clientPage.unroute(opening);
+    await openThread(clientPage, "client");
+  });
+
+  test("the client unsends a message, and both sides only see that it was", async () => {
+    await clientPage.getByTestId("chat-input").fill("Tin gửi nhầm phòng.");
+    await clientPage.getByTestId("chat-send").click();
+    const mine = clientPage
+      .getByTestId("chat-message")
+      .filter({ hasText: "Tin gửi nhầm phòng." })
+      .last();
+    const id = await mine.getAttribute("data-message-id");
+    await mine.hover();
+    await mine.getByTestId("chat-action-more").click();
+    await clientPage.getByTestId("chat-action-recall").click();
+    await clientPage.getByTestId("chat-recall-confirm").click();
+    const recalled = clientPage.locator(`[data-message-id="${id}"]`);
+    await expect(recalled.getByTestId("chat-recalled")).toHaveText(
+      "Tin nhắn đã được thu hồi",
+    );
+    await expect(clientPage.getByTestId("chat-panel")).not.toContainText(
+      "Tin gửi nhầm phòng.",
+    );
+
+    const onLawyer = lawyerPage.locator(`[data-message-id="${id}"]`);
+    await expect(onLawyer.getByTestId("chat-recalled")).toBeVisible({
+      timeout: SYNC_TIMEOUT_MS,
+    });
+    await expect(lawyerPage.getByTestId("chat-panel")).not.toContainText(
+      "Tin gửi nhầm phòng.",
+    );
+  });
+
+  // Recorded with Chromium's fake microphone (playwright.config.ts): the
+  // clip goes up as a voice message and plays from the bubble.
+  test("the client records and sends a voice message with its waveform", async () => {
+    await clientPage.context().grantPermissions(["microphone"]);
+    await clientPage.getByTestId("chat-record").click();
+    // The first microphone of a browser can take a moment to open.
+    await expect(clientPage.getByTestId("chat-recording")).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(clientPage.getByTestId("chat-recording-time")).toHaveText(
+      "0:02",
+      { timeout: 10_000 },
+    );
+    // The fake microphone plays a steady beep: the live bars show it.
+    await expect(
+      clientPage.getByTestId("chat-recording-levels").locator("[data-level]").first(),
+    ).toBeVisible();
+    const uploaded = clientPage.waitForResponse(
+      (response) =>
+        response.request().method() === "POST" &&
+        response.url().includes("/messages/voice"),
+    );
+    await clientPage.getByTestId("chat-recording-send").click();
+    // The levels the recorder heard went up with the clip and came back.
+    const sent = (await (await uploaded).json()).data;
+    const waveform: number[] = sent.attachments[0].waveform;
+    expect(waveform.length).toBeGreaterThanOrEqual(10);
+    expect(waveform.length).toBeLessThanOrEqual(48);
+    expect(waveform.every((level) => level >= 0 && level <= 100)).toBe(true);
+    // A beep, not silence.
+    expect(Math.max(...waveform)).toBeGreaterThan(20);
+    const clip = clientPage.getByTestId("chat-voice").last();
+    await expect(clip).toBeVisible();
+    await expect(clip.getByTestId("chat-voice-duration")).toHaveText(/0:0[2-4]/);
+    await expect(
+      clip.getByTestId("chat-voice-waveform").locator("[data-level]"),
+    ).toHaveCount(28);
+
+    const onLawyer = lawyerPage.getByTestId("chat-voice").last();
+    await expect(onLawyer).toBeVisible({ timeout: SYNC_TIMEOUT_MS });
+    // The other side draws the same bars.
+    const lawyerBars = await onLawyer
+      .getByTestId("chat-voice-waveform")
+      .locator("[data-level]")
+      .evaluateAll((bars) => bars.map((bar) => Number(bar.getAttribute("data-level"))));
+    const clientBars = await clip
+      .getByTestId("chat-voice-waveform")
+      .locator("[data-level]")
+      .evaluateAll((bars) => bars.map((bar) => Number(bar.getAttribute("data-level"))));
+    expect(lawyerBars).toEqual(clientBars);
+    const src = await onLawyer.locator("audio").getAttribute("src");
+    const served = await lawyerPage.request.get(src!, {
+      headers: { Range: "bytes=0-1" },
+    });
+    expect(served.status()).toBe(206);
+    expect(served.headers()["content-type"]).toMatch(/^audio\//);
+  });
+
+  // A chat-only service: the call buttons stay in the header, dimmed,
+  // and pressing one says why.
+  test("the call buttons are there and say why this one cannot call", async () => {
+    await clientPage.getByTestId("call-start").click();
+    await expect(clientPage.getByTestId("call-blocked-hint")).toContainText(
+      "chỉ có nhắn tin",
+    );
+  });
+
   test("the room opens before the start, and says it has not started yet", async () => {
     // Inside the 5-minute window of §1: the client may write ahead.
     await confirmConsultationStartingIn(slug, 3);
@@ -485,6 +754,58 @@ test.describe.serial("chatting inside a consultation", () => {
     await expect(sw).toBeChecked();
     await sw.click();
     await expect(sw).not.toBeChecked();
+  });
+
+  // §4, "Kết thúc": a few minutes past the end to finish the sentence,
+  // then the room closes by itself, and the lawyer is sent to the outcome.
+  test("the room counts down after the end, then closes by itself", async () => {
+    await endConsultationSecondsAgo(slug, 60);
+    await openThread(clientPage, "client");
+    await expect(clientPage.getByTestId("chat-room-closing")).toContainText(
+      "Phòng sẽ đóng sau",
+    );
+    // Still open meanwhile.
+    await clientPage.getByTestId("chat-input").fill("Cảm ơn luật sư ạ.");
+    await clientPage.getByTestId("chat-send").click();
+    await expect(clientPage.getByTestId("chat-panel")).toContainText(
+      "Cảm ơn luật sư ạ.",
+    );
+
+    // Two seconds before the room closes: both rooms close on their own.
+    await endConsultationSecondsAgo(slug, 5 * 60 - 2);
+    await clientPage.reload();
+    await openThread(lawyerPage, "lawyer");
+    await expect(clientPage.getByTestId("chat-blocked")).toContainText(
+      "Luật sư sẽ gửi kết quả tư vấn",
+    );
+    await expect(clientPage.getByTestId("chat-input")).toHaveCount(0);
+    await expect(lawyerPage.getByTestId("chat-blocked")).toContainText(
+      "Hãy gửi kết quả tư vấn",
+    );
+    await lawyerPage.getByTestId("chat-send-outcome").click();
+    await expect(lawyerPage).toHaveURL(new RegExp(`/lawyer/consultations/${slug}$`));
+  });
+
+  // Once its room has closed the cron moves it to awaiting_summary: a tab
+  // of its own on both sides, until the outcome completes it.
+  test("a consultation waiting for its outcome has its own tab", async () => {
+    await runOutConsultation(slug);
+    await lawyerPage.goto("/lawyer/consultations");
+    await lawyerPage.getByRole("tab", { name: "Chờ gửi kết quả" }).click();
+    const lawyerRows = lawyerPage.getByTestId("consultation-row");
+    await expect(lawyerRows).toHaveCount(1);
+    await expect(lawyerRows.first()).toContainText("Chờ kết quả");
+    await lawyerPage.getByRole("tab", { name: "Đang diễn ra" }).click();
+    await expect(lawyerPage.getByText("Không có buổi tư vấn nào đang diễn ra.")).toBeVisible();
+
+    await clientPage.goto("/consultations");
+    await clientPage.getByRole("tab", { name: "Chờ kết quả" }).click();
+    await expect(clientPage.getByTestId("consultation-row")).toHaveCount(1);
+    await clientPage.goto(`/consultations/${slug}`);
+    await expect(clientPage.getByTestId("consultation-status")).toHaveText("Chờ kết quả");
+    await expect(clientPage.getByTestId("consultation-notice")).toContainText(
+      "Luật sư sẽ gửi kết quả tư vấn cho bạn",
+    );
   });
 
   test("the composer closes once the consultation is over", async () => {

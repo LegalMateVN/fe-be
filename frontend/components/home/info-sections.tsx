@@ -199,13 +199,7 @@ export function StepsSection() {
   );
 }
 
-export function FaqSection({
-  canUseAssistant,
-  onOpenAssistant,
-}: {
-  canUseAssistant: boolean;
-  onOpenAssistant: () => void;
-}) {
+export function FaqSection({ onOpenAssistant }: { onOpenAssistant: () => void }) {
   const { t } = useTranslation();
 
   return (
@@ -217,16 +211,10 @@ export function FaqSection({
             eyebrow={t("home.faqEyebrow")}
             title={t("home.faqTitle")}
           />
-          {canUseAssistant && (
-            <Button
-              size="lg"
-              onClick={onOpenAssistant}
-              className="mt-6 h-11 px-5"
-            >
-              <Bot className="size-5" />
-              {t("home.aiOpen")}
-            </Button>
-          )}
+          <Button size="lg" onClick={onOpenAssistant} className="mt-6 h-11 px-5">
+            <Bot className="size-5" />
+            {t("home.aiOpen")}
+          </Button>
         </div>
         <div className="divide-y divide-border rounded-2xl border border-border bg-card">
           {FAQS.map(({ q, a }) => (

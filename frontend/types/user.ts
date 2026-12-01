@@ -31,6 +31,10 @@ export interface User {
   // Self-deletions only; deletionNote is the user's own words for "other".
   deletionReason?: DeletionReason | null;
   deletionNote?: string | null;
+  // When this account agreed to the legal documents at sign-up, and to
+  // which version (lib/legal.ts). Null for older accounts and admins.
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
 }
 
 export interface CreateUserPayload {
@@ -54,10 +58,25 @@ export interface UpdateProfilePayload {
   dateOfBirth?: string;
 }
 
+// password for an account that has one; otherwise the code mailed by
+// requestDeletionCode (an account made through Google).
 export interface DeleteAccountPayload {
-  password: string;
+  password?: string;
+  code?: string;
   reason: DeletionReason;
   note?: string;
+}
+
+// How the account can sign in (GET /users/me/sign-in-methods).
+export interface SignInMethods {
+  password: boolean;
+  google: boolean;
+}
+
+export interface IssuedDeletionCode {
+  // Masked, e.g. "ng***@example.com".
+  sentTo: string;
+  expiresAt: string;
 }
 
 export interface ChangePasswordPayload {

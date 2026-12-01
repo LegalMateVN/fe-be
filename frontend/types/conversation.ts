@@ -2,6 +2,9 @@
 
 export type SendBlockedReason =
   | "no_active_consultation"
+  // The room closed (the end time plus a few minutes) and the outcome is
+  // still to come.
+  | "consultation_ended"
   | "recipient_deleted"
   | "recipient_inactive";
 
@@ -20,13 +23,48 @@ export interface ChatAttachment {
   mimeType: string;
   size: number;
   url: string;
+  // A voice clip's length; null on any other file.
+  durationMs?: number | null;
+  // A voice clip's loudness along its length (0–100 each); null on other
+  // files and on clips sent before waveforms were kept.
+  waveform?: number[] | null;
+}
+
+// The reactions a message can get (MESSAGE_REACTIONS on the backend).
+export const MESSAGE_REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"] as const;
+
+export interface ChatReaction {
+  emoji: string;
+  mine: boolean;
+}
+
+// The message a reply quotes. `excerpt` is empty when the original was
+// recalled or only carried files.
+export interface ChatReplyTo {
+  messageId: string;
+  mine: boolean;
+  excerpt: string;
+  hasAttachments: boolean;
+  type: string;
+  recalled: boolean;
+}
+
+// How a call in the thread ended (phase2-data-model.md §4, "Cuộc gọi
+// trong luồng tin"). Each side words it for itself: "missed" is "No
+// answer" to the one who called.
+export type CallOutcome = "answered" | "missed" | "declined";
+
+export interface ChatCall {
+  outcome: CallOutcome;
+  // How long they talked; 0 unless answered.
+  durationSeconds: number;
 }
 
 export interface ChatMessage {
   id: string;
   conversationSlug: string;
   consultationSlug: string | null;
-  type: "text" | "file" | "system";
+  type: "text" | "file" | "voice" | "system" | "call";
   content: string;
   // null on a message that carries no file.
   attachments: ChatAttachment[] | null;
@@ -34,6 +72,15 @@ export interface ChatMessage {
   mine: boolean;
   readAt: string | null;
   createdAt: string;
+  // Absent on a message from an older backend.
+  replyTo?: ChatReplyTo | null;
+  reactions?: ChatReaction[];
+  // The sender took it back: content and files are withheld.
+  recalled?: boolean;
+  // When what we see of it last changed (sent, read, reacted, recalled).
+  changedAt?: string;
+  // Only on a call: `mine` says who called.
+  call?: ChatCall | null;
 }
 
 // ── Calls (phase2-data-model.md §4, "Gọi điện trong phiên") ──
@@ -84,9 +131,15 @@ export interface ChatRoom {
     serviceName: string;
     startAt: string;
     endAt: string;
+    // When the room closes: the end time plus a few minutes of grace.
+    // Between the two the room counts down; at it messages and calls stop.
+    closesAt: string;
     // False while the room is open ahead of the start time.
     hasStarted: boolean;
   } | null;
+  // The consultation whose room closed waiting for its outcome, when that
+  // is why the composer is closed (consultation_ended).
+  endedConsultation: { slug: string; serviceName: string } | null;
   canSend: boolean;
   blockedReason: SendBlockedReason | null;
   // How many minutes before the start the room opens.
@@ -102,6 +155,13 @@ export interface ChatThread {
   otherParty: ChatParty;
   lastMessage: { content: string; mine: boolean; createdAt: string } | null;
   unreadCount: number;
+}
+
+// One page of the inbox (GET /conversations/threads).
+export interface ChatThreadPage {
+  threads: ChatThread[];
+  // Pass as `cursor` for the next page; null after the last one.
+  nextCursor: string | null;
 }
 
 export interface MessagePage {

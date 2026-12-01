@@ -12,6 +12,8 @@ export interface BookingPrefill {
   // UTC ISO start of a scheduled booking; null for an instant one.
   startAt: string | null;
   problem: string;
+  // Who filled the panel in, so it says the right thing above the form.
+  origin: "assistant" | "rebook";
 }
 
 export function bookingPrefillHref(draft: ChatBookingDraft): string {
@@ -40,5 +42,25 @@ export function parseBookingPrefill(params: URLSearchParams): BookingPrefill | n
     serviceId,
     startAt,
     problem: (params.get("problem") ?? "").slice(0, 2000),
+    origin: params.get("from") === "rebook" ? "rebook" : "assistant",
   };
+}
+
+// "Book again" on a consultation that is over: the same lawyer, opened on the
+// package of the finished one so the client only picks a new
+// time (or sends an instant request). Without a package — the lawyer retired
+// it — the panel opens on its own first option, which is also why the mode is
+// left out then: a prefill without a valid service is ignored.
+export function rebookHref(args: {
+  lawyerSlug: string;
+  serviceId: number | null;
+  mode: BookingMode;
+}): string {
+  if (args.serviceId === null) return `/lawyers/${args.lawyerSlug}#booking`;
+  const params = new URLSearchParams({
+    mode: args.mode,
+    service: String(args.serviceId),
+    from: "rebook",
+  });
+  return `/lawyers/${args.lawyerSlug}?${params.toString()}#booking`;
 }

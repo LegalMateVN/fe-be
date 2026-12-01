@@ -5,6 +5,10 @@
 // ai/src/services/generation_service.py::STYLE_PROMPT_FRAGMENTS).
 export type ResponseStyle = "neutral" | "formal" | "friendly";
 
+// Matches the GeminiThinkingLevel enum on the BE — Gemini's own thinking
+// level for the answer; null = automatic (the model decides).
+export type GeminiThinkingLevel = "minimal" | "low" | "medium" | "high";
+
 // The shape returned from GET /thinking-levels (only enabled levels) and
 // GET /admin/thinking-levels (admin, including hidden ones) — matches the
 // ThinkingLevel entity on the BE. The number/content of levels is admin
@@ -32,6 +36,8 @@ export interface ThinkingLevelOption {
   // Answer style — a fixed enum, ALWAYS appended by the AI service ON TOP
   // OF the automatic length guidance, never replacing it.
   styleKey: ResponseStyle;
+  // How much Gemini thinks before answering; null = automatic.
+  geminiThinkingLevel: GeminiThinkingLevel | null;
 }
 
 // Matches the field names (snake_case) of the Citation schema on the AI
@@ -57,6 +63,14 @@ export interface Citation {
   // PdfCitationViewer to search — see citationHints() in
   // chat-interface.tsx and pdf-citation-viewer.tsx.
   page: number | null;
+  // "web" when the AI service found nothing in the legal document store
+  // and answered from a web search instead — such a citation has no
+  // document_id; the FE opens `url` in a new tab and labels it as a web
+  // source. Missing on messages saved before web search existed.
+  source_type?: "internal" | "web";
+  url?: string | null;
+  // Host of `url` without "www." (e.g. "thuvienphapluat.vn").
+  site?: string | null;
 }
 
 // Metadata for a file/image already uploaded to Minio via
@@ -137,6 +151,31 @@ export interface ChatBookingDraft {
   problemDescription: string;
 }
 
+// 👍/👎 on an AI answer — FeedbackRating / FeedbackReasonCode on the BE
+// (chat-message-feedback.entity.ts). The reason only goes with "down".
+export type FeedbackRating = "up" | "down";
+export type FeedbackReasonCode =
+  | "wrong"
+  | "outdated"
+  | "incomplete"
+  | "off_topic"
+  | "hard_to_read"
+  | "other";
+
+// A portal page a "staff_data" answer (a lawyer asking about their own
+// data, staff-ai-assistant.md) points to — ChatLink on the BE, already
+// limited there to portal paths. Shown as a "Xem chi tiết" card.
+export interface ChatLink {
+  label: string;
+  href: string;
+}
+
+export interface MessageFeedback {
+  rating: FeedbackRating;
+  reasonCode: FeedbackReasonCode | null;
+  reason: string | null;
+}
+
 export interface Message {
   id: number | string;
   role: "user" | "assistant";
@@ -154,6 +193,7 @@ export interface Message {
   // is shown for each (AnswerLawyers in lawyer-suggestions.tsx).
   lawyers?: string[] | null;
   bookingDraft?: ChatBookingDraft | null;
+  links?: ChatLink[] | null;
   citations?: Citation[];
   // The language the AI detected for THIS ANSWER (e.g. "Vietnamese",
   // "English") — used to show the right "Nguồn"/"Source" word matching
@@ -168,6 +208,8 @@ export interface Message {
   // spinner similar to the AI "thinking" state. The first real content
   // chunk clears this flag (see onStatus/onChunk in chat-store.ts).
   isStatusPlaceholder?: boolean;
+  // The current user's own 👍/👎 on this answer (null = not rated).
+  feedback?: MessageFeedback | null;
 }
 
 export interface ChatHistoryItem {
@@ -205,6 +247,8 @@ export interface ChatMessageDto {
   practiceArea?: string | null;
   lawyers?: string[] | null;
   bookingDraft?: ChatBookingDraft | null;
+  links?: ChatLink[] | null;
+  feedback?: MessageFeedback | null;
 }
 
 // GET .../messages returns pages, newest first — see

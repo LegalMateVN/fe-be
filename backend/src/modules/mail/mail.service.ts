@@ -14,13 +14,14 @@ export class MailService {
     const user = this.configService.get<string>('SMTP_USER');
     const pass = this.configService.get<string>('SMTP_PASS');
 
+    // No user/password is fine: the local Mailpit takes mail without one.
     this.transporter =
-      host && port && user && pass
+      host && port
         ? nodemailer.createTransport({
             host,
             port: Number(port),
             secure: this.configService.get<string>('SMTP_SECURE') === 'true',
-            auth: { user, pass },
+            ...(user && pass ? { auth: { user, pass } } : {}),
           })
         : null;
   }
@@ -86,13 +87,103 @@ export class MailService {
     await this.send(this.transporter, to, subject, html);
   }
 
+  // The code that approves one withdrawal (WithdrawalCodeService). Sent
+  // inside the owner's request, so t() writes it in their language. The
+  // mail names the amount and the account so a code nobody asked for is
+  // recognisable as an attempt on the wallet.
+  async sendWithdrawalCode(to: string, mail: WithdrawalCodeMail) {
+    const params = {
+      code: mail.code,
+      amount: new Intl.NumberFormat('vi-VN').format(mail.amount),
+      account: escapeHtml(mail.account),
+      minutes: mail.minutes,
+    };
+    const subject = t('mail.withdrawalCodeSubject', params);
+    const html = `
+      <p>${t('mail.withdrawalCodeIntro', params)}</p>
+      <p style="font-size:28px;font-weight:700;letter-spacing:6px">${mail.code}</p>
+      <p>${t('mail.withdrawalCodeExpiry', params)}</p>
+      <p>${t('mail.withdrawalCodeWarning')}</p>
+    `;
+
+    if (!this.transporter) {
+      this.logger.warn(
+        `SMTP chưa được cấu hình — mã rút tiền cho ${to}: ${mail.code}`,
+      );
+      return;
+    }
+    await this.send(this.transporter, to, subject, html);
+  }
+
+  // The code a Google-only account (no password to re-type) confirms its
+  // own deletion with (UserService.deleteOwnAccount).
+  async sendAccountDeletionCode(to: string, code: string, minutes: number) {
+    const subject = t('mail.deletionCodeSubject', { code });
+    const html = `
+      <p>${t('mail.deletionCodeIntro')}</p>
+      <p style="font-size:28px;font-weight:700;letter-spacing:6px">${code}</p>
+      <p>${t('mail.deletionCodeExpiry', { minutes })}</p>
+      <p>${t('mail.deletionCodeWarning')}</p>
+    `;
+
+    if (!this.transporter) {
+      this.logger.warn(
+        `SMTP chưa được cấu hình — mã xoá tài khoản cho ${to}: ${code}`,
+      );
+      return;
+    }
+    await this.send(this.transporter, to, subject, html);
+  }
+
+  isConfigured(): boolean {
+    return this.transporter !== null;
+  }
+
+  // A newly issued invoice, its PDF attached (InvoiceService's mail job).
+  // Sent outside any request, so it's in the default language (vi), like
+  // the invoice itself. Throws when the mail server refuses it, so the job
+  // tries again.
+  async sendInvoice(to: string, mail: InvoiceMail): Promise<void> {
+    if (!this.transporter) return;
+    const params = {
+      name: escapeHtml(mail.buyerName),
+      series: mail.series,
+      number: mail.number,
+      date: mail.issuedOn,
+      item: escapeHtml(mail.itemName),
+      amount: new Intl.NumberFormat('vi-VN').format(mail.totalAmount),
+      code: mail.lookupCode,
+    };
+    const html = `
+      <p>${t('mail.invoiceGreeting', params)}</p>
+      <p>${t('mail.invoiceBody')}</p>
+      <p>${t('mail.invoiceDetails', params)}</p>
+      <p>${t('mail.invoiceLookup', params)} <a href="${mail.lookupUrl}">${t('mail.invoiceCta')}</a>.</p>
+    `;
+    await this.send(
+      this.transporter,
+      to,
+      t('mail.invoiceSubject', params),
+      html,
+      [
+        {
+          filename: mail.pdf.fileName,
+          content: mail.pdf.buffer,
+          contentType: 'application/pdf',
+        },
+      ],
+    );
+  }
+
   private async send(
     transporter: nodemailer.Transporter,
     to: string,
     subject: string,
     html: string,
+    attachments?: nodemailer.SendMailOptions['attachments'],
   ) {
     await transporter.sendMail({
+      attachments,
       from:
         this.configService.get<string>('MAIL_FROM') ||
         '"LegalMateVN" <no-reply@legalmate.local>',
@@ -111,6 +202,30 @@ export interface ConsultationReminderMail {
   startAt: Date;
   minutes: number;
   link: string;
+}
+
+export interface InvoiceMail {
+  buyerName: string;
+  series: string;
+  // 8 digits, as printed.
+  number: string;
+  // dd/mm/yyyy.
+  issuedOn: string;
+  itemName: string;
+  // VND.
+  totalAmount: number;
+  lookupCode: string;
+  lookupUrl: string;
+  pdf: { buffer: Buffer; fileName: string };
+}
+
+export interface WithdrawalCodeMail {
+  code: string;
+  // VND.
+  amount: number;
+  // Bank and masked account number, e.g. "Vietcombank ••••5678".
+  account: string;
+  minutes: number;
 }
 
 // Names and service titles are typed by users and go into HTML.

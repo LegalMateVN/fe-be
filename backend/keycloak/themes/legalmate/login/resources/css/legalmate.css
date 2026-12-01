@@ -1,0 +1,54 @@
+/* LegalMateVN colours on the few Keycloak pages a verification link opens. */
+.login-pf body {
+  background: #fafafa none;
+}
+#kc-header-wrapper {
+  color: #dc2626;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.card-pf {
+  border-top: 4px solid #dc2626;
+  border-radius: 12px;
+}
+#kc-info-message a {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 10px 18px;
+  border-radius: 8px;
+  background: #dc2626;
+  color: #ffffff;
+  font-weight: 600;
+  text-decoration: none;
+}
+#kc-info-message a:hover {
+  background: #b91c1c;
+}
+
+/* Sign in with Google: the "link to your existing account?" page and the
+   password page after it (keycloak-auth.md). */
+.login-pf .pf-c-button.pf-m-primary {
+  background: #dc2626;
+  border-radius: 8px;
+}
+.login-pf .pf-c-button.pf-m-primary:hover,
+.login-pf .pf-c-button.pf-m-primary:focus {
+  background: #b91c1c;
+}
+.legalmate-secondary {
+  margin-top: 16px;
+  text-align: center;
+}
+.legalmate-secondary a,
+#legalmate-forgot {
+  color: #dc2626;
+  font-weight: 600;
+}
+/* "Restart login" would only go back to Google; Cancel does it plainly. */
+#reset-login {
+  display: none;
+}
+#legalmate-link form {
+  margin-top: 16px;
+}

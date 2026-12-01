@@ -64,6 +64,8 @@ const SECTIONS: { title: TranslationKey; fields: FieldConfig[] }[] = [
       { field: "cancelCutoffMinutes", label: "adminSettings.cancelCutoffMinutes", unit: "minutes", min: 0, max: 1440 },
       { field: "reminderBeforeMinutes", label: "adminSettings.reminderBeforeMinutes", unit: "minutes", min: 0, max: 120 },
       { field: "joinEarlyMinutes", label: "adminSettings.joinEarlyMinutes", unit: "minutes", min: 0, max: 30 },
+      { field: "roomGraceMinutes", label: "adminSettings.roomGraceMinutes", unit: "minutes", min: 0, max: 30 },
+      { field: "noShowCancelMinutes", label: "adminSettings.noShowCancelMinutes", unit: "minutes", min: 1, max: 60 },
       { field: "earningHoldHours", label: "adminSettings.earningHoldHours", unit: "hours", min: 0, max: 720 },
     ],
   },
@@ -196,7 +198,7 @@ export default function PlatformSettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       <div className="mb-6">
         <h1 className="text-2xl font-bold">{t("adminSettings.title")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("adminSettings.subtitle")}</p>

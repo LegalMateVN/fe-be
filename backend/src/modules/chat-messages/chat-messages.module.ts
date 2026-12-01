@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { AiModule } from '../ai/ai.module';
+import { AssistantDataModule } from '../assistant-data/assistant-data.module';
+import { ChatFeedbackModule } from '../chat-feedback/chat-feedback.module';
 import { ChatSessionModule } from '../chat-session/chat-session.module';
 import { DocumentModule } from '../document/document.module';
 import { GeminiProviderModule } from '../gemini-provider/gemini-provider.module';
@@ -12,6 +14,7 @@ import { UserModule } from '../user/user.module';
 import { ChatAttachmentController } from './chat-attachment.controller';
 import { ChatAttachmentPublicController } from './chat-attachment-public.controller';
 import { ChatAttachmentService } from './chat-attachment.service';
+import { ChatHistoryMemoryService } from './chat-history-memory.service';
 import { ChatMessageExportPublicController } from './chat-message-export-public.controller';
 import { ChatMessageExportService } from './chat-message-export.service';
 import { ChatMessagesController } from './chat-messages.controller';
@@ -21,6 +24,12 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
 @Module({
   imports: [
     ChatSessionModule,
+    // Only for AssistantDataTokenService — the data token a lawyer's
+    // question carries (see ChatMessagesService.staffContext).
+    AssistantDataModule,
+    // ChatFeedbackService.getMyFeedback — each loaded answer carries the
+    // user's own 👍/👎.
+    ChatFeedbackModule,
     AiModule,
     ThinkingLevelModule,
     GeminiProviderModule,
@@ -62,6 +71,7 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
   ],
   providers: [
     ChatMessagesService,
+    ChatHistoryMemoryService,
     ChatAttachmentService,
     ChatMessageExportService,
   ],

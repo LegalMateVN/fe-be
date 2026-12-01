@@ -9,6 +9,7 @@ import {
   EntityManager,
   IsNull,
   LessThan,
+  Not,
   Repository,
 } from 'typeorm';
 import { PasswordResetToken } from '../auth/entities/password-reset-token.entity';
@@ -19,9 +20,12 @@ import { LawyerAvailability } from '../lawyer/entities/lawyer-availability.entit
 import { LawyerExperience } from '../lawyer/entities/lawyer-experience.entity';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
 import { BankAccount } from '../withdrawal/entities/bank-account.entity';
+import { WithdrawalCode } from '../withdrawal/entities/withdrawal-code.entity';
+import { AccountDeletionCode } from '../user/entities/account-deletion-code.entity';
 import { LawyerService } from '../lawyer/entities/lawyer-service.entity';
 import { LawyerVerificationRequest } from '../lawyer/entities/lawyer-verification-request.entity';
 import { AvailabilityStatus } from '../lawyer/enums/lawyer.enums';
+import { KeycloakService } from '../keycloak/keycloak.service';
 import { MinioService } from '../minio/minio.service';
 import { Notification } from '../notification/entities/notification.entity';
 import { RealtimeDevice } from '../realtime/entities/realtime-device.entity';
@@ -35,7 +39,9 @@ import { User } from '../user/entities/user.entity';
 // show up as a deleted account. Everything personal goes: the profile fields,
 // chat history (Postgres sessions + Mongo messages), notifications, lawyer
 // experience/documents/verification history/open hours, and the account's
-// files in MinIO. The lawyer's services are kept but deactivated.
+// files in MinIO. The lawyer's services are kept but deactivated. The
+// Keycloak user goes too (it holds the email and the password); Keycloak
+// being down only delays that to the next run.
 //
 // When a step adds a table that references Users or LawyerProfiles, decide
 // here whether its rows are personal (delete them in anonymize()) or a record
@@ -57,6 +63,7 @@ export class AccountPurgeService implements OnApplicationBootstrap {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly minioService: MinioService,
+    private readonly keycloakService: KeycloakService,
     private readonly configService: ConfigService,
   ) {}
 
@@ -89,6 +96,7 @@ export class AccountPurgeService implements OnApplicationBootstrap {
           this.logger.error(`Failed to purge user id=${user.id}: ${error}`);
         }
       }
+      await this.removeLeftoverKeycloakUsers();
     } catch (error) {
       this.logger.error(`Account purge run failed: ${error}`);
     } finally {
@@ -162,6 +170,27 @@ export class AccountPurgeService implements OnApplicationBootstrap {
     );
   }
 
+  // After the transaction, so a restore that won the race keeps its
+  // Keycloak user. Until it is gone the row keeps the id, which is how the
+  // next run finds what is left to remove.
+  private async removeLeftoverKeycloakUsers(): Promise<void> {
+    const leftovers = await this.userRepository.find({
+      select: { id: true, keycloakId: true },
+      where: { anonymizedAt: Not(IsNull()), keycloakId: Not(IsNull()) },
+      withDeleted: true,
+    });
+    for (const user of leftovers) {
+      try {
+        await this.keycloakService.deleteUser(user.keycloakId!);
+        await this.userRepository.update(user.id, { keycloakId: null });
+      } catch (error) {
+        this.logger.warn(
+          `Failed to remove the Keycloak user of purged user id=${user.id}: ${error}`,
+        );
+      }
+    }
+  }
+
   // Returns false when the account no longer qualifies (restored by an admin
   // since the scan, or purged by another run) — then nothing is touched.
   private async anonymize(
@@ -210,6 +239,8 @@ export class AccountPurgeService implements OnApplicationBootstrap {
       ChatSession,
       Notification,
       PasswordResetToken,
+      WithdrawalCode,
+      AccountDeletionCode,
       BankAccount,
       RealtimeDevice,
     ]) {

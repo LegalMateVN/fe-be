@@ -13,7 +13,8 @@ import { DataSource, Repository } from 'typeorm';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { PracticeAreaService } from '../practice-area/practice-area.service';
-import { CreateUserDto } from '../user/dto/createUserRequest.dto';
+import type { RegisterUserDto } from '../auth/dto/registerUser.dto';
+import { LEGAL_DOCUMENTS_VERSION } from '../legal/legal-documents';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
 import {
@@ -41,12 +42,10 @@ import {
 } from './lawyer.mapper';
 import {
   canEditProfile,
-  canEditSensitiveFields,
   canManageExperiences,
   canSubmitForReview,
   findMissingRequirements,
   needsWorkAddress,
-  SENSITIVE_PROFILE_FIELDS,
 } from './lawyer-verification.rules';
 
 // Shared with LawyerCredentialUpdateService (it counts what the profile
@@ -76,12 +75,13 @@ export class LawyerProfileService {
 
   // The Users row and its empty draft profile are created together, so a
   // lawyer account never exists without a profile.
-  registerLawyer(dto: CreateUserDto): Promise<User> {
+  registerLawyer(dto: RegisterUserDto): Promise<User> {
     return this.dataSource.transaction(async (manager) => {
       const user = await this.userService.createWithRole(
         dto,
         Role.LAWYER,
         manager,
+        LEGAL_DOCUMENTS_VERSION,
       );
       await manager.getRepository(LawyerProfile).insert({ userId: user.id });
       return user;
@@ -101,13 +101,7 @@ export class LawyerProfileService {
     const status = profile.verificationStatus;
 
     if (!canEditProfile(status)) {
-      throw new ConflictException(t('lawyer.profileLockedPending'));
-    }
-    const changesSensitiveField = SENSITIVE_PROFILE_FIELDS.some(
-      (field) => dto[field] !== undefined && dto[field] !== profile[field],
-    );
-    if (changesSensitiveField && !canEditSensitiveFields(status)) {
-      throw new ConflictException(t('lawyer.sensitiveFieldLocked'));
+      throw new ConflictException(profileLockedMessage(status));
     }
 
     const fields = [
@@ -310,11 +304,10 @@ export class LawyerProfileService {
     userId: number,
   ): Promise<LawyerProfile> {
     const profile = await this.findProfileByUserIdOrThrow(userId);
-    if (!canEditProfile(profile.verificationStatus)) {
-      throw new ConflictException(t('lawyer.profileLockedPending'));
-    }
     if (!canManageExperiences(profile.verificationStatus)) {
-      throw new ConflictException(t('lawyer.experiencesNeedUpdateRequest'));
+      throw new ConflictException(
+        profileLockedMessage(profile.verificationStatus),
+      );
     }
     return profile;
   }
@@ -333,6 +326,14 @@ export class LawyerProfileService {
     }
     return experience;
   }
+}
+
+// Why the practice profile can't be edited directly: it is under review,
+// or approved and changes go through an update request.
+function profileLockedMessage(status: VerificationStatus): string {
+  return status === VerificationStatus.PENDING
+    ? t('lawyer.profileLockedPending')
+    : t('lawyer.profileNeedsUpdateRequest');
 }
 
 function assertDateRange(fromDate: string | null, toDate: string | null) {
@@ -367,7 +368,8 @@ export function buildSnapshot(profile: LawyerProfile): LawyerProfileSnapshot {
   return {
     name: profile.user.name,
     email: profile.user.email,
-    phone: profile.user.phone,
+    // Lawyers sign up with the form, which asks for a phone.
+    phone: profile.user.phone ?? '',
     bio: profile.bio,
     yearsOfExperience: profile.yearsOfExperience,
     licenseNumber: profile.licenseNumber,

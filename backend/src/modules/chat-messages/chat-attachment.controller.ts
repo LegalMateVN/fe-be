@@ -4,12 +4,14 @@ import {
   HttpStatus,
   Post,
   Query,
+  Res,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { memoryStorage } from 'multer';
 import { fixMulterFilenameEncoding } from 'src/common/multer-filename.util';
@@ -18,6 +20,7 @@ import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { throttleLimit } from 'src/guards/throttler.guard';
+import { User } from '../user/entities/user.entity';
 import { ChatAttachmentService } from './chat-attachment.service';
 
 // 10 times/minute/user — comfortable enough for real usage (a few
@@ -48,7 +51,7 @@ export class ChatAttachmentController {
   @Throttle(UPLOAD_RATE_LIMIT)
   @UseInterceptors(FileInterceptor('file', { storage: memoryStorage() }))
   async uploadAttachment(
-    @CurrentUser() user: any,
+    @CurrentUser() user: User,
     @UploadedFile() file: Express.Multer.File,
   ) {
     // Do NOT catch the error and wrap it in a ResponseData here — doing so
@@ -82,11 +85,31 @@ export class ChatAttachmentController {
     summary:
       'Lấy presigned URL tạm để xem lại 1 file/ảnh đính kèm đã gửi (chỉ file của chính user)',
   })
-  async getViewUrl(
-    @CurrentUser() user: any,
-    @Query('objectKey') objectKey: string,
-  ) {
-    const url = await this.chatAttachmentService.getViewUrl(user.id, objectKey);
+  getViewUrl(@CurrentUser() user: User, @Query('objectKey') objectKey: string) {
+    const url = this.chatAttachmentService.getViewUrl(user.id, objectKey);
     return new ResponseData({ url }, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  // The file itself rather than a link to it (DOCX converted to PDF, as
+  // raw-file serves it): the mobile app downloads it through the API and
+  // opens it on the phone, which a BACKEND_PUBLIC_URL link on localhost
+  // cannot reach.
+  @Get('content')
+  @ApiOperation({
+    summary:
+      'Download an attachment already sent (own files only; DOCX as PDF)',
+  })
+  async getContent(
+    @CurrentUser() user: User,
+    @Query('objectKey') objectKey: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { buffer, contentType } =
+      await this.chatAttachmentService.getOwnedDisplayContent(
+        user.id,
+        objectKey,
+      );
+    res.setHeader('Content-Type', contentType);
+    res.send(buffer);
   }
 }

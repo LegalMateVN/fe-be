@@ -1,11 +1,21 @@
-import { BadRequestException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model, Types } from 'mongoose';
-import { LessThanOrEqual, Repository } from 'typeorm';
+import { In, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { fixMulterFilenameEncoding } from 'src/common/multer-filename.util';
 import { t } from '../../i18n/messages';
+import {
+  roomClosesAt,
+  roomOpenEndAfter,
+} from '../consultation/consultation-lifecycle.rules';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
 import {
@@ -17,28 +27,53 @@ import {
   ConsultationCallService,
 } from '../consultation-call/consultation-call.service';
 import { CallBlockedReason } from '../consultation-call/consultation-call.rules';
+import { CallOutcome } from '../consultation-call/enums/call.enums';
 import {
   ConversationParty,
   ConversationService,
+  decodeConversationCursor,
+  encodeConversationCursor,
 } from '../conversation/conversation.service';
+import { Conversation } from '../conversation/entities/conversation.entity';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { User } from '../user/entities/user.entity';
 import { ConsultationAttachmentService } from './consultation-attachment.service';
 import { MessageNotifyService } from './message-notify.service';
-import { previewOfAttachments } from './message-preview';
+import { previewOfAttachments, previewOfCall } from './message-preview';
 import {
   ConsultationMessage,
+  MESSAGE_REACTIONS,
   MessageAttachment,
+  MessageReplyTo,
   MessageType,
+  VOICE_WAVEFORM_PATTERN,
 } from './schemas/consultation-message.schema';
 
 const MAX_CONTENT_LENGTH = 4000;
 // One message may carry a handful of files, like the AI chat's composer.
 export const MAX_ATTACHMENTS_PER_MESSAGE = 5;
 const DEFAULT_PAGE = 50;
+// How long after sending a message can still be taken back. Long enough
+// to catch a message sent to the wrong thread the next morning, short
+// enough that advice given in a consultation cannot quietly disappear
+// from the client's side weeks later.
+export const RECALL_WINDOW_HOURS = 24;
+// How much of the original a reply quotes.
+const REPLY_EXCERPT_LENGTH = 160;
 const MAX_PAGE = 100;
+// Threads per page of the web inbox: more than a tall screen shows, so the
+// first page fills the column and the next loads as it scrolls.
+export const INBOX_PAGE_SIZE = 20;
+export const MAX_INBOX_PAGE = 50;
+
+// A call in the thread is written by the backend to record that the call
+// happened, not said by anyone: it cannot be replied to, reacted to or
+// unsent.
+function isCall(message: ConsultationMessage): boolean {
+  return message.type === (MessageType.CALL as string);
+}
 
 // Duplicate key on (senderId, clientMessageId): the same Send arrived
 // twice.
@@ -57,6 +92,33 @@ export interface MessageAttachmentView {
   mimeType: string;
   size: number;
   url: string;
+  // A voice clip's length; null on any other file.
+  durationMs: number | null;
+  // A voice clip's loudness along its length (levels 0–100); null on any
+  // other file and on clips recorded before waveforms were kept.
+  waveform: number[] | null;
+}
+
+// The message a reply quotes, as the viewer sees it.
+export interface MessageReplyView {
+  messageId: string;
+  mine: boolean;
+  // Empty when the original was recalled, or only carried files.
+  excerpt: string;
+  hasAttachments: boolean;
+  type: string;
+  recalled: boolean;
+}
+
+export interface MessageReactionView {
+  emoji: string;
+  mine: boolean;
+}
+
+// A call in the thread. `mine` on the message says who called.
+export interface MessageCallView {
+  outcome: CallOutcome;
+  durationSeconds: number;
 }
 
 export interface MessageView {
@@ -72,6 +134,15 @@ export interface MessageView {
   mine: boolean;
   readAt: Date | null;
   createdAt: Date;
+  replyTo: MessageReplyView | null;
+  reactions: MessageReactionView[];
+  // True once the sender took it back: content, files, quote and
+  // reactions are all withheld.
+  recalled: boolean;
+  // When what the viewer sees of it last changed (see changes()).
+  changedAt: Date;
+  // Only on a call message.
+  call: MessageCallView | null;
 }
 
 // A thread the viewer may talk in right now, and the consultation that
@@ -83,8 +154,13 @@ interface OpenRoom {
 
 // Why the composer is closed, for the frontend to word
 // (phase2-data-model.md §4 and §7).
+// consultation_ended: the room of the consultation closed with the
+// outcome still to come (§4, "Kết thúc").
 export type SendBlockedReason =
-  'no_active_consultation' | 'recipient_deleted' | 'recipient_inactive';
+  | 'no_active_consultation'
+  | 'consultation_ended'
+  | 'recipient_deleted'
+  | 'recipient_inactive';
 
 // The messages of one (client, lawyer) thread, stored in MongoDB
 // (phase2-data-model.md §3.2).
@@ -124,6 +200,7 @@ export class ConsultationMessagesService {
     conversationSlug: string,
     content: string,
     clientMessageId: string,
+    replyToId: string | null = null,
   ): Promise<MessageView> {
     const text = content.trim();
     if (!text) throw new BadRequestException(t('message.empty'));
@@ -133,6 +210,37 @@ export class ConsultationMessagesService {
       content: this.withinLength(text),
       attachments: null,
       clientMessageId,
+      replyTo: await this.replySnapshot(open, replyToId),
+    });
+  }
+
+  // A recorded voice clip (§3.2): one audio file and how long it plays.
+  // Same rules as a file message — checked before anything is uploaded.
+  async sendVoice(
+    viewer: MessageViewer,
+    conversationSlug: string,
+    file: Express.Multer.File | undefined,
+    durationMs: number,
+    clientMessageId: string,
+    replyToId: string | null = null,
+    waveform: string | null = null,
+  ): Promise<MessageView> {
+    if (!file) throw new BadRequestException(t('validation.fileRequired'));
+    const levels = parseWaveform(waveform);
+    const open = await this.assertMayTalk(viewer, conversationSlug);
+    const replyTo = await this.replySnapshot(open, replyToId);
+    const attachment = await this.attachments.storeVoice(
+      open.party.conversation.id,
+      file,
+      durationMs,
+      levels,
+    );
+    return this.store(viewer, conversationSlug, open, {
+      type: MessageType.VOICE,
+      content: '',
+      attachments: [attachment],
+      clientMessageId,
+      replyTo,
     });
   }
 
@@ -149,6 +257,7 @@ export class ConsultationMessagesService {
     files: Express.Multer.File[] | undefined,
     caption: string,
     clientMessageId: string,
+    replyToId: string | null = null,
   ): Promise<MessageView> {
     if (!files?.length) {
       throw new BadRequestException(t('validation.fileRequired'));
@@ -159,6 +268,9 @@ export class ConsultationMessagesService {
       );
     }
     const open = await this.assertMayTalk(viewer, conversationSlug);
+    // Looked up before uploading, so a reply to a message that is not
+    // there leaves no file behind.
+    const replyTo = await this.replySnapshot(open, replyToId);
     // Stored one after another on purpose: the first file that fails its
     // content check stops the message, and nothing has been said yet.
     const attachments: MessageAttachment[] = [];
@@ -181,7 +293,186 @@ export class ConsultationMessagesService {
       content: this.withinLength(caption.trim()),
       attachments,
       clientMessageId,
+      replyTo,
     });
+  }
+
+  // What a reply quotes, read from the original in the same thread. A
+  // message id from another thread is "not found", not "forbidden", so the
+  // answer says nothing about other people's threads.
+  private async replySnapshot(
+    open: OpenRoom,
+    replyToId: string | null,
+  ): Promise<MessageReplyTo | null> {
+    if (!replyToId) return null;
+    const original = await this.findInThread(
+      open.party.conversation.id,
+      replyToId,
+      'message.replyNotFound',
+    );
+    if (original.recalledAt) {
+      throw new BadRequestException(t('message.cannotActOnRecalled'));
+    }
+    if (isCall(original)) {
+      throw new BadRequestException(t('message.cannotActOnCall'));
+    }
+    return {
+      messageId: String(original._id),
+      senderId: original.senderId,
+      excerpt: original.content.slice(0, REPLY_EXCERPT_LENGTH),
+      hasAttachments: (original.attachments?.length ?? 0) > 0,
+      type: original.type,
+    };
+  }
+
+  private async findInThread(
+    conversationId: number,
+    messageId: string,
+    notFound: 'message.notFound' | 'message.replyNotFound' = 'message.notFound',
+  ): Promise<ConsultationMessage> {
+    const message = Types.ObjectId.isValid(messageId)
+      ? await this.messages
+          .findOne({ _id: new Types.ObjectId(messageId), conversationId })
+          .exec()
+      : null;
+    if (!message) throw new NotFoundException(t(notFound));
+    return message;
+  }
+
+  // One reaction per person and message (§3.2): reacting again replaces
+  // it, `emoji` null takes it off. Only while the room is open, like a
+  // message: once the consultation's room closes the thread is read-only
+  // for both sides. The other side is woken by re-arming the message's own
+  // hint, the same content-free knock a new message sends.
+  async react(
+    viewer: MessageViewer,
+    conversationSlug: string,
+    messageId: string,
+    emoji: string | null,
+  ): Promise<MessageView> {
+    if (
+      emoji !== null &&
+      !(MESSAGE_REACTIONS as readonly string[]).includes(emoji)
+    ) {
+      throw new BadRequestException(t('message.reactionNotAllowed'));
+    }
+    const { party } = await this.assertMayTalk(viewer, conversationSlug);
+    const message = await this.findInThread(party.conversation.id, messageId);
+    if (message.recalledAt || message.type === (MessageType.SYSTEM as string)) {
+      throw new BadRequestException(t('message.cannotActOnRecalled'));
+    }
+    if (isCall(message)) {
+      throw new BadRequestException(t('message.cannotActOnCall'));
+    }
+    const others = (message.reactions ?? []).filter(
+      (reaction) => reaction.userId !== viewer.userId,
+    );
+    const reactions =
+      emoji === null
+        ? others
+        : [...others, { userId: viewer.userId, emoji, createdAt: new Date() }];
+    const updated = await this.messages
+      .findOneAndUpdate(
+        { _id: message._id },
+        {
+          $set: {
+            reactions,
+            changedAt: new Date(),
+            notify: MessageNotifyService.freshNotify(party.otherUserId),
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    return this.viewOne(updated ?? message, viewer, conversationSlug, party);
+  }
+
+  // Takes a message back (§3.2): only its sender, only within
+  // RECALL_WINDOW_HOURS, and only while the room is open. The document keeps everything — it is evidence
+  // (§7), and the admin transcript reads it — the two parties just stop
+  // seeing it, files included.
+  async recall(
+    viewer: MessageViewer,
+    conversationSlug: string,
+    messageId: string,
+  ): Promise<MessageView> {
+    const { party } = await this.assertMayTalk(viewer, conversationSlug);
+    const message = await this.findInThread(party.conversation.id, messageId);
+    if (message.senderId !== viewer.userId) {
+      throw new ForbiddenException(t('message.recallNotMine'));
+    }
+    // The record of a call is not something the caller said.
+    if (isCall(message)) {
+      throw new BadRequestException(t('message.cannotActOnCall'));
+    }
+    if (message.recalledAt) {
+      return this.viewOne(message, viewer, conversationSlug, party);
+    }
+    if (
+      Date.now() - message.createdAt.getTime() >
+      RECALL_WINDOW_HOURS * 3_600_000
+    ) {
+      throw new BadRequestException(
+        t('message.recallExpired', { hours: RECALL_WINDOW_HOURS }),
+      );
+    }
+    const now = new Date();
+    const updated = await this.messages
+      .findOneAndUpdate(
+        { _id: message._id, recalledAt: null },
+        {
+          $set: {
+            recalledAt: now,
+            changedAt: now,
+            notify: MessageNotifyService.freshNotify(party.otherUserId),
+          },
+        },
+        { returnDocument: 'after' },
+      )
+      .exec();
+    return this.viewOne(updated ?? message, viewer, conversationSlug, party);
+  }
+
+  private async viewOne(
+    message: ConsultationMessage,
+    viewer: MessageViewer,
+    conversationSlug: string,
+    party: ConversationParty,
+  ): Promise<MessageView> {
+    const consultation = await this.activeConsultation(party.conversation.id);
+    const recalled = await this.recalledTargets([message]);
+    return this.toView(
+      message,
+      viewer.userId,
+      conversationSlug,
+      consultation,
+      recalled,
+    );
+  }
+
+  // The originals quoted by these messages that have since been recalled:
+  // a quote must not keep showing what its author took back.
+  private async recalledTargets(
+    rows: ConsultationMessage[],
+  ): Promise<Set<string>> {
+    const ids = [
+      ...new Set(
+        rows
+          .map((row) => row.replyTo?.messageId)
+          .filter((id): id is string => !!id && Types.ObjectId.isValid(id)),
+      ),
+    ];
+    if (ids.length === 0) return new Set();
+    const recalled = await this.messages
+      .find(
+        {
+          _id: { $in: ids.map((id) => new Types.ObjectId(id)) },
+          recalledAt: { $ne: null },
+        },
+        { _id: 1 },
+      )
+      .exec();
+    return new Set(recalled.map((row) => String(row._id)));
   }
 
   // The checks every outgoing message passes, whatever it carries: the
@@ -199,6 +490,7 @@ export class ConsultationMessagesService {
     const blocked = await this.sendBlockedReason(
       party.otherUserId,
       consultation,
+      consultation ? null : await this.endedConsultation(party.conversation.id),
     );
     if (blocked) {
       throw new BadRequestException(
@@ -229,6 +521,7 @@ export class ConsultationMessagesService {
       content: string;
       attachments: MessageAttachment[] | null;
       clientMessageId: string;
+      replyTo: MessageReplyTo | null;
     },
   ): Promise<MessageView> {
     const { party, consultation } = open;
@@ -248,6 +541,10 @@ export class ConsultationMessagesService {
         clientMessageId: body.clientMessageId,
         readAt: null,
         notify: MessageNotifyService.freshNotify(),
+        replyTo: body.replyTo,
+        reactions: [],
+        recalledAt: null,
+        changedAt: now,
       });
     } catch (error) {
       if ((error as { code?: number }).code !== MONGO_DUPLICATE_KEY)
@@ -264,10 +561,19 @@ export class ConsultationMessagesService {
         viewer.userId,
         conversationSlug,
         consultation,
+        await this.recalledTargets([existing]),
       );
     }
 
     await this.conversations.touch(party.conversation.id, now);
+    // A lawyer's first message once the consultation has started is them
+    // turning up (§4, "Vắng mặt"): what the no-show check looks for.
+    if (
+      viewer.isLawyer &&
+      consultation.status === ConsultationStatus.IN_PROGRESS
+    ) {
+      await this.recordJoin(consultation.id, viewer);
+    }
     // One in-app notification per thread while it is unread, so a burst
     // of messages does not bury the bell.
     await this.notifyOnce(
@@ -276,7 +582,13 @@ export class ConsultationMessagesService {
       conversationSlug,
       viewer.userId,
     );
-    return this.toView(saved, viewer.userId, conversationSlug, consultation);
+    return this.toView(
+      saved,
+      viewer.userId,
+      conversationSlug,
+      consultation,
+      await this.recalledTargets([saved]),
+    );
   }
 
   // The thread's messages, newest first. `before` is a message id to
@@ -308,17 +620,64 @@ export class ConsultationMessagesService {
       .limit(size)
       .exec();
     const consultation = await this.activeConsultation(party.conversation.id);
+    const recalled = await this.recalledTargets(rows);
     return {
       messages: rows.map((row) =>
-        this.toView(row, viewer.userId, conversationSlug, consultation),
+        this.toView(
+          row,
+          viewer.userId,
+          conversationSlug,
+          consultation,
+          recalled,
+        ),
       ),
       nextBefore:
         rows.length === size ? String(rows[rows.length - 1]._id) : null,
     };
   }
 
+  // What changed in the thread after `since` (a changedAt the room already
+  // holds), oldest change first. A room refetches only its newest page on
+  // a hint; one that has scrolled up asks this as well, so a reaction or
+  // a recall on a message above that page still reaches it.
+  async changes(
+    viewer: MessageViewer,
+    conversationSlug: string,
+    since: Date,
+    limit: number,
+  ): Promise<{ messages: MessageView[] }> {
+    const party = await this.conversations.findForParticipant(
+      conversationSlug,
+      viewer.userId,
+      viewer.isLawyer,
+    );
+    const rows = await this.messages
+      .find({
+        conversationId: party.conversation.id,
+        changedAt: { $gt: since },
+      })
+      .sort({ changedAt: 1 })
+      .limit(pageSize(limit))
+      .exec();
+    const consultation = await this.activeConsultation(party.conversation.id);
+    const recalled = await this.recalledTargets(rows);
+    return {
+      messages: rows.map((row) =>
+        this.toView(
+          row,
+          viewer.userId,
+          conversationSlug,
+          consultation,
+          recalled,
+        ),
+      ),
+    };
+  }
+
   // Reading the room marks what the other side sent as read, and records
-  // that this person turned up — the event the no-show check needs (§7).
+  // that the client turned up. The lawyer turns up by doing something —
+  // a message (store) or a call (ConsultationCallService.join) — not by
+  // looking (§4, "Vắng mặt").
   async open(viewer: MessageViewer, conversationSlug: string): Promise<void> {
     const party = await this.conversations.findForParticipant(
       conversationSlug,
@@ -331,13 +690,12 @@ export class ConsultationMessagesService {
         recipientId: viewer.userId,
         readAt: null,
       },
-      { $set: { readAt: new Date() } },
+      // changedAt too: the sender's "Đã xem" hangs off readAt.
+      { $set: { readAt: new Date(), changedAt: new Date() } },
     );
+    if (viewer.isLawyer) return;
     const consultation = await this.activeConsultation(party.conversation.id);
-    // Only once the consultation really started: opening the room in the
-    // early window must not count as turning up, or a lawyer who looks in
-    // five minutes before and then vanishes would pass the no-show check
-    // (§4, §7).
+    // Only once the consultation really started, the same as the lawyer.
     if (consultation?.status === ConsultationStatus.IN_PROGRESS) {
       await this.recordJoin(consultation.id, viewer);
     }
@@ -381,7 +739,7 @@ export class ConsultationMessagesService {
         id: String(row._id),
         conversationSlug: slugs.get(row.conversationId) ?? null,
         type: row.type,
-        content: row.content,
+        content: row.recalledAt ? '' : row.content,
         mine: row.senderId === viewerUserId,
         readAt: row.readAt,
         createdAt: row.createdAt,
@@ -414,10 +772,15 @@ export class ConsultationMessagesService {
       viewer.isLawyer,
     );
     const consultation = await this.activeConsultation(party.conversation.id);
+    const ended = consultation
+      ? null
+      : await this.endedConsultation(party.conversation.id);
     const blocked = await this.sendBlockedReason(
       party.otherUserId,
       consultation,
+      ended,
     );
+    const { roomGraceMinutes } = await this.platformSettings.get();
     const unread = await this.unreadByConversation(viewer.userId, [
       party.conversation.id,
     ]);
@@ -435,8 +798,12 @@ export class ConsultationMessagesService {
             serviceName: consultation.serviceName,
             startAt: consultation.startAt,
             endAt: consultation.endAt,
+            closesAt: roomClosesAt(consultation.endAt, roomGraceMinutes),
             hasStarted: consultation.status === ConsultationStatus.IN_PROGRESS,
           }
+        : null,
+      endedConsultation: ended
+        ? { slug: ended.slug, serviceName: ended.serviceName }
         : null,
       canSend: blocked === null,
       blockedReason: blocked,
@@ -474,59 +841,91 @@ export class ConsultationMessagesService {
     };
   }
 
-  // Every thread of this person, newest spoken first, with a preview.
-  async inbox(viewer: MessageViewer): Promise<ChatThread[]> {
-    const threads = await this.conversations.listWithOtherParty(
+  // One page of this person's threads, newest spoken first, with a
+  // preview — the web's thread column and the app's inbox load more as
+  // they scroll; `search` filters by the other side's name on the server,
+  // so it finds threads not loaded yet.
+  async inboxPage(
+    viewer: MessageViewer,
+    options: { cursor?: string; limit?: number; search?: string } = {},
+  ): Promise<ChatThreadPage> {
+    const limit = options.limit ?? INBOX_PAGE_SIZE;
+    // One extra row says whether another page exists, without counting.
+    const rows = await this.conversations.listWithOtherParty(
       viewer.userId,
       viewer.isLawyer,
+      {
+        limit: limit + 1,
+        after: options.cursor
+          ? decodeConversationCursor(options.cursor)
+          : undefined,
+        search: options.search,
+      },
     );
+    const page = rows.slice(0, limit);
+    return {
+      threads: await this.toThreads(viewer, page),
+      nextCursor:
+        rows.length > limit
+          ? encodeConversationCursor(page[page.length - 1].conversation)
+          : null,
+    };
+  }
+
+  private async toThreads(
+    viewer: MessageViewer,
+    threads: { conversation: Conversation; otherUserId: number }[],
+  ): Promise<ChatThread[]> {
     const ids = threads.map((thread) => thread.conversation.id);
-    const [unread, last] = await Promise.all([
+    const [unread, last, parties] = await Promise.all([
       this.unreadByConversation(viewer.userId, ids),
       this.lastMessages(ids),
+      this.otherParties(threads.map((thread) => thread.otherUserId)),
     ]);
-    return Promise.all(
-      threads.map(async (thread) => {
-        const preview = last.get(thread.conversation.id) ?? null;
-        return {
-          conversationSlug: thread.conversation.slug,
-          otherParty: await this.otherParty(thread.otherUserId),
-          lastMessage: preview
-            ? {
-                content: previewOfAttachments(
-                  preview.content,
-                  preview.attachments,
-                ),
-                mine: preview.senderId === viewer.userId,
-                createdAt: preview.createdAt,
-              }
-            : null,
-          unreadCount: unread.get(thread.conversation.id) ?? 0,
-        };
-      }),
+    return threads.map((thread) => {
+      const preview = last.get(thread.conversation.id) ?? null;
+      const mine = preview?.senderId === viewer.userId;
+      return {
+        conversationSlug: thread.conversation.slug,
+        otherParty: parties.get(thread.otherUserId) ?? partyOf(null, ''),
+        lastMessage: preview
+          ? {
+              content: preview.recalledAt
+                ? t('message.recalled')
+                : preview.call
+                  ? previewOfCall(preview.call, mine)
+                  : previewOfAttachments(preview.content, preview.attachments),
+              mine,
+              createdAt: preview.createdAt,
+            }
+          : null,
+        unreadCount: unread.get(thread.conversation.id) ?? 0,
+      };
+    });
+  }
+
+  // The other side of many threads in one query, rather than one per row.
+  private async otherParties(
+    userIds: number[],
+  ): Promise<Map<number, ChatParty>> {
+    if (userIds.length === 0) return new Map();
+    const users = await this.users.find({
+      where: { id: In([...new Set(userIds)]) },
+      select: ['id', 'name', 'avatarObjectKey', 'isActive', 'deletedAt'],
+      withDeleted: true,
+    });
+    return new Map(
+      users.map((user) => [user.id, partyOf(user, this.backendPublicUrl)]),
     );
   }
 
-  // A deleted account keeps its threads but not its name — the frontend
-  // shows "Tài khoản đã xoá" (§7). A blocked one keeps both, and only
-  // says it is inactive.
   private async otherParty(userId: number): Promise<ChatParty> {
     const user = await this.users.findOne({
       where: { id: userId },
       select: ['id', 'name', 'avatarObjectKey', 'isActive', 'deletedAt'],
       withDeleted: true,
     });
-    if (!user || user.deletedAt) {
-      return { name: null, avatarUrl: null, isDeleted: true, isActive: false };
-    }
-    return {
-      name: user.name,
-      avatarUrl: user.avatarObjectKey
-        ? `${this.backendPublicUrl}/${user.avatarObjectKey}`
-        : null,
-      isDeleted: false,
-      isActive: user.isActive,
-    };
+    return partyOf(user, this.backendPublicUrl);
   }
 
   async unreadCount(viewerUserId: number): Promise<number> {
@@ -575,10 +974,12 @@ export class ConsultationMessagesService {
   }
 
   // Why this thread's composer is closed, or null when it is open. The
-  // caller passes the live consultation it already looked up.
+  // caller passes the live consultation it already looked up, and when
+  // there is none the one whose room closed waiting for its outcome.
   async sendBlockedReason(
     otherUserId: number,
     consultation: Consultation | null,
+    ended: Consultation | null = null,
   ): Promise<SendBlockedReason | null> {
     // withDeleted, because a deleted account still shows in the thread as
     // "Tài khoản đã xoá" (§7) — it must be found to be refused.
@@ -589,14 +990,16 @@ export class ConsultationMessagesService {
     });
     if (!other || other.deletedAt) return 'recipient_deleted';
     if (!other.isActive) return 'recipient_inactive';
-    if (!consultation) return 'no_active_consultation';
-    return null;
+    if (consultation) return null;
+    return ended ? 'consultation_ended' : 'no_active_consultation';
   }
 
   // The consultation this thread may talk in right now: the one in
   // progress, or one that is confirmed and about to start — §1 opens the
   // room `joinEarlyMinutes` ahead, so the client can send the contract or
-  // some context before the clock starts.
+  // some context before the clock starts. One in progress only until its
+  // room closes, `roomGraceMinutes` after the end (§4, "Kết thúc"); it
+  // stays in progress until the outcome comes, but nobody talks in it.
   //
   // The EXCLUDE constraints of §3.2 keep live consultations from
   // overlapping, but back-to-back ones mean both can qualify at once (the
@@ -605,12 +1008,17 @@ export class ConsultationMessagesService {
   async activeConsultation(
     conversationId: number,
   ): Promise<Consultation | null> {
-    const opensFrom = new Date(
-      Date.now() + (await this.roomOpensBeforeMinutes()) * 60_000,
-    );
+    const { joinEarlyMinutes, roomGraceMinutes } =
+      await this.platformSettings.get();
+    const now = new Date();
+    const opensFrom = new Date(now.getTime() + joinEarlyMinutes * 60_000);
     const candidates = await this.consultations.find({
       where: [
-        { conversationId, status: ConsultationStatus.IN_PROGRESS },
+        {
+          conversationId,
+          status: ConsultationStatus.IN_PROGRESS,
+          endAt: MoreThan(roomOpenEndAfter(now, roomGraceMinutes)),
+        },
         {
           conversationId,
           status: ConsultationStatus.CONFIRMED,
@@ -628,6 +1036,32 @@ export class ConsultationMessagesService {
     );
   }
 
+  // The consultation of this thread whose room has closed with the outcome
+  // still to come — what the composer explains itself with, and where the
+  // lawyer is sent to write the outcome. The latest one, should there be
+  // several.
+  //
+  // Awaiting it, or still in progress past the closing time for the minute
+  // before the cron moves it.
+  async endedConsultation(
+    conversationId: number,
+  ): Promise<Consultation | null> {
+    const { roomGraceMinutes } = await this.platformSettings.get();
+    return this.consultations.findOne({
+      where: [
+        { conversationId, status: ConsultationStatus.AWAITING_SUMMARY },
+        {
+          conversationId,
+          status: ConsultationStatus.IN_PROGRESS,
+          endAt: LessThanOrEqual(
+            roomOpenEndAfter(new Date(), roomGraceMinutes),
+          ),
+        },
+      ],
+      order: { endAt: 'DESC' },
+    });
+  }
+
   async roomOpensBeforeMinutes(): Promise<number> {
     const { joinEarlyMinutes } = await this.platformSettings.get();
     return joinEarlyMinutes;
@@ -638,7 +1072,10 @@ export class ConsultationMessagesService {
     viewerUserId: number,
     conversationSlug: string,
     consultation: Consultation | null,
+    recalledTargets: Set<string>,
   ): MessageView {
+    const recalled = !!message.recalledAt;
+    const replyTo = message.replyTo;
     return {
       id: String(message._id),
       conversationSlug,
@@ -647,11 +1084,40 @@ export class ConsultationMessagesService {
           ? consultation.slug
           : null,
       type: message.type,
-      content: message.content,
-      attachments: this.toAttachmentViews(message.attachments),
+      content: recalled ? '' : message.content,
+      attachments: recalled
+        ? null
+        : this.toAttachmentViews(message.attachments),
       mine: message.senderId === viewerUserId,
       readAt: message.readAt,
       createdAt: message.createdAt,
+      replyTo:
+        recalled || !replyTo
+          ? null
+          : {
+              messageId: replyTo.messageId,
+              mine: replyTo.senderId === viewerUserId,
+              excerpt: recalledTargets.has(replyTo.messageId)
+                ? ''
+                : replyTo.excerpt,
+              hasAttachments: replyTo.hasAttachments,
+              type: replyTo.type,
+              recalled: recalledTargets.has(replyTo.messageId),
+            },
+      reactions: recalled
+        ? []
+        : (message.reactions ?? []).map((reaction) => ({
+            emoji: reaction.emoji,
+            mine: reaction.userId === viewerUserId,
+          })),
+      recalled,
+      changedAt: message.changedAt ?? message.createdAt,
+      call: message.call
+        ? {
+            outcome: message.call.outcome,
+            durationSeconds: message.call.durationSeconds,
+          }
+        : null,
     };
   }
 
@@ -667,6 +1133,8 @@ export class ConsultationMessagesService {
       mimeType: attachment.mimeType,
       size: attachment.size,
       url: this.attachments.viewUrl(attachment.objectKey),
+      durationMs: attachment.durationMs ?? null,
+      waveform: attachment.waveform ?? null,
     }));
   }
 
@@ -771,10 +1239,18 @@ export interface ChatRoom {
     serviceName: string;
     startAt: Date;
     endAt: Date;
+    // When the room closes: the end plus roomGraceMinutes (§4, "Kết
+    // thúc"). Between the two the frontend counts down to it; at it the
+    // composer and the call close, which the next fetch of the room says.
+    closesAt: Date;
     // False while the room is open ahead of the start time (§1,
     // joinEarlyMinutes), so the frontend can word it as "starting soon".
     hasStarted: boolean;
   } | null;
+  // The consultation whose room closed waiting for its outcome, when that
+  // is why the composer is closed (consultation_ended): the lawyer's way
+  // to the outcome form, the client's "the lawyer will send it".
+  endedConsultation: { slug: string; serviceName: string } | null;
   canSend: boolean;
   blockedReason: SendBlockedReason | null;
   // How many minutes before the start the room opens, for the line shown
@@ -796,6 +1272,35 @@ export interface ChatThread {
   unreadCount: number;
 }
 
+export interface ChatThreadPage {
+  threads: ChatThread[];
+  // Pass back as `cursor` for the next page; null after the last one.
+  nextCursor: string | null;
+}
+
+// A deleted account keeps its threads but not its name — the frontend
+// shows "Tài khoản đã xoá" (§7). A blocked one keeps both, and only says
+// it is inactive.
+function partyOf(
+  user: Pick<
+    User,
+    'name' | 'avatarObjectKey' | 'isActive' | 'deletedAt'
+  > | null,
+  backendPublicUrl: string,
+): ChatParty {
+  if (!user || user.deletedAt) {
+    return { name: null, avatarUrl: null, isDeleted: true, isActive: false };
+  }
+  return {
+    name: user.name,
+    avatarUrl: user.avatarObjectKey
+      ? `${backendPublicUrl}/${user.avatarObjectKey}`
+      : null,
+    isDeleted: false,
+    isActive: user.isActive,
+  };
+}
+
 // An open call, told from the person's side rather than a room's, so the
 // frontend can ring on any page and know where to send them.
 export interface CurrentCallView {
@@ -804,4 +1309,14 @@ export interface CurrentCallView {
   serviceName: string;
   otherParty: ChatParty;
   call: ActiveCall;
+}
+
+// "12,40,85" → [12, 40, 85]; anything else is refused. The DTO already
+// checks the shape on the HTTP path; this also guards direct callers.
+export function parseWaveform(waveform: string | null): number[] | null {
+  if (waveform == null || waveform === '') return null;
+  if (!VOICE_WAVEFORM_PATTERN.test(waveform)) {
+    throw new BadRequestException(t('message.voiceWaveformInvalid'));
+  }
+  return waveform.split(',').map(Number);
 }

@@ -1,11 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   AlertCircle,
   Calendar,
-  CheckCircle2,
   Loader2,
   Lock,
   Mail,
@@ -13,10 +11,13 @@ import {
   User,
 } from "lucide-react";
 
+import Link from "next/link";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VerificationEmailSent } from "@/components/auth/verification-email";
 import { getApiErrorMessage } from "@/lib/api-error";
-import { loginPathFor } from "@/lib/portal";
+import { legalHref } from "@/lib/legal";
 import {
   getDateOfBirthError,
   getEmailError,
@@ -28,6 +29,7 @@ import {
   register as registerRequest,
   registerLawyer as registerLawyerRequest,
 } from "@/services/auth.service";
+import { useRedirectSignedIn } from "@/hooks/use-redirect-signed-in";
 import { useTranslation } from "@/hooks/use-translation";
 
 type FieldErrors = {
@@ -37,17 +39,19 @@ type FieldErrors = {
   dateOfBirth?: string;
   password?: string;
   confirmPassword?: string;
+  acceptTerms?: string;
 };
 
 // The sign-up form of /register (clients) and /lawyer/register; each page
-// draws its own frame. A new account then signs in on its own page.
+// draws its own frame. A new account has to open the link Keycloak emails
+// before it can sign in, so success turns the form into "check your email".
 export function RegisterForm({
   accountType,
 }: {
   accountType: "user" | "lawyer";
 }) {
-  const router = useRouter();
   const { t } = useTranslation();
+  useRedirectSignedIn();
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -55,9 +59,13 @@ export function RegisterForm({
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  // Never ticked in advance: consent has to be the person's own act (Luật
+  // Bảo vệ dữ liệu cá nhân 91/2025, Điều 9).
+  const [acceptTerms, setAcceptTerms] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  // The address the confirmation link went to, once signed up.
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const validate = (): FieldErrors => {
@@ -92,6 +100,7 @@ export function RegisterForm({
         : confirmPassword !== password
           ? t("common.passwordMismatch")
           : undefined,
+      acceptTerms: acceptTerms ? undefined : t("legal.required"),
     };
 
     return errors;
@@ -100,7 +109,6 @@ export function RegisterForm({
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setSuccess(false);
 
     const errors = validate();
     setFieldErrors(errors);
@@ -119,9 +127,9 @@ export function RegisterForm({
         phone,
         password,
         dateOfBirth,
+        acceptTerms,
       });
-      setSuccess(true);
-      setTimeout(() => router.push(loginPathFor(accountType)), 900);
+      setSentTo(email.trim());
     } catch (err: unknown) {
       const serverErrorMessage = getApiErrorMessage(err);
       setError(serverErrorMessage || t("register.createError"));
@@ -130,23 +138,16 @@ export function RegisterForm({
     }
   };
 
+  if (sentTo) {
+    return <VerificationEmailSent email={sentTo} portal={accountType} />;
+  }
+
   return (
     <form className="space-y-5" onSubmit={handleRegister} noValidate>
       {error && (
         <div className="p-3 bg-destructive/10 text-destructive border border-destructive/20 rounded-lg text-sm flex items-center gap-2">
           <AlertCircle className="w-5 h-5 shrink-0" />
           <p>{error}</p>
-        </div>
-      )}
-
-      {success && (
-        <div className="p-3 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-sm flex items-center gap-2">
-          <CheckCircle2 className="w-5 h-5 shrink-0" />
-          <p>
-            {accountType === "lawyer"
-              ? t("register.lawyerSuccessMessage")
-              : t("register.successMessage")}
-          </p>
         </div>
       )}
 
@@ -283,6 +284,48 @@ export function RegisterForm({
         <FieldError message={fieldErrors.confirmPassword} />
       </div>
 
+      <div>
+        <label className="flex items-start gap-2.5 text-sm text-foreground">
+          <input
+            type="checkbox"
+            data-testid="register-accept-terms"
+            checked={acceptTerms}
+            onChange={(e) => setAcceptTerms(e.target.checked)}
+            disabled={isLoading}
+            aria-invalid={Boolean(fieldErrors.acceptTerms)}
+            className="mt-0.5 size-4 shrink-0 accent-primary"
+          />
+          <span className="leading-relaxed">
+            {t("legal.agreePrefix")}{" "}
+            <TermsLink href={legalHref("terms-of-use")}>
+              {t("legal.termsOfUse")}
+            </TermsLink>
+            {accountType === "lawyer" ? (
+              <>
+                {", "}
+                <TermsLink href={legalHref("privacy-policy")}>
+                  {t("legal.privacyPolicy")}
+                </TermsLink>{" "}
+                {t("legal.and")}{" "}
+                <TermsLink href={legalHref("lawyer-terms")}>
+                  {t("legal.lawyerTerms")}
+                </TermsLink>
+              </>
+            ) : (
+              <>
+                {" "}
+                {t("legal.and")}{" "}
+                <TermsLink href={legalHref("privacy-policy")}>
+                  {t("legal.privacyPolicy")}
+                </TermsLink>
+              </>
+            )}
+            .
+          </span>
+        </label>
+        <FieldError message={fieldErrors.acceptTerms} />
+      </div>
+
       <Button
         type="submit"
         className="w-full h-11 rounded-lg transition-colors"
@@ -298,6 +341,26 @@ export function RegisterForm({
         )}
       </Button>
     </form>
+  );
+}
+
+// A document opens in a new tab so the form keeps what was typed.
+export function TermsLink({
+  href,
+  children,
+}: {
+  href: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <Link
+      href={href}
+      target="_blank"
+      rel="noopener"
+      className="font-medium text-primary underline underline-offset-2"
+    >
+      {children}
+    </Link>
   );
 }
 

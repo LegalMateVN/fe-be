@@ -1,10 +1,17 @@
 import {
+  RebookLawyerState,
   bookingEnd,
   findBookingTimeViolation,
   instantRespondBy,
+  isRebookable,
+  rebookOffer,
   scheduledRespondBy,
   splitPrice,
 } from './consultation-booking.rules';
+import {
+  ConsultationMode,
+  ConsultationStatus,
+} from './enums/consultation.enums';
 
 describe('findBookingTimeViolation', () => {
   const rules = { slotStepMinutes: 30, scheduleHorizonDays: 14 };
@@ -120,5 +127,120 @@ describe('instantRespondBy', () => {
     expect(instantRespondBy(new Date('2026-10-28T03:00:00Z'), 120)).toEqual(
       new Date('2026-10-28T03:02:00Z'),
     );
+  });
+});
+
+describe('isRebookable', () => {
+  it('offers booking again once the consultation is over', () => {
+    expect(isRebookable(ConsultationStatus.COMPLETED)).toBe(true);
+    expect(isRebookable(ConsultationStatus.CANCELLED)).toBe(true);
+    expect(isRebookable(ConsultationStatus.REJECTED)).toBe(true);
+    expect(isRebookable(ConsultationStatus.EXPIRED)).toBe(true);
+  });
+
+  it('stays quiet while the room is still the place to write', () => {
+    expect(isRebookable(ConsultationStatus.REQUESTED)).toBe(false);
+    expect(isRebookable(ConsultationStatus.CONFIRMED)).toBe(false);
+    expect(isRebookable(ConsultationStatus.IN_PROGRESS)).toBe(false);
+  });
+
+  it('stays quiet on a disputed one, which is settled with an admin first', () => {
+    expect(isRebookable(ConsultationStatus.DISPUTED)).toBe(false);
+  });
+});
+
+describe('rebookOffer', () => {
+  const PREVIOUS_SERVICE = 7;
+  const open: RebookLawyerState = {
+    isApproved: true,
+    isAcceptingRequests: true,
+    isAccountOpen: true,
+    activeServices: [
+      { id: 4, allowsInstant: true },
+      { id: PREVIOUS_SERVICE, allowsInstant: true },
+    ],
+    isAvailableNow: false,
+  };
+  const scheduled = {
+    serviceId: PREVIOUS_SERVICE,
+    mode: ConsultationMode.SCHEDULED,
+  };
+  const instant = {
+    serviceId: PREVIOUS_SERVICE,
+    mode: ConsultationMode.INSTANT,
+  };
+
+  it('opens the panel on the package the consultation used', () => {
+    expect(rebookOffer(scheduled, open)).toEqual({
+      serviceId: PREVIOUS_SERVICE,
+      mode: ConsultationMode.SCHEDULED,
+      blockedReason: null,
+    });
+  });
+
+  it('opens the instant half when another instant request would be taken now', () => {
+    expect(rebookOffer(instant, { ...open, isAvailableNow: true })).toEqual({
+      serviceId: PREVIOUS_SERVICE,
+      mode: ConsultationMode.INSTANT,
+      blockedReason: null,
+    });
+  });
+
+  it('falls back to scheduling when the lawyer is not reachable right now', () => {
+    expect(rebookOffer(instant, open).mode).toBe(ConsultationMode.SCHEDULED);
+  });
+
+  it('falls back to scheduling when the package no longer takes instant requests', () => {
+    const noInstant = {
+      ...open,
+      isAvailableNow: true,
+      activeServices: [{ id: PREVIOUS_SERVICE, allowsInstant: false }],
+    };
+    expect(rebookOffer(instant, noInstant).mode).toBe(
+      ConsultationMode.SCHEDULED,
+    );
+  });
+
+  it('keeps a booked consultation on scheduling even when the lawyer is free now', () => {
+    expect(rebookOffer(scheduled, { ...open, isAvailableNow: true }).mode).toBe(
+      ConsultationMode.SCHEDULED,
+    );
+  });
+
+  it('leaves the package to the panel when that one is retired', () => {
+    const retired = {
+      ...open,
+      activeServices: [{ id: 4, allowsInstant: true }],
+    };
+    expect(rebookOffer(scheduled, retired)).toEqual({
+      serviceId: null,
+      mode: ConsultationMode.SCHEDULED,
+      blockedReason: null,
+    });
+  });
+
+  it('refuses a lawyer who cannot be hired: unapproved, locked or closed', () => {
+    const refused = {
+      serviceId: null,
+      mode: ConsultationMode.SCHEDULED,
+      blockedReason: 'lawyer_unavailable',
+    };
+    expect(rebookOffer(scheduled, { ...open, isApproved: false })).toEqual(
+      refused,
+    );
+    expect(rebookOffer(scheduled, { ...open, isAccountOpen: false })).toEqual(
+      refused,
+    );
+    expect(
+      rebookOffer(scheduled, { ...open, isAcceptingRequests: false }),
+    ).toEqual(refused);
+  });
+
+  it('refuses a lawyer with no package left, before looking at the old one', () => {
+    expect(rebookOffer(scheduled, { ...open, activeServices: [] })).toEqual({
+      serviceId: null,
+      mode: ConsultationMode.SCHEDULED,
+      blockedReason: 'no_service',
+    });
   });
 });

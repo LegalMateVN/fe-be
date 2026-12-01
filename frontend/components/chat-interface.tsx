@@ -27,16 +27,16 @@ import {
   MessageSquare,
   Mic,
   MoreHorizontal,
+  PanelLeftClose,
+  PanelLeftOpen,
   Paperclip,
   Pin,
-  Plus,
   RotateCcw,
-  Scale,
   Search,
   Send,
   Square,
+  SquarePen,
   Trash2,
-  User,
   X,
   Zap,
 } from "lucide-react";
@@ -46,6 +46,12 @@ import ReactMarkdown from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import remarkGfm from "remark-gfm";
 
+import {
+  AnswerFeedback,
+  canRateMessage,
+} from "@/components/answer-feedback";
+import { BrandMark } from "@/components/brand-mark";
+import { AnswerLinks } from "@/components/answer-links";
 import { BookingDraftCard } from "@/components/booking-draft-card";
 import { ChatAttachmentViewer } from "@/components/chat-attachment-viewer";
 import { DocumentCitationViewer } from "@/components/document-citation-viewer";
@@ -70,7 +76,9 @@ import { Dialog, DialogClose, DialogContent } from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSub,
@@ -84,9 +92,14 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
+import { useVoiceInput, VOICE_INPUT_ERROR_KEY } from "@/hooks/use-voice-input";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { CitationHints } from "@/lib/document-viewer/citation-match";
-import { interpolate, translate } from "@/lib/i18n/translations";
+import {
+  interpolate,
+  translate,
+  type TranslationKey,
+} from "@/lib/i18n/translations";
 import { buildOfficeViewerUrl } from "@/lib/office-viewer-url";
 import { stripDiacritics } from "@/lib/utils";
 import * as chatService from "@/services/chat.service";
@@ -106,8 +119,39 @@ import { usePathname, useRouter } from "next/navigation";
 
 const SEARCH_DEBOUNCE_MS = 500;
 
-// The full-page assistant; "/" is the public home page.
+// The client's full-page assistant; "/" is the public home page. The
+// lawyer portal and the admin area have their own (/lawyer/assistant,
+// /admin/assistant), see ChatInterfaceProps.
 const ASSISTANT_PATH = "/assistant";
+
+// A lawyer or an admin asks about their own work too (staff-ai-assistant.md):
+// their own greeting, and suggestions about their data, one question per
+// kind of tool (§5 for lawyers, §11 for admins).
+const STAFF_COPY: Record<
+  "lawyer" | "admin",
+  { welcome: TranslationKey; subtitle: TranslationKey; questions: TranslationKey[] }
+> = {
+  lawyer: {
+    welcome: "staffAssistant.welcome",
+    subtitle: "staffAssistant.subtitle",
+    questions: [
+      "staffAssistant.qSchedule",
+      "staffAssistant.qEarnings",
+      "staffAssistant.qPending",
+      "staffAssistant.qClients",
+    ],
+  },
+  admin: {
+    welcome: "adminAssistant.welcome",
+    subtitle: "adminAssistant.subtitle",
+    questions: [
+      "adminAssistant.qPending",
+      "adminAssistant.qRevenue",
+      "adminAssistant.qTopLawyers",
+      "adminAssistant.qAreas",
+    ],
+  },
+};
 
 
 // Source-viewer panel width (px) — default matches the old "sm:w-150"
@@ -516,6 +560,22 @@ function buildAnswerMarkdownComponents(
       const badgeClassName =
         "ml-1 inline-flex h-4 min-w-4 -translate-y-[1px] items-center justify-center rounded-full px-1 align-middle text-[10px] font-semibold leading-none no-underline transition-colors";
 
+      if (citation?.url) {
+        // A web search result (see Citation.source_type) — no document
+        // to open in the side panel, so link to the original page.
+        return (
+          <a
+            href={citation.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={citation.site ?? citation.document_title ?? undefined}
+            className={`${badgeClassName} cursor-pointer bg-amber-500/15 text-amber-700 hover:bg-amber-500/25 dark:text-amber-300`}
+          >
+            {displayNumber}
+          </a>
+        );
+      }
+
       if (!citation || !citation.document_id) {
         return (
           <span className={`${badgeClassName} bg-muted text-muted-foreground`}>
@@ -576,6 +636,32 @@ function AnswerSources({
               citation.text ||
               citation.document_title ||
               translate(answerLocale, "chat.citationFallback");
+
+            if (citation.url) {
+              // A web search result — opens the original page in a new
+              // tab, tagged so it isn't mistaken for LegalMateVN's own
+              // legal document store.
+              return (
+                <p
+                  key={cIdx}
+                  className="leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-foreground"
+                >
+                  <span className="mr-1 text-muted-foreground">{cIdx + 1}.</span>
+                  <span className="mr-1.5 inline-flex -translate-y-[1px] items-center rounded-full bg-amber-500/15 px-1.5 py-0.5 align-middle text-[10px] font-semibold leading-none text-amber-700 dark:text-amber-300">
+                    {translate(answerLocale, "chat.webSource")}
+                  </span>
+                  <a
+                    href={citation.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title={translate(answerLocale, "chat.webSourceHint")}
+                    className="text-primary underline underline-offset-2"
+                  >
+                    {label}
+                  </a>
+                </p>
+              );
+            }
 
             // No longer repeats "Nguồn:" before every line — the collapse
             // button above already makes it clear this is the source list
@@ -922,20 +1008,36 @@ interface ChatInterfaceProps {
   // REAL ID is needed must resolve it via resolvedRouteSessionId, not use
   // this value directly.
   routeSessionId?: string;
-  // Both fill their container. "page" = the full /assistant page, under
+  // All fill their container. "page" = the full /assistant page, under
   // the site header (components/site/site-shell.tsx), which also has the
-  // account menu. "widget" = the floating panel on public pages
-  // (components/chat-widget.tsx): the session list and source viewer
-  // overlay the chat instead of pushing it, and switching sessions never
-  // changes the URL.
-  variant?: "page" | "widget";
+  // account menu. "widget" = the floating panel (components/chat-widget.tsx):
+  // the session list and source viewer overlay the chat instead of pushing
+  // it, and switching sessions never changes the URL. "overlay" = laid out
+  // like the page, but over another page of the admin area
+  // (components/assistant-overlay.tsx), so like the widget it never
+  // changes the URL, and it has a close button.
+  variant?: "page" | "widget" | "overlay";
+  // Where the full page lives: "/assistant" for clients, "/lawyer/assistant"
+  // in the lawyer portal, "/admin/assistant" in the admin area. Sessions
+  // open at `${basePath}/sessions/[slug]`, and the widget's expand button
+  // goes there unless `onExpand` is given.
+  basePath?: string;
+  // The widget's expand button, when it opens something else than the
+  // full page (the portals' overlay).
+  onExpand?: () => void;
 }
 
 export default function ChatInterface({
   routeSessionId,
   variant = "page",
+  basePath = ASSISTANT_PATH,
+  onExpand,
 }: ChatInterfaceProps) {
+  // The small panel's layout.
   const isWidget = variant === "widget";
+  // Shown over another page: the conversation lives in chat-widget-store
+  // rather than in the URL, and the tab title is that page's.
+  const isDetached = variant !== "page";
   const messages = useChatStore(
     (state) =>
       state.messagesBySession[state.activeSessionId ?? NEW_SESSION_KEY] ??
@@ -1004,6 +1106,7 @@ export default function ChatInterface({
     (state) => state.setSessionSlug,
   );
   const closeWidget = useChatWidgetStore((state) => state.close);
+  const collapseOverlay = useChatWidgetStore((state) => state.collapse);
 
   const router = useRouter();
   const pathname = usePathname();
@@ -1131,161 +1234,19 @@ export default function ChatInterface({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
-  // Voice input via the browser's built-in Web Speech API (Chrome:
-  // webkitSpeechRecognition — does NOT need calling any external API/
-  // library, recognition runs directly on the user's machine through the
-  // browser). Safari/Firefox don't fully support it yet, so its existence
-  // is always checked before use, treated as a "use it if available"
-  // feature rather than a requirement.
-  const [isVoiceListening, setIsVoiceListening] = useState(false);
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
-  // The "committed" portion of text (including anything typed by hand
-  // before clicking the mic) — the current recognition pass's interim
-  // (not-yet-isFinal) result is APPENDED here on every re-render of the
-  // input, NEVER overwritten, so existing text is never lost.
-  const voiceBaseTextRef = useRef<string>("");
-
-  const stopVoiceInput = () => {
-    const recognition = recognitionRef.current;
-    if (!recognition) return;
-
-    // Removes the handlers BEFORE stopping — stop() doesn't cancel
-    // instantly, the browser still finishes processing the buffered audio
-    // segment and fires additional onresult/onend events afterward
-    // (asynchronously). Without removing them, this delayed result would
-    // still land in the input via handleInputChange — even after the
-    // input was already cleared to send the message right after clicking
-    // stop (a bug that actually happened: after sending, the text was
-    // still sitting in the input, because a delayed onresult overwrote it
-    // right after setInputValue("")).
-    recognition.onresult = null;
-    recognition.onerror = null;
-    recognition.onend = null;
-    recognitionRef.current = null;
-    setIsVoiceListening(false);
-
-    try {
-      recognition.stop();
-    } catch (err) {
-      // The instance may already be in a broken/invalid state — the state
-      // above has already been cleaned up so this has no effect, just log
-      // it for awareness.
-      console.error("SpeechRecognition stop failed", err);
-    }
-  };
-
-  const startVoiceInput = () => {
-    const SpeechRecognitionCtor =
-      window.SpeechRecognition ?? window.webkitSpeechRecognition;
-
-    if (!SpeechRecognitionCtor) {
-      setVoiceError(t("chat.voiceInputUnsupported"));
-      return;
-    }
-
-    // Guards against clicking to start again while the PREVIOUS session
-    // hasn't finished cleaning up yet (Chrome sometimes takes a beat
-    // between calling stop() and actually releasing the old recording
-    // session) — start()-ing a NEW instance at that moment easily throws
-    // "already started"/InvalidStateError. Proactively abort() the old
-    // instance first, without waiting for its onend anymore.
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.abort();
-      } catch {
-        // Already in a broken state, so just ignore it.
-      }
-      recognitionRef.current = null;
-    }
-
-    setVoiceError(null);
-    const recognition = new SpeechRecognitionCtor();
-    recognition.lang = locale === "vi" ? "vi-VN" : "en-US";
-    recognition.continuous = true;
-    recognition.interimResults = true;
-
-    voiceBaseTextRef.current = inputValue ? `${inputValue.trimEnd()} ` : "";
-
-    recognition.onresult = (event) => {
-      let finalTranscript = "";
-      let interimTranscript = "";
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const transcript = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          finalTranscript += transcript;
-        } else {
-          interimTranscript += transcript;
-        }
-      }
-      if (finalTranscript) {
-        voiceBaseTextRef.current += `${finalTranscript} `;
-      }
-      handleInputChange(
-        `${voiceBaseTextRef.current}${interimTranscript}`.trimEnd(),
-      );
-    };
-
-    // "no-speech" (silence for too long) happens frequently and
-    // naturally, whenever the user pauses mid-sentence to think — NOT
-    // treated as an error to report to the user, just lets onend (always
-    // fires right after onerror per spec) return the mic button to its
-    // resting state on its own.
-    recognition.onerror = (event) => {
-      if (event.error === "no-speech" || event.error === "aborted") return;
-      setVoiceError(
-        event.error === "not-allowed" || event.error === "service-not-allowed"
-          ? t("chat.voiceInputPermissionDenied")
-          : t("chat.voiceInputError"),
-      );
-    };
-
-    // Compares identity against the exact instance created in THIS call
-    // before clearing state — if the user clicks to restart very quickly,
-    // the OLD instance's onend event (already replaced by a new instance
-    // in recognitionRef.current) can arrive late and wrongly overwrite
-    // the state of the NEW session that's now running.
-    recognition.onend = () => {
-      if (recognitionRef.current === recognition) {
-        recognitionRef.current = null;
-        setIsVoiceListening(false);
-      }
-    };
-
-    try {
-      recognitionRef.current = recognition;
-      recognition.start();
-      setIsVoiceListening(true);
-    } catch (err) {
-      console.error("SpeechRecognition start failed", err);
-      recognitionRef.current = null;
-      setIsVoiceListening(false);
-      setVoiceError(t("chat.voiceInputError"));
-    }
-  };
-
-  const handleMicClick = () => {
-    if (isVoiceListening) {
-      stopVoiceInput();
-    } else {
-      startVoiceInput();
-    }
-  };
-
-  // Stops recording if the component unmounts partway through (switching
-  // session/route) — recognition.onend already sets isVoiceListening =
-  // false in the normal case, but this effect ensures the mic is actually
-  // turned off (not just the state) when leaving the page.
-  useEffect(() => {
-    return () => {
-      try {
-        recognitionRef.current?.abort();
-      } catch {
-        // The component is unmounting, no one reads the state anymore —
-        // ignore it.
-      }
-    };
-  }, []);
+  // Voice input via the browser's built-in Web Speech API, shared with the
+  // consultation chat's composer (hooks/use-voice-input.ts).
+  const voiceInput = useVoiceInput({
+    locale,
+    text: inputValue,
+    onText: handleInputChange,
+  });
+  const isVoiceListening = voiceInput.listening;
+  const voiceError = voiceInput.error
+    ? t(VOICE_INPUT_ERROR_KEY[voiceInput.error])
+    : null;
+  const stopVoiceInput = voiceInput.stop;
+  const handleMicClick = voiceInput.toggle;
   const [copiedMessageId, setCopiedMessageId] = useState<
     string | number | null
   >(null);
@@ -1295,6 +1256,12 @@ export default function ChatInterface({
   const [exportingMessageId, setExportingMessageId] = useState<
     string | number | null
   >(null);
+  // Why the last export of a message failed, shown under that answer —
+  // it used to fail silently, the spinner just stopping.
+  const [exportError, setExportError] = useState<{
+    messageId: string | number;
+    message: string;
+  } | null>(null);
   const [searchQuery, setSearchQuery] = useState<string>("");
   const debouncedSearchQuery = useDebouncedValue(
     searchQuery,
@@ -1470,7 +1437,7 @@ export default function ChatInterface({
     (chat) => chat.id === activeSessionId,
   )?.title;
   // The widget sits on another page, which keeps its own tab title.
-  useDocumentTitle(isWidget ? null : activeSessionTitle || "LegalMateVN AI");
+  useDocumentTitle(isDetached ? null : activeSessionTitle || "LegalMateVN AI");
 
   // The current browser/OS's real scrollbar width (varies by machine, and
   // is 0 when the content isn't tall enough to scroll yet) — measured
@@ -1515,6 +1482,13 @@ export default function ChatInterface({
   }, [isNewConversation]);
 
   const userName = user?.name || t("common.user");
+  // Staff get their own greeting and suggestions, and "Xem chi tiết" cards
+  // under answers about their data; they are never pointed to lawyers.
+  const staffCopy =
+    user?.role === "lawyer" || user?.role === "admin"
+      ? STAFF_COPY[user.role]
+      : null;
+  const suggestedQuestions = staffCopy?.questions.map((key) => t(key));
 
   useEffect(() => {
     fetchSessions();
@@ -1586,7 +1560,7 @@ export default function ChatInterface({
   // above remains the ONLY place writing to the store based on the URL,
   // so there's no longer 2 effects fighting over deciding the URL/store.
   const navigateToSession = (id: number | null) => {
-    if (isWidget) {
+    if (isDetached) {
       // Same effect as a route change, minus the URL: the widget passes
       // sessionSlug back in as routeSessionId.
       const slug =
@@ -1598,7 +1572,7 @@ export default function ChatInterface({
       return;
     }
     if (!id || id <= 0) {
-      if (pathname !== ASSISTANT_PATH) router.replace(ASSISTANT_PATH);
+      if (pathname !== basePath) router.replace(basePath);
       return;
     }
     // A session that was just created/selected always already exists
@@ -1611,22 +1585,24 @@ export default function ChatInterface({
     const slug = useChatStore
       .getState()
       .chatHistory.find((chat) => chat.id === id)?.slug;
-    const target = `${ASSISTANT_PATH}/sessions/${slug ?? id}`;
+    const target = `${basePath}/sessions/${slug ?? id}`;
     if (pathname !== target) router.replace(target);
   };
 
   // The full page tells the widget which conversation is open, so going
   // back to the home page continues it in the widget.
   useEffect(() => {
-    if (!isWidget) setWidgetSessionSlug(routeSessionId);
-  }, [isWidget, routeSessionId, setWidgetSessionSlug]);
+    if (!isDetached) setWidgetSessionSlug(routeSessionId);
+  }, [isDetached, routeSessionId, setWidgetSessionSlug]);
 
   const handleExpandWidget = () => {
+    if (onExpand) {
+      onExpand();
+      return;
+    }
     closeWidget();
     router.push(
-      routeSessionId
-        ? `${ASSISTANT_PATH}/sessions/${routeSessionId}`
-        : ASSISTANT_PATH,
+      routeSessionId ? `${basePath}/sessions/${routeSessionId}` : basePath,
     );
   };
   // Sends, then shows the session the message went to. The page changes
@@ -1639,7 +1615,7 @@ export default function ChatInterface({
     text: string,
     attachmentsToSend?: AttachmentPayload[],
   ) => {
-    if (!isWidget) {
+    if (!isDetached) {
       await sendMessage(text, attachmentsToSend);
       navigateToSession(useChatStore.getState().activeSessionId);
       return;
@@ -2180,6 +2156,12 @@ export default function ChatInterface({
   ) => {
     if (!activeSessionId) return;
 
+    // Opened right in the click: a window opened after the await below is
+    // no longer part of the tap, and Safari (iPhone and Mac) blocks it as
+    // a pop-up. It gets its address once the file is ready.
+    const viewer = mode === "view" ? window.open("", "_blank") : null;
+    if (viewer) viewer.opener = null;
+    setExportError(null);
     setExportingMessageId(messageId);
     try {
       const url = await chatService.getMessageExportUrl(
@@ -2187,7 +2169,10 @@ export default function ChatInterface({
         messageId,
       );
       if (mode === "download") {
-        window.open(url, "_blank");
+        // This tab, not a new one: the file comes back as an attachment,
+        // so the page stays where it is, and there is no pop-up for a
+        // browser to block.
+        window.location.assign(url);
       } else {
         // "disposition=inline" tells the raw-file route (see
         // ChatMessageExportPublicController.getRawFile) to serve with
@@ -2197,12 +2182,16 @@ export default function ChatInterface({
         // branch above, which needs "attachment" to force-save with the
         // right file name.
         const viewUrl = `${url}${url.includes("?") ? "&" : "?"}disposition=inline`;
-        window.open(buildOfficeViewerUrl(viewUrl), "_blank");
+        const target = buildOfficeViewerUrl(viewUrl);
+        if (viewer) viewer.location.href = target;
+        else window.open(target, "_blank");
       }
-    } catch {
-      // Network loss/LibreOffice error during conversion — ignored
-      // silently just like handleCopyMessage, the spinner turning off
-      // lets the user know to try again.
+    } catch (err) {
+      viewer?.close();
+      setExportError({
+        messageId,
+        message: getApiErrorMessage(err) || t("chat.exportFailed"),
+      });
     } finally {
       setExportingMessageId((current) =>
         current === messageId ? null : current,
@@ -2254,11 +2243,9 @@ export default function ChatInterface({
   ) : null;
 
   const disclaimer = (
-    <div className="text-center mt-3">
-      <span className="text-[11px] sm:text-xs text-muted-foreground">
-        {t("chat.disclaimer")}
-      </span>
-    </div>
+    <p className="mt-2 text-center text-[11px] leading-snug text-muted-foreground sm:text-xs">
+      {t("chat.disclaimer")}
+    </p>
   );
 
   const composerWordCount = countWords(inputValue);
@@ -2266,7 +2253,7 @@ export default function ChatInterface({
   const composer = (
     <form
       onSubmit={onSubmit}
-      className="flex flex-col gap-1.5 bg-muted border border-border rounded-3xl p-1.5 sm:p-2 focus-within:bg-background focus-within:ring-2 focus-within:ring-primary/30 focus-within:border-primary transition-all shadow-sm"
+      className="flex flex-col gap-1.5 bg-muted border border-border rounded-3xl p-1.5 sm:p-2 focus-within:bg-background focus-within:border-foreground/20 transition-all shadow-sm"
     >
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-2 px-2 pt-1">
@@ -2398,34 +2385,45 @@ export default function ChatInterface({
           this into two separate JSX branches would unmount/remount the
           Textarea every time it switches between single-line <-> multi-line,
           losing focus/the cursor mid-typing. */}
+      {/* Narrow frames (a phone, the widget) always take the two-row
+          layout: beside the buttons the text box had room for a few
+          letters of its placeholder. */}
       <div
         className={`flex items-center gap-1 sm:gap-2 ${
-          isComposerMultiline ? "flex-wrap justify-between" : ""
+          isComposerMultiline || isWidget
+            ? "flex-wrap justify-between"
+            : "max-sm:flex-wrap max-sm:justify-between"
         }`}
       >
         <div className="flex items-center gap-0.5 sm:gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => fileInputRef.current?.click()}
-            title={t("chat.attachFile")}
-            aria-label={t("chat.attachFile")}
-            className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
-          >
-            <Paperclip className="w-5 h-5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => imageInputRef.current?.click()}
-            title={t("chat.attachImage")}
-            aria-label={t("chat.attachImage")}
-            className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
-          >
-            <ImageIcon className="w-5 h-5" />
-          </Button>
+          {/* One button, two pickers (they accept different types): two
+              icons side by side left the text box no room on a phone. */}
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  title={t("chat.attach")}
+                  aria-label={t("chat.attach")}
+                  className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent h-10 w-10"
+                />
+              }
+            >
+              <Paperclip className="w-5 h-5" />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" side="top" className="w-52">
+              <DropdownMenuItem onClick={() => fileInputRef.current?.click()}>
+                <FileText className="w-4 h-4" />
+                {t("chat.attachFile")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => imageInputRef.current?.click()}>
+                <ImageIcon className="w-4 h-4" />
+                {t("chat.attachImage")}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
           {thinkingLevelOptions.length > 0 &&
             (() => {
@@ -2455,13 +2453,18 @@ export default function ChatInterface({
                         className="rounded-full text-muted-foreground hover:text-foreground hover:bg-accent gap-1 h-10 px-2.5"
                       >
                         <SelectedIcon className="w-4 h-4" />
-                        <span className="hidden sm:inline text-xs font-medium">
+                        <span className="text-xs font-medium">
                           {labelFor(selected)}
                         </span>
                       </Button>
                     }
                   />
                   <DropdownMenuContent align="start" className="w-64">
+                    <DropdownMenuGroup>
+                      <DropdownMenuLabel>
+                        {t("chat.thinkingLevelLabel")}
+                      </DropdownMenuLabel>
+                    </DropdownMenuGroup>
                     <DropdownMenuRadioGroup
                       value={String(selected.id)}
                       onValueChange={(value) =>
@@ -2517,7 +2520,9 @@ export default function ChatInterface({
           // 640px) which still triggered the zoom on phones; see further
           // explanation in the mirror-measuring effect below.
           className={`min-h-0 max-h-32 bg-transparent dark:bg-transparent disabled:bg-transparent dark:disabled:bg-transparent border-none focus-visible:ring-0 resize-none px-2 py-1.5 text-base md:text-sm text-foreground outline-none leading-relaxed shadow-none disabled:opacity-100 placeholder:truncate placeholder:overflow-hidden placeholder:whitespace-nowrap ${
-            isComposerMultiline ? "order-first basis-full" : "flex-1 min-w-0"
+            isComposerMultiline || isWidget
+              ? "order-first basis-full"
+              : "flex-1 min-w-0 max-sm:order-first max-sm:basis-full"
           }`}
           rows={1}
           disabled={isGenerating}
@@ -2576,7 +2581,7 @@ export default function ChatInterface({
               type="submit"
               disabled={!inputValue.trim() || hasBlockingAttachment}
               size="icon"
-              className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors"
+              className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 h-10 w-10 transition-colors disabled:bg-muted-foreground/20 disabled:text-muted-foreground disabled:opacity-100"
             >
               <Send className="w-5 h-5" />
             </Button>
@@ -2606,20 +2611,25 @@ export default function ChatInterface({
 
   return (
     <div
-      className={`flex h-full bg-background font-sans text-foreground overflow-hidden w-full relative`}
+      // In the widget the source viewer waits off to the right inside this
+      // box (translated, not removed). "clip" rather than "hidden": a
+      // hidden box can still be scrolled by the browser (focus,
+      // scrollIntoView), which slid the whole chat sideways.
+      className={`flex h-full bg-background font-sans text-foreground w-full relative ${isWidget ? "overflow-clip" : "overflow-hidden"}`}
     >
       {isSidebarOpen && (
         <div
-          className={`${isWidget ? "absolute" : "fixed md:hidden"} inset-0 bg-black/30 z-20 transition-opacity`}
+          className={`absolute inset-0 z-20 bg-black/30 transition-opacity ${isWidget ? "" : "md:hidden"}`}
           onClick={() => setIsSidebarOpen(false)}
         />
       )}
 
       {/* In the widget the list always overlays the chat (the phone
-          behavior below md), positioned inside the panel, not the
-          viewport. */}
+          behavior below md). Both overlay inside this frame, not the
+          viewport, so on a phone the list opens under the site header
+          instead of behind it. Styled like the messenger's thread column. */}
       <aside
-        className={`${isWidget ? "absolute" : "fixed md:relative"} inset-y-0 left-0 z-30 flex flex-col bg-muted border-r border-border transition-[width,transform] duration-300 ease-in-out overflow-hidden ${
+        className={`${isWidget ? "absolute" : "absolute md:relative"} inset-y-0 left-0 z-30 flex flex-col bg-background border-r border-border transition-[width,transform] duration-300 ease-in-out overflow-hidden ${
           isSidebarOpen
             ? "w-72 translate-x-0"
             : isWidget
@@ -2628,50 +2638,63 @@ export default function ChatInterface({
         } flex-shrink-0`}
       >
         <div className="w-72 flex flex-col h-full">
-          <div className="flex items-center justify-between p-4 h-16">
-            <button
-              type="button"
-              onClick={handleNewConversation}
-              title={t("chat.newConversation")}
-              className="flex items-center gap-3 rounded-lg -m-1 p-1 transition-colors hover:bg-accent"
-            >
-              <div className="bg-primary p-1.5 rounded-lg">
-                <Scale className="text-primary-foreground w-5 h-5" />
-              </div>
-              <span className="font-bold text-lg text-foreground">
-                LegalMateVN AI
-              </span>
-            </button>
+          {/* The site header above already carries the brand, so the page
+              names the column like the messenger does ("Tin nhắn"); the
+              floating widget has no such header and keeps its own. */}
+          <div className="flex h-14 items-center justify-between gap-2 px-4">
+            {isWidget ? (
+              <button
+                type="button"
+                onClick={handleNewConversation}
+                title={t("chat.newConversation")}
+                className="flex items-center gap-3 rounded-lg -m-1 p-1 transition-colors hover:bg-accent"
+              >
+                <BrandMark />
+                <span className="font-bold text-lg text-foreground">
+                  LegalMateVN AI
+                </span>
+              </button>
+            ) : (
+              <h2 className="text-lg font-semibold text-foreground">
+                {t("site.navAssistant")}
+              </h2>
+            )}
             <Button
               variant="ghost"
               size="icon"
-              className={`${isWidget ? "" : "md:hidden"} h-8 w-8 text-muted-foreground hover:bg-muted-foreground/10`}
+              className="h-8 w-8 text-muted-foreground hover:bg-muted"
               onClick={() => setIsSidebarOpen(false)}
+              title={t("chat.closeSidebar")}
+              aria-label={t("chat.closeSidebar")}
             >
-              <X className="w-5 h-5" />
+              {isWidget ? (
+                <X className="w-5 h-5" />
+              ) : (
+                <PanelLeftClose className="w-5 h-5" />
+              )}
             </Button>
           </div>
 
-          <div className="px-4 pb-4 mt-2">
+          <div className="px-3 pb-2">
             <Button
               onClick={handleNewConversation}
               variant="outline"
-              className="w-full justify-start rounded-full bg-background border-border text-foreground hover:bg-muted shadow-sm font-medium h-11"
+              className="w-full justify-start h-10"
             >
-              <Plus className="w-5 h-5 mr-2 text-muted-foreground" />
+              <SquarePen className="w-4 h-4 mr-1 text-muted-foreground" />
               {t("chat.newConversation")}
             </Button>
           </div>
 
-          <div className="px-4 mb-4">
+          <div className="px-3 pb-3">
             <div className="relative flex items-center">
-              <Search className="absolute left-3 w-4 h-4 text-muted-foreground" />
+              <Search className="absolute left-2.5 w-4 h-4 text-muted-foreground" />
               <Input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder={t("chat.searchPlaceholder")}
-                className="pl-9 bg-muted-foreground/10 dark:bg-muted-foreground/10 border-transparent rounded-lg text-foreground h-10 focus-visible:ring-primary/50 focus-visible:ring-2"
+                className="pl-8"
               />
             </div>
           </div>
@@ -2797,36 +2820,80 @@ export default function ChatInterface({
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 h-full relative bg-background">
+        {/* On the page: only what the closed column would have offered
+            (open it, start a new conversation), ChatGPT-style, and nothing
+            at all on a wide screen while the column is open. The column
+            icon also keeps it apart from the site header's ☰ menu on a
+            phone. The widget keeps its title bar. */}
         <header
           style={{ width: `calc(100% - ${scrollbarWidth}px)` }}
-          className="bg-background/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center gap-3 z-10 absolute top-0"
+          className={`bg-background/90 backdrop-blur-md px-4 sm:px-6 py-3 flex items-center gap-1 z-10 absolute top-0 ${
+            variant === "page" && isSidebarOpen ? "md:hidden" : ""
+          }`}
         >
-          <Button
-            variant="ghost"
-            size="icon"
-            className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
-            onClick={() => setIsSidebarOpen(!isSidebarOpen)}
-            title={
-              isSidebarOpen ? t("chat.closeSidebar") : t("chat.openSidebar")
-            }
-          >
-            <Menu className="w-6 h-6" />
-          </Button>
-          <button
-            type="button"
-            onClick={handleNewConversation}
-            title={t("chat.newConversation")}
-            className={`font-bold text-foreground text-lg flex items-center gap-2 rounded-lg transition-opacity duration-300 ${
-              isSidebarOpen && !isWidget
-                ? "opacity-0 md:hidden"
-                : "opacity-100 block"
-            }`}
-          >
-            <Scale
-              className={`text-primary w-5 h-5 ${isWidget ? "" : "hidden md:block"}`}
-            />
-            LegalMateVN AI
-          </button>
+          {isWidget ? (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
+                onClick={() => setIsSidebarOpen(!isSidebarOpen)}
+                title={
+                  isSidebarOpen ? t("chat.closeSidebar") : t("chat.openSidebar")
+                }
+              >
+                <Menu className="w-6 h-6" />
+              </Button>
+              <button
+                type="button"
+                onClick={handleNewConversation}
+                title={t("chat.newConversation")}
+                className="font-bold text-foreground text-lg flex items-center gap-2 rounded-lg"
+              >
+                <BrandMark tile={false} size={26} />
+                LegalMateVN AI
+              </button>
+            </>
+          ) : (
+            // The overlay keeps its header for the close button; these two
+            // are in the open column already, as on the page.
+            <div
+              className={`flex items-center gap-1 ${isSidebarOpen ? "md:hidden" : ""}`}
+            >
+              <Button
+                variant="ghost"
+                size="icon"
+                className="-ml-2 text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
+                onClick={() => setIsSidebarOpen(true)}
+                title={t("chat.openSidebar")}
+                aria-label={t("chat.openSidebar")}
+              >
+                <PanelLeftOpen className="w-5 h-5" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
+                onClick={handleNewConversation}
+                title={t("chat.newConversation")}
+                aria-label={t("chat.newConversation")}
+              >
+                <SquarePen className="w-5 h-5" />
+              </Button>
+            </div>
+          )}
+          {variant === "overlay" && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="ml-auto text-muted-foreground hover:bg-muted rounded-lg h-10 w-10"
+              onClick={collapseOverlay}
+              title={t("staffAssistant.closeOverlay")}
+              aria-label={t("staffAssistant.closeOverlay")}
+            >
+              <X className="w-5 h-5" />
+            </Button>
+          )}
           {isWidget && (
             <div className="ml-auto flex items-center gap-0.5">
               <Button
@@ -2861,14 +2928,16 @@ export default function ChatInterface({
           <div className="flex-1 flex flex-col min-h-0">
             <div className="flex-1 overflow-y-auto px-4 pt-20 pb-4 space-y-4">
               <div className="flex gap-3">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                  <Scale className="size-4" />
-                </span>
+                <BrandMark className="rounded-full" />
                 <div className="rounded-2xl rounded-tl-sm bg-muted px-4 py-3 text-sm leading-relaxed text-foreground">
-                  {interpolate(t("chatWidget.welcome"), { name: userName })}
+                  {interpolate(
+                    t(staffCopy?.welcome ?? "chatWidget.welcome"),
+                    { name: userName },
+                  )}
                 </div>
               </div>
               <SuggestedQuestions
+                questions={suggestedQuestions}
                 className="pl-11"
                 title={t("chatWidget.suggestions")}
                 disabled={isGenerating}
@@ -2888,7 +2957,7 @@ export default function ChatInterface({
                 {t("chat.greeting")}, {userName}
               </h1>
               <p className="text-muted-foreground text-sm sm:text-base">
-                {t("chat.welcomeSubtitle")}
+                {t(staffCopy?.subtitle ?? "chat.welcomeSubtitle")}
               </p>
             </div>
 
@@ -2897,6 +2966,7 @@ export default function ChatInterface({
               {composer}
               {disclaimer}
               <SuggestedQuestions
+                questions={suggestedQuestions}
                 className="mt-6"
                 columns={2}
                 title={t("chatWidget.suggestions")}
@@ -2936,12 +3006,13 @@ export default function ChatInterface({
                       key={msg.id}
                       className="flex gap-3 sm:gap-4 flex-row-reverse"
                     >
-                      <Avatar className="w-8 h-8 sm:w-10 sm:h-10 border border-border bg-primary">
+                      {/* The same picture or initial the site header shows. */}
+                      <Avatar className="size-8 shrink-0">
                         {avatarUrl && (
                           <AvatarImage src={avatarUrl} alt={userName} />
                         )}
-                        <AvatarFallback className="bg-primary">
-                          <User className="w-5 h-5 sm:w-6 sm:h-6 text-primary-foreground" />
+                        <AvatarFallback className="bg-primary text-sm font-semibold text-primary-foreground">
+                          {userName.charAt(0).toUpperCase()}
                         </AvatarFallback>
                       </Avatar>
 
@@ -2987,7 +3058,7 @@ export default function ChatInterface({
                           </div>
                         )}
 
-                        <div className="px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm">
+                        <div className="px-4 sm:px-5 py-3 rounded-2xl bg-primary text-primary-foreground rounded-tr-sm dark:bg-red-700">
                           <p className="whitespace-pre-wrap leading-relaxed break-words [word-break:break-word] sm:text-base text-sm text-left">
                             {msg.content}
                           </p>
@@ -3006,9 +3077,21 @@ export default function ChatInterface({
                       {msg.isStatusPlaceholder ? (
                         <div className="flex items-center gap-2">
                           <Loader2 className="w-4 h-4 text-primary animate-spin shrink-0" />
-                          <span className="text-xs sm:text-sm text-muted-foreground font-medium">
+                          {/* Keyed by the text: each new status (the AI's
+                          thought headings while it thinks) fades in. */}
+                          <span
+                            key={msg.content}
+                            className="text-xs sm:text-sm text-muted-foreground font-medium duration-300 animate-in fade-in"
+                          >
                             {msg.content}
                           </span>
+                        </div>
+                      ) : msg.status === "error" ? (
+                        // The backend's "AI unavailable" reply: looks like
+                        // a failure, not like an answer.
+                        <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+                          <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                          <span>{msg.content}</span>
                         </div>
                       ) : (
                         <ReactMarkdown
@@ -3031,6 +3114,20 @@ export default function ChatInterface({
                           {msg.content}
                         </ReactMarkdown>
                       )}
+                      {/* Like the mobile app: while the answer is still
+                          being written, a progress line under it. */}
+                      {isGenerating &&
+                        idx === messages.length - 1 &&
+                        !msg.isStatusPlaceholder &&
+                        msg.status !== "error" &&
+                        msg.content.trim() && (
+                          <div className="mt-2 flex items-center gap-2">
+                            <Loader2 className="w-3.5 h-3.5 text-primary animate-spin shrink-0" />
+                            <span className="text-xs sm:text-sm text-muted-foreground font-medium">
+                              {t("chat.answering")}
+                            </span>
+                          </div>
+                        )}
                       {msg.citations && msg.citations.length > 0 && (
                         <AnswerSources
                           citations={msg.citations}
@@ -3038,17 +3135,31 @@ export default function ChatInterface({
                           onOpenCitation={handleOpenCitation}
                         />
                       )}
-                      {msg.status === "no_context" && (
+                      {/* Cards that send a client to other lawyers' public
+                          pages: staff are never told to find a lawyer, and
+                          the public site isn't theirs (lib/portal.ts). */}
+                      {msg.status === "no_context" && !staffCopy && (
                         <LawyerSuggestions practiceArea={msg.practiceArea} />
                       )}
                       {msg.status === "lawyer_info" && msg.bookingDraft && (
                         <BookingDraftCard draft={msg.bookingDraft} />
                       )}
-                      {msg.status === "lawyer_info" && msg.lawyers?.length ? (
+                      {msg.status === "lawyer_info" &&
+                      !staffCopy &&
+                      msg.lawyers?.length ? (
                         <AnswerLawyers slugs={msg.lawyers} />
                       ) : null}
+                      {msg.status === "staff_data" && msg.links?.length ? (
+                        <AnswerLinks links={msg.links} />
+                      ) : null}
                       {msg.content.trim() && (
-                        <div className="mt-1.5 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 transition-opacity">
+                        <div
+                          className={`mt-1.5 flex items-center gap-1 transition-opacity ${
+                            msg.status === "error"
+                              ? ""
+                              : "sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"
+                          }`}
+                        >
                           <Button
                             type="button"
                             variant="ghost"
@@ -3065,6 +3176,15 @@ export default function ChatInterface({
                               <Copy className="w-3.5 h-3.5" />
                             )}
                           </Button>
+                          {activeSessionId &&
+                            msg.status !== "error" &&
+                            canRateMessage(msg.id) && (
+                              <AnswerFeedback
+                                sessionId={activeSessionId}
+                                messageId={msg.id as string}
+                                feedback={msg.feedback}
+                              />
+                            )}
                           {idx === messages.length - 1 && (
                             <Button
                               type="button"
@@ -3129,6 +3249,15 @@ export default function ChatInterface({
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>
+                      )}
+                      {exportError?.messageId === msg.id && (
+                        <p
+                          role="alert"
+                          data-testid="chat-export-error"
+                          className="mt-1 text-xs text-destructive"
+                        >
+                          {exportError.message}
+                        </p>
                       )}
                     </div>
                   );

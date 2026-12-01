@@ -6,7 +6,7 @@ import {
   HttpStatus,
   Injectable,
   Logger,
-  UnauthorizedException,
+  NotFoundException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
@@ -14,9 +14,19 @@ import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import { Role } from 'src/global/globalEnum';
+import { getCurrentLocale } from 'src/i18n/locale-context';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
+import {
+  KeycloakConflictError,
+  KeycloakLoginError,
+  KeycloakUnavailableError,
+} from '../keycloak/keycloak.errors';
+import {
+  GOOGLE_IDP_ALIAS,
+  KeycloakService,
+} from '../keycloak/keycloak.service';
 import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
 import { getDeletionGraceDays, getPurgeDate } from './account-deletion';
 import { ChangePasswordDto } from './dto/changePassword.dto';
@@ -24,15 +34,30 @@ import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity'
 import { Wallet } from '../wallet/entities/wallet.entity';
 import { WalletTransactionType } from '../wallet/enums/wallet.enums';
 import { WalletService } from '../wallet/wallet.service';
+import {
+  AccountDeletionCodeService,
+  IssuedDeletionCode,
+} from './account-deletion-code.service';
 import { AccountDeletionCancellations } from './account-deletion.cancellations.service';
 import { AccountDeletionGuard } from './account-deletion.guard.service';
 import { DeleteAccountDto } from './dto/deleteAccount.dto';
 import { CreateUserDto } from './dto/createUserRequest.dto';
+import type { RegisterUserDto } from '../auth/dto/registerUser.dto';
+import { LEGAL_DOCUMENTS_VERSION } from '../legal/legal-documents';
 import { QueryUserDto, UserStatusFilter } from './dto/queryUser.dto';
 import { UpdateProfileDto } from './dto/updateProfile.dto';
 import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
 import { DeletionReason } from './enums/deletion-reason.enum';
+import { verifiedRedirectUri } from './sign-in-page';
+
+// How the account can sign in (keycloak-auth.md, "Đăng nhập bằng Google"):
+// the account page shows the password form only when there is a password,
+// and an account without one deletes itself with a mailed code instead.
+export interface SignInMethods {
+  password: boolean;
+  google: boolean;
+}
 
 export type ChangePasswordResult =
   | { type: 'SUCCESS' }
@@ -51,6 +76,12 @@ const MAX_AVATAR_FILE_SIZE = 3 * 1024 * 1024;
 // so a much tighter default would risk blocking legitimate heavy use.
 // Tune via env once real production traffic is observed through
 // DashboardService's token stats.
+// A Keycloak user with an email no Users row has is left over from a sign-up
+// that failed after Keycloak created it. Only one at least this old is
+// replaced: a younger one may belong to a sign-up still in flight for the
+// same email.
+const ORPHAN_KEYCLOAK_USER_MIN_AGE_MS = 5 * 60 * 1000;
+
 const DEFAULT_TOKEN_QUOTA_MAX_TOKENS = 2_000_000;
 const DEFAULT_TOKEN_QUOTA_WINDOW_HOURS = 5;
 
@@ -66,8 +97,10 @@ export class UserService {
     private readonly accountDeletionGuard: AccountDeletionGuard,
     private readonly cancellations: AccountDeletionCancellations,
     private readonly walletService: WalletService,
+    private readonly keycloakService: KeycloakService,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly deletionCodes: AccountDeletionCodeService,
   ) {}
 
   // Attaches avatarUrl (built from avatarObjectKey) before returning a
@@ -98,10 +131,18 @@ export class UserService {
   // `manager` lets a caller create the user inside its own transaction —
   // LawyerProfileService.registerLawyer creates the Users row and its
   // LawyerProfiles row together.
+  //
+  // The password goes to Keycloak, never into this table, and the email
+  // starts unverified (keycloak-auth.md): the caller sends the verification
+  // email once its transaction has committed (sendVerificationEmail).
+  //
+  // `termsVersion`: the legal documents the person agreed to at sign-up
+  // (RegisterUserDto); unset when an admin creates the account.
   async createWithRole(
     createUserDto: CreateUserDto,
     role: Role,
     manager?: EntityManager,
+    termsVersion?: string,
   ): Promise<User> {
     this.logger.log(`Creating ${role} email=${createUserDto.email}`);
     const repository = manager?.getRepository(User) ?? this.userRepository;
@@ -123,22 +164,247 @@ export class UserService {
       );
     }
 
-    const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
-    const newUser = repository.create({
-      email: createUserDto.email,
-      name: createUserDto.name,
-      phone: createUserDto.phone,
-      dateOfBirth: createUserDto.dateOfBirth,
-      password: hashedPassword,
-      role,
-    });
+    const keycloakId = await this.createKeycloakUser(createUserDto);
+    try {
+      const savedUser = await repository.save(
+        repository.create({
+          email: createUserDto.email,
+          name: createUserDto.name,
+          phone: createUserDto.phone,
+          dateOfBirth: createUserDto.dateOfBirth,
+          password: null,
+          keycloakId,
+          role,
+          termsAcceptedAt: termsVersion ? new Date() : null,
+          termsVersion: termsVersion ?? null,
+        }),
+      );
+      return this.withAvatarUrl(this.withoutPassword(savedUser));
+    } catch (error) {
+      // Nothing points at the Keycloak user yet; left behind it would hold
+      // the email until the orphan rule in createKeycloakUser clears it.
+      await this.keycloakService
+        .deleteUser(keycloakId)
+        .catch((cleanup) =>
+          this.logger.warn(
+            `Failed to remove Keycloak user ${keycloakId} after a failed sign-up: ${cleanup}`,
+          ),
+        );
+      throw error;
+    }
+  }
 
-    const savedUser = await repository.save(newUser);
+  // Keycloak's own "verify email" mail, its link ending on the sign-in page
+  // of the account's role. A failure is only logged: the account exists, and
+  // its owner can ask for the mail again from the sign-in page.
+  async sendVerificationEmail(user: Pick<User, 'keycloakId' | 'role'>) {
+    if (!user.keycloakId) return;
+    try {
+      await this.keycloakService.sendVerifyEmail(
+        user.keycloakId,
+        verifiedRedirectUri(
+          this.configService.get<string>('FRONTEND_URL') ??
+            'http://localhost:3001',
+          user.role,
+        ),
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Failed to send the verification email for Keycloak user ${user.keycloakId}: ${error}`,
+      );
+    }
+  }
+
+  async isEmailVerified(user: Pick<User, 'keycloakId'>): Promise<boolean> {
+    // An account from before Keycloak was in use when it was created, which
+    // is as good as verified (keycloak-auth.md).
+    if (!user.keycloakId) return true;
+    return this.keycloakService.isEmailVerified(user.keycloakId);
+  }
+
+  // Carries an account from before Keycloak over at its first sign-in: the
+  // password the user just typed is checked against the old hash and becomes
+  // their Keycloak password, the email counts as verified, and the hash is
+  // dropped. Returns false when the password doesn't match the hash.
+  async carryOverToKeycloak(user: User, password: string): Promise<boolean> {
+    if (!user.password || !(await bcrypt.compare(password, user.password))) {
+      return false;
+    }
+    let keycloakId: string;
+    try {
+      keycloakId = await this.keycloakService.createUser({
+        email: user.email,
+        name: user.name,
+        password,
+        emailVerified: true,
+        locale: getCurrentLocale(),
+      });
+    } catch (error) {
+      if (!(error instanceof KeycloakConflictError)) throw error;
+      // Carried over before, but the row never got its id (or the demo
+      // data was removed and seeded again): take that Keycloak user over.
+      const existing = await this.keycloakService.findUserByEmail(user.email);
+      if (!existing) throw new KeycloakUnavailableError('user vanished');
+      keycloakId = existing.id;
+      await this.keycloakService.setPassword(keycloakId, password);
+      await this.keycloakService.markEmailVerified(keycloakId);
+    }
+    await this.userRepository.update(user.id, { keycloakId, password: null });
+    user.keycloakId = keycloakId;
+    user.password = null;
+    this.logger.log(`Carried user id=${user.id} over to Keycloak`);
+    return true;
+  }
+
+  private async createKeycloakUser(dto: CreateUserDto): Promise<string> {
+    const newUser = {
+      email: dto.email,
+      name: dto.name,
+      password: dto.password,
+      emailVerified: false,
+      locale: getCurrentLocale(),
+    };
+    try {
+      return await this.keycloakService.createUser(newUser);
+    } catch (error) {
+      if (!(error instanceof KeycloakConflictError)) throw error;
+      const existing = await this.keycloakService.findUserByEmail(dto.email);
+      const isOrphan =
+        existing !== null &&
+        Date.now() - existing.createdTimestamp >=
+          ORPHAN_KEYCLOAK_USER_MIN_AGE_MS &&
+        !(await this.userRepository.exists({
+          where: { keycloakId: existing.id },
+          withDeleted: true,
+        }));
+      if (!isOrphan) throw new ConflictException(t('user.emailInUse'));
+      this.logger.warn(
+        `Replacing orphan Keycloak user ${existing.id} for a new sign-up`,
+      );
+      await this.keycloakService.deleteUser(existing.id);
+      return this.keycloakService.createUser(newUser);
+    }
+  }
+
+  // Keycloak has no "is this the password" call: sign in with it, and end
+  // that session at once. An account not carried over yet still has its
+  // bcrypt hash.
+  private async passwordMatches(user: User, password: string) {
+    if (!user.keycloakId) {
+      return !!user.password && bcrypt.compare(password, user.password);
+    }
+    try {
+      const tokens = await this.keycloakService.passwordGrant(
+        user.email,
+        password,
+      );
+      await this.keycloakService
+        .logout(tokens.refreshToken)
+        .catch(() => undefined);
+      return true;
+    } catch (error) {
+      if (!(error instanceof KeycloakLoginError)) throw error;
+      // Keycloak checks the password before it asks for the email.
+      return error.reason === 'emailNotVerified';
+    }
+  }
+
+  async registerAsUser(dto: RegisterUserDto): Promise<User> {
+    return this.createWithRole(
+      dto,
+      Role.USER,
+      undefined,
+      LEGAL_DOCUMENTS_VERSION,
+    );
+  }
+
+  // A first sign-in with Google (AuthService.googleSignIn): Keycloak made
+  // the user when Google handed it over, so only the row is left — a client
+  // account with no password, its email verified by Google, and only what
+  // Google gives. Phone and date of birth can be added on the profile page.
+  // The sign-in page says that continuing with Google means agreeing to the
+  // legal documents, so that is recorded like a ticked sign-up box.
+  async createFromGoogle(
+    keycloakId: string,
+    email: string,
+    googleName?: string,
+  ): Promise<User> {
+    const existingUser = await this.userRepository.findOne({
+      where: { email },
+      withDeleted: true,
+    });
+    if (existingUser) {
+      throw new ConflictException(
+        t(
+          existingUser.deletedAt
+            ? 'user.emailPendingDeletion'
+            : 'user.emailInUse',
+        ),
+      );
+    }
+    this.logger.log(`Creating USER email=${email} through Google`);
+    const savedUser = await this.userRepository.save(
+      this.userRepository.create({
+        email,
+        name: googleName?.trim() || email.split('@')[0],
+        phone: null,
+        dateOfBirth: null,
+        password: null,
+        keycloakId,
+        role: Role.USER,
+        termsAcceptedAt: new Date(),
+        termsVersion: LEGAL_DOCUMENTS_VERSION,
+      }),
+    );
     return this.withAvatarUrl(this.withoutPassword(savedUser));
   }
 
-  async registerAsUser(createUserDto: CreateUserDto): Promise<User> {
-    return this.create(createUserDto);
+  async getSignInMethods(userId: number): Promise<SignInMethods> {
+    const user = await this.findByIdWithPassword(userId);
+    if (!user) throw new NotFoundException();
+    if (!user.keycloakId) {
+      // Not carried over yet: only ever had a password.
+      return { password: true, google: false };
+    }
+    const [password, providers] = await Promise.all([
+      this.keycloakService.hasPassword(user.keycloakId),
+      this.keycloakService.linkedIdentityProviders(user.keycloakId),
+    ]);
+    return { password, google: providers.includes(GOOGLE_IDP_ALIAS) };
+  }
+
+  // Only once there is a password to sign in with instead.
+  async unlinkGoogle(userId: number): Promise<SignInMethods> {
+    const methods = await this.getSignInMethods(userId);
+    if (!methods.google) return methods;
+    if (!methods.password) {
+      throw new BadRequestException(t('user.googleUnlinkNeedsPassword'));
+    }
+    const { keycloakId } = await this.userRepository.findOneByOrFail({
+      id: userId,
+    });
+    // Linked to Google means it is in Keycloak.
+    if (keycloakId) {
+      await this.keycloakService.unlinkIdentityProvider(
+        keycloakId,
+        GOOGLE_IDP_ALIAS,
+      );
+    }
+    this.logger.log(`Unlinked Google from user id=${userId}`);
+    return { ...methods, google: false };
+  }
+
+  // Before the mail goes out: an account with a password confirms with it,
+  // and one that can't be deleted yet (money, open consultations) would
+  // only waste the code.
+  async requestDeletionCode(userId: number): Promise<IssuedDeletionCode> {
+    const user = await this.findByIdWithPassword(userId);
+    if (!user) throw new NotFoundException();
+    if (await this.hasPassword(user)) {
+      throw new BadRequestException(t('user.deletionNeedsPassword'));
+    }
+    await this.accountDeletionGuard.assertDeletable(userId);
+    return this.deletionCodes.issue(user);
   }
 
   async findAll(query: QueryUserDto): Promise<Paginated<User>> {
@@ -198,10 +464,14 @@ export class UserService {
     return user ? this.withAvatarUrl(user) : null;
   }
 
-  // Only for the JWT check, which has to tell a deleted account (soft-deleted
-  // or already anonymized) apart from a locked one — findOne skips both.
-  findOneIncludingDeleted(id: number): Promise<User | null> {
-    return this.userRepository.findOne({ where: { id }, withDeleted: true });
+  // For the token checks (JwtStrategy, refresh), which have to tell a
+  // deleted account (soft-deleted or already anonymized) apart from a locked
+  // one — findOne skips both. `keycloakId` is the token's "sub".
+  findByKeycloakIdIncludingDeleted(keycloakId: string): Promise<User | null> {
+    return this.userRepository.findOne({
+      where: { keycloakId },
+      withDeleted: true,
+    });
   }
 
   async update(id: number, updateUserDto: UpdateUserDto): Promise<User | null> {
@@ -424,12 +694,38 @@ export class UserService {
     };
   }
 
+  // Re-asks for the password; an account without one (made through
+  // Google) types the code mailed by requestDeletionCode instead.
   async deleteOwnAccount(id: number, dto: DeleteAccountDto): Promise<void> {
     const user = await this.findByIdWithPassword(id);
-    if (!user || !(await bcrypt.compare(dto.password, user.password))) {
-      throw new BadRequestException(t('user.passwordInvalid'));
+    if (!user) throw new BadRequestException(t('user.passwordInvalid'));
+
+    if (await this.hasPassword(user)) {
+      if (!dto.password) {
+        throw new BadRequestException(t('validation.passwordRequired'));
+      }
+      if (!(await this.passwordMatches(user, dto.password))) {
+        throw new BadRequestException(t('user.passwordInvalid'));
+      }
+      await this.softDelete(id, id, dto);
+      return;
     }
-    await this.softDelete(id, id, dto);
+
+    if (!dto.code) {
+      throw new BadRequestException(t('user.deletionCodeRequired'));
+    }
+    await this.deletionCodes.consume(id, dto.code);
+    try {
+      await this.softDelete(id, id, dto);
+    } catch (error) {
+      await this.deletionCodes.giveBack(id);
+      throw error;
+    }
+  }
+
+  private async hasPassword(user: User): Promise<boolean> {
+    if (!user.keycloakId) return !!user.password;
+    return this.keycloakService.hasPassword(user.keycloakId);
   }
 
   // Only during the grace period — once the purge job has anonymized the
@@ -461,7 +757,8 @@ export class UserService {
   }
 
   // withDeleted so login can tell a deleted account apart (see
-  // validateUser).
+  // AuthService.login). The password is the bcrypt hash of an account not
+  // carried over to Keycloak yet.
   async findByEmailWithPassword(email: string): Promise<User | null> {
     return this.userRepository
       .createQueryBuilder('user')
@@ -469,32 +766,6 @@ export class UserService {
       .addSelect('user.password')
       .where('user.email = :email', { email })
       .getOne();
-  }
-
-  async validateUser(email: string, password: string): Promise<User | null> {
-    const user = await this.findByEmailWithPassword(email);
-
-    if (!user) {
-      return null;
-    }
-
-    const isPasswordValid = await bcrypt.compare(password, user.password);
-
-    if (!isPasswordValid) {
-      return null;
-    }
-
-    // Only after the password matched, so the message doesn't reveal to a
-    // stranger that the email has a (deleted) account.
-    if (user.deletedAt) {
-      throw new UnauthorizedException(t('auth.accountDeleted'));
-    }
-
-    if (!user.isActive) {
-      throw new UnauthorizedException(t('auth.accountLocked'));
-    }
-
-    return user;
   }
 
   async findByIdWithPassword(id: number): Promise<User | null> {
@@ -505,9 +776,12 @@ export class UserService {
       .getOne();
   }
 
+  // `currentSessionId` is the Keycloak session ("sid") of the device making
+  // the change: it stays signed in, every other device is signed out.
   async changePassword(
     userId: number,
     changePasswordDto: ChangePasswordDto,
+    currentSessionId?: string,
   ): Promise<ChangePasswordResult> {
     const user = await this.findByIdWithPassword(userId);
 
@@ -515,24 +789,54 @@ export class UserService {
       return { type: 'NOT_FOUND' };
     }
 
-    const isCurrentPasswordValid = await bcrypt.compare(
-      changePasswordDto.currentPassword,
-      user.password,
-    );
-
-    if (!isCurrentPasswordValid) {
+    if (
+      !(await this.passwordMatches(user, changePasswordDto.currentPassword))
+    ) {
       return { type: 'INVALID_CURRENT_PASSWORD' };
     }
 
-    user.password = await bcrypt.hash(changePasswordDto.newPassword, 10);
-    await this.userRepository.save(user);
-
+    await this.setPassword(userId, changePasswordDto.newPassword);
+    await this.endSessions(userId, currentSessionId);
     return { type: 'SUCCESS' };
   }
 
+  // Signs the account out of its Keycloak sessions after a password change:
+  // all of them, or all but `keepSessionId`. Best effort — the password is
+  // already changed, and failing the request now would leave the caller
+  // retrying with a password that no longer works. Access tokens already
+  // out still run until they expire (15 minutes).
+  async endSessions(userId: number, keepSessionId?: string): Promise<void> {
+    const user = await this.userRepository.findOneBy({ id: userId });
+    if (!user?.keycloakId) return;
+    try {
+      if (keepSessionId) {
+        await this.keycloakService.endOtherSessions(
+          user.keycloakId,
+          keepSessionId,
+        );
+      } else {
+        await this.keycloakService.endAllSessions(user.keycloakId);
+      }
+    } catch (error) {
+      this.logger.warn(
+        `Failed to end the Keycloak sessions of user ${userId}: ${error}`,
+      );
+    }
+  }
+
+  // Also the end of the forgot-password flow, whose link proved the user
+  // owns the email — so it counts as verified from here on.
   async setPassword(userId: number, newPassword: string): Promise<void> {
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await this.userRepository.update(userId, { password: hashedPassword });
+    const user = await this.findByIdWithPassword(userId);
+    if (!user) return;
+    if (!user.keycloakId) {
+      // Not carried over yet: the new password is where it starts.
+      user.password = await bcrypt.hash(newPassword, 10);
+      await this.carryOverToKeycloak(user, newPassword);
+      return;
+    }
+    await this.keycloakService.setPassword(user.keycloakId, newPassword);
+    await this.keycloakService.markEmailVerified(user.keycloakId);
   }
 
   // Anti-abuse: checked BEFORE calling the AI service for a new chat turn

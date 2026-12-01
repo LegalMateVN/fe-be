@@ -12,6 +12,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, use, useCallback, useEffect, useRef, useState } from "react";
 
 import { useCall } from "@/components/consultation/use-call";
+import { countdownText, useRoomClosing } from "@/components/consultation/use-room-closing";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { useDocumentTitle } from "@/hooks/use-document-title";
@@ -72,6 +73,10 @@ function CallWindow({ conversationSlug }: { conversationSlug: string }) {
   }, [hasHydrated, token, load, syncTick]);
 
   const consultationSlug = room?.activeConsultation?.slug ?? null;
+  // The call ends with the room, a few minutes after the consultation's
+  // end (§4, "Kết thúc"): counted down here, and the room refetched at the
+  // closing time, which drops the call.
+  const closingIn = useRoomClosing(room?.activeConsultation, () => void load());
   const call = useCall({
     consultationSlug,
     activeCall: room?.activeCall ?? null,
@@ -148,7 +153,15 @@ function CallWindow({ conversationSlug }: { conversationSlug: string }) {
       </Centered>
     );
   }
-  if (over) return <Centered>{t("call.ended")}</Centered>;
+  if (over) {
+    return (
+      <Centered>
+        {room.blockedReason === "consultation_ended"
+          ? t("call.endedRoomClosed")
+          : t("call.ended")}
+      </Centered>
+    );
+  }
   if (!room.canCall && !room.activeCall) {
     return (
       <Centered>
@@ -175,11 +188,28 @@ function CallWindow({ conversationSlug }: { conversationSlug: string }) {
     >
       {/* The other person, as big as the window allows. Their picture is
           drawn by the SDK into this element; with no camera on their side
-          it stays black and the name below carries the call. */}
-      <div className="relative min-h-0 flex-1">
+          it stays black and the name below carries the call. Shown whole
+          (a phone sends a tall picture), with the same picture blurred
+          around it; a double click fills the window instead. */}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        {call.remoteVideo && call.remoteFit === "contain" ? (
+          <video
+            ref={(element) => call.attachRemoteBackdrop(element)}
+            data-testid="call-window-backdrop"
+            muted
+            autoPlay
+            playsInline
+            aria-hidden
+            className="absolute inset-0 size-full scale-110 object-cover opacity-70 blur-2xl"
+          />
+        ) : null}
         <div
           ref={(element) => call.attachRemoteVideo(element)}
-          className="size-full"
+          onDoubleClick={call.remoteVideo ? call.toggleRemoteFit : undefined}
+          title={call.remoteVideo ? t("call.toggleFit") : undefined}
+          data-testid="call-window-remote"
+          // The SDK paints its player black; the blur shows through.
+          className="relative size-full [&_div]:bg-transparent!"
         />
         {!call.remoteVideo ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4">
@@ -198,13 +228,31 @@ function CallWindow({ conversationSlug }: { conversationSlug: string }) {
             >
               {status}
             </p>
+            {call.remoteMuted ? (
+              <p
+                data-testid="call-remote-muted"
+                className="flex items-center gap-1.5 text-sm text-white/70"
+              >
+                <MicOff className="size-4" />
+                {interpolate(t("call.remoteMuted"), { name: partyName })}
+              </p>
+            ) : null}
           </div>
         ) : (
           <p
             data-testid="call-window-status"
-            className="absolute top-4 left-4 rounded-full bg-black/50 px-3 py-1 text-sm"
+            className="absolute top-4 left-4 flex items-center gap-1.5 rounded-full bg-black/50 px-3 py-1 text-sm"
           >
             {partyName} · {status}
+            {call.remoteMuted ? (
+              <MicOff
+                data-testid="call-remote-muted"
+                aria-label={interpolate(t("call.remoteMuted"), {
+                  name: partyName,
+                })}
+                className="size-4"
+              />
+            ) : null}
           </p>
         )}
 
@@ -218,6 +266,15 @@ function CallWindow({ conversationSlug }: { conversationSlug: string }) {
         ) : null}
       </div>
 
+      {closingIn !== null ? (
+        <p
+          role="status"
+          data-testid="call-room-closing"
+          className="bg-amber-500/90 px-4 py-2 text-center text-sm text-black"
+        >
+          {interpolate(t("call.roomClosingIn"), { time: countdownText(closingIn) })}
+        </p>
+      ) : null}
       {call.error ? (
         <p
           role="alert"

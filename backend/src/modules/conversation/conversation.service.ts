@@ -4,13 +4,41 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Repository } from 'typeorm';
+import { Brackets, EntityManager, In, Repository } from 'typeorm';
 import { t } from '../../i18n/messages';
 import { LawyerProfile } from '../lawyer/entities/lawyer-profile.entity';
+import { User } from '../user/entities/user.entity';
 import { Conversation } from './entities/conversation.entity';
+import { escapeLike } from 'src/common/escape-like';
 
 // Postgres unique violation — two bookings for the same pair at once.
 const UNIQUE_VIOLATION = '23505';
+
+// Where an inbox page ended: the last thread's sort key. lastMessageAt is
+// written from a JS Date (touch), so the millisecond ISO string in the
+// cursor compares exactly with the stored value.
+export interface ConversationCursor {
+  lastMessageAt: Date | null;
+  id: number;
+}
+
+// "<ISO time or nothing>|<id>" — opaque to the client, which only passes
+// back the nextCursor it was given (the same shape as the AI chat
+// sessions' cursor).
+export const CONVERSATION_CURSOR_PATTERN =
+  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z)?\|\d+$/;
+
+export function encodeConversationCursor(
+  conversation: Pick<Conversation, 'lastMessageAt' | 'id'>,
+): string {
+  return `${conversation.lastMessageAt?.toISOString() ?? ''}|${conversation.id}`;
+}
+
+// The DTO has already checked the shape against the pattern above.
+export function decodeConversationCursor(cursor: string): ConversationCursor {
+  const [at, id] = cursor.split('|');
+  return { lastMessageAt: at ? new Date(at) : null, id: Number(id) };
+}
 
 // Who is looking at a thread, and who the other side is.
 export interface ConversationParty {
@@ -123,13 +151,21 @@ export class ConversationService {
     });
   }
 
-  // The inbox: every thread of this person with the account id of the
-  // other side, resolved in one query.
+  // The inbox: one page of this person's threads, `limit` after `after`,
+  // with the account id of the other side, resolved in one query — the
+  // web and the app load the list as it scrolls. `search` keeps the
+  // threads whose other side's name contains it, accents and case aside —
+  // a deleted account has no name left to match (§7).
   async listWithOtherParty(
     viewerUserId: number,
     viewerIsLawyer: boolean,
+    options: {
+      limit: number;
+      after?: ConversationCursor;
+      search?: string;
+    },
   ): Promise<{ conversation: Conversation; otherUserId: number }[]> {
-    const rows = await this.conversations
+    const query = this.conversations
       .createQueryBuilder('conversation')
       .innerJoin(
         LawyerProfile,
@@ -142,10 +178,58 @@ export class ConversationService {
           ? 'profile."userId" = :viewerUserId'
           : 'conversation."userId" = :viewerUserId',
         { viewerUserId },
-      )
+      );
+
+    const search = options.search?.trim();
+    if (search) {
+      query
+        .innerJoin(
+          User,
+          'other',
+          viewerIsLawyer
+            ? 'other."id" = conversation."userId"'
+            : 'other."id" = profile."userId"',
+        )
+        .andWhere('other."deletedAt" IS NULL')
+        // Accents and case aside, like the other name searches
+        // (UserService, ConsultationService): "vinh" finds "Vĩnh", which
+        // is how names get typed on a phone.
+        .andWhere(
+          `unaccent(LOWER(other."name")) LIKE unaccent(LOWER(:pattern)) ESCAPE '\\'`,
+          { pattern: `%${escapeLike(search)}%` },
+        );
+    }
+
+    // Keyset paging on the sort below (lastMessageAt DESC NULLS LAST, id
+    // DESC): everything that sorts after the last row shown. A thread that
+    // moved up meanwhile is simply not "after" any more, so a page never
+    // repeats one.
+    const after = options.after;
+    if (after?.lastMessageAt) {
+      query.andWhere(
+        new Brackets((where) =>
+          where
+            .where('conversation."lastMessageAt" < :afterAt')
+            .orWhere(
+              'conversation."lastMessageAt" = :afterAt AND conversation."id" < :afterId',
+            )
+            .orWhere('conversation."lastMessageAt" IS NULL'),
+        ),
+        { afterAt: after.lastMessageAt, afterId: after.id },
+      );
+    } else if (after) {
+      query.andWhere(
+        'conversation."lastMessageAt" IS NULL AND conversation."id" < :afterId',
+        { afterId: after.id },
+      );
+    }
+
+    query
       .orderBy('conversation."lastMessageAt"', 'DESC', 'NULLS LAST')
-      .addOrderBy('conversation."id"', 'DESC')
-      .getRawAndEntities<{ lawyerUserId: number }>();
+      .addOrderBy('conversation."id"', 'DESC');
+    query.limit(options.limit);
+
+    const rows = await query.getRawAndEntities<{ lawyerUserId: number }>();
     return rows.entities.map((conversation, index) => ({
       conversation,
       otherUserId: viewerIsLawyer

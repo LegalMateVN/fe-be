@@ -23,12 +23,22 @@ export class User {
   @Column({ unique: true })
   email: string;
 
-  @Column()
-  phone: string;
+  // null for an account made through Google until its owner adds one
+  // (keycloak-auth.md); the email sign-up forms require it.
+  @Column({ type: 'varchar', nullable: true })
+  phone: string | null;
 
+  // The "sub" of the account's Keycloak tokens (keycloak-auth.md). null
+  // until the account exists in Keycloak: an account from before Keycloak
+  // gets it at its first sign-in, an anonymized one loses it.
+  @Column({ type: 'uuid', nullable: true, unique: true })
+  keycloakId: string | null;
+
+  // bcrypt hash of an account not carried over to Keycloak yet; null once
+  // it is (Keycloak holds the password from then on).
   @Exclude()
-  @Column({ select: false })
-  password: string;
+  @Column({ type: 'varchar', select: false, nullable: true })
+  password: string | null;
 
   // null only on an anonymized account (see anonymizedAt).
   @Column({ type: 'date', nullable: true })
@@ -107,6 +117,15 @@ export class User {
   // transactions) still point at it. No longer restorable from then on.
   @Column({ type: 'timestamptz', nullable: true })
   anonymizedAt: Date | null;
+
+  // When the account agreed to the legal documents at sign-up, and which
+  // version of them (LEGAL_DOCUMENTS_VERSION, src/modules/legal). Null for
+  // accounts made before sign-up asked, and for admins.
+  @Column({ type: 'timestamptz', nullable: true })
+  termsAcceptedAt: Date | null;
+
+  @Column({ type: 'varchar', length: 32, nullable: true })
+  termsVersion: string | null;
 
   // NOT a DB column — the date the purge job anonymizes this account,
   // attached by UserService.withPurgeDate to deleted accounts only.

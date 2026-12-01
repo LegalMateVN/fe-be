@@ -29,6 +29,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { AvatarZoom } from "@/components/ui/avatar-zoom";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -196,7 +197,7 @@ export default function LawyerReviewPage() {
 
   if (loadError) {
     return (
-      <div className="mx-auto max-w-5xl">
+      <div>
         {backLink}
         <div className="flex items-center gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-destructive">
           <AlertCircle className="size-5" /> {loadError}
@@ -217,19 +218,21 @@ export default function LawyerReviewPage() {
   const isPending = lawyer.verificationStatus === "pending";
 
   return (
-    <div className="mx-auto max-w-5xl">
+    <div>
       {backLink}
 
       <div className="mb-5 flex flex-col gap-4 rounded-lg border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3">
-          <Avatar className="size-12">
-            {lawyer.user.avatarUrl && (
-              <AvatarImage src={lawyer.user.avatarUrl} alt={lawyer.user.name} />
-            )}
-            <AvatarFallback className="bg-primary text-lg font-bold text-primary-foreground">
-              {lawyer.user.name.charAt(0).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
+          <AvatarZoom src={lawyer.user.avatarUrl} name={lawyer.user.name}>
+            <Avatar className="size-12">
+              {lawyer.user.avatarUrl && (
+                <AvatarImage src={lawyer.user.avatarUrl} alt={lawyer.user.name} />
+              )}
+              <AvatarFallback className="bg-primary text-lg font-bold text-primary-foreground">
+                {lawyer.user.name.charAt(0).toUpperCase()}
+              </AvatarFallback>
+            </Avatar>
+          </AvatarZoom>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-xl font-bold">{lawyer.user.name}</h1>
@@ -326,6 +329,36 @@ export default function LawyerReviewPage() {
           />
         </section>
       )}
+
+      {/* How the lawyer has kept their bookings: what an admin weighs before
+          approving an update or locking the account. A no-show is a
+          consultation they never turned up to (no message, no call). */}
+      <section
+        data-testid="admin-lawyer-stats"
+        className="mb-5 rounded-lg border bg-card p-5 shadow-sm"
+      >
+        <h2 className="mb-4 text-lg font-semibold">{t("adminLawyerReview.statsTitle")}</h2>
+        <dl className="grid grid-cols-2 gap-4 text-sm sm:grid-cols-4">
+          <StatItem label={t("adminLawyerReview.statsRating")}>
+            {lawyer.stats.reviewCount > 0
+              ? `${lawyer.stats.avgRating.toFixed(1)} ★ (${lawyer.stats.reviewCount})`
+              : "-"}
+          </StatItem>
+          <StatItem label={t("adminLawyerReview.statsCompleted")}>
+            {lawyer.stats.completedCount}
+          </StatItem>
+          <StatItem label={t("adminLawyerReview.statsCancelled")}>
+            {lawyer.stats.cancelCount}
+          </StatItem>
+          <StatItem
+            label={t("adminLawyerReview.statsNoShow")}
+            testId="admin-lawyer-no-shows"
+            warn={lawyer.stats.noShowCount > 0}
+          >
+            {lawyer.stats.noShowCount}
+          </StatItem>
+        </dl>
+      </section>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
         <div className="space-y-5">
@@ -642,6 +675,32 @@ export default function LawyerReviewPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+function StatItem({
+  label,
+  testId,
+  warn = false,
+  children,
+}: {
+  label: string;
+  testId?: string;
+  warn?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {label}
+      </dt>
+      <dd
+        data-testid={testId}
+        className={warn ? "mt-0.5 text-xl font-semibold text-destructive" : "mt-0.5 text-xl font-semibold"}
+      >
+        {children}
+      </dd>
     </div>
   );
 }

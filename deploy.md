@@ -8,6 +8,11 @@ Tóm tắt: một **VPS Việt Nam** Ubuntu 8 GB RAM (§3, cách thuê §7.2c), 
 stack bằng Docker Compose như local, **Caddy** đứng trước lo HTTPS cho ba tên
 `legalmatevn.id.vn` (web), `api.` (backend), `auth.` (Keycloak). Chạy tới **23/12/2026**.
 
+**Đang ở đâu (1/12/2026):** ✅ tên miền `legalmatevn.id.vn` đã đăng ký (iNET, hết hạn
+01/12/2028); ⏳ VPS: đã chọn **Bizfly Cloud, loại VPS 2 vCPU / 8 GB / 40 GB SSD, 374.000đ/tháng
+gồm VAT**, đã nhắn tư vấn xin dùng thử 24 giờ, Bizfly hẹn liên hệ lại — chưa thuê, chưa có IP.
+Việc tiếp theo: xem §7.2c "Bizfly — đang làm".
+
 ## Nhật ký
 
 | Ngày | Ai | Đã làm | Làm tiếp |
@@ -24,6 +29,7 @@ stack bằng Docker Compose như local, **Caddy** đứng trước lo HTTPS cho 
 | 2026-11-27 | Hoàng | Chuẩn bị xong, gửi **fe-be PR #122** (nhánh `chore/deploy-prod` cập nhật theo `develop` sau #121). Đã gom đủ khoá bắt buộc; Cohere / LangSmith không bắt buộc, lấy ở máy Windows nếu cần | Ở nhà: đăng ký tên miền, chép khoá + file key sang Windows. Hùng sửa bug xong → PR `develop` → `main` hai repo → thuê VPS (§7.2c) → §7.3 trở đi |
 | 2026-11-27 | Hoàng | Nhánh `feat/google-login`: đăng nhập bằng Google. `GOOGLE_CLIENT_ID/SECRET` trong `.env` (make-env.sh để trống), `deploy.sh` chạy `npm run keycloak:google` khi có khoá; cách tạo OAuth client ở §7.6 bước 6 | Có tên miền → tạo OAuth client (§7.6 bước 6) |
 | 2026-11-30 | Hoàng | Soát lại trước khi deploy: `develop` (sau #127, #128 của Hùng) qua hết test, không có gì đổi cấu hình deploy. Hai file env lấy từ máy Windows chỉ là cấu hình local (Mailpit, thiếu Agora/Firebase/PayOS/Tavily); khoá cho server vẫn gom từ các nguồn ở §7.1 và **đã đủ**. Chốt: server giữ `PAYOS_PAYOUT_ENABLED=true` (demo bằng tiền thật, tạo một luật sư có dịch vụ 1–2 nghìn đồng — §7.6 bước 9); đăng nhập Google dùng **OAuth client có sẵn** trong project `gen-lang-client-0438246962` (không tạo được project mới), chỉ thêm redirect URI của server; hoá đơn in thông tin người bán (`INVOICE_SELLER_*`) | Đăng ký tên miền (§7.0), thuê VPS (§7.2c, trễ nhất ~4/12), rồi PR `develop` → `main` |
+| 2026-12-01 | Hoàng | Hai repo sạch, `develop` mới nhất (fe-be sau #133, ai sau #48); `main` còn thiếu `develop` (fe-be 233, ai 135 commit). **Đăng ký xong tên miền `legalmatevn.id.vn`** ở iNET (Đang hoạt động, hết hạn 01/12/2028); VNNIC đã trỏ về DNS của iNET (`sapa/laocai.vclouddns.com`), chưa có bản ghi nào. **Sửa giá VPS** ở §7.2c: Vietnix 420k là gói 2 GB, gói 8 GB tháng lẻ là 920k → chọn **Bizfly Cloud** loại VPS 2 vCPU / 8 GB / 40 GB SSD, Subscription 1 tháng, **374.000đ gồm VAT** (đã xem trong trang tạo máy). Đã nhắn tư vấn Bizfly hỏi KVM/Docker, IP, ổ ephemeral, sao lưu, và xin dùng thử 24 giờ cấu hình 8 GB (gói dùng thử mặc định chỉ 2 GB, 3 ngày); Bizfly hẹn liên hệ | Chờ Bizfly trả lời → thuê (§7.2c "Bizfly — đang làm") → 3 bản ghi A ở iNET → PR `develop` → `main` hai repo → §7.3 trở đi. Vertex còn tới 9/12: upload kho luật trước ngày đó |
 
 ## 1. Hiện trạng trước khi làm
 
@@ -59,7 +65,7 @@ Cần một máy Ubuntu 2 vCPU / 8 GB từ khoảng 1/12 tới 23/12 (~23 ngày)
 | ~~Google Cloud, credit của Hoàng~~ | — | **Không dùng được**: credit $300 (billing account "My Billing Account 6", project `gen-lang-client-0438246962`) còn ~59% nhưng **hết hạn 9/12/2026**, trước 23/12 |
 | ~~Azure for Students~~ | — | **Không được**: tài khoản Hoàng bị Microsoft chặn; Hùng cũng không tạo được |
 | ~~Google Cloud free trial của Hùng~~ | — | **Không được** (Hùng không tạo được) |
-| **✅ VPS Việt Nam** 8 GB RAM | ~340–460k đ/tháng (mỗi người ~200k), tiền thật | **Đã chốt (27/11)**. Chọn gói và cách thuê: §7.2c |
+| **✅ VPS Việt Nam** 8 GB RAM | **Bizfly 374.000đ/tháng gồm VAT** (mỗi người ~187k), tiền thật | **Đã chốt (27/11)**; 1/12 chọn Bizfly Cloud loại VPS 2 vCPU / 8 GB / 40 GB SSD, chờ tư vấn trả lời. Cách thuê: §7.2c |
 
 Đã loại: AWS (tài khoản cũ của Hoàng đã đóng, tạo mới không được Free plan; Hùng cũng đã
 có AWS; không credit thì ~$95/tháng), Oracle Always Free (thiếu chỗ), Hetzner (xa),
@@ -79,7 +85,8 @@ Không hỏi thẻ; hết credit thì subscription bị tắt, không tính ti�
 
 - Công dân Việt Nam từ đủ 18 đến đủ 23 tuổi, mỗi người một tên miền (Hoàng, Hùng sinh
   2004). Đăng ký qua nhà đăng ký của VNNIC (iNET, BKNS, Tino…) bằng CCCD; xác minh có
-  thể mất vài ngày → **đăng ký sớm**. Trong tài liệu này giả sử là `legalmatevn.id.vn`.
+  thể mất vài ngày → **đăng ký sớm**. ✅ **Đã đăng ký `legalmatevn.id.vn`** (1/12/2026,
+  iNET, Hoàng đứng tên, hết hạn 01/12/2028).
 - Ba bản ghi DNS (kiểu **A**) trỏ về IP của máy chủ: `@` (chính `legalmatevn.id.vn`),
   `api`, `auth`.
 - Cookie đăng nhập (`HttpOnly; Secure; SameSite=Strict`) cần HTTPS và ba tên chung một
@@ -166,12 +173,16 @@ Từ 9/12 server (và máy local) chỉ còn AI Studio.
 **Nơi chạy: VPS Việt Nam (§7.2c)**. Google Cloud và Azure của cả hai người đều không
 dùng được (§3). §7.2a, §7.2b giữ lại để tham khảo.
 
-**Tên miền `.id.vn`** (làm ở nhà)
+**Tên miền `.id.vn`** — ✅ xong 1/12/2026
 
-1. Tên dự kiến **`legalmatevn.id.vn`** (Hoàng và Hùng chốt sau; chốt tên khác thì thay
-   trong mọi lệnh ở dưới). Tên nằm trong mọi link và trong APK, chọn xong không đổi.
-   Hoàng đứng tên (mỗi người một tên miền miễn phí).
-2. Đăng ký ở **iNET** (nhà đăng ký của VNNIC, có hướng dẫn riêng cho `.id.vn`):
+1. ✅ **`legalmatevn.id.vn`**, Hoàng đứng tên, trạng thái "Đang hoạt động", hết hạn
+   01/12/2028. Tên nằm trong mọi link và trong APK, không đổi nữa. Quản lý ở
+   `portal.inet.vn` → Tên miền → Danh sách. VNNIC trỏ về DNS của iNET
+   (`sapa.vclouddns.com`, `laocai.vclouddns.com`); vùng DNS đang trống.
+   **Không bấm** "Kích hoạt email miễn phí", "Tạo website OneSite / Tạo website miễn
+   phí", "Kích hoạt hosting WordPress miễn phí": chúng tự thêm bản ghi cho `@` (và MX),
+   đè lên bản ghi của mình.
+2. (Đã làm) Đăng ký ở **iNET** (nhà đăng ký của VNNIC, có hướng dẫn riêng cho `.id.vn`):
    [hướng dẫn đăng ký `.id.vn` tại iNET](https://helpdesk.inet.vn/knowledgebase/huong-dan-cach-dang-ky-ten-mien-idvn-tai-inet).
    Tóm tắt: vào `inet.vn` → gõ tên miền vào ô tìm kiếm, kiểm tra còn trống → tạo tài
    khoản / đăng nhập → **eKYC** (chụp CCCD hai mặt + khuôn mặt; bắt buộc để cấp đúng
@@ -180,8 +191,9 @@ dùng được (§3). §7.2a, §7.2b giữ lại để tham khảo.
    31/12/2026 được miễn 2 năm (từ 2027 là 3 năm). Thường vài giờ đến 1–2 ngày làm việc.
    Nơi khác nếu iNET trục trặc: [Tino](https://tino.vn/blog/ten-mien-id-vn-la-gi/),
    [BKNS](https://bkns.vn/vi/ten-mien/ten-mien-mien-phi).
-3. DNS: chưa làm; có IP máy chủ (§7.2) thì vào "Quản lý DNS" của nhà đăng ký thêm ba
-   bản ghi **A** `@`, `api`, `auth` → IP, TTL 300. Không bật chuyển hướng / parking.
+3. DNS: chưa làm; có IP máy chủ (§7.2) thì vào iNET → Danh sách → `legalmatevn.id.vn` →
+   nút **"Bản ghi"**, thêm ba bản ghi **A** `@`, `api`, `auth` → IP, TTL 300. Không bật
+   chuyển hướng / parking.
 
 ### 7.1 Gom khoá và file (làm trước khi rời máy Ubuntu / nhắn Hùng)
 
@@ -267,17 +279,51 @@ Windows thì trong PowerShell: `ssh-keygen -t ed25519` (Enter hết), key công 
 
 Không lấy: "VPS giá rẻ" 1–4 GB, hosting / cPanel hosting, gói Windows, gói có GPU.
 
-**Gói phù hợp** (giá xem ngày 27/11/2026; giá thường **chưa VAT 8–10%**, xem lại lúc mua):
+**Gói phù hợp** (giá xem lại ngày 1/12/2026 trong trang đặt mua; bảng ngày 27/11 ghi sai
+giá Vietnix — 420k là gói **2 GB**):
 
 | Nhà cung cấp | Gói | Cấu hình | Giá 1 tháng |
 |---|---|---|---|
-| **Vietnix** (đề xuất) | VPS AMD, gói 4 CPU / 8 GB | 4 CPU AMD EPYC, 8 GB, 50 GB NVMe | **420.000đ** (mua dài hạn rẻ hơn, nhưng mình chỉ cần 1 tháng) |
-| Bizfly Cloud | Cloud VPS **Gói 5** (rẻ nhất có 8 GB) | 2 vCPU, 8 GB, 40 GB SSD, 100 Mbps | 340.000đ + VAT ≈ 370.000đ |
-| Bizfly Cloud | Cloud VPS **Gói 8** | 4 vCPU, 8 GB, 60 GB SSD, 100 Mbps | 460.000đ + VAT ≈ 500.000đ |
+| **Bizfly Cloud** (✅ đã chọn) | Cloud Server, loại **VPS**, Intel Gen 2 (= Cloud VPS Gói 5) | 2 vCPU, 8 GB, 40 GB SSD, 100 Mbps, 1 IPv4 | **374.000đ đã gồm VAT** (330k vCPU/RAM + 44k ổ) |
+| Bizfly Cloud | Cloud VPS Gói 8 | 4 vCPU, 8 GB, 60 GB SSD | 460.000đ + VAT ≈ 500.000đ |
+| Vietnix (dự phòng) | VPS NVMe Linux 4 | 4 CPU AMD EPYC, 8 GB, 50 GB NVMe | 920.000đ |
+| Vietnix | VPS SSD Linux 4 | 4 vCPU E5 v4, 8 GB, 50 GB SSD | 1.296.000đ / **3 tháng** (không cần) |
 
-Vietnix hay Bizfly đều được. Vietnix ổ NVMe và CPU mạnh hơn, đúng mức 420k đã tính; Bizfly
-Gói 5 rẻ hơn ~50k nhưng chỉ 2 vCPU, ổ 40 GB (vẫn đủ). Bizfly có dùng thử miễn phí: nếu được
-cấp máy dùng thử 8 GB thì dựng thử trước khi trả tiền.
+Gói dùng thử mặc định của Bizfly chỉ là máy 2 GB trong 3 ngày → không chạy nổi stack.
+
+**Bizfly — đang làm (1/12/2026)**
+
+Tài khoản Bizfly của Hoàng đã tạo (`manage.bizflycloud.vn`, số dư 0đ, còn phải bấm
+**"Xác thực thông tin"** ở dải vàng trên Dashboard). Đã chọn sẵn trong trang tạo máy
+(Cloud Server → Tạo mới) — **chưa bấm tạo**:
+
+| Mục | Chọn |
+|---|---|
+| Region | Hồ Chí Minh (Hà Nội cũng được) |
+| Hệ điều hành | **Ubuntu 24.04 x64** (không lấy 26.04 — script viết cho 24.04) |
+| Billing plan | **Subscription**, Chu kỳ **1 tháng** |
+| Loại máy chủ | **VPS** (không phải Basic / Premium / Enterprise / Dedicated), CPU Intel Gen 2 |
+| Cấu hình | dòng **2 vCPU / 8 GB / 40 GB** — khung bên phải phải hiện **374.000đ (đã gồm VAT)** |
+| Mạng | Miễn phí DataTransfer, 1 WAN IPv4 (miễn phí) |
+| Sao lưu máy chủ | Tắt, trừ khi tư vấn nói miễn phí (loại Premium thì tính 17.600đ/tháng) |
+| SSH key | "Thêm SSH Key" tên `legalmate`, dán `id_ed25519_personal.pub` của máy Ubuntu (máy Windows thêm key của nó sau, §7.2c bước 4) |
+| Tên máy chủ | `legalmate-vm` |
+| Tự động gia hạn | **Bỏ tick** |
+
+Đã nhắn chat tư vấn (nút tròn góc phải dưới trang quản lý; ticket
+`manage.bizflycloud.vn/ticket`, tổng đài HCM 028 7302 8888) hỏi: giá 374k đúng chưa;
+KVM + Docker + `vm.max_map_count`; IPv4 tĩnh, không chặn 22/80/443; ổ root
+"ephemeral" có mất dữ liệu khi reboot / tắt-bật không; sao lưu có tính phí không; bỏ
+tự gia hạn có bị trừ thêm không; và **xin dùng thử miễn phí 24 giờ đúng cấu hình
+8 GB**. Bizfly hẹn liên hệ lại.
+
+Tiếp theo:
+1. Bizfly trả lời. Nếu KVM/Docker "không" hoặc reboot mất dữ liệu → **không** thuê,
+   chuyển Vietnix NVMe Linux 4 (920k).
+2. Cho dùng thử 24 giờ → dựng thử ngay trên máy đó (§7.3–§7.5 với tên miền thật) rồi
+   mới trả tiền; không cho → xác thực thông tin, nạp 374.000đ (ATM/Internet Banking,
+   thẻ, MoMo, ShopeePay), soát lại bảng trên, bấm **"Xác nhận thông tin tạo máy chủ"**.
+3. Có IP → bước 3–5 dưới đây, rồi "Sau khi có IP" (3 bản ghi A ở iNET).
 
 **Bước 1 — Hỏi tư vấn trước khi trả tiền** (chat trên web, vài phút). Dán nguyên câu:
 

@@ -108,13 +108,13 @@ Hai thứ nữa trong đặc tả mục 5 đã bỏ (Qdrant, RabbitMQ) nằm ở
 
 ## Còn lại, không phải chức năng
 
-1. **Đăng ký webhook nạp tiền với PayOS** — code phía nhận (route, kiểm chữ ký,
-   chống trùng) xong từ bước 5.2 và có test (`topup.e2e-spec.ts`); chỉ chờ
-   backend có URL công khai rồi chạy
-   `npm run payos:webhook -- <url>/payments/payos/webhook`. Thiếu nó tiền vẫn
+1. ✅ **Đăng ký webhook nạp tiền với PayOS** — xong 1/12/2026 khi deploy:
+   `https://api.legalmatevn.id.vn/payments/payos/webhook` (PayOS gọi thử và nhận).
+   Code phía nhận (route, kiểm chữ ký, chống trùng) có từ bước 5.2, test ở
+   `topup.e2e-spec.ts`. Thiếu nó tiền vẫn
    vào ví: trang kết quả hỏi lại cổng ngay khi người trả tiền quay về, và cron
    5 phút quét lại. PayOS **không** có webhook cho chi hộ, phía đó luôn tự hỏi.
-2. **Deploy thủ công** — không có CI/CD; các bước và script ở
+2. **Deploy thủ công** — ✅ đang chạy ở https://legalmatevn.id.vn (1/12/2026). Không có CI/CD; các bước và script ở
    [`deploy.md`](./deploy.md) (máy cloud, Caddy HTTPS, `backend/deploy/deploy.sh`).
    Merge PR **không** deploy.
 

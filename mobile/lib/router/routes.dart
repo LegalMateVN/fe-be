@@ -161,6 +161,7 @@ abstract final class Routes {
   static bool isCall(String path, String conversationSlug) =>
       path == '/me/call/$conversationSlug' ||
       path == '/me/call/${Uri.encodeComponent(conversationSlug)}';
+  static bool isAnyCall(String path) => path.startsWith('/me/call/');
 
   // Opened from the links in emails (router/routes/deep_link_routes.dart):
   // a new password from the reset link, and the sign-in screen with the

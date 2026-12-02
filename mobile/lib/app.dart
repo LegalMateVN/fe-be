@@ -7,7 +7,9 @@ import 'router/app_router.dart';
 import 'state/deep_link_state.dart';
 import 'state/preferences_state.dart';
 import 'theme/app_theme.dart';
+import 'widgets/call/call_pip_layer.dart';
 import 'widgets/call/incoming_call_overlay.dart';
+import 'widgets/call/lock_screen_call.dart';
 import 'widgets/call/mini_call_overlay.dart';
 import 'widgets/layout/keyboard_dismiss.dart';
 import 'widgets/messenger/realtime_scope.dart';
@@ -28,11 +30,17 @@ class LegalMateApp extends ConsumerWidget {
       themeMode: settings.themeMode,
       routerConfig: ref.watch(routerProvider),
       // Chat's realtime connection lives as long as the app does, and an
-      // incoming call rings over whatever screen is open. A tap outside a
+      // incoming call rings over whatever screen is open; a call left on
+      // the home screen fills the system's floating window, and a locked
+      // phone shows the app only while a call needs it. A tap outside a
       // text field puts the keyboard away.
       builder: (_, child) => DismissKeyboardOnTapOutside(
         child: RealtimeScope(
-          child: IncomingCallOverlay(child: MiniCallOverlay(child: child!)),
+          child: LockScreenCall(
+            child: CallPipLayer(
+              child: IncomingCallOverlay(child: MiniCallOverlay(child: child!)),
+            ),
+          ),
         ),
       ),
       // The language chosen in Settings, else the phone's: English if it is

@@ -179,7 +179,10 @@ class CallController extends Notifier<CallState> {
     // Read now: a disposing provider may not touch Ref or state.
     final service = ref.read(callServiceProvider);
     final realtime = ref.read(realtimeProvider.notifier);
+    final window = ref.read(pictureInPictureCallProvider.notifier);
     ref.onDispose(() {
+      // After this: a provider being disposed may not change another.
+      Future.microtask(() => window.leave(args));
       _ringTimeout?.cancel();
       _roomCloses?.cancel();
       final media = _media;
@@ -314,6 +317,11 @@ class CallController extends Notifier<CallState> {
               state = state.copyWith(problem: () => CallProblem.failed);
             }
           },
+          onPictureInPicture: (on) {
+            if (!ref.mounted) return;
+            final window = ref.read(pictureInPictureCallProvider.notifier);
+            on ? window.enter(args) : window.leave(args);
+          },
         ),
       );
       await media.start(credential);
@@ -388,6 +396,9 @@ class CallController extends Notifier<CallState> {
     _media = null;
     await media?.stop();
     if (!ref.mounted) return;
+    // Over in the floating window: it closes with the call (the media
+    // put the app away), and what it shows is no call any more.
+    ref.read(pictureInPictureCallProvider.notifier).leave(args);
     _cameraPaused = false;
     _audioForVideo = null;
     state = state.copyWith(
@@ -523,12 +534,15 @@ class CallController extends Notifier<CallState> {
 // what reaches a phone in the background.
 
 class IncomingCallState {
-  const IncomingCallState({this.call, this.dismissedId});
+  const IncomingCallState({this.call, this.dismissedId, this.checked = false});
 
   final CurrentCall? call;
   // Turned down with "Để sau": still answerable from the room, it just
   // stops taking over the screen.
   final int? dismissedId;
+  // The backend has been asked at least once (or there is nobody signed
+  // in to ask for): until then "no call" only means "not known yet".
+  final bool checked;
 
   CurrentCall? get visible =>
       call != null && call!.call.callId != dismissedId ? call : null;
@@ -555,7 +569,15 @@ class IncomingCallController extends Notifier<IncomingCallState> {
       _poll?.cancel();
       _ringEnd?.cancel();
     });
-    if (userId == null) return const IncomingCallState();
+    // Nobody signed in: no call to wait for — but not while the saved
+    // session is still being read at start-up, when the app may have been
+    // opened by a ringing call's notification.
+    if (userId == null) {
+      final restoring = ref.watch(
+        authControllerProvider.select((auth) => auth is AuthRestoring),
+      );
+      return IncomingCallState(checked: !restoring);
+    }
     ref.listen(syncTickProvider, (_, _) => _load());
     _poll = Timer.periodic(pollInterval, (_) {
       if (!ref.read(realtimeProvider.notifier).paused) _load();
@@ -569,12 +591,23 @@ class IncomingCallController extends Notifier<IncomingCallState> {
     try {
       current = await ref.read(callServiceProvider).current();
     } on ApiException {
+      if (ref.mounted && !state.checked) {
+        state = IncomingCallState(
+          call: state.call,
+          dismissedId: state.dismissedId,
+          checked: true,
+        );
+      }
       return;
     }
     if (!ref.mounted) return;
     // Only a call from the other side that we have not picked up yet.
     final ringing = current != null && current.call.incoming ? current : null;
-    state = IncomingCallState(call: ringing, dismissedId: state.dismissedId);
+    state = IncomingCallState(
+      call: ringing,
+      dismissedId: state.dismissedId,
+      checked: true,
+    );
     // Ringing gives up on its own; the card goes with it rather than wait
     // for the next poll.
     _ringEnd?.cancel();
@@ -594,7 +627,11 @@ class IncomingCallController extends Notifier<IncomingCallState> {
   void dismiss() {
     final call = state.call;
     if (call != null) {
-      state = IncomingCallState(call: call, dismissedId: call.call.callId);
+      state = IncomingCallState(
+        call: call,
+        dismissedId: call.call.callId,
+        checked: state.checked,
+      );
     }
   }
 
@@ -605,7 +642,10 @@ class IncomingCallController extends Notifier<IncomingCallState> {
     try {
       await ref.read(callServiceProvider).end(call.consultationSlug);
       if (!ref.mounted) return;
-      state = IncomingCallState(dismissedId: state.dismissedId);
+      state = IncomingCallState(
+        dismissedId: state.dismissedId,
+        checked: state.checked,
+      );
       ref.read(realtimeProvider.notifier).requestSync();
     } on ApiException {
       await _load();
@@ -635,5 +675,29 @@ class MinimizedCallController extends Notifier<CallArgs?> {
   // The call screen is open again, or the call is over.
   void restore(CallArgs call) {
     if (state == call) state = null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The call the app shows alone because it is in the system's floating
+// window (Android, the app left during a call): that window is the app
+// shrunk, so everything but the call is covered there
+// (widgets/call/call_pip_layer.dart).
+
+final pictureInPictureCallProvider =
+    NotifierProvider<PictureInPictureCallController, CallArgs?>(
+      PictureInPictureCallController.new,
+    );
+
+class PictureInPictureCallController extends Notifier<CallArgs?> {
+  @override
+  CallArgs? build() => null;
+
+  void enter(CallArgs call) => state = call;
+
+  // Back to full size, or the call is over (also from a call's disposal,
+  // which may come with the whole app's).
+  void leave(CallArgs call) {
+    if (ref.mounted && state == call) state = null;
   }
 }

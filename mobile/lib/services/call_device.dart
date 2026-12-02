@@ -22,6 +22,10 @@ abstract class CallDevice {
   // The app's page in the phone's Settings, to allow the microphone or
   // the camera after refusing them.
   Future<void> openSettings();
+  // On a locked phone, the app over the lock screen with the screen
+  // turned on, as a phone call is (Android); only while a call rings or
+  // its screen is open (widgets/call/lock_screen_call.dart).
+  Future<void> showOverLockScreen(bool on);
 }
 
 // ios/Runner/AppDelegate.swift (CallDevicePlugin) and
@@ -67,4 +71,9 @@ class PlatformCallDevice implements CallDevice {
 
   @override
   Future<void> openSettings() => openAppSettings();
+
+  // iOS has no such thing for an app: CallKit would be the way there.
+  @override
+  Future<void> showOverLockScreen(bool on) =>
+      _call<void>('showOverLockScreen', on);
 }

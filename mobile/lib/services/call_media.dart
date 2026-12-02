@@ -50,6 +50,7 @@ class CallMediaCallbacks {
     required this.onLink,
     required this.onTokenExpiring,
     required this.onFailed,
+    this.onPictureInPicture,
   });
 
   // The other side joined the channel, or left it.
@@ -70,6 +71,10 @@ class CallMediaCallbacks {
   // one): hand back the next, or null to let the call drop.
   final Future<String?> Function() onTokenExpiring;
   final void Function() onFailed;
+  // Android: the app went into the system's floating window (the call
+  // left on the home screen) or came out of it. The app draws what is in
+  // it, so it shows the call alone there (widgets/call/call_pip_layer.dart).
+  final void Function(bool on)? onPictureInPicture;
 }
 
 // One call's microphone, camera and speaker. An interface so tests can
@@ -117,11 +122,13 @@ class AgoraCallMedia implements CallMedia {
   bool _remoteVideoOn = false;
   double? _remoteAspect;
   bool _cameraOn = false;
-  // The system's picture-in-picture window (iOS), set up while the other
-  // side's camera is on.
+  // The system's picture-in-picture window. iOS: the other side's
+  // picture, drawn by Agora, set up while their camera is on. Android: the
+  // app's own window shrunk, for the whole call.
   AgoraPipController? _pip;
   bool _pipAutoEnter = false;
   bool _pipReady = false;
+  bool _inPip = false;
   bool _reconnecting = false;
   CallLink _link = CallLink.good;
 
@@ -276,11 +283,23 @@ class AgoraCallMedia implements CallMedia {
   }
 
   Future<void> _preparePip(RtcEngine engine) async {
-    if (!Platform.isIOS) return;
+    if (!Platform.isIOS && !Platform.isAndroid) return;
     try {
       final pip = engine.createPipController();
       if (!await pip.pipIsSupported()) return;
       _pipAutoEnter = await pip.pipIsAutoEnterSupported();
+      if (Platform.isAndroid) {
+        await pip.registerPipStateChangedObserver(
+          AgoraPipStateChangedObserver(
+            onPipStateChanged: (state, _) {
+              final on = state == AgoraPipState.pipStateStarted;
+              if (on == _inPip) return;
+              _inPip = on;
+              _callbacks.onPictureInPicture?.call(on);
+            },
+          ),
+        );
+      }
       _pip = pip;
       await _syncPip();
     } catch (error) {
@@ -294,6 +313,7 @@ class AgoraCallMedia implements CallMedia {
   Future<void> _syncPip() async {
     final pip = _pip;
     if (pip == null) return;
+    if (Platform.isAndroid) return _syncAndroidPip(pip);
     final uid = _remoteUid;
     final channel = _channel;
     try {
@@ -342,8 +362,34 @@ class AgoraCallMedia implements CallMedia {
     }
   }
 
+  // Android: the whole call goes into the window whenever the app is left
+  // during it — Android 12+ by itself on the way out, older ones from
+  // onUserLeaveHint (Agora's AgoraPIPFlutterActivity, MainActivity.kt) —
+  // shaped as the other side's picture, or as a portrait card on a voice
+  // call. The app stays on screen there, so the microphone and our camera
+  // carry on (the lifecycle only goes to "inactive").
+  Future<void> _syncAndroidPip(AgoraPipController pip) async {
+    final aspect = (_remoteVideoOn ? _remoteAspect : null) ?? 3 / 4;
+    // Android refuses a shape beyond about 1:2.39 either way.
+    final shape = aspect.clamp(9 / 16, 16 / 9);
+    try {
+      _pipReady = await pip.pipSetup(
+        AgoraPipOptions(
+          autoEnterEnabled: true,
+          aspectRatioX: (shape * 1000).round(),
+          aspectRatioY: 1000,
+        ),
+      );
+    } catch (error) {
+      debugPrint('call media: picture-in-picture setup failed: $error');
+    }
+  }
+
   @override
   Future<void> setBackground(bool background) async {
+    // Android goes in and out of the window by itself, and Agora's
+    // pipStop there sends the whole app to the background.
+    if (Platform.isAndroid) return;
     final pip = _pip;
     if (pip == null || !_pipReady) return;
     try {
@@ -456,8 +502,15 @@ class AgoraCallMedia implements CallMedia {
     _cameraOn = false;
     _reconnecting = false;
     _link = CallLink.good;
+    final inPip = _inPip;
+    _inPip = false;
     if (pip != null) {
       try {
+        // The call ended in the floating window (Android): the window
+        // goes with it — pipStop puts the app back in the background —
+        // rather than staying on the home screen showing the app.
+        if (inPip && Platform.isAndroid) await pip.pipStop();
+        await pip.unregisterPipStateChangedObserver();
         await pip.pipDispose();
         await pip.dispose();
       } catch (_) {

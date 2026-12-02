@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legalmate/services/call_media.dart';
 import 'package:legalmate/state/call_state.dart';
+import 'package:legalmate/state/push_state.dart';
 import 'package:legalmate/widgets/call/call_controls.dart';
 import 'package:legalmate/widgets/call/call_top_bar.dart';
 import 'package:legalmate/widgets/call/call_video_stage.dart';
@@ -18,6 +19,7 @@ void main() {
   late List<FakeCallMedia> medias;
   late FakeRingtone ringtone;
   late FakeCallDevice device;
+  late FakePushNotifier notifier;
   const roomPath = '/conversations/$conversationSlug';
   const callPath = '/consultations/consult-1/call';
   Map<String, dynamic> room = roomJson(canCall: true);
@@ -27,6 +29,7 @@ void main() {
     medias = [];
     ringtone = FakeRingtone();
     device = FakeCallDevice();
+    notifier = FakePushNotifier();
     room = roomJson(canCall: true);
     backend = FakeBackend()
       ..on(
@@ -70,6 +73,7 @@ void main() {
       overrides: [
         callRingtoneProvider.overrideWithValue(ringtone),
         callDeviceProvider.overrideWithValue(device),
+        pushNotifierProvider.overrideWithValue(notifier),
         callMediaFactoryProvider.overrideWithValue((callbacks) {
           final media = FakeCallMedia(callbacks);
           medias.add(media);
@@ -436,6 +440,44 @@ void main() {
     expect(find.text('The call has ended.'), findsOneWidget);
   });
 
+  testWidgets('left on the home screen, the call alone fills the floating '
+      'window, shrunk or not', (tester) async {
+    await start(tester);
+    await openRoom(tester);
+    await tester.tap(find.byKey(const Key('call.start')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const Key('call.pip')), findsNothing);
+
+    // Android shrinks the app into the system's window.
+    medias.single.callbacks.onPictureInPicture!(true);
+    await tester.pump();
+    expect(find.byKey(const Key('call.pip')), findsOneWidget);
+    // It covers the whole app: the call screen's buttons are not in it.
+    expect(
+      tester.getSize(find.byKey(const Key('call.pip'))),
+      tester.getSize(find.byType(MaterialApp)),
+    );
+    medias.single.callbacks.onPictureInPicture!(false);
+    await tester.pump();
+    expect(find.byKey(const Key('call.pip')), findsNothing);
+    expect(find.byKey(const Key('call.hangUp')), findsOneWidget);
+
+    // Shrunk in the app first: the window shows the call, not the room.
+    await tester.tap(find.byKey(const Key('call.minimize')));
+    await tester.pumpAndSettle();
+    medias.single.callbacks.onPictureInPicture!(true);
+    await tester.pump();
+    expect(find.byKey(const Key('call.pip')), findsOneWidget);
+
+    // The other side hangs up meanwhile: the call and its window go.
+    room = roomJson(canCall: true);
+    medias.single.callbacks.onRemotePresent(false);
+    await tester.pumpAndSettle();
+    expect(medias.single.stopped, isTrue);
+    expect(find.byKey(const Key('call.pip')), findsNothing);
+  });
+
   testWidgets('the chat opens over the call and its bar goes back in', (
     tester,
   ) async {
@@ -538,6 +580,9 @@ void main() {
     expect(find.text('Luật sư Trần B is calling you'), findsOneWidget);
     expect(find.text('Tư vấn qua điện thoại'), findsOneWidget);
     expect(ringtone.playing, isTrue);
+    // The phone's own notification for the call goes: the card rings now,
+    // and it would stay after the call is picked up.
+    expect(notifier.cancelledCalls, [7]);
 
     await tester.tap(find.byKey(const Key('call.ringerAnswer')));
     await tester.pump();
@@ -570,6 +615,72 @@ void main() {
     expect(backend.requestsTo('POST $callPath/end'), hasLength(1));
     expect(find.byKey(const Key('call.ringer')), findsNothing);
     expect(ringtone.playing, isFalse);
+  });
+
+  group('a locked phone', () {
+    testWidgets('shows the app over its lock screen only while a call rings '
+        'or goes on', (tester) async {
+      backend.on(
+        'GET /conversations/current-call',
+        (_) => FakeResponse.ok(currentCallJson()),
+      );
+      room = roomJson(canCall: true, activeCall: activeCallJson());
+      backend.on('POST $callPath', (_) {
+        room = roomJson(
+          canCall: true,
+          activeCall: activeCallJson(answered: true),
+        );
+        backend.on(
+          'GET /conversations/current-call',
+          (_) => FakeResponse.ok(null),
+        );
+        return FakeResponse.ok(callCredentialJson(mine: false));
+      });
+      await start(tester);
+      await tester.pump();
+      expect(find.byKey(const Key('call.ringer')), findsOneWidget);
+      expect(device.overLockScreen, [true]);
+
+      // Answered: the call screen keeps it.
+      await tester.tap(find.byKey(const Key('call.ringerAnswer')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('call.screen')), findsOneWidget);
+      expect(device.overLockScreen, [true]);
+
+      // Hung up: the lock screen covers the app again.
+      await tester.tap(find.byKey(const Key('call.hangUp')));
+      await tester.pumpAndSettle();
+      expect(device.overLockScreen, [true, false]);
+    });
+
+    testWidgets('a declined call gives the lock screen back', (tester) async {
+      backend.on(
+        'GET /conversations/current-call',
+        (_) => FakeResponse.ok(currentCallJson()),
+      );
+      backend.on('POST $callPath/end', (_) {
+        backend.on(
+          'GET /conversations/current-call',
+          (_) => FakeResponse.ok(null),
+        );
+        return const FakeResponse(201);
+      });
+      await start(tester);
+      await tester.pump();
+      expect(device.overLockScreen, [true]);
+      await tester.tap(find.byKey(const Key('call.ringerDecline')));
+      await tester.pumpAndSettle();
+      expect(device.overLockScreen, [true, false]);
+    });
+
+    testWidgets('no call when the app opens: the lock screen stays', (
+      tester,
+    ) async {
+      await start(tester);
+      await tester.pump();
+      expect(device.overLockScreen, [false]);
+    });
   });
 
   testWidgets('the room shows a ringing call with answer and decline', (

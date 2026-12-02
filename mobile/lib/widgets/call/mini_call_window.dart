@@ -8,16 +8,12 @@ import '../../models/conversation.dart';
 import '../../state/call_state.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
-import '../messenger/party_avatar.dart';
 import '../ui/dialogs.dart';
-import 'call_clock.dart';
 import 'call_lifecycle.dart';
-import 'call_pill.dart';
-import 'call_video_tile.dart';
+import 'call_thumbnail.dart';
 
-// A call shrunk to a small window floating over the app: the other side's
-// picture (or their photo on a voice call) with the call's clock, and
-// ourselves in its corner while our camera is on. Dragged,
+// A call shrunk to a small window floating over the app (what is in it:
+// CallThumbnail). Dragged,
 // it settles in the nearest corner, clear of the status bar and the tab
 // bar; a tap opens the call screen again (`onOpen`).
 //
@@ -87,7 +83,6 @@ class _MiniCallWindowState extends ConsumerState<MiniCallWindow> {
             _corner.x < 0 ? area.left : area.right - size.width,
             _corner.y < 0 ? area.top : area.bottom - size.height,
           );
-    final call = state.activeCall;
 
     return AnimatedPositioned(
       duration: _drag != null ? Duration.zero : _move,
@@ -107,47 +102,7 @@ class _MiniCallWindowState extends ConsumerState<MiniCallWindow> {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              CallVideoTile(
-                video: video ? media.remoteView() : const SizedBox.shrink(),
-                aspect: state.remoteAspect,
-                fit: BoxFit.cover,
-                cameraOn: video,
-                placeholder: (size) =>
-                    PartyAvatar(party: room.otherParty, size: size),
-              ),
-              if (state.cameraOn && media != null)
-                Positioned(
-                  key: const Key('call.miniSelf'),
-                  top: Space.xxs,
-                  right: Space.xxs,
-                  width: size.shortestSide * 0.36,
-                  height:
-                      size.shortestSide *
-                      0.36 /
-                      (state.localAspect ?? 3 / 4).clamp(9 / 16, 16 / 9),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(Radii.xs),
-                    child: ColoredBox(
-                      color: CallColors.stage,
-                      child: media.localView(),
-                    ),
-                  ),
-                ),
-              if (call?.answeredAt != null)
-                Positioned(
-                  left: Space.xxs,
-                  right: Space.xxs,
-                  bottom: Space.xxs,
-                  child: Center(
-                    child: CallTicker(
-                      active: true,
-                      builder: (context, now) => CallPill(
-                        icon: state.remoteMuted ? Icons.mic_off_rounded : null,
-                        text: callElapsed(call!.answeredAt!, now),
-                      ),
-                    ),
-                  ),
-                ),
+              CallThumbnail(args: widget.args),
               GestureDetector(
                 key: const Key('call.miniOpen'),
                 behavior: HitTestBehavior.opaque,

@@ -403,6 +403,12 @@ class FakeCallDevice implements CallDevice {
 
   @override
   Future<void> openSettings() async => settingsOpened++;
+
+  // Every value asked for, in order.
+  final overLockScreen = <bool>[];
+
+  @override
+  Future<void> showOverLockScreen(bool on) async => overLockScreen.add(on);
 }
 
 class FakeRingtone implements CallRingtone {
@@ -480,6 +486,11 @@ class FakePushNotifier implements PushNotifier {
 
   void tap(PushPayload payload, [String? action]) =>
       onTap!(payload.toData(), action);
+
+  final cancelledCalls = <int>[];
+
+  @override
+  Future<void> cancelCall(int callId) async => cancelledCalls.add(callId);
 }
 
 Map<String, dynamic> notificationPushJson({

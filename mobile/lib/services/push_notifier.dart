@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../l10n/generated/app_localizations.dart';
@@ -33,6 +34,10 @@ abstract class PushNotifier {
 
   // The tap that launched the app from a notification, if any.
   Future<({Map<String, dynamic> data, String? action})?> launchTap();
+
+  // Takes a call's ringing notification down: the call ended, or the app's
+  // own ringer has it on screen (widgets/call/incoming_call_overlay.dart).
+  Future<void> cancelCall(int callId);
 }
 
 // Button ids of the incoming call notification.
@@ -97,7 +102,7 @@ class LocalPushNotifier implements PushNotifier {
     final l10n = lookupAppLocalizations(Locale(locale.languageCode));
     switch (payload) {
       case CallEndedPush(:final callId):
-        await _plugin.cancel(id: _callNotificationId(callId));
+        await cancelCall(callId);
       case CallRingingPush():
         await _showCall(payload, l10n);
       case NotificationPush(:final notification):
@@ -132,6 +137,15 @@ class LocalPushNotifier implements PushNotifier {
           ),
           payload: jsonEncode(payload.toData()),
         );
+    }
+  }
+
+  @override
+  Future<void> cancelCall(int callId) async {
+    try {
+      await _plugin.cancel(id: _callNotificationId(callId));
+    } on MissingPluginException {
+      // No notifications here (a widget test).
     }
   }
 

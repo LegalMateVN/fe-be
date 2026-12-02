@@ -69,7 +69,7 @@ export function BankAccountDialog({
         bankCode: bank.code,
         bankName: bank.name,
         accountNumber,
-        accountHolderName,
+        accountHolderName: accountHolderName.trim().toUpperCase(),
       };
       const saved = editing
         ? await withdrawalService.updateBankAccount(editing.id, payload)
@@ -145,10 +145,13 @@ export function BankAccountDialog({
                 id="account-holder"
                 autoComplete="off"
                 value={accountHolderName}
-                // Banks print it in capitals and without accents.
-                onChange={(e) =>
-                  setAccountHolderName(e.target.value.toUpperCase())
-                }
+                // Banks print it in capitals: shown that way and saved
+                // that way, but kept as typed while typing — rewriting the
+                // value on every key breaks a Vietnamese input method
+                // (Telex/VNI) in the middle of a word: letters jump and
+                // double.
+                onChange={(e) => setAccountHolderName(e.target.value)}
+                className="uppercase"
                 maxLength={255}
               />
             </div>

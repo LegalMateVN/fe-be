@@ -34,6 +34,7 @@ PayOS thật (Hùng), đăng ký mới / Google do người thật làm.
 | 2026-12-01 | Hoàng | Hai repo sạch, `develop` mới nhất (fe-be sau #133, ai sau #48); `main` còn thiếu `develop` (fe-be 233, ai 135 commit). **Đăng ký xong tên miền `legalmatevn.id.vn`** ở iNET (Đang hoạt động, hết hạn 01/12/2028); VNNIC đã trỏ về DNS của iNET (`sapa/laocai.vclouddns.com`), chưa có bản ghi nào. **Sửa giá VPS** ở §7.2c: Vietnix 420k là gói 2 GB, gói 8 GB tháng lẻ là 920k → chọn **Bizfly Cloud** loại VPS 2 vCPU / 8 GB / 40 GB SSD, Subscription 1 tháng, **374.000đ gồm VAT** (đã xem trong trang tạo máy). Đã nhắn tư vấn Bizfly hỏi KVM/Docker, IP, ổ ephemeral, sao lưu, và xin dùng thử 24 giờ cấu hình 8 GB (gói dùng thử mặc định chỉ 2 GB, 3 ngày); Bizfly hẹn liên hệ | Chờ Bizfly trả lời → thuê (§7.2c "Bizfly — đang làm") → 3 bản ghi A ở iNET → PR `develop` → `main` hai repo → §7.3 trở đi. Vertex còn tới 9/12: upload kho luật trước ngày đó |
 | 2026-12-01 | Hoàng + Claude | **Deploy lần đầu xong.** Bizfly cho dùng thử 3 ngày (14:19 1/12 → 14:19 4/12) và nâng quota lên 8 GB. Máy: Ubuntu 24.04, KVM, 2 CPU, 7,8 GB, ổ 38 GB, cổng 80/443 thông. `sshd_config` của Bizfly **không có dòng `Include`** → tắt đăng nhập mật khẩu/root phải sửa thẳng file chính (bản gốc lưu `sshd_config.bizfly-orig`); user `legalmate` sudo không mật khẩu, chỉ SSH key. DNS: 3 bản ghi A ở iNET, trang "Bản ghi" là OneShield — **phải tắt "Bảo vệ" (Chỉ DNS)**, để bật thì traffic đi qua proxy của iNET. Deploy key chỉ đọc cho 2 repo (thêm qua `gh`). `deploy.sh` (lần đầu `NO_PULL=1`) chạy hết: migration 001–065, `seed:demo`, webhook PayOS đã đăng ký. Google OAuth: thêm redirect URI server, điền Branding (`/legal/privacy-policy`, `/legal/terms-of-use` — **không** phải `/legal/privacy`), Publish. APK release trỏ về server (ký khoá debug). **Test thật** (3 profile Chrome + điện thoại): đặt lịch web và app, luật sư nhận/từ chối, khách huỷ, hoàn tiền, chat 2 chiều, thông báo đẩy, gửi file, AI khách/admin, upload Bộ luật Hình sự (150 trang OCR ~22 phút, 533 đoạn) và AI trích đúng Điều 173, góp ý AI, quên mật khẩu. **Lỗi tìm ra → fe-be PR #136, ai PR #50:** upload văn bản embed bằng `DEFAULT_GEMINI_PROVIDER` (AI Studio hết tiền) thay vì nguồn admin chọn; app hiện số dư ví cũ sau hoàn tiền; lịch hẹn trên app không tự sang "Đang diễn ra". **Số đo:** RAM đỉnh 3,1 GB / 7,8 GB (cả lúc OCR), swap 0, ổ 20 GB; CPU là chỗ nghẽn — lúc OCR một câu AI 9 s → 38 s. Gọi chưa nghe được tiếng: PC không có micro | Nâng cấp Bizfly **trước 14:19 4/12** (giữ 2/8/40 374k hoặc 4 vCPU/4 GB/60 GB 396k). Kho luật từ máy Windows trước 9/12. Test gọi trên máy có micro; Hùng test nạp/rút PayOS thật. Hôm demo: mỗi tài khoản mở 1 nơi (Agora đá phiên cũ), không upload văn bản lúc trình bày, không duyệt rút tiền tài khoản `@demo.legalmate.vn` |
 | 2026-12-02 | Hoàng + Claude | **Release lần 2:** fe-be #137, ai #51 (`develop` → `main`, gồm sửa lỗi #136 / #50), `deploy.sh` chạy lại trên server; lúc build cạnh stack đang chạy RAM đỉnh **3,9 GB**, swap 0 → gói 4 GB không đủ, **giữ 2 vCPU / 8 GB / 40 GB 374k**. APK mới cài trên điện thoại: ví hiện đúng số dư ngay sau khi admin trừ, lịch hẹn tự sang "Đang diễn ra" đúng giờ. Luồng hoàn thành: luật sư nộp kết quả → hoá đơn VAT phát hành (PDF qua mail) → đánh giá 5★ → khách khiếu nại → admin chấp nhận, hoàn 100% → hoá đơn tự huỷ. Luật sư không vào phòng → tự huỷ, hoàn tiền. **Kho luật đã upload xong qua Vertex:** 21 văn bản (20 PDF + 1 DOCX Luật Thuế TNCN 2025), ~5.300 đoạn trong Elasticsearch, AI trả lời có trích nguồn. Tiền test của tài khoản thử đã trừ về 0. Lỗi Hoàng thấy: nút trợ lý AI che phân trang (và thẻ upload che theo) → **fe-be PR #138**: cụm nút nổi kéo đi được, đáy trang chừa khoảng trống | Nâng cấp Bizfly **trước 14:19 4/12**. Test gọi có tiếng trên máy có micro; Hùng test nạp/rút PayOS thật. Sau 9/12: nạp AI Studio, chuyển nguồn ở `/admin/ai-management` và `DEFAULT_GEMINI_PROVIDER=ai_studio` trong `ai/.env` server |
+| 2026-12-02 | Hoàng + Claude | **CD** (§7.9): fe-be PR #140, ai PR #52 thêm `.github/workflows/deploy.yml` (có code mới vào `main` → SSH vào server chạy deploy; nút "Run workflow"), `backend/deploy/ci-deploy.sh` cài ở `~/bin/legalmate-ci-deploy` làm forced command của key `github-actions-deploy` (`restrict`), khoá `flock` để mỗi lúc một deploy, dọn image cũ sau mỗi lần. Secret `DEPLOY_SSH_KEY` / `DEPLOY_KNOWN_HOSTS` / `DEPLOY_TARGET` ở cả hai repo; private key không giữ lại trên máy nào khác | Release qua PR như cũ, test xanh rồi mới merge |
 
 ## 1. Hiện trạng trước khi làm
 
@@ -147,6 +148,8 @@ Từ 9/12 server (và máy local) chỉ còn AI Studio.
 | `backend/deploy/server-setup.sh` | Một lần, `sudo`: Docker, swap 4 GB, `vm.max_map_count` cho Elasticsearch, ufw (22/80/443), thư mục `/etc/legalmate` |
 | `backend/deploy/make-env.sh` | Một lần: viết `fe-be/backend/.env` và `ai/.env` từ hai `.env.example`, sinh bí mật, điền URL theo tên miền, chừa trống các khoá phải tự điền |
 | `backend/deploy/deploy.sh` | Mỗi lần deploy: kiểm tra cấu hình → pull → DB → build lần lượt → migrate → AI + ES → Keycloak, backend, frontend, Caddy |
+| `backend/deploy/ci-deploy.sh` | Lệnh duy nhất GitHub Actions chạy được trên server (§7.9): pull fe-be, chạy `deploy.sh`, dọn image cũ; mỗi lúc một lần deploy. Cài ngoài repo ở `~/bin/legalmate-ci-deploy` |
+| `.github/workflows/deploy.yml` (cả fe-be và ai) | CD: có code mới vào `main` thì SSH vào server bằng key chỉ chạy được `ci-deploy.sh`; nút "Run workflow" để deploy tay (§7.9) |
 
 ## 6. Làm từ máy Windows 11 (máy ở nhà của Hoàng, dùng cả hôm demo)
 
@@ -505,7 +508,8 @@ bash fe-be/backend/deploy/deploy.sh
 ```
 
 Lần đầu ~15–20 phút (tải image, build LibreOffice, Next.js, Python). Xong thì mở
-`https://legalmatevn.id.vn`. Các lần sau (sau khi merge vào `main`): chạy lại đúng lệnh đó.
+`https://legalmatevn.id.vn`. Các lần sau: **tự động** khi merge PR release vào `main` (§7.9);
+chạy tay đúng lệnh trên vẫn được, khi CD hỏng hoặc cần `NO_PULL=1`.
 
 ### 7.6 Sau lần deploy đầu
 
@@ -595,7 +599,42 @@ free -h; df -h                # RAM, ổ đĩa
   `dc exec -T db pg_dumpall -U postgres | gzip > ~/backup-$(date +%F).sql.gz`.
 - **Sau 23/12** (dừng tính tiền): Google Cloud → Compute Engine → xoá VM `legalmate-vm`
   và **release** IP tĩnh `legalmate-ip` (IP giữ mà không gắn máy vẫn tính tiền); Azure →
-  Resource groups → `legalmate` → Delete; VPS → không gia hạn. Xoá deploy key trên GitHub.
+  Resource groups → `legalmate` → Delete; VPS → không gia hạn. Xoá deploy key trên GitHub,
+  ba secret `DEPLOY_*` của hai repo và tắt workflow `deploy` (Actions → deploy → Disable).
+
+### 7.9 Deploy tự động (CD)
+
+Có từ 2/12/2026. CI (`tests.yml`) chạy test ở mọi PR; CD (`deploy.yml`) đưa code lên
+server:
+
+1. PR release `develop` → `main` (fe-be hoặc ai), **chờ test xanh rồi mới merge** — repo
+   private của org miễn phí không bật được luật "bắt buộc test xanh", nên đây là việc của
+   người merge.
+2. Merge xong, GitHub Actions chạy workflow **deploy**: SSH vào server, server tự pull
+   **cả hai repo** và chạy `deploy.sh` (vài phút; xem log ở tab Actions của repo, hoặc
+   `~/deploy-logs/ci-*.log` trên server). Đỏ = deploy lỗi, site vẫn chạy bản cũ cho tới
+   bước dừng/khởi động container.
+3. Deploy lại không cần code mới: Actions → **deploy** → **Run workflow** (nhánh `main`).
+
+Không merge vào `main` trong lúc đang demo: deploy khởi động lại container, site gián đoạn
+vài giây.
+
+**An toàn.** GitHub giữ một SSH key riêng (secret `DEPLOY_SSH_KEY`, cùng
+`DEPLOY_KNOWN_HOSTS` — vân tay server — và `DEPLOY_TARGET` = `user@IP`). Trên server
+key đó nằm trong `~/.ssh/authorized_keys` với `restrict,command="…/legalmate-ci-deploy"`:
+dù gửi lệnh gì cũng chỉ chạy được script deploy, không mở shell, không chuyển cổng.
+Script được **cài ngoài repo** (`~/bin/legalmate-ci-deploy`), nên push code không đổi được
+thứ key đó chạy; sửa `backend/deploy/ci-deploy.sh` thì cài lại bằng tay:
+
+```bash
+cd ~/legalmate && git -C fe-be pull
+install -m 755 fe-be/backend/deploy/ci-deploy.sh ~/bin/legalmate-ci-deploy
+```
+
+**Tắt CD:** Actions → deploy → "Disable workflow" (hai repo), hoặc xoá dòng
+`github-actions-deploy` trong `~/.ssh/authorized_keys` trên server. **Đổi key:** tạo cặp key
+mới, thay dòng đó và `gh secret set DEPLOY_SSH_KEY -R LegalMateVN/<repo> < key` cho cả
+hai repo.
 
 ## 8. Diễn tập trên máy Ubuntu (2026-11-27)
 

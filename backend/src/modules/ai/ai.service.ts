@@ -3,7 +3,13 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { firstValueFrom } from 'rxjs';
 import { Readable } from 'stream';
+import { destroyWhenIdle } from 'src/common/stream-idle-timeout';
 import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
+
+// Longest silence allowed on an /ask/stream answer (AI_STREAM_IDLE_TIMEOUT_SECONDS).
+// Above the AI service's own Gemini timeout (120 s), so a slow model call
+// still ends with the AI service's error answer before this fires.
+const DEFAULT_STREAM_IDLE_TIMEOUT_SECONDS = 180;
 
 // Validity of a legal document (see Document.validityStatus), in the
 // shape the AI service's IngestDocumentRequest/UpdateDocumentMetadataRequest
@@ -413,7 +419,18 @@ export class AiService {
       ),
     );
 
-    return response.data;
+    return destroyWhenIdle(response.data, this.streamIdleTimeoutMs());
+  }
+
+  private streamIdleTimeoutMs(): number {
+    const seconds = Number(
+      this.configService.get<string>('AI_STREAM_IDLE_TIMEOUT_SECONDS'),
+    );
+    return (
+      (Number.isFinite(seconds) && seconds > 0
+        ? seconds
+        : DEFAULT_STREAM_IDLE_TIMEOUT_SECONDS) * 1000
+    );
   }
 
   async generateTitleStream(

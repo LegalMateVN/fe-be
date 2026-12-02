@@ -78,8 +78,11 @@ export function SiteFooter() {
         </div>
       </div>
 
+      {/* The page's very end, where the AI and messages launchers stand:
+          on a phone the bar ends below them, beside the page it keeps
+          their column free — so no line of it stays under them. */}
       <div className="border-t border-white/10">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 text-xs text-red-100/60 sm:px-6 md:flex-row md:items-center md:justify-between">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 pb-40 text-xs text-red-100/60 sm:px-6 md:flex-row md:items-center md:justify-between md:pr-24 md:pb-5">
           <div className="flex flex-col gap-2 md:flex-row md:items-center md:gap-5">
             <p>
               © {new Date().getFullYear()} {t("site.footerRights")}

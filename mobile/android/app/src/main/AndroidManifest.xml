@@ -16,10 +16,12 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- Push (step 9): showing notifications (Android 13+) and an incoming
-         call as a full-screen notification. The activity deliberately does
-         not show over the lock screen (showWhenLocked would open the whole
-         app on a locked phone): there the call rings as a lock-screen
-         notification with Answer / Decline. -->
+         call as a full-screen notification. The activity is not
+         showWhenLocked in this file (that would open the whole app on a
+         locked phone): MainActivity turns it on only when the incoming
+         call's notification opens it, so a locked, dark phone lights up on
+         the ringing screen, and the call's screens turn it off when the
+         call is over (lib/widgets/call/lock_screen_call.dart). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <application
@@ -36,7 +38,12 @@
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
+            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize">
+            <!-- supportsPictureInPicture: a call goes on in a small window
+                 over the phone's home screen when the app is left
+                 (lib/services/call_media.dart); configChanges above keep
+                 the activity alive while it shrinks and grows back. -->
             <!-- Specifies an Android theme to apply to this Activity as soon as
                  the Android process has started. This theme is visible to the user
                  while the Flutter UI initializes. After that, this theme continues

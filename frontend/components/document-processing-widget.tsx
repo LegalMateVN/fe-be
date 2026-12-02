@@ -1,9 +1,13 @@
 "use client";
 
 import { AlertCircle, CheckCircle2, Loader2, Square, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  keepFloatingCornerOnScreen,
+  useFloatingCorner,
+} from "@/hooks/use-floating-corner";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import * as documentService from "@/services/document.service";
@@ -19,19 +23,31 @@ import {
 // this widget. It stacks above the AI assistant's bubble, in that corner
 // too, and under its open panel (z-40), which is what the admin is
 // working in then; the assistant over the whole content area hides it.
+// The cards belong to the bubble's floating group: dragging either moves
+// both off the page they cover (hooks/use-floating-corner.ts).
 export function DocumentProcessingWidget() {
   const items = useDocumentProcessingStore((state) => state.items);
   const dismiss = useDocumentProcessingStore((state) => state.dismiss);
   const assistantExpanded = useChatWidgetStore((state) => state.isExpanded);
+  const dragProps = useFloatingCorner();
 
   const tasks = Object.values(items);
+
+  // A new card makes the group taller: keep its top on screen when the
+  // group was dragged up.
+  useEffect(() => {
+    if (tasks.length > 0) keepFloatingCornerOnScreen();
+  }, [tasks.length]);
 
   if (tasks.length === 0 || assistantExpanded) {
     return null;
   }
 
   return (
-    <div className="fixed right-4 bottom-[5.25rem] z-40 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 sm:right-6 sm:bottom-[5.75rem]">
+    <div
+      {...dragProps}
+      data-testid="document-processing-widget"
+      className="fixed right-4 bottom-[5.25rem] z-40 flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 sm:right-6 sm:bottom-[5.75rem]">
       {tasks.map((task) => (
         <TaskCard key={task.id} task={task} onDismiss={() => dismiss(task.id)} />
       ))}

@@ -245,8 +245,10 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
           <div className="h-[calc(100svh-3.5rem)] min-h-0">{children}</div>
         ) : (
           // Full width, like the admin area: tables and cards use the
-          // whole content area instead of a centred column.
-          <div className="min-w-0 flex-1 p-4 sm:p-6">{children}</div>
+          // whole content area instead of a centred column. The bottom
+          // padding lets a page's last row (a pagination, a form's
+          // buttons) scroll clear of the two launchers in the corner.
+          <div className="min-w-0 flex-1 p-4 pb-40 sm:p-6 sm:pb-40">{children}</div>
         )}
       </SidebarInset>
       <IncomingInstantRequest />

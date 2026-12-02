@@ -377,7 +377,9 @@ export default function AdminLayout({
         {onAssistant ? (
           <div className="h-[calc(100svh-3.5rem)] min-h-0">{children}</div>
         ) : (
-          <div className="flex-1 p-6 overflow-y-auto">{children}</div>
+          // The bottom padding lets a page's last row (a pagination, a
+          // form's buttons) scroll clear of the AI bubble in the corner.
+          <div className="flex-1 overflow-y-auto p-6 pb-24">{children}</div>
         )}
       </SidebarInset>
       {/* The AI assistant, over the content area or in the bubble's panel:

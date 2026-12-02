@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +9,7 @@ import '../../models/call.dart';
 import '../../router/app_router.dart';
 import '../../router/routes.dart';
 import '../../state/call_state.dart';
+import '../../state/push_state.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../messenger/party_avatar.dart';
@@ -69,6 +72,11 @@ class _IncomingCallOverlayState extends ConsumerState<IncomingCallOverlay> {
     if (id == null) {
       ringtone.stop();
     } else {
+      // The phone's notification for this call (the app was opened by it,
+      // or it came while the app was away) goes: this card answers and
+      // rings now, and the notification would ring on beside it and stay
+      // after the call is picked up.
+      unawaited(ref.read(pushNotifierProvider).cancelCall(id));
       ringtone.play();
     }
     _ringingFor = id;

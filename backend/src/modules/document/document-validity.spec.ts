@@ -8,6 +8,8 @@ import { DocumentConversionService } from './document-conversion.service';
 import { DocumentRelationService } from './document-relation.service';
 import { pickValidity, validityPayload } from './document-validity';
 import { DocumentService } from './document.service';
+import { GeminiProvider } from '../gemini-provider/enums/gemini-provider.enum';
+import { GeminiProviderService } from '../gemini-provider/gemini-provider.service';
 import { CreateDocumentDto } from './dtos/create-document.dto';
 import { UpdateDocumentDto } from './dtos/update-document.dto';
 import { Document } from './entities/document.entity';
@@ -131,6 +133,12 @@ describe('DocumentService.updateDocument', () => {
       {} as DocumentConversionService,
       {} as ConfigService,
       relationServiceStub() as unknown as DocumentRelationService,
+      {
+        getCurrentConfig: jest.fn().mockResolvedValue({
+          provider: GeminiProvider.VERTEX_AI,
+          model: 'gemini-3.8-flash',
+        }),
+      } as unknown as GeminiProviderService,
     );
     return { service, repository, aiService };
   }
@@ -196,7 +204,7 @@ describe('DocumentService.updateDocument', () => {
     expect(repository.save).toHaveBeenCalled();
   });
 
-  it('sends the validity with the document on ingest', async () => {
+  it("sends the validity and the admin's Gemini provider on ingest", async () => {
     const { service, aiService } = setup(existing);
     const ingestDocument = jest.fn().mockResolvedValue({ cancelled: false });
     (aiService as unknown as { ingestDocument: jest.Mock }).ingestDocument =
@@ -229,6 +237,7 @@ describe('DocumentService.updateDocument', () => {
       replaces: [],
       amends: [],
       amendedBy: [],
+      geminiProvider: 'vertex_ai',
     });
   });
 });

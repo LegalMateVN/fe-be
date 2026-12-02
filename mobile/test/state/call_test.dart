@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:legalmate/services/call_media.dart';
+import 'package:legalmate/services/core/session_store.dart';
 import 'package:legalmate/state/auth_state.dart';
 import 'package:legalmate/state/call_state.dart';
 import 'package:legalmate/state/realtime_state.dart';
@@ -85,6 +88,29 @@ void main() {
     await pumpEventQueue();
     return subscription;
   }
+
+  test(
+    'a ringing call is not given up while the saved session is read',
+    () async {
+      // The app opened by a ringing call's notification: until the session
+      // is back, "no call" is not known yet (widgets/call/lock_screen_call.dart
+      // keeps the app over the lock screen meanwhile).
+      final release = Completer<void>();
+      final slow = ProviderContainer(
+        overrides: testOverrides(backend, _SlowSessionStore(store, release)),
+      );
+      addTearDown(slow.dispose);
+      slow.listen(incomingCallProvider, (_, _) {});
+      await pumpEventQueue();
+      expect(slow.read(authControllerProvider), isA<AuthRestoring>());
+      expect(slow.read(incomingCallProvider).checked, isFalse);
+
+      release.complete();
+      await pumpEventQueue();
+      expect(slow.read(authControllerProvider), isA<SignedIn>());
+      expect(slow.read(incomingCallProvider).checked, isTrue);
+    },
+  );
 
   test('opening the screen calls and joins with the microphone', () async {
     await open();
@@ -371,4 +397,25 @@ void main() {
       expect(container.read(incomingCallProvider).visible, isNull);
     });
   });
+}
+
+// Reads the saved session only once `release` completes: a phone slow to
+// open its secure storage at start-up.
+class _SlowSessionStore implements SessionStore {
+  _SlowSessionStore(this._inner, this._release);
+
+  final SessionStore _inner;
+  final Completer<void> _release;
+
+  @override
+  Future<StoredSession?> read() async {
+    await _release.future;
+    return _inner.read();
+  }
+
+  @override
+  Future<void> write(StoredSession session) => _inner.write(session);
+
+  @override
+  Future<void> clear() => _inner.clear();
 }

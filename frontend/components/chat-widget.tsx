@@ -7,6 +7,7 @@ import { useEffect, useRef } from "react";
 import { BrandMark } from "@/components/brand-mark";
 import ChatInterface from "@/components/chat-interface";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useFloatingCorner } from "@/hooks/use-floating-corner";
 import { useTranslation } from "@/hooks/use-translation";
 import { followsInPageLink } from "@/lib/in-page-link";
 import { cn } from "@/lib/utils";
@@ -61,6 +62,8 @@ export function ChatWidget({
   const { t } = useTranslation();
   const panelRef = useRef<HTMLDivElement>(null);
   const launcherRef = useRef<HTMLButtonElement>(null);
+  // The launcher can be dragged off whatever it covers.
+  const dragProps = useFloatingCorner();
 
   // A press anywhere outside the panel minimizes it (the press still
   // reaches whatever was under it). Exceptions: the launcher (it toggles
@@ -123,10 +126,12 @@ export function ChatWidget({
       <Button
         ref={launcherRef}
         type="button"
+        {...dragProps}
+        data-testid="chat-widget-launcher"
         onClick={toggle}
         aria-expanded={isOpen}
         aria-label={isOpen ? t("chatWidget.close") : t("chatWidget.open")}
-        title={isOpen ? t("chatWidget.close") : t("chatWidget.open")}
+        title={`${isOpen ? t("chatWidget.close") : t("chatWidget.open")} · ${t("floatingCorner.dragHint")}`}
         className={cn(
           "fixed right-4 bottom-4 z-50 size-14 rounded-full shadow-lg sm:right-6 sm:bottom-6",
           "hover:bg-primary/90 [&_svg:not([class*='size-'])]:size-6",

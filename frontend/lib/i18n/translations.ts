@@ -1352,6 +1352,8 @@ export const vi = {
   "chatWidget.guestRegister": "Tạo tài khoản",
   "chatWidget.welcome": "Xin chào {name}! Tôi là Trợ lý AI pháp luật của LegalMateVN. Hãy mô tả vấn đề bạn đang gặp, tôi sẽ trả lời kèm căn cứ pháp lý.",
   "chatWidget.suggestions": "Gợi ý câu hỏi",
+  // the floating corner group can be dragged (hooks/use-floating-corner.ts)
+  "floatingCorner.dragHint": "Kéo để di chuyển",
   "suggestion.crimeQuestion": "{title} bị xử lý thế nào?",
   "suggestion.question": "Pháp luật quy định thế nào về {title}?",
   "lawyerPage.breadcrumbHome": "Trang chủ",
@@ -3525,6 +3527,8 @@ export const en: Record<keyof typeof vi, string> = {
   "chatWidget.guestRegister": "Create an account",
   "chatWidget.welcome": "Hi {name}! I'm LegalMateVN's AI legal assistant. Describe your situation and I'll answer with the legal basis.",
   "chatWidget.suggestions": "Suggested questions",
+  // the floating corner group can be dragged (hooks/use-floating-corner.ts)
+  "floatingCorner.dragHint": "Drag to move",
   "suggestion.crimeQuestion": "What is the penalty for “{title}”?",
   "suggestion.question": "What does the law say about “{title}”?",
   "lawyerPage.breadcrumbHome": "Home",

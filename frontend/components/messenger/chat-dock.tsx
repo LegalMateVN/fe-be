@@ -6,6 +6,7 @@ import { useEffect } from "react";
 
 import { ChatPanel } from "@/components/consultation/chat-panel";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { useFloatingCorner } from "@/hooks/use-floating-corner";
 import { useTranslation } from "@/hooks/use-translation";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth-store";
@@ -41,6 +42,8 @@ export function ChatDock() {
   // this window, so it would cover it. Whichever was asked for last wins.
   const assistantOpen = useChatWidgetStore((state) => state.isOpen);
   const closeAssistant = useChatWidgetStore((state) => state.close);
+  // Dragged together with the AI launcher it stands on.
+  const dragProps = useFloatingCorner();
 
   useEffect(() => {
     if (assistantOpen) minimize();
@@ -165,10 +168,11 @@ export function ChatDock() {
 
       <Button
         type="button"
+        {...dragProps}
         onClick={toggle}
         aria-expanded={isOpen}
         aria-label={isOpen ? t("chat.dockMinimize") : t("chat.dockOpen")}
-        title={isOpen ? t("chat.dockMinimize") : t("chat.dockOpen")}
+        title={`${isOpen ? t("chat.dockMinimize") : t("chat.dockOpen")} · ${t("floatingCorner.dragHint")}`}
         data-testid="chat-dock-launcher"
         className={cn(
           "fixed right-4 z-50 size-14 rounded-full shadow-lg sm:right-6",

@@ -128,7 +128,9 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
       {
         ensureWithinTokenQuota: jest.fn().mockResolvedValue(undefined),
         recordTokenUsage: jest.fn().mockResolvedValue(undefined),
-        findOne: jest.fn().mockResolvedValue({ id: 3, role }),
+        findOne: jest
+          .fn()
+          .mockResolvedValue({ id: 3, name: 'Nguyễn Đức Hùng', role }),
       } as unknown as UserService,
       {
         findActive: jest
@@ -436,7 +438,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     expect(scheduleSummary).not.toHaveBeenCalled();
   });
 
-  it('sends no staff context with a client question', async () => {
+  it('sends a client name and role but no data token', async () => {
     const askStream = jest
       .fn()
       .mockResolvedValue(
@@ -454,7 +456,11 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
     const askArgs = askStream.mock.calls[0] as Parameters<
       AiService['askStream']
     >;
-    expect(askArgs[10]).toBeNull();
+    expect(askArgs[10]).toEqual({
+      name: 'Nguyễn Đức Hùng',
+      persona: 'client',
+      dataToken: null,
+    });
   });
 
   it('signs a data token for a lawyer and keeps the cleaned links', async () => {
@@ -486,6 +492,7 @@ describe('ChatMessagesService — practice area tagging (step 9)', () => {
       AiService['askStream']
     >;
     expect(askArgs[10]).toEqual({
+      name: 'Nguyễn Đức Hùng',
       persona: 'lawyer',
       dataToken: 'token:3:lawyer',
     });

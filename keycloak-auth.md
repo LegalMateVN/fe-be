@@ -179,7 +179,7 @@ sang tab khác. Phiên dùng chung của bộ Playwright (`adminSession()`,
 
 ## Một phiên cho mỗi loại thiết bị
 
-Hoàng yêu cầu 2026-11-27, làm 3/12/2026 (fe-be PR #151, ai PR #61, migration
+Hoàng yêu cầu 2026-11-27, làm 3/12/2026 (fe-be PR #151, ai PR #62, migration
 066). Như Zalo:
 
 | Đang đăng nhập ở | Đăng nhập thêm ở | Kết quả |

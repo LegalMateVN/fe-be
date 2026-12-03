@@ -167,11 +167,17 @@ export class DocumentRelationService {
     }
   }
 
-  // The labels the AI service shows in the document's reference block.
+  // The labels the AI service shows in the document's reference block, and
+  // the ids it follows to find amendments.
   async relationPayload(
     documentId: number,
   ): Promise<
-    Required<Pick<DocumentValidityPayload, 'replaces' | 'amends' | 'amendedBy'>>
+    Required<
+      Pick<
+        DocumentValidityPayload,
+        'replaces' | 'amends' | 'amendedBy' | 'amendsIds' | 'amendedByIds'
+      >
+    >
   > {
     const links = await this.linksFor([documentId]);
     const own = links.get(documentId) ?? emptyLinks();
@@ -179,6 +185,8 @@ export class DocumentRelationService {
       replaces: own.replaces.map(documentLabel),
       amends: own.amends.map(documentLabel),
       amendedBy: own.amendedBy.map(documentLabel),
+      amendsIds: own.amends.map((document) => document.id),
+      amendedByIds: own.amendedBy.map((document) => document.id),
     };
   }
 

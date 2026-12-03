@@ -15,6 +15,8 @@ import { AccountDeletionCodeService } from './account-deletion-code.service';
 import { AccountDeletionCancellations } from './account-deletion.cancellations.service';
 import { DeletionReason } from './enums/deletion-reason.enum';
 import { AccountDeletionGuard } from './account-deletion.guard.service';
+import { SessionEndReason } from '../user-session/entities/user-session.entity';
+import { UserSessionService } from '../user-session/user-session.service';
 import { User } from './entities/user.entity';
 import { UserService } from './user.service';
 
@@ -63,11 +65,13 @@ describe('UserService and Keycloak', () => {
     Pick<AccountDeletionCodeService, 'issue' | 'consume' | 'giveBack'>
   >;
   let deletionGuard: { assertDeletable: jest.Mock };
+  let sessions: { endAll: jest.Mock };
   let service: UserService;
   let storedUser: User | null;
 
   beforeEach(() => {
     storedUser = null;
+    sessions = { endAll: jest.fn().mockResolvedValue(undefined) };
     repository = {
       findOne: jest.fn().mockResolvedValue(null),
       // endSessions
@@ -122,6 +126,7 @@ describe('UserService and Keycloak', () => {
       keycloak as unknown as KeycloakService,
       {} as DataSource,
       deletionCodes as unknown as AccountDeletionCodeService,
+      sessions as unknown as UserSessionService,
     );
   });
 
@@ -313,6 +318,11 @@ describe('UserService and Keycloak', () => {
         'sid-current',
       );
       expect(keycloak.endAllSessions).not.toHaveBeenCalled();
+      expect(sessions.endAll).toHaveBeenCalledWith(
+        7,
+        SessionEndReason.PASSWORD,
+        'sid-current',
+      );
     });
 
     it('keeps the new password when Keycloak fails to end the sessions', async () => {

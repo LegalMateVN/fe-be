@@ -312,10 +312,19 @@ export class KeycloakService {
     const sessions = (await response.json()) as { id: string }[];
     for (const session of sessions) {
       if (session.id === keepSessionId) continue;
-      const ended = await this.admin('DELETE', `/sessions/${session.id}`);
-      // Gone in the meantime (logged out, expired) is as good as ended.
-      if (ended.status !== 404) expectStatus(ended, 204, 'end session');
+      await this.endSession(session.id);
     }
+  }
+
+  // One session, by its "sid" (a device replaced by a newer sign-in of the
+  // same kind, see UserSessionService).
+  async endSession(sessionId: string): Promise<void> {
+    const ended = await this.admin(
+      'DELETE',
+      `/sessions/${encodeURIComponent(sessionId)}`,
+    );
+    // Gone in the meantime (logged out, expired) is as good as ended.
+    if (ended.status !== 404) expectStatus(ended, 204, 'end session');
   }
 
   private async updateUser(

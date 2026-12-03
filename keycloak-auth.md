@@ -125,7 +125,7 @@ mobile ([`mobile-app.md`](./mobile-app.md) §5).
 | Web hay mobile | Request có `Origin` thuộc `CORS_ORIGINS` là web: refresh token vào cookie, **không** có trong body. Không có `Origin` (app mobile, script, Swagger) thì refresh token nằm trong body | Một API cho cả hai; app native không có cookie jar an toàn bằng secure storage |
 | Chống CSRF | `SameSite=Strict` (trình duyệt không gửi cookie từ trang khác site) **và** backend chỉ đọc cookie khi `Origin` thuộc `CORS_ORIGINS` | Hai lớp độc lập; endpoint đọc cookie chỉ có `/auth/refresh` và `/auth/logout`, không cần token CSRF riêng |
 | Xoay vòng refresh token | **Không** (`revokeRefreshToken` false, mặc định) | Bật thì hai tab hoặc app mạng chập chờn refresh cùng lúc sẽ tự đăng xuất nhau |
-| Nhiều thiết bị | Mỗi lần đăng nhập là một phiên Keycloak riêng; đăng xuất chỉ kết thúc phiên đó | Đăng xuất trên web không đá app mobile và ngược lại |
+| Nhiều thiết bị | Mỗi lần đăng nhập là một phiên Keycloak riêng; đăng xuất chỉ kết thúc phiên đó. Từ 3/12/2026 mỗi tài khoản giữ **một phiên web và một phiên app** (mục "Một phiên cho mỗi loại thiết bị" bên dưới) | Đăng xuất trên web không đá app mobile và ngược lại |
 | Đổi / đặt lại mật khẩu | Quên → đặt lại: kết thúc **mọi** phiên (`POST /users/{id}/logout`). Đổi khi đang đăng nhập: kết thúc mọi phiên **trừ** phiên hiện tại (claim `sid` của access token, `DELETE /sessions/{id}`) | Ai biết mật khẩu cũ mất quyền ngay ở lần refresh kế tiếp. Làm kiểu "cố gắng hết sức": Keycloak lỗi lúc này chỉ ghi log, vì mật khẩu đã đổi xong |
 | Khoá / xoá tài khoản | `/auth/refresh` hỏi lại bảng `Users` như `JwtStrategy`: bị khoá/xoá thì `401` (`auth.accountLocked` / `auth.accountDeleted`) và kết thúc luôn phiên Keycloak | Khoá có tác dụng ngay, không chờ phiên hết hạn |
 | Giới hạn tần suất | `/auth/refresh`, `/auth/logout` theo giới hạn chung (100/phút/IP), **không** theo giới hạn 5/phút của endpoint tài khoản | Mỗi tab, mỗi thiết bị tự refresh; không có mật khẩu nào để dò |
@@ -143,7 +143,10 @@ mobile ([`mobile-app.md`](./mobile-app.md) §5).
 **Giới hạn đã biết**: access token đã phát vẫn qua được `JwtStrategy` tới khi
 hết hạn (tối đa 15 phút sau khi đăng xuất hoặc đổi mật khẩu), vì backend kiểm
 chữ ký offline chứ không hỏi phiên. Khoá/xoá thì không bị giới hạn này vì
-`JwtStrategy` hỏi bảng `Users` mỗi request.
+`JwtStrategy` hỏi bảng `Users` mỗi request. Từ 3/12/2026 phiên của web và app
+có dòng trong `UserSessions` mà `JwtStrategy` cũng hỏi, nên với hai loại đó
+đăng xuất và đổi mật khẩu chặn token ngay; giới hạn này chỉ còn với phiên mở
+bằng script / Swagger.
 
 **Phía web** (`frontend/lib/auth-session.ts`):
 
@@ -173,6 +176,46 @@ khoản, đổi và đặt lại mật khẩu, cookie `HttpOnly` và không có 
 localStorage, tự refresh rồi gửi lại khi bị `401`, đăng xuất / đăng nhập lan
 sang tab khác. Phiên dùng chung của bộ Playwright (`adminSession()`,
 `userSession()`) tự refresh khi token sắp hết hạn.
+
+## Một phiên cho mỗi loại thiết bị
+
+Hoàng yêu cầu 2026-11-27, làm 3/12/2026 (fe-be PR #151, ai PR #62, migration
+066). Như Zalo:
+
+| Đang đăng nhập ở | Đăng nhập thêm ở | Kết quả |
+|---|---|---|
+| App máy A | App máy B | App máy A bị đăng xuất, báo "Tài khoản vừa đăng nhập trên thiết bị khác…", hết nhận push |
+| Web trình duyệt 1 | Web trình duyệt 2 (máy khác, hoặc trình duyệt khác cùng máy) | Mọi tab của trình duyệt 1 về trang đăng nhập của khu đang đứng, cùng thông báo |
+| App | Web (hoặc ngược lại) | Cả hai giữ nguyên |
+| Web, nhiều tab cùng trình duyệt | — | Một phiên (cùng cookie), không sao |
+
+Mọi vai (khách, luật sư, admin), mọi cách đăng nhập (mật khẩu, Google).
+
+| Câu hỏi | Chốt | Vì sao |
+|---|---|---|
+| Biết là web hay app | Web: `Origin` thuộc `CORS_ORIGINS` (như cookie). App: header `X-Client: app` (Dio gửi ở mọi request). Không có cả hai (script, Swagger, test API của Playwright) thì **không giới hạn**, không ghi dòng nào | Không phá script và bộ Playwright (đăng nhập API cùng tài khoản nhiều lần) |
+| Ghi ở đâu | Bảng `UserSessions` (migration 066): `userId`, `sessionId` = claim `sid` của Keycloak (unique), `kind` web/app, `createdAt`, `endedAt`, `endedReason` replaced/logout/password. Partial unique index `(userId, kind) WHERE endedAt IS NULL` | Index giữ tối đa một phiên mở mỗi loại kể cả hai máy đăng nhập cùng lúc (máy thua cuộc đua thử lại và thay máy kia). Không dùng hai client Keycloak riêng: phải đổi realm, `azp`, refresh, script |
+| Lúc đăng nhập | `login` / `googleSignIn` có token rồi: một transaction `UPDATE … SET endedAt, endedReason='replaced' WHERE userId, kind, endedAt IS NULL RETURNING sessionId` rồi `INSERT` phiên mới. Sau đó xoá `PushTokens` của phiên vừa đóng và `DELETE /sessions/{sid}` trên Keycloak (cố gắng hết sức). Ghi lỗi thì kết thúc phiên Keycloak mới và báo lỗi | Bảng quyết định; Keycloak lỗi lúc này vẫn chặn được nhờ bước dưới |
+| Đá ngay | `JwtStrategy` hỏi `UserSessions` theo `sid` mỗi request (một truy vấn theo khoá unique); `/auth/refresh` cũng hỏi trước khi gọi Keycloak. Phiên `replaced` → `401` `data.reason = "signedInElsewhere"` (`auth.signedInElsewhere`); `logout` / `password` → `401 auth.sessionExpired`. Không có dòng (token cũ, script) thì cho qua | Không chờ access token 15 phút hết hạn |
+| Đăng xuất, mật khẩu | `/auth/logout` đóng dòng theo `sid` của refresh token (`logout`); đổi / đặt lại mật khẩu đóng mọi dòng trừ phiên hiện tại (`password`). Khoá / xoá tài khoản đã có `JwtStrategy` hỏi `Users` | Bảng luôn khớp Keycloak; token đã phát hết hiệu lực ngay |
+| Web | `lib/auth-session.ts`: refresh trả `signedInElsewhere` → xoá phiên mọi tab (`BroadcastChannel` mang lý do) và mỗi tab hiện **hộp thoại giữa màn hình** "Bạn đã bị đăng xuất" (`components/auth/signed-out-dialog.tsx`, như app), chỉ đóng bằng nút đỏ "Đăng nhập lại" → trang đăng nhập của khu đang đứng. Tab được nhìn lại (`visibilitychange`, tối đa 10 giây một lần) gọi `/auth/refresh` để biết ngay | Người dùng quay lại tab là thấy, như Zalo web |
+| App | `AuthInterceptor` gửi `X-Client: app`; refresh `401` thì `AuthSession.ended` mang câu của backend. App tự đăng xuất kèm câu báo (bị đá, phiên hết hạn, bị khoá; cả khi mở app trên phiên đã lưu mà phiên đó đã kết thúc) thì hiện **hộp thoại giữa màn hình** "Bạn đã bị đăng xuất" với câu báo, nút "Đăng nhập lại" mới sang màn đăng nhập (`signedOutWithNotice` trong `router/redirect.dart`, gắn ở `routerProvider`) | Người dùng biết ngay vì sao, không bị chuyển màn bất ngờ; khu khách vẫn xem được khi chưa đăng nhập |
+| Push | `PushTokens.sessionId` ghi phiên đã đăng ký token (`POST /push/tokens`); phiên bị thay thì xoá token đó | Máy cũ không nhận thông báo của tài khoản nữa. Không gửi push `signed_out`: máy cũ mở app là gặp `401` và thấy câu báo |
+| Ngoài lề | Cuộc gọi đang diễn ra trên máy bị đá rớt khi máy đó gọi API / Agora token hết; `RealtimeDevices` của máy cũ tự hết hạn như hiện nay | Chấp nhận được |
+
+**Kiểm tra**: unit `user-session.service.spec` (thay phiên, xoá push, Keycloak
+lỗi, thua cuộc đua thì thử lại), `session-kind.spec`, `jwt.strategy.spec`,
+`auth.service.spec` (ghi phiên, refresh báo `signedInElsewhere`, logout đóng
+dòng), `user.service.keycloak.spec` (đổi mật khẩu), `push.service.spec`; app
+`auth_interceptor_test` (`X-Client`), `redirect_test` (khi nào hiện hộp thoại); Playwright `auth-session.spec.ts` "signing
+in on another browser…" (hai trình duyệt, hai tab cùng hiện hộp thoại, Esc
+không đóng được, nút dẫn sang `/login`, phiên app vẫn refresh được). Chạy tay trên backend local: điện thoại A bị đá ngay sau khi
+B đăng nhập, mất push; web không đá app; trình duyệt 2 đá trình duyệt 1; script
+không giới hạn; ba app đăng nhập cùng lúc vẫn chỉ một phiên mở; đăng xuất chặn
+access token ngay. Thử trên điện thoại thật (Realme) + emulator với APK trỏ
+backend local: máy đăng nhập sau đá máy trước, máy cũ mất push token; máy cũ
+đang mở app thì thao tác kế tiếp hiện hộp thoại, đang tắt app thì mở lên là
+thấy hộp thoại; bấm "Đăng nhập lại" sang màn đăng nhập.
 
 ## Đăng nhập bằng Google
 

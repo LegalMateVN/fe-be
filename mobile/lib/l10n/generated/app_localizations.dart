@@ -4613,8 +4613,20 @@ abstract class AppLocalizations {
   /// No description provided for @authHello.
   ///
   /// In vi, this message translates to:
-  /// **'Xin chào!'**
+  /// **'xin chào!'**
   String get authHello;
+
+  /// No description provided for @sessionEndedTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã bị đăng xuất'**
+  String get sessionEndedTitle;
+
+  /// No description provided for @sessionEndedSignIn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng nhập lại'**
+  String get sessionEndedSignIn;
 
   /// No description provided for @authGreeting.
   ///

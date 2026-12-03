@@ -15,6 +15,11 @@ import { KeycloakService } from '../keycloak/keycloak.service';
 import { MailService } from '../mail/mail.service';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
+import {
+  SessionEndReason,
+  SessionKind,
+} from '../user-session/entities/user-session.entity';
+import { UserSessionService } from '../user-session/user-session.service';
 import { AuthService } from './auth.service';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 
@@ -26,12 +31,15 @@ const TOKENS = {
 };
 
 // What Keycloak hands back on a refresh: the backend reads "sub" out of it.
-function accessTokenFor(sub: string): string {
-  const payload = Buffer.from(JSON.stringify({ sub, sid: 's-1' })).toString(
+function accessTokenFor(sub: string, sid = 's-1'): string {
+  const payload = Buffer.from(JSON.stringify({ sub, sid })).toString(
     'base64url',
   );
   return `header.${payload}.signature`;
 }
+
+// A refresh token of the session "s-old" (the backend only reads its sid).
+const OLD_REFRESH = accessTokenFor('kc-7', 's-old');
 
 const REFRESHED = {
   ...TOKENS,
@@ -73,6 +81,9 @@ describe('AuthService', () => {
     Pick<KeycloakService, 'passwordGrant' | 'refreshGrant' | 'logout'>
   >;
   let resetTokens: { findOneBy: jest.Mock; save: jest.Mock };
+  let sessions: jest.Mocked<
+    Pick<UserSessionService, 'start' | 'endReason' | 'end'>
+  >;
   let auth: AuthService;
 
   beforeEach(() => {
@@ -96,11 +107,17 @@ describe('AuthService', () => {
       findOneBy: jest.fn(),
       save: jest.fn((token: PasswordResetToken) => Promise.resolve(token)),
     };
+    sessions = {
+      start: jest.fn().mockResolvedValue(undefined),
+      endReason: jest.fn().mockResolvedValue(null),
+      end: jest.fn().mockResolvedValue(undefined),
+    };
     auth = new AuthService(
       {} as ConfigService,
       users as unknown as UserService,
       keycloak as unknown as KeycloakService,
       {} as MailService,
+      sessions as unknown as UserSessionService,
       resetTokens as unknown as Repository<PasswordResetToken>,
     );
   });
@@ -130,6 +147,33 @@ describe('AuthService', () => {
       expect(result.user).toMatchObject({ id: 7, role: Role.USER });
       expect(result.user).not.toHaveProperty('password');
       expect(keycloak.logout).not.toHaveBeenCalled();
+      // Not the web app nor the mobile app: no session row.
+      expect(sessions.start).not.toHaveBeenCalled();
+    });
+
+    it("records the web app's or the mobile app's session, ending the earlier one", async () => {
+      users.findByEmailWithPassword.mockResolvedValue(account());
+      keycloak.passwordGrant.mockResolvedValue(REFRESHED);
+
+      await auth.login(
+        'a@example.com',
+        'Password123@',
+        undefined,
+        SessionKind.APP,
+      );
+
+      expect(sessions.start).toHaveBeenCalledWith(7, 's-1', SessionKind.APP);
+    });
+
+    it('ends the new Keycloak session when recording it fails', async () => {
+      users.findByEmailWithPassword.mockResolvedValue(account());
+      keycloak.passwordGrant.mockResolvedValue(REFRESHED);
+      sessions.start.mockRejectedValue(new Error('db down'));
+
+      await expect(
+        auth.login('a@example.com', 'Password123@', undefined, SessionKind.WEB),
+      ).rejects.toThrow('db down');
+      expect(keycloak.logout).toHaveBeenCalledWith('refresh-2');
     });
 
     it('refuses an unknown email without asking Keycloak', async () => {
@@ -283,6 +327,34 @@ describe('AuthService', () => {
       },
     );
 
+    it('says so when a sign-in on another device replaced the session', async () => {
+      sessions.endReason.mockResolvedValue(SessionEndReason.REPLACED);
+
+      const error = (await auth
+        .refresh(OLD_REFRESH)
+        .catch((e: unknown) => e)) as HttpException;
+
+      expect(sessions.endReason).toHaveBeenCalledWith('s-old');
+      expect(error).toBeInstanceOf(UnauthorizedException);
+      expect(error.getResponse()).toMatchObject({
+        data: { reason: 'signedInElsewhere' },
+      });
+      expect(keycloak.refreshGrant).not.toHaveBeenCalled();
+      // In case ending it on Keycloak had failed.
+      expect(keycloak.logout).toHaveBeenCalledWith(OLD_REFRESH);
+    });
+
+    it('reads a session ended otherwise as expired', async () => {
+      sessions.endReason.mockResolvedValue(SessionEndReason.PASSWORD);
+
+      const error = (await auth
+        .refresh(OLD_REFRESH)
+        .catch((e: unknown) => e)) as HttpException;
+
+      expect(error).toBeInstanceOf(UnauthorizedException);
+      expect(error.message).toContain('hết hạn');
+    });
+
     it('refuses a token whose account is gone from the table', async () => {
       users.findByKeycloakIdIncludingDeleted.mockResolvedValue(null);
 
@@ -296,6 +368,16 @@ describe('AuthService', () => {
       await auth.logout('refresh-1');
 
       expect(keycloak.logout).toHaveBeenCalledWith('refresh-1');
+    });
+
+    it("ends the session's row, so its access token stops at once", async () => {
+      await auth.logout(OLD_REFRESH);
+
+      expect(sessions.end).toHaveBeenCalledWith(
+        's-old',
+        SessionEndReason.LOGOUT,
+      );
+      expect(keycloak.logout).toHaveBeenCalledWith(OLD_REFRESH);
     });
 
     it('still succeeds when Keycloak cannot be reached', async () => {

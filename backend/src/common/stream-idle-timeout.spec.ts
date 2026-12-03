@@ -23,32 +23,66 @@ describe('destroyWhenIdle', () => {
   });
 
   it('restarts the wait on every chunk', async () => {
-    const stream = destroyWhenIdle(new PassThrough(), 1000);
+    const source = new PassThrough();
+    const stream = destroyWhenIdle(source, 1000);
     const onError = jest.fn();
     stream.on('error', onError);
     stream.on('data', () => undefined);
 
     jest.advanceTimersByTime(900);
-    stream.write('data: {}\n\n');
+    source.write('data: {}\n\n');
     await flush();
     jest.advanceTimersByTime(900);
     await flush();
 
     expect(onError).not.toHaveBeenCalled();
-    stream.end();
+    source.end();
   });
 
   it('stops waiting once the stream ends', async () => {
-    const stream = destroyWhenIdle(new PassThrough(), 1000);
+    const source = new PassThrough();
+    const stream = destroyWhenIdle(source, 1000);
     const onError = jest.fn();
     stream.on('error', onError);
     stream.on('data', () => undefined);
-    stream.end('data: {}\n\n');
+    source.end('data: {}\n\n');
     await flush();
 
     jest.advanceTimersByTime(5000);
     await flush();
 
     expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('keeps what arrived before anyone read the stream', async () => {
+    const source = new PassThrough();
+    source.write('1');
+    const stream = destroyWhenIdle(source, 1000);
+    source.write('2');
+    for (let tick = 0; tick < 5; tick++) await flush();
+    source.end('3');
+
+    let received = '';
+    for await (const chunk of stream) received += String(chunk);
+
+    expect(received).toBe('123');
+  });
+
+  it('destroys the source with it, and passes its error on', async () => {
+    const stopped = new PassThrough();
+    destroyWhenIdle(stopped, 1000)
+      .on('error', () => undefined)
+      .destroy();
+    await flush();
+    expect(stopped.destroyed).toBe(true);
+
+    const failing = new PassThrough();
+    const onError = jest.fn();
+    destroyWhenIdle(failing, 1000).on('error', onError);
+    failing.destroy(new Error('socket closed'));
+    await flush();
+    expect(onError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'socket closed' }),
+    );
   });
 });

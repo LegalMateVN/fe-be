@@ -106,9 +106,13 @@ function relationServiceStub() {
     recomputeTargets: jest.fn().mockResolvedValue(undefined),
     pushMetadata: jest.fn().mockResolvedValue(undefined),
     attachLinks: jest.fn((documents: Document[]) => Promise.resolve(documents)),
-    relationPayload: jest
-      .fn()
-      .mockResolvedValue({ replaces: [], amends: [], amendedBy: [] }),
+    relationPayload: jest.fn().mockResolvedValue({
+      replaces: [],
+      amends: [],
+      amendedBy: [],
+      amendsIds: [],
+      amendedByIds: [],
+    }),
   };
 }
 
@@ -176,6 +180,8 @@ describe('DocumentService.updateDocument', () => {
       replaces: [],
       amends: [],
       amendedBy: [],
+      amendsIds: [],
+      amendedByIds: [],
     });
   });
 
@@ -237,6 +243,8 @@ describe('DocumentService.updateDocument', () => {
       replaces: [],
       amends: [],
       amendedBy: [],
+      amendsIds: [],
+      amendedByIds: [],
       geminiProvider: 'vertex_ai',
     });
   });

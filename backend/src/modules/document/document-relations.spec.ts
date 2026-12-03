@@ -297,4 +297,55 @@ describe('DocumentRelationService', () => {
       }) as unknown,
     });
   });
+
+  it('sends amending links as labels and as document ids', async () => {
+    const { service, relationRepository } = setup();
+    // Two files of one law: same title and number, told apart by id.
+    const part1 = { id: 2, title: 'BLHS', documentNumber: '100/2015/QH13' };
+    const part2 = { id: 3, title: 'BLHS', documentNumber: '100/2015/QH13' };
+    const law = { id: 20, title: 'Luật sửa đổi', documentNumber: null };
+    const link = (toDocument: typeof part1) => ({
+      type: DocumentRelationType.AMENDS,
+      fromDocumentId: 20,
+      fromDocument: law,
+      toDocumentId: toDocument.id,
+      toDocument,
+    });
+
+    relationRepository.find.mockResolvedValue([link(part1), link(part2)]);
+    expect(await service.relationPayload(20)).toEqual({
+      replaces: [],
+      amends: ['BLHS (100/2015/QH13)', 'BLHS (100/2015/QH13)'],
+      amendedBy: [],
+      amendsIds: [2, 3],
+      amendedByIds: [],
+    });
+
+    relationRepository.find.mockResolvedValue([link(part2)]);
+    expect(await service.relationPayload(3)).toMatchObject({
+      amends: [],
+      amendsIds: [],
+      amendedBy: ['Luật sửa đổi'],
+      amendedByIds: [20],
+    });
+  });
+
+  it('does not send a replacing link as an amendment', async () => {
+    const { service, relationRepository } = setup();
+    relationRepository.find.mockResolvedValue([
+      {
+        type: DocumentRelationType.REPLACES,
+        fromDocumentId: 5,
+        fromDocument: { id: 5, ...NEW_LAW },
+        toDocumentId: 2,
+        toDocument: { id: 2, title: 'Luật cũ', documentNumber: null },
+      },
+    ]);
+
+    expect(await service.relationPayload(5)).toMatchObject({
+      replaces: ['Luật cũ'],
+      amendsIds: [],
+      amendedByIds: [],
+    });
+  });
 });

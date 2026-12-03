@@ -13,6 +13,7 @@ import { KeycloakService } from '../keycloak/keycloak.service';
 import { MailService } from '../mail/mail.service';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
+import { UserSessionService } from '../user-session/user-session.service';
 import { AuthService } from './auth.service';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 
@@ -96,6 +97,7 @@ describe('AuthService — Google', () => {
       users as unknown as UserService,
       keycloak as unknown as KeycloakService,
       {} as MailService,
+      { start: jest.fn() } as unknown as UserSessionService,
       {} as Repository<PasswordResetToken>,
     );
   });

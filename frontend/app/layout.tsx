@@ -5,6 +5,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ThemeProvider } from "@/components/theme-provider";
 import { CallRinger } from "@/components/consultation/call-ringer";
 import { AuthSessionEffect } from "@/components/auth-session-effect";
+import { SignedOutDialog } from "@/components/auth/signed-out-dialog";
 import { LocaleEffect } from "@/components/locale-effect";
 import { RealtimeEffect } from "@/components/realtime-effect";
 
@@ -39,6 +40,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               so the ring lives beside the connection, not in the room. */}
           <CallRinger />
           <TooltipProvider>{children}</TooltipProvider>
+          {/* Why the session ended, over whatever page is open. */}
+          <SignedOutDialog />
         </ThemeProvider>
       </body>
     </html>

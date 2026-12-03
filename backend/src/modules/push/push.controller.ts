@@ -12,7 +12,7 @@ import { Roles } from 'src/decorators/roles.decorator';
 import { Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
-import { User } from '../user/entities/user.entity';
+import type { AuthenticatedUser } from 'src/passports/jwt.strategy';
 import { RegisterPushTokenDto, RemovePushTokenDto } from './dto/push-token.dto';
 import { PushTokenService } from './push.service';
 
@@ -31,10 +31,16 @@ export class PushController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Register this phone for push, or refresh it' })
   async register(
-    @CurrentUser() user: User,
+    @CurrentUser() user: AuthenticatedUser,
     @Body() dto: RegisterPushTokenDto,
   ): Promise<void> {
-    await this.tokens.register(user.id, dto.token, dto.platform, dto.language);
+    await this.tokens.register(
+      user.id,
+      dto.token,
+      dto.platform,
+      dto.language,
+      user.sessionId,
+    );
   }
 
   @Post('remove')
@@ -43,7 +49,7 @@ export class PushController {
     summary: 'Stop push on this phone (sent before signing out)',
   })
   async remove(
-    @CurrentUser() user: User,
+    @CurrentUser() user: AuthenticatedUser,
     @Body() dto: RemovePushTokenDto,
   ): Promise<void> {
     await this.tokens.remove(user.id, dto.token);

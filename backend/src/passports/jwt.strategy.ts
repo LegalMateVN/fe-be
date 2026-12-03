@@ -4,8 +4,10 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { passportJwtSecret } from 'jwks-rsa';
 import { Role } from '../global/globalEnum';
 import { t } from '../i18n/messages';
+import { sessionEndedError } from '../modules/auth/session-ended';
 import { KeycloakService } from '../modules/keycloak/keycloak.service';
 import { UserService } from '../modules/user/user.service';
+import { UserSessionService } from '../modules/user-session/user-session.service';
 
 // The claims of a Keycloak access token this strategy reads.
 interface KeycloakAccessToken {
@@ -31,6 +33,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(
     private readonly keycloakService: KeycloakService,
     private readonly userService: UserService,
+    private readonly userSessions: UserSessionService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -51,7 +54,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   // makes an admin locking an account (isActive: false, see
   // UserService.update) or a deletion (UserService.softDelete) take effect
   // on the very next request instead of when the token expires; it is also
-  // where the role comes from, so a role change needs no new token.
+  // where the role comes from, so a role change needs no new token. The
+  // session is asked too: one replaced by a sign-in on another device of
+  // the same kind, signed out, or ended by a password change is refused at
+  // once (keycloak-auth.md, "Một phiên cho mỗi loại thiết bị").
   async validate(payload: KeycloakAccessToken): Promise<AuthenticatedUser> {
     // Another client of the same realm (the admin console, a future app)
     // can get tokens too; only this backend's are accepted.
@@ -67,6 +73,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!user.isActive) {
       throw new UnauthorizedException(t('auth.accountLocked'));
     }
+    const ended =
+      payload.sid && (await this.userSessions.endReason(payload.sid));
+    if (ended) throw sessionEndedError(ended);
 
     return {
       id: user.id,

@@ -9,7 +9,7 @@ import {
   AskChatTurn,
   AskLink,
   AskPracticeArea,
-  AskStaffContext,
+  AskAsker,
   Citation,
   TokenUsage as AiTokenUsage,
 } from '../ai/ai.service';
@@ -278,14 +278,14 @@ export class ChatMessagesService {
       thinkingLevel,
       { provider: geminiProvider, model: geminiModel },
       practiceAreas,
-      staff,
+      asker,
     ] = await Promise.all([
       this.thinkingLevelService.resolveForRequest(
         createMessageDto.thinkingLevelId,
       ),
       this.geminiProviderService.getCurrentConfig(),
       this.getAskPracticeAreas(),
-      this.staffContext(userId),
+      this.askerContext(userId),
     ]);
 
     return this.replyWithAi(
@@ -299,7 +299,7 @@ export class ChatMessagesService {
       geminiProvider,
       geminiModel,
       practiceAreas,
-      staff,
+      asker,
       attachments,
     );
   }
@@ -375,14 +375,14 @@ export class ChatMessagesService {
       thinkingLevel,
       { provider: geminiProvider, model: geminiModel },
       practiceAreas,
-      staff,
+      asker,
     ] = await Promise.all([
       this.thinkingLevelService.resolveForRequest(
         createMessageDto.thinkingLevelId,
       ),
       this.geminiProviderService.getCurrentConfig(),
       this.getAskPracticeAreas(),
-      this.staffContext(userId),
+      this.askerContext(userId),
     ]);
 
     await this.streamAiReply(
@@ -396,7 +396,7 @@ export class ChatMessagesService {
       geminiProvider,
       geminiModel,
       practiceAreas,
-      staff,
+      asker,
       res,
       attachments,
     );
@@ -413,7 +413,7 @@ export class ChatMessagesService {
     geminiProvider: GeminiProvider,
     geminiModel: string,
     practiceAreas: AskPracticeArea[],
-    staff: AskStaffContext | null,
+    asker: AskAsker | null,
     res: Response,
     attachments?: AskAttachment[],
   ): Promise<void> {
@@ -453,7 +453,7 @@ export class ChatMessagesService {
         geminiModel,
         practiceAreas,
         historySummary,
-        staff,
+        asker,
         thinkingLevel.geminiThinkingLevel,
       );
 
@@ -690,17 +690,25 @@ export class ChatMessagesService {
 
   // The active practice areas, sent with every question so the AI service
   // can tag which one it belongs to (see AskResult.practice_area).
-  // A lawyer's or an admin's question goes with a data token, so the AI
-  // can read the lawyer's own consultations, clients and earnings, or the
-  // admin's platform figures, to answer it (staff-ai-assistant.md §4); the
-  // role comes from the account, never from the request. A client's
-  // question carries none.
-  private async staffContext(userId: number): Promise<AskStaffContext | null> {
+  // Every question carries the asker's name and role, read from the
+  // account and never from the request, so "tôi là luật sư…" typed by a
+  // client changes nothing. A lawyer's or an admin's question also goes
+  // with a data token, so the AI can read the lawyer's own consultations,
+  // clients and earnings, or the admin's platform figures, to answer it
+  // (staff-ai-assistant.md §4). A client's question carries none.
+  private async askerContext(userId: number): Promise<AskAsker | null> {
     const user = await this.userService.findOne(userId);
-    if (!user || !isDataRole(user.role)) return null;
+    if (!user) return null;
     return {
-      persona: user.role === Role.ADMIN ? 'admin' : 'lawyer',
-      dataToken: this.dataTokens.sign(user.id, user.role),
+      name: user.name,
+      persona: !isDataRole(user.role)
+        ? 'client'
+        : user.role === Role.ADMIN
+          ? 'admin'
+          : 'lawyer',
+      dataToken: isDataRole(user.role)
+        ? this.dataTokens.sign(user.id, user.role)
+        : null,
     };
   }
 
@@ -720,7 +728,7 @@ export class ChatMessagesService {
     geminiProvider: GeminiProvider,
     geminiModel: string,
     practiceAreas: AskPracticeArea[],
-    staff: AskStaffContext | null,
+    asker: AskAsker | null,
     attachments?: AskAttachment[],
   ) {
     const startedAt = Date.now();
@@ -736,7 +744,7 @@ export class ChatMessagesService {
         geminiModel,
         practiceAreas,
         historySummary,
-        staff,
+        asker,
         thinkingLevel.geminiThinkingLevel,
       );
       const tokenUsage = toMongoTokenUsage(aiResult.token_usage);

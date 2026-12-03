@@ -26,6 +26,11 @@ export interface DocumentValidityPayload {
   replaces?: string[];
   amends?: string[];
   amendedBy?: string[];
+  // The same amending links as document ids: what the AI service follows to
+  // find the amendment of an article (labels change with the title, and two
+  // documents can share one).
+  amendsIds?: number[];
+  amendedByIds?: number[];
 }
 
 export interface IngestDocumentPayload extends DocumentValidityPayload {

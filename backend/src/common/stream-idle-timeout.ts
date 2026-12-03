@@ -1,14 +1,15 @@
-import { Readable } from 'stream';
+import { pipeline, Readable, Transform } from 'stream';
 
-// Ends a stream with an error once it has sent nothing for `idleMs`. The AI
-// service streams an answer as SSE; if it stalls (Gemini hangs mid-answer)
-// the chat would otherwise wait forever. Destroying the stream makes the
-// reader's for-await throw, so the chat saves and shows its usual "AI
+// The same stream, ended with an error once it has sent nothing for
+// `idleMs`. The AI service streams an answer as SSE; if it stalls (Gemini
+// hangs mid-answer) the chat would otherwise wait forever. The error makes
+// the reader's for-await throw, so the chat saves and shows its usual "AI
 // unavailable" reply instead of an endless spinner.
-export function destroyWhenIdle<T extends Readable>(
-  stream: T,
-  idleMs: number,
-): T {
+//
+// Passes the data through rather than listening to it: a 'data' listener
+// starts the stream flowing, and whatever arrives before the reader gets to
+// it is lost. Destroying the returned stream destroys the source.
+export function destroyWhenIdle(source: Readable, idleMs: number): Readable {
   let timer: NodeJS.Timeout | undefined;
 
   const stop = () => {
@@ -18,17 +19,20 @@ export function destroyWhenIdle<T extends Readable>(
   const arm = () => {
     stop();
     timer = setTimeout(() => {
-      stream.destroy(
+      output.destroy(
         new Error(`AI stream sent nothing for ${Math.round(idleMs / 1000)} s`),
       );
     }, idleMs);
   };
 
-  stream.on('data', arm);
-  stream.once('end', stop);
-  stream.once('close', stop);
-  stream.once('error', stop);
+  const output = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      arm();
+      callback(null, chunk);
+    },
+  });
   arm();
+  pipeline(source, output, stop);
 
-  return stream;
+  return output;
 }

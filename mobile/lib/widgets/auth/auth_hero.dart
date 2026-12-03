@@ -4,8 +4,8 @@ import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../theme/tokens/images.dart';
 
-// The top of the sign-in screens on the red gradient: a big greeting and the
-// brand, like Tammi's "Hello! viettel tammi", over a photo of a consultation
+// The top of the sign-in screens on the red gradient: the brand, then a big
+// greeting ("LegalMateVN / xin chào!"), over a photo of a consultation
 // tinted red (the web's auth-shell.tsx puts its photo behind the same
 // words).
 class AuthHero extends StatelessWidget {
@@ -49,17 +49,6 @@ class AuthHero extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      greeting,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 40,
-                        height: 1.1,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white.withValues(alpha: 0.9),
-                      ),
-                    ),
-                    const SizedBox(height: Space.xs),
                     const Text(
                       'LegalMateVN',
                       textAlign: TextAlign.center,
@@ -69,6 +58,17 @@ class AuthHero extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.5,
                         color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: Space.xs),
+                    Text(
+                      greeting,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 40,
+                        height: 1.1,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white.withValues(alpha: 0.9),
                       ),
                     ),
                   ],

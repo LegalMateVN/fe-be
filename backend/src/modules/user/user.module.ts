@@ -6,6 +6,7 @@ import { KeycloakModule } from '../keycloak/keycloak.module';
 import { MailModule } from '../mail/mail.module';
 import { MinioModule } from '../minio/minio.module';
 import { NotificationModule } from '../notification/notification.module';
+import { UserSessionModule } from '../user-session/user-session.module';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
 import { Wallet } from '../wallet/entities/wallet.entity';
 import { WalletModule } from '../wallet/wallet.module';
@@ -35,6 +36,7 @@ import { UserService } from './user.service';
     WalletModule,
     NotificationModule,
     MailModule,
+    UserSessionModule,
   ],
   controllers: [UserController, AvatarPublicController],
   providers: [

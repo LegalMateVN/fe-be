@@ -1,7 +1,12 @@
 import axios from "axios";
 import { isTokenExpired } from "@/lib/jwt";
+import { loginPathForPath } from "@/lib/portal";
 import { useAuthStore } from "@/store/auth-store";
 import { useLocaleStore } from "@/store/locale-store";
+import {
+  type SignedOutReason,
+  useSignedOutStore,
+} from "@/store/signed-out-store";
 import type { AuthUser } from "@/types/auth";
 
 // The web side of a sign-in session (keycloak-auth.md, "Phiên đăng nhập").
@@ -17,16 +22,24 @@ import type { AuthUser } from "@/types/auth";
 //   tab that waited picks up the token another just shared instead of
 //   asking again. (Refresh tokens don't rotate, so even two refreshes at
 //   once would both succeed — the lock only saves the extra request.)
+// - One web session per account (keycloak-auth.md, "Một phiên cho mỗi loại
+//   thiết bị"): signing in on another browser ends this one. Every tab then
+//   shows a dialog saying why (components/auth/signed-out-dialog.tsx), whose
+//   button leads to the sign-in page. A tab coming back into view checks at
+//   once, so the person sees it then rather than at their next click.
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
 const CHANNEL = "legalmate-auth";
 const REFRESH_LOCK = "legalmate-auth-refresh";
 // Refresh this long before the access token expires.
 const EXPIRY_MARGIN_MS = 30_000;
+// A tab coming back into view asks whether its session still stands at most
+// this often.
+const RETURN_CHECK_MS = 10_000;
 
 type SessionMessage =
   | { type: "session"; token: string; user: AuthUser }
-  | { type: "signed-out" };
+  | { type: "signed-out"; reason?: SignedOutReason };
 
 // Only for the session endpoints: no Bearer header, no 401 handling of its
 // own (api-client.ts calls into this file on a 401), and the cookie sent.
@@ -38,6 +51,8 @@ authHttp.interceptors.request.use((config) => {
 
 let channel: BroadcastChannel | null = null;
 let inFlight: Promise<string | null> | null = null;
+let lastReturnCheck = 0;
+let leaving = false;
 
 function broadcast(message: SessionMessage): void {
   channel?.postMessage(message);
@@ -54,8 +69,10 @@ export async function startAuthSession(): Promise<void> {
         useAuthStore.getState().setSession(message.token, message.user);
       } else {
         useAuthStore.getState().clearSession();
+        if (message.reason) useSignedOutStore.getState().show(message.reason);
       }
     };
+    document.addEventListener("visibilitychange", checkOnReturn);
   }
 
   // Only someone who signed in on this browser has a cookie to send;
@@ -110,7 +127,8 @@ async function refreshInTurn(): Promise<string | null> {
       return access_token;
     } catch (error) {
       if (axios.isAxiosError(error) && error.response?.status === 401) {
-        endSessionHere();
+        const reason = error.response.data?.data?.reason;
+        endSessionHere(reason === "signedInElsewhere" ? "elsewhere" : undefined);
         return null;
       }
       throw error;
@@ -132,9 +150,30 @@ export async function signOut(): Promise<void> {
   endSessionHere();
 }
 
-function endSessionHere(): void {
+function endSessionHere(reason?: SignedOutReason): void {
   useAuthStore.getState().clearSession();
-  broadcast({ type: "signed-out" });
+  broadcast({ type: "signed-out", reason });
+  if (reason) useSignedOutStore.getState().show(reason);
+}
+
+// The sign-in page of the area this tab is in, once (api-client.ts after a
+// 401 that ended the session). Not while the dialog saying why is open: its
+// button goes there.
+export function goToSignIn(): void {
+  if (leaving || typeof window === "undefined") return;
+  if (useSignedOutStore.getState().reason) return;
+  const loginPath = loginPathForPath(window.location.pathname);
+  if (window.location.pathname === loginPath) return;
+  leaving = true;
+  window.location.href = loginPath;
+}
+
+function checkOnReturn(): void {
+  if (document.visibilityState !== "visible") return;
+  if (!useAuthStore.getState().user) return;
+  if (Date.now() - lastReturnCheck < RETURN_CHECK_MS) return;
+  lastReturnCheck = Date.now();
+  refreshSession().catch(() => null);
 }
 
 function withRefreshLock<T>(work: () => Promise<T>): Promise<T> {

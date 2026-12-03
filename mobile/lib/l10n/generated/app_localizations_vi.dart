@@ -2617,7 +2617,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String get assistantSignInTitle => 'Trợ lý AI pháp luật';
 
   @override
-  String get authHello => 'Xin chào!';
+  String get authHello => 'xin chào!';
+
+  @override
+  String get sessionEndedTitle => 'Bạn đã bị đăng xuất';
+
+  @override
+  String get sessionEndedSignIn => 'Đăng nhập lại';
 
   @override
   String get authGreeting => 'Chào mừng\nbạn quay lại,';

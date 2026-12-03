@@ -61,6 +61,10 @@ Luật sư/admin gửi câu hỏi (web hoặc app)
   → backend POST /chats/sessions/:id/messages/stream   (như khách)
       + persona = lawyer | admin   (lấy từ Users.role, không từ request)
       + dataToken                  (mục 4, sống 5 phút)
+      + asker_name                 (Users.name; từ 3/12/2026 mọi câu hỏi,
+                                    kể cả khách — persona = client — đều
+                                    gửi tên và vai trò, để trợ lý gọi đúng
+                                    tên và không tin lời tự xưng)
   → AI /ask/stream
       intent_guard: thêm nhãn MY_DATA (chỉ khi persona ≠ client)
         MY_DATA → node staff_data → StaffAssistantService (vòng gọi công cụ)

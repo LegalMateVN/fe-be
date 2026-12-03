@@ -36,6 +36,8 @@ PayOS thật (Hùng), đăng ký mới / Google do người thật làm.
 | 2026-12-02 | Hoàng + Claude | **Release lần 2:** fe-be #137, ai #51 (`develop` → `main`, gồm sửa lỗi #136 / #50), `deploy.sh` chạy lại trên server; lúc build cạnh stack đang chạy RAM đỉnh **3,9 GB**, swap 0 → gói 4 GB không đủ, **giữ 2 vCPU / 8 GB / 40 GB 374k**. APK mới cài trên điện thoại: ví hiện đúng số dư ngay sau khi admin trừ, lịch hẹn tự sang "Đang diễn ra" đúng giờ. Luồng hoàn thành: luật sư nộp kết quả → hoá đơn VAT phát hành (PDF qua mail) → đánh giá 5★ → khách khiếu nại → admin chấp nhận, hoàn 100% → hoá đơn tự huỷ. Luật sư không vào phòng → tự huỷ, hoàn tiền. **Kho luật đã upload xong qua Vertex:** 21 văn bản (20 PDF + 1 DOCX Luật Thuế TNCN 2025), ~5.300 đoạn trong Elasticsearch, AI trả lời có trích nguồn. Tiền test của tài khoản thử đã trừ về 0. Lỗi Hoàng thấy: nút trợ lý AI che phân trang (và thẻ upload che theo) → **fe-be PR #138**: cụm nút nổi kéo đi được, đáy trang chừa khoảng trống | Nâng cấp Bizfly **trước 14:19 4/12**. Test gọi có tiếng trên máy có micro; Hùng test nạp/rút PayOS thật. Sau 9/12: nạp AI Studio, chuyển nguồn ở `/admin/ai-management` và `DEFAULT_GEMINI_PROVIDER=ai_studio` trong `ai/.env` server |
 | 2026-12-02 | Hoàng + Claude | **CD** (§7.9): fe-be PR #140, ai PR #52 thêm `.github/workflows/deploy.yml` (có code mới vào `main` → SSH vào server chạy deploy; nút "Run workflow"), `backend/deploy/ci-deploy.sh` cài ở `~/bin/legalmate-ci-deploy` làm forced command của key `github-actions-deploy` (`restrict`), khoá `flock` để mỗi lúc một deploy, dọn image cũ sau mỗi lần. Secret `DEPLOY_SSH_KEY` / `DEPLOY_KNOWN_HOSTS` / `DEPLOY_TARGET` ở cả hai repo; private key không giữ lại trên máy nào khác | Release qua PR như cũ, test xanh rồi mới merge |
 | 2026-12-02 | Hoàng + Claude | Thử gọi thật web (máy Mac của Hùng) ↔ Android (Realme của Hoàng): **fe-be PR #142** sửa ba lỗi — ô tên chủ tài khoản ngân hàng nhảy chữ khi gõ tiếng Việt (web); ra màn hình chính lúc đang gọi thì mất hình → cửa sổ PiP như các app gọi video phổ biến; máy khoá/tắt màn thì cuộc gọi đến chỉ rung → màn sáng lên, trả lời ngay trên màn khoá. APK mới `legalmate-server-2026-12-02b-arm64.apk` (đính kèm GitHub Release `v1.0.0`) | Cài APK mới cho các máy demo |
+| 2026-12-02 | Hùng + Claude | **Test AI trên server** (55 lượt hỏi qua `/chats/sessions/:id/messages/stream`, tài khoản demo khách + luật sư; bộ ca ở `~/Projects/legalmatevn/ai-live-test/` máy Ubuntu): 53/55 đúng loại trả lời. Lỗi tìm ra → **ai PR #54**: nhận tiêu đề "Điều" không cần dấu chấm nên dòng xuống hàng thành điều mới (luật sửa đổi BLHS 2017 bị gắn "Điều 110/354", AI trả lời theo bản gốc 2015), không timeout cho Gemini, khiếu nại luật sư vào LEGAL, không tìm web khi tài liệu chỉ trùng từ khoá; **fe-be PR #144**: backend bỏ luồng AI im lặng quá `AI_STREAM_IDLE_TIMEOUT_SECONDS` (180 s) | Sau khi release: **upload lại** BLHS 2015 và Luật sửa đổi BLHS 2017 (cắt đoạn lại), chạy lại bộ ca test AI |
+| 2026-12-03 | Hoàng + Claude | `deploy.yml` (fe-be PR #148, ai PR #58) ghi mỗi lần deploy thành một **deployment `production`** của GitHub (khung "Deployments" ở trang repo: xanh/đỏ, link tới site và log). Gọi Deployments API vì `environment:` cần gói trả phí khi repo private | Không có |
 
 ## 1. Hiện trạng trước khi làm
 
@@ -521,6 +523,11 @@ chạy tay đúng lệnh trên vẫn được, khi CD hỏng hoặc cần `NO_PU
    phải đặt thêm `DEFAULT_GEMINI_PROVIDER` trong `ai/.env` cho khớp rồi `cd ~/legalmate/ai &&
    docker compose up -d` (không thì bước 3 lỗi "prepayment credits are depleted").
 3. `/admin/documents` → upload kho luật, đợi từng văn bản xong ingestion.
+   **Luật sửa đổi** upload thành văn bản riêng (không hợp nhất với luật gốc): chọn "sửa đổi, bổ sung"
+   văn bản gốc và **phải nhập ngày có hiệu lực** — thiếu ngày thì AI không thay điều gốc bằng bản
+   sửa đổi (log `[retrieve] … has no effective date`). Luật gốc chia nhiều tệp thì khai quan hệ với
+   **từng tệp**. Quan hệ khai sau khi upload cũng được. Sau ingestion xem log `[chunker]`: danh sách
+   điều được thay toàn bộ / bổ sung / bãi bỏ.
 4. Dữ liệu demo:
    ```bash
    cd ~/legalmate/fe-be/backend
@@ -616,6 +623,10 @@ server:
    `~/deploy-logs/ci-*.log` trên server). Đỏ = deploy lỗi, site vẫn chạy bản cũ cho tới
    bước dừng/khởi động container.
 3. Deploy lại không cần code mới: Actions → **deploy** → **Run workflow** (nhánh `main`).
+4. Mỗi lần chạy hiện ở khung **Deployments** (trang chính của repo, cột phải) thành một
+   deployment `production`: xanh/đỏ theo kết quả, link tới `https://legalmatevn.id.vn` và
+   log. Chỉ một môi trường vì chỉ có một server. Workflow tự gọi Deployments API (repo
+   private của org miễn phí không dùng được khoá `environment:`); API lỗi thì vẫn deploy.
 
 Không merge vào `main` trong lúc đang demo: deploy khởi động lại container, site gián đoạn
 vài giây.

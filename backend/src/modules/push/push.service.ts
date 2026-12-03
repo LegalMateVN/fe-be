@@ -20,9 +20,17 @@ export class PushTokenService {
     token: string,
     platform: PushPlatform,
     language = 'vi',
+    sessionId: string | null = null,
   ): Promise<void> {
     await this.tokens.upsert(
-      { userId, token, platform, language, lastSeenAt: new Date() },
+      {
+        userId,
+        token,
+        platform,
+        language,
+        sessionId,
+        lastSeenAt: new Date(),
+      },
       { conflictPaths: ['token'] },
     );
   }

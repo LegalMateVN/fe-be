@@ -49,6 +49,7 @@ void main() {
     final request = backend.requests.single;
     expect(bearer(request), 'Bearer access-1');
     expect(request.headers['Accept-Language'], 'en');
+    expect(request.headers['X-Client'], 'app');
   });
 
   test('sends /auth requests without the access token', () async {
@@ -58,6 +59,8 @@ void main() {
 
     expect(bearer(backend.requests.single), isNull);
     expect(backend.requests.single.headers['Accept-Language'], 'en');
+    // Sign-in included: the backend counts the app's sessions by it.
+    expect(backend.requests.single.headers['X-Client'], 'app');
   });
 
   test('a 401 refreshes once and sends the request again', () async {

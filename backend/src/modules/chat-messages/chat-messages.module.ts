@@ -25,7 +25,7 @@ import { ChatMessage, ChatMessageSchema } from './schemas/chat-message.schema';
   imports: [
     ChatSessionModule,
     // Only for AssistantDataTokenService — the data token a lawyer's
-    // question carries (see ChatMessagesService.staffContext).
+    // question carries (see ChatMessagesService.askerContext).
     AssistantDataModule,
     // ChatFeedbackService.getMyFeedback — each loaded answer carries the
     // user's own 👍/👎.

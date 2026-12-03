@@ -194,13 +194,17 @@ export interface AskResult {
   links?: AskLink[];
 }
 
-// Who asks, when it isn't a client: a lawyer (later an admin) asking about
-// their own data (staff-ai-assistant.md). The AI service reads that data
-// with `dataToken` — signed by AssistantDataTokenService for this account,
-// good only for /assistant-data/* — never with the user's login token.
-export interface AskStaffContext {
-  persona: 'lawyer' | 'admin';
-  dataToken: string;
+// Who asks, read from the signed-in account (never from what the message
+// claims): the name lets the AI call them by it and answer "what's my
+// name", the persona picks the part of the platform it answers for. A
+// lawyer or an admin also asks about their own data (staff-ai-assistant.md):
+// the AI service reads it with `dataToken` — signed by
+// AssistantDataTokenService for this account, good only for
+// /assistant-data/* — never with the user's login token. A client has none.
+export interface AskAsker {
+  name: string;
+  persona: 'client' | 'lawyer' | 'admin';
+  dataToken: string | null;
 }
 
 // A portal page a "staff_data" answer links to, e.g.
@@ -248,10 +252,15 @@ export interface GenerateTitleResult {
   token_usage: TokenUsage;
 }
 
-// A client's question sends neither field: the AI service then answers as
-// for a client, with no data tools.
-function staffFields(staff: AskStaffContext | null | undefined) {
-  return staff ? { persona: staff.persona, data_token: staff.dataToken } : {};
+// No asker (an older caller): the AI service then answers as for an
+// unnamed client, with no data tools.
+function askerFields(asker: AskAsker | null | undefined) {
+  if (!asker) return {};
+  return {
+    asker_name: asker.name,
+    persona: asker.persona,
+    ...(asker.dataToken ? { data_token: asker.dataToken } : {}),
+  };
 }
 
 @Injectable()
@@ -319,7 +328,7 @@ export class AiService {
     geminiModel?: string,
     practiceAreas?: AskPracticeArea[],
     historySummary?: string | null,
-    staff?: AskStaffContext | null,
+    asker?: AskAsker | null,
     thinkingLevel?: string | null,
   ): Promise<AskResult> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
@@ -337,7 +346,7 @@ export class AiService {
         practice_areas: practiceAreas,
         history_summary: historySummary ?? null,
         thinking_level: thinkingLevel ?? null,
-        ...staffFields(staff),
+        ...askerFields(asker),
       }),
     );
 
@@ -398,7 +407,7 @@ export class AiService {
     geminiModel?: string,
     practiceAreas?: AskPracticeArea[],
     historySummary?: string | null,
-    staff?: AskStaffContext | null,
+    asker?: AskAsker | null,
     thinkingLevel?: string | null,
   ): Promise<Readable> {
     const baseUrl = this.configService.getOrThrow<string>('AI_SERVICE_URL');
@@ -418,7 +427,7 @@ export class AiService {
           practice_areas: practiceAreas,
           history_summary: historySummary ?? null,
           thinking_level: thinkingLevel ?? null,
-          ...staffFields(staff),
+          ...askerFields(asker),
         },
         { responseType: 'stream' },
       ),

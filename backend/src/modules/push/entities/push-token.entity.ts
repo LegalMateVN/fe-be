@@ -43,6 +43,12 @@ export class PushToken {
   @Column({ type: 'varchar', length: 8, default: 'vi' })
   language: string;
 
+  // The Keycloak session ("sid") that registered it: when a sign-in on
+  // another phone replaces that session, this phone stops getting the
+  // account's push (UserSessionService).
+  @Column({ type: 'varchar', length: 64, nullable: true })
+  sessionId: string | null;
+
   @Column({ type: 'timestamptz', default: () => 'now()' })
   lastSeenAt: Date;
 

@@ -41,3 +41,13 @@ String? redirectFor(AuthState auth, String location) {
       return null;
   }
 }
+
+// The app signed itself out with something to say (another phone signed in
+// to the account, the session expired, the account was locked): a dialog
+// says why (`SignedOut.notice`) and leads to the sign-in screen, as the web
+// app goes to its sign-in page — also when the app opens on a saved session
+// that ended meanwhile. A sign-out the user asked for says nothing.
+bool signedOutWithNotice(AuthState? previous, AuthState next) =>
+    (previous is SignedIn || previous is AuthRestoring) &&
+    next is SignedOut &&
+    next.notice != null;

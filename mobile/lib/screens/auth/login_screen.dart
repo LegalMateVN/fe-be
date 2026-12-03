@@ -42,14 +42,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _emailNotVerified = false;
   late bool _verified = widget.verified;
 
-  @override
-  void initState() {
-    super.initState();
-    // Why the app signed out on its own (session expired, account locked).
-    final auth = ref.read(authControllerProvider);
-    if (auth is SignedOut) _error = auth.notice;
-  }
-
   // Opened again from another confirmation link while on this screen.
   @override
   void didUpdateWidget(LoginScreen oldWidget) {

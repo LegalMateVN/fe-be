@@ -46,6 +46,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Nút nổi góc phải dưới che nội dung (2/12/2026) | ✅ fe-be PR #138 (không thêm migration). Nút trợ lý AI, nút hộp tin nhắn và thẻ tiến độ upload văn bản của admin là **một cụm kéo được** bằng chuột hoặc ngón tay (`hooks/use-floating-corner.ts`, vị trí lưu ở `localStorage` `floating-corner`): kéo cái nào cả cụm đi theo, bấm không kéo vẫn mở như cũ, không kéo ra ngoài màn hình, cửa sổ thu nhỏ hoặc thêm thẻ upload thì tự kéo lại vào trong; khung chat AI / hộp tin nhắn vẫn mở ở góc cũ. Nội dung khu admin, khu luật sư và chân trang công khai (trên điện thoại) chừa khoảng trống ở đáy nên dòng cuối (phân trang, nút Lưu) luôn cuộn lên khỏi các nút. App mobile không có nút nổi nên không đổi |
 | — | Deploy tự động (CD) | ✅ fe-be PR #140, ai PR #52. Có code mới vào `main` (PR release) thì GitHub Actions SSH vào server chạy deploy cho cả hai repo; key chỉ chạy được script deploy cài sẵn trên server (`deploy.md` §7.9) |
 | — | Sửa lỗi thử thật lần 2 (2/12/2026) | ✅ fe-be PR #142 (không thêm migration). Web: ô "Tên chủ tài khoản" (thêm tài khoản ngân hàng) không viết hoa theo từng phím nữa — viết hoa bằng CSS, lưu bằng chữ hoa — vì đổi giá trị giữa lúc gõ làm bộ gõ tiếng Việt (Telex/VNI) nhảy và lặp chữ. App Android: cuộc gọi vào cửa sổ PiP khi rời app; cuộc gọi đến làm sáng màn và hiện trên màn khoá, chỉ trong lúc có cuộc gọi (`mobile-app.md` mục "Gọi khi rời app / khoá máy") |
+| — | Một phiên cho mỗi loại thiết bị (3/12/2026) | ✅ fe-be PR #151, ai PR #61 (migration 066). Như Zalo: mỗi tài khoản (mọi vai, mật khẩu hay Google) chỉ giữ **một phiên web** và **một phiên app**; đăng nhập trên trình duyệt khác / điện thoại khác thì nơi cũ bị đăng xuất **ngay** (request kế tiếp hoặc lúc quay lại tab) kèm câu "Tài khoản vừa đăng nhập trên thiết bị khác", điện thoại cũ hết nhận push; web và app dùng song song được, nhiều tab một trình duyệt vẫn là một phiên. Bảng `UserSessions` (phiên theo `sid` của Keycloak, loại web/app, lý do kết thúc), `PushTokens.sessionId`; script, Swagger và test API không bị giới hạn. Kèm theo: đăng xuất và đổi mật khẩu chặn luôn access token đã phát của web/app, không chờ 15 phút. Thiết kế ở [`keycloak-auth.md`](./keycloak-auth.md) mục "Một phiên cho mỗi loại thiết bị" |
 | — | Trợ lý AI biết người hỏi (3/12/2026) | ✅ fe-be PR #147, ai PR #57. Mọi câu hỏi gửi kèm tên và vai trò lấy từ tài khoản (`asker_name`, `persona` cả khi là khách): hỏi "tôi tên gì" trả lời đúng tên; khách tự xưng "tôi là luật sư…" vẫn được trả lời như khách (muốn dùng chức năng luật sư thì đăng nhập tài khoản luật sư). Hướng dẫn của trợ lý ghi rõ chỗ bấm vào trang Hướng dẫn sử dụng (menu Hướng dẫn, menu tài khoản, chân trang; luật sư: ô tên cuối thanh menu trái; app: tab Tài khoản) |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
@@ -1468,7 +1469,11 @@ hoặc đã tắt app.
   app tắt. `POST /push/tokens` đăng ký hoặc làm mới (token đã thuộc tài khoản
   khác thì chuyển sang tài khoản mới: máy đổi người dùng), `POST
   /push/tokens/remove` trước khi đăng xuất (token đi trong body, không nằm
-  trên URL). Chỉ khách và luật sư; FCM báo token chết thì xoá.
+  trên URL). Chỉ khách và luật sư; FCM báo token chết thì xoá. Cột
+  `sessionId` (migration 066) ghi phiên Keycloak đã đăng ký token: đăng nhập
+  trên điện thoại khác thay phiên đó thì token của máy cũ bị xoá, máy cũ không
+  nhận thông báo của tài khoản nữa ([`keycloak-auth.md`](./keycloak-auth.md)
+  mục "Một phiên cho mỗi loại thiết bị").
 - **Gửi gì**: mọi dòng chuông (`Notifications`) của người nhận, cộng hai push
   riêng của cuộc gọi: `ringing` (ai gọi, phiên nào, `ringingUntil`, sống tới
   lúc hết đổ chuông) và `ended` (gỡ màn đổ chuông). Push chỉ mang id, `type`

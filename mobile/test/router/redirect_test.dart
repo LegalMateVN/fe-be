@@ -78,4 +78,18 @@ void main() {
       Routes.splash,
     );
   });
+
+  test('opens the sign-in screen only when the app signed itself out', () {
+    const kicked = SignedOut(
+      notice: 'Tài khoản vừa đăng nhập trên thiết bị khác',
+    );
+    expect(signedOutWithNotice(client, kicked), isTrue);
+    expect(signedOutWithNotice(lawyer, kicked), isTrue);
+    // Opened on a saved session that ended while the app was closed.
+    expect(signedOutWithNotice(const AuthRestoring(), kicked), isTrue);
+    // The user signed out, or the app had no session to open on.
+    expect(signedOutWithNotice(client, signedOut), isFalse);
+    expect(signedOutWithNotice(const AuthRestoring(), signedOut), isFalse);
+    expect(signedOutWithNotice(null, kicked), isFalse);
+  });
 }

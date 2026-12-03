@@ -522,6 +522,11 @@ chạy tay đúng lệnh trên vẫn được, khi CD hỏng hoặc cần `NO_PU
    phải đặt thêm `DEFAULT_GEMINI_PROVIDER` trong `ai/.env` cho khớp rồi `cd ~/legalmate/ai &&
    docker compose up -d` (không thì bước 3 lỗi "prepayment credits are depleted").
 3. `/admin/documents` → upload kho luật, đợi từng văn bản xong ingestion.
+   **Luật sửa đổi** upload thành văn bản riêng (không hợp nhất với luật gốc): chọn "sửa đổi, bổ sung"
+   văn bản gốc và **phải nhập ngày có hiệu lực** — thiếu ngày thì AI không thay điều gốc bằng bản
+   sửa đổi (log `[retrieve] … has no effective date`). Luật gốc chia nhiều tệp thì khai quan hệ với
+   **từng tệp**. Quan hệ khai sau khi upload cũng được. Sau ingestion xem log `[chunker]`: danh sách
+   điều được thay toàn bộ / bổ sung / bãi bỏ.
 4. Dữ liệu demo:
    ```bash
    cd ~/legalmate/fe-be/backend

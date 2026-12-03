@@ -2674,7 +2674,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get assistantSignInTitle => 'AI legal assistant';
 
   @override
-  String get authHello => 'Hello!';
+  String get authHello => 'says hello!';
+
+  @override
+  String get sessionEndedTitle => 'You were signed out';
+
+  @override
+  String get sessionEndedSignIn => 'Sign in again';
 
   @override
   String get authGreeting => 'Welcome\nback,';

@@ -43,6 +43,12 @@ class AuthInterceptor extends Interceptor {
   ) async {
     // The backend translates every message based on this header.
     options.headers['Accept-Language'] = language();
+    // Tells the backend a sign-in comes from the app: one app session per
+    // account, so signing in on another phone ends this one, and its next
+    // refresh answers 401 "signed in on another device" (keycloak-auth.md,
+    // "Một phiên cho mỗi loại thiết bị"). AuthSession.ended then shows that
+    // message on the sign-in screen.
+    options.headers['X-Client'] = 'app';
     if (!_isSessionRequest(options)) {
       try {
         final token = await session.validAccessToken();

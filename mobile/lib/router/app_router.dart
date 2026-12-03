@@ -29,7 +29,9 @@ import '../screens/lawyers/lawyer_profile_screen.dart';
 import '../screens/lawyers/lawyer_reviews_screen.dart';
 import '../screens/lawyers/lawyer_search_screen.dart';
 import '../screens/messages/inbox_screen.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../state/auth_state.dart';
+import '../widgets/auth/signed_out_dialog.dart';
 import '../widgets/layout/client_shell.dart';
 import '../widgets/layout/lawyer_shell.dart';
 import 'redirect.dart';
@@ -190,6 +192,25 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.listen(authControllerProvider, (previous, next) {
+    if (!signedOutWithNotice(previous, next)) return;
+    final notice = (next as SignedOut).notice!;
+    // After the redirect this change triggers (the lawyer area goes to the
+    // sign-in screen, the public client area stays put): why, in a dialog
+    // over whatever is open, and its button leads to the sign-in screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final context = router.routerDelegate.navigatorKey.currentContext;
+      if (context == null) return;
+      final l10n = AppLocalizations.of(context);
+      await showSignedOutDialog(
+        context,
+        title: l10n.sessionEndedTitle,
+        message: notice,
+        signInLabel: l10n.sessionEndedSignIn,
+      );
+      if (router.currentPath != Routes.login) router.push(Routes.login);
+    });
+  });
   ref.onDispose(() {
     router.dispose();
     auth.dispose();

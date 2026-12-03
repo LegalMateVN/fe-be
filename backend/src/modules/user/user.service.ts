@@ -50,6 +50,8 @@ import { UpdateUserDto } from './dto/UpdateUserRequest.dto';
 import { User } from './entities/user.entity';
 import { DeletionReason } from './enums/deletion-reason.enum';
 import { verifiedRedirectUri } from './sign-in-page';
+import { SessionEndReason } from '../user-session/entities/user-session.entity';
+import { UserSessionService } from '../user-session/user-session.service';
 
 // How the account can sign in (keycloak-auth.md, "Đăng nhập bằng Google"):
 // the account page shows the password form only when there is a password,
@@ -101,6 +103,7 @@ export class UserService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly deletionCodes: AccountDeletionCodeService,
+    private readonly userSessions: UserSessionService,
   ) {}
 
   // Attaches avatarUrl (built from avatarObjectKey) before returning a
@@ -804,11 +807,17 @@ export class UserService {
   // all of them, or all but `keepSessionId`. Best effort — the password is
   // already changed, and failing the request now would leave the caller
   // retrying with a password that no longer works. Access tokens already
-  // out still run until they expire (15 minutes).
+  // out stop at once for the web app and the mobile app (their session
+  // rows end here); others still run until they expire (15 minutes).
   async endSessions(userId: number, keepSessionId?: string): Promise<void> {
     const user = await this.userRepository.findOneBy({ id: userId });
     if (!user?.keycloakId) return;
     try {
+      await this.userSessions.endAll(
+        userId,
+        SessionEndReason.PASSWORD,
+        keepSessionId,
+      );
       if (keepSessionId) {
         await this.keycloakService.endOtherSessions(
           user.keycloakId,

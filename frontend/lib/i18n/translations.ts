@@ -1442,6 +1442,10 @@ export const vi = {
   "verifyEmail.resendIn": "Gửi lại sau {seconds} giây",
   "verifyEmail.goToLogin": "Đến trang đăng nhập",
   "verifyEmail.verified": "Email đã được xác nhận. Mời bạn đăng nhập.",
+  "signedOut.title": "Bạn đã bị đăng xuất",
+  "signedOut.elsewhere":
+    "Tài khoản vừa đăng nhập trên thiết bị khác. Nếu không phải bạn, hãy đăng nhập lại và đổi mật khẩu.",
+  "signedOut.signIn": "Đăng nhập lại",
   "login.lawyerPrompt": "Bạn là luật sư?",
   "login.lawyerLink": "Đăng nhập khu vực luật sư",
   "google.or": "hoặc",
@@ -3617,6 +3621,10 @@ export const en: Record<keyof typeof vi, string> = {
   "verifyEmail.resendIn": "Send again in {seconds}s",
   "verifyEmail.goToLogin": "Go to sign-in",
   "verifyEmail.verified": "Your email is confirmed. Please sign in.",
+  "signedOut.title": "You were signed out",
+  "signedOut.elsewhere":
+    "Your account was just signed in on another device. If that was not you, sign in again and change your password.",
+  "signedOut.signIn": "Sign in again",
   "login.lawyerPrompt": "Are you a lawyer?",
   "login.lawyerLink": "Sign in to the lawyer area",
   "google.or": "or",

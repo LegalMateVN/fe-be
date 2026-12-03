@@ -1,6 +1,9 @@
 import axios, { type InternalAxiosRequestConfig } from "axios";
-import { getAccessToken, refreshSession } from "@/lib/auth-session";
-import { loginPathForPath } from "@/lib/portal";
+import {
+  getAccessToken,
+  goToSignIn,
+  refreshSession,
+} from "@/lib/auth-session";
 import { useAuthStore } from "@/store/auth-store";
 import { useLocaleStore } from "@/store/locale-store";
 import type { PageMeta } from "@/types/pagination";
@@ -62,10 +65,7 @@ apiClient.interceptors.response.use(
     }
 
     useAuthStore.getState().clearSession();
-    const loginPath = loginPathForPath(window.location.pathname);
-    if (window.location.pathname !== loginPath) {
-      window.location.href = loginPath;
-    }
+    goToSignIn();
     return Promise.reject(error);
   },
 );

@@ -19,6 +19,7 @@ import { HttpMessage } from 'src/global/globalEnum';
 import { t } from 'src/i18n/messages';
 import { LawyerProfileService } from '../lawyer/lawyer-profile.service';
 import { RegisterUserDto } from './dto/registerUser.dto';
+import { sessionKindOf } from './session-kind';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
 import {
@@ -109,7 +110,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Login',
     description:
-      'Checks the password with Keycloak and returns its access token (15 minutes) and refresh token. A request from the web app (Origin in CORS_ORIGINS) gets the refresh token as an HttpOnly cookie instead of in the body. Each sign-in is its own session: signing out one device leaves the others signed in. An account created before Keycloak is carried over on this call.',
+      'Checks the password with Keycloak and returns its access token (15 minutes) and refresh token. A request from the web app (Origin in CORS_ORIGINS) gets the refresh token as an HttpOnly cookie instead of in the body. Each sign-in is its own session: signing out one device leaves the others signed in. The web app (by its Origin) and the mobile app (header X-Client: app) keep one session each: a new sign-in there ends the earlier session of the account of the same kind, whose next request or refresh gets 401 with data.reason = "signedInElsewhere". An account created before Keycloak is carried over on this call.',
   })
   @ApiBody({ type: LoginRequestDto })
   @ApiResponse({
@@ -138,6 +139,7 @@ export class AuthController {
       dto.email,
       dto.password,
       dto.portal,
+      sessionKindOf(request, this.configService),
     );
 
     return new ResponseData(
@@ -193,6 +195,7 @@ export class AuthController {
       dto.code,
       dto.redirectUri,
       dto.codeVerifier,
+      sessionKindOf(request, this.configService),
     );
     return new ResponseData(
       this.handOut(result, request, response),
@@ -214,7 +217,7 @@ export class AuthController {
   @ApiResponse({
     status: HttpStatus.UNAUTHORIZED,
     description:
-      'The session has ended (expired, signed out, password changed) or the account was locked or deleted.',
+      'The session has ended (expired, signed out, password changed; data.reason = "signedInElsewhere" when another sign-in of the same kind replaced it) or the account was locked or deleted.',
   })
   @ApiResponse({
     status: HttpStatus.SERVICE_UNAVAILABLE,
@@ -253,7 +256,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Sign this device out',
     description:
-      'Ends the Keycloak session of the refresh token (body, or the cookie for the web app), so it can no longer be refreshed; other devices stay signed in. The access token already handed out keeps working until it expires (at most 15 minutes). Succeeds even when the session had already ended.',
+      'Ends the Keycloak session of the refresh token (body, or the cookie for the web app), so it can no longer be refreshed; other devices stay signed in. The access token already handed out stops working too for a web app or mobile app session; one opened otherwise keeps working until it expires (at most 15 minutes). Succeeds even when the session had already ended.',
   })
   @ApiResponse({ status: HttpStatus.OK, description: 'Signed out.' })
   async logout(

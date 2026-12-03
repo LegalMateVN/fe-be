@@ -48,6 +48,8 @@ const vi = {
   'auth.identityUnavailable':
     'Hệ thống đăng nhập đang tạm gián đoạn, vui lòng thử lại sau ít phút',
   'auth.sessionExpired': 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại',
+  'auth.signedInElsewhere':
+    'Tài khoản vừa đăng nhập trên thiết bị khác. Nếu không phải bạn, hãy đổi mật khẩu',
   'auth.loggedOut': 'Đã đăng xuất',
   'auth.googleSignInFailed':
     'Đăng nhập bằng Google không thành công, vui lòng thử lại',
@@ -531,6 +533,8 @@ const en: Record<keyof typeof vi, string> = {
   'auth.identityUnavailable':
     'Sign-in is temporarily unavailable, please try again in a few minutes',
   'auth.sessionExpired': 'Your session has expired, please sign in again',
+  'auth.signedInElsewhere':
+    'Your account was just signed in on another device. If that was not you, change your password',
   'auth.loggedOut': 'Signed out',
   'auth.googleSignInFailed': 'Signing in with Google failed, please try again',
   'auth.googleEmailNeedsPassword':

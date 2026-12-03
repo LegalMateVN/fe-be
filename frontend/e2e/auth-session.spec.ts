@@ -316,5 +316,65 @@ test.describe("sign-in sessions", () => {
       await other.goto("/profile");
       await expect(other.locator("main")).toContainText(email);
     });
+
+    // One web session per account (keycloak-auth.md, "Một phiên cho mỗi
+    // loại thiết bị"): a second browser signing in ends the first one's
+    // session, in all its tabs, and says why; the app keeps its own.
+    test("signing in on another browser signs this one out, saying why", async ({
+      page,
+      context,
+      browser,
+      request,
+    }) => {
+      const signInHere = async (target: typeof page) => {
+        await target.goto("/login");
+        await target.locator("#login-email").fill(email);
+        await target.locator("#login-password").fill(password);
+        await target.getByRole("button", { name: "Đăng nhập", exact: true }).click();
+        await target.waitForURL((url) => url.pathname === "/");
+      };
+      // The phone: the backend knows the app by this header.
+      const phone = await request.post(`${API_URL}/auth/login`, {
+        headers: { "X-Client": "app" },
+        data: { email, password },
+      });
+      expect(phone.ok()).toBeTruthy();
+      const phoneRefresh = (await phone.json()).data.refresh_token as string;
+
+      await signInHere(page);
+      await page.goto("/profile");
+      await expect(page.locator("main")).toContainText(email);
+      const otherTab = await context.newPage();
+      await otherTab.goto("/profile");
+      await expect(otherTab.locator("main")).toContainText(email);
+
+      const secondBrowser = await browser.newContext();
+      try {
+        await signInHere(await secondBrowser.newPage());
+
+        // Coming back to the tab is enough: it checks its session at once.
+        await page.evaluate(() =>
+          document.dispatchEvent(new Event("visibilitychange")),
+        );
+        // Both tabs say why, in a dialog over the page.
+        for (const tab of [page, otherTab]) {
+          const dialog = tab.getByRole("alertdialog");
+          await expect(dialog).toContainText("Bạn đã bị đăng xuất");
+          await expect(dialog).toContainText("vừa đăng nhập trên thiết bị khác");
+        }
+        // Only its button closes it, and leads to the sign-in page.
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("alertdialog")).toBeVisible();
+        await page.getByRole("button", { name: "Đăng nhập lại" }).click();
+        await page.waitForURL((url) => url.pathname === "/login");
+        await expect(page.getByRole("alertdialog")).toHaveCount(0);
+        // The sign-in form does not say it a second time.
+        await expect(page.locator("form")).not.toContainText("thiết bị khác");
+
+        expect((await refresh(request, phoneRefresh)).status()).toBe(200);
+      } finally {
+        await secondBrowser.close();
+      }
+    });
   });
 });

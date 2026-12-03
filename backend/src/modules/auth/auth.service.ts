@@ -30,8 +30,14 @@ import {
 import { MailService } from '../mail/mail.service';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
+import {
+  SessionEndReason,
+  SessionKind,
+} from '../user-session/entities/user-session.entity';
+import { UserSessionService } from '../user-session/user-session.service';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
 import { findPortalMismatch } from './login-portal';
+import { sessionEndedError } from './session-ended';
 
 const RESET_TOKEN_TTL_MINUTES = 15;
 // Limits to 1 forgot-password request per email every 60s to stop mail
@@ -90,6 +96,7 @@ export class AuthService {
     private readonly userService: UserService,
     private readonly keycloakService: KeycloakService,
     private readonly mailService: MailService,
+    private readonly userSessions: UserSessionService,
     @InjectRepository(PasswordResetToken)
     private readonly resetTokenRepository: Repository<PasswordResetToken>,
   ) {}
@@ -97,11 +104,13 @@ export class AuthService {
   // Keycloak checks the password; this table still decides whether the
   // account may sign in, and on which page. Deleted, locked and wrong-page
   // are only told once the password matched, so a stranger learns nothing
-  // about an email they don't hold the password of.
+  // about an email they don't hold the password of. `kind` is the device
+  // signing in (sessionKindOf): its earlier session of that kind ends.
   async login(
     email: string,
     password: string,
     portal?: Role,
+    kind: SessionKind | null = null,
   ): Promise<LoginResult> {
     const user = await this.userService.findByEmailWithPassword(email);
     if (!user) {
@@ -152,6 +161,7 @@ export class AuthService {
           ),
         );
       }
+      await this.openSession(user, tokens, kind);
     } catch (error) {
       await this.endSession(tokens.refreshToken);
       throw error;
@@ -163,14 +173,27 @@ export class AuthService {
   // A new access token for a signed-in device. The users table is asked
   // again, like the JwtStrategy does on every request: a locked or deleted
   // account can't keep its session alive by refreshing, and its Keycloak
-  // session is ended on the way out.
+  // session is ended on the way out. So is a session another sign-in of the
+  // same kind replaced, should ending it on Keycloak have failed.
   async refresh(refreshToken: string): Promise<LoginResult> {
+    const sessionId = sessionIdOf(refreshToken);
+    const ended = sessionId && (await this.userSessions.endReason(sessionId));
+    if (ended) {
+      await this.endSession(refreshToken);
+      throw sessionEndedError(ended);
+    }
+
     let tokens: KeycloakTokens;
     try {
       tokens = await this.keycloakService.refreshGrant(refreshToken);
     } catch (error) {
       if (error instanceof KeycloakSessionError) {
-        throw new UnauthorizedException(t('auth.sessionExpired'));
+        // Ended on Keycloak between the check above and now.
+        const reason =
+          sessionId && (await this.userSessions.endReason(sessionId));
+        throw reason
+          ? sessionEndedError(reason)
+          : new UnauthorizedException(t('auth.sessionExpired'));
       }
       throw error;
     }
@@ -206,6 +229,7 @@ export class AuthService {
     code: string,
     redirectUri: string,
     codeVerifier: string,
+    kind: SessionKind | null = null,
   ): Promise<LoginResult> {
     let tokens: KeycloakTokens;
     try {
@@ -245,6 +269,7 @@ export class AuthService {
           ),
         );
       }
+      await this.openSession(user, tokens, kind);
       return this.toLoginResult(tokens, user);
     } catch (error) {
       await this.endSession(tokens.refreshToken);
@@ -298,9 +323,18 @@ export class AuthService {
 
   // Signs one device out: its Keycloak session ends, and with it the
   // refresh token. Other devices keep their own sessions. The access token
-  // already out keeps working until it expires (up to 15 minutes) — the
-  // JwtStrategy checks signatures, not sessions.
+  // already out stops working too when the session has a row (the web app
+  // and the mobile app); one opened by a script runs until it expires (up
+  // to 15 minutes).
   async logout(refreshToken: string): Promise<void> {
+    const sessionId = sessionIdOf(refreshToken);
+    if (sessionId) {
+      await this.userSessions
+        .end(sessionId, SessionEndReason.LOGOUT)
+        .catch((error) =>
+          this.logger.warn(`Failed to record a sign-out: ${error}`),
+        );
+    }
     await this.endSession(refreshToken);
   }
 
@@ -415,6 +449,18 @@ export class AuthService {
     });
   }
 
+  // Records the new session of the web app or the mobile app, which ends the
+  // account's earlier one of that kind (UserSessionService).
+  private async openSession(
+    user: User,
+    tokens: KeycloakTokens,
+    kind: SessionKind | null,
+  ): Promise<void> {
+    if (!kind) return;
+    const { sid } = readTokenClaims(tokens.accessToken);
+    if (sid) await this.userSessions.start(user.id, sid, kind);
+  }
+
   private toLoginResult(tokens: KeycloakTokens, user: User): LoginResult {
     // Neither lookup goes through findOne(), so avatarUrl isn't set yet.
     const { avatarUrl } = this.userService.withAvatarUrl(user);
@@ -440,5 +486,16 @@ export class AuthService {
 
   private hashToken(token: string): string {
     return createHash('sha256').update(token).digest('hex');
+  }
+}
+
+// The Keycloak session a refresh token belongs to. Read without checking
+// the signature: it only picks the row to look at, and Keycloak checks the
+// token itself.
+function sessionIdOf(refreshToken: string): string | undefined {
+  try {
+    return readTokenClaims(refreshToken).sid;
+  } catch {
+    return undefined;
   }
 }

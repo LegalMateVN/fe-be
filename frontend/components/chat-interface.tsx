@@ -51,6 +51,10 @@ import {
   canRateMessage,
 } from "@/components/answer-feedback";
 import { BrandMark } from "@/components/brand-mark";
+import {
+  AnswerExcelExport,
+  hasMarkdownTable,
+} from "@/components/answer-excel-export";
 import { AnswerLinks } from "@/components/answer-links";
 import { BookingDraftCard } from "@/components/booking-draft-card";
 import { ChatAttachmentViewer } from "@/components/chat-attachment-viewer";
@@ -3152,6 +3156,15 @@ export default function ChatInterface({
                       {msg.status === "staff_data" && msg.links?.length ? (
                         <AnswerLinks links={msg.links} />
                       ) : null}
+                      {activeSessionId &&
+                        canRateMessage(msg.id) &&
+                        !(isGenerating && idx === messages.length - 1) &&
+                        hasMarkdownTable(msg.content) && (
+                          <AnswerExcelExport
+                            sessionId={activeSessionId}
+                            messageId={msg.id as string}
+                          />
+                        )}
                       {msg.content.trim() && (
                         <div
                           className={`mt-1.5 flex items-center gap-1 transition-opacity ${

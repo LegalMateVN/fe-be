@@ -14,6 +14,7 @@ import {
 } from "recharts";
 import type { TooltipContentProps } from "recharts";
 
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -24,11 +25,18 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useExcelExport } from "@/hooks/use-excel-export";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
+import { questionsReport } from "@/lib/excel-reports/questions";
 import { formatDateTime } from "@/lib/lawyer";
 import type { TranslationKey } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
+import {
+  areaName,
+  statusLabel,
+  UNANSWERED_STATUSES,
+} from "@/lib/question-stats";
 import * as questionStatsService from "@/services/question-stats.service";
 import type { Locale } from "@/store/locale-store";
 import type {
@@ -70,37 +78,13 @@ const STATUS_COLORS: Record<string, string> = {
   guide: SERIES.guide,
 };
 
-// The statuses with a line of their own; everything else (clarify,
-// out_of_scope, unsafe, prompt_injection, error, service_unavailable,
-// unknown) is named by its own label but drawn in the grey slot.
-const STATUS_LABELS: Record<string, TranslationKey> = {
-  answered: "adminQuestions.statusAnswered",
-  no_context: "adminQuestions.statusNoContext",
-  lawyer_info: "adminQuestions.statusLawyerInfo",
-  guide: "adminQuestions.statusGuide",
-  clarify: "adminQuestions.statusClarify",
-  out_of_scope: "adminQuestions.statusOutOfScope",
-  unsafe: "adminQuestions.statusUnsafe",
-  prompt_injection: "adminQuestions.statusPromptInjection",
-  error: "adminQuestions.statusError",
-  service_unavailable: "adminQuestions.statusServiceUnavailable",
-  unknown: "adminQuestions.statusUnknown",
-};
-
-// The answers that mean the assistant could not help — the same list the
-// backend counts with (question-stats.rules.ts).
-const UNANSWERED_STATUSES = [
-  "no_context",
-  "out_of_scope",
-  "error",
-  "service_unavailable",
-];
 
 export default function AdminQuestionsPage() {
   const { t, locale } = useTranslation();
   useDocumentTitle(`${t("adminQuestions.title")} · LegalMateVN Admin`);
 
   const [days, setDays] = useState<number | undefined>(30);
+  const exportExcel = useExcelExport();
   const [stats, setStats] = useState<QuestionStats | null>(null);
   const [unanswered, setUnanswered] = useState<UnansweredQuestion[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -146,11 +130,26 @@ export default function AdminQuestionsPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">{t("adminQuestions.title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("adminQuestions.subtitle")}
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{t("adminQuestions.title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("adminQuestions.subtitle")}
+          </p>
+        </div>
+        <ExportExcelButton
+          onExport={async () =>
+            exportExcel(
+              await questionsReport(
+                t,
+                locale,
+                days,
+                RANGES.find((range) => range.days === days)?.label ??
+                  "adminQuestions.rangeAll",
+              ),
+            )
+          }
+        />
       </div>
 
       <div className="mb-4 flex flex-wrap gap-2">
@@ -631,24 +630,6 @@ function EmptyState({ label }: { label: string }) {
 
 function legendLabel(value: string) {
   return <span className="text-xs text-muted-foreground">{value}</span>;
-}
-
-function statusLabel(
-  t: (key: TranslationKey) => string,
-  status: string,
-): string {
-  const key = STATUS_LABELS[status];
-  // A status this build has never heard of still gets a row, under the
-  // name the AI service gave it.
-  return key ? t(key) : status;
-}
-
-function areaName(
-  area: { slug: string; name: string | null; nameEn: string | null },
-  locale: Locale,
-): string {
-  const name = locale === "en" ? (area.nameEn ?? area.name) : area.name;
-  return name ?? area.slug;
 }
 
 function formatNumber(value: number, locale: Locale): string {

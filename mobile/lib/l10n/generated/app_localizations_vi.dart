@@ -2859,6 +2859,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get exportError => 'Không tạo được file Word. Vui lòng thử lại.';
 
   @override
+  String get exportExcel => 'Xuất Excel';
+
+  @override
+  String get exportExcelError => 'Không tạo được file Excel. Vui lòng thử lại.';
+
+  @override
   String get moreOptions => 'Tuỳ chọn khác';
 
   @override

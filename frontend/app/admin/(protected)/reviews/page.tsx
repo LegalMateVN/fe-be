@@ -4,6 +4,7 @@ import { AlertCircle, Eye, EyeOff, Loader2, MessageSquareText, Search } from "lu
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { StarRating } from "@/components/lawyer-page/star-rating";
 import {
   AlertDialog,
@@ -19,10 +20,12 @@ import { Button } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
+import { useExcelExport } from "@/hooks/use-excel-export";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
+import { reviewsReport } from "@/lib/excel-reports/reviews";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
@@ -57,6 +60,7 @@ export default function AdminReviewsPage() {
   const [confirming, setConfirming] = useState<AdminReview | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const exportExcel = useExcelExport();
 
   const queryFn = useCallback(
     (params: { page: number; limit: number }) =>
@@ -93,9 +97,24 @@ export default function AdminReviewsPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">{t("adminReviews.title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("adminReviews.subtitle")}</p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{t("adminReviews.title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("adminReviews.subtitle")}</p>
+        </div>
+        <ExportExcelButton
+          onExport={async () =>
+            exportExcel(
+              await reviewsReport(t, queryFn, {
+                visibility,
+                rating,
+                anonymity,
+                withComment,
+                search: debouncedSearch,
+              }),
+            )
+          }
+        />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">

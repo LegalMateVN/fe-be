@@ -1198,6 +1198,8 @@
   "exportDownload": "Save / share as Word",
   "exportView": "View as Word",
   "exportError": "Couldn't make the Word file. Please try again.",
+  "exportExcel": "Export to Excel",
+  "exportExcelError": "Could not create the Excel file. Please try again.",
   "moreOptions": "More options",
   "feedbackGood": "Good answer",
   "feedbackBad": "Bad answer",

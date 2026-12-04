@@ -4,13 +4,16 @@ import { AlertCircle, Loader2, Search } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useState } from "react";
 
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Input } from "@/components/ui/input";
 import { Pagination } from "@/components/ui/pagination";
+import { useExcelExport } from "@/hooks/use-excel-export";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
+import { reportsReport } from "@/lib/excel-reports/reports";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
@@ -35,6 +38,7 @@ export default function AdminReportsPage() {
   const [category, setCategory] = useState("all");
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search.trim(), 400);
+  const exportExcel = useExcelExport();
 
   const queryFn = useCallback(
     (params: { page: number; limit: number }) =>
@@ -53,9 +57,22 @@ export default function AdminReportsPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">{t("adminReports.title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("adminReports.subtitle")}</p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{t("adminReports.title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("adminReports.subtitle")}</p>
+        </div>
+        <ExportExcelButton
+          onExport={async () =>
+            exportExcel(
+              await reportsReport(t, queryFn, {
+                status,
+                category: category as ReportCategory | "all",
+                search: debouncedSearch,
+              }),
+            )
+          }
+        />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">

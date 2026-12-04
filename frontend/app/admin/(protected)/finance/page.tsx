@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { Badge } from "@/components/ui/badge";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Pagination } from "@/components/ui/pagination";
@@ -27,11 +28,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useExcelExport } from "@/hooks/use-excel-export";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate } from "@/lib/i18n/translations";
+import { financeReport } from "@/lib/excel-reports/finance";
 import { formatDateTime } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
 import { CONSULTATION_STATUS_LABEL } from "@/lib/consultation";
@@ -56,6 +59,7 @@ export default function AdminFinancePage() {
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [type, setType] = useState<TypeFilter>("all");
+  const exportExcel = useExcelExport();
 
   useEffect(() => {
     let ignore = false;
@@ -103,11 +107,16 @@ export default function AdminFinancePage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold">{t("adminFinance.title")}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          {t("adminFinance.subtitle")}
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{t("adminFinance.title")}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            {t("adminFinance.subtitle")}
+          </p>
+        </div>
+        <ExportExcelButton
+          onExport={async () => exportExcel(await financeReport(t, type))}
+        />
       </div>
 
       {summaryError ? <ErrorBox message={summaryError} /> : null}
@@ -176,8 +185,7 @@ export default function AdminFinancePage() {
           <Flow
             label={t("adminFinance.deletionRefund")}
             amount={
-              summary &&
-              formatVnd(summary.totalAccountDeletionRefund, locale)
+              summary && formatVnd(summary.totalAccountDeletionRefund, locale)
             }
           />
           <Flow
@@ -349,9 +357,7 @@ export default function AdminFinancePage() {
         {error ? (
           <div className="p-5">
             <ErrorBox
-              message={
-                getApiErrorMessage(error) ?? t("adminFinance.loadError")
-              }
+              message={getApiErrorMessage(error) ?? t("adminFinance.loadError")}
             />
           </div>
         ) : isLoading && items.length === 0 ? (

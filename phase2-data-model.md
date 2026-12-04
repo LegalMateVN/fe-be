@@ -46,6 +46,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Nút nổi góc phải dưới che nội dung (2/12/2026) | ✅ fe-be PR #138 (không thêm migration). Nút trợ lý AI, nút hộp tin nhắn và thẻ tiến độ upload văn bản của admin là **một cụm kéo được** bằng chuột hoặc ngón tay (`hooks/use-floating-corner.ts`, vị trí lưu ở `localStorage` `floating-corner`): kéo cái nào cả cụm đi theo, bấm không kéo vẫn mở như cũ, không kéo ra ngoài màn hình, cửa sổ thu nhỏ hoặc thêm thẻ upload thì tự kéo lại vào trong; khung chat AI / hộp tin nhắn vẫn mở ở góc cũ. Nội dung khu admin, khu luật sư và chân trang công khai (trên điện thoại) chừa khoảng trống ở đáy nên dòng cuối (phân trang, nút Lưu) luôn cuộn lên khỏi các nút. App mobile không có nút nổi nên không đổi |
 | — | Deploy tự động (CD) | ✅ fe-be PR #140, ai PR #52. Có code mới vào `main` (PR release) thì GitHub Actions SSH vào server chạy deploy cho cả hai repo; key chỉ chạy được script deploy cài sẵn trên server (`deploy.md` §7.9) |
 | — | Sửa lỗi thử thật lần 2 (2/12/2026) | ✅ fe-be PR #142 (không thêm migration). Web: ô "Tên chủ tài khoản" (thêm tài khoản ngân hàng) không viết hoa theo từng phím nữa — viết hoa bằng CSS, lưu bằng chữ hoa — vì đổi giá trị giữa lúc gõ làm bộ gõ tiếng Việt (Telex/VNI) nhảy và lặp chữ. App Android: cuộc gọi vào cửa sổ PiP khi rời app; cuộc gọi đến làm sáng màn và hiện trên màn khoá, chỉ trong lúc có cuộc gọi (`mobile-app.md` mục "Gọi khi rời app / khoá máy") |
+| — | Xuất Excel (4/12/2026) | ✅ fe-be PR #153, ai PR #68 (không thêm migration). Nút **Xuất Excel** ở 10 trang admin (tài chính, rút tiền, hóa đơn, phiên tư vấn, đánh giá, báo cáo/khiếu nại, người dùng, luật sư, câu hỏi phổ biến, góp ý câu trả lời AI): mọi trang của danh sách theo bộ lọc đang chọn, đầu file ghi báo cáo gì / lúc nào / ai xuất / bộ lọc / số dòng, tiền và ngày là số thật, có dòng Tổng cộng. Câu trả lời của trợ lý AI (mọi vai, web và app) có bảng thì có nút Xuất Excel, mỗi bảng một sheet; xin "xuất Excel" thì AI trả lời bằng bảng và chỉ nút. Chi tiết §10 |
 | — | Một phiên cho mỗi loại thiết bị (3/12/2026) | ✅ fe-be PR #151, ai PR #62 (migration 066). Như Zalo: mỗi tài khoản (mọi vai, mật khẩu hay Google) chỉ giữ **một phiên web** và **một phiên app**; đăng nhập trên trình duyệt khác / điện thoại khác thì nơi cũ bị đăng xuất **ngay** (request kế tiếp hoặc lúc quay lại tab) kèm câu "Tài khoản vừa đăng nhập trên thiết bị khác", điện thoại cũ hết nhận push; web và app dùng song song được, nhiều tab một trình duyệt vẫn là một phiên. Bảng `UserSessions` (phiên theo `sid` của Keycloak, loại web/app, lý do kết thúc), `PushTokens.sessionId`; script, Swagger và test API không bị giới hạn. Kèm theo: đăng xuất và đổi mật khẩu chặn luôn access token đã phát của web/app, không chờ 15 phút. Thiết kế ở [`keycloak-auth.md`](./keycloak-auth.md) mục "Một phiên cho mỗi loại thiết bị" |
 | — | Trợ lý AI biết người hỏi (3/12/2026) | ✅ fe-be PR #147, ai PR #57. Mọi câu hỏi gửi kèm tên và vai trò lấy từ tài khoản (`asker_name`, `persona` cả khi là khách): hỏi "tôi tên gì" trả lời đúng tên; khách tự xưng "tôi là luật sư…" vẫn được trả lời như khách (muốn dùng chức năng luật sư thì đăng nhập tài khoản luật sư). Hướng dẫn của trợ lý ghi rõ chỗ bấm vào trang Hướng dẫn sử dụng (menu Hướng dẫn, menu tài khoản, chân trang; luật sư: ô tên cuối thanh menu trái; app: tab Tài khoản) |
 
@@ -1909,3 +1910,64 @@ còn `status` (AskStatus của repo `ai`) và `practiceArea` nằm ở message
 - Index Mongo thêm cho `chat_messages`: `{sessionId, createdAt}` (ghép lượt),
   `{role, createdAt}` (quét theo khoảng), `{status, createdAt}` (danh sách chưa
   trả lời được).
+
+## 10. Xuất Excel (báo cáo)
+
+Hoàng yêu cầu 3/12/2026; làm như các hệ thống quản trị lớn (Shopify, KiotViet,
+MISA): xuất **đúng thứ đang xem**, theo bộ lọc hiện tại, **mọi trang** chứ không
+chỉ trang đang mở. amaz chỉ có bảng trơn một sheet (SheetJS, `exportExcel.ts`).
+
+- **Thư viện**: `write-excel-file` (chỉ phụ thuộc `fflate`), cả backend lẫn
+  frontend. Không dùng `exceljs` (npm audit báo moderate qua `uuid` cũ) hay
+  `xlsx`/SheetJS trên npm (bản 0.18.5 có lỗ hổng đã biết).
+- **Trang admin — dựng file ở trình duyệt** (`frontend/lib/excel-export.ts`,
+  `hooks/use-excel-export.ts`, `components/export/export-excel-button.tsx`,
+  mỗi trang một file `lib/excel-reports/<trang>.ts`): lấy dữ liệu qua đúng API
+  danh sách và đúng hàm truy vấn của trang (100 dòng/lần, lần lượt), dùng lại
+  nhãn và cách hiển thị của trang nên file đọc giống màn hình; thư viện chỉ
+  tải khi bấm nút lần đầu. Tối đa **5.000 dòng** (50 request, dưới giới hạn
+  100 request/phút của API); quá thì file ghi rõ "chỉ xuất X/Y dòng, hãy lọc
+  hẹp hơn". Gặp `429` thì chờ đúng `Retry-After` rồi đi tiếp.
+- **Hình thức file**: tên `<báo-cáo>_<yyyy-mm-dd>.xlsx`. Đầu mỗi sheet: tên báo
+  cáo, tên bảng, "Xuất lúc" (giờ Việt Nam), "Người xuất", "Bộ lọc", số dòng;
+  hàng tiêu đề đậm, nền đỏ nhạt, **cố định khi cuộn**; cột rộng theo nội dung.
+  Tiền là số `#,##0 "đ"`, ngày giờ là kiểu ngày (lưu theo giờ Việt Nam, UTC+7),
+  nên cộng/lọc/sắp xếp được trong Excel. Cột tiền có dòng **Tổng cộng** bằng
+  công thức `SUM` (sửa số thì tổng tự tính lại; công thức lưu không có dấu
+  `=` đầu như chuẩn OOXML). Ô dài quá 32.767 ký tự (giới hạn Excel) bị cắt.
+- **Các trang**: Tài chính (3 sheet: Tổng quan, Tiền đang giữ, Sổ cái theo bộ
+  lọc loại giao dịch, số tiền có dấu để tổng là thay đổi ròng), Rút tiền (kèm
+  ngân hàng, số tài khoản, chủ tài khoản, mã giao dịch — đủ để đối soát), Hóa
+  đơn (trước thuế, thuế suất, thuế GTGT, tổng), Phiên tư vấn (giá, phí nền
+  tảng, luật sư nhận), Đánh giá (tên thật của người đánh giá ẩn danh, như
+  trang admin), Báo cáo/khiếu nại (số tiền hoàn), Người dùng (đăng ký, đồng ý
+  điều khoản, xoá: ai xoá, lý do, ngày xoá vĩnh viễn, số dư ví), Luật sư (số
+  thẻ, đoàn, lĩnh vực, ngày duyệt, link trang luật sư), Câu hỏi phổ biến (6
+  sheet theo khoảng thời gian đang chọn), Góp ý câu trả lời AI (không có mã kỹ
+  thuật, bỏ `[[n]]`). Tài khoản đã ẩn danh hoá ghi "(đã xoá)".
+- **Trợ lý AI — dựng file ở backend**: `GET /chats/sessions/:sid/messages/:id/
+  export/xlsx` (chủ phiên, chỉ câu trả lời; `chat-message-table-export.ts`):
+  tách mọi bảng Markdown của câu trả lời bằng `marked`, mỗi bảng một sheet
+  "Bảng n"; ô bỏ `[[n]]`, chữ đậm, link; số viết kiểu Việt ("1.500.000 đ",
+  "1.234", "4,9", "12%") thành số thật, số điện thoại / mã có số 0 đầu giữ là
+  chữ. Không có bảng → `400`. Web (`components/answer-excel-export.tsx`, CORS
+  mở `Content-Disposition` để lấy tên file) và app (`answer_excel_button.dart`,
+  lưu/chia sẻ qua bảng chia sẻ của máy) hiện nút **luôn thấy** dưới câu trả lời
+  đã lưu có bảng, mọi vai.
+- **Trợ lý AI (repo `ai`)**: người hỏi xin "xuất Excel" / "lập bảng" thì trả lời
+  bằng bảng Markdown (mỗi ô một giá trị) và nhắc bấm **Xuất Excel**; trợ lý
+  admin chỉ thêm nút Xuất Excel của trang danh sách khi cần đủ danh sách; câu
+  trả lời soạn sẵn (không tìm thấy tài liệu...) không được nói nền tảng không
+  xuất được file. Hướng dẫn sử dụng của trợ lý có mục xuất Excel cho khách,
+  luật sư và admin.
+- **Kiểm tra**: jest `chat-message-table-export.spec`, `chat-message-export
+  .service.spec`; app `assistant_files_test` (có/không có nút, chia sẻ file);
+  Playwright `excel-export.spec.ts` (người dùng theo ô tìm kiếm, công thức
+  `SUM`). Chạy tay trên máy local: xuất đủ 10 trang và câu trả lời chatbot, đọc
+  lại bằng openpyxl; LibreOffice tính đúng các dòng Tổng cộng; hỏi thật qua
+  Vertex (luật sư: "5 lịch hẹn gần nhất… xuất Excel", khách: "lập bảng các hình
+  phạt chính… xuất Excel") → trả lời bằng bảng, nhắc nút, file đúng.
+- **Để sau** (hệ thống lớn có, khoá luận chưa cần): xuất nền rồi gửi file qua
+  email khi dữ liệu rất lớn; nút lọc dựng sẵn trên hàng tiêu đề (trong Excel
+  bấm Ctrl+Shift+L).
+

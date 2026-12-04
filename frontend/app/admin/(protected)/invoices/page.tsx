@@ -4,6 +4,7 @@ import { AlertCircle, CheckCircle2, ExternalLink, Loader2, Mail, Search } from "
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { InvoiceStatusBadge } from "@/components/invoice/invoice-status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FilterSelect } from "@/components/ui/filter-select";
@@ -20,8 +21,10 @@ import {
 } from "@/components/ui/table";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useExcelExport } from "@/hooks/use-excel-export";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
+import { invoicesReport } from "@/lib/excel-reports/invoices";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate } from "@/lib/i18n/translations";
@@ -55,6 +58,7 @@ export default function AdminInvoicesPage() {
   const [summary, setSummary] = useState<AdminInvoiceSummary | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [resendingId, setResendingId] = useState<number | null>(null);
+  const exportExcel = useExcelExport();
 
   const filters = useMemo<AdminInvoiceFilters>(
     () => ({
@@ -179,6 +183,17 @@ export default function AdminInvoicesPage() {
             { value: "replaced", label: t("invoice.statusReplaced") },
             { value: "cancelled", label: t("invoice.statusCancelled") },
           ]}
+        />
+        <ExportExcelButton
+          onExport={async () =>
+            exportExcel(
+              await invoicesReport(t, filters, {
+                search: debouncedSearch,
+                fromDay,
+                toDay,
+              }),
+            )
+          }
         />
       </div>
 

@@ -46,14 +46,14 @@ export class Document {
   ingestionStatus: DocumentIngestionStatus;
 
   @Column({ type: 'text', nullable: true })
-  ingestionError?: string;
+  ingestionError?: string | null;
 
   // Written by the AI service (connects directly to Postgres, see
   // ai/src/services/postgres_chunk_store.py) during chunking/embedding —
   // used by the FE to show a real progress percentage instead of a fake
   // animation.
   @Column({ type: 'int', nullable: true })
-  totalChunks?: number;
+  totalChunks?: number | null;
 
   @Column({ type: 'int', default: 0 })
   processedChunks: number;
@@ -63,7 +63,7 @@ export class Document {
   // OCR across many pages, which can take a few minutes and previously
   // had nothing for the FE to show.
   @Column({ type: 'int', nullable: true })
-  totalPages?: number;
+  totalPages?: number | null;
 
   @Column({ type: 'int', default: 0 })
   processedPages: number;

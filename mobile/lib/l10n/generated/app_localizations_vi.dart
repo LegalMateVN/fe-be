@@ -2859,7 +2859,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get exportError => 'Không tạo được file Word. Vui lòng thử lại.';
 
   @override
-  String get exportExcel => 'Xuất Excel';
+  String get exportExcel => 'Lưu / chia sẻ file Excel';
 
   @override
   String get exportExcelError => 'Không tạo được file Excel. Vui lòng thử lại.';

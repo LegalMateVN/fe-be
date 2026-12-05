@@ -594,12 +594,16 @@ export class DocumentService {
     // flip isDeleted back — it has to chunk + embed all over again. The
     // original file in MinIO wasn't touched at delete time, so it can be
     // reused, no need to re-upload.
+    // null, not undefined: save() skips undefined columns, which left the
+    // old totalChunks in place, so the admin's progress card showed
+    // "0/<old count> chunks" through the whole OCR phase instead of the
+    // pages read (it only shows pages while totalChunks is null).
     document.isDeleted = false;
     document.ingestionStatus = DocumentIngestionStatus.PROCESSING;
-    document.ingestionError = undefined;
-    document.totalChunks = undefined;
+    document.ingestionError = null;
+    document.totalChunks = null;
     document.processedChunks = 0;
-    document.totalPages = undefined;
+    document.totalPages = null;
     document.processedPages = 0;
 
     const restoredDocument = await this.documentRepository.save(document);

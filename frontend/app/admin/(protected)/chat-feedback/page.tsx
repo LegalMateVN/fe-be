@@ -3,36 +3,21 @@
 import { AlertCircle, Loader2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { useCallback, useState } from "react";
 
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { Pagination } from "@/components/ui/pagination";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useExcelExport } from "@/hooks/use-excel-export";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
-import type { TranslationKey } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
+import { ANSWER_STATUS_LABELS, REASON_LABELS } from "@/lib/chat-feedback";
+import { chatFeedbackReport } from "@/lib/excel-reports/chat-feedback";
 import { getAdminChatFeedback } from "@/services/chat-feedback-admin.service";
-import type { FeedbackRating, FeedbackReasonCode } from "@/types/chat";
+import type { FeedbackRating } from "@/types/chat";
 import type { AdminChatFeedback, AdminChatFeedbackCounts } from "@/types/chat-feedback";
 
 type Tab = FeedbackRating | "all";
-
-const REASON_LABELS: Record<FeedbackReasonCode, TranslationKey> = {
-  wrong: "chat.feedbackReasonWrong",
-  outdated: "chat.feedbackReasonOutdated",
-  incomplete: "chat.feedbackReasonIncomplete",
-  off_topic: "chat.feedbackReasonOffTopic",
-  hard_to_read: "chat.feedbackReasonHardToRead",
-  other: "chat.feedbackReasonOther",
-};
-
-// Plain words for the AI's answer status. "answered" needs no note, and a
-// status not listed here is not shown: the page is for a non-technical admin.
-const ANSWER_STATUS_LABELS: Record<string, TranslationKey> = {
-  clarify: "adminChatFeedback.statusClarify",
-  no_context: "adminChatFeedback.statusNoContext",
-  out_of_scope: "adminChatFeedback.statusOutOfScope",
-  error: "adminChatFeedback.statusError",
-};
 
 // "18/11/2026 14:30", the same in both languages.
 function formatFeedbackDate(value: string): string {
@@ -56,6 +41,7 @@ export default function AdminChatFeedbackPage() {
   useDocumentTitle(`${t("adminChatFeedback.title")} · LegalMateVN Admin`);
   const [tab, setTab] = useState<Tab>("down");
   const [counts, setCounts] = useState<AdminChatFeedbackCounts | null>(null);
+  const exportExcel = useExcelExport();
 
   const queryFn = useCallback(
     async (params: { page: number; limit: number }) => {
@@ -87,9 +73,14 @@ export default function AdminChatFeedbackPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">{t("adminChatFeedback.title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("adminChatFeedback.subtitle")}</p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{t("adminChatFeedback.title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">{t("adminChatFeedback.subtitle")}</p>
+        </div>
+        <ExportExcelButton
+          onExport={async () => exportExcel(await chatFeedbackReport(t, queryFn, tab))}
+        />
       </div>
 
       <div role="tablist" className="mb-4 inline-flex flex-wrap gap-1 rounded-lg border bg-card p-1">

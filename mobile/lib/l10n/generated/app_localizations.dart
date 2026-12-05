@@ -5066,6 +5066,18 @@ abstract class AppLocalizations {
   /// **'Không tạo được file Word. Vui lòng thử lại.'**
   String get exportError;
 
+  /// No description provided for @exportExcel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu / chia sẻ file Excel'**
+  String get exportExcel;
+
+  /// No description provided for @exportExcelError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tạo được file Excel. Vui lòng thử lại.'**
+  String get exportExcelError;
+
   /// No description provided for @moreOptions.
   ///
   /// In vi, this message translates to:

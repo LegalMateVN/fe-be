@@ -2916,7 +2916,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exportError => 'Couldn\'t make the Word file. Please try again.';
 
   @override
-  String get exportExcel => 'Export to Excel';
+  String get exportExcel => 'Save / share as Excel';
 
   @override
   String get exportExcelError =>

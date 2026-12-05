@@ -13,7 +13,6 @@ import '../../router/routes.dart';
 import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import 'answer_actions.dart';
-import 'answer_excel_button.dart';
 import 'answer_extras.dart';
 import 'citation_sheet.dart';
 
@@ -226,10 +225,6 @@ class AnswerBubble extends StatelessWidget {
           // Right under the answer, as on the web: what follows from it
           // (lawyers, the booking, "see details"), then its actions.
           if (!message.pending) AnswerExtras(message: message),
-          if (!message.pending &&
-              !message.id.startsWith('local-') &&
-              hasMarkdownTable(message.content))
-            AnswerExcelButton(message: message),
           if (!message.pending && message.content.trim().isNotEmpty)
             AnswerActions(message: message, isLast: isLast),
         ],

@@ -107,6 +107,24 @@ export async function getMessageExportUrl(
   return response.data.data.url;
 }
 
+// The tables of an AI answer as an .xlsx (one sheet each), for the
+// "Xuất Excel" button: the bytes and the name the backend gave the file.
+export async function downloadMessageExcel(
+  sessionId: number,
+  messageId: string,
+): Promise<{ blob: Blob; fileName: string }> {
+  const response = await apiClient.get<Blob>(
+    `/chats/sessions/${sessionId}/messages/${messageId}/export/xlsx`,
+    { responseType: "blob" },
+  );
+  const disposition = String(response.headers["content-disposition"] ?? "");
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(disposition)?.[1];
+  return {
+    blob: response.data,
+    fileName: encoded ? decodeURIComponent(encoded) : "bang.xlsx",
+  };
+}
+
 // 👍/👎 on an AI answer (only the chat's owner, only assistant messages).
 // rating=null clears it. Returns the rating now stored (null if cleared).
 export async function setMessageFeedback(

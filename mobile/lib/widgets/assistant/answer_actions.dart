@@ -16,8 +16,22 @@ import 'feedback_reason_sheet.dart';
 
 final _citationMarker = RegExp(r'\[\[\d+\]\]');
 
-// Copy, 👍/👎, ask again (last answer only) and the Word file of an
-// answer, as the row under each answer on the web.
+// A markdown table's delimiter row: "|---|:---:|" (the outer pipes are
+// optional, three dashes at least), as the web's hasMarkdownTable.
+final _tableDelimiter = RegExp(
+  r'^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$',
+  multiLine: true,
+);
+
+bool hasMarkdownTable(String content) => _tableDelimiter.hasMatch(content);
+
+// What the "⋯" menu under an answer offers: the Word file viewed in the app
+// or shared, and, for an answer with a table, the Excel file (one sheet per
+// table) shared.
+enum _Export { viewWord, shareWord, shareExcel }
+
+// Copy, 👍/👎, ask again (last answer only) and the Word / Excel file of
+// an answer, as the row under each answer on the web.
 class AnswerActions extends ConsumerStatefulWidget {
   const AnswerActions({super.key, required this.message, required this.isLast});
 
@@ -50,11 +64,12 @@ class _AnswerActionsState extends ConsumerState<AnswerActions> {
   // through the API and opens the share sheet (Save to Files, AirDrop,
   // mail...). The app used to open the web's link in Safari or the Office
   // viewer, which a phone cannot reach while the backend runs on localhost.
-  Future<void> _export({required bool view}) async {
+  Future<void> _export(_Export kind) async {
     final l10n = AppLocalizations.of(context);
     final session = ref.read(assistantProvider).session;
     if (session == null) return;
-    if (view) {
+    final excel = kind == _Export.shareExcel;
+    if (kind == _Export.viewWord) {
       context.push(
         Routes.answerPdf(session.id, widget.message.id, title: session.title),
       );
@@ -67,16 +82,24 @@ class _AnswerActionsState extends ConsumerState<AnswerActions> {
         : box.localToGlobal(Offset.zero) & box.size;
     setState(() => _exporting = true);
     try {
-      final file = await ref
-          .read(chatServiceProvider)
-          .exportAnswer(session.id, widget.message.id);
+      final chat = ref.read(chatServiceProvider);
+      final file = excel
+          ? await chat.exportAnswerExcel(session.id, widget.message.id)
+          : await chat.exportAnswer(session.id, widget.message.id);
       await ref
           .read(fileOpenerProvider)
           .share(file.bytes, file.fileName, origin: origin);
     } on ApiException catch (error) {
-      if (mounted) showToast(context, error.message ?? l10n.exportError);
+      if (mounted) {
+        showToast(
+          context,
+          error.message ?? (excel ? l10n.exportExcelError : l10n.exportError),
+        );
+      }
     } on Object {
-      if (mounted) showToast(context, l10n.exportError);
+      if (mounted) {
+        showToast(context, excel ? l10n.exportExcelError : l10n.exportError);
+      }
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -170,7 +193,7 @@ class _AnswerActionsState extends ConsumerState<AnswerActions> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                 )
-              : PopupMenuButton<bool>(
+              : PopupMenuButton<_Export>(
                   key: Key('answer.more.${widget.message.id}'),
                   tooltip: l10n.moreOptions,
                   icon: Icon(
@@ -178,24 +201,42 @@ class _AnswerActionsState extends ConsumerState<AnswerActions> {
                     size: 20,
                     color: p.textSecondary,
                   ),
-                  onSelected: (view) => _export(view: view),
+                  onSelected: _export,
                   itemBuilder: (_) => [
                     PopupMenuItem(
                       key: const Key('answer.exportView'),
-                      value: true,
+                      value: _Export.viewWord,
                       child: ListTile(
-                        leading: const Icon(Icons.description_outlined),
+                        leading: const Icon(
+                          Icons.description_outlined,
+                          color: Color(0xFF2563EB),
+                        ),
                         title: Text(l10n.exportView),
                       ),
                     ),
                     PopupMenuItem(
                       key: const Key('answer.exportDownload'),
-                      value: false,
+                      value: _Export.shareWord,
                       child: ListTile(
-                        leading: const Icon(Icons.ios_share_rounded),
+                        leading: const Icon(
+                          Icons.ios_share_rounded,
+                          color: Color(0xFF2563EB),
+                        ),
                         title: Text(l10n.exportDownload),
                       ),
                     ),
+                    if (hasMarkdownTable(widget.message.content))
+                      PopupMenuItem(
+                        key: const Key('answer.exportExcel'),
+                        value: _Export.shareExcel,
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.table_view_rounded,
+                            color: Color(0xFF059669),
+                          ),
+                          title: Text(l10n.exportExcel),
+                        ),
+                      ),
                   ],
                 ),
       ],

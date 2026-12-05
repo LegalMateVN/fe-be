@@ -3,6 +3,7 @@
 import { AlertCircle, Banknote, Check, Loader2, Send, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,11 +28,13 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useExcelExport } from "@/hooks/use-excel-export";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
 import { BankLogo } from "@/components/wallet/payment-logo";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
+import { withdrawalsReport } from "@/lib/excel-reports/withdrawals";
 import { formatDateTime } from "@/lib/lawyer";
 import {
   bankLabel,
@@ -56,6 +59,7 @@ export default function AdminWithdrawalsPage() {
 
   const [status, setStatus] = useState<StatusFilter>("pending");
   const [decision, setDecision] = useState<Decision>(null);
+  const exportExcel = useExcelExport();
   // Whether this deployment can hand transfers to PayOS at all; without
   // the keys the queue works exactly as it did before (§3.3).
   const [payoutsAvailable, setPayoutsAvailable] = useState(false);
@@ -86,19 +90,26 @@ export default function AdminWithdrawalsPage() {
             {t("adminWithdrawals.subtitle")}
           </p>
         </div>
-        <FilterSelect
-          label={t("common.statusLabel")}
-          value={status}
-          onValueChange={(value) => setStatus(value as StatusFilter)}
-          options={[
-            { value: "pending", label: t("withdrawal.statusPending") },
-            { value: "processing", label: t("withdrawal.statusProcessing") },
-            { value: "paid", label: t("withdrawal.statusPaid") },
-            { value: "rejected", label: t("withdrawal.statusRejected") },
-            { value: "cancelled", label: t("withdrawal.statusCancelled") },
-            { value: "all", label: t("common.all") },
-          ]}
-        />
+        <div className="flex flex-wrap items-end gap-3">
+          <FilterSelect
+            label={t("common.statusLabel")}
+            value={status}
+            onValueChange={(value) => setStatus(value as StatusFilter)}
+            options={[
+              { value: "pending", label: t("withdrawal.statusPending") },
+              { value: "processing", label: t("withdrawal.statusProcessing") },
+              { value: "paid", label: t("withdrawal.statusPaid") },
+              { value: "rejected", label: t("withdrawal.statusRejected") },
+              { value: "cancelled", label: t("withdrawal.statusCancelled") },
+              { value: "all", label: t("common.all") },
+            ]}
+          />
+          <ExportExcelButton
+            onExport={async () =>
+              exportExcel(await withdrawalsReport(t, status))
+            }
+          />
+        </div>
       </div>
 
       {error ? (

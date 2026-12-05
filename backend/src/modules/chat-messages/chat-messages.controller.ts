@@ -15,6 +15,7 @@ import {
   ChatMessageExportService,
   DOCX_MIME_TYPE,
 } from './chat-message-export.service';
+import { XLSX_MIME_TYPE } from './chat-message-table-export';
 import { ChatMessagesService } from './chat-messages.service';
 import { CreateMessageDto } from './dto/create-message.dto';
 import { GetMessagesQueryDto } from './dto/get-messages-query.dto';
@@ -109,6 +110,33 @@ export class ChatMessagesController {
         messageId,
       );
     res.setHeader('Content-Type', DOCX_MIME_TYPE);
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,
+    );
+    res.send(buffer);
+  }
+
+  // The answer's tables as an Excel file (one sheet per table), for the
+  // "Xuất Excel" button of the web and the app.
+  @Get(':messageId/export/xlsx')
+  @ApiOperation({
+    summary:
+      'Download the tables of an AI answer as an .xlsx file, one sheet per table (signed-in owner only; 400 when the answer has no table)',
+  })
+  async downloadExcelExport(
+    @Param('sessionId') sessionId: string,
+    @Param('messageId') messageId: string,
+    @CurrentUser() user: User,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { buffer, fileName } =
+      await this.chatMessageExportService.buildExcelExport(
+        user.id,
+        +sessionId,
+        messageId,
+      );
+    res.setHeader('Content-Type', XLSX_MIME_TYPE);
     res.setHeader(
       'Content-Disposition',
       `attachment; filename*=UTF-8''${encodeURIComponent(fileName)}`,

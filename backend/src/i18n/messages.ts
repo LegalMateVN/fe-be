@@ -51,6 +51,9 @@ const vi = {
   'auth.signedInElsewhere':
     'Tài khoản vừa đăng nhập trên thiết bị khác. Nếu không phải bạn, hãy đổi mật khẩu',
   'auth.loggedOut': 'Đã đăng xuất',
+  'chatExport.noTable': 'Câu trả lời này không có bảng để xuất Excel',
+  'chatExport.exportedAt': 'Xuất lúc',
+  'chatExport.sheet': 'Bảng {index}',
   'auth.googleSignInFailed':
     'Đăng nhập bằng Google không thành công, vui lòng thử lại',
   'auth.googleEmailNeedsPassword':
@@ -536,6 +539,9 @@ const en: Record<keyof typeof vi, string> = {
   'auth.signedInElsewhere':
     'Your account was just signed in on another device. If that was not you, change your password',
   'auth.loggedOut': 'Signed out',
+  'chatExport.noTable': 'This answer has no table to export to Excel',
+  'chatExport.exportedAt': 'Exported at',
+  'chatExport.sheet': 'Table {index}',
   'auth.googleSignInFailed': 'Signing in with Google failed, please try again',
   'auth.googleEmailNeedsPassword':
     'This email already has a LegalMateVN account. Sign in with its password once, then you can use Google',

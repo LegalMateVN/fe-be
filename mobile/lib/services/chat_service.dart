@@ -307,6 +307,24 @@ class ChatService {
         );
       });
 
+  // The answer's tables as an .xlsx, one sheet each (the "Xuất Excel"
+  // button), named after the conversation as the backend names it.
+  Future<DownloadedFile> exportAnswerExcel(int sessionId, String messageId) =>
+      guardApi(() async {
+        final response = await _dio.get<List<int>>(
+          '/chats/sessions/$sessionId/messages/$messageId/export/xlsx',
+          options: Options(responseType: ResponseType.bytes),
+        );
+        return DownloadedFile(
+          bytes: response.data!,
+          fileName:
+              fileNameFromDisposition(
+                response.headers.value('content-disposition'),
+              ) ??
+              'LegalMateVN.xlsx',
+        );
+      });
+
   // The same Word file as a PDF (converted by the backend), shown in the
   // app's own PDF viewer: an Android phone often has no app that opens
   // .docx, so "view" can't hand the Word file to the system.

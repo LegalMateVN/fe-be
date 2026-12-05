@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -57,9 +58,11 @@ import {
   getDeletionBlockers,
   type DeletionBlocker,
 } from "@/lib/account-deletion";
+import { useExcelExport } from "@/hooks/use-excel-export";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
+import { usersReport } from "@/lib/excel-reports/users";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
@@ -168,6 +171,21 @@ export default function UsersManagementPage() {
   const [mutationError, setMutationError] = useState<string | null>(null);
 
   const normalizedSearch = debouncedSearch.trim();
+  const exportExcel = useExcelExport();
+
+  const fetchUsers = ({ page, limit }: { page: number; limit: number }) =>
+    userService.getUsers({
+      page,
+      limit,
+      search: normalizedSearch || undefined,
+      status: statusFilter === "all" ? undefined : statusFilter,
+      role: roleFilter === "all" ? undefined : roleFilter,
+      nameSortOrder: nameSort
+        ? nameSort.direction === "asc"
+          ? "ASC"
+          : "DESC"
+        : undefined,
+    });
 
   const {
     items: users,
@@ -179,19 +197,7 @@ export default function UsersManagementPage() {
     error: fetchError,
     refetch,
   } = usePaginatedQuery<User>({
-    queryFn: ({ page, limit }) =>
-      userService.getUsers({
-        page,
-        limit,
-        search: normalizedSearch || undefined,
-        status: statusFilter === "all" ? undefined : statusFilter,
-        role: roleFilter === "all" ? undefined : roleFilter,
-        nameSortOrder: nameSort
-          ? nameSort.direction === "asc"
-            ? "ASC"
-            : "DESC"
-          : undefined,
-      }),
+    queryFn: fetchUsers,
     deps: [normalizedSearch, statusFilter, roleFilter, nameSort],
   });
 
@@ -297,11 +303,24 @@ export default function UsersManagementPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">{t("adminUsers.title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("adminUsers.subtitle")}
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{t("adminUsers.title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("adminUsers.subtitle")}
+          </p>
+        </div>
+        <ExportExcelButton
+          onExport={async () =>
+            exportExcel(
+              await usersReport(t, fetchUsers, {
+                status: statusFilter,
+                role: roleFilter,
+                search: normalizedSearch,
+              }),
+            )
+          }
+        />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">

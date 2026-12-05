@@ -198,6 +198,54 @@ void main() {
     expect(utf8.decode(opener.shared.single.$2), 'PK docx');
   });
 
+  // The Excel file is offered in the "⋯" menu only for an answer with a
+  // table: one sheet per table, made by the backend, handed to the share
+  // sheet like the Word file.
+  testWidgets('offers no Excel file for an answer without a table', (
+    tester,
+  ) async {
+    await openConversation(tester);
+    await tester.tap(find.byKey(const Key('answer.more.m1')));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('answer.exportDownload')), findsOneWidget);
+    expect(find.byKey(const Key('answer.exportExcel')), findsNothing);
+  });
+
+  testWidgets('shares the Excel file of an answer with a table', (
+    tester,
+  ) async {
+    backend
+      ..on(
+        'GET /chats/sessions/4/messages',
+        (_) => FakeResponse.ok({
+          'messages': [
+            {
+              '_id': 'm1',
+              'role': 'assistant',
+              'content': 'Bảng:\n\n| Khách | Tiền |\n|---|---:|\n| A | 1.000 |',
+            },
+          ],
+          'nextCursor': null,
+        }),
+      )
+      ..on(
+        'GET /chats/sessions/4/messages/m1/export/xlsx',
+        (_) => FakeResponse.file(
+          utf8.encode('PK xlsx'),
+          headers: {
+            'Content-Disposition': "attachment; filename*=UTF-8''Th%E1%BB%ABa%20k%E1%BA%BF%20nh%C3%A0%20%C4%91%E1%BA%A5t.xlsx",
+          },
+        ),
+      );
+    await openConversation(tester);
+
+    await pickExport(tester, 'answer.exportExcel');
+
+    expect(opener.shared.single.$1, 'Thừa kế nhà đất.xlsx');
+    expect(utf8.decode(opener.shared.single.$2), 'PK xlsx');
+  });
+
   testWidgets('saves or shares the Word file through the share sheet', (
     tester,
   ) async {

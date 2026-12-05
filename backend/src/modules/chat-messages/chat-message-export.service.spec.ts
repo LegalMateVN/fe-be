@@ -7,12 +7,17 @@ import { MinioService } from '../minio/minio.service';
 import { ChatMessageExportService } from './chat-message-export.service';
 import { ChatMessage } from './schemas/chat-message.schema';
 
-// `marked` ships ESM only, which the unit Jest config doesn't transform
-// (the e2e config maps it to its UMD build, see README → Tests). The
-// markdown rendering is not what these tests are about.
-jest.mock('marked', () => ({
-  marked: { parse: (markdown: string) => `<p>${markdown}</p>` },
-}));
+// The Word rendering is not what these tests are about; the Excel export
+// reads the tables with marked's real lexer.
+jest.mock('marked', () => {
+  const actual = jest.requireActual<typeof import('marked')>('marked');
+  return {
+    marked: {
+      parse: (markdown: string) => `<p>${markdown}</p>`,
+      lexer: (markdown: string) => actual.marked.lexer(markdown),
+    },
+  };
+});
 
 // The mobile app's "View" shows the answer's Word export as a PDF in its
 // own viewer (an Android phone often has no app that opens .docx).
@@ -66,5 +71,50 @@ describe('ChatMessageExportService.buildExportPdf', () => {
       service.buildExportPdf(3, 7, '6b04287009978debc0671795'),
     ).rejects.toBeInstanceOf(BadRequestException);
     expect(conversion.convertToPdf).not.toHaveBeenCalled();
+  });
+});
+
+// "Xuất Excel" under an answer with a table.
+describe('ChatMessageExportService.buildExcelExport', () => {
+  function build(content: string) {
+    return new ChatMessageExportService(
+      {
+        getSessionForUser: jest
+          .fn()
+          .mockResolvedValue({ id: 7, title: 'Thu nhập tháng 12' }),
+      } as unknown as ChatSessionService,
+      {} as DocumentConversionService,
+      {} as MinioService,
+      {} as ConfigService,
+      {
+        findOne: jest.fn().mockResolvedValue({
+          id: '6b04287009978debc0671795',
+          role: 'assistant',
+          content,
+        }),
+      } as unknown as Model<ChatMessage>,
+    );
+  }
+
+  it('writes an .xlsx named after the conversation', async () => {
+    const service = build(
+      '| Khách | Thu nhập |\n|---|---|\n| A | 1.500.000 đ |',
+    );
+
+    const result = await service.buildExcelExport(
+      3,
+      7,
+      '6b04287009978debc0671795',
+    );
+
+    // An .xlsx is a zip: "PK".
+    expect(result.buffer.subarray(0, 2).toString()).toBe('PK');
+    expect(result.fileName).toBe('Thu nhập tháng 12.xlsx');
+  });
+
+  it('refuses an answer without a table', async () => {
+    await expect(
+      build('Chỉ có chữ.').buildExcelExport(3, 7, '6b04287009978debc0671795'),
+    ).rejects.toBeInstanceOf(BadRequestException);
   });
 });

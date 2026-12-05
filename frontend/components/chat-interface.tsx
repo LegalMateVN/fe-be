@@ -18,6 +18,7 @@ import {
   Edit,
   ExternalLink,
   FileOutput,
+  FileSpreadsheet,
   FileText,
   Gauge,
   Image as ImageIcon,
@@ -100,6 +101,7 @@ import {
   translate,
   type TranslationKey,
 } from "@/lib/i18n/translations";
+import { hasMarkdownTable } from "@/lib/markdown-table";
 import { buildOfficeViewerUrl } from "@/lib/office-viewer-url";
 import { stripDiacritics } from "@/lib/utils";
 import * as chatService from "@/services/chat.service";
@@ -2199,6 +2201,35 @@ export default function ChatInterface({
     }
   };
 
+  // The answer's tables as an .xlsx, one sheet each (only offered when the
+  // answer has a table). Downloaded through the API like any blob.
+  const handleExportExcel = async (messageId: string) => {
+    if (!activeSessionId) return;
+    setExportError(null);
+    setExportingMessageId(messageId);
+    try {
+      const { blob, fileName } = await chatService.downloadMessageExcel(
+        activeSessionId,
+        messageId,
+      );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = fileName;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setExportError({
+        messageId,
+        message: getApiErrorMessage(err) || t("excelExport.failed"),
+      });
+    } finally {
+      setExportingMessageId((current) =>
+        current === messageId ? null : current,
+      );
+    }
+  };
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
@@ -3233,7 +3264,7 @@ export default function ChatInterface({
                                       handleExportMessage(msg.id, "download")
                                     }
                                   >
-                                    <Download className="w-4 h-4" />
+                                    <Download className="w-4 h-4 text-blue-600" />
                                     {t("chat.exportDownload")}
                                   </DropdownMenuItem>
                                   <DropdownMenuItem
@@ -3241,9 +3272,21 @@ export default function ChatInterface({
                                       handleExportMessage(msg.id, "view")
                                     }
                                   >
-                                    <ExternalLink className="w-4 h-4" />
+                                    <ExternalLink className="w-4 h-4 text-blue-600" />
                                     {t("chat.exportViewOffice")}
                                   </DropdownMenuItem>
+                                  {canRateMessage(msg.id) &&
+                                    hasMarkdownTable(msg.content) && (
+                                      <DropdownMenuItem
+                                        data-testid="answer-excel-export"
+                                        onClick={() =>
+                                          handleExportExcel(msg.id as string)
+                                        }
+                                      >
+                                        <FileSpreadsheet className="w-4 h-4 text-emerald-600" />
+                                        {t("chat.exportExcel")}
+                                      </DropdownMenuItem>
+                                    )}
                                 </DropdownMenuSubContent>
                               </DropdownMenuSub>
                             </DropdownMenuContent>

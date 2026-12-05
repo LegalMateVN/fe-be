@@ -1476,7 +1476,7 @@
   "exportDownload": "Lưu / chia sẻ file Word",
   "exportView": "Xem file Word",
   "exportError": "Không tạo được file Word. Vui lòng thử lại.",
-  "exportExcel": "Xuất Excel",
+  "exportExcel": "Lưu / chia sẻ file Excel",
   "exportExcelError": "Không tạo được file Excel. Vui lòng thử lại.",
   "moreOptions": "Tuỳ chọn khác",
   "feedbackGood": "Câu trả lời tốt",

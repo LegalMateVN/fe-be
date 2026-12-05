@@ -187,8 +187,9 @@ export const vi = {
   "chat.feedbackSkip": "Bỏ qua",
   "chat.feedbackSend": "Gửi",
   "chat.exportToDocument": "Xuất sang tài liệu",
-  "chat.exportDownload": "Tải về máy",
-  "chat.exportViewOffice": "Xem trên Microsoft Office",
+  "chat.exportDownload": "Tải file Word về máy",
+  "chat.exportViewOffice": "Xem file Word trên Microsoft Office",
+  "chat.exportExcel": "Tải file Excel về máy",
   "chat.exportFailed": "Không tạo được file Word, vui lòng thử lại sau.",
 
   // admin layout
@@ -2464,8 +2465,9 @@ export const en: Record<keyof typeof vi, string> = {
   "chat.feedbackSkip": "Skip",
   "chat.feedbackSend": "Send",
   "chat.exportToDocument": "Export to document",
-  "chat.exportDownload": "Download",
-  "chat.exportViewOffice": "View on Microsoft Office",
+  "chat.exportDownload": "Download Word file",
+  "chat.exportViewOffice": "View Word file on Microsoft Office",
+  "chat.exportExcel": "Download Excel file",
   "chat.exportFailed": "The Word file could not be made, please try again later.",
 
   // admin layout

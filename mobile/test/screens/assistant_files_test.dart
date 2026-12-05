@@ -198,14 +198,18 @@ void main() {
     expect(utf8.decode(opener.shared.single.$2), 'PK docx');
   });
 
-  // "Xuất Excel" only under an answer with a table: one sheet per table,
-  // made by the backend, handed to the share sheet like the Word file.
+  // The Excel file is offered in the "⋯" menu only for an answer with a
+  // table: one sheet per table, made by the backend, handed to the share
+  // sheet like the Word file.
   testWidgets('offers no Excel file for an answer without a table', (
     tester,
   ) async {
     await openConversation(tester);
+    await tester.tap(find.byKey(const Key('answer.more.m1')));
+    await tester.pumpAndSettle();
 
-    expect(find.byKey(const Key('answer.excel.m1')), findsNothing);
+    expect(find.byKey(const Key('answer.exportDownload')), findsOneWidget);
+    expect(find.byKey(const Key('answer.exportExcel')), findsNothing);
   });
 
   testWidgets('shares the Excel file of an answer with a table', (
@@ -236,8 +240,7 @@ void main() {
       );
     await openConversation(tester);
 
-    await tester.tap(find.byKey(const Key('answer.excel.m1')));
-    await tester.pumpAndSettle();
+    await pickExport(tester, 'answer.exportExcel');
 
     expect(opener.shared.single.$1, 'Thừa kế nhà đất.xlsx');
     expect(utf8.decode(opener.shared.single.$2), 'PK xlsx');

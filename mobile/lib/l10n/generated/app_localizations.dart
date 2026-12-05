@@ -5069,7 +5069,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportExcel.
   ///
   /// In vi, this message translates to:
-  /// **'Xuất Excel'**
+  /// **'Lưu / chia sẻ file Excel'**
   String get exportExcel;
 
   /// No description provided for @exportExcelError.

@@ -61,7 +61,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "swagger-ui-express": "^5.0.1",
-    "typeorm": "^0.3.31"
+    "typeorm": "^0.3.31",
+    "write-excel-file": "^4.1.1"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.2.0",
@@ -101,7 +102,8 @@
     "rootDir": "src",
     "testRegex": ".*\\.spec\\.ts$",
     "moduleNameMapper": {
-      "^src/(.*)$": "<rootDir>/$1"
+      "^src/(.*)$": "<rootDir>/$1",
+      "^marked$": "<rootDir>/../node_modules/marked/lib/marked.umd.js"
     },
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"

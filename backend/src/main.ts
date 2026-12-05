@@ -35,6 +35,9 @@ async function bootstrap() {
     },
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
+    // A file download's name (an AI answer's Excel export), readable by
+    // the web app on its other origin.
+    exposedHeaders: ['Content-Disposition'],
   });
 
   app.useGlobalPipes(

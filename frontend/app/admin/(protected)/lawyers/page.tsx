@@ -4,6 +4,7 @@ import { AlertCircle, ChevronRight, Loader2, Search } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
+import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { VerificationStatusBadge } from "@/components/lawyer/verification-status-badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -20,10 +21,12 @@ import {
 } from "@/components/ui/table";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useExcelExport } from "@/hooks/use-excel-export";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { TranslationKey } from "@/lib/i18n/translations";
+import { lawyersReport } from "@/lib/excel-reports/lawyers";
 import { formatDate, practiceAreaName } from "@/lib/lawyer";
 import { cn } from "@/lib/utils";
 import * as lawyerAdminService from "@/services/lawyer-admin.service";
@@ -52,6 +55,17 @@ export default function LawyersManagementPage() {
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search, SEARCH_DEBOUNCE_MS);
   const normalizedSearch = debouncedSearch.trim();
+  const exportExcel = useExcelExport();
+
+  const fetchLawyers = ({ page, limit }: { page: number; limit: number }) =>
+    lawyerAdminService.getLawyers({
+      page,
+      limit,
+      verificationStatus:
+        statusTab === "all" || statusTab === "updates" ? undefined : statusTab,
+      pendingCredentialUpdate: statusTab === "updates" || undefined,
+      search: normalizedSearch || undefined,
+    });
 
   const {
     items: lawyers,
@@ -62,15 +76,7 @@ export default function LawyersManagementPage() {
     isLoading,
     error,
   } = usePaginatedQuery<LawyerAdminListItem>({
-    queryFn: ({ page, limit }) =>
-      lawyerAdminService.getLawyers({
-        page,
-        limit,
-        verificationStatus:
-          statusTab === "all" || statusTab === "updates" ? undefined : statusTab,
-        pendingCredentialUpdate: statusTab === "updates" || undefined,
-        search: normalizedSearch || undefined,
-      }),
+    queryFn: fetchLawyers,
     deps: [statusTab, normalizedSearch],
   });
 
@@ -83,11 +89,27 @@ export default function LawyersManagementPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold">{t("adminLawyers.title")}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t("adminLawyers.subtitle")}
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">{t("adminLawyers.title")}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("adminLawyers.subtitle")}
+          </p>
+        </div>
+        <ExportExcelButton
+          onExport={async () =>
+            exportExcel(
+              await lawyersReport(t, locale, fetchLawyers, {
+                tabLabel:
+                  statusTab === "all"
+                    ? null
+                    : (STATUS_TABS.find((tab) => tab.value === statusTab)
+                        ?.label ?? null),
+                search: normalizedSearch,
+              }),
+            )
+          }
+        />
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">

@@ -9,9 +9,12 @@ import { InjectModel } from '@nestjs/mongoose';
 import { randomUUID } from 'crypto';
 import { marked } from 'marked';
 import { Model } from 'mongoose';
+import writeXlsxFile from 'write-excel-file/node';
+import { t } from 'src/i18n/messages';
 import { ChatSessionService } from '../chat-session/chat-session.service';
 import { DocumentConversionService } from '../document/document-conversion.service';
 import { CHAT_EXPORT_PREFIX, MinioService } from '../minio/minio.service';
+import { buildSheets, extractTables } from './chat-message-table-export';
 import { ChatMessage } from './schemas/chat-message.schema';
 
 export const DOCX_MIME_TYPE =
@@ -95,29 +98,45 @@ export class ChatMessageExportService {
     sessionId: number,
     messageId: string,
   ): Promise<{ buffer: Buffer; fileName: string }> {
-    const session = await this.chatSessionService.getSessionForUser(
-      sessionId,
+    const { session, message } = await this.findAnswer(
       userId,
-    );
-
-    const message = await this.chatMessageModel.findOne({
-      _id: messageId,
       sessionId,
-    });
-    if (!message) {
-      throw new NotFoundException('Message not found');
-    }
-    // Only an AI answer can be exported — a user's question has nothing
-    // to "export as a document", this button only appears on
-    // role="assistant" messages on the FE (see chat-interface.tsx).
-    if (message.role !== 'assistant') {
-      throw new BadRequestException('Only AI answers can be exported');
-    }
-
+      messageId,
+    );
     const html = this.buildExportHtml(message.content);
     const buffer = await this.documentConversionService.convertHtmlToDocx(html);
     const fileName = `${this.buildFileNameBase(session.title, message.id)}.docx`;
     return { buffer, fileName };
+  }
+
+  // The answer's tables as an .xlsx, one sheet each, for the "Xuất Excel"
+  // button the web and the app show under an answer with a table (all
+  // roles: a client's, a lawyer's or an admin's assistant). An answer with
+  // no table has nothing to put in a spreadsheet.
+  async buildExcelExport(
+    userId: number,
+    sessionId: number,
+    messageId: string,
+  ): Promise<{ buffer: Buffer; fileName: string }> {
+    const { session, message } = await this.findAnswer(
+      userId,
+      sessionId,
+      messageId,
+    );
+    const tables = extractTables(message.content);
+    if (tables.length === 0) {
+      throw new BadRequestException(t('chatExport.noTable'));
+    }
+    const title = this.buildFileNameBase(session.title, message.id);
+    const buffer = await writeXlsxFile(
+      buildSheets(tables, {
+        title,
+        exportedAtLabel: t('chatExport.exportedAt'),
+        exportedAt: formatVietnamTime(new Date()),
+        sheetName: (index) => t('chatExport.sheet', { index }),
+      }),
+    ).toBuffer();
+    return { buffer, fileName: `${title}.xlsx` };
   }
 
   // The same Word file as a PDF, for the mobile app's "View": it shows the
@@ -135,6 +154,31 @@ export class ChatMessageExportService {
       '.docx',
     );
     return { buffer, fileName: docx.fileName.replace(/\.docx$/, '.pdf') };
+  }
+
+  // The session must be the caller's, and only an AI answer can be
+  // exported — a user's question has nothing to "export as a document",
+  // the buttons only appear on role="assistant" messages.
+  private async findAnswer(
+    userId: number,
+    sessionId: number,
+    messageId: string,
+  ) {
+    const session = await this.chatSessionService.getSessionForUser(
+      sessionId,
+      userId,
+    );
+    const message = await this.chatMessageModel.findOne({
+      _id: messageId,
+      sessionId,
+    });
+    if (!message) {
+      throw new NotFoundException('Message not found');
+    }
+    if (message.role !== 'assistant') {
+      throw new BadRequestException('Only AI answers can be exported');
+    }
+    return { session, message };
   }
 
   // Used by ChatMessageExportPublicController.getRawFile — same reason as
@@ -211,4 +255,13 @@ export class ChatMessageExportService {
 
     return sanitized || `cau-tra-loi-${messageId}`;
   }
+}
+
+// "03/12/2026 15:20", the time in Vietnam (UTC+7, no daylight saving)
+// whatever the server's zone, date first.
+function formatVietnamTime(date: Date): string {
+  const vietnam = new Date(date.getTime() + 7 * 60 * 60 * 1000).toISOString();
+  const [day, time] = vietnam.split('T');
+  const [year, month, dayOfMonth] = day.split('-');
+  return `${dayOfMonth}/${month}/${year} ${time.slice(0, 5)}`;
 }

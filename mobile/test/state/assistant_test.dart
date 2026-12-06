@@ -121,6 +121,32 @@ void main() {
     },
   );
 
+  test(
+    'the answer is done once saved, while the title is still coming',
+    () async {
+      backend.on(
+        'POST /chats/sessions/9/messages/stream',
+        (_) => const FakeResponse.sse([
+          {'type': 'chunk', 'text': 'Tuần này anh có 3 lịch.'},
+          {'type': 'message_saved', 'messageId': 'm-1', 'status': 'staff_data'},
+        ], keepsOpen: true),
+      );
+      await started();
+
+      final sent = controller().send('Tuần này tôi có lịch nào?');
+      await pumpEventQueue();
+
+      final answer = state().messages.last;
+      expect(answer.id, 'm-1');
+      expect(answer.pending, isFalse);
+      expect(state().sending, isFalse);
+
+      // Leaving the conversation closes the stream still open for the title.
+      controller().stop();
+      await sent;
+    },
+  );
+
   test('stopping before the first word drops the empty answer', () async {
     final reply = Completer<FakeResponse>();
     backend.on('POST /chats/sessions/9/messages/stream', (_) => reply.future);

@@ -362,6 +362,13 @@ class AssistantController extends Notifier<AssistantState> {
           continue;
         }
         answerId = _apply(answerId, sessionId, event);
+        // The answer is complete once it is saved. The stream stays open a
+        // little longer for a new session's title, which only the session
+        // list waits for, so the next question can be asked meanwhile.
+        if (event is StreamSaved) {
+          _updateAnswer(answerId, (answer) => answer.copyWith(pending: false));
+          state = state.copyWith(sending: false);
+        }
       }
     } on ApiException catch (error) {
       if (token.isCancelled) return;

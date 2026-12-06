@@ -470,7 +470,9 @@ export class AiService {
       ),
     );
 
-    return response.data;
+    // The title comes after the answer, on the same response: a stalled
+    // title would otherwise keep that response open for good.
+    return destroyWhenIdle(response.data, this.streamIdleTimeoutMs());
   }
 
   // Folds turns that left a session's recent window into its rolling

@@ -23,23 +23,29 @@ class MemorySessionStore implements SessionStore {
 class FakeResponse {
   const FakeResponse(this.statusCode, [this.body])
     : sse = null,
+      keepsOpen = false,
       bytes = null,
       headers = const {};
 
-  // A text/event-stream answer, one `data:` event per item.
-  const FakeResponse.sse(List<Map<String, dynamic>> events)
-    : statusCode = 200,
-      body = null,
-      sse = events,
-      bytes = null,
-      headers = const {};
+  // A text/event-stream answer, one `data:` event per item. With
+  // [keepsOpen] the stream is not closed after the last one, until the
+  // request is cancelled.
+  const FakeResponse.sse(
+    List<Map<String, dynamic>> events, {
+    this.keepsOpen = false,
+  }) : statusCode = 200,
+       body = null,
+       sse = events,
+       bytes = null,
+       headers = const {};
 
   // A file download: raw bytes with their own headers (Content-Type,
   // Content-Disposition), not the JSON envelope.
   const FakeResponse.file(List<int> this.bytes, {this.headers = const {}})
     : statusCode = 200,
       body = null,
-      sse = null;
+      sse = null,
+      keepsOpen = false;
 
   // Envelope `{ data, statusCode, message }`, as every backend endpoint.
   factory FakeResponse.ok(Object? data, {String message = 'OK'}) =>
@@ -55,6 +61,7 @@ class FakeResponse {
   final int statusCode;
   final Object? body;
   final List<Map<String, dynamic>>? sse;
+  final bool keepsOpen;
   final List<int>? bytes;
   final Map<String, String> headers;
 }
@@ -108,6 +115,20 @@ class FakeBackend implements HttpClientAdapter {
       );
     }
     final events = response.sse;
+    if (events != null && response.keepsOpen) {
+      final stream = StreamController<Uint8List>();
+      for (final event in events) {
+        stream.add(utf8.encode('data: ${jsonEncode(event)}\n\n'));
+      }
+      cancelFuture?.whenComplete(stream.close);
+      return ResponseBody(
+        stream.stream,
+        200,
+        headers: {
+          Headers.contentTypeHeader: ['text/event-stream'],
+        },
+      );
+    }
     if (events != null) {
       return ResponseBody.fromString(
         events.map((event) => 'data: ${jsonEncode(event)}\n\n').join(),

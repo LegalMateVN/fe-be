@@ -26,13 +26,20 @@ void main() {
     expect(validatePassword('Demo@123'), isNull);
   });
 
-  test('date of birth counts the birth year only', () {
-    final now = DateTime(2026, 1, 1);
+  test('date of birth counts full years to the day', () {
+    final now = DateTime(2026, 12, 6);
     expect(validateDateOfBirth(null, now: now), DateOfBirthError.required);
+    // Turns 14 tomorrow.
     expect(
-      validateDateOfBirth(DateTime(2013, 12, 31), now: now),
+      validateDateOfBirth(DateTime(2012, 12, 7), now: now),
       DateOfBirthError.tooYoung,
     );
-    expect(validateDateOfBirth(DateTime(2012, 12, 31), now: now), isNull);
+    // Turns 14 today.
+    expect(validateDateOfBirth(DateTime(2012, 12, 6), now: now), isNull);
+    expect(validateDateOfBirth(DateTime(2012, 1, 1), now: now), isNull);
+    expect(
+      validateDateOfBirth(DateTime(2013, 1, 1), now: now),
+      DateOfBirthError.tooYoung,
+    );
   });
 }

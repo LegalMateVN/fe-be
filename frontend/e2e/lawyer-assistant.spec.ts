@@ -144,6 +144,68 @@ test.describe("lawyer AI assistant", () => {
     await expect(page.getByTestId("answer-lawyers")).toHaveCount(0);
   });
 
+  test("the answer stops showing as in progress once it is saved, while the title is still coming", async ({
+    page,
+  }) => {
+    // A response that sends the saved answer and the start of the new
+    // session's title, then stays open: page.route can only send a whole
+    // body, so fetch itself is replaced for this one address.
+    await page.addInitScript(
+      ({ answer }) => {
+        const realFetch = window.fetch.bind(window);
+        window.fetch = (input, init) => {
+          const url = input instanceof Request ? input.url : String(input);
+          if (!/\/chats\/sessions\/\d+\/messages\/stream$/.test(url)) {
+            return realFetch(input, init);
+          }
+          const events = [
+            { type: "citations", citations: [] },
+            { type: "chunk", text: answer },
+            {
+              type: "message_saved",
+              messageId: "e2e-open-stream",
+              status: "staff_data",
+              language: "Vietnamese",
+            },
+            { type: "title_chunk", text: "Lịch tư vấn" },
+          ];
+          const body = new ReadableStream<Uint8Array>({
+            start(controller) {
+              const encoder = new TextEncoder();
+              for (const event of events) {
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify(event)}\n\n`),
+                );
+              }
+              // Never closed.
+            },
+          });
+          return Promise.resolve(
+            new Response(body, {
+              status: 200,
+              headers: { "content-type": "text/event-stream" },
+            }),
+          );
+        };
+      },
+      { answer: ANSWER },
+    );
+    await page.goto("/lawyer/assistant");
+    const composer = page.getByPlaceholder("Hỏi tôi bất cứ điều gì...");
+    await composer.fill("Tuần này tôi có những lịch tư vấn nào?");
+    await composer.press("Enter");
+
+    await expect(page.getByText(ANSWER)).toBeVisible();
+    await expect(page.getByText("Lịch tư vấn", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Đang trả lời...")).toHaveCount(0);
+    // The next question can be asked straight away, and is answered.
+    await composer.fill("Còn tuần sau?");
+    await composer.press("Enter");
+    await expect(composer).toHaveValue("");
+    await expect(page.getByText(ANSWER)).toHaveCount(2);
+    await expect(page.getByText("Đang trả lời...")).toHaveCount(0);
+  });
+
   test("the menu opens the full page, and /assistant leads there", async ({
     page,
   }) => {

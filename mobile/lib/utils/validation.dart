@@ -53,9 +53,14 @@ Map<PasswordRule, bool> passwordRuleResults(String password) => {
   PasswordRule.special: _specialChar.hasMatch(password),
 };
 
-// By birth year only, like IsMinAge on the backend.
+// Full years counted to the day, like IsMinAge on the backend: the birthday
+// has to have come this year.
 DateOfBirthError? validateDateOfBirth(DateTime? dateOfBirth, {DateTime? now}) {
   if (dateOfBirth == null) return DateOfBirthError.required;
-  final age = (now ?? DateTime.now()).year - dateOfBirth.year;
+  final today = now ?? DateTime.now();
+  final birthdayPassed =
+      today.month > dateOfBirth.month ||
+      (today.month == dateOfBirth.month && today.day >= dateOfBirth.day);
+  final age = today.year - dateOfBirth.year - (birthdayPassed ? 0 : 1);
   return age >= minAgeYears ? null : DateOfBirthError.tooYoung;
 }

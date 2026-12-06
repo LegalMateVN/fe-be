@@ -65,8 +65,15 @@ export function getDateOfBirthError(
   const birthDate = new Date(dateOfBirth);
   if (Number.isNaN(birthDate.getTime())) return messages.invalid;
 
-  // Compares age by birth year, no need for day/month precision — matches
-  // the IsMinAge rule on the backend.
-  const ageInYears = new Date().getFullYear() - birthDate.getFullYear();
+  // Full years counted to the day, like IsMinAge on the backend: the birthday
+  // has to have come this year. The input's "YYYY-MM-DD" parses as UTC
+  // midnight, so its parts are read in UTC; today is the user's own date.
+  const today = new Date();
+  const birthdayPassed =
+    today.getMonth() > birthDate.getUTCMonth() ||
+    (today.getMonth() === birthDate.getUTCMonth() &&
+      today.getDate() >= birthDate.getUTCDate());
+  const ageInYears =
+    today.getFullYear() - birthDate.getUTCFullYear() - (birthdayPassed ? 0 : 1);
   return ageInYears >= minAgeYears ? null : messages.tooYoung;
 }

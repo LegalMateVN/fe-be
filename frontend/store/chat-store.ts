@@ -720,25 +720,34 @@ export const useChatStore = create<ChatState>((set, get) => ({
           bookingDraft,
           links,
         }) => {
-          set((state) => ({
-            messagesBySession: {
-              ...state.messagesBySession,
-              [sessionId]: (state.messagesBySession[sessionId] ?? []).map((m) =>
-                m.id === botMessageId
-                  ? {
-                      ...m,
-                      id: messageId,
-                      status,
-                      language: language ?? undefined,
-                      practiceArea,
-                      lawyers,
-                      bookingDraft,
-                      links,
-                    }
-                  : m,
-              ),
-            },
-          }));
+          // The answer is complete once it is saved. The response stays open
+          // a little longer for a new session's title, which only the chat
+          // list waits for; the controller stays until it closes.
+          set((state) => {
+            const { [sessionId]: _g, ...restGenerating } =
+              state.generatingSessionIds;
+            return {
+              generatingSessionIds: restGenerating,
+              messagesBySession: {
+                ...state.messagesBySession,
+                [sessionId]: (state.messagesBySession[sessionId] ?? []).map(
+                  (m) =>
+                    m.id === botMessageId
+                      ? {
+                          ...m,
+                          id: messageId,
+                          status,
+                          language: language ?? undefined,
+                          practiceArea,
+                          lawyers,
+                          bookingDraft,
+                          links,
+                        }
+                      : m,
+                ),
+              },
+            };
+          });
         },
         onTitleChunk: (chunk) => {
           if (!isNewSession) return;
@@ -795,6 +804,11 @@ export const useChatStore = create<ChatState>((set, get) => ({
       });
     } finally {
       set((state) => {
+        // A question sent while this response was still closing (after its
+        // answer was saved) has its own controller: leave its state alone.
+        if (state.abortControllersBySession[sessionId] !== controller) {
+          return {};
+        }
         const { [sessionId]: _c, ...restControllers } =
           state.abortControllersBySession;
         const { [sessionId]: _g, ...restGenerating } =

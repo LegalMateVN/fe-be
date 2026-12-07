@@ -19,7 +19,7 @@ import { HttpMessage } from 'src/global/globalEnum';
 import { t } from 'src/i18n/messages';
 import { LawyerProfileService } from '../lawyer/lawyer-profile.service';
 import { RegisterUserDto } from './dto/registerUser.dto';
-import { sessionKindOf } from './session-kind';
+import { isAppRequest, sessionKindOf } from './session-kind';
 import { User } from '../user/entities/user.entity';
 import { UserService } from '../user/user.service';
 import {
@@ -61,7 +61,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Register a new user account',
     description:
-      'Creates a regular USER account. Client-supplied roles are not accepted. Keycloak emails a link to confirm the address; signing in is refused until it is opened.',
+      'Creates a regular USER account. Client-supplied roles are not accepted. Keycloak emails a link to confirm the address; signing in is refused until it is opened. From the mobile app (header X-Client: app) the confirmation page the link opens offers to open the app instead of going on to the web sign-in page.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -69,9 +69,13 @@ export class AuthController {
   })
   async register(
     @Body() createUserDto: RegisterUserDto,
+    @Req() request: Request,
   ): Promise<ResponseData<User>> {
     const newUser = await this.userService.registerAsUser(createUserDto);
-    await this.userService.sendVerificationEmail(newUser);
+    await this.userService.sendVerificationEmail(
+      newUser,
+      isAppRequest(request),
+    );
 
     return new ResponseData<User>(
       newUser,
@@ -85,7 +89,7 @@ export class AuthController {
   @ApiOperation({
     summary: 'Register a new lawyer account',
     description:
-      'Creates a LAWYER account with an empty draft profile. Once the email is confirmed (Keycloak sends the link) the lawyer can log in to complete the profile and submit it for review; they only appear to users once an admin approves it.',
+      'Creates a LAWYER account with an empty draft profile. Once the email is confirmed (Keycloak sends the link) the lawyer can log in to complete the profile and submit it for review; they only appear to users once an admin approves it. From the mobile app (header X-Client: app) the confirmation page the link opens offers to open the app instead of going on to the web sign-in page.',
   })
   @ApiResponse({
     status: HttpStatus.CREATED,
@@ -93,10 +97,14 @@ export class AuthController {
   })
   async registerLawyer(
     @Body() createUserDto: RegisterUserDto,
+    @Req() request: Request,
   ): Promise<ResponseData<User>> {
     const newUser =
       await this.lawyerProfileService.registerLawyer(createUserDto);
-    await this.userService.sendVerificationEmail(newUser);
+    await this.userService.sendVerificationEmail(
+      newUser,
+      isAppRequest(request),
+    );
 
     return new ResponseData<User>(
       newUser,
@@ -279,12 +287,13 @@ export class AuthController {
   @ApiOperation({
     summary: 'Send the email confirmation link again',
     description:
-      'Always returns the same message, whether or not the email has an account waiting to be confirmed.',
+      'Always returns the same message, whether or not the email has an account waiting to be confirmed. From the mobile app (header X-Client: app) the confirmation page the link opens offers to open the app instead of going on to the web sign-in page.',
   })
   async resendVerification(
     @Body() dto: ResendVerificationDto,
+    @Req() request: Request,
   ): Promise<ResponseData<null>> {
-    await this.authService.resendVerification(dto.email);
+    await this.authService.resendVerification(dto.email, isAppRequest(request));
 
     return new ResponseData<null>(
       null,

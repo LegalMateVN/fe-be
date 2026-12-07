@@ -412,7 +412,17 @@ describe('AuthService', () => {
 
       await auth.resendVerification('a@example.com');
 
-      expect(users.sendVerificationEmail).toHaveBeenCalledWith(waiting);
+      expect(users.sendVerificationEmail).toHaveBeenCalledWith(waiting, false);
+    });
+
+    it('passes on that the mail was asked for in the app', async () => {
+      const waiting = account();
+      users.findByEmail.mockResolvedValue(waiting);
+      users.isEmailVerified.mockResolvedValue(false);
+
+      await auth.resendVerification('a@example.com', true);
+
+      expect(users.sendVerificationEmail).toHaveBeenCalledWith(waiting, true);
     });
 
     it('stays quiet for a confirmed or unknown email', async () => {

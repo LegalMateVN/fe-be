@@ -75,18 +75,39 @@ dc run --rm migrate
 # first start that dies halfway through creating Keycloak's tables leaves
 # them half made, and every later start fails on "already exists"
 # (deploy.md §7.8 says how to start that database over).
+#
+# wait_for_keycloak [since]: until its log says it started (only the lines
+# after `since`, a time, when given: after a restart the earlier start is
+# still in the log).
+wait_for_keycloak() {
+  local logs
+  for _ in $(seq 1 60); do
+    logs=$(docker logs ${1:+--since "$1"} "$(dc ps -q keycloak)" 2>&1 | tail -n 200)
+    grep -q 'started in' <<<"$logs" && return
+    grep -q 'Failed to start server' <<<"$logs" && {
+      tail -n 30 <<<"$logs"
+      fail "Keycloak did not start (log above)."
+    }
+    sleep 5
+  done
+  fail "Keycloak still not up after 5 minutes: dc logs keycloak"
+}
 step "Keycloak"
 dc up -d keycloak
-for _ in $(seq 1 60); do
-  logs=$(docker logs "$(dc ps -q keycloak)" 2>&1 | tail -n 200)
-  grep -q 'started in' <<<"$logs" && break
-  grep -q 'Failed to start server' <<<"$logs" && {
-    tail -n 30 <<<"$logs"
-    fail "Keycloak did not start (log above)."
-  }
-  sleep 5
-done
-grep -q 'started in' <<<"$logs" || fail "Keycloak still not up after 5 minutes: dc logs keycloak"
+wait_for_keycloak
+
+# Keycloak in production caches its theme (keycloak/themes: the pages a
+# verification link opens, the emails), and `up -d` leaves a running
+# Keycloak alone: a deploy that changes those files restarts it once.
+theme=$(cd keycloak/themes && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+theme_stamp=$ROOT/.keycloak-theme.sha256
+if [[ $(cat "$theme_stamp" 2>/dev/null) != "$theme" ]]; then
+  step "Keycloak theme changed: restarting Keycloak"
+  since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  dc restart keycloak
+  wait_for_keycloak "$since"
+  echo "$theme" >"$theme_stamp"
+fi
 
 # Sign in with Google: the realm file is imported once, so the keys (often
 # added after the first deploy) go in through the Admin API, every time —

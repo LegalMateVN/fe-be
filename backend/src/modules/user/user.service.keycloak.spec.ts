@@ -370,6 +370,18 @@ describe('UserService and Keycloak', () => {
     );
   });
 
+  it('marks the link of a mail asked for in the app', async () => {
+    await service.sendVerificationEmail(
+      { keycloakId: 'kc-7', role: Role.USER },
+      true,
+    );
+
+    expect(keycloak.sendVerifyEmail).toHaveBeenCalledWith(
+      'kc-7',
+      'http://localhost:3001/login?verified=1&app=1',
+    );
+  });
+
   describe('accounts made through Google', () => {
     const googleUser = () =>
       Object.assign(new User(), {

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { devices, expect, test } from "@playwright/test";
 
 import {
   adminSession,
@@ -82,5 +82,121 @@ test.describe("email confirmation at sign-up", () => {
     expect((await response.json()).message).toBe(
       "Email hoặc mật khẩu không chính xác",
     );
+  });
+});
+
+// Signed up in the mobile app (header X-Client: app), the confirmation page
+// doesn't go on to the web: an Android phone or an iPhone gets a button that
+// opens the app (keycloak-auth.md, "Xác nhận email từ app"), a computer is
+// told to go back to the app. Each link works once, so one account per
+// device.
+test.describe("email confirmation of an account made in the app", () => {
+  const onPhone = `e2e-verify-app-${uniqueSuffix()}@example.com`;
+  const onComputer = `e2e-verify-app-pc-${uniqueSuffix()}@example.com`;
+  const onIphone = `e2e-verify-app-ios-${uniqueSuffix()}@example.com`;
+  // Keycloak's pages follow the browser's language.
+  test.use({ locale: "vi-VN" });
+
+  test.beforeAll(async ({ request }) => {
+    for (const email of [onPhone, onComputer, onIphone]) {
+      const registered = await request.post(`${API_URL}/auth/register`, {
+        headers: { "X-Client": "app" },
+        data: {
+          acceptTerms: true,
+          name: "Khách Trên App",
+          email,
+          phone: "0912345678",
+          password: STRONG_PASSWORD,
+          dateOfBirth: "1995-05-05",
+        },
+      });
+      expect(registered.ok()).toBe(true);
+    }
+  });
+
+  test.afterAll(async ({ request }) => {
+    for (const email of [onPhone, onComputer, onIphone]) {
+      await deleteUserByEmail(request, adminSession(), email);
+    }
+  });
+
+  test("an Android phone gets a button that opens the app", async ({
+    browser,
+    request,
+  }) => {
+    const context = await browser.newContext({
+      ...devices["Pixel 7"],
+      locale: "vi-VN",
+    });
+    const page = await context.newPage();
+    const link = await verificationLink(request, onPhone);
+    const keycloak = new URL(link).origin;
+
+    await page.goto(link);
+    await page.locator("#kc-info-message a").click();
+    const open = page.getByRole("link", { name: "Mở ứng dụng LegalMateVN" });
+    await expect(open).toBeVisible();
+    const href = (await open.getAttribute("href")) ?? "";
+    expect(href).toMatch(
+      /^intent:\/\/login\?verified=1&app=1#Intent;scheme=legalmate;package=vn\.legalmate\.legalmate;/,
+    );
+    // Without the app, the phone's browser goes on to the web's sign-in page.
+    const fallback = decodeURIComponent(
+      href.match(/S\.browser_fallback_url=([^;]*)/)?.[1] ?? "",
+    );
+    expect(fallback).toMatch(/\/login\?verified=1&app=1$/);
+    await expect(page.getByText("Hãy quay lại ứng dụng")).toBeHidden();
+
+    // Unlike a sign-up on the web, the page stays where it is.
+    await page.waitForTimeout(3_000);
+    expect(new URL(page.url()).origin).toBe(keycloak);
+    await context.close();
+  });
+
+  test("an iPhone gets a button that opens the app", async ({
+    browser,
+    request,
+  }) => {
+    const context = await browser.newContext({
+      ...devices["iPhone 15"],
+      locale: "vi-VN",
+    });
+    const page = await context.newPage();
+    const link = await verificationLink(request, onIphone);
+    const keycloak = new URL(link).origin;
+
+    await page.goto(link);
+    await page.locator("#kc-info-message a").click();
+    const open = page.getByRole("link", { name: "Mở ứng dụng LegalMateVN" });
+    await expect(open).toBeVisible();
+    // iOS has no intent: the app's own scheme, straight.
+    expect(await open.getAttribute("href")).toBe(
+      "legalmate://login?verified=1&app=1",
+    );
+    await expect(page.getByText("Hãy quay lại ứng dụng")).toBeHidden();
+
+    await page.waitForTimeout(3_000);
+    expect(new URL(page.url()).origin).toBe(keycloak);
+    await context.close();
+  });
+
+  test("a computer is told to go back to the app", async ({
+    page,
+    request,
+  }) => {
+    const link = await verificationLink(request, onComputer);
+    const keycloak = new URL(link).origin;
+
+    await page.goto(link);
+    await page.locator("#kc-info-message a").click();
+    await expect(page.locator("#kc-info-message")).toContainText(
+      "Hãy quay lại ứng dụng LegalMateVN trên điện thoại để đăng nhập.",
+    );
+    await expect(
+      page.getByRole("link", { name: "Mở ứng dụng LegalMateVN" }),
+    ).toBeHidden();
+
+    await page.waitForTimeout(3_000);
+    expect(new URL(page.url()).origin).toBe(keycloak);
   });
 });

@@ -312,7 +312,12 @@ lib/
 
   Link đến lúc app còn khôi phục phiên thì chờ qua màn splash rồi mở đè lên
   trang đầu (Back về đó). Bản thân link xác nhận của Keycloak vẫn mở trình
-  duyệt (Keycloak phải xử lý), chỉ trang nó chuyển về mới vào app.
+  duyệt (Keycloak phải xử lý). Tài khoản đăng ký từ app (`X-Client: app`) thì
+  trang xác nhận không tự chuyển sang web mà hiện nút "Mở ứng dụng
+  LegalMateVN" (Android: `intent://` tới `legalmate://login?verified=1`, chưa
+  cài app thì sang trang web; iOS: `legalmate://` thẳng), vì App Links /
+  Universal Links của tên miền thật chưa xác minh
+  (`keycloak-auth.md` mục "Xác nhận email từ app", 7/12/2026).
   - **Android**: `MainActivity` có App Links cho `https://<webLinkHost>`
     (thuộc tính Gradle, mặc định `legalmate.vn`, `-PwebLinkHost=` để đổi) với
     `autoVerify`; bản debug thêm `http://localhost:23001` (không xác minh

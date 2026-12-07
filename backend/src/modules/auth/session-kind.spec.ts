@@ -1,7 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import type { Request } from 'express';
 import { SessionKind } from '../user-session/entities/user-session.entity';
-import { sessionKindOf } from './session-kind';
+import { isAppRequest, sessionKindOf } from './session-kind';
 
 const config = {
   get: () => 'http://localhost:3001',
@@ -29,5 +29,15 @@ describe('sessionKindOf', () => {
     expect(
       sessionKindOf(request({ origin: 'https://evil.example' }), config),
     ).toBeNull();
+  });
+});
+
+describe('isAppRequest', () => {
+  it('is true only for the header the mobile app sends', () => {
+    expect(isAppRequest(request({ 'x-client': 'app' }))).toBe(true);
+    expect(isAppRequest(request({ 'x-client': 'web' }))).toBe(false);
+    expect(isAppRequest(request({ origin: 'http://localhost:3001' }))).toBe(
+      false,
+    );
   });
 });

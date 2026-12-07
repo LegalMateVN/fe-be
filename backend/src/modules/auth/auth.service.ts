@@ -339,8 +339,9 @@ export class AuthService {
   }
 
   // Always "succeeds", like forgotPassword: whether an email has an account,
-  // or is already verified, isn't for a stranger to find out.
-  async resendVerification(email: string): Promise<void> {
+  // or is already verified, isn't for a stranger to find out. `fromApp`:
+  // asked for in the mobile app (UserService.sendVerificationEmail).
+  async resendVerification(email: string, fromApp = false): Promise<void> {
     this.checkCooldown(
       this.lastVerificationRequestAt,
       email,
@@ -348,7 +349,7 @@ export class AuthService {
     );
     const user = await this.userService.findByEmail(email);
     if (!user || (await this.userService.isEmailVerified(user))) return;
-    await this.userService.sendVerificationEmail(user);
+    await this.userService.sendVerificationEmail(user, fromApp);
   }
 
   async forgotPassword(email: string): Promise<void> {

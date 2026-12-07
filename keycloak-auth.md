@@ -58,7 +58,8 @@ Chạy thử container thật trước khi viết kế hoạch:
    `attributes.locale` = ngôn ngữ của request để mail đúng tiếng) → lưu
    `keycloakId`. Lỗi DB sau khi Keycloak đã tạo thì xoá user Keycloak (bù trừ).
 3. Sau commit: `send-verify-email` với `redirect_uri = FRONTEND_URL + trang đăng
-   nhập của cổng + ?verified=1`. Gửi mail lỗi không làm hỏng đăng ký — người dùng
+   nhập của cổng + ?verified=1` (thêm `&app=1` khi đăng ký từ app, xem mục
+   "Xác nhận email từ app"). Gửi mail lỗi không làm hỏng đăng ký — người dùng
    bấm "Gửi lại".
 4. Response như cũ, thêm `emailVerificationSent`; giao diện hiện "Kiểm tra hộp
    thư" thay vì đưa sang trang đăng nhập.
@@ -112,6 +113,54 @@ hàng `Users` thì xoá luôn; còn lại (vd giao dịch tạo hồ sơ luật 
 đăng ký sau với cùng email thấy Keycloak báo trùng mà không hàng nào trỏ tới —
 user đó tạo cách đây ít nhất 5 phút thì xoá và tạo lại, trẻ hơn thì coi như một
 lượt đăng ký khác đang chạy và báo email đã dùng.
+
+## Xác nhận email từ app
+
+Hùng phát hiện lúc demo (7/12/2026): đăng ký trên app, mở link xác nhận trong
+hộp mail của điện thoại thì Keycloak xác nhận xong lại chuyển sang trang đăng
+nhập **web**, không về app. Link web không mở được app vì APK khai báo App
+Links cho `legalmate.vn` (giá trị mặc định của `webLinkHost`), web chưa có
+`/.well-known/assetlinks.json`, và trình duyệt chỉ chuyển sang app khi người
+dùng bấm, không chuyển khi trang tự chuyển bằng JavaScript.
+
+Hoàng chốt (fe-be PR #160, ai PR #71 — hướng dẫn của trợ lý AI):
+
+- **Chỉ tài khoản đăng ký từ app** mới được dẫn về app. Đăng ký trên web thì
+  trang xác nhận vẫn tự chuyển về trang đăng nhập web như cũ.
+- Đăng ký từ app, mở mail trên **điện thoại Android hoặc iPhone/iPad**: chỉ
+  hiện một nút **"Mở ứng dụng LegalMateVN"**, không có lựa chọn "Tiếp tục trên
+  web". (iOS thêm sau khi Hùng cài app lên iPhone thật qua Xcode.)
+- Đăng ký từ app, mở mail trên **máy tính**: không có nút mở app, chỉ hiện
+  dòng "Hãy quay lại ứng dụng LegalMateVN trên điện thoại để đăng nhập."
+
+Cách làm (không cần build lại APK):
+
+- Backend: `POST /auth/register`, `/auth/register-lawyer` và
+  `/auth/resend-verification` có header `X-Client: app` (app gửi kèm mọi
+  request) thì `redirect_uri` là `…/login?verified=1&app=1` (hoặc
+  `/lawyer/login`) — `verifiedRedirectUri` trong `user/sign-in-page.ts`,
+  `isAppRequest` trong `auth/session-kind.ts`. Gửi lại mail xét theo nơi bấm
+  "Gửi lại".
+- Theme `login/info.ftl`: `pageRedirectUri` có `app=1` thì không tự chuyển
+  trang. Trên Android, script đổi link thành
+  `intent://login?verified=1&app=1#Intent;scheme=legalmate;package=vn.legalmate.legalmate;S.browser_fallback_url=<trang web>;end`:
+  bấm vào thì app mở màn đăng nhập kèm "Email đã được xác nhận" (link
+  `legalmate://` app đã nhận từ bước 10 của `mobile-app.md`, có trong APK
+  v1.1.0); máy chưa cài app thì trình duyệt mở trang đăng nhập web. Trên
+  iPhone/iPad (iPadOS nhận ra bằng `MacIntel` + màn cảm ứng) nút là
+  `legalmate://login?verified=1&app=1` (scheme đã khai báo trong `Info.plist`);
+  Safari hỏi "Mở trong LegalMateVN?" rồi mở app. iOS không có đường dự phòng
+  như `intent://`: máy chưa cài app thì Safari báo địa chỉ không hợp lệ.
+  Không thêm hẹn giờ chuyển sang web vì nó cắt ngang câu hỏi của Safari, và
+  tài khoản đăng ký từ app thì máy thường đã có app. Universal Links (cách
+  chuẩn) cần tài khoản Apple Developer trả phí, chưa làm. App đang đăng nhập
+  sẵn thì vào trang chủ như web.
+- Đã thử: Playwright (`email-verification.spec.ts`, giả lập Pixel 7, iPhone 15
+  và máy tính) và emulator Android 14 với Chrome thật: app đã đăng nhập, app
+  đã đăng xuất (màn đăng nhập có thông báo), máy chưa cài app (sang trang web).
+  iPhone thật: Hùng thử.
+- Keycloak production giữ cache theme: `deploy.sh` restart Keycloak khi file
+  trong `keycloak/themes` đổi (so mã băm với `~/legalmate/.keycloak-theme.sha256`).
 
 ## Phiên đăng nhập (refresh token, đăng xuất)
 
@@ -350,7 +399,9 @@ redirect URI local `http://localhost:8080/realms/legalmate/broker/google/endpoin
   frontend lấy từ biến môi trường.
 - `backend/keycloak/themes/legalmate/`: theme email (`vi`, `en`, tên
   LegalMateVN) và theme login cho các trang trong luồng xác thực (tiếng Việt,
-  trang "đã cập nhật" tự chuyển về site).
+  trang "đã cập nhật" tự chuyển về site, hoặc nút mở app với tài khoản đăng
+  ký từ app). Bản production (`start`) cache theme; `deploy.sh` tự restart
+  Keycloak khi theme đổi.
 - Import chỉ chạy lần đầu (`IGNORE_EXISTING`): realm đã có thì sửa realm file
   không tự áp dụng. **Không xoá volume `keycloak_data`** để "import lại": mật
   khẩu chỉ còn ở Keycloak (hash bcrypt đã xoá lúc chuyển), mất volume là mọi

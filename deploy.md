@@ -592,6 +592,10 @@ dc restart backend
 free -h; df -h                # RAM, ổ đĩa
 ```
 
+- Theme Keycloak (`backend/keycloak/themes`) bị bản production cache: `deploy.sh`
+  so mã băm của thư mục với `~/legalmate/.keycloak-theme.sha256` và restart
+  Keycloak khi khác (lần deploy đầu có bước này cũng restart một lần). Sửa
+  theme tay trên server thì `dc restart keycloak`.
 - **Không bao giờ** `docker compose down -v` hay xoá volume: mất DB, file, tài khoản.
 - Caddy báo lỗi chứng chỉ → DNS chưa trỏ đúng; sửa DNS rồi `dc restart caddy`.
 - Keycloak lần chạy đầu bị ngắt giữa chừng (thiếu RAM, tắt máy…) thì các lần sau báo

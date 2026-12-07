@@ -198,9 +198,13 @@ export class UserService {
   }
 
   // Keycloak's own "verify email" mail, its link ending on the sign-in page
-  // of the account's role. A failure is only logged: the account exists, and
+  // of the account's role (`fromApp`: asked for in the mobile app, see
+  // verifiedRedirectUri). A failure is only logged: the account exists, and
   // its owner can ask for the mail again from the sign-in page.
-  async sendVerificationEmail(user: Pick<User, 'keycloakId' | 'role'>) {
+  async sendVerificationEmail(
+    user: Pick<User, 'keycloakId' | 'role'>,
+    fromApp = false,
+  ) {
     if (!user.keycloakId) return;
     try {
       await this.keycloakService.sendVerifyEmail(
@@ -209,6 +213,7 @@ export class UserService {
           this.configService.get<string>('FRONTEND_URL') ??
             'http://localhost:3001',
           user.role,
+          fromApp,
         ),
       );
     } catch (error) {

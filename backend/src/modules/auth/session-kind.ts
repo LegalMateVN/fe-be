@@ -6,6 +6,10 @@ import { isWebAppRequest } from './auth-cookie';
 // The header the mobile app sends with every request.
 export const CLIENT_HEADER = 'x-client';
 
+export function isAppRequest(request: Request): boolean {
+  return request.headers[CLIENT_HEADER] === 'app';
+}
+
 // Which kind of device a sign-in comes from (keycloak-auth.md, "Một phiên
 // cho mỗi loại thiết bị"): the web app by its Origin, the mobile app by
 // X-Client: app. Anything else — scripts, Swagger, the e2e suite's API
@@ -15,5 +19,5 @@ export function sessionKindOf(
   config: ConfigService,
 ): SessionKind | null {
   if (isWebAppRequest(request, config)) return SessionKind.WEB;
-  return request.headers[CLIENT_HEADER] === 'app' ? SessionKind.APP : null;
+  return isAppRequest(request) ? SessionKind.APP : null;
 }

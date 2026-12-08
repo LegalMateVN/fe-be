@@ -43,6 +43,7 @@ Chúng tôi xử lý dữ liệu dựa trên sự đồng ý bạn đưa ra khi 
 - **Nhà cung cấp dịch vụ** xử lý dữ liệu thay mặt chúng tôi, chỉ trong phạm vi cần thiết:
   - Google (Gemini, Vertex AI): xử lý câu hỏi và tệp gửi cho Trợ lý AI;
   - dịch vụ tìm kiếm web: nhận câu truy vấn tìm kiếm khi cơ sở dữ liệu không có văn bản phù hợp;
+  - Google Cloud Vision: khi bạn gửi ảnh một người hoặc một cảnh (ví dụ phiên toà, vụ bắt giữ) để hỏi về vụ việc được báo chí đưa tin mà ảnh không nêu tên ai, chính ảnh đó được gửi đi để tìm các trang đã đăng nó. Chúng tôi chỉ giữ tiêu đề và địa chỉ các trang báo và trang của cơ quan nhà nước trong kết quả để biết đó là vụ việc gì. Ảnh giấy tờ, ảnh chụp tin nhắn hay bài đăng mạng xã hội không được gửi đi theo cách này;
   - PayOS và MoMo: xử lý thanh toán khi bạn nạp tiền;
   - Agora: truyền tín hiệu thời gian thực và âm thanh, hình ảnh cuộc gọi (nội dung tin nhắn không đi qua Agora);
   - Firebase Cloud Messaging (Google): gửi thông báo đẩy tới điện thoại.

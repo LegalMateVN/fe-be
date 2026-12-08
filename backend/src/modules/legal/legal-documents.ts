@@ -14,8 +14,8 @@ export type LegalDocumentSlug = (typeof LEGAL_DOCUMENT_SLUGS)[number];
 // One version for the whole set, stored on the account at sign-up
 // (Users.termsVersion). Bump it, and the effective date, whenever any of
 // the documents changes in substance.
-export const LEGAL_DOCUMENTS_VERSION = '2026-11-24';
-export const LEGAL_DOCUMENTS_EFFECTIVE_DATE = '2026-11-24';
+export const LEGAL_DOCUMENTS_VERSION = '2026-12-08';
+export const LEGAL_DOCUMENTS_EFFECTIVE_DATE = '2026-12-08';
 
 export const LEGAL_DOCUMENT_TITLES: Record<
   LegalDocumentSlug,

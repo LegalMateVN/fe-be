@@ -45,6 +45,7 @@ We process data on the basis of the consent you give at sign-up (consent must be
 - **Service providers** process data on our behalf, only as far as needed:
   - Google (Gemini, Vertex AI): processes questions and files sent to the AI Assistant;
   - a web search service: receives the search query when the database has no relevant document;
+  - Google Cloud Vision: when you send a photo of a person or a scene (a courtroom, an arrest) to ask about a case in the news and nothing in it names anyone, the photo itself is sent to find the pages that published it. We keep only the titles and addresses of news and government pages among the results, to tell which case it is. Photos of documents, chat screenshots or social media posts are never sent this way;
   - PayOS and MoMo: process payments when you top up;
   - Agora: carries real-time signals and call audio/video (message content does not go through Agora);
   - Firebase Cloud Messaging (Google): delivers push notifications to your phone.

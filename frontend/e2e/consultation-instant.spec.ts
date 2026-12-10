@@ -5,7 +5,6 @@ import {
   API_URL,
   apiLogin,
   createApprovedLawyer,
-  creditWallet,
   deleteUserByEmail,
   STRONG_PASSWORD,
   uniqueSuffix,
@@ -85,7 +84,10 @@ test.describe.serial("instant consultations", () => {
       },
     });
     client = await apiLogin(request, clientEmail, STRONG_PASSWORD);
-    await creditWallet(request, client.user.id, 400_000);
+    await request.post(`${API_URL}/admin/wallets/users/${client.user.id}/adjustments`, {
+      headers: { Authorization: `Bearer ${admin.token}` },
+      data: { amount: 400_000, note: "Nạp tiền thử nghiệm" },
+    });
 
     lawyerPage = await (await browser.newContext()).newPage();
     await useSession(lawyerPage, lawyer.session);

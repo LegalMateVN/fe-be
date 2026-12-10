@@ -11,7 +11,6 @@ export function signInPagePath(role: Role): string {
     case Role.LAWYER:
       return '/lawyer/login';
     case Role.ADMIN:
-    case Role.ACCOUNTANT:
       return '/admin/login';
     case Role.USER:
       return '/login';

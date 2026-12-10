@@ -596,12 +596,6 @@ free -h; df -h                # RAM, ổ đĩa
   so mã băm của thư mục với `~/legalmate/.keycloak-theme.sha256` và restart
   Keycloak khi khác (lần deploy đầu có bước này cũng restart một lần). Sửa
   theme tay trên server thì `dc restart keycloak`.
-- **Tài khoản kế toán** (một người, `phase2-data-model.md` §11): sau lần deploy có
-  migration 067, tạo bằng
-  `dc run --rm migrate npm run accountant:create -- --email <mail kế toán> --name "<Họ tên>"`.
-  Keycloak gửi mail đặt mật khẩu (link 3 ngày) tới đúng địa chỉ đó; kế toán tự đặt rồi
-  đăng nhập `https://legalmatevn.id.vn/admin/login`. Đổi người thì thêm `--replace`
-  (khoá tài khoản cũ). Mail không tới → kế toán bấm "Quên mật khẩu" ở trang đó.
 - **Không bao giờ** `docker compose down -v` hay xoá volume: mất DB, file, tài khoản.
 - Caddy báo lỗi chứng chỉ → DNS chưa trỏ đúng; sửa DNS rồi `dc restart caddy`.
 - Keycloak lần chạy đầu bị ngắt giữa chừng (thiếu RAM, tắt máy…) thì các lần sau báo

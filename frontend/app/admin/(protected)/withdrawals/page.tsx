@@ -42,7 +42,6 @@ import {
   WITHDRAWAL_STATUS_LABEL,
 } from "@/lib/withdrawal";
 import * as withdrawalService from "@/services/withdrawal.service";
-import { useAuthStore } from "@/store/auth-store";
 import type { AdminWithdrawal, WithdrawalStatus } from "@/types/withdrawal";
 
 type StatusFilter = "all" | WithdrawalStatus;
@@ -54,11 +53,9 @@ type Decision = {
 // The payout queue (phase2-data-model.md §6). The transfer itself happens
 // at the bank; this screen records it — paying takes the money out of
 // ESCROW for good, refusing puts it straight back in the owner's wallet.
-// Only the accountant pays or refuses; the admin follows the same queue.
 export default function AdminWithdrawalsPage() {
   const { t, locale } = useTranslation();
   useDocumentTitle(`${t("adminWithdrawals.title")} · LegalMateVN`);
-  const canPay = useAuthStore((state) => state.user?.role) === "accountant";
 
   const [status, setStatus] = useState<StatusFilter>("pending");
   const [decision, setDecision] = useState<Decision>(null);
@@ -90,11 +87,7 @@ export default function AdminWithdrawalsPage() {
         <div>
           <h1 className="text-2xl font-bold">{t("adminWithdrawals.title")}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {t(
-              canPay
-                ? "adminWithdrawals.subtitle"
-                : "adminWithdrawals.subtitleViewOnly",
-            )}
+            {t("adminWithdrawals.subtitle")}
           </p>
         </div>
         <div className="flex flex-wrap items-end gap-3">
@@ -146,11 +139,9 @@ export default function AdminWithdrawalsPage() {
                 <TableHead>{t("adminWithdrawals.amount")}</TableHead>
                 <TableHead>{t("adminWithdrawals.bank")}</TableHead>
                 <TableHead>{t("common.statusLabel")}</TableHead>
-                {canPay && (
-                  <TableHead className="text-right">
-                    {t("common.actions")}
-                  </TableHead>
-                )}
+                <TableHead className="text-right">
+                  {t("common.actions")}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -183,7 +174,7 @@ export default function AdminWithdrawalsPage() {
                         )}
                       </span>
                     </span>
-                    {/* The full number and name: the accountant types them into
+                    {/* The full number and name: the admin types them into
                         their banking app. */}
                     <span className="block text-xs text-muted-foreground">
                       {request.bankSnapshot.accountNumber} ·{" "}
@@ -218,7 +209,6 @@ export default function AdminWithdrawalsPage() {
                       </span>
                     )}
                   </TableCell>
-                  {canPay && (
                   <TableCell className="text-right whitespace-nowrap">
                     {request.status === "pending" && (
                       <span className="inline-flex gap-2">
@@ -257,7 +247,6 @@ export default function AdminWithdrawalsPage() {
                       </span>
                     )}
                   </TableCell>
-                  )}
                 </TableRow>
               ))}
             </TableBody>

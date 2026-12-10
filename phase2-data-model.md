@@ -51,7 +51,6 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Trợ lý AI biết người hỏi (3/12/2026) | ✅ fe-be PR #147, ai PR #57. Mọi câu hỏi gửi kèm tên và vai trò lấy từ tài khoản (`asker_name`, `persona` cả khi là khách): hỏi "tôi tên gì" trả lời đúng tên; khách tự xưng "tôi là luật sư…" vẫn được trả lời như khách (muốn dùng chức năng luật sư thì đăng nhập tài khoản luật sư). Hướng dẫn của trợ lý ghi rõ chỗ bấm vào trang Hướng dẫn sử dụng (menu Hướng dẫn, menu tài khoản, chân trang; luật sư: ô tên cuối thanh menu trái; app: tab Tài khoản) |
 | — | Xác nhận email khi đăng ký từ app (7/12/2026) | ✅ fe-be PR #160, ai PR #71 (không thêm migration, không cần build lại APK). Hùng thấy lúc demo: đăng ký trên app, bấm link xác nhận trong mail trên điện thoại thì về trang đăng nhập web. Nay đăng ký (hoặc bấm "Gửi lại") từ app (`X-Client: app`) thì link xác nhận mang `&app=1`: trên Android và iPhone trang xác nhận của Keycloak hiện một nút "Mở ứng dụng LegalMateVN" mở app vào màn đăng nhập "Email đã được xác nhận" (Android chưa cài app thì sang web), trên máy tính chỉ nhắc quay lại app; đăng ký trên web giữ nguyên. `deploy.sh` restart Keycloak khi theme đổi. Hướng dẫn của trợ lý AI nói thêm bước này. Chi tiết ở [`keycloak-auth.md`](./keycloak-auth.md) mục "Xác nhận email từ app" |
 | — | Chính sách bảo mật: tìm ngược bằng ảnh (8/12/2026) | ✅ fe-be PR #162. Mục 4 thêm Google Cloud Vision (ai PR #84, `IMAGE_SOURCE_ENABLED`, bật trên server 8/12): ảnh một người/cảnh hỏi về vụ việc trên báo mà không nêu tên ai được gửi đi tìm trang đã đăng; chỉ giữ tiêu đề + địa chỉ trang báo và `.gov.vn`; ảnh giấy tờ, tin nhắn, bài mạng xã hội không gửi. `LEGAL_DOCUMENTS_VERSION` → 2026-12-08 (tài khoản cũ không bị hỏi lại) |
-| — | Vai trò kế toán (9/12/2026) | ✅ fe-be PR #164 (migration 067). Bước K1 của kế hoạch kế toán + voucher: vai `accountant`, đúng một kế toán đang hoạt động, tạo bằng `npm run accountant:create` (kế toán tự đặt mật khẩu từ mail Keycloak), đăng nhập `/admin/login` và chỉ thấy Tài chính / Hóa đơn / Rút tiền. Điều chỉnh ví và xử lý lệnh rút chỉ kế toán làm; admin chỉ xem. Chi tiết ở [§11](#11-kế-toán). Kế hoạch các bước sau và chia việc Hoàng / Hùng ở [`accountant-voucher.md`](./accountant-voucher.md) |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
@@ -1979,53 +1978,3 @@ chỉ trang đang mở. Hệ thống tương tự chỉ có bảng trơn một s
   email khi dữ liệu rất lớn; nút lọc dựng sẵn trên hàng tiêu đề (trong Excel
   bấm Ctrl+Shift+L).
 
-## 11. Kế toán
-
-Nền tảng có đúng **một admin và một kế toán** (khoá luận không cần trang quản
-lý nhân viên). Kế toán chịu trách nhiệm về tiền chạy ra/vào bằng tay; admin
-vận hành phần còn lại và chỉ **xem** tiền.
-
-- **Vai `accountant`** (migration 067). Partial unique index
-  `UQ_Users_one_active_accountant` chỉ cho một kế toán chưa khoá, chưa xoá.
-  Admin và kế toán là **nhân viên** (`STAFF_ROLES`): không nằm trong danh sách
-  và số đếm người dùng, không có ví, không xoá được
-  (`user.staffCannotBeDeleted`), không dùng app mobile.
-- **Tạo tài khoản**: `npm run accountant:create -- --email … --name "…"`
-  (server: `deploy.md` §7.8). Không có mật khẩu mặc định: Keycloak gửi mail
-  **Đặt mật khẩu** (`execute-actions-email` `UPDATE_PASSWORD`, link 3 ngày, theme
-  tiếng Việt), kế toán tự chọn mật khẩu rồi về `/admin/login?passwordSet=1`.
-  Admin không biết mật khẩu, nên thao tác ghi tên kế toán là của đúng người.
-  Link hết hạn thì bấm "Quên mật khẩu" ở `/admin/login`.
-- **Đổi người**: thêm `--replace` — tài khoản cũ bị **khoá** (giữ lại, không
-  xoá, vì các thao tác cũ vẫn ghi tên nó) và đăng xuất khỏi mọi phiên, rồi mới
-  tạo tài khoản mới. Không có `--replace` thì script từ chối khi đã có kế toán.
-- **Đăng nhập** ở `/admin/login` (cùng trang với admin, backend nhận cả hai
-  vai ở cổng này; cổng khách/luật sư báo "dùng trang quản trị"), vào
-  `/admin/finance`. Menu chỉ có Tài chính, Hóa đơn, Rút tiền (và trang tài
-  khoản); trang admin khác, trang công khai đều đưa về Tài chính. Không có
-  trợ lý AI và tiến độ upload văn bản của admin.
-- **Phân quyền** (`@Roles` ở controller, method ghi đè class):
-
-  | Việc | Admin | Kế toán |
-  |---|---|---|
-  | Xem tài chính, sổ giao dịch, hoá đơn, lệnh rút, ví một người | ✅ | ✅ |
-  | Điều chỉnh ví (`POST /admin/wallets/users/:id/adjustments`) | — | ✅ |
-  | Đã chuyển / Chi qua PayOS / Từ chối lệnh rút | — | ✅ |
-  | Danh sách người dùng, luật sư, phiên tư vấn… | ✅ | — |
-
-  Kế toán không có danh sách người dùng: nút **Điều chỉnh ví** ở trang Tài
-  chính mở hộp tìm ví theo tên/email (`GET /admin/wallets/owners?search=`, tối
-  đa 10 kết quả, chỉ khách và luật sư). Ở trang Người dùng, nút ví của admin
-  chỉ mở số dư để xem.
-- **Thông báo** lệnh rút mới và chi PayOS lỗi gửi cả admin và kế toán
-  (`notifyFinanceStaff`).
-- **Kiểm tra**: jest `login-portal.spec`, `accountant-account.spec`,
-  `keycloak.service.spec`; Playwright `accountant.spec.ts` (menu, cổng đăng
-  nhập, admin chỉ xem), `wallet.spec.ts` (kế toán điều chỉnh từ trang Tài
-  chính), `withdrawal.spec.ts` (kế toán từ chối/chi). `e2e/global-setup.ts` tạo
-  kế toán e2e bằng chính script và link trong Mailpit ở lần chạy đầu.
-- **Bước sau**: kế hoạch đầy đủ (kế toán, voucher, ưu đãi phí luật sư) và
-  chia việc Hoàng / Hùng ở [`accountant-voucher.md`](./accountant-voucher.md):
-  K2 nhật ký thao tác (Hoàng), K3 chi hàng loạt qua PayOS, V1 quỹ khuyến mãi +
-  chiến dịch, K4 chi tay theo lô, V4 báo cáo (Hùng), L1 ưu đãi luật sư mới,
-  V2–V3 phát và dùng voucher, L2 (Hoàng).

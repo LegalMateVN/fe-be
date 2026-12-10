@@ -76,8 +76,7 @@ class _GoogleSignInSectionState extends ConsumerState<GoogleSignInSection> {
       final data = error.data;
       _error = switch (data is Map ? data['accountRole'] : null) {
         'lawyer' => l10n.googleLawyerUsePassword,
-        'admin' ||
-        'accountant' => l10n.adminUseWeb('${Env.webBaseUrl}/admin/login'),
+        'admin' => l10n.adminUseWeb('${Env.webBaseUrl}/admin/login'),
         _ => error.message ?? l10n.connectionError,
       };
     } finally {

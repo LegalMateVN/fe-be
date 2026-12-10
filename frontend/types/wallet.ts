@@ -42,11 +42,3 @@ export interface WalletAdjustmentPayload {
   amount: number;
   note: string;
 }
-
-// A client or lawyer the accountant can pick to adjust a wallet.
-export interface WalletOwner {
-  id: number;
-  name: string;
-  email: string;
-  role: "user" | "lawyer";
-}

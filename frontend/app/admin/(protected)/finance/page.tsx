@@ -17,9 +17,6 @@ import { useEffect, useState } from "react";
 
 import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { WalletAdjustDialog } from "@/components/wallet/wallet-adjust-dialog";
-import { WalletOwnerPicker } from "@/components/wallet/wallet-owner-picker";
 import { FilterSelect } from "@/components/ui/filter-select";
 import { Pagination } from "@/components/ui/pagination";
 import {
@@ -43,34 +40,26 @@ import { cn } from "@/lib/utils";
 import { CONSULTATION_STATUS_LABEL } from "@/lib/consultation";
 import { WALLET_TRANSACTION_LABEL } from "@/lib/wallet";
 import * as financeService from "@/services/finance.service";
-import { useAuthStore } from "@/store/auth-store";
 import type {
   FinanceSummary,
   FinanceTransaction,
   HeldConsultation,
 } from "@/types/finance";
-import type { WalletOwner, WalletTransactionType } from "@/types/wallet";
+import type { WalletTransactionType } from "@/types/wallet";
 
 type TypeFilter = "all" | WalletTransactionType;
 
 // Where the platform's money is and everything that moved it
-// (phase2-data-model.md §6). The figures are read-only; the one thing done
-// from here is the accountant's wallet adjustment, since the accountant has
-// no user list to start it from.
+// (phase2-data-model.md §6). Read-only: money is moved from the wallet,
+// top-up and withdrawal screens, never from here.
 export default function AdminFinancePage() {
   const { t, locale } = useTranslation();
   useDocumentTitle(`${t("adminFinance.title")} · LegalMateVN`);
-  const canAdjust = useAuthStore((state) => state.user?.role) === "accountant";
 
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [summaryError, setSummaryError] = useState<string | null>(null);
   const [type, setType] = useState<TypeFilter>("all");
   const exportExcel = useExcelExport();
-  const [pickingOwner, setPickingOwner] = useState(false);
-  const [walletOwner, setWalletOwner] = useState<WalletOwner | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  // Bumped after an adjustment so the totals are read again.
-  const [summaryVersion, setSummaryVersion] = useState(0);
 
   useEffect(() => {
     let ignore = false;
@@ -89,9 +78,9 @@ export default function AdminFinancePage() {
     };
     // t only changes with the locale; the totals don't need a refetch then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [summaryVersion]);
+  }, []);
 
-  const { items, meta, page, limit, setPage, isLoading, error, refetch } =
+  const { items, meta, page, limit, setPage, isLoading, error } =
     usePaginatedQuery<FinanceTransaction>({
       queryFn: (params) =>
         financeService.getFinanceTransactions({
@@ -125,35 +114,10 @@ export default function AdminFinancePage() {
             {t("adminFinance.subtitle")}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {canAdjust && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                setNotice(null);
-                setPickingOwner(true);
-              }}
-            >
-              <Wallet className="size-4" />
-              {t("adminWallet.actionTitle")}
-            </Button>
-          )}
-          <ExportExcelButton
-            onExport={async () => exportExcel(await financeReport(t, type))}
-          />
-        </div>
+        <ExportExcelButton
+          onExport={async () => exportExcel(await financeReport(t, type))}
+        />
       </div>
-
-      {notice ? (
-        <p
-          className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
-          role="status"
-          data-testid="finance-notice"
-        >
-          <CheckCircle2 className="size-4 shrink-0" />
-          {notice}
-        </p>
-      ) : null}
 
       {summaryError ? <ErrorBox message={summaryError} /> : null}
 
@@ -485,30 +449,6 @@ export default function AdminFinancePage() {
           onPageChange={setPage}
         />
       )}
-
-      <WalletOwnerPicker
-        open={pickingOwner}
-        onClose={() => setPickingOwner(false)}
-        onPick={(owner) => {
-          setPickingOwner(false);
-          setWalletOwner(owner);
-        }}
-      />
-      <WalletAdjustDialog
-        key={walletOwner?.id ?? "closed"}
-        user={walletOwner}
-        onClose={() => setWalletOwner(null)}
-        onAdjusted={(owner, adjusted) => {
-          setNotice(
-            interpolate(t("adminWallet.success"), {
-              email: owner.email,
-              balance: formatVnd(adjusted.balance, locale),
-            }),
-          );
-          setSummaryVersion((version) => version + 1);
-          refetch();
-        }}
-      />
     </div>
   );
 }

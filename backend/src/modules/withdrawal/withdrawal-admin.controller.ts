@@ -26,13 +26,13 @@ import {
 import { AdminWithdrawalResponse } from './withdrawal.mapper';
 import { WithdrawalService } from './withdrawal.service';
 
-// The payout queue. The accountant decides either way; the transfer itself
-// is made by hand and recorded here, or handed to PayOS (§3.3, "Chi hộ tự
-// động"). The admin only looks: moving money is the accountant's job.
+// The payout queue. The admin decides either way; the transfer itself is
+// made by hand and recorded here, or handed to PayOS (§3.3, "Chi hộ tự
+// động").
 @ApiTags('Withdrawals Admin')
 @Controller('admin/withdrawals')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.ADMIN, Role.ACCOUNTANT)
+@Roles(Role.ADMIN)
 @ApiBearerAuth()
 export class WithdrawalAdminController {
   constructor(private readonly withdrawalService: WithdrawalService) {}
@@ -52,7 +52,6 @@ export class WithdrawalAdminController {
   }
 
   @Post(':id/pay')
-  @Roles(Role.ACCOUNTANT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Mark a request as paid',
@@ -60,11 +59,11 @@ export class WithdrawalAdminController {
       'Do this only after the bank transfer went through; the money leaves ESCROW for good.',
   })
   async pay(
-    @CurrentUser() accountant: User,
+    @CurrentUser() admin: User,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: PayWithdrawalDto,
   ): Promise<ResponseData<AdminWithdrawalResponse>> {
-    const request = await this.withdrawalService.pay(id, accountant.id, dto);
+    const request = await this.withdrawalService.pay(id, admin.id, dto);
     return new ResponseData(request, HttpStatus.OK, HttpMessage.OK);
   }
 
@@ -81,7 +80,6 @@ export class WithdrawalAdminController {
   }
 
   @Post(':id/payout')
-  @Roles(Role.ACCOUNTANT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Send the transfer to PayOS',
@@ -89,25 +87,24 @@ export class WithdrawalAdminController {
       'The money stays in ESCROW until PayOS reports the transfer arrived; a request whose payout failed comes back to the queue with the reason.',
   })
   async payout(
-    @CurrentUser() accountant: User,
+    @CurrentUser() admin: User,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<AdminWithdrawalResponse>> {
-    const request = await this.withdrawalService.sendPayout(id, accountant.id);
+    const request = await this.withdrawalService.sendPayout(id, admin.id);
     return new ResponseData(request, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Post(':id/reject')
-  @Roles(Role.ACCOUNTANT)
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary: 'Refuse a request and give the money back',
   })
   async reject(
-    @CurrentUser() accountant: User,
+    @CurrentUser() admin: User,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: RejectWithdrawalDto,
   ): Promise<ResponseData<AdminWithdrawalResponse>> {
-    const request = await this.withdrawalService.reject(id, accountant.id, dto);
+    const request = await this.withdrawalService.reject(id, admin.id, dto);
     return new ResponseData(request, HttpStatus.OK, HttpMessage.OK);
   }
 }

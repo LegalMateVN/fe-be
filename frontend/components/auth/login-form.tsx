@@ -20,12 +20,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { startSession } from "@/lib/auth-session";
 import type { TranslationKey } from "@/lib/i18n/translations";
-import {
-  homePathFor,
-  loginPathFor,
-  type Role,
-  type SignInPortal,
-} from "@/lib/portal";
+import { homePathFor, loginPathFor, type Role } from "@/lib/portal";
 import { getEmailError, getRequiredError } from "@/lib/validation";
 import { login as loginRequest } from "@/services/auth.service";
 import type { AuthUser } from "@/types/auth";
@@ -34,7 +29,6 @@ const GO_TO_PORTAL: Record<Role, TranslationKey> = {
   user: "login.goToUserPortal",
   lawyer: "login.goToLawyerPortal",
   admin: "login.goToAdminPortal",
-  accountant: "login.goToAdminPortal",
 };
 
 type ForbiddenLogin = {
@@ -64,8 +58,7 @@ function isEmailNotVerified(err: unknown): boolean {
 // The email/password form of the three sign-in pages (/login,
 // /lawyer/login, /admin/login); each page draws its own frame around it.
 // Someone already signed in on this portal is sent straight to its home.
-// The link in the confirmation email lands here with ?verified=1, the
-// accountant's set-password email with ?passwordSet=1.
+// The link in the confirmation email lands here with ?verified=1.
 export function LoginForm({
   portal,
   emailLabel,
@@ -75,7 +68,7 @@ export function LoginForm({
   submittingLabel,
   onLoggedIn,
 }: {
-  portal: SignInPortal;
+  portal: Role;
   emailLabel?: string;
   emailPlaceholder?: string;
   passwordPlaceholder?: string;
@@ -129,9 +122,7 @@ export function LoginForm({
       if (onLoggedIn) {
         onLoggedIn(loggedInUser);
       } else {
-        // The account's own home: the admin sign-in page serves the
-        // accountant too, whose home is another page.
-        router.push(homePathFor(loggedInUser.role));
+        router.push(homePathFor(portal));
       }
     } catch (err: unknown) {
       setError(getApiErrorMessage(err) || t("common.connectionError"));
@@ -260,18 +251,10 @@ export function LoginForm({
 }
 
 // The link in the confirmation email ends on the sign-in page with
-// ?verified=1 (keycloak-auth.md); the accountant's set-password email with
-// ?passwordSet=1 (npm run accountant:create).
+// ?verified=1 (keycloak-auth.md).
 function VerifiedNotice() {
   const { t } = useTranslation();
-  const params = useSearchParams();
-  const message =
-    params.get("verified") === "1"
-      ? t("verifyEmail.verified")
-      : params.get("passwordSet") === "1"
-        ? t("login.passwordSet")
-        : null;
-  if (!message) return null;
+  if (useSearchParams().get("verified") !== "1") return null;
 
   return (
     <div
@@ -279,7 +262,7 @@ function VerifiedNotice() {
       className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
     >
       <CheckCircle2 className="size-5 shrink-0" />
-      <p>{message}</p>
+      <p>{t("verifyEmail.verified")}</p>
     </div>
   );
 }

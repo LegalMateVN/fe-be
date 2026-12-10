@@ -38,9 +38,7 @@ export const GOOGLE_IDP_ALIAS = 'google';
 export interface NewKeycloakUser {
   email: string;
   name: string;
-  // Left out for an account whose owner sets it from an email
-  // (sendSetPasswordEmail), so nobody else ever knows it.
-  password?: string;
+  password: string;
   emailVerified: boolean;
   // Language of the verification email ("vi" / "en").
   locale: string;
@@ -190,10 +188,9 @@ export class KeycloakService {
       enabled: true,
       emailVerified: user.emailVerified,
       attributes: { locale: [user.locale] },
-      credentials:
-        user.password === undefined
-          ? []
-          : [{ type: 'password', value: user.password, temporary: false }],
+      credentials: [
+        { type: 'password', value: user.password, temporary: false },
+      ],
     });
     if (response.status === 409) throw new KeycloakConflictError();
     expectStatus(response, 201, 'create user');
@@ -234,26 +231,6 @@ export class KeycloakService {
       `/users/${id}/send-verify-email?${query.toString()}`,
     );
     expectStatus(response, 204, 'send verify email');
-  }
-
-  // Keycloak's "Update password" mail: the link lets the owner choose a
-  // password, then goes on to redirectUri. Valid for `lifespanSeconds`.
-  async sendSetPasswordEmail(
-    id: string,
-    redirectUri: string,
-    lifespanSeconds: number,
-  ): Promise<void> {
-    const query = new URLSearchParams({
-      client_id: this.clientId(),
-      redirect_uri: redirectUri,
-      lifespan: String(lifespanSeconds),
-    });
-    const response = await this.admin(
-      'PUT',
-      `/users/${id}/execute-actions-email?${query.toString()}`,
-      ['UPDATE_PASSWORD'],
-    );
-    expectStatus(response, 204, 'send set-password email');
   }
 
   async isEmailVerified(id: string): Promise<boolean> {

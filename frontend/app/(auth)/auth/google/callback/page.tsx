@@ -83,7 +83,6 @@ const GO_TO_PORTAL: Record<Role, TranslationKey> = {
   user: "login.goToUserPortal",
   lawyer: "login.goToLawyerPortal",
   admin: "login.goToAdminPortal",
-  accountant: "login.goToAdminPortal",
 };
 
 // Where Keycloak sends the browser back after Google (keycloak-auth.md,

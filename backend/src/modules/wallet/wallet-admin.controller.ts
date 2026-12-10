@@ -18,23 +18,14 @@ import { HttpMessage, Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { User } from '../user/entities/user.entity';
-import {
-  CreateWalletAdjustmentDto,
-  WalletOwnerQueryDto,
-} from './dto/wallet.dto';
-import {
-  WalletOwnerResponse,
-  WalletSummary,
-  WalletTransactionResponse,
-} from './wallet.mapper';
+import { CreateWalletAdjustmentDto } from './dto/wallet.dto';
+import { WalletSummary, WalletTransactionResponse } from './wallet.mapper';
 import { WalletService } from './wallet.service';
 
-// A user's wallet seen from /admin. Both admin and accountant can look;
-// only the accountant moves money by hand.
 @ApiTags('Wallet Admin')
 @Controller('admin/wallets/users/:userId')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.ADMIN, Role.ACCOUNTANT)
+@Roles(Role.ADMIN)
 @ApiBearerAuth()
 export class WalletAdminController {
   constructor(private readonly walletService: WalletService) {}
@@ -68,48 +59,21 @@ export class WalletAdminController {
   }
 
   @Post('adjustments')
-  @Roles(Role.ACCOUNTANT)
   @ApiOperation({
     summary: "Credit or debit a user's available balance by hand",
     description:
       'For demos before top-ups exist and for corrections. The note is shown to the user.',
   })
   async adjust(
-    @CurrentUser() accountant: User,
+    @CurrentUser() admin: User,
     @Param('userId', ParseIntPipe) userId: number,
     @Body() dto: CreateWalletAdjustmentDto,
   ): Promise<ResponseData<WalletSummary>> {
-    const summary = await this.walletService.adjust(userId, accountant.id, dto);
+    const summary = await this.walletService.adjust(userId, admin.id, dto);
     return new ResponseData(
       summary,
       HttpStatus.CREATED,
       'wallet.adjustSuccess',
-    );
-  }
-}
-
-// The accountant's way to the wallet to adjust: the finance page has no user
-// list, so it looks the account up by name or email.
-@ApiTags('Wallet Admin')
-@Controller('admin/wallets/owners')
-@UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.ACCOUNTANT)
-@ApiBearerAuth()
-export class WalletOwnerAdminController {
-  constructor(private readonly walletService: WalletService) {}
-
-  @Get()
-  @ApiOperation({
-    summary: 'Find clients and lawyers by name or email (at most 10)',
-  })
-  async search(
-    @Query() query: WalletOwnerQueryDto,
-  ): Promise<ResponseData<WalletOwnerResponse[]>> {
-    const owners = await this.walletService.searchOwners(query.search);
-    return new ResponseData<WalletOwnerResponse[]>(
-      owners,
-      HttpStatus.OK,
-      HttpMessage.OK,
     );
   }
 }

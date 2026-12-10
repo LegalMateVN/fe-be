@@ -147,9 +147,9 @@ export class WithdrawalService {
         amount: saved.amount,
         feeAmount: saved.feeAmount,
       });
-      // The payout queue is a screen the accountant has to think to open, so
-      // the bell is what makes a waiting request visible at all.
-      await this.notificationService.notifyFinanceStaff(
+      // The payout queue is a screen an admin has to think to open, so the
+      // bell is what makes a waiting request visible at all.
+      await this.notificationService.notifyAdmins(
         NotificationType.WITHDRAWAL_REQUESTED,
         {
           withdrawalId: saved.id,
@@ -475,15 +475,14 @@ export class WithdrawalService {
     });
   }
 
-  // One bell per failed payout, to the accountant and the admin: the
-  // request is back in the queue and only a person can decide whether to
-  // try again.
+  // One bell per failed payout, to every admin: the request is back in
+  // their queue and only a person can decide whether to try again.
   private async notifyPayoutFailed(
     manager: EntityManager,
     request: WithdrawalRequest,
     reason: string,
   ): Promise<void> {
-    await this.notificationService.notifyFinanceStaff(
+    await this.notificationService.notifyAdmins(
       NotificationType.WITHDRAWAL_PAYOUT_FAILED,
       {
         withdrawalId: request.id,

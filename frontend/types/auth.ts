@@ -8,7 +8,7 @@ export interface AuthUser {
   avatarUrl?: string | null;
   created_At?: string;
   updated_At?: string;
-  role: "user" | "admin" | "lawyer" | "accountant";
+  role: "user" | "admin" | "lawyer";
 }
 
 export interface LoginPayload {

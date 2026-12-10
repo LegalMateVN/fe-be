@@ -13,7 +13,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
-import { isStaffRole, Role, STAFF_ROLES } from 'src/global/globalEnum';
+import { Role } from 'src/global/globalEnum';
 import { getCurrentLocale } from 'src/i18n/locale-context';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
@@ -416,12 +416,12 @@ export class UserService {
   }
 
   async findAll(query: QueryUserDto): Promise<Paginated<User>> {
-    // The platform's own admin and accountant aren't managed here: the list
-    // only shows clients and lawyers — filtered right in the query so
-    // pagination/totals come out correct.
+    // The system is only meant to have a single admin, and the user
+    // management list should only show regular users — filtered right in
+    // the query so pagination/totals come out correct.
     const qb = this.userRepository
       .createQueryBuilder('user')
-      .where('user.role NOT IN (:...staffRoles)', { staffRoles: STAFF_ROLES });
+      .where('user.role != :adminRole', { adminRole: Role.ADMIN });
 
     if (query.search?.trim()) {
       const search = `%${query.search.trim()}%`;
@@ -613,8 +613,8 @@ export class UserService {
     if (!user) {
       return false;
     }
-    if (isStaffRole(user.role)) {
-      throw new ForbiddenException(t('user.staffCannotBeDeleted'));
+    if (user.role === Role.ADMIN) {
+      throw new ForbiddenException(t('user.adminCannotBeDeleted'));
     }
     // Money and unfinished consultations come first (§7): deleting blocks
     // the account at once, so whatever is left in the wallet could never be
@@ -660,8 +660,8 @@ export class UserService {
   ): Promise<ForcedDeletion | null> {
     const user = await this.userRepository.findOneBy({ id });
     if (!user) return null;
-    if (isStaffRole(user.role)) {
-      throw new ForbiddenException(t('user.staffCannotBeDeleted'));
+    if (user.role === Role.ADMIN) {
+      throw new ForbiddenException(t('user.adminCannotBeDeleted'));
     }
     if ((await this.cancellations.countDisputes(id)) > 0) {
       throw new BadRequestException(t('user.deletionBlockedByDispute'));

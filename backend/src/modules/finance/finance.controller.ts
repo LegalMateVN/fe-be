@@ -18,7 +18,7 @@ import { FinanceService } from './finance.service';
 @ApiTags('Finance Admin')
 @Controller('admin/finance')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.ADMIN, Role.ACCOUNTANT)
+@Roles(Role.ADMIN)
 @ApiBearerAuth()
 export class FinanceController {
   constructor(private readonly financeService: FinanceService) {}

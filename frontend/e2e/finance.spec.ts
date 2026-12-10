@@ -1,16 +1,9 @@
-import {
-  expect,
-  test,
-  type APIRequestContext,
-  type Page,
-} from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 
 import {
-  accountantSession,
   adminSession,
   API_URL,
   createApprovedLawyer,
-  creditWallet,
   deleteUserByEmail,
   STRONG_PASSWORD,
   uniqueSuffix,
@@ -59,7 +52,6 @@ test.describe("admin finance", () => {
   });
 
   test("deletes an account that still holds money and records the refund", async ({
-    browser,
     page,
     request,
   }) => {
@@ -68,15 +60,10 @@ test.describe("admin finance", () => {
     await registerUser(request, email);
 
     try {
-      const accountantPage = await (await browser.newContext()).newPage();
-      await useSession(accountantPage, accountantSession());
-      await creditFromFinancePage(accountantPage, email, 250_000);
-      await accountantPage.context().close();
+      await useSession(page, adminSession());
+      await creditWallet(page, email, 250_000);
 
       // A plain delete is refused, and the dialog says why.
-      await useSession(page, adminSession());
-      await page.goto("/admin/users");
-      await page.getByPlaceholder("Tìm theo tên, email hoặc SĐT...").fill(email);
       const row = page.getByTestId(`user-row-${email}`);
       await row.getByRole("button", { name: "Xoá tài khoản" }).click();
       await page
@@ -148,11 +135,12 @@ test.describe("admin finance", () => {
       return (await wallet.json()).data.balance as number;
     };
     const adjust = (amount: number) =>
-      creditWallet(
-        request,
-        client.user.id,
-        amount,
-        "Nạp tiền thử nghiệm xoá cưỡng bức",
+      request.post(
+        `${API_URL}/admin/wallets/users/${client.user.id}/adjustments`,
+        {
+          headers: adminHeaders,
+          data: { amount, note: "Nạp tiền thử nghiệm xoá cưỡng bức" },
+        },
       );
 
     const before = await balanceOf();
@@ -295,28 +283,20 @@ async function registerUser(request: APIRequestContext, email: string) {
   }
 }
 
-// The way the accountant credits a wallet: "Điều chỉnh ví" on the finance
-// page, the account found by its email (the accountant has no user list).
-async function creditFromFinancePage(
-  page: Page,
-  email: string,
-  amount: number,
-) {
-  await page.goto("/admin/finance");
-  await page.getByRole("button", { name: "Điều chỉnh ví" }).click();
-  const picker = page.getByRole("dialog");
-  await picker.getByLabel("Tên hoặc email").fill(email);
-  await picker
-    .getByTestId("wallet-owner-results")
-    .getByRole("button", { name: email })
+// Through the admin's wallet dialog, the only way to put money in a wallet
+// without paying a gateway.
+async function creditWallet(page: Page, email: string, amount: number) {
+  await page.goto("/admin/users");
+  await page.getByPlaceholder("Tìm theo tên, email hoặc SĐT...").fill(email);
+  await page
+    .getByTestId(`user-row-${email}`)
+    .getByRole("button", { name: "Điều chỉnh ví" })
     .click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText(email);
   await dialog.getByLabel("Số tiền (VND)").fill(String(amount));
   await dialog
     .getByLabel("Lý do (người dùng sẽ thấy)")
     .fill("Nạp tiền thử nghiệm cho e2e tài chính");
   await dialog.getByRole("button", { name: "Xác nhận" }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByTestId("finance-notice")).toContainText(email);
 }

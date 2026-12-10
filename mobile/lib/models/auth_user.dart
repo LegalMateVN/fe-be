@@ -1,4 +1,6 @@
-// Mirrors AuthUser in frontend/types/auth.ts.
+// Mirrors AuthUser in frontend/types/auth.ts. `admin` stands for the
+// platform's staff: the admin and the accountant both work on the web and
+// are turned away by the app, so it never needs to tell them apart.
 enum UserRole {
   user,
   lawyer,
@@ -6,7 +8,7 @@ enum UserRole {
 
   static UserRole parse(Object? value) => switch (value) {
     'lawyer' => UserRole.lawyer,
-    'admin' => UserRole.admin,
+    'admin' || 'accountant' => UserRole.admin,
     _ => UserRole.user,
   };
 }

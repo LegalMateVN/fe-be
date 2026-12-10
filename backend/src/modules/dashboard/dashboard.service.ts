@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Model } from 'mongoose';
 import { In, Repository } from 'typeorm';
-import { Role } from 'src/global/globalEnum';
+import { isStaffRole, STAFF_ROLES } from 'src/global/globalEnum';
 import { ChatMessage } from '../chat-messages/schemas/chat-message.schema';
 import { ChatSession } from '../chat-session/entities/chat-session.entity';
 import { Document } from '../document/entities/document.entity';
@@ -357,7 +357,7 @@ export class DashboardService {
   private countUsers(start?: Date, end?: Date): Promise<number> {
     const qb = this.userRepository
       .createQueryBuilder('user')
-      .where('user.role != :adminRole', { adminRole: Role.ADMIN });
+      .where('user.role NOT IN (:...staffRoles)', { staffRoles: STAFF_ROLES });
 
     if (start) qb.andWhere('user.created_At >= :start', { start });
     if (end) qb.andWhere('user.created_At < :end', { end });
@@ -724,11 +724,11 @@ export class DashboardService {
     >();
 
     for (const session of sessions) {
-      // Excludes admin — matching how countUsers() above leaves the admin
+      // Excludes the staff — matching how countUsers() above leaves them
       // out of the total user count. An admin often chats to test
       // features themselves; counting that into "top active users" would
       // make this table misrepresent real end-user activity.
-      if (!session.user || session.user.role === Role.ADMIN) continue;
+      if (!session.user || isStaffRole(session.user.role)) continue;
       const count = countBySessionId.get(session.id) ?? 0;
       const existing = byUser.get(session.user.id);
       if (existing) {

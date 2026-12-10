@@ -42,7 +42,8 @@ import type { AuthUser } from "@/types/auth";
 import type { SignInMethods, User as UserProfile } from "@/types/user";
 import { useTranslation } from "@/hooks/use-translation";
 import type { Locale } from "@/store/locale-store";
-import { translate } from "@/lib/i18n/translations";
+import { translate, type TranslationKey } from "@/lib/i18n/translations";
+import { isStaffRole } from "@/lib/portal";
 
 function formatDateForInput(value?: string) {
   if (!value) {
@@ -82,6 +83,13 @@ function toAuthUser(user: UserProfile): AuthUser {
     role: user.role || "user",
   };
 }
+
+const ROLE_LABEL: Record<AuthUser["role"], TranslationKey> = {
+  user: "common.user",
+  lawyer: "profile.roleLawyer",
+  admin: "profile.roleAdmin",
+  accountant: "profile.roleAccountant",
+};
 
 const AVATAR_ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const AVATAR_MAX_SIZE_BYTES = 3 * 1024 * 1024;
@@ -382,11 +390,7 @@ export function AccountSettings() {
               </p>
               <Badge variant="outline" className="mt-3 gap-1.5">
                 <ShieldCheck className="size-3.5" />
-                {user.role === "admin"
-                  ? t("profile.roleAdmin")
-                  : user.role === "lawyer"
-                    ? t("profile.roleLawyer")
-                    : t("common.user")}
+                {t(ROLE_LABEL[user.role])}
               </Badge>
               {avatarUrl && (
                 <button
@@ -649,7 +653,7 @@ export function AccountSettings() {
             />
           )}
 
-          {user.role !== "admin" && signInMethods && (
+          {!isStaffRole(user.role) && signInMethods && (
             <DeleteAccountSection hasPassword={signInMethods.password} />
           )}
         </div>

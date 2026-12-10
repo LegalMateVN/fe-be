@@ -11,18 +11,32 @@
        back to the app. A button, not a redirect: browsers open an app only
        from a tap (keycloak-auth.md, "Xác nhận email từ app");
      - a page without its own header says "Email verification" instead of
-       repeating the message as a title. -->
+       repeating the message as a title;
+     - the accountant's set-password mail (npm run accountant:create) goes
+       through here too: before the form (requiredActions has
+       UPDATE_PASSWORD) and after it (pageRedirectUri has passwordSet=1),
+       its own words replace the email-verification ones. -->
 <#import "template.ftl" as layout>
+<#assign settingPassword = (requiredActions?? && requiredActions?seq_contains("UPDATE_PASSWORD"))>
+<#assign passwordSet = (pageRedirectUri!"")?contains("passwordSet=1")>
 <@layout.registrationLayout displayMessage=false; section>
     <#if section = "header">
-        <#if messageHeader??>
+        <#if settingPassword || passwordSet>
+            ${msg("legalmateSetPasswordTitle")}
+        <#elseif messageHeader??>
             ${kcSanitize(msg("${messageHeader}"))?no_esc}
         <#else>
             ${msg("emailVerifyTitle")}
         </#if>
     <#elseif section = "form">
     <div id="kc-info-message">
+        <#if passwordSet>
+        <p class="instruction">${msg("legalmatePasswordSetMessage")}</p>
+        <#elseif settingPassword>
+        <p class="instruction">${msg("legalmateSetPasswordIntro")}</p>
+        <#else>
         <p class="instruction">${message.summary}<#if requiredActions??><#list requiredActions>: <b><#items as reqActionItem>${kcSanitize(msg("requiredAction.${reqActionItem}"))?no_esc}<#sep>, </#items></b></#list><#else></#if></p>
+        </#if>
         <#if skipLink??>
         <#else>
             <#if pageRedirectUri?has_content && pageRedirectUri?contains("app=1")>
@@ -61,7 +75,7 @@
                     }, 2000);
                 </script>
             <#elseif actionUri?has_content>
-                <p><a href="${actionUri}">${kcSanitize(msg("proceedWithAction"))?no_esc}</a></p>
+                <p><a href="${actionUri}">${kcSanitize(msg(settingPassword?then("legalmateSetPasswordProceed", "proceedWithAction")))?no_esc}</a></p>
             <#elseif (client.baseUrl)?has_content>
                 <p><a href="${client.baseUrl}">${kcSanitize(msg("backToApplication"))?no_esc}</a></p>
             </#if>

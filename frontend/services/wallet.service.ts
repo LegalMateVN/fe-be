@@ -2,6 +2,7 @@ import { apiClient, type ApiEnvelope } from "./api-client";
 import type { PageQueryParams, PaginatedResponse } from "@/types/pagination";
 import type {
   WalletAdjustmentPayload,
+  WalletOwner,
   WalletSummary,
   WalletTransaction,
 } from "@/types/wallet";
@@ -40,6 +41,16 @@ export async function adjustUserWallet(
   const response = await apiClient.post<ApiEnvelope<WalletSummary>>(
     `/admin/wallets/users/${userId}/adjustments`,
     payload,
+  );
+  return response.data.data;
+}
+
+// Clients and lawyers whose name or email matches (at most 10): how the
+// accountant reaches a wallet to adjust from the finance page.
+export async function searchWalletOwners(search: string): Promise<WalletOwner[]> {
+  const response = await apiClient.get<ApiEnvelope<WalletOwner[]>>(
+    "/admin/wallets/owners",
+    { params: search ? { search } : {} },
   );
   return response.data.data;
 }

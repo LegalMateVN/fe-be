@@ -25,7 +25,8 @@
     "seed:demo": "ts-node -r tsconfig-paths/register ./src/database/seeds/seed-demo-data.ts",
     "payos:check": "ts-node -r tsconfig-paths/register ./src/scripts/payos.ts check",
     "payos:webhook": "ts-node -r tsconfig-paths/register ./src/scripts/payos.ts webhook",
-    "keycloak:google": "ts-node -r tsconfig-paths/register ./src/scripts/keycloak-google.ts"
+    "keycloak:google": "ts-node -r tsconfig-paths/register ./src/scripts/keycloak-google.ts",
+    "accountant:create": "ts-node -r tsconfig-paths/register ./src/scripts/accountant.ts"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.1",

@@ -22,4 +22,17 @@ export enum Role {
   // the profile is still draft/pending, but only appears to users once an
   // admin approves it.
   LAWYER = 'lawyer',
+  // Signs in on /admin/login and sees only the money screens; the only one
+  // who moves money by hand (payouts, wallet adjustments). Made once with
+  // `npm run accountant:create`, never through the API.
+  ACCOUNTANT = 'accountant',
+}
+
+// The platform's own people, who work in /admin: kept out of the user
+// counts and the user management list, hold no wallet, can't be deleted
+// from there and can't use the mobile app.
+export const STAFF_ROLES: readonly Role[] = [Role.ADMIN, Role.ACCOUNTANT];
+
+export function isStaffRole(role: Role): boolean {
+  return STAFF_ROLES.includes(role);
 }

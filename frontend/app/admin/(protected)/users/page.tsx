@@ -567,8 +567,8 @@ export default function UsersManagementPage() {
                             size="icon-sm"
                             className="shadow-sm"
                             onClick={() => handleOpenWalletDialog(user)}
-                            title={t("adminWallet.actionTitle")}
-                            aria-label={t("adminWallet.actionTitle")}
+                            title={t("adminWallet.viewTitle")}
+                            aria-label={t("adminWallet.viewTitle")}
                           >
                             <Wallet className="size-4" />
                           </Button>
@@ -648,15 +648,8 @@ export default function UsersManagementPage() {
       <WalletAdjustDialog
         key={walletUser?.id ?? "closed"}
         user={walletUser}
+        readOnly
         onClose={() => setWalletUser(null)}
-        onAdjusted={(user, summary) =>
-          setNotice(
-            interpolate(t("adminWallet.success"), {
-              email: user.email,
-              balance: formatVnd(summary.balance, locale),
-            }),
-          )
-        }
       />
     </div>
   );

@@ -3,7 +3,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { User } from '../user/entities/user.entity';
 import { WalletTransaction } from './entities/wallet-transaction.entity';
 import { Wallet } from './entities/wallet.entity';
-import { WalletAdminController } from './wallet-admin.controller';
+import {
+  WalletAdminController,
+  WalletOwnerAdminController,
+} from './wallet-admin.controller';
 import { WalletController } from './wallet.controller';
 import { WalletService } from './wallet.service';
 
@@ -11,7 +14,11 @@ import { WalletService } from './wallet.service';
 // refundConsultation, releaseConsultation, settleEarning).
 @Module({
   imports: [TypeOrmModule.forFeature([Wallet, WalletTransaction, User])],
-  controllers: [WalletController, WalletAdminController],
+  controllers: [
+    WalletController,
+    WalletAdminController,
+    WalletOwnerAdminController,
+  ],
   providers: [WalletService],
   exports: [WalletService],
 })

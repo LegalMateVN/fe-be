@@ -1,8 +1,9 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   IsInt,
   IsNotEmpty,
+  IsOptional,
   IsString,
   Max,
   MaxLength,
@@ -38,4 +39,17 @@ export class CreateWalletAdjustmentDto {
   @IsNotEmpty({ message: () => t('wallet.adjustmentNoteRequired') })
   @MaxLength(500)
   note: string;
+}
+
+export class WalletOwnerQueryDto {
+  @ApiPropertyOptional({
+    description: 'Part of the name or email; empty lists the newest accounts.',
+  })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  search?: string;
 }

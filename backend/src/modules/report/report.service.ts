@@ -15,6 +15,11 @@ import {
   Repository,
 } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import {
+  AuditAction,
+  AuditTargetType,
+} from '../audit-log/enums/audit-log.enums';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import {
@@ -67,6 +72,7 @@ export class ReportService {
     private readonly walletService: WalletService,
     private readonly invoiceService: InvoiceService,
     private readonly notificationService: NotificationService,
+    private readonly auditLog: AuditLogService,
   ) {}
 
   // ── The client ─────────────────────────────────────────────────────────
@@ -306,6 +312,26 @@ export class ReportService {
         resolvedAt: new Date(),
       });
       await this.notifyDecision(manager, report, consultation, dto, isRefund);
+      // A dispute decides where money goes, so it is logged
+      // (accountant-voucher.md § A3); other reports are not money.
+      if (isDispute) {
+        await this.auditLog.record(manager, {
+          actor: adminId,
+          action: isRefund
+            ? AuditAction.REPORT_DISPUTE_REFUNDED
+            : AuditAction.REPORT_DISPUTE_DISMISSED,
+          targetType: AuditTargetType.REPORT,
+          targetId: report.id,
+          data: {
+            consultationId: consultation.id,
+            price: consultation.price,
+            refundAmount: isRefund ? dto.refundAmount : 0,
+            from: report.status,
+            to: dto.outcome,
+            note: dto.adminNote,
+          },
+        });
+      }
     });
     this.logger.log(
       `Admin id=${adminId} closed report id=${reportId} as ${dto.outcome}${dto.refundAmount ? ` (refund ${dto.refundAmount})` : ''}`,

@@ -33,6 +33,8 @@ const ACCOUNTANT_PAGES = [
   "/admin/account",
   // Approving voucher budgets (accountant-voucher.md § A1, B4).
   "/admin/vouchers",
+  // Who did what with the money (§ A3).
+  "/admin/audit-logs",
 ];
 
 // The platform's own people, who work in /admin.

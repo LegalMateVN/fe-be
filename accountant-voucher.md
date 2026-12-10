@@ -46,9 +46,9 @@ trước chữ ký hàm** (mục 0.3) để Hùng code theo luôn, không phải
 | Bước | Người | Nội dung | Cần có trước | Trạng thái |
 |---|---|---|---|---|
 | K1 | Hoàng | Vai kế toán (§ A1, A2) | — | ✅ fe-be PR #164 (migration 067), chờ Hùng xem vì chạm ví / rút tiền |
-| K2 | Hoàng | Nhật ký thao tác `AuditLogs` (§ A3): bảng + trigger chỉ thêm, gắn vào mọi thao tác tiền **đang có** (điều chỉnh ví, chi / từ chối lệnh rút, kết quả PayOS, xoá cưỡng bức ghi hoàn, quyết định khiếu nại, đổi cài đặt nền tảng), trang `/admin/audit-logs`, dòng thời gian trong chi tiết lệnh rút | K1 | ⏳ làm tiếp ngay |
-| K3 | **Hùng** | Chi hàng loạt qua PayOS (§ A4.1, A4.3, A4.4): checkbox + thanh chọn ở `/admin/withdrawals`, `PayoutBatches`, `payoutMethod`, kiểm số dư ví chi PayOS, nội dung `LMW<id> LEGALMATEVN`, in bảng kê PDF | K1 (K2 để ghi nhật ký, xem 0.3) | ✅ fe-be PR #167 (migration 068). **Chưa gọi `auditLog.record`**: K2 chưa vào `develop`, thêm khi K2 merge (gửi PayOS hàng loạt, tạo lô, in bảng kê) |
-| V1 | **Hùng** | Quỹ khuyến mãi + chiến dịch (§ B2, B3, B4 bước 1–2): ví `PROMOTION`, `PromotionFundings` (PayOS / tay / từ doanh thu), `VoucherCampaigns` (admin tạo, kế toán duyệt / từ chối / kết thúc), bất biến §6 mới, **các hàm ví cho V3** (mục 0.3) | K2 | ✅ fe-be PR #168 (migration 069). **Chưa gọi `auditLog.record`** (K2 chưa vào `develop`): nạp quỹ, chuyển quỹ ↔ doanh thu, tạo / sửa / gửi / duyệt / từ chối / kết thúc chiến dịch |
+| K2 | Hoàng | Nhật ký thao tác `AuditLogs` (§ A3): bảng + trigger chỉ thêm, gắn vào mọi thao tác tiền **đang có** (điều chỉnh ví, chi / từ chối lệnh rút, kết quả PayOS, xoá cưỡng bức ghi hoàn, quyết định khiếu nại, đổi cài đặt nền tảng), trang `/admin/audit-logs`, dòng thời gian trong chi tiết lệnh rút | K1 | ✅ fe-be PR #170 (migration 070). Ghi luôn cả các thao tác của K3 và V1 (gửi PayOS hàng loạt, tạo lô, in bảng kê, nạp / chuyển quỹ, tạo / sửa / gửi / duyệt / từ chối / kết thúc chiến dịch) |
+| K3 | **Hùng** | Chi hàng loạt qua PayOS (§ A4.1, A4.3, A4.4): checkbox + thanh chọn ở `/admin/withdrawals`, `PayoutBatches`, `payoutMethod`, kiểm số dư ví chi PayOS, nội dung `LMW<id> LEGALMATEVN`, in bảng kê PDF | K1 (K2 để ghi nhật ký, xem 0.3) | ✅ fe-be PR #167 (migration 068). Nhật ký đã gắn trong K2 (PR #170).|
+| V1 | **Hùng** | Quỹ khuyến mãi + chiến dịch (§ B2, B3, B4 bước 1–2): ví `PROMOTION`, `PromotionFundings` (PayOS / tay / từ doanh thu), `VoucherCampaigns` (admin tạo, kế toán duyệt / từ chối / kết thúc), bất biến §6 mới, **các hàm ví cho V3** (mục 0.3) | K2 | ✅ fe-be PR #168 (migration 069). Nhật ký đã gắn trong K2 (PR #170).|
 | L1 | Hoàng | Ưu đãi luật sư mới 7% / 3 ngày (§ B8 L1): cài đặt, chốt % lúc thuê, 3 mốc thông báo, thẻ đếm ngược web + app, cột "Bạn nhận được", nhãn trên trang thu nhập | K2 | ⏳ |
 | K4 | **Hùng** | Chi tay theo lô (§ A4.2): tạo lô → Excel + VietQR → xác nhận từng dòng / huỷ lô, in bảng kê | K3 | ⏳ |
 | V2 | Hoàng | Phát voucher + "Ví voucher" (§ B4 bước 3): `UserVouchers`, nhập mã, phát theo đối tượng, thông báo; web + app | V1 | ⏳ |
@@ -97,6 +97,17 @@ await this.auditLog.record(manager, {
 
 - Gọi **trong cùng transaction** (`manager`) với thao tác: thao tác thành
   công thì chắc chắn có dòng nhật ký, rollback thì mất cả hai.
+- Đã làm (K2, PR #170): `actor` nhận **id nhân viên** (service tự tra vai,
+  email, tên và chụp vào dòng) hoặc `SYSTEM_ACTOR`, nên service chỉ cần
+  `adminId` / `accountantId` như hiện có. Bỏ `request` thì IP và user agent
+  lấy từ request đang chạy (`common/request-context.ts`). Enum ở
+  `audit-log/enums/audit-log.enums.ts` đã chia nhóm Hoàng / Hùng; thêm
+  `action` mới thì thêm nhãn ở `frontend/lib/audit-log.ts` và
+  `auditLog.action.*`. Module `AuditLogModule` không global: import vào
+  module của mình (test chỉ dựng một module vẫn chạy).
+- `voucher-campaign.service.ts` `update` / `submit` và
+  `promotion-fund.service.ts` `cancelPayosFunding` nhận thêm id người làm
+  (K2 sửa controller và `promotion.e2e-spec.ts` theo).
 - Mỗi người thêm `action` / `targetType` mới vào cuối nhóm của mình trong
   enum, như quy tắc i18n.
 
@@ -125,7 +136,7 @@ của Hoàng nên tự khớp.
 
 ### 0.4. Quy tắc tránh đụng nhau
 
-- **Migration**: số tiếp theo là **068**. Trước khi mở PR, pull `develop` rồi
+- **Migration**: số tiếp theo là **071**. Trước khi mở PR, pull `develop` rồi
   đổi số migration của mình thành số trống kế tiếp.
 - **File chung**:
   - `global/globalEnum.ts`, `i18n/messages.ts`, `app.module.ts`, messages

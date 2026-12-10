@@ -10,6 +10,11 @@ import { randomUUID } from 'crypto';
 import { Paginated, PageOptionsDto, paginate } from 'src/common/pagination';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { AuditLogService, SYSTEM_ACTOR } from '../audit-log/audit-log.service';
+import {
+  AuditAction,
+  AuditTargetType,
+} from '../audit-log/enums/audit-log.enums';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
@@ -84,6 +89,7 @@ export class WithdrawalService {
     private readonly walletService: WalletService,
     private readonly notificationService: NotificationService,
     private readonly platformSettingsService: PlatformSettingsService,
+    private readonly auditLog: AuditLogService,
     @Inject(PAYOUT_GATEWAY) private readonly payouts: PayoutGateway,
   ) {}
 
@@ -288,6 +294,20 @@ export class WithdrawalService {
           { amount: locked.amount, reference: dto.payoutReference },
           manager,
         );
+        await this.auditLog.record(manager, {
+          actor: adminId,
+          action: AuditAction.WITHDRAWAL_PAID_MANUAL,
+          targetType: AuditTargetType.WITHDRAWAL,
+          targetId: locked.id,
+          data: {
+            amount: locked.amount,
+            feeAmount: locked.feeAmount,
+            from: locked.status,
+            to: WithdrawalStatus.PAID,
+            payoutReference: dto.payoutReference,
+            note: dto.adminNote ?? null,
+          },
+        });
       },
     );
     this.logger.log(
@@ -418,6 +438,20 @@ export class WithdrawalService {
         payoutMethod: PayoutMethod.PAYOS,
         payoutBatchId: options.batchId ?? null,
       });
+      await this.auditLog.record(manager, {
+        actor: adminId,
+        action: AuditAction.WITHDRAWAL_PAYOUT_SENT,
+        targetType: AuditTargetType.WITHDRAWAL,
+        targetId: locked.id,
+        batchId: locked.payoutBatchId,
+        data: {
+          amount: locked.amount,
+          feeAmount: locked.feeAmount,
+          from: WithdrawalStatus.PENDING,
+          to: WithdrawalStatus.PROCESSING,
+          transferNote: payoutDescription(locked.id),
+        },
+      });
       return manager.save(locked);
     });
   }
@@ -448,6 +482,7 @@ export class WithdrawalService {
           payoutError: reason,
         });
         await this.notifyPayoutFailed(manager, locked, reason);
+        await this.recordPayoutFailed(manager, locked, reason);
         return manager.save(locked);
       }
 
@@ -474,6 +509,21 @@ export class WithdrawalService {
         payoutError: null,
         processedAt: new Date(),
       });
+      await this.auditLog.record(manager, {
+        actor: SYSTEM_ACTOR,
+        action: AuditAction.WITHDRAWAL_PAYOUT_SUCCEEDED,
+        targetType: AuditTargetType.WITHDRAWAL,
+        targetId: locked.id,
+        batchId: locked.payoutBatchId,
+        data: {
+          amount: locked.amount,
+          from: WithdrawalStatus.PROCESSING,
+          to: WithdrawalStatus.PAID,
+          payoutReference: reference,
+          payoutId: locked.payoutId,
+          providerState: state.providerState ?? null,
+        },
+      });
       this.logger.log(`Withdrawal ${locked.id} paid by PayOS: ${reference}`);
       return manager.save(locked);
     });
@@ -492,7 +542,32 @@ export class WithdrawalService {
         payoutError: reason,
       });
       await this.notifyPayoutFailed(manager, locked, reason);
+      await this.recordPayoutFailed(manager, locked, reason);
       return manager.save(locked);
+    });
+  }
+
+  // PayOS refused the order or never got it: logged as the system's doing,
+  // since no person decided it (accountant-voucher.md § A3).
+  private async recordPayoutFailed(
+    manager: EntityManager,
+    request: WithdrawalRequest,
+    reason: string,
+  ): Promise<void> {
+    await this.auditLog.record(manager, {
+      actor: SYSTEM_ACTOR,
+      action: AuditAction.WITHDRAWAL_PAYOUT_FAILED,
+      targetType: AuditTargetType.WITHDRAWAL,
+      targetId: request.id,
+      batchId: request.payoutBatchId,
+      data: {
+        amount: request.amount,
+        from: WithdrawalStatus.PROCESSING,
+        to: WithdrawalStatus.PENDING,
+        reason,
+        payoutId: request.payoutId ?? null,
+        providerState: request.payoutState ?? null,
+      },
     });
   }
 
@@ -545,6 +620,19 @@ export class WithdrawalService {
           { amount: locked.amount, reason: dto.adminNote },
           manager,
         );
+        await this.auditLog.record(manager, {
+          actor: adminId,
+          action: AuditAction.WITHDRAWAL_REJECTED,
+          targetType: AuditTargetType.WITHDRAWAL,
+          targetId: locked.id,
+          data: {
+            amount: locked.amount,
+            feeAmount: locked.feeAmount,
+            from: locked.status,
+            to: WithdrawalStatus.REJECTED,
+            reason: dto.adminNote,
+          },
+        });
       },
     );
     this.logger.log(`Withdrawal ${id} rejected by admin id=${adminId}`);

@@ -43,6 +43,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { BulkPayoutDialog } from "@/components/wallet/bulk-payout-dialog";
 import { BankLogo } from "@/components/wallet/payment-logo";
 import { PayoutStatementButton } from "@/components/wallet/payout-statement-button";
+import { WithdrawalTimelineButton } from "@/components/wallet/withdrawal-timeline-button";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate } from "@/lib/i18n/translations";
@@ -389,6 +390,7 @@ export default function AdminWithdrawalsPage() {
                       code={request.code}
                       label={t("adminWithdrawals.statementButton")}
                     />
+                    <WithdrawalTimelineButton request={request} />
                     </span>
                   </TableCell>
                 </TableRow>
@@ -446,7 +448,7 @@ export default function AdminWithdrawalsPage() {
       )}
 
       <BulkPayoutDialog
-        key={bulkIds ? bulkIds.join(",") : "closed"}
+        key={bulkIds ? `bulk-${bulkIds.join(",")}` : "bulk-closed"}
         ids={bulkIds}
         onClose={() => setBulkIds(null)}
         onSent={() => {
@@ -456,7 +458,11 @@ export default function AdminWithdrawalsPage() {
       />
 
       <DecisionDialog
-        key={decision ? `${decision.action}-${decision.request.id}` : "closed"}
+        key={
+          decision
+            ? `${decision.action}-${decision.request.id}`
+            : "decision-closed"
+        }
         decision={decision}
         onClose={() => setDecision(null)}
         onDone={() => void refetch()}

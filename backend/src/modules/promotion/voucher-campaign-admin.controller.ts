@@ -81,11 +81,12 @@ export class VoucherCampaignAdminController {
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Edit a draft or a refused campaign' })
   async update(
+    @CurrentUser() admin: User,
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: VoucherCampaignDto,
   ): Promise<ResponseData<VoucherCampaignResponse>> {
     return new ResponseData(
-      await this.campaigns.update(id, dto),
+      await this.campaigns.update(id, dto, admin.id),
       HttpStatus.OK,
       HttpMessage.OK,
     );
@@ -96,10 +97,11 @@ export class VoucherCampaignAdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Send it to the accountant for approval' })
   async submit(
+    @CurrentUser() admin: User,
     @Param('id', ParseIntPipe) id: number,
   ): Promise<ResponseData<VoucherCampaignResponse>> {
     return new ResponseData(
-      await this.campaigns.submit(id),
+      await this.campaigns.submit(id, admin.id),
       HttpStatus.OK,
       HttpMessage.OK,
     );

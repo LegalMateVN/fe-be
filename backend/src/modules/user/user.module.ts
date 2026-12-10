@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuditLogModule } from '../audit-log/audit-log.module';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
 import { Consultation } from '../consultation/entities/consultation.entity';
 import { KeycloakModule } from '../keycloak/keycloak.module';
@@ -37,6 +38,7 @@ import { UserService } from './user.service';
     NotificationModule,
     MailModule,
     UserSessionModule,
+    AuditLogModule,
   ],
   controllers: [UserController, AvatarPublicController],
   providers: [

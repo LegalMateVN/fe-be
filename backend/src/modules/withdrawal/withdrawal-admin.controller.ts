@@ -151,13 +151,14 @@ export class WithdrawalAdminController {
       'For the admin to sign (accountant-voucher.md § A4.4). Add ?download=1 to save it instead of opening it.',
   })
   async statement(
+    @CurrentUser() staff: User,
     @Param('id', ParseIntPipe) id: number,
     @Query('download') download: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
     sendPdf(
       res,
-      await this.payoutBatchService.requestStatement(id),
+      await this.payoutBatchService.requestStatement(id, staff.id),
       Boolean(download),
     );
   }

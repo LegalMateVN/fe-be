@@ -11,11 +11,13 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { PageOptionsDto } from 'src/common/pagination';
+import { CurrentUser } from 'src/decorators/current-user.decorator';
 import { Roles } from 'src/decorators/roles.decorator';
 import { ResponseData } from 'src/global/globalClass';
 import { HttpMessage, Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
+import { User } from '../user/entities/user.entity';
 import { PayoutBatchService } from './payout-batch.service';
 import { sendPdf } from './payout-statement.response';
 import {
@@ -64,13 +66,14 @@ export class PayoutBatchAdminController {
       'For the admin to sign (§ A4.4). Add ?download=1 to save it instead of opening it.',
   })
   async statement(
+    @CurrentUser() staff: User,
     @Param('id', ParseIntPipe) id: number,
     @Query('download') download: string | undefined,
     @Res() res: Response,
   ): Promise<void> {
     sendPdf(
       res,
-      await this.payoutBatchService.batchStatement(id),
+      await this.payoutBatchService.batchStatement(id, staff.id),
       Boolean(download),
     );
   }

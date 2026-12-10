@@ -52,6 +52,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Xác nhận email khi đăng ký từ app (7/12/2026) | ✅ fe-be PR #160, ai PR #71 (không thêm migration, không cần build lại APK). Hùng thấy lúc demo: đăng ký trên app, bấm link xác nhận trong mail trên điện thoại thì về trang đăng nhập web. Nay đăng ký (hoặc bấm "Gửi lại") từ app (`X-Client: app`) thì link xác nhận mang `&app=1`: trên Android và iPhone trang xác nhận của Keycloak hiện một nút "Mở ứng dụng LegalMateVN" mở app vào màn đăng nhập "Email đã được xác nhận" (Android chưa cài app thì sang web), trên máy tính chỉ nhắc quay lại app; đăng ký trên web giữ nguyên. `deploy.sh` restart Keycloak khi theme đổi. Hướng dẫn của trợ lý AI nói thêm bước này. Chi tiết ở [`keycloak-auth.md`](./keycloak-auth.md) mục "Xác nhận email từ app" |
 | — | Chính sách bảo mật: tìm ngược bằng ảnh (8/12/2026) | ✅ fe-be PR #162. Mục 4 thêm Google Cloud Vision (ai PR #84, `IMAGE_SOURCE_ENABLED`, bật trên server 8/12): ảnh một người/cảnh hỏi về vụ việc trên báo mà không nêu tên ai được gửi đi tìm trang đã đăng; chỉ giữ tiêu đề + địa chỉ trang báo và `.gov.vn`; ảnh giấy tờ, tin nhắn, bài mạng xã hội không gửi. `LEGAL_DOCUMENTS_VERSION` → 2026-12-08 (tài khoản cũ không bị hỏi lại) |
 | — | Vai trò kế toán (9/12/2026) | ✅ fe-be PR #164 (migration 067). Bước K1 của kế hoạch kế toán + voucher: vai `accountant`, đúng một kế toán đang hoạt động, tạo bằng `npm run accountant:create` (kế toán tự đặt mật khẩu từ mail Keycloak), đăng nhập `/admin/login` và chỉ thấy Tài chính / Hóa đơn / Rút tiền. Điều chỉnh ví và xử lý lệnh rút chỉ kế toán làm; admin chỉ xem. Chi tiết ở [§11](#11-kế-toán). Kế hoạch các bước sau và chia việc Hoàng / Hùng ở [`accountant-voucher.md`](./accountant-voucher.md) |
+| — | Chi hàng loạt qua PayOS (10/12/2026) | ✅ fe-be PR #167 (migration 068). Bước K3: kế toán tick các lệnh chờ ở `/admin/withdrawals` → "Chi tất cả qua PayOS" (tối đa 30): xem trước lệnh nào gửi, lệnh nào bỏ qua và vì sao; số dư ví chi PayOS không đủ cho cả lô thì không gửi lệnh nào; gửi lần lượt bằng `sendPayout` sẵn có, mỗi lệnh một idempotency key. Bảng `PayoutBatches` (mã `LMB<yyMMdd>-<nn>`), `WithdrawalRequests.payoutMethod` / `payoutBatchId`; cron đối soát chỉ hỏi PayOS lệnh `payos`. Nội dung chuyển khoản `LMW<id> LEGALMATEVN`, người dùng thấy "Mã lệnh LMW…" trong lịch sử rút (web + app). Trang Lô chi + in bảng kê chi PDF để admin ký. Chi tiết ở [§3.3](#33-ví-và-tiền) "Chi hàng loạt" và [§11](#11-kế-toán). **Chưa ghi nhật ký thao tác**: thêm khi K2 vào `develop` |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
@@ -897,6 +898,45 @@ erDiagram
     báo admin ngay thay vì để lệnh hỏng. Khoá riêng của kênh chuyển tiền
     (`PAYOS_PAYOUT_*`, mặc định dùng lại khoá kênh thu); chưa cấu hình thì màn
     admin không hiện nút và mọi thứ chạy y như trước.
+- **Chi hàng loạt qua PayOS** (K3, `accountant-voucher.md` § A4.1, A4.3,
+  A4.4, A4.5). Kế toán tick các lệnh `pending` rồi "Chi tất cả qua PayOS"
+  (`POST /admin/withdrawals/payouts { ids }`, tối đa 30; `…/payouts/preview`
+  cho hộp xác nhận).
+  - Không dùng API chi theo lô của PayOS: mỗi lệnh vẫn đi qua `sendPayout`,
+    lần lượt, transaction và idempotency key riêng. Lệnh này hỏng không làm
+    dừng lệnh khác; bấm hai lần cùng lúc thì khoá dòng trong `preparePayout`
+    chỉ cho mỗi lệnh đi một lần.
+  - Hỏi số dư ví chi PayOS **một lần cho cả lô**: không đủ thì không gửi lệnh
+    nào và không tạo lô. Các lệnh trong lô không hỏi lại số dư.
+  - `PayoutBatches` (migration 068): `code` `LMB<yyMMdd>-<nn>` (ngày giờ Việt
+    Nam, số thứ tự trong ngày lấy dưới advisory lock), `method` `payos` /
+    `manual`, `status` `open` / `confirmed` / `cancelled`, `itemCount`,
+    `totalAmount`, `bankReference`, `createdById`, `confirmedById`,
+    `confirmedAt`. Lô PayOS là `confirmed` ngay khi gửi; lô không gửi được
+    lệnh nào là `cancelled`. `open` để cho lô chi tay (K4).
+  - `WithdrawalRequests.payoutMethod` (`payos` / `manual`, null khi chưa ai
+    chi) và `payoutBatchId` (lô của **lần chi gần nhất**). `sendPayout` ghi
+    `payos`, "Đã chuyển" ghi `manual` và bỏ lô. Migration điền lệnh cũ: có
+    `payoutIdempotencyKey` → `payos`; `paid` mà PayOS không báo `SUCCEEDED`
+    → `manual`. `reconcilePayouts` chỉ quét lệnh `processing` **và**
+    `payos`, để lô chi tay (K4) dùng được `processing`.
+  - Nội dung chuyển khoản `LMW<id> LEGALMATEVN` (`payoutDescription`), cùng mã
+    `LMW<id>` với `referenceId`. API rút tiền trả thêm `code`; web và app hiện
+    "Mã lệnh LMW…" trong lịch sử rút.
+  - Bảng kê chi PDF (pdfmake, dùng chung `src/common/pdf/pdfmake.ts` với hoá
+    đơn): `GET /admin/payout-batches/:id/statement`,
+    `GET /admin/withdrawals/:id/statement`. Số tài khoản che phần giữa, tổng
+    tiền bằng số và bằng chữ, ô ký "Người lập (Kế toán)" / "Người duyệt
+    (Admin)". Không chặn chi khi chưa ký.
+  - Test: `withdrawal-batch-payout.e2e-spec.ts` (PayOS giả lập, gồm bấm hai
+    lần cùng lúc), `payout-batch.rules.spec.ts`,
+    `payout-statement-pdf.spec.ts`; Playwright `payout-batch.spec.ts` (stack
+    local chạy với `PAYOS_PAYOUT_ENABLED=false`, không gửi tiền thật).
+    Thử thật một lần 10/12 từ Mac: lô 3 × 2.000đ về 3 tài khoản TCB / MB,
+    PayOS nhận nội dung `LMW<id> LEGALMATEVN`, cả 3 `SUCCEEDED` ngay lúc gửi.
+  - Local và server dùng **chung tài khoản PayOS**, còn `LMW<id>` lấy theo id
+    của database đang chạy: thử chi thật từ local thì trước đó tra
+    `payouts.list({ referenceId })` để chắc mã chưa từng dùng.
 - **Phí rút tiền = 0.** Cột `feeAmount` vẫn có và mọi chỗ tính tiền đều cộng nó
   vào, nên sau này thu phí chỉ là đổi một hằng số, không cần migration.
   Tham khảo hệ thống tương tự: cũng để phí 0 ở bản đầu nhưng vẫn giữ cột `FeeAmount`.
@@ -2011,6 +2051,8 @@ vận hành phần còn lại và chỉ **xem** tiền.
   | Xem tài chính, sổ giao dịch, hoá đơn, lệnh rút, ví một người | ✅ | ✅ |
   | Điều chỉnh ví (`POST /admin/wallets/users/:id/adjustments`) | — | ✅ |
   | Đã chuyển / Chi qua PayOS / Từ chối lệnh rút | — | ✅ |
+  | Chi tất cả qua PayOS (`POST /admin/withdrawals/payouts`, K3) | — | ✅ |
+  | Xem lô chi, in bảng kê chi (`/admin/payout-batches`) | ✅ | ✅ |
   | Danh sách người dùng, luật sư, phiên tư vấn… | ✅ | — |
 
   Kế toán không có danh sách người dùng: nút **Điều chỉnh ví** ở trang Tài

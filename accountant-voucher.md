@@ -47,7 +47,7 @@ trước chữ ký hàm** (mục 0.3) để Hùng code theo luôn, không phải
 |---|---|---|---|---|
 | K1 | Hoàng | Vai kế toán (§ A1, A2) | — | ✅ fe-be PR #164 (migration 067), chờ Hùng xem vì chạm ví / rút tiền |
 | K2 | Hoàng | Nhật ký thao tác `AuditLogs` (§ A3): bảng + trigger chỉ thêm, gắn vào mọi thao tác tiền **đang có** (điều chỉnh ví, chi / từ chối lệnh rút, kết quả PayOS, xoá cưỡng bức ghi hoàn, quyết định khiếu nại, đổi cài đặt nền tảng), trang `/admin/audit-logs`, dòng thời gian trong chi tiết lệnh rút | K1 | ⏳ làm tiếp ngay |
-| K3 | **Hùng** | Chi hàng loạt qua PayOS (§ A4.1, A4.3, A4.4): checkbox + thanh chọn ở `/admin/withdrawals`, `PayoutBatches`, `payoutMethod`, kiểm số dư ví chi PayOS, nội dung `LMW<id> LEGALMATEVN`, in bảng kê PDF | K1 (K2 để ghi nhật ký, xem 0.3) | ⏳ |
+| K3 | **Hùng** | Chi hàng loạt qua PayOS (§ A4.1, A4.3, A4.4): checkbox + thanh chọn ở `/admin/withdrawals`, `PayoutBatches`, `payoutMethod`, kiểm số dư ví chi PayOS, nội dung `LMW<id> LEGALMATEVN`, in bảng kê PDF | K1 (K2 để ghi nhật ký, xem 0.3) | ✅ fe-be PR #167 (migration 068). **Chưa gọi `auditLog.record`**: K2 chưa vào `develop`, thêm khi K2 merge (gửi PayOS hàng loạt, tạo lô, in bảng kê) |
 | V1 | **Hùng** | Quỹ khuyến mãi + chiến dịch (§ B2, B3, B4 bước 1–2): ví `PROMOTION`, `PromotionFundings` (PayOS / tay / từ doanh thu), `VoucherCampaigns` (admin tạo, kế toán duyệt / từ chối / kết thúc), bất biến §6 mới, **các hàm ví cho V3** (mục 0.3) | K2 | ⏳ |
 | L1 | Hoàng | Ưu đãi luật sư mới 7% / 3 ngày (§ B8 L1): cài đặt, chốt % lúc thuê, 3 mốc thông báo, thẻ đếm ngược web + app, cột "Bạn nhận được", nhãn trên trang thu nhập | K2 | ⏳ |
 | K4 | **Hùng** | Chi tay theo lô (§ A4.2): tạo lô → Excel + VietQR → xác nhận từng dòng / huỷ lô, in bảng kê | K3 | ⏳ |
@@ -163,7 +163,7 @@ của Hoàng nên tự khớp.
 | Đối chiếu luật trước V3: trần giảm 50% (NĐ 81/2018 sửa bởi NĐ 128/2024, xem NĐ 239/2026 có đổi không); thuế GTGT tính trên giá đã giảm (TT 219/2013 Điều 7 so với hướng dẫn Luật Thuế GTGT 2024); thời hạn lưu chứng từ (Luật Kế toán 2015, NĐ 174/2016) | Hoàng |
 | Thêm một dòng về nhật ký thao tác vào chính sách quyền riêng tư (cùng PR K2) | Hoàng |
 | Chọn chữ hiện cho người dùng ở dòng điều chỉnh ví trong lịch sử ví: giữ "Điều chỉnh bởi quản trị viên" hay đổi "Điều chỉnh bởi LegalMateVN" (giờ kế toán điều chỉnh) | Hoàng + Hùng |
-| Kiểm giới hạn ký tự mô tả lệnh chi của PayOS cho `LMW<id> LEGALMATEVN` | Hùng (K3) |
+| Kiểm giới hạn ký tự mô tả lệnh chi của PayOS cho `LMW<id> LEGALMATEVN` | Hùng (K3): tài liệu API PayOS (`POST /v1/payouts`) không ghi giới hạn cho `description` (giới hạn 9 ký tự chỉ áp cho link thanh toán). Đã dùng `LMW<id> LEGALMATEVN` và **đã thử thật 10/12** (chi hàng loạt 3 × 2.000đ từ stack local: PayOS nhận nguyên nội dung, cả 3 `SUCCEEDED`, không tính phí) |
 
 ---
 
@@ -272,6 +272,19 @@ AuditLogs
    lệnh này hỏng không làm dừng lệnh khác.
 4. Trả về bảng tóm tắt: thành công / PayOS từ chối (kèm lý do) / chưa rõ (cron
    đối soát tiếp).
+
+Đã làm (K3, PR #167):
+- `POST /admin/withdrawals/payouts/preview { ids }` cho hộp xác nhận (lệnh sẽ
+  gửi, lệnh bỏ qua kèm lý do, tổng tiền, số dư PayOS; không chuyển tiền).
+- Lô PayOS tạo ở trạng thái `confirmed` ngay: không còn gì để xác nhận, kết
+  quả nằm ở từng lệnh. Lô mà cuối cùng không gửi được lệnh nào (bị lệnh khác
+  lấy mất) giữ lại ở trạng thái `cancelled` để mã lô không bị cấp hai lần.
+- `payoutBatchId` là lô của **lần chi gần nhất**: lệnh bị PayOS từ chối rồi
+  được chi lại ở lô khác hoặc chi tay sẽ rời lô cũ. `itemCount` /
+  `totalAmount` của lô là số đã gửi lúc tạo.
+- "Chọn tất cả lệnh chờ" chọn các lệnh chờ ở trang đang xem, tối đa 30.
+- Gửi tuần tự 30 lệnh vẫn trong một request: Caddy không đặt timeout đọc,
+  Node mặc định 300 giây.
 
 Không dùng API chi theo lô của PayOS (`payouts.batch.create`): lô PayOS là
 một payout chứa nhiều transaction, có trạng thái duyệt riêng, dùng nó thì phải

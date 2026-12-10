@@ -255,3 +255,47 @@ export async function removeAiChat(sessionIds: number[]): Promise<void> {
     await collection.deleteMany({ sessionId: { $in: sessionIds } });
   });
 }
+
+// A payout batch holding these requests, as "pay all via PayOS" would leave
+// it, without sending anything to PayOS (accountant-voucher.md § A4). The
+// local stack runs with PayOS payouts off, so this is how the batch pages
+// get something to show. Returns the batch's id.
+export async function makePayoutBatch(
+  code: string,
+  createdByEmail: string,
+  withdrawalIds: number[],
+): Promise<number> {
+  return withDatabase(async (client) => {
+    const inserted = (await client.query(
+      `INSERT INTO "PayoutBatches"
+         ("code", "method", "status", "itemCount", "totalAmount",
+          "createdById", "confirmedById", "confirmedAt")
+       SELECT $1, 'payos', 'confirmed', $3::int,
+              (SELECT COALESCE(SUM("amount"), 0) FROM "WithdrawalRequests" WHERE "id" = ANY($4::int[])),
+              u."id", u."id", now()
+         FROM "Users" u WHERE u."email" = $2
+       RETURNING "id"`,
+      [code, createdByEmail, withdrawalIds.length, withdrawalIds],
+    )) as unknown as { rows: { id: number }[] };
+    const batchId = inserted.rows[0].id;
+    await client.query(
+      `UPDATE "WithdrawalRequests"
+          SET "payoutBatchId" = $1, "payoutMethod" = 'payos'
+        WHERE "id" = ANY($2::int[])`,
+      [batchId, withdrawalIds],
+    );
+    return batchId;
+  });
+}
+
+export async function removePayoutBatch(batchId: number): Promise<void> {
+  await withDatabase(async (client) => {
+    await client.query(
+      `UPDATE "WithdrawalRequests" SET "payoutBatchId" = NULL WHERE "payoutBatchId" = $1`,
+      [batchId],
+    );
+    await client.query(`DELETE FROM "PayoutBatches" WHERE "id" = $1`, [
+      batchId,
+    ]);
+  });
+}

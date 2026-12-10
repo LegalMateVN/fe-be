@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsEnum,
   IsInt,
   IsNotEmpty,
@@ -13,6 +16,7 @@ import {
 import { PageOptionsDto } from 'src/common/pagination';
 import { t } from 'src/i18n/messages';
 import { WithdrawalStatus } from '../enums/withdrawal.enums';
+import { MAX_PAYOUT_BATCH_SIZE } from '../payout-batch.rules';
 
 const trim = Transform(({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value,
@@ -81,4 +85,24 @@ export class WithdrawalQueryDto extends PageOptionsDto {
   @IsOptional()
   @IsEnum(WithdrawalStatus)
   status?: WithdrawalStatus;
+}
+
+// The requests the accountant ticked for "pay them all through PayOS"
+// (accountant-voucher.md § A4.1). Duplicates are ignored.
+export class BulkPayoutDto {
+  @ApiProperty({
+    type: [Number],
+    description: `Withdrawal request ids, 1 to ${MAX_PAYOUT_BATCH_SIZE}.`,
+    example: [12, 15, 18],
+  })
+  @IsArray()
+  @ArrayMinSize(1, { message: () => t('withdrawal.batchEmpty') })
+  @ArrayMaxSize(MAX_PAYOUT_BATCH_SIZE, {
+    message: () =>
+      t('withdrawal.batchTooLarge', { max: MAX_PAYOUT_BATCH_SIZE }),
+  })
+  @Type(() => Number)
+  @IsInt({ each: true })
+  @IsPositive({ each: true })
+  ids: number[];
 }

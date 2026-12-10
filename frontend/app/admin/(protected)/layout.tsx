@@ -22,6 +22,7 @@ import {
   LogOut,
   User as UserIcon,
   Receipt,
+  Layers,
   type LucideIcon,
 } from "lucide-react";
 
@@ -91,6 +92,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/finance", icon: TrendingUp, label: "adminLayout.navFinance", exact: true },
   { href: "/admin/invoices", icon: Receipt, label: "adminLayout.navInvoices", exact: true },
   { href: "/admin/withdrawals", icon: Banknote, label: "adminLayout.navWithdrawals", exact: true },
+  { href: "/admin/withdrawals/batches", icon: Layers, label: "adminLayout.navPayoutBatches" },
   { href: "/admin/documents", icon: FileText, label: "adminLayout.navDocuments", exact: true },
   { href: "/admin/ai-management", icon: BrainCircuit, label: "adminLayout.navAiManagement", exact: true },
   { href: "/admin/questions", icon: HelpCircle, label: "adminLayout.navQuestions", exact: true },

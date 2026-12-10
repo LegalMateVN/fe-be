@@ -1,11 +1,20 @@
 "use client";
 
-import { AlertCircle, Banknote, Check, Loader2, Send, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  Banknote,
+  Check,
+  Layers,
+  Loader2,
+  Send,
+  X,
+} from "lucide-react";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
 
 import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -31,13 +40,17 @@ import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useExcelExport } from "@/hooks/use-excel-export";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
+import { BulkPayoutDialog } from "@/components/wallet/bulk-payout-dialog";
 import { BankLogo } from "@/components/wallet/payment-logo";
+import { PayoutStatementButton } from "@/components/wallet/payout-statement-button";
 import { getApiErrorMessage, logStoreError } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
+import { interpolate } from "@/lib/i18n/translations";
 import { withdrawalsReport } from "@/lib/excel-reports/withdrawals";
 import { formatDateTime } from "@/lib/lawyer";
 import {
   bankLabel,
+  MAX_PAYOUT_BATCH_SIZE,
   WITHDRAWAL_STATUS_BADGE,
   WITHDRAWAL_STATUS_LABEL,
 } from "@/lib/withdrawal";
@@ -55,6 +68,10 @@ type Decision = {
 // at the bank; this screen records it — paying takes the money out of
 // ESCROW for good, refusing puts it straight back in the owner's wallet.
 // Only the accountant pays or refuses; the admin follows the same queue.
+//
+// The accountant can also tick waiting requests and pay them all through
+// PayOS at once (accountant-voucher.md § A4.1); the ticks live on this
+// page only and are cleared whenever the list changes under them.
 export default function AdminWithdrawalsPage() {
   const { t, locale } = useTranslation();
   useDocumentTitle(`${t("adminWithdrawals.title")} · LegalMateVN`);
@@ -84,6 +101,46 @@ export default function AdminWithdrawalsPage() {
       deps: [status],
     });
 
+  // Ticked requests, by id. Only those still on screen and still waiting
+  // count (`selected`); another page, another filter or a sent batch
+  // starts over.
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [bulkIds, setBulkIds] = useState<number[] | null>(null);
+
+  const selected = useMemo(
+    () =>
+      items.filter(
+        (request) =>
+          selectedIds.includes(request.id) && request.status === "pending",
+      ),
+    [items, selectedIds],
+  );
+  const selectedTotal = selected.reduce(
+    (sum, request) => sum + request.amount + request.feeAmount,
+    0,
+  );
+  const pendingOnPage = items.filter((request) => request.status === "pending");
+  const atLimit = selected.length >= MAX_PAYOUT_BATCH_SIZE;
+
+  const toggle = (id: number) => {
+    const ids = selected.map((request) => request.id);
+    setSelectedIds(
+      ids.includes(id)
+        ? ids.filter((other) => other !== id)
+        : ids.length >= MAX_PAYOUT_BATCH_SIZE
+          ? ids
+          : [...ids, id],
+    );
+  };
+  const isSelected = (id: number) =>
+    selected.some((request) => request.id === id);
+  const selectAllPending = () =>
+    setSelectedIds(
+      pendingOnPage
+        .slice(0, MAX_PAYOUT_BATCH_SIZE)
+        .map((request) => request.id),
+    );
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -101,7 +158,10 @@ export default function AdminWithdrawalsPage() {
           <FilterSelect
             label={t("common.statusLabel")}
             value={status}
-            onValueChange={(value) => setStatus(value as StatusFilter)}
+            onValueChange={(value) => {
+              setSelectedIds([]);
+              setStatus(value as StatusFilter);
+            }}
             options={[
               { value: "pending", label: t("withdrawal.statusPending") },
               { value: "processing", label: t("withdrawal.statusProcessing") },
@@ -116,8 +176,36 @@ export default function AdminWithdrawalsPage() {
               exportExcel(await withdrawalsReport(t, status))
             }
           />
+          <Link
+            href="/admin/withdrawals/batches"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            <Layers className="size-4" />
+            {t("adminWithdrawals.batchesLink")}
+          </Link>
         </div>
       </div>
+
+      {canPay && pendingOnPage.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <Button
+            variant="outline"
+            className="h-8 text-xs"
+            onClick={selectAllPending}
+            data-testid="select-all-pending"
+          >
+            <Check className="size-3.5" />
+            {t("adminWithdrawals.selectAllPending")}
+          </Button>
+          {pendingOnPage.length > MAX_PAYOUT_BATCH_SIZE && (
+            <span className="text-xs text-muted-foreground">
+              {interpolate(t("adminWithdrawals.selectionLimit"), {
+                max: MAX_PAYOUT_BATCH_SIZE,
+              })}
+            </span>
+          )}
+        </div>
+      )}
 
       {error ? (
         <p
@@ -142,23 +230,50 @@ export default function AdminWithdrawalsPage() {
           <Table data-testid="withdrawal-queue">
             <TableHeader>
               <TableRow>
+                {canPay && <TableHead className="w-10" />}
                 <TableHead>{t("adminWithdrawals.requestedBy")}</TableHead>
                 <TableHead>{t("adminWithdrawals.amount")}</TableHead>
                 <TableHead>{t("adminWithdrawals.bank")}</TableHead>
                 <TableHead>{t("common.statusLabel")}</TableHead>
-                {canPay && (
-                  <TableHead className="text-right">
-                    {t("common.actions")}
-                  </TableHead>
-                )}
+                <TableHead className="text-right">
+                  {t("common.actions")}
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.map((request) => (
-                <TableRow key={request.id}>
+                <TableRow
+                  key={request.id}
+                  data-state={
+                    isSelected(request.id) ? "selected" : undefined
+                  }
+                >
+                  {canPay && (
+                    <TableCell className="w-10">
+                      {request.status === "pending" && (
+                        <input
+                          type="checkbox"
+                          className="size-4 cursor-pointer accent-primary"
+                          checked={isSelected(request.id)}
+                          disabled={
+                            atLimit && !isSelected(request.id)
+                          }
+                          onChange={() => toggle(request.id)}
+                          aria-label={interpolate(
+                            t("adminWithdrawals.selectRow"),
+                            { code: request.code },
+                          )}
+                          data-testid={`select-${request.id}`}
+                        />
+                      )}
+                    </TableCell>
+                  )}
                   <TableCell>
                     <span className="block text-sm font-medium">
                       {request.userName}
+                    </span>
+                    <span className="block font-mono text-xs text-muted-foreground">
+                      {request.code}
                     </span>
                     <span className="block max-w-56 truncate text-xs text-muted-foreground">
                       {request.userEmail}
@@ -217,11 +332,23 @@ export default function AdminWithdrawalsPage() {
                         {request.payoutState}
                       </span>
                     )}
+                    {request.payoutBatchId && request.payoutBatchCode && (
+                      <Link
+                        href={`/admin/withdrawals/batches/${request.payoutBatchId}`}
+                        className="mt-1 block text-xs text-primary underline-offset-4 hover:underline"
+                      >
+                        {interpolate(t("adminWithdrawals.batchLabel"), {
+                          code: request.payoutBatchCode,
+                        })}
+                      </Link>
+                    )}
                   </TableCell>
-                  {canPay && (
-                  <TableCell className="text-right whitespace-nowrap">
-                    {request.status === "pending" && (
-                      <span className="inline-flex gap-2">
+                  {/* The buttons wrap rather than push the table wider than
+                      the screen once the checkboxes take their column. */}
+                  <TableCell className="text-right">
+                    <span className="flex flex-wrap items-center justify-end gap-2">
+                    {canPay && request.status === "pending" && (
+                      <>
                         {payoutsAvailable && request.payoutSupported && (
                           <Button
                             className="h-8 text-xs"
@@ -254,10 +381,16 @@ export default function AdminWithdrawalsPage() {
                           <X className="size-3.5" />
                           {t("adminWithdrawals.rejectButton")}
                         </Button>
-                      </span>
+                      </>
                     )}
+                    <PayoutStatementButton
+                      compact
+                      target={{ withdrawalId: request.id }}
+                      code={request.code}
+                      label={t("adminWithdrawals.statementButton")}
+                    />
+                    </span>
                   </TableCell>
-                  )}
                 </TableRow>
               ))}
             </TableBody>
@@ -271,9 +404,56 @@ export default function AdminWithdrawalsPage() {
           totalPages={meta.totalPages}
           total={meta.total}
           limit={limit}
-          onPageChange={setPage}
+          onPageChange={(next) => {
+            setSelectedIds([]);
+            setPage(next);
+          }}
         />
       )}
+
+      {canPay && selected.length > 0 && (
+        // Above the pagination, stuck to the bottom of the screen while the
+        // accountant scrolls the queue.
+        <div
+          className="sticky bottom-4 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3 shadow-lg"
+          data-testid="selection-bar"
+        >
+          <span className="text-sm font-medium">
+            {interpolate(t("adminWithdrawals.selectedSummary"), {
+              count: selected.length,
+              amount: formatVnd(selectedTotal, locale),
+            })}
+          </span>
+          <span className="flex flex-wrap items-center gap-2">
+            {!payoutsAvailable && (
+              <span className="text-xs text-muted-foreground">
+                {t("adminWithdrawals.payosUnavailable")}
+              </span>
+            )}
+            <Button variant="outline" onClick={() => setSelectedIds([])}>
+              {t("adminWithdrawals.clearSelection")}
+            </Button>
+            <Button
+              disabled={!payoutsAvailable}
+              onClick={() => setBulkIds(selected.map((request) => request.id))}
+              data-testid="pay-all-payos"
+            >
+              <Send className="size-4" />
+              {t("adminWithdrawals.payAllPayos")}
+            </Button>
+          </span>
+        </div>
+      )}
+
+      <BulkPayoutDialog
+        key={bulkIds ? bulkIds.join(",") : "closed"}
+        ids={bulkIds}
+        onClose={() => setBulkIds(null)}
+        onSent={() => {
+          setSelectedIds([]);
+          void refetch();
+        }}
+      />
 
       <DecisionDialog
         key={decision ? `${decision.action}-${decision.request.id}` : "closed"}

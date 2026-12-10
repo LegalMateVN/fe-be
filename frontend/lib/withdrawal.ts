@@ -1,5 +1,11 @@
 import type { TranslationKey } from "@/lib/i18n/translations";
-import type { WithdrawalStatus } from "@/types/withdrawal";
+import type {
+  PayoutBatchStatus,
+  PayoutMethod,
+  PayoutResultOutcome,
+  PayoutSkipReason,
+  WithdrawalStatus,
+} from "@/types/withdrawal";
 
 export const WITHDRAWAL_STATUS_LABEL: Record<
   WithdrawalStatus,
@@ -75,3 +81,53 @@ export function maskAccountNumber(accountNumber: string): string {
     ? accountNumber
     : `${"•".repeat(Math.min(4, accountNumber.length - 4))}${accountNumber.slice(-4)}`;
 }
+
+// ── Payout batches (accountant-voucher.md § A4) ─────────────────────────
+
+// At most this many requests in one "pay all via PayOS" (the backend's
+// MAX_PAYOUT_BATCH_SIZE).
+export const MAX_PAYOUT_BATCH_SIZE = 30;
+
+export const PAYOUT_METHOD_LABEL: Record<PayoutMethod, TranslationKey> = {
+  payos: "payoutBatches.methodPayos",
+  manual: "payoutBatches.methodManual",
+};
+
+export const PAYOUT_BATCH_STATUS_LABEL: Record<
+  PayoutBatchStatus,
+  TranslationKey
+> = {
+  open: "payoutBatches.statusOpen",
+  confirmed: "payoutBatches.statusConfirmed",
+  cancelled: "payoutBatches.statusCancelled",
+};
+
+export const PAYOUT_BATCH_STATUS_BADGE: Record<PayoutBatchStatus, string> = {
+  open: WITHDRAWAL_STATUS_BADGE.processing,
+  confirmed: WITHDRAWAL_STATUS_BADGE.paid,
+  cancelled: WITHDRAWAL_STATUS_BADGE.cancelled,
+};
+
+export const PAYOUT_SKIP_REASON_LABEL: Record<
+  PayoutSkipReason,
+  TranslationKey
+> = {
+  notFound: "bulkPayout.reasonNotFound",
+  notPending: "bulkPayout.reasonNotPending",
+  bankUnsupported: "bulkPayout.reasonBankUnsupported",
+};
+
+export const PAYOUT_OUTCOME_LABEL: Record<PayoutResultOutcome, TranslationKey> =
+  {
+    paid: "bulkPayout.outcomePaid",
+    processing: "bulkPayout.outcomeProcessing",
+    refused: "bulkPayout.outcomeRefused",
+    skipped: "bulkPayout.outcomeSkipped",
+  };
+
+export const PAYOUT_OUTCOME_BADGE: Record<PayoutResultOutcome, string> = {
+  paid: WITHDRAWAL_STATUS_BADGE.paid,
+  processing: WITHDRAWAL_STATUS_BADGE.processing,
+  refused: WITHDRAWAL_STATUS_BADGE.rejected,
+  skipped: WITHDRAWAL_STATUS_BADGE.cancelled,
+};

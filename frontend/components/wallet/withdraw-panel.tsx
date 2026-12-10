@@ -413,6 +413,12 @@ export function WithdrawPanel() {
                     {maskAccountNumber(request.bankSnapshot.accountNumber)}
                   </p>
                   <p className="mt-1 text-xs text-muted-foreground">
+                    {/* The same LMW code is in the bank transfer note, so
+                        the owner can match the bank's SMS to this request. */}
+                    {interpolate(t("withdrawal.requestCode"), {
+                      code: request.code,
+                    })}
+                    {" · "}
                     {formatDateTime(request.createdAt, locale)}
                     {request.payoutReference && ` · ${request.payoutReference}`}
                   </p>

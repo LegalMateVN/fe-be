@@ -14,3 +14,22 @@ export enum WithdrawalStatus {
   REJECTED = 'rejected',
   CANCELLED = 'cancelled',
 }
+
+// How a request was (last) sent out: handed to PayOS, or transferred by the
+// accountant at the bank (accountant-voucher.md § A4.5). Null while it has
+// not been sent anywhere yet. The reconcile cron asks PayOS about `payos`
+// rows only, so a manual batch can use `processing` too (§ A4.2).
+// Mirrors the Postgres enum created in PayoutBatches1700000000068.
+export enum PayoutMethod {
+  PAYOS = 'payos',
+  MANUAL = 'manual',
+}
+
+// A payout batch (§ A4). A manual batch stays `open` until the accountant
+// confirms each line or cancels it; a PayOS batch is `confirmed` the moment
+// its orders are sent, and where each one got to is on its requests.
+export enum PayoutBatchStatus {
+  OPEN = 'open',
+  CONFIRMED = 'confirmed',
+  CANCELLED = 'cancelled',
+}

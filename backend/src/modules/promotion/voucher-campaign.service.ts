@@ -9,6 +9,11 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
 import { MessageKey, t } from 'src/i18n/messages';
 import { DataSource, EntityManager, In, Not, Repository } from 'typeorm';
+import { AuditLogService, SYSTEM_ACTOR } from '../audit-log/audit-log.service';
+import {
+  AuditAction,
+  AuditTargetType,
+} from '../audit-log/enums/audit-log.enums';
 import { User } from '../user/entities/user.entity';
 import { formatVnd } from '../invoice/invoice-format';
 import { NotificationType } from '../notification/enums/notification-type.enum';
@@ -60,6 +65,7 @@ export class VoucherCampaignService {
     private readonly dataSource: DataSource,
     private readonly fund: PromotionFundService,
     private readonly notificationService: NotificationService,
+    private readonly auditLog: AuditLogService,
   ) {}
 
   async findAll(
@@ -120,9 +126,19 @@ export class VoucherCampaignService {
     dto: VoucherCampaignDto,
   ): Promise<VoucherCampaignResponse> {
     const fields = await this.checkedFields(dto, null);
-    const saved = await this.campaigns.save(
-      this.campaigns.create({ ...fields, createdById: adminId }),
-    );
+    const saved = await this.dataSource.transaction(async (manager) => {
+      const campaign = await manager.save(
+        manager.create(VoucherCampaign, { ...fields, createdById: adminId }),
+      );
+      await this.auditLog.record(manager, {
+        actor: adminId,
+        action: AuditAction.VOUCHER_CAMPAIGN_CREATED,
+        targetType: AuditTargetType.VOUCHER_CAMPAIGN,
+        targetId: campaign.id,
+        data: campaignTerms(campaign),
+      });
+      return campaign;
+    });
     this.logger.log(
       `Voucher campaign ${saved.id} drafted by user id=${adminId}`,
     );
@@ -134,6 +150,7 @@ export class VoucherCampaignService {
   async update(
     id: number,
     dto: VoucherCampaignDto,
+    adminId: number,
   ): Promise<VoucherCampaignResponse> {
     const fields = await this.checkedFields(dto, id);
     await this.dataSource.transaction(async (manager) => {
@@ -142,12 +159,23 @@ export class VoucherCampaignService {
         throw new BadRequestException(t('voucher.notEditable'));
       }
       await manager.update(VoucherCampaign, id, { ...fields, status: DRAFT });
+      await this.auditLog.record(manager, {
+        actor: adminId,
+        action: AuditAction.VOUCHER_CAMPAIGN_UPDATED,
+        targetType: AuditTargetType.VOUCHER_CAMPAIGN,
+        targetId: id,
+        data: {
+          from: locked.status,
+          to: DRAFT,
+          ...campaignTerms({ ...locked, ...fields }),
+        },
+      });
     });
     return this.findOne(id);
   }
 
   // To the accountant for approval.
-  async submit(id: number): Promise<VoucherCampaignResponse> {
+  async submit(id: number, adminId: number): Promise<VoucherCampaignResponse> {
     await this.dataSource.transaction(async (manager) => {
       const locked = await lockCampaign(manager, id);
       if (locked.status !== DRAFT && locked.status !== REJECTED) {
@@ -159,6 +187,17 @@ export class VoucherCampaignService {
       await manager.update(VoucherCampaign, id, {
         status: PENDING_APPROVAL,
         rejectReason: null,
+      });
+      await this.auditLog.record(manager, {
+        actor: adminId,
+        action: AuditAction.VOUCHER_CAMPAIGN_SUBMITTED,
+        targetType: AuditTargetType.VOUCHER_CAMPAIGN,
+        targetId: id,
+        data: {
+          from: locked.status,
+          to: PENDING_APPROVAL,
+          budget: locked.budget,
+        },
       });
       // The accountant acts on it, the admin follows.
       await this.notificationService.notifyFinanceStaff(
@@ -201,6 +240,19 @@ export class VoucherCampaignService {
         approvedById: accountantId,
         approvedAt: new Date(),
       });
+      await this.auditLog.record(manager, {
+        actor: accountantId,
+        action: AuditAction.VOUCHER_CAMPAIGN_APPROVED,
+        targetType: AuditTargetType.VOUCHER_CAMPAIGN,
+        targetId: id,
+        data: {
+          from: PENDING_APPROVAL,
+          to: ACTIVE,
+          budget: locked.budget,
+          fundFree: free,
+          capAtPlatformFee: locked.capAtPlatformFee,
+        },
+      });
       await this.notificationService.notifyAdmins(
         NotificationType.VOUCHER_CAMPAIGN_APPROVED,
         { campaignId: id, name: locked.name, budget: locked.budget },
@@ -227,6 +279,13 @@ export class VoucherCampaignService {
         status: REJECTED,
         rejectReason: reason,
       });
+      await this.auditLog.record(manager, {
+        actor: accountantId,
+        action: AuditAction.VOUCHER_CAMPAIGN_REJECTED,
+        targetType: AuditTargetType.VOUCHER_CAMPAIGN,
+        targetId: id,
+        data: { from: PENDING_APPROVAL, to: REJECTED, reason },
+      });
       await this.notificationService.notifyAdmins(
         NotificationType.VOUCHER_CAMPAIGN_REJECTED,
         { campaignId: id, name: locked.name, reason },
@@ -245,10 +304,29 @@ export class VoucherCampaignService {
     id: number,
     accountantId: number,
   ): Promise<VoucherCampaignResponse> {
-    const ended = await this.campaigns.update(
-      { id, status: ACTIVE },
-      { status: ENDED, endedById: accountantId, endedAt: new Date() },
-    );
+    const ended = await this.dataSource.transaction(async (manager) => {
+      const result = await manager.update(
+        VoucherCampaign,
+        { id, status: ACTIVE },
+        { status: ENDED, endedById: accountantId, endedAt: new Date() },
+      );
+      if (result.affected) {
+        const campaign = await manager.findOneByOrFail(VoucherCampaign, { id });
+        await this.auditLog.record(manager, {
+          actor: accountantId,
+          action: AuditAction.VOUCHER_CAMPAIGN_ENDED,
+          targetType: AuditTargetType.VOUCHER_CAMPAIGN,
+          targetId: id,
+          data: {
+            from: ACTIVE,
+            to: ENDED,
+            budget: campaign.budget,
+            usedCount: campaign.usedCount,
+          },
+        });
+      }
+      return result;
+    });
     if (!ended.affected) {
       await this.findOrThrow(id);
       throw new BadRequestException(t('voucher.notActive'));
@@ -265,17 +343,44 @@ export class VoucherCampaignService {
     if (this.isEnding) return 0;
     this.isEnding = true;
     try {
-      const result = await this.campaigns
-        .createQueryBuilder()
-        .update(VoucherCampaign)
-        .set({ status: ENDED, endedAt: now })
-        .where('status = :active', { active: ACTIVE })
-        .andWhere('("endsAt" <= :now OR "usedCount" >= "quota")', { now })
-        .execute();
-      if (result.affected) {
-        this.logger.log(`${result.affected} voucher campaign(s) ended`);
+      const ended = await this.dataSource.transaction(async (manager) => {
+        const result = await manager
+          .createQueryBuilder()
+          .update(VoucherCampaign)
+          .set({ status: ENDED, endedAt: now })
+          .where('status = :active', { active: ACTIVE })
+          .andWhere('("endsAt" <= :now OR "usedCount" >= "quota")', { now })
+          .returning(['id', 'budget', 'usedCount', 'quota', 'endsAt'])
+          .execute();
+        const rows = (result.raw ?? []) as {
+          id: number;
+          budget: string | number;
+          usedCount: number;
+          quota: number;
+          endsAt: Date;
+        }[];
+        for (const row of rows) {
+          await this.auditLog.record(manager, {
+            actor: SYSTEM_ACTOR,
+            action: AuditAction.VOUCHER_CAMPAIGN_FINISHED,
+            targetType: AuditTargetType.VOUCHER_CAMPAIGN,
+            targetId: row.id,
+            data: {
+              from: ACTIVE,
+              to: ENDED,
+              reason:
+                row.usedCount >= row.quota ? 'quota_used_up' : 'period_over',
+              budget: Number(row.budget),
+              usedCount: row.usedCount,
+            },
+          });
+        }
+        return rows.length;
+      });
+      if (ended) {
+        this.logger.log(`${ended} voucher campaign(s) ended`);
       }
-      return result.affected ?? 0;
+      return ended;
     } catch (error) {
       this.logger.error(`Ending voucher campaigns failed: ${String(error)}`);
       return 0;
@@ -412,4 +517,21 @@ async function lockCampaign(
 
 function vnd(amount: number): string {
   return `${formatVnd(amount)}đ`;
+}
+
+// A campaign's terms as the audit log keeps them.
+function campaignTerms(campaign: Partial<VoucherCampaign>) {
+  return {
+    name: campaign.name,
+    code: campaign.code,
+    discountType: campaign.discountType,
+    discountValue: campaign.discountValue,
+    maxDiscount: campaign.maxDiscount,
+    minPrice: campaign.minPrice,
+    budget: campaign.budget,
+    quota: campaign.quota,
+    capAtPlatformFee: campaign.capAtPlatformFee,
+    startsAt: campaign.startsAt,
+    endsAt: campaign.endsAt,
+  };
 }

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { AuditLogModule } from '../audit-log/audit-log.module';
 import { MailModule } from '../mail/mail.module';
 import { NotificationModule } from '../notification/notification.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
@@ -34,6 +35,7 @@ import { WithdrawalService } from './withdrawal.service';
     NotificationModule,
     PlatformSettingsModule,
     MailModule,
+    AuditLogModule,
   ],
   controllers: [
     BankAccountController,

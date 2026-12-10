@@ -54,6 +54,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Vai trò kế toán (9/12/2026) | ✅ fe-be PR #164 (migration 067). Bước K1 của kế hoạch kế toán + voucher: vai `accountant`, đúng một kế toán đang hoạt động, tạo bằng `npm run accountant:create` (kế toán tự đặt mật khẩu từ mail Keycloak), đăng nhập `/admin/login` và chỉ thấy Tài chính / Hóa đơn / Rút tiền. Điều chỉnh ví và xử lý lệnh rút chỉ kế toán làm; admin chỉ xem. Chi tiết ở [§11](#11-kế-toán). Kế hoạch các bước sau và chia việc Hoàng / Hùng ở [`accountant-voucher.md`](./accountant-voucher.md) |
 | — | Chi hàng loạt qua PayOS (10/12/2026) | ✅ fe-be PR #167 (migration 068). Bước K3: kế toán tick các lệnh chờ ở `/admin/withdrawals` → "Chi tất cả qua PayOS" (tối đa 30): xem trước lệnh nào gửi, lệnh nào bỏ qua và vì sao; số dư ví chi PayOS không đủ cho cả lô thì không gửi lệnh nào; gửi lần lượt bằng `sendPayout` sẵn có, mỗi lệnh một idempotency key. Bảng `PayoutBatches` (mã `LMB<yyMMdd>-<nn>`), `WithdrawalRequests.payoutMethod` / `payoutBatchId`; cron đối soát chỉ hỏi PayOS lệnh `payos`. Nội dung chuyển khoản `LMW<id> LEGALMATEVN`, người dùng thấy "Mã lệnh LMW…" trong lịch sử rút (web + app). Trang Lô chi + in bảng kê chi PDF để admin ký. Chi tiết ở [§3.3](#33-ví-và-tiền) "Chi hàng loạt" và [§11](#11-kế-toán). **Chưa ghi nhật ký thao tác**: thêm khi K2 vào `develop` |
 | — | Quỹ khuyến mãi + chiến dịch voucher (10/12/2026) | ✅ fe-be PR #168 (migration 069). Bước V1: ví hệ thống `PROMOTION`; `PromotionFundings` (nạp qua PayOS, ghi chuyển khoản tay, chuyển từ doanh thu) và chuyển phần còn trống về doanh thu, trang `/admin/finance/promotion`; `VoucherCampaigns` (admin tạo / sửa / gửi duyệt, kế toán duyệt theo phần quỹ còn trống / từ chối / kết thúc sớm, cron kết thúc khi hết giờ / hết lượt), trang `/admin/vouchers`; 4 loại sổ cái mới; bất biến §6 cộng tiền nạp quỹ từ ngoài; các hàm ví cho V3 (`holdVoucherSubsidy`, `refundConsultation` + `subsidy`, `refundDisputedConsultation` + `paidAmount` / `discountAmount`, `consumeBudget` / `releaseBudget`, `computeVoucherDiscount`). Chi tiết ở [`accountant-voucher.md`](./accountant-voucher.md) § 0.3, B2. **Chưa ghi nhật ký thao tác**: thêm khi K2 vào `develop` |
+| — | Nhật ký thao tác (10/12/2026) | ✅ fe-be PR #170 (migration 070). Bước K2: bảng `AuditLogs` chỉ ghi thêm (trigger chặn UPDATE / DELETE / TRUNCATE, `actorId` không có khoá ngoại, chụp vai / email / tên lúc thao tác), `AuditLogService.record(manager, …)` ghi trong cùng transaction, IP + user agent lấy qua `RequestOriginMiddleware` (AsyncLocalStorage). Ghi: điều chỉnh ví, xoá cưỡng bức, quyết định khiếu nại, đổi cài đặt nền tảng; lệnh rút (gửi PayOS, PayOS báo thành công / thất bại — vai `system`, chi tay, từ chối, in bảng kê); lô chi (tạo, in bảng kê); quỹ khuyến mãi (QR, huỷ QR, PayOS báo đã nạp, ghi tay, từ doanh thu, trả về doanh thu); chiến dịch voucher (tạo, sửa, gửi duyệt, duyệt, từ chối, kết thúc, tự kết thúc). Trang `/admin/audit-logs` (admin + kế toán; lọc người / thao tác / đối tượng / ngày; xuất Excel), nút **Lịch sử** ở mỗi lệnh rút. Chính sách bảo mật mục 5 thêm dòng nhật ký (giữ ≥ 10 năm, không ẩn danh hoá), `LEGAL_DOCUMENTS_VERSION` → 2026-12-10. Chi tiết § 11 "Nhật ký thao tác" |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
@@ -2065,6 +2066,7 @@ vận hành phần còn lại và chỉ **xem** tiền.
   | Xem quỹ khuyến mãi, chiến dịch voucher | ✅ | ✅ |
   | Chiến dịch voucher: tạo, sửa, gửi duyệt (V1) | ✅ | — |
   | Chiến dịch voucher: duyệt ngân sách, từ chối, kết thúc sớm (V1) | — | ✅ |
+  | Xem nhật ký thao tác `/admin/audit-logs` (K2) | ✅ | ✅ |
   | Danh sách người dùng, luật sư, phiên tư vấn… | ✅ | — |
 
   Kế toán không có danh sách người dùng: nút **Điều chỉnh ví** ở trang Tài
@@ -2078,8 +2080,37 @@ vận hành phần còn lại và chỉ **xem** tiền.
   nhập, admin chỉ xem), `wallet.spec.ts` (kế toán điều chỉnh từ trang Tài
   chính), `withdrawal.spec.ts` (kế toán từ chối/chi). `e2e/global-setup.ts` tạo
   kế toán e2e bằng chính script và link trong Mailpit ở lần chạy đầu.
+- **Nhật ký thao tác** (K2, `accountant-voucher.md` § A3; module
+  `backend/src/modules/audit-log`):
+  - Bảng `AuditLogs` (migration 070): `actorId` (null = hệ thống), `actorRole`
+    / `actorEmail` / `actorName` chụp lúc thao tác, `action`
+    (`<targetType>.<verb>`, enum `AuditAction`), `targetType`, `targetId`,
+    `batchId`, `data` jsonb (số tiền, trạng thái trước → sau, mã giao dịch, lý
+    do), `ip`, `userAgent`, `createdAt`. Trigger `audit_logs_append_only` chặn
+    UPDATE, DELETE, TRUNCATE. `actorId` không có khoá ngoại: test e2e backend
+    xoá user thử của nó, còn tài khoản nhân viên thật không bao giờ bị xoá.
+  - Ghi bằng `AuditLogService.record(manager, { actor, action, targetType,
+    targetId, batchId?, data?, request? })` **trong transaction của thao
+    tác**. `actor` là id nhân viên (tự tra vai / email / tên), `AuditActor`,
+    hoặc `SYSTEM_ACTOR` (cron, PayOS báo kết quả). IP và user agent lấy tự
+    động từ request đang chạy (`common/request-context.ts`, middleware ở
+    `app.module.ts`), cron thì để trống.
+  - Đang ghi: điều chỉnh ví, xoá cưỡng bức (ghi hoàn), quyết định khiếu nại
+    hoàn tiền (cả bác khiếu nại), đổi cài đặt nền tảng (chỉ trường thật sự
+    đổi, cũ → mới), mọi bước của lệnh rút và lô chi, in bảng kê, quỹ khuyến
+    mãi và chiến dịch voucher. Lệnh rút do người dùng tạo / huỷ không ghi
+    (không phải thao tác của nhân viên): dòng thời gian lấy từ chính lệnh.
+  - `GET /admin/audit-logs` (lọc `actorId`, `system=true`, `action`,
+    `targetType`, `targetId`, `from`, `to`, `order=ASC` cho dòng thời gian),
+    `GET /admin/audit-logs/actors`. Không có API sửa / xoá.
+  - Web: `/admin/audit-logs` (menu "Nhật ký thao tác", cả admin và kế toán),
+    xuất Excel theo bộ lọc; nút **Lịch sử** ở mỗi dòng `/admin/withdrawals`
+    mở dòng thời gian: tạo lệnh → gửi PayOS → PayOS báo lỗi → chi tay, mã GD….
+  - Kiểm tra: `backend/test/audit-log.e2e-spec.ts` (trigger, rollback cùng
+    thao tác, IP, từng bước lệnh rút / lô / bảng kê), Playwright
+    `audit-log.spec.ts`.
 - **Bước sau**: kế hoạch đầy đủ (kế toán, voucher, ưu đãi phí luật sư) và
   chia việc Hoàng / Hùng ở [`accountant-voucher.md`](./accountant-voucher.md):
-  K2 nhật ký thao tác (Hoàng), K3 chi hàng loạt qua PayOS, V1 quỹ khuyến mãi +
+  K2 nhật ký thao tác ✅, K3 chi hàng loạt qua PayOS ✅, V1 quỹ khuyến mãi ✅ +
   chiến dịch, K4 chi tay theo lô, V4 báo cáo (Hùng), L1 ưu đãi luật sư mới,
   V2–V3 phát và dùng voucher, L2 (Hoàng).

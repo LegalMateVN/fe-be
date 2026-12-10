@@ -13,6 +13,11 @@ import { randomInt } from 'crypto';
 import { Paginated, PageOptionsDto, paginate } from 'src/common/pagination';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, In, LessThan, Repository } from 'typeorm';
+import { AuditLogService, SYSTEM_ACTOR } from '../audit-log/audit-log.service';
+import {
+  AuditAction,
+  AuditTargetType,
+} from '../audit-log/enums/audit-log.enums';
 import { formatVnd } from '../invoice/invoice-format';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
@@ -89,6 +94,7 @@ export class PromotionFundService implements OnModuleInit {
     private readonly payos: PayosGateway,
     private readonly otherPayments: PaymentNotificationRegistry,
     private readonly configService: ConfigService,
+    private readonly auditLog: AuditLogService,
   ) {}
 
   // PayOS sends the fund's webhooks to the top-ups' URL.
@@ -223,7 +229,16 @@ export class PromotionFundService implements OnModuleInit {
       await this.fundings.save(funding);
       throw new BadGatewayException(t('topup.gatewayError'));
     }
-    await this.fundings.save(funding);
+    await this.dataSource.transaction(async (manager) => {
+      await manager.save(funding);
+      await this.auditLog.record(manager, {
+        actor: accountantId,
+        action: AuditAction.PROMOTION_FUNDING_PAYOS_CREATED,
+        targetType: AuditTargetType.PROMOTION_FUNDING,
+        targetId: funding.id,
+        data: { amount: funding.amount, orderCode, note: funding.note },
+      });
+    });
     this.logger.log(
       `Promotion funding ${orderCode} created by user id=${accountantId}: ${funding.amount} via PayOS`,
     );
@@ -234,6 +249,7 @@ export class PromotionFundService implements OnModuleInit {
   // asked first: money already paid stays paid.
   async cancelPayosFunding(
     orderCode: number,
+    accountantId: number,
   ): Promise<PromotionFundingResponse> {
     const funding = await this.fundings.findOneBy({ orderCode });
     if (!funding) throw new NotFoundException(t('promotion.fundingNotFound'));
@@ -246,6 +262,13 @@ export class PromotionFundService implements OnModuleInit {
       if (locked.status !== PromotionFundingStatus.PENDING) return false;
       locked.status = PromotionFundingStatus.CANCELLED;
       await manager.save(locked);
+      await this.auditLog.record(manager, {
+        actor: accountantId,
+        action: AuditAction.PROMOTION_FUNDING_PAYOS_CANCELLED,
+        targetType: AuditTargetType.PROMOTION_FUNDING,
+        targetId: locked.id,
+        data: { amount: locked.amount, orderCode: locked.orderCode },
+      });
       return true;
     });
     if (cancelled) await this.payos.cancelPayment(toGatewayOrder(funding));
@@ -275,6 +298,17 @@ export class PromotionFundService implements OnModuleInit {
         amount: saved.amount,
         note: fundingNote(saved),
         createdById: accountantId,
+      });
+      await this.auditLog.record(manager, {
+        actor: accountantId,
+        action: AuditAction.PROMOTION_FUNDING_MANUAL,
+        targetType: AuditTargetType.PROMOTION_FUNDING,
+        targetId: saved.id,
+        data: {
+          amount: saved.amount,
+          bankReference: saved.bankReference,
+          note: saved.note,
+        },
       });
       return saved;
     });
@@ -307,6 +341,13 @@ export class PromotionFundService implements OnModuleInit {
         note: dto.note ?? null,
         createdById: accountantId,
       });
+      await this.auditLog.record(manager, {
+        actor: accountantId,
+        action: AuditAction.PROMOTION_FUNDING_FROM_REVENUE,
+        targetType: AuditTargetType.PROMOTION_FUNDING,
+        targetId: saved.id,
+        data: { amount: saved.amount, note: saved.note },
+      });
       return saved;
     });
     this.logger.log(
@@ -333,6 +374,13 @@ export class PromotionFundService implements OnModuleInit {
         amount: dto.amount,
         note: dto.note ?? null,
         createdById: accountantId,
+      });
+      await this.auditLog.record(manager, {
+        actor: accountantId,
+        action: AuditAction.PROMOTION_FUND_RETURNED_TO_REVENUE,
+        targetType: AuditTargetType.PROMOTION_FUND,
+        targetId: null,
+        data: { amount: dto.amount, freeBefore: free, note: dto.note ?? null },
       });
     });
     this.logger.log(
@@ -424,6 +472,17 @@ export class PromotionFundService implements OnModuleInit {
             `Promotion funding ${locked.orderCode}: PayOS paid ${state.paidAmount}, funding is ${locked.amount}`,
           );
           locked.status = PromotionFundingStatus.FAILED;
+          await this.auditLog.record(manager, {
+            actor: SYSTEM_ACTOR,
+            action: AuditAction.PROMOTION_FUNDING_AMOUNT_MISMATCH,
+            targetType: AuditTargetType.PROMOTION_FUNDING,
+            targetId: locked.id,
+            data: {
+              amount: locked.amount,
+              paidAmount: state.paidAmount,
+              orderCode: locked.orderCode,
+            },
+          });
           return manager.save(locked);
         }
         locked.status = PromotionFundingStatus.PAID;
@@ -440,6 +499,13 @@ export class PromotionFundService implements OnModuleInit {
           { fundingId: locked.id, amount: locked.amount },
           manager,
         );
+        await this.auditLog.record(manager, {
+          actor: SYSTEM_ACTOR,
+          action: AuditAction.PROMOTION_FUNDING_PAID,
+          targetType: AuditTargetType.PROMOTION_FUNDING,
+          targetId: locked.id,
+          data: { amount: locked.amount, orderCode: locked.orderCode },
+        });
         this.logger.log(
           `Promotion funding ${locked.orderCode} paid: ${locked.amount}`,
         );

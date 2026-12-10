@@ -25,6 +25,7 @@ import {
   Layers,
   PiggyBank,
   Ticket,
+  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 
@@ -97,6 +98,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/withdrawals/batches", icon: Layers, label: "adminLayout.navPayoutBatches" },
   { href: "/admin/finance/promotion", icon: PiggyBank, label: "adminLayout.navPromotionFund" },
   { href: "/admin/vouchers", icon: Ticket, label: "adminLayout.navVouchers" },
+  { href: "/admin/audit-logs", icon: ScrollText, label: "adminLayout.navAuditLogs", exact: true },
   { href: "/admin/documents", icon: FileText, label: "adminLayout.navDocuments", exact: true },
   { href: "/admin/ai-management", icon: BrainCircuit, label: "adminLayout.navAiManagement", exact: true },
   { href: "/admin/questions", icon: HelpCircle, label: "adminLayout.navQuestions", exact: true },

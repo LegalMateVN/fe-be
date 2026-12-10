@@ -27,6 +27,11 @@ import {
   GOOGLE_IDP_ALIAS,
   KeycloakService,
 } from '../keycloak/keycloak.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import {
+  AuditAction,
+  AuditTargetType,
+} from '../audit-log/enums/audit-log.enums';
 import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
 import { getDeletionGraceDays, getPurgeDate } from './account-deletion';
 import { ChangePasswordDto } from './dto/changePassword.dto';
@@ -104,6 +109,7 @@ export class UserService {
     private readonly dataSource: DataSource,
     private readonly deletionCodes: AccountDeletionCodeService,
     private readonly userSessions: UserSessionService,
+    private readonly auditLog: AuditLogService,
   ) {}
 
   // Attaches avatarUrl (built from avatarObjectKey) before returning a
@@ -689,6 +695,19 @@ export class UserService {
         adminId,
         note,
       );
+      await this.auditLog.record(manager, {
+        actor: adminId,
+        action: AuditAction.USER_FORCE_DELETED,
+        targetType: AuditTargetType.USER,
+        targetId: id,
+        // No email: this row is never anonymised, the id is enough.
+        data: {
+          role: user.role,
+          refundedAmount: refunded,
+          cancelledConsultations: cancelled,
+          note,
+        },
+      });
       return { cancelled, refunded };
     });
     if (outcome === null) return null;

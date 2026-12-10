@@ -9,6 +9,11 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { Paginated, PageOptionsDto, paginate } from 'src/common/pagination';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import {
+  AuditAction,
+  AuditTargetType,
+} from '../audit-log/enums/audit-log.enums';
 import { formatVnd } from '../invoice/invoice-format';
 import { User } from '../user/entities/user.entity';
 import { PayoutBatch } from './entities/payout-batch.entity';
@@ -69,6 +74,7 @@ export class PayoutBatchService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly withdrawals: WithdrawalService,
+    private readonly auditLog: AuditLogService,
     @Inject(PAYOUT_GATEWAY) private readonly payouts: PayoutGateway,
   ) {}
 
@@ -122,7 +128,7 @@ export class PayoutBatchService {
       );
     }
 
-    const batch = await this.createPayosBatch(accountantId);
+    const batch = await this.createPayosBatch(accountantId, selection);
     const results: PayoutBatchResult['results'] = selection.skipped.map(
       (skipped) => ({
         id: skipped.id,
@@ -231,10 +237,11 @@ export class PayoutBatchService {
   // The statement for a whole batch (§ A4.4).
   async batchStatement(
     id: number,
+    printedById: number,
   ): Promise<{ buffer: Buffer; fileName: string }> {
     const batch = await this.findBatchOrThrow(id);
     const items = await this.batchItems(id);
-    return this.statement({
+    const statement = await this.statement({
       code: batch.code,
       isBatch: true,
       method: batch.method,
@@ -243,11 +250,26 @@ export class PayoutBatchService {
       preparedBy: batch.createdBy?.name ?? '',
       rows: items.map(statementRow),
     });
+    // Only once the PDF exists; every open or download is a print.
+    await this.auditLog.record(this.dataSource.manager, {
+      actor: printedById,
+      action: AuditAction.PAYOUT_BATCH_STATEMENT_PRINTED,
+      targetType: AuditTargetType.PAYOUT_BATCH,
+      targetId: batch.id,
+      batchId: batch.id,
+      data: {
+        code: batch.code,
+        itemCount: items.length,
+        totalAmount: items.reduce((sum, item) => sum + item.amount, 0),
+      },
+    });
+    return statement;
   }
 
   // The statement for one request, paid on its own or about to be.
   async requestStatement(
     id: number,
+    printedById: number,
   ): Promise<{ buffer: Buffer; fileName: string }> {
     const request = await this.requests.findOne({ where: { id } });
     if (!request) throw new NotFoundException(t('withdrawal.notFound'));
@@ -257,7 +279,7 @@ export class PayoutBatchService {
           select: ['id', 'name'],
         })
       : null;
-    return this.statement({
+    const statement = await this.statement({
       code: withdrawalCode(request.id),
       isBatch: false,
       method: request.payoutMethod,
@@ -266,6 +288,15 @@ export class PayoutBatchService {
       preparedBy: handler?.name ?? '',
       rows: [statementRow(request)],
     });
+    await this.auditLog.record(this.dataSource.manager, {
+      actor: printedById,
+      action: AuditAction.WITHDRAWAL_STATEMENT_PRINTED,
+      targetType: AuditTargetType.WITHDRAWAL,
+      targetId: request.id,
+      batchId: request.payoutBatchId,
+      data: { amount: request.amount, status: request.status },
+    });
+    return statement;
   }
 
   private async statement(
@@ -302,11 +333,14 @@ export class PayoutBatchService {
 
   // A PayOS batch is confirmed when it is made: there is nothing left for
   // anyone to confirm, each request follows PayOS's answer from here.
-  private async createPayosBatch(accountantId: number): Promise<PayoutBatch> {
+  private async createPayosBatch(
+    accountantId: number,
+    selection: { eligible: Candidate[]; totalAmount: number },
+  ): Promise<PayoutBatch> {
     return this.dataSource.transaction(async (manager) => {
       const now = new Date();
       const code = await nextBatchCode(manager, now);
-      return manager.save(
+      const batch = await manager.save(
         manager.create(PayoutBatch, {
           code,
           method: PayoutMethod.PAYOS,
@@ -316,6 +350,22 @@ export class PayoutBatchService {
           confirmedAt: now,
         }),
       );
+      // What the accountant asked to send; each request then logs its own
+      // `withdrawal.payout_sent` with this batch id.
+      await this.auditLog.record(manager, {
+        actor: accountantId,
+        action: AuditAction.PAYOUT_BATCH_CREATED,
+        targetType: AuditTargetType.PAYOUT_BATCH,
+        targetId: batch.id,
+        batchId: batch.id,
+        data: {
+          code,
+          method: PayoutMethod.PAYOS,
+          withdrawalIds: selection.eligible.map((c) => c.id),
+          totalAmount: selection.totalAmount,
+        },
+      });
+      return batch;
     });
   }
 

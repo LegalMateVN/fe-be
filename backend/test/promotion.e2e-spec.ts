@@ -183,7 +183,7 @@ describe('Promotion fund and voucher campaigns (database)', () => {
 
   async function submitted(overrides: Partial<VoucherCampaignDto> = {}) {
     const draft = await campaigns.create(adminId, campaign(overrides));
-    return campaigns.submit(draft.id);
+    return campaigns.submit(draft.id, adminId);
   }
 
   // ── The fund ───────────────────────────────────────────────────────────
@@ -258,18 +258,18 @@ describe('Promotion fund and voucher campaigns (database)', () => {
     const unpaid = await fund.fundThroughPayos(accountantId, {
       amount: 300_000,
     });
-    expect((await fund.cancelPayosFunding(unpaid.orderCode!)).status).toBe(
-      PromotionFundingStatus.CANCELLED,
-    );
+    expect(
+      (await fund.cancelPayosFunding(unpaid.orderCode!, accountantId)).status,
+    ).toBe(PromotionFundingStatus.CANCELLED);
     expect(gateway.cancelled).toContain(unpaid.orderCode);
 
     const paid = await fund.fundThroughPayos(accountantId, {
       amount: 300_000,
     });
     gateway.states.set(paid.orderCode!, { status: TopupStatus.PAID });
-    expect((await fund.cancelPayosFunding(paid.orderCode!)).status).toBe(
-      PromotionFundingStatus.PAID,
-    );
+    expect(
+      (await fund.cancelPayosFunding(paid.orderCode!, accountantId)).status,
+    ).toBe(PromotionFundingStatus.PAID);
   });
 
   it('moves money between revenue and the fund, only what is free', async () => {
@@ -317,7 +317,7 @@ describe('Promotion fund and voucher campaigns (database)', () => {
     expect(draft.status).toBe(VoucherCampaignStatus.DRAFT);
     expect(draft.code).toBe('LEGAL50K');
 
-    await campaigns.submit(draft.id);
+    await campaigns.submit(draft.id, adminId);
     expect(
       await dataSource.manager.countBy(Notification, {
         userId: adminId,
@@ -382,9 +382,12 @@ describe('Promotion fund and voucher campaigns (database)', () => {
     const edited = await campaigns.update(
       pending.id,
       campaign({ budget: 500_000 }),
+      adminId,
     );
     expect(edited.status).toBe(VoucherCampaignStatus.DRAFT);
-    expect((await campaigns.submit(pending.id)).rejectReason).toBeNull();
+    expect(
+      (await campaigns.submit(pending.id, adminId)).rejectReason,
+    ).toBeNull();
   });
 
   it('lists campaigns waiting for the accountant first, with names', async () => {
@@ -428,9 +431,9 @@ describe('Promotion fund and voucher campaigns (database)', () => {
     await freeExactly(2_000_000);
     const running = await submitted();
     await campaigns.approve(running.id, accountantId);
-    await expect(campaigns.update(running.id, campaign())).rejects.toThrow(
-      BadRequestException,
-    );
+    await expect(
+      campaigns.update(running.id, campaign(), adminId),
+    ).rejects.toThrow(BadRequestException);
     await campaigns.end(running.id, accountantId);
   });
 

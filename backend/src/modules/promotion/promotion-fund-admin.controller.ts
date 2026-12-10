@@ -115,10 +115,11 @@ export class PromotionFundAdminController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Give up on a PayOS funding not paid yet' })
   async cancelPayos(
+    @CurrentUser() accountant: User,
     @Param('orderCode', ParseIntPipe) orderCode: number,
   ): Promise<ResponseData<PromotionFundingResponse>> {
     return new ResponseData(
-      await this.fund.cancelPayosFunding(orderCode),
+      await this.fund.cancelPayosFunding(orderCode, accountant.id),
       HttpStatus.OK,
       HttpMessage.OK,
     );

@@ -10,6 +10,11 @@ import { Paginated, PageOptionsDto, paginate } from 'src/common/pagination';
 import { isStaffRole, STAFF_ROLES } from 'src/global/globalEnum';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import {
+  AuditAction,
+  AuditTargetType,
+} from '../audit-log/enums/audit-log.enums';
 import { User } from '../user/entities/user.entity';
 import { CreateWalletAdjustmentDto } from './dto/wallet.dto';
 import { WalletTransaction } from './entities/wallet-transaction.entity';
@@ -156,6 +161,7 @@ export class WalletService {
     private readonly userRepository: Repository<User>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly auditLog: AuditLogService,
   ) {}
 
   // ── Reads ──────────────────────────────────────────────────────────────
@@ -245,6 +251,13 @@ export class WalletService {
         ],
         { note: dto.note, createdById: adminId },
       );
+      await this.auditLog.record(manager, {
+        actor: adminId,
+        action: AuditAction.WALLET_ADJUSTED,
+        targetType: AuditTargetType.WALLET,
+        targetId: userId,
+        data: { walletId, amount: dto.amount, note: dto.note },
+      });
     });
     this.logger.log(
       `Admin id=${adminId} adjusted wallet of user id=${userId} by ${dto.amount}`,

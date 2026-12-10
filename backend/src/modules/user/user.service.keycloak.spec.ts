@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { DataSource, Repository } from 'typeorm';
+import { AuditLogService } from '../audit-log/audit-log.service';
 import { Role } from '../../global/globalEnum';
 import { runWithLocale } from '../../i18n/locale-context';
 import {
@@ -127,6 +128,7 @@ describe('UserService and Keycloak', () => {
       {} as DataSource,
       deletionCodes as unknown as AccountDeletionCodeService,
       sessions as unknown as UserSessionService,
+      {} as AuditLogService,
     );
   });
 

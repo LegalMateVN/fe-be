@@ -16,6 +16,7 @@ import {
   AvailabilityStatus,
   VerificationStatus,
 } from '../lawyer/enums/lawyer.enums';
+import { hireFee } from '../lawyer/lawyer-fee.rules';
 import { isExclusionViolation } from '../lawyer/lawyer.mapper';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { ConversationService } from '../conversation/conversation.service';
@@ -126,6 +127,7 @@ export class ConsultationBookingService {
         clientId,
         service,
         settings,
+        now,
         mode: ConsultationMode.SCHEDULED,
         channel: channelOf(service),
         startAt,
@@ -206,6 +208,7 @@ export class ConsultationBookingService {
         clientId,
         service,
         settings,
+        now,
         mode: ConsultationMode.INSTANT,
         channel: channelOf(service),
         startAt: now,
@@ -275,6 +278,9 @@ export class ConsultationBookingService {
       clientId: number;
       service: LawyerService & { lawyerProfile: LawyerProfile };
       settings: PlatformSetting;
+      // Hire time: a new lawyer's lower fee applies if it is still running
+      // now, whenever the consultation itself takes place.
+      now: Date;
       mode: ConsultationMode;
       channel: ConsultationChannel;
       startAt: Date;
@@ -287,9 +293,10 @@ export class ConsultationBookingService {
   ): Promise<Consultation> {
     const { clientId, service, settings } = request;
     const lawyer = service.lawyerProfile;
+    const fee = hireFee(lawyer, settings.platformFeePercent, request.now);
     const { platformFee, lawyerEarning } = splitPrice(
       service.price,
-      settings.platformFeePercent,
+      fee.platformFeePercent,
     );
     // The pair's chat thread, created on their first booking and kept
     // from then on (phase2-data-model.md §3.2).
@@ -314,7 +321,8 @@ export class ConsultationBookingService {
         problemDescription: request.problemDescription,
         serviceName: service.name,
         price: service.price,
-        platformFeePercent: settings.platformFeePercent,
+        platformFeePercent: fee.platformFeePercent,
+        standardFeePercent: fee.standardFeePercent,
         platformFee,
         lawyerEarning,
         status: ConsultationStatus.REQUESTED,

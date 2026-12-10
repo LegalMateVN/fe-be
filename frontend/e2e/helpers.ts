@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { clearNewLawyerFee } from "./db";
+
 export const API_URL = process.env.E2E_API_URL ?? "http://localhost:3000";
 
 // The local inbox Keycloak sends to (docker compose service "mailpit").
@@ -324,6 +326,9 @@ export interface ApprovedLawyer {
 // A lawyer account taken through the whole verification flow over the API
 // (register → profile → documents → submit → admin approves), for specs
 // about what an approved lawyer does next. Uses one of the run's logins.
+// The approval gives the new-lawyer fee (accountant-voucher.md § B8 L1);
+// it is taken back unless keepNewLawyerFee, so the standard fee the specs
+// count on applies.
 export async function createApprovedLawyer(
   request: APIRequestContext,
   admin: Session,
@@ -333,6 +338,7 @@ export async function createApprovedLawyer(
     province: string;
     practiceAreaSlugs: string[];
   },
+  options: { keepNewLawyerFee?: boolean } = {},
 ): Promise<ApprovedLawyer> {
   const register = await request.post(`${API_URL}/auth/register-lawyer`, {
     data: {
@@ -401,5 +407,6 @@ export async function createApprovedLawyer(
       headers: { Authorization: `Bearer ${admin.token}` },
     }),
   );
+  if (!options.keepNewLawyerFee) await clearNewLawyerFee(profile.id);
   return { session, profileId: profile.id, slug: profile.slug };
 }

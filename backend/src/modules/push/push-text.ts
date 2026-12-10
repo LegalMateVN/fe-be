@@ -5,7 +5,14 @@ import { NotificationType } from '../notification/enums/notification-type.enum';
 // screen is no place for a client's name or the subject of a consultation,
 // the same rule a similar system's chat push follows.
 type Topic =
-  'message' | 'call' | 'booking' | 'wallet' | 'review' | 'report' | 'account';
+  | 'message'
+  | 'call'
+  | 'booking'
+  | 'wallet'
+  | 'review'
+  | 'report'
+  | 'account'
+  | 'fee';
 
 const TOPIC_OF: Partial<Record<NotificationType, Topic>> = {
   [NotificationType.NEW_MESSAGE]: 'message',
@@ -25,6 +32,9 @@ const TOPIC_OF: Partial<Record<NotificationType, Topic>> = {
   [NotificationType.VERIFICATION_REJECTED]: 'account',
   [NotificationType.CREDENTIAL_UPDATE_APPROVED]: 'account',
   [NotificationType.CREDENTIAL_UPDATE_REJECTED]: 'account',
+  [NotificationType.NEW_LAWYER_FEE_STARTED]: 'fee',
+  [NotificationType.NEW_LAWYER_FEE_ENDING]: 'fee',
+  [NotificationType.NEW_LAWYER_FEE_ENDED]: 'fee',
 };
 
 const TEXTS: Record<
@@ -39,6 +49,7 @@ const TEXTS: Record<
     review: 'Bạn có đánh giá mới.',
     report: 'Báo cáo hoặc khiếu nại của bạn có cập nhật mới.',
     account: 'Hồ sơ của bạn có cập nhật mới.',
+    fee: 'Phí nền tảng của bạn có thông tin mới.',
     callIncoming: 'Bạn có cuộc gọi đến.',
   },
   en: {
@@ -49,6 +60,7 @@ const TEXTS: Record<
     review: 'You have a new review.',
     report: 'Your report or dispute has an update.',
     account: 'Your profile has an update.',
+    fee: 'There is news about your platform fee.',
     callIncoming: 'You have an incoming call.',
   },
 };

@@ -635,17 +635,6 @@
       }
     }
   },
-  "lawyerServiceEarningHint": "You receive about {amount} after the {fee}% platform fee",
-  "@lawyerServiceEarningHint": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "fee": {
-        "type": "String"
-      }
-    }
-  },
   "lawyerServiceModes": "How clients book",
   "lawyerServiceScheduled": "Scheduled",
   "lawyerServiceScheduledHint": "Clients pick a time within your open hours",
@@ -1058,6 +1047,13 @@
   "deleteResendCode": "Send again",
   "deleteCodeRequired": "Please enter the 6-digit code.",
   "dialogClose": "Close",
+  "newLawyerFeeCardTitle": "New-member offer: the platform fee is only {percent}%",
+  "newLawyerFeeCardBody": "Clients who hire you before {endsAt} are charged a {percent}% fee, even if the consultation takes place later. After that the fee is {standard}%.",
+  "newLawyerFeeDays": "{n}d",
+  "newLawyerFeeYouReceive": "You receive {amount} ({keep})",
+  "newLawyerFeeYouReceivePromo": "You receive {amount} ({keep}) until {endsAt}, then {after} ({afterKeep})",
+  "newLawyerFeeLabel": "{percent}% fee",
+  "newLawyerFeePromoLabel": "{percent}% fee · new-member offer",
   "zzBlockHoangEnd": "",
   "minutes": "{n} min",
   "channelChatOnly": "Chat only",

@@ -309,3 +309,30 @@ export async function removeVoucherCampaigns(codePrefix: string): Promise<void> 
     ]);
   });
 }
+
+// The new-lawyer fee (accountant-voucher.md § B8 L1) taken back from a
+// lawyer the run just approved, so specs that count on the standard fee
+// keep it whatever the local settings say. The welcome notice the cron may
+// already have sent goes too, so it never counts as an unread notification.
+// The UPDATE waits for a cron run that holds the row, so its notice is
+// committed before the DELETE looks.
+export async function clearNewLawyerFee(profileId: number): Promise<void> {
+  await withDatabase(async (client) => {
+    await client.query(
+      `UPDATE "LawyerProfiles"
+       SET "newLawyerFeePercent" = NULL,
+           "newLawyerFeeEndsAt" = NULL,
+           "newLawyerFeeStartedSentAt" = NULL,
+           "newLawyerFeeEndingSentAt" = NULL,
+           "newLawyerFeeEndedSentAt" = NULL
+       WHERE "id" = $1`,
+      [profileId],
+    );
+    await client.query(
+      `DELETE FROM "Notifications"
+       WHERE "userId" = (SELECT "userId" FROM "LawyerProfiles" WHERE "id" = $1)
+         AND "type" LIKE 'new_lawyer_fee_%'`,
+      [profileId],
+    );
+  });
+}

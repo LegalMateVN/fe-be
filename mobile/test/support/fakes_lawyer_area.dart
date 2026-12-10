@@ -64,6 +64,8 @@ Map<String, dynamic> lawyerConsultationJson({
     'completedAt': null,
     'createdAt': _iso(DateTime(2026, 11, 11, 8)),
     'client': {'name': clientName, 'avatarUrl': null},
+    'platformFeePercent': 10,
+    'standardFeePercent': 10,
     'platformFee': 30000,
     'lawyerEarning': 270000,
     'settleAt': settleAt == null ? null : _iso(settleAt),
@@ -109,6 +111,8 @@ Map<String, dynamic> earningsRowJson({
   String settlementStatus = 'settled',
   String? clientName = 'Tran Thi B',
   DateTime? settleAt,
+  // 7 = hired while the new-lawyer fee ran (accountant-voucher.md § B8 L1).
+  num feePercent = 10,
 }) => {
   'consultationSlug': slug,
   'serviceName': 'Quick criminal question',
@@ -116,8 +120,10 @@ Map<String, dynamic> earningsRowJson({
   'startAt': _iso(DateTime(2026, 11, 10, 9)),
   'completedAt': _iso(DateTime(2026, 11, 10, 9, 30)),
   'price': 300000,
-  'platformFee': 30000,
-  'lawyerEarning': 270000,
+  'platformFeePercent': feePercent,
+  'standardFeePercent': 10,
+  'platformFee': (300000 * feePercent / 100).round(),
+  'lawyerEarning': 300000 - (300000 * feePercent / 100).round(),
   'settlementStatus': settlementStatus,
   'settleAt': settleAt == null ? null : _iso(settleAt),
 };

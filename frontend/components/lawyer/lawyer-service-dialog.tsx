@@ -21,7 +21,7 @@ import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate } from "@/lib/i18n/translations";
-import { lawyerEarning } from "@/lib/lawyer-schedule";
+import { youReceiveText } from "@/lib/new-lawyer-fee";
 import { cn } from "@/lib/utils";
 import * as lawyerService from "@/services/lawyer.service";
 import type {
@@ -246,10 +246,7 @@ export function LawyerServiceDialog({
               />
               <p className="text-xs text-muted-foreground">
                 {price !== null && price > 0
-                  ? interpolate(t("lawyerServices.earningHint"), {
-                      amount: formatVnd(lawyerEarning(price, rules.platformFeePercent), locale),
-                      fee: rules.platformFeePercent,
-                    })
+                  ? youReceiveText(price, rules, t, locale)
                   : interpolate(t("lawyerServices.priceHint"), priceRange)}
               </p>
             </div>

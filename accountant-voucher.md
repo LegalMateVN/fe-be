@@ -49,7 +49,7 @@ trước chữ ký hàm** (mục 0.3) để Hùng code theo luôn, không phải
 | K2 | Hoàng | Nhật ký thao tác `AuditLogs` (§ A3): bảng + trigger chỉ thêm, gắn vào mọi thao tác tiền **đang có** (điều chỉnh ví, chi / từ chối lệnh rút, kết quả PayOS, xoá cưỡng bức ghi hoàn, quyết định khiếu nại, đổi cài đặt nền tảng), trang `/admin/audit-logs`, dòng thời gian trong chi tiết lệnh rút | K1 | ✅ fe-be PR #170 (migration 070). Ghi luôn cả các thao tác của K3 và V1 (gửi PayOS hàng loạt, tạo lô, in bảng kê, nạp / chuyển quỹ, tạo / sửa / gửi / duyệt / từ chối / kết thúc chiến dịch) |
 | K3 | **Hùng** | Chi hàng loạt qua PayOS (§ A4.1, A4.3, A4.4): checkbox + thanh chọn ở `/admin/withdrawals`, `PayoutBatches`, `payoutMethod`, kiểm số dư ví chi PayOS, nội dung `LMW<id> LEGALMATEVN`, in bảng kê PDF | K1 (K2 để ghi nhật ký, xem 0.3) | ✅ fe-be PR #167 (migration 068). Nhật ký đã gắn trong K2 (PR #170).|
 | V1 | **Hùng** | Quỹ khuyến mãi + chiến dịch (§ B2, B3, B4 bước 1–2): ví `PROMOTION`, `PromotionFundings` (PayOS / tay / từ doanh thu), `VoucherCampaigns` (admin tạo, kế toán duyệt / từ chối / kết thúc), bất biến §6 mới, **các hàm ví cho V3** (mục 0.3) | K2 | ✅ fe-be PR #168 (migration 069). Nhật ký đã gắn trong K2 (PR #170).|
-| L1 | Hoàng | Ưu đãi luật sư mới 7% / 3 ngày (§ B8 L1): cài đặt, chốt % lúc thuê, 3 mốc thông báo, thẻ đếm ngược web + app, cột "Bạn nhận được", nhãn trên trang thu nhập | K2 | ⏳ |
+| L1 | Hoàng | Ưu đãi luật sư mới 7% / 3 ngày (§ B8 L1): cài đặt, chốt % lúc thuê, 3 mốc thông báo, thẻ đếm ngược web + app, cột "Bạn nhận được", nhãn trên trang thu nhập | K2 | ✅ fe-be PR #171 (migration 071). Thêm luôn `Consultations.standardFeePercent` cho V4 (xem § B8 "Đã làm (L1)") |
 | K4 | **Hùng** | Chi tay theo lô (§ A4.2): tạo lô → Excel + VietQR → xác nhận từng dòng / huỷ lô, in bảng kê | K3 | ⏳ |
 | V2 | Hoàng | Phát voucher + "Ví voucher" (§ B4 bước 3): `UserVouchers`, nhập mã, phát theo đối tượng, thông báo; web + app | V1 | ⏳ |
 | V3 | Hoàng | Dùng voucher khi thuê (§ B4 bước 4–5, B5, B6): đặt lịch + tư vấn ngay, trả voucher khi phiên huỷ, hoá đơn có dòng giảm giá; web + app; mở rộng `money-loop.e2e-spec.ts` | V1, V2 | ⏳ |
@@ -132,11 +132,21 @@ Hoàng gọi các hàm này trong `consultation.service.ts` (V3) và không sử
 `wallet.service.ts`. Hùng không sửa `consultation.service.ts`.
 
 **L1 ↔ V3**: trần "giảm ≤ phí" tính theo **phí sau ưu đãi**. Cả hai bước đều
-của Hoàng nên tự khớp.
+của Hoàng nên tự khớp. Đã làm (L1, PR #171): `createRequest` tính
+`hireFee(lawyer, settings.platformFeePercent, now)` rồi `splitPrice` trước
+khi lưu phiên, nên V3 truyền `platformFee` của chính phiên đó vào
+`computeVoucherDiscount`.
+
+**L1 → V4: "Phí đã miễn giảm"**: mỗi phiên có `platformFeePercent` (đã thu)
+và `standardFeePercent` (chuẩn lúc thuê, phiên cũ = bằng nhau). Phần nền tảng
+đã miễn của một phiên = `splitPrice(price, standardFeePercent).platformFee −
+platformFee`; `platformFeePercent < standardFeePercent` = phiên có ưu đãi.
+`feePromotionId` (chương trình nào) thêm ở L2; tới lúc đó phiên ưu đãi mà
+không có `feePromotionId` là ưu đãi luật sư mới.
 
 ### 0.4. Quy tắc tránh đụng nhau
 
-- **Migration**: số tiếp theo là **071**. Trước khi mở PR, pull `develop` rồi
+- **Migration**: số tiếp theo là **072**. Trước khi mở PR, pull `develop` rồi
   đổi số migration của mình thành số trống kế tiếp.
 - **File chung**:
   - `global/globalEnum.ts`, `i18n/messages.ts`, `app.module.ts`, messages
@@ -623,6 +633,24 @@ luật sư lĩnh vực đất đai"):
   `feePromotionId` null.
 - Kế toán xem báo cáo **"Phí đã miễn giảm"**: Σ(phí chuẩn − phí thực thu)
   theo tháng / chương trình.
+
+**Đã làm (L1, PR #171, migration 071):**
+- `PlatformSettings.newLawyerFeePercent` / `newLawyerPromoHours` (0 = tắt,
+  % không lớn hơn phí chuẩn). `LawyerProfiles.newLawyerFeePercent` +
+  `newLawyerFeeEndsAt` chép lúc **duyệt lần đầu** (`LawyerAdminService`), ba
+  cột `…SentAt`. Đổi cài đặt sau đó không lấy lại ưu đãi đã báo; phí chuẩn
+  hạ xuống dưới ưu đãi thì phí thấp hơn thắng (`lawyer-fee.rules.ts`).
+- `Consultations.standardFeePercent` có từ L1 (phiên cũ = `platformFeePercent`);
+  `feePromotionId` để L2 thêm cùng bảng `LawyerFeePromotions`.
+- Thông báo: `NewLawyerFeeNoticeService` (mỗi phút) gửi `new_lawyer_fee_started`
+  / `_ending` / `_ended` vào chuông (push app theo chuông) + email tiếng Việt;
+  ưu đãi ≤ 24 giờ thì bỏ mốc "còn 24 giờ"; cron dừng lâu thì chỉ gửi mốc kết thúc.
+- API: `GET /lawyers/me/fee`; `rules.newLawyerFee` trong `GET /lawyers/me/services`;
+  `platformFeePercent` + `standardFeePercent` trong phiên của luật sư / admin
+  và dòng thu nhập.
+- Điều khoản luật sư: thêm một câu (`{{newLawyerFeeNote}}`, rỗng khi tắt).
+- Playwright `e2e/helpers.ts` `createApprovedLawyer` gỡ ưu đãi của luật sư
+  vừa duyệt (trừ `keepNewLawyerFee`), để các spec cũ vẫn tính phí 10%.
 
 ---
 

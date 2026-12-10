@@ -43,6 +43,8 @@ class EarningsRow {
       startAt = _date(json['startAt']) ?? DateTime.now(),
       completedAt = _date(json['completedAt']),
       price = _int(json['price']),
+      platformFeePercent = (json['platformFeePercent'] as num?) ?? 0,
+      standardFeePercent = (json['standardFeePercent'] as num?) ?? 0,
       platformFee = _int(json['platformFee']),
       lawyerEarning = _int(json['lawyerEarning']),
       settlementStatus = SettlementStatus.parse(json['settlementStatus']),
@@ -54,6 +56,9 @@ class EarningsRow {
   final DateTime startAt;
   final DateTime? completedAt;
   final int price;
+  // Lower than standardFeePercent while the new-lawyer fee ran.
+  final num platformFeePercent;
+  final num standardFeePercent;
   final int platformFee;
   final int lawyerEarning;
   final SettlementStatus settlementStatus;

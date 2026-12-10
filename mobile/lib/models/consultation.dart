@@ -455,6 +455,8 @@ class LawyerConsultation extends ConsultationBase {
     : client = ConsultationPerson.fromJson(
         json['client'] as Map<String, dynamic>,
       ),
+      platformFeePercent = (json['platformFeePercent'] as num?) ?? 0,
+      standardFeePercent = (json['standardFeePercent'] as num?) ?? 0,
       platformFee = _int(json['platformFee']),
       lawyerEarning = _int(json['lawyerEarning']),
       settleAt = _date(json['settleAt']),
@@ -465,6 +467,10 @@ class LawyerConsultation extends ConsultationBase {
       super.fromJson();
 
   final ConsultationPerson client;
+  // The fee charged and the standard one at hire time: lower while the
+  // new-lawyer fee ran (accountant-voucher.md § B8 L1).
+  final num platformFeePercent;
+  final num standardFeePercent;
   final int platformFee;
   // The price minus the fee: what the lawyer gets once it is completed.
   final int lawyerEarning;

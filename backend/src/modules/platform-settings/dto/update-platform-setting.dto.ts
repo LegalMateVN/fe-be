@@ -12,6 +12,23 @@ export class UpdatePlatformSettingDto {
   @Max(50)
   platformFeePercent?: number;
 
+  // The new-lawyer fee (accountant-voucher.md § B8 L1). At most the
+  // standard fee, checked in PlatformSettingsService.
+  @ApiPropertyOptional({ minimum: 0, maximum: 50, example: 7 })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(50)
+  newLawyerFeePercent?: number;
+
+  // 0 = no promotion for lawyers approved from then on.
+  @ApiPropertyOptional({ minimum: 0, maximum: 720, example: 72 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(720)
+  newLawyerPromoHours?: number;
+
   @ApiPropertyOptional({ minimum: 0, example: 50000 })
   @IsOptional()
   @IsInt()

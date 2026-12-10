@@ -774,6 +774,7 @@ const CONSULTATION_COLUMNS = [
   'serviceName',
   'price',
   'platformFeePercent',
+  'standardFeePercent',
   'platformFee',
   'lawyerEarning',
   'status',
@@ -846,6 +847,8 @@ function toConsultationValues(
     row.problemDescription,
     service.name,
     service.price,
+    settings.platformFeePercent,
+    // The demo lawyers were approved long before the new-lawyer fee.
     settings.platformFeePercent,
     platformFee,
     service.price - platformFee,

@@ -1407,11 +1407,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String lawyerServiceEarningHint(String amount, String fee) {
-    return 'You receive about $amount after the $fee% platform fee';
-  }
-
-  @override
   String get lawyerServiceModes => 'How clients book';
 
   @override
@@ -2440,6 +2435,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get dialogClose => 'Close';
+
+  @override
+  String newLawyerFeeCardTitle(String percent) {
+    return 'New-member offer: the platform fee is only $percent%';
+  }
+
+  @override
+  String newLawyerFeeCardBody(String percent, String endsAt, String standard) {
+    return 'Clients who hire you before $endsAt are charged a $percent% fee, even if the consultation takes place later. After that the fee is $standard%.';
+  }
+
+  @override
+  String newLawyerFeeDays(int n) {
+    return '${n}d';
+  }
+
+  @override
+  String newLawyerFeeYouReceive(String amount, String keep) {
+    return 'You receive $amount ($keep)';
+  }
+
+  @override
+  String newLawyerFeeYouReceivePromo(
+    String amount,
+    String keep,
+    String endsAt,
+    String after,
+    String afterKeep,
+  ) {
+    return 'You receive $amount ($keep) until $endsAt, then $after ($afterKeep)';
+  }
+
+  @override
+  String newLawyerFeeLabel(String percent) {
+    return '$percent% fee';
+  }
+
+  @override
+  String newLawyerFeePromoLabel(String percent) {
+    return '$percent% fee · new-member offer';
+  }
 
   @override
   String get zzBlockHoangEnd => '';

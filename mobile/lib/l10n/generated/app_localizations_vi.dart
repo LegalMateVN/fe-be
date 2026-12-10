@@ -1369,11 +1369,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String lawyerServiceEarningHint(String amount, String fee) {
-    return 'Bạn nhận khoảng $amount sau phí nền tảng $fee%';
-  }
-
-  @override
   String get lawyerServiceModes => 'Cách khách đặt';
 
   @override
@@ -2394,6 +2389,47 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dialogClose => 'Đóng';
+
+  @override
+  String newLawyerFeeCardTitle(String percent) {
+    return 'Ưu đãi thành viên mới: phí nền tảng chỉ $percent%';
+  }
+
+  @override
+  String newLawyerFeeCardBody(String percent, String endsAt, String standard) {
+    return 'Khách thuê bạn trước $endsAt được tính phí $percent%, kể cả khi phiên diễn ra sau. Sau thời điểm đó phí là $standard%.';
+  }
+
+  @override
+  String newLawyerFeeDays(int n) {
+    return '$n ngày';
+  }
+
+  @override
+  String newLawyerFeeYouReceive(String amount, String keep) {
+    return 'Bạn nhận được $amount ($keep)';
+  }
+
+  @override
+  String newLawyerFeeYouReceivePromo(
+    String amount,
+    String keep,
+    String endsAt,
+    String after,
+    String afterKeep,
+  ) {
+    return 'Bạn nhận được $amount ($keep) đến $endsAt, sau đó $after ($afterKeep)';
+  }
+
+  @override
+  String newLawyerFeeLabel(String percent) {
+    return 'phí $percent%';
+  }
+
+  @override
+  String newLawyerFeePromoLabel(String percent) {
+    return 'phí $percent% · ưu đãi thành viên mới';
+  }
 
   @override
   String get zzBlockHoangEnd => '';

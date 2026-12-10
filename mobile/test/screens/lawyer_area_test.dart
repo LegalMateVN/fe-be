@@ -256,7 +256,7 @@ void main() {
       expect(find.text('Client'), findsOneWidget);
       expect(find.text('Tran Thi B'), findsOneWidget);
       expect(find.text('₫300,000'), findsOneWidget);
-      expect(find.text('−₫30,000'), findsOneWidget);
+      expect(find.text('−₫30,000 (10% fee)'), findsOneWidget);
       expect(find.text('What the client needs advice on'), findsOneWidget);
       expect(
         find.textContaining('The client is waiting for your answer by'),

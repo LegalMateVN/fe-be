@@ -105,6 +105,17 @@ export class Consultation {
   })
   platformFeePercent: number;
 
+  // The standard fee when the client hired. Lower than platformFeePercent
+  // only while a fee promotion applied (accountant-voucher.md § B8: the
+  // new-lawyer fee); the difference is what the platform gave up.
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    transformer: numericTransformer,
+  })
+  standardFeePercent: number;
+
   @Column({ type: 'bigint', transformer: numericTransformer })
   platformFee: number;
 

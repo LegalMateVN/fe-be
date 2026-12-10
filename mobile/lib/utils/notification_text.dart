@@ -2,6 +2,7 @@ import '../l10n/notification_texts.dart';
 import '../models/account.dart';
 import '../models/auth_user.dart';
 import 'format.dart';
+import 'new_lawyer_fee.dart';
 
 // The sentence of a notification, as notificationText + notificationParams
 // in the web's notification bell: a few types read differently with their
@@ -34,6 +35,9 @@ String notificationText(
   };
   final startAt = DateTime.tryParse('${data['startAt'] ?? ''}');
   if (startAt != null) params['startAt'] = formatDateTime(startAt);
+  // The new-lawyer fee's end, "14:00 12/12" like the home card.
+  final endsAt = DateTime.tryParse('${data['endsAt'] ?? ''}');
+  if (endsAt != null) params['endsAt'] = formatFeeEnd(endsAt);
   final amount = data['amount'];
   if (amount is num) params['amount'] = formatVnd(amount.toInt(), languageCode);
 

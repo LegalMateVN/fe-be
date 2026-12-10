@@ -9,6 +9,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { ChatWidget } from "@/components/chat-widget";
 import { HeaderMenu } from "@/components/header-menu";
 import { IncomingInstantRequest } from "@/components/lawyer/incoming-instant-request";
+import { NewLawyerFeeCard } from "@/components/lawyer/new-lawyer-fee-card";
 import { ChatDock } from "@/components/messenger/chat-dock";
 import { NotificationBell } from "@/components/notification-bell";
 import {
@@ -248,7 +249,10 @@ export default function LawyerLayout({ children }: { children: React.ReactNode }
           // whole content area instead of a centred column. The bottom
           // padding lets a page's last row (a pagination, a form's
           // buttons) scroll clear of the two launchers in the corner.
-          <div className="min-w-0 flex-1 p-4 pb-40 sm:p-6 sm:pb-40">{children}</div>
+          <div className="min-w-0 flex-1 p-4 pb-40 sm:p-6 sm:pb-40">
+            <NewLawyerFeeCard />
+            {children}
+          </div>
         )}
       </SidebarInset>
       <IncomingInstantRequest />

@@ -2450,12 +2450,6 @@ abstract class AppLocalizations {
   /// **'Từ {min} đến {max}'**
   String lawyerServicePriceHint(String min, String max);
 
-  /// No description provided for @lawyerServiceEarningHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bạn nhận khoảng {amount} sau phí nền tảng {fee}%'**
-  String lawyerServiceEarningHint(String amount, String fee);
-
   /// No description provided for @lawyerServiceModes.
   ///
   /// In vi, this message translates to:
@@ -4225,6 +4219,54 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đóng'**
   String get dialogClose;
+
+  /// Lawyer home: the new-lawyer fee card while it runs (accountant-voucher.md § B8 L1).
+  ///
+  /// In vi, this message translates to:
+  /// **'Ưu đãi thành viên mới: phí nền tảng chỉ {percent}%'**
+  String newLawyerFeeCardTitle(String percent);
+
+  /// No description provided for @newLawyerFeeCardBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách thuê bạn trước {endsAt} được tính phí {percent}%, kể cả khi phiên diễn ra sau. Sau thời điểm đó phí là {standard}%.'**
+  String newLawyerFeeCardBody(String percent, String endsAt, String standard);
+
+  /// The new-lawyer fee card's countdown: whole days left, before hh:mm:ss.
+  ///
+  /// In vi, this message translates to:
+  /// **'{n} ngày'**
+  String newLawyerFeeDays(int n);
+
+  /// Services: what the lawyer keeps of a price after the platform fee.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn nhận được {amount} ({keep})'**
+  String newLawyerFeeYouReceive(String amount, String keep);
+
+  /// Services: the same while the new-lawyer fee runs.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn nhận được {amount} ({keep}) đến {endsAt}, sau đó {after} ({afterKeep})'**
+  String newLawyerFeeYouReceivePromo(
+    String amount,
+    String keep,
+    String endsAt,
+    String after,
+    String afterKeep,
+  );
+
+  /// Earnings and consultation: the fee one consultation was charged.
+  ///
+  /// In vi, this message translates to:
+  /// **'phí {percent}%'**
+  String newLawyerFeeLabel(String percent);
+
+  /// Earnings and consultation: a consultation hired while the new-lawyer fee ran.
+  ///
+  /// In vi, this message translates to:
+  /// **'phí {percent}% · ưu đãi thành viên mới'**
+  String newLawyerFeePromoLabel(String percent);
 
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///

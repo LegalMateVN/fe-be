@@ -41,6 +41,44 @@ class MyLawyerService extends LawyerService {
   }
 }
 
+// The lower fee a new lawyer is charged for their first days
+// (accountant-voucher.md § B8 L1), while it runs.
+class NewLawyerFee {
+  const NewLawyerFee({
+    required this.percent,
+    required this.standardPercent,
+    required this.endsAt,
+  });
+
+  final num percent;
+  final num standardPercent;
+  final DateTime endsAt;
+
+  static NewLawyerFee? fromJson(Object? json) {
+    if (json is! Map<String, dynamic>) return null;
+    final endsAt = DateTime.tryParse('${json['endsAt'] ?? ''}');
+    if (endsAt == null) return null;
+    return NewLawyerFee(
+      percent: (json['percent'] as num?) ?? 0,
+      standardPercent: (json['standardPercent'] as num?) ?? 0,
+      endsAt: endsAt,
+    );
+  }
+}
+
+// GET /lawyers/me/fee: what a client hiring the lawyer now is charged.
+class MyLawyerFee {
+  const MyLawyerFee({required this.platformFeePercent, this.newLawyerFee});
+
+  final num platformFeePercent;
+  final NewLawyerFee? newLawyerFee;
+
+  factory MyLawyerFee.fromJson(Map<String, dynamic> json) => MyLawyerFee(
+    platformFeePercent: (json['platformFeePercent'] as num?) ?? 0,
+    newLawyerFee: NewLawyerFee.fromJson(json['newLawyerFee']),
+  );
+}
+
 // The platform limits the services form explains and checks.
 class ServiceRules {
   const ServiceRules({
@@ -48,12 +86,15 @@ class ServiceRules {
     required this.minServicePrice,
     required this.maxServicePrice,
     required this.platformFeePercent,
+    this.newLawyerFee,
   });
 
   final int slotStepMinutes;
   final int minServicePrice;
   final int maxServicePrice;
   final num platformFeePercent;
+  // The new-lawyer fee while it runs, else null.
+  final NewLawyerFee? newLawyerFee;
 
   // Must match MAX_SERVICE_DURATION_MINUTES in the backend's
   // lawyer-schedule.rules.ts.
@@ -73,7 +114,8 @@ class ServiceRules {
 
   // What the lawyer keeps of a price after the platform fee, as
   // lawyerEarning on the web. Indicative: the split is fixed per booking.
-  int earning(int price) => price - (price * platformFeePercent / 100).round();
+  int earning(int price, [num? feePercent]) =>
+      price - (price * (feePercent ?? platformFeePercent) / 100).round();
 
   bool priceInRange(int price) =>
       price >= minServicePrice && price <= maxServicePrice;
@@ -83,6 +125,7 @@ class ServiceRules {
     minServicePrice: _int(json['minServicePrice']),
     maxServicePrice: _int(json['maxServicePrice']),
     platformFeePercent: (json['platformFeePercent'] as num?) ?? 0,
+    newLawyerFee: NewLawyerFee.fromJson(json['newLawyerFee']),
   );
 }
 

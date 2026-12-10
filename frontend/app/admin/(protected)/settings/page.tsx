@@ -57,6 +57,13 @@ const SECTIONS: { title: TranslationKey; fields: FieldConfig[] }[] = [
     ],
   },
   {
+    title: "adminSettings.sectionNewLawyer",
+    fields: [
+      { field: "newLawyerFeePercent", label: "adminSettings.newLawyerFeePercent", unit: "percent", min: 0, max: 50, step: 0.01 },
+      { field: "newLawyerPromoHours", label: "adminSettings.newLawyerPromoHours", unit: "hours", min: 0, max: 720 },
+    ],
+  },
+  {
     title: "adminSettings.sectionConsultation",
     fields: [
       { field: "requestResponseHours", label: "adminSettings.requestResponseHours", unit: "hours", min: 1, max: 168 },
@@ -155,6 +162,9 @@ export default function PlatformSettingsPage() {
     }
     if (!errors.dailyWithdrawalLimit && values.minWithdrawalAmount > values.dailyWithdrawalLimit) {
       errors.dailyWithdrawalLimit = t("adminSettings.errorWithdrawalRange");
+    }
+    if (!errors.newLawyerFeePercent && values.newLawyerFeePercent > values.platformFeePercent) {
+      errors.newLawyerFeePercent = t("adminSettings.errorNewLawyerFeeRange");
     }
     return errors;
   };

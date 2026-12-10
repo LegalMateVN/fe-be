@@ -528,6 +528,7 @@ describe('ConsultationMessagesService (database)', () => {
         serviceName: current.serviceName,
         price: current.price,
         platformFeePercent: current.platformFeePercent,
+        standardFeePercent: current.standardFeePercent,
         platformFee: current.platformFee,
         lawyerEarning: current.lawyerEarning,
         status: ConsultationStatus.CONFIRMED,

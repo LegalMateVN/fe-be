@@ -27,6 +27,7 @@ import { formatVnd } from "@/lib/booking-slots";
 import { CONSULTATION_ACTOR_LABEL, describeConsultationEvent } from "@/lib/consultation";
 import { interpolate } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
+import { hasNewLawyerFee } from "@/lib/new-lawyer-fee";
 import * as consultationService from "@/services/consultation.service";
 import type { AdminConsultationDetail } from "@/types/consultation";
 
@@ -142,6 +143,13 @@ export default function AdminConsultationPage() {
             })}
           >
             {formatVnd(consultation.platformFee, locale)}
+            {hasNewLawyerFee(consultation) && (
+              <span className="ml-1.5 text-xs text-muted-foreground">
+                {interpolate(t("newLawyerFee.adminNote"), {
+                  standard: consultation.standardFeePercent,
+                })}
+              </span>
+            )}
           </InfoRow>
           <InfoRow label={t("adminConsultations.lawyerEarning")}>
             {formatVnd(consultation.lawyerEarning, locale)}

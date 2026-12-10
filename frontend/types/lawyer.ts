@@ -349,6 +349,20 @@ export interface MyLawyerService extends LawyerPublicService {
   createdAt: string;
 }
 
+// The lower fee a new lawyer is charged for their first days
+// (accountant-voucher.md § B8 L1), while it runs.
+export interface NewLawyerFee {
+  percent: number;
+  standardPercent: number;
+  endsAt: string;
+}
+
+// GET /lawyers/me/fee: what a client hiring the lawyer now is charged.
+export interface MyLawyerFee {
+  platformFeePercent: number;
+  newLawyerFee: NewLawyerFee | null;
+}
+
 export interface MyServicesResponse {
   services: MyLawyerService[];
   // A service must belong to one of the profile's practice areas.
@@ -358,6 +372,8 @@ export interface MyServicesResponse {
     minServicePrice: number;
     maxServicePrice: number;
     platformFeePercent: number;
+    // The new-lawyer fee while it runs, else null.
+    newLawyerFee: NewLawyerFee | null;
   };
   // Users only see services and hours once the profile is approved; until
   // then /lawyer/preview shows how they will look.

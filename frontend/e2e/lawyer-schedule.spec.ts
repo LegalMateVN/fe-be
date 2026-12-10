@@ -62,7 +62,7 @@ test.describe.serial("lawyer services, open hours and search", () => {
     await expect(dialog.getByRole("alert")).toContainText("Giá phải từ");
 
     await dialog.getByLabel("Giá (VNĐ)").fill("450000");
-    await expect(dialog.getByText(/Bạn nhận khoảng 405\.000/)).toBeVisible();
+    await expect(dialog.getByText(/Bạn nhận được 405\.000.*\(90%\)/)).toBeVisible();
     await dialog.getByRole("button", { name: "Lưu dịch vụ" }).click();
     await expect(dialog).toBeHidden();
 

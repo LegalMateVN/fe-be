@@ -10,6 +10,12 @@ final lawyerServiceApiProvider = Provider(
   (ref) => LawyerServiceApi(ref.watch(apiClientProvider)),
 );
 
+// The new-lawyer fee while it runs (accountant-voucher.md § B8 L1), for the
+// home screen's countdown card.
+final myLawyerFeeProvider = FutureProvider.autoDispose<MyLawyerFee>(
+  (ref) => ref.watch(lawyerServiceApiProvider).myFee(),
+);
+
 final myServicesProvider =
     AsyncNotifierProvider.autoDispose<MyServicesController, MyServices>(
       MyServicesController.new,

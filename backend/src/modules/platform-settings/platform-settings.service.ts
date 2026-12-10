@@ -23,6 +23,8 @@ const SETTING_ID = 1;
 export type PublicPlatformRules = Pick<
   PlatformSetting,
   | 'platformFeePercent'
+  | 'newLawyerFeePercent'
+  | 'newLawyerPromoHours'
   | 'minServicePrice'
   | 'maxServicePrice'
   | 'requestResponseHours'
@@ -63,6 +65,8 @@ export class PlatformSettingsService {
     const setting = await this.get();
     return {
       platformFeePercent: setting.platformFeePercent,
+      newLawyerFeePercent: setting.newLawyerFeePercent,
+      newLawyerPromoHours: setting.newLawyerPromoHours,
       minServicePrice: setting.minServicePrice,
       maxServicePrice: setting.maxServicePrice,
       requestResponseHours: setting.requestResponseHours,
@@ -96,6 +100,9 @@ export class PlatformSettingsService {
     }
     if (next.minWithdrawalAmount > next.dailyWithdrawalLimit) {
       throw new BadRequestException(t('platformSettings.withdrawalRange'));
+    }
+    if (next.newLawyerFeePercent > next.platformFeePercent) {
+      throw new BadRequestException(t('platformSettings.newLawyerFeeRange'));
     }
 
     // Only what really changed, old → new, for the audit log.

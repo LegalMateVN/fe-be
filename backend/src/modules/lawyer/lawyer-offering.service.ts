@@ -28,8 +28,16 @@ import {
   MAX_SERVICES,
   ServiceViolation,
 } from './lawyer-schedule.rules';
+import { ActiveNewLawyerFee, activeNewLawyerFee } from './lawyer-fee.rules';
 
 export type MyLawyerService = ReturnType<typeof toMyService>;
+
+// The fee a client hiring this lawyer now would be charged, and the new-
+// lawyer fee while it runs (accountant-voucher.md § B8 L1).
+export interface MyFeeResponse {
+  platformFeePercent: number;
+  newLawyerFee: ActiveNewLawyerFee | null;
+}
 
 export interface MyServicesResponse {
   services: MyLawyerService[];
@@ -42,6 +50,8 @@ export interface MyServicesResponse {
     minServicePrice: number;
     maxServicePrice: number;
     platformFeePercent: number;
+    // The new-lawyer fee while it runs (§ B8 L1), else null.
+    newLawyerFee: ActiveNewLawyerFee | null;
   };
   // Users only see the services once the profile is approved; until then
   // GET lawyers/me/preview shows how they will look.
@@ -93,8 +103,31 @@ export class LawyerOfferingService {
         minServicePrice: settings.minServicePrice,
         maxServicePrice: settings.maxServicePrice,
         platformFeePercent: settings.platformFeePercent,
+        newLawyerFee: activeNewLawyerFee(
+          profile,
+          settings.platformFeePercent,
+          new Date(),
+        ),
       },
       isListed: profile.verificationStatus === VerificationStatus.APPROVED,
+    };
+  }
+
+  async findMyFee(userId: number): Promise<MyFeeResponse> {
+    const [profile, settings] = await Promise.all([
+      this.profileRepository.findOne({ where: { userId } }),
+      this.platformSettingsService.get(),
+    ]);
+    if (!profile) {
+      throw new NotFoundException(t('lawyer.profileNotFound'));
+    }
+    return {
+      platformFeePercent: settings.platformFeePercent,
+      newLawyerFee: activeNewLawyerFee(
+        profile,
+        settings.platformFeePercent,
+        new Date(),
+      ),
     };
   }
 

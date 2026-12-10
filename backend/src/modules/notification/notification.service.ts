@@ -2,7 +2,7 @@ import { Injectable, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { PageOptionsDto, Paginated, paginate } from 'src/common/pagination';
 import { Role } from 'src/global/globalEnum';
-import { EntityManager, In, IsNull, Repository } from 'typeorm';
+import { EntityManager, IsNull, Repository } from 'typeorm';
 import { PushDispatcherService } from '../push/push-dispatcher.service';
 import { User } from '../user/entities/user.entity';
 import { Notification, NotificationData } from './entities/notification.entity';
@@ -36,35 +36,16 @@ export class NotificationService {
     data: NotificationData = {},
     manager?: EntityManager,
   ): Promise<void> {
-    await this.notifyRoles([Role.ADMIN], type, data, manager);
-  }
-
-  // Money waiting for someone (a withdrawal to pay, a payout that failed):
-  // the accountant acts on it, the admin follows along.
-  async notifyFinanceStaff(
-    type: NotificationType,
-    data: NotificationData = {},
-    manager?: EntityManager,
-  ): Promise<void> {
-    await this.notifyRoles([Role.ADMIN, Role.ACCOUNTANT], type, data, manager);
-  }
-
-  private async notifyRoles(
-    roles: Role[],
-    type: NotificationType,
-    data: NotificationData,
-    manager?: EntityManager,
-  ): Promise<void> {
     const em = manager ?? this.repository.manager;
-    const staff = await em.getRepository(User).find({
+    const admins = await em.getRepository(User).find({
       select: { id: true },
-      where: { role: In(roles), isActive: true },
+      where: { role: Role.ADMIN, isActive: true },
     });
-    if (staff.length === 0) return;
+    if (admins.length === 0) return;
 
     await em
       .getRepository(Notification)
-      .insert(staff.map((person) => ({ userId: person.id, type, data })));
+      .insert(admins.map((admin) => ({ userId: admin.id, type, data })));
   }
 
   findForUser(

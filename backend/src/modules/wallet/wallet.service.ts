@@ -7,7 +7,7 @@ import {
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'crypto';
 import { Paginated, PageOptionsDto, paginate } from 'src/common/pagination';
-import { isStaffRole, STAFF_ROLES } from 'src/global/globalEnum';
+import { Role } from 'src/global/globalEnum';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { User } from '../user/entities/user.entity';
@@ -33,15 +33,11 @@ import { DisputeRefundSplit, splitDisputeRefund } from './wallet-dispute';
 import {
   toWalletSummary,
   toWalletTransactionResponse,
-  WalletOwnerResponse,
   WalletSummary,
   WalletTransactionResponse,
 } from './wallet.mapper';
 
 const { AVAILABLE, PENDING } = BalanceBucket;
-
-// Enough to pick one account by a few letters of its name or email.
-const OWNER_SEARCH_LIMIT = 10;
 
 // One idempotent part of an operation: a transfer (two legs) or a movement
 // with an outside party (one leg).
@@ -155,32 +151,6 @@ export class WalletService {
   async getSummaryForAdmin(userId: number): Promise<WalletSummary> {
     await this.findWalletOwnerOrThrow(userId);
     return this.getSummary(userId);
-  }
-
-  // The accountant adjusts wallets from the finance page, which has no user
-  // list: the few accounts that can hold a wallet (not staff) whose name or
-  // email matches, newest first.
-  async searchOwners(search?: string): Promise<WalletOwnerResponse[]> {
-    const qb = this.userRepository
-      .createQueryBuilder('user')
-      .select(['user.id', 'user.name', 'user.email', 'user.role'])
-      .where('user.role NOT IN (:...staffRoles)', { staffRoles: STAFF_ROLES })
-      .orderBy('user.created_At', 'DESC')
-      .addOrderBy('user.id', 'DESC')
-      .take(OWNER_SEARCH_LIMIT);
-    if (search) {
-      qb.andWhere(
-        '(unaccent(LOWER(user.name)) LIKE unaccent(LOWER(:search)) OR LOWER(user.email) LIKE LOWER(:search))',
-        { search: `%${search}%` },
-      );
-    }
-    const users = await qb.getMany();
-    return users.map(({ id, name, email, role }) => ({
-      id,
-      name,
-      email,
-      role,
-    }));
   }
 
   // Manual credit (amount > 0) or debit (amount < 0) of a user's available
@@ -850,11 +820,10 @@ export class WalletService {
     return wallet.id;
   }
 
-  // Staff (admin, accountant) hold no wallet; a deleted account is skipped
-  // by findOneBy.
+  // Admins hold no wallet; a deleted account is skipped by findOneBy.
   private async findWalletOwnerOrThrow(userId: number): Promise<User> {
     const user = await this.userRepository.findOneBy({ id: userId });
-    if (!user || isStaffRole(user.role)) {
+    if (!user || user.role === Role.ADMIN) {
       throw new NotFoundException(t('wallet.ownerNotFound'));
     }
     return user;

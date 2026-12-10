@@ -108,31 +108,29 @@ void main() {
     expect(store.session?.refreshToken, 'refresh-1');
   });
 
-  for (final role in ['admin', 'accountant']) {
-    test('the $role is turned away and its Keycloak session ended', () async {
-      await start();
-      backend.on(
-        'POST /auth/login',
-        (_) => FakeResponse.ok(
-          sessionJson(
-            refreshToken: '$role-refresh',
-            user: userJson(role: role),
-          ),
+  test('an admin is turned away and its Keycloak session ended', () async {
+    await start();
+    backend.on(
+      'POST /auth/login',
+      (_) => FakeResponse.ok(
+        sessionJson(
+          refreshToken: 'admin-refresh',
+          user: userJson(role: 'admin'),
         ),
-      );
+      ),
+    );
 
-      await expectLater(
-        controller().login('$role@example.com', 'Password123@'),
-        throwsA(isA<AdminNotSupported>()),
-      );
+    await expectLater(
+      controller().login('admin@gmail.com', 'admin'),
+      throwsA(isA<AdminNotSupported>()),
+    );
 
-      expect(backend.requestsTo('POST /auth/logout').single.data, {
-        'refresh_token': '$role-refresh',
-      });
-      expect(container.read(authControllerProvider), isA<SignedOut>());
-      expect(store.session, isNull);
+    expect(backend.requestsTo('POST /auth/logout').single.data, {
+      'refresh_token': 'admin-refresh',
     });
-  }
+    expect(container.read(authControllerProvider), isA<SignedOut>());
+    expect(store.session, isNull);
+  });
 
   test('a failed login passes the backend error on', () async {
     await start();

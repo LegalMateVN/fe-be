@@ -22,21 +22,6 @@ export function adminSession(): Session {
   return freshSession(ADMIN_SESSION_FILE);
 }
 
-// The platform's one accountant (phase2-data-model.md, "Kế toán"): the only
-// role that moves money by hand (wallet adjustments, paying withdrawals).
-// global-setup.ts makes it with `npm run accountant:create` the first time
-// and signs it in once per run.
-export const ACCOUNTANT = {
-  email: process.env.E2E_ACCOUNTANT_EMAIL ?? "e2e-accountant@example.com",
-  password: process.env.E2E_ACCOUNTANT_PASSWORD ?? "StrongPassword123@",
-};
-
-export const ACCOUNTANT_SESSION_FILE = join(__dirname, ".auth", "accountant.json");
-
-export function accountantSession(): Session {
-  return freshSession(ACCOUNTANT_SESSION_FILE);
-}
-
 // A regular user registered and logged in once per run by global-setup.ts
 // and deleted by global-teardown.ts — for specs that only need "some
 // signed-in user" without spending a throttled login.
@@ -251,7 +236,7 @@ export async function deleteUserByEmail(
   const users: { id: number; email: string }[] =
     (await response.json()).data ?? [];
   for (const user of users.filter((u) => u.email === email)) {
-    await drainWallet(request, user.id);
+    await drainWallet(request, admin, user.id);
     const deleted = await request.delete(`${API_URL}/users/${user.id}`, {
       headers,
     });
@@ -265,13 +250,14 @@ export async function deleteUserByEmail(
 }
 
 // An account holding money can't be deleted (phase2-data-model.md §7), and
-// the money specs leave some behind, so take it back the way the
-// accountant would before deleting the account.
+// the money specs leave some behind, so take it back the way an admin
+// would before deleting the account.
 async function drainWallet(
   request: APIRequestContext,
+  admin: Session,
   userId: number,
 ): Promise<void> {
-  const headers = { Authorization: `Bearer ${accountantSession().token}` };
+  const headers = { Authorization: `Bearer ${admin.token}` };
   const response = await request.get(
     `${API_URL}/admin/wallets/users/${userId}`,
     { headers },
@@ -282,20 +268,6 @@ async function drainWallet(
   await request.post(`${API_URL}/admin/wallets/users/${userId}/adjustments`, {
     headers,
     data: { amount: -balance, note: "Thu hồi số dư sau khi chạy test" },
-  });
-}
-
-// Credits a wallet the way the accountant does from /admin/finance, for the
-// specs that need a client with money.
-export async function creditWallet(
-  request: APIRequestContext,
-  userId: number,
-  amount: number,
-  note = "Nạp tiền thử nghiệm",
-): Promise<APIResponse> {
-  return request.post(`${API_URL}/admin/wallets/users/${userId}/adjustments`, {
-    headers: { Authorization: `Bearer ${accountantSession().token}` },
-    data: { amount, note },
   });
 }
 

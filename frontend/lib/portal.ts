@@ -2,49 +2,20 @@ import type { AuthUser } from "@/types/auth";
 
 export type Role = AuthUser["role"];
 
-// The roles with a sign-in page of their own; the accountant signs in on
-// the admin's.
-export type SignInPortal = Exclude<Role, "accountant">;
-
 // Each role has its own sign-in page and its own interface: users the
 // public site, lawyers /lawyer (sidebar portal), admins /admin. The
 // backend refuses a sign-in on another role's page (LoginPayload.portal).
-// The accountant works in /admin too, on the money screens only.
 const LOGIN_PATH: Record<Role, string> = {
   user: "/login",
   lawyer: "/lawyer/login",
   admin: "/admin/login",
-  accountant: "/admin/login",
 };
 
 const HOME_PATH: Record<Role, string> = {
   user: "/",
   lawyer: "/lawyer",
   admin: "/admin/dashboard",
-  accountant: "/admin/finance",
 };
-
-// The /admin pages the accountant may open; the backend refuses the rest
-// anyway, this only keeps them off pages that would show nothing but errors.
-const ACCOUNTANT_PAGES = [
-  "/admin/finance",
-  "/admin/invoices",
-  "/admin/withdrawals",
-  "/admin/account",
-];
-
-// The platform's own people, who work in /admin.
-export function isStaffRole(role: Role | undefined): boolean {
-  return role === "admin" || role === "accountant";
-}
-
-export function canOpenAdminPage(role: Role, pathname: string): boolean {
-  if (role === "admin") return true;
-  if (role !== "accountant") return false;
-  return ACCOUNTANT_PAGES.some(
-    (page) => pathname === page || pathname.startsWith(`${page}/`),
-  );
-}
 
 // Where a guest goes back to after signing in (?next=). Only a path on this
 // site: "//host", "/\host" (browsers read "\" as "/") or "https://…" would

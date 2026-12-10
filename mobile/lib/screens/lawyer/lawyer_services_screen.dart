@@ -9,6 +9,7 @@ import '../../services/core/api_exception.dart';
 import '../../state/lawyer_service_state.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../utils/format.dart';
+import '../../utils/new_lawyer_fee.dart';
 import '../../widgets/booking/booking_notice.dart';
 import '../../widgets/lawyer/my_service_tile.dart';
 import '../../widgets/layout/detail_scaffold.dart';
@@ -161,6 +162,11 @@ class _LawyerServicesScreenState extends ConsumerState<LawyerServicesScreen> {
                     for (final service in data.services) ...[
                       MyServiceTile(
                         service: service,
+                        youReceive: youReceiveText(
+                          l10n,
+                          service.price,
+                          data.rules,
+                        ),
                         busy: _toggling != null,
                         onToggle: (value) => _toggle(service, value),
                         onEdit: () =>

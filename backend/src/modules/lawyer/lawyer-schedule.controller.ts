@@ -37,6 +37,7 @@ import {
 import {
   LawyerOfferingService,
   MyServicesResponse,
+  MyFeeResponse,
 } from './lawyer-offering.service';
 
 // What the logged-in lawyer offers and when, and how users see it. Open in
@@ -76,6 +77,18 @@ export class LawyerScheduleController {
     @CurrentUser() user: User,
   ): Promise<ResponseData<LawyerAvailabilityResponse>> {
     const result = await this.directoryService.findOwnAvailability(user.id);
+    return new ResponseData(result, HttpStatus.OK, HttpMessage.OK);
+  }
+
+  @Get('fee')
+  @ApiOperation({
+    summary:
+      'The platform fee a client hiring me now is charged, and the new-lawyer fee while it runs',
+  })
+  async findFee(
+    @CurrentUser() user: User,
+  ): Promise<ResponseData<MyFeeResponse>> {
+    const result = await this.offeringService.findMyFee(user.id);
     return new ResponseData(result, HttpStatus.OK, HttpMessage.OK);
   }
 

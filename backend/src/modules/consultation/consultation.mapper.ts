@@ -124,6 +124,10 @@ export function toLawyerConsultation(
   return {
     ...toConsultationBase(consultation, lawyerUserId),
     client: person(client),
+    // Both percents, so a new lawyer sees "7% · ưu đãi thành viên mới"
+    // (accountant-voucher.md § B8 L1).
+    platformFeePercent: consultation.platformFeePercent,
+    standardFeePercent: consultation.standardFeePercent,
     platformFee: consultation.platformFee,
     lawyerEarning: consultation.lawyerEarning,
     settleAt: consultation.settleAt,
@@ -164,6 +168,7 @@ export function toAdminConsultation(consultation: Consultation, now: Date) {
     client: adminPerson(consultation.user),
     lawyer: { slug: lawyer.slug, ...adminPerson(lawyer.user) },
     platformFeePercent: consultation.platformFeePercent,
+    standardFeePercent: consultation.standardFeePercent,
     platformFee: consultation.platformFee,
     lawyerEarning: consultation.lawyerEarning,
     settleAt: consultation.settleAt,

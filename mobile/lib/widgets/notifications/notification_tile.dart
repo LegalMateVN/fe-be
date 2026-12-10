@@ -38,6 +38,9 @@ class NotificationTile extends StatelessWidget {
     'dispute_dismissed' ||
     'report_resolved' => Icons.gavel_rounded,
     'instant_request_incoming' => Icons.bolt_rounded,
+    'new_lawyer_fee_started' ||
+    'new_lawyer_fee_ending' ||
+    'new_lawyer_fee_ended' => Icons.percent_rounded,
     _ => Icons.event_note_outlined,
   };
 

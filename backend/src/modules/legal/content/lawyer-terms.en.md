@@ -29,7 +29,7 @@ These rules apply to Lawyer accounts, together with the [Terms of Use](/legal/te
 
 ## 4. Platform fee and earnings
 
-- The platform fee is {{platformFeePercent}}% of the service price, fixed when the client books. You receive the rest.
+- The platform fee is {{platformFeePercent}}% of the service price, fixed when the client books. You receive the rest.{{newLawyerFeeNote}}
 - A consultation's earning is held for {{earningHoldHours}} hours after it completes — the time a client has to open a dispute — and then becomes withdrawable.
 - If a dispute is upheld, the client's refund comes from that consultation's pending earning and the platform fee in proportion.
 - You withdraw to a bank account in your own name under the withdrawal rules of the Terms of Use.

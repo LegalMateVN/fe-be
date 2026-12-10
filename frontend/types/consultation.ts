@@ -78,6 +78,10 @@ export interface ClientConsultation extends ConsultationBase {
 
 export interface LawyerConsultation extends ConsultationBase {
   client: ConsultationPerson;
+  // The fee charged and the standard one at hire time: lower while the
+  // new-lawyer fee ran.
+  platformFeePercent: number;
+  standardFeePercent: number;
   platformFee: number;
   lawyerEarning: number;
   // When a released earning becomes withdrawable.
@@ -178,6 +182,7 @@ export interface AdminConsultation extends Omit<ConsultationBase, "cancelledBy">
   client: AdminConsultationPerson;
   lawyer: AdminConsultationPerson & { slug: string };
   platformFeePercent: number;
+  standardFeePercent: number;
   platformFee: number;
   lawyerEarning: number;
   settleAt: string | null;

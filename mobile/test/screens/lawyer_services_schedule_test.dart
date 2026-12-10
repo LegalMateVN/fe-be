@@ -171,7 +171,7 @@ void main() {
 
       await type(tester, 'serviceForm.price', '300000');
       expect(
-        find.text('You receive about ₫270,000 after the 10% platform fee'),
+        find.text('You receive ₫270,000 (90%)'),
         findsOneWidget,
       );
       // Neither way to book.

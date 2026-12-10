@@ -739,17 +739,6 @@
       }
     }
   },
-  "lawyerServiceEarningHint": "Bạn nhận khoảng {amount} sau phí nền tảng {fee}%",
-  "@lawyerServiceEarningHint": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "fee": {
-        "type": "String"
-      }
-    }
-  },
   "lawyerServiceModes": "Cách khách đặt",
   "lawyerServiceScheduled": "Đặt lịch hẹn",
   "lawyerServiceScheduledHint": "Khách chọn giờ trong lịch rảnh của bạn",
@@ -1235,6 +1224,61 @@
   "deleteResendCode": "Gửi lại",
   "deleteCodeRequired": "Vui lòng nhập mã xác nhận gồm 6 chữ số.",
   "dialogClose": "Đóng",
+  "newLawyerFeeCardTitle": "Ưu đãi thành viên mới: phí nền tảng chỉ {percent}%",
+  "@newLawyerFeeCardTitle": {
+    "description": "Lawyer home: the new-lawyer fee card while it runs (accountant-voucher.md § B8 L1).",
+    "placeholders": {
+      "percent": { "type": "String", "example": "7" }
+    }
+  },
+  "newLawyerFeeCardBody": "Khách thuê bạn trước {endsAt} được tính phí {percent}%, kể cả khi phiên diễn ra sau. Sau thời điểm đó phí là {standard}%.",
+  "@newLawyerFeeCardBody": {
+    "placeholders": {
+      "percent": { "type": "String", "example": "7" },
+      "endsAt": { "type": "String", "example": "14:00 12/12" },
+      "standard": { "type": "String", "example": "10" }
+    }
+  },
+  "newLawyerFeeDays": "{n} ngày",
+  "@newLawyerFeeDays": {
+    "description": "The new-lawyer fee card's countdown: whole days left, before hh:mm:ss.",
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "newLawyerFeeYouReceive": "Bạn nhận được {amount} ({keep})",
+  "@newLawyerFeeYouReceive": {
+    "description": "Services: what the lawyer keeps of a price after the platform fee.",
+    "placeholders": {
+      "amount": { "type": "String", "example": "450.000 ₫" },
+      "keep": { "type": "String", "example": "90%" }
+    }
+  },
+  "newLawyerFeeYouReceivePromo": "Bạn nhận được {amount} ({keep}) đến {endsAt}, sau đó {after} ({afterKeep})",
+  "@newLawyerFeeYouReceivePromo": {
+    "description": "Services: the same while the new-lawyer fee runs.",
+    "placeholders": {
+      "amount": { "type": "String", "example": "465.000 ₫" },
+      "keep": { "type": "String", "example": "93%" },
+      "endsAt": { "type": "String", "example": "14:00 12/12" },
+      "after": { "type": "String", "example": "450.000 ₫" },
+      "afterKeep": { "type": "String", "example": "90%" }
+    }
+  },
+  "newLawyerFeeLabel": "phí {percent}%",
+  "@newLawyerFeeLabel": {
+    "description": "Earnings and consultation: the fee one consultation was charged.",
+    "placeholders": {
+      "percent": { "type": "String", "example": "10" }
+    }
+  },
+  "newLawyerFeePromoLabel": "phí {percent}% · ưu đãi thành viên mới",
+  "@newLawyerFeePromoLabel": {
+    "description": "Earnings and consultation: a consultation hired while the new-lawyer fee ran.",
+    "placeholders": {
+      "percent": { "type": "String", "example": "7" }
+    }
+  },
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

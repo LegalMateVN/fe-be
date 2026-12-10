@@ -16,6 +16,7 @@ import { logStoreError } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate, type Locale, type TranslationKey } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
+import { formatFeeEnd } from "@/lib/new-lawyer-fee";
 import { cn } from "@/lib/utils";
 import * as notificationService from "@/services/notification.service";
 import { useAuthStore } from "@/store/auth-store";
@@ -64,6 +65,9 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   voucher_campaign_approved: "notification.voucherCampaignApproved",
   voucher_campaign_rejected: "notification.voucherCampaignRejected",
   promotion_funded: "notification.promotionFunded",
+  new_lawyer_fee_started: "notification.newLawyerFeeStarted",
+  new_lawyer_fee_ending: "notification.newLawyerFeeEnding",
+  new_lawyer_fee_ended: "notification.newLawyerFeeEnded",
 };
 
 // A review edited without changing the stars reads as a comment edit, not
@@ -103,6 +107,10 @@ function notificationParams(
   }
   if (typeof data.budget === "number") {
     data.budget = formatVnd(data.budget, locale);
+  }
+  // The new-lawyer fee's end, "14:00 12/12" like the portal's card.
+  if (typeof data.endsAt === "string") {
+    data.endsAt = formatFeeEnd(data.endsAt, locale);
   }
   return data;
 }
@@ -155,6 +163,9 @@ function getNotificationLink(
   }
   if (notification.type === "promotion_funded") {
     return "/admin/finance/promotion";
+  }
+  if (notification.type.startsWith("new_lawyer_fee_")) {
+    return "/lawyer/services";
   }
   switch (notification.type) {
     case "lawyer_verification_submitted":

@@ -37,6 +37,10 @@ const notificationTextKeys = {
   'topup_succeeded': 'topupSucceeded',
   'withdrawal_paid': 'withdrawalPaid',
   'withdrawal_rejected': 'withdrawalRejected',
+  // The new-lawyer fee (accountant-voucher.md § B8 L1).
+  'new_lawyer_fee_started': 'newLawyerFeeStarted',
+  'new_lawyer_fee_ending': 'newLawyerFeeEnding',
+  'new_lawyer_fee_ended': 'newLawyerFeeEnded',
 };
 
 const _vi = {
@@ -94,6 +98,9 @@ const _vi = {
   'withdrawalRejected':
       'Yêu cầu rút {amount} bị từ chối: {reason}. Tiền đã được hoàn vào ví.',
   'withdrawalRequested': '{name} yêu cầu rút {amount}, đang chờ duyệt.',
+  'newLawyerFeeStarted': 'Chào mừng bạn! Đến {endsAt}, phí nền tảng chỉ {percent}%. Sau thời điểm đó phí là {standardPercent}%.',
+  'newLawyerFeeEnding': 'Ưu đãi phí {percent}% kết thúc lúc {endsAt}. Khách thuê trước thời điểm này vẫn tính {percent}%; sau đó phí là {standardPercent}%.',
+  'newLawyerFeeEnded': 'Ưu đãi thành viên mới đã kết thúc. Phí nền tảng từ nay là {standardPercent}%.',
 };
 
 const _en = {
@@ -146,6 +153,9 @@ const _en = {
   'withdrawalRejected': 'Your {amount} withdrawal was refused: {reason}. The money is back in your wallet.',
   'withdrawalRequested':
       '{name} asked to withdraw {amount}; it is waiting for approval.',
+  'newLawyerFeeStarted': 'Welcome! Until {endsAt}, the platform fee is only {percent}%. After that it is {standardPercent}%.',
+  'newLawyerFeeEnding': 'Your {percent}% fee ends at {endsAt}. Clients who hire you before then are still charged {percent}%; after that the fee is {standardPercent}%.',
+  'newLawyerFeeEnded': 'Your new-member offer has ended. The platform fee is now {standardPercent}%.',
 };
 
 String notificationTemplate(String key, String languageCode) =>

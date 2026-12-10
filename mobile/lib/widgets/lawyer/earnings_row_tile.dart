@@ -6,6 +6,7 @@ import '../../models/consultation.dart' show SettlementStatus;
 import '../../models/earnings.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../utils/format.dart';
+import '../../utils/new_lawyer_fee.dart';
 import '../ui/app_card.dart';
 import '../ui/status_pill.dart';
 
@@ -71,7 +72,9 @@ class EarningsRowTile extends StatelessWidget {
           ),
           const SizedBox(height: Space.xs),
           Text(
-            l10n.lawyerEarningsBreakdown(vnd(row.price), vnd(row.platformFee)),
+            '${l10n.lawyerEarningsBreakdown(vnd(row.price), vnd(row.platformFee))}'
+            ' (${feeLabel(l10n, row.platformFeePercent, row.standardFeePercent)})',
+            key: Key('earnings.row.${row.consultationSlug}.fee'),
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: Space.xs),

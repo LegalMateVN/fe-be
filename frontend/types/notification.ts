@@ -39,7 +39,11 @@ export type NotificationType =
   | "voucher_campaign_submitted"
   | "voucher_campaign_approved"
   | "voucher_campaign_rejected"
-  | "promotion_funded";
+  | "promotion_funded"
+  // The new-lawyer fee (accountant-voucher.md § B8 L1).
+  | "new_lawyer_fee_started"
+  | "new_lawyer_fee_ending"
+  | "new_lawyer_fee_ended";
 
 export interface AppNotification {
   id: number;

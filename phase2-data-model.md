@@ -55,6 +55,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Chi hàng loạt qua PayOS (10/12/2026) | ✅ fe-be PR #167 (migration 068). Bước K3: kế toán tick các lệnh chờ ở `/admin/withdrawals` → "Chi tất cả qua PayOS" (tối đa 30): xem trước lệnh nào gửi, lệnh nào bỏ qua và vì sao; số dư ví chi PayOS không đủ cho cả lô thì không gửi lệnh nào; gửi lần lượt bằng `sendPayout` sẵn có, mỗi lệnh một idempotency key. Bảng `PayoutBatches` (mã `LMB<yyMMdd>-<nn>`), `WithdrawalRequests.payoutMethod` / `payoutBatchId`; cron đối soát chỉ hỏi PayOS lệnh `payos`. Nội dung chuyển khoản `LMW<id> LEGALMATEVN`, người dùng thấy "Mã lệnh LMW…" trong lịch sử rút (web + app). Trang Lô chi + in bảng kê chi PDF để admin ký. Chi tiết ở [§3.3](#33-ví-và-tiền) "Chi hàng loạt" và [§11](#11-kế-toán). **Chưa ghi nhật ký thao tác**: thêm khi K2 vào `develop` |
 | — | Quỹ khuyến mãi + chiến dịch voucher (10/12/2026) | ✅ fe-be PR #168 (migration 069). Bước V1: ví hệ thống `PROMOTION`; `PromotionFundings` (nạp qua PayOS, ghi chuyển khoản tay, chuyển từ doanh thu) và chuyển phần còn trống về doanh thu, trang `/admin/finance/promotion`; `VoucherCampaigns` (admin tạo / sửa / gửi duyệt, kế toán duyệt theo phần quỹ còn trống / từ chối / kết thúc sớm, cron kết thúc khi hết giờ / hết lượt), trang `/admin/vouchers`; 4 loại sổ cái mới; bất biến §6 cộng tiền nạp quỹ từ ngoài; các hàm ví cho V3 (`holdVoucherSubsidy`, `refundConsultation` + `subsidy`, `refundDisputedConsultation` + `paidAmount` / `discountAmount`, `consumeBudget` / `releaseBudget`, `computeVoucherDiscount`). Chi tiết ở [`accountant-voucher.md`](./accountant-voucher.md) § 0.3, B2. **Chưa ghi nhật ký thao tác**: thêm khi K2 vào `develop` |
 | — | Nhật ký thao tác (10/12/2026) | ✅ fe-be PR #170 (migration 070). Bước K2: bảng `AuditLogs` chỉ ghi thêm (trigger chặn UPDATE / DELETE / TRUNCATE, `actorId` không có khoá ngoại, chụp vai / email / tên lúc thao tác), `AuditLogService.record(manager, …)` ghi trong cùng transaction, IP + user agent lấy qua `RequestOriginMiddleware` (AsyncLocalStorage). Ghi: điều chỉnh ví, xoá cưỡng bức, quyết định khiếu nại, đổi cài đặt nền tảng; lệnh rút (gửi PayOS, PayOS báo thành công / thất bại — vai `system`, chi tay, từ chối, in bảng kê); lô chi (tạo, in bảng kê); quỹ khuyến mãi (QR, huỷ QR, PayOS báo đã nạp, ghi tay, từ doanh thu, trả về doanh thu); chiến dịch voucher (tạo, sửa, gửi duyệt, duyệt, từ chối, kết thúc, tự kết thúc). Trang `/admin/audit-logs` (admin + kế toán; lọc người / thao tác / đối tượng / ngày; xuất Excel), nút **Lịch sử** ở mỗi lệnh rút. Chính sách bảo mật mục 5 thêm dòng nhật ký (giữ ≥ 10 năm, không ẩn danh hoá), `LEGAL_DOCUMENTS_VERSION` → 2026-12-10. Chi tiết § 11 "Nhật ký thao tác" |
+| — | Ưu đãi phí luật sư mới (10/12/2026) | ✅ fe-be PR #171 (migration 071). Bước L1: cài đặt `newLawyerFeePercent` (7) + `newLawyerPromoHours` (72, 0 = tắt) ở `/admin/settings` (mục "Ưu đãi luật sư mới", không lớn hơn phí chuẩn). Lúc admin **duyệt hồ sơ lần đầu**, hồ sơ chép % và `newLawyerFeeEndsAt`; luật sư cũ không được tính lại. Lúc khách thuê (`createRequest`, đặt lịch lẫn tư vấn ngay) phiên chép % thấp hơn trong hai mức (`lawyer-fee.rules.ts`) và thêm `Consultations.standardFeePercent` (% chuẩn lúc thuê); thuê trước giờ hết thì giữ 7% dù phiên diễn ra sau. Ba mốc báo (chuông + push + email): chào mừng, còn 24 giờ (bỏ nếu ưu đãi ≤ 24 giờ), đã kết thúc; `NewLawyerFeeNoticeService` chạy mỗi phút, mỗi mốc một cột `…SentAt`. Web: thẻ đếm ngược trên mọi trang cổng luật sư (`GET /lawyers/me/fee`), "Bạn nhận được 465.000 ₫ (93%) đến 14:00 12/12, sau đó 450.000 ₫ (90%)" ở trang dịch vụ và form, nhãn "Phí 7% · ưu đãi thành viên mới" ở thu nhập và chi tiết phiên, ghi chú ở trang phiên của admin. App: thẻ đếm ngược ở màn Tổng quan, cùng các dòng trên, 3 thông báo. Điều khoản luật sư thêm câu về phí luật sư mới. Chi tiết `accountant-voucher.md` § B8 "Đã làm (L1)" |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
@@ -337,6 +338,11 @@ erDiagram
     text rejectionReason
     timestamptz submittedAt
     timestamptz approvedAt
+    numeric newLawyerFeePercent "ưu đãi luật sư mới, chép lúc duyệt (L1)"
+    timestamptz newLawyerFeeEndsAt
+    timestamptz newLawyerFeeStartedSentAt
+    timestamptz newLawyerFeeEndingSentAt
+    timestamptz newLawyerFeeEndedSentAt
     enum availabilityStatus "offline / online / available_now / busy"
     timestamptz lastSeenAt
     bool isAcceptingRequests
@@ -524,6 +530,7 @@ erDiagram
     string serviceName "chốt lúc thuê"
     bigint price "chốt lúc thuê"
     numeric platformFeePercent "chốt lúc thuê"
+    numeric standardFeePercent "phí chuẩn lúc thuê (L1)"
     bigint platformFee
     bigint lawyerEarning
     enum status
@@ -2112,5 +2119,5 @@ vận hành phần còn lại và chỉ **xem** tiền.
 - **Bước sau**: kế hoạch đầy đủ (kế toán, voucher, ưu đãi phí luật sư) và
   chia việc Hoàng / Hùng ở [`accountant-voucher.md`](./accountant-voucher.md):
   K2 nhật ký thao tác ✅, K3 chi hàng loạt qua PayOS ✅, V1 quỹ khuyến mãi ✅ +
-  chiến dịch, K4 chi tay theo lô, V4 báo cáo (Hùng), L1 ưu đãi luật sư mới,
+  chiến dịch, K4 chi tay theo lô, V4 báo cáo (Hùng), L1 ưu đãi luật sư mới ✅,
   V2–V3 phát và dùng voucher, L2 (Hoàng).

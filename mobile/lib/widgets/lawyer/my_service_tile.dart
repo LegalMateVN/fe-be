@@ -20,6 +20,7 @@ class MyServiceTile extends StatelessWidget {
     required this.onToggle,
     required this.onEdit,
     required this.onDelete,
+    this.youReceive,
   });
 
   final MyLawyerService service;
@@ -28,6 +29,8 @@ class MyServiceTile extends StatelessWidget {
   final ValueChanged<bool> onToggle;
   final VoidCallback onEdit;
   final VoidCallback onDelete;
+  // "Bạn nhận được …" under the price (accountant-voucher.md § B8 L1).
+  final String? youReceive;
 
   @override
   Widget build(BuildContext context) {
@@ -110,9 +113,22 @@ class MyServiceTile extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  formatVnd(s.price, l10n.localeName),
-                  style: theme.textTheme.titleMedium?.copyWith(color: p.brand),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      formatVnd(s.price, l10n.localeName),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: p.brand,
+                      ),
+                    ),
+                    if (youReceive != null)
+                      Text(
+                        youReceive!,
+                        key: Key('service.${s.id}.youReceive'),
+                        style: meta,
+                      ),
+                  ],
                 ),
               ),
               Tooltip(

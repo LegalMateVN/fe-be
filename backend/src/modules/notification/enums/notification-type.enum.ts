@@ -112,4 +112,11 @@ export enum NotificationType {
   // To the accountant and the admin: money paid in through PayOS reached
   // the fund. data: { fundingId, amount }
   PROMOTION_FUNDED = 'promotion_funded',
+  // ── New-lawyer fee (accountant-voucher.md § B8 L1) ──
+  // To the lawyer, each once, by NewLawyerFeeNoticeService: the lower fee
+  // started (just after approval), ends in 24 hours, has ended.
+  // data: { percent, standardPercent, endsAt (ISO) }
+  NEW_LAWYER_FEE_STARTED = 'new_lawyer_fee_started',
+  NEW_LAWYER_FEE_ENDING = 'new_lawyer_fee_ending',
+  NEW_LAWYER_FEE_ENDED = 'new_lawyer_fee_ended',
 }

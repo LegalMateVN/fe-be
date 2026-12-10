@@ -27,7 +27,7 @@ Quy định này áp dụng cho tài khoản Luật sư, cùng với [Điều kh
 
 ## 4. Phí nền tảng và thu nhập
 
-- Phí nền tảng là {{platformFeePercent}}% giá dịch vụ, được chốt tại thời điểm khách đặt lịch. Bạn nhận phần còn lại.
+- Phí nền tảng là {{platformFeePercent}}% giá dịch vụ, được chốt tại thời điểm khách đặt lịch. Bạn nhận phần còn lại.{{newLawyerFeeNote}}
 - Thu nhập của một phiên được giữ trong {{earningHoldHours}} giờ sau khi phiên hoàn thành — thời gian khách có thể khiếu nại — rồi mới chuyển vào số dư rút được.
 - Nếu khiếu nại được chấp nhận, khoản hoàn cho khách được trích từ thu nhập đang chờ của phiên đó và phí nền tảng theo tỷ lệ tương ứng.
 - Rút tiền về tài khoản ngân hàng đứng tên bạn theo quy định rút tiền tại Điều khoản sử dụng.

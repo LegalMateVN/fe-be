@@ -20,6 +20,13 @@ class LawyerServiceApi {
     return _services(await _dio.get<Map<String, dynamic>>(_path));
   });
 
+  // The fee a client hiring the lawyer now is charged, and the new-lawyer
+  // fee while it runs (the home screen's countdown card).
+  Future<MyLawyerFee> myFee() => guardApi(() async {
+    final response = await _dio.get<Map<String, dynamic>>('/lawyers/me/fee');
+    return MyLawyerFee.fromJson(response.data!['data'] as Map<String, dynamic>);
+  });
+
   Future<MyServices> create(LawyerServiceInput input) => guardApi(() async {
     return _services(
       await _dio.post<Map<String, dynamic>>(_path, data: input.toJson()),

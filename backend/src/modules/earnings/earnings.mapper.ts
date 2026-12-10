@@ -31,6 +31,10 @@ export interface EarningsRow {
   startAt: Date;
   completedAt: Date | null;
   price: number;
+  // The fee charged and the standard one at hire time: lower while the
+  // new-lawyer fee ran (accountant-voucher.md § B8 L1).
+  platformFeePercent: number;
+  standardFeePercent: number;
   platformFee: number;
   lawyerEarning: number;
   settlementStatus: SettlementStatus;
@@ -46,6 +50,8 @@ export function toEarningsRow(consultation: Consultation): EarningsRow {
     startAt: consultation.startAt,
     completedAt: consultation.completedAt,
     price: consultation.price,
+    platformFeePercent: consultation.platformFeePercent,
+    standardFeePercent: consultation.standardFeePercent,
     platformFee: consultation.platformFee,
     lawyerEarning: consultation.lawyerEarning,
     settlementStatus: consultation.settlementStatus,

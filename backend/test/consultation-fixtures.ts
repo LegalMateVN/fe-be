@@ -16,6 +16,7 @@ import { VerificationStatus } from 'src/modules/lawyer/enums/lawyer.enums';
 import {
   ConsultationReminderMail,
   MailService,
+  NewLawyerFeeMail,
 } from 'src/modules/mail/mail.service';
 import { Notification } from 'src/modules/notification/entities/notification.entity';
 import { PlatformSetting } from 'src/modules/platform-settings/entities/platform-setting.entity';
@@ -59,6 +60,8 @@ export class ConsultationFixtures {
   // local .env may name a real SMTP server, which is slow enough to time
   // a test out and would mail the made-up test addresses.
   readonly reminders: { to: string; mail: ConsultationReminderMail }[] = [];
+  // The same for the new-lawyer fee notices (LawyerModule's job).
+  readonly feeNotices: { to: string; mail: NewLawyerFeeMail }[] = [];
   private practiceAreaId: number;
   private systemWallets: SystemWalletSnapshot;
   private readonly userIds: number[] = [];
@@ -107,6 +110,10 @@ export class ConsultationFixtures {
           mail: ConsultationReminderMail,
         ) => {
           this.reminders.push({ to, mail });
+          return Promise.resolve();
+        },
+        sendNewLawyerFeeNotice: (to: string, mail: NewLawyerFeeMail) => {
+          this.feeNotices.push({ to, mail });
           return Promise.resolve();
         },
       });

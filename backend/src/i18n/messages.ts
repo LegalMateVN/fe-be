@@ -258,6 +258,8 @@ const vi = {
     'Giá dịch vụ tối thiểu không được lớn hơn giá tối đa',
   'platformSettings.withdrawalRange':
     'Số tiền rút tối thiểu không được lớn hơn hạn mức rút mỗi ngày',
+  'platformSettings.newLawyerFeeRange':
+    'Phí ưu đãi luật sư mới không được lớn hơn phí nền tảng',
 
   // lawyer profile & verification
   'lawyer.profileNotFound': 'Không tìm thấy hồ sơ luật sư',
@@ -379,6 +381,19 @@ const vi = {
   'mail.consultationReminderBody':
     'Buổi tư vấn "{service}" với {counterpart} sẽ bắt đầu sau khoảng {minutes} phút, lúc {startAt}.',
   'mail.consultationReminderCta': 'Xem lịch hẹn',
+  // The new-lawyer fee (accountant-voucher.md § B8 L1).
+  'mail.newLawyerFeeStartedSubject':
+    'Chào mừng bạn: phí nền tảng chỉ {percent}% đến {endsAt}',
+  'mail.newLawyerFeeStartedBody':
+    'Hồ sơ của bạn đã được duyệt. Đến {endsAt}, phí nền tảng của bạn chỉ {percent}%: khách thuê trước thời điểm đó được tính {percent}%, kể cả khi phiên diễn ra sau. Sau thời điểm đó phí là {standard}%.',
+  'mail.newLawyerFeeEndingSubject':
+    'Ưu đãi phí {percent}% kết thúc lúc {endsAt}',
+  'mail.newLawyerFeeEndingBody':
+    'Ưu đãi phí {percent}% kết thúc lúc {endsAt}. Khách thuê trước thời điểm này vẫn tính {percent}%; sau đó phí là {standard}%.',
+  'mail.newLawyerFeeEndedSubject': 'Ưu đãi thành viên mới đã kết thúc',
+  'mail.newLawyerFeeEndedBody':
+    'Ưu đãi thành viên mới đã kết thúc. Phí nền tảng từ nay là {standard}%.',
+  'mail.newLawyerFeeCta': 'Xem dịch vụ của bạn',
   'mail.withdrawalCodeSubject': 'Mã xác nhận rút tiền LegalMateVN: {code}',
   'mail.withdrawalCodeIntro':
     'Bạn đang yêu cầu rút {amount}đ về tài khoản {account}. Mã xác nhận của bạn:',
@@ -786,6 +801,8 @@ const en: Record<keyof typeof vi, string> = {
     'The minimum service price cannot exceed the maximum',
   'platformSettings.withdrawalRange':
     'The minimum withdrawal cannot exceed the daily withdrawal limit',
+  'platformSettings.newLawyerFeeRange':
+    'The new-lawyer fee cannot exceed the platform fee',
 
   'lawyer.profileNotFound': 'Lawyer profile not found',
   'lawyer.profileLockedPending':
@@ -920,6 +937,18 @@ const en: Record<keyof typeof vi, string> = {
   'mail.consultationReminderBody':
     'Your consultation "{service}" with {counterpart} starts in about {minutes} minutes, at {startAt}.',
   'mail.consultationReminderCta': 'View the consultation',
+  'mail.newLawyerFeeStartedSubject':
+    'Welcome: the platform fee is only {percent}% until {endsAt}',
+  'mail.newLawyerFeeStartedBody':
+    'Your profile has been approved. Until {endsAt}, your platform fee is only {percent}%: clients who hire you before then are charged {percent}%, even if the consultation takes place later. After that the fee is {standard}%.',
+  'mail.newLawyerFeeEndingSubject':
+    'Your {percent}% fee ends at {endsAt}',
+  'mail.newLawyerFeeEndingBody':
+    'Your {percent}% fee ends at {endsAt}. Clients who hire you before then are still charged {percent}%; after that the fee is {standard}%.',
+  'mail.newLawyerFeeEndedSubject': 'Your new-member offer has ended',
+  'mail.newLawyerFeeEndedBody':
+    'Your new-member offer has ended. The platform fee is now {standard}%.',
+  'mail.newLawyerFeeCta': 'View your services',
   'mail.withdrawalCodeSubject': 'Your LegalMateVN withdrawal code: {code}',
   'mail.withdrawalCodeIntro':
     'You are asking to withdraw {amount} VND to {account}. Your confirmation code:',

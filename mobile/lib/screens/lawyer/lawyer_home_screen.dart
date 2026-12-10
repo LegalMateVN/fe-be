@@ -9,11 +9,13 @@ import '../../state/account_state.dart';
 import '../../state/auth_state.dart';
 import '../../state/earnings_state.dart';
 import '../../state/lawyer_area_state.dart';
+import '../../state/lawyer_service_state.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../widgets/home/quick_actions_card.dart';
 import '../../widgets/lawyer/available_now_card.dart';
 import '../../widgets/lawyer/earnings_overview.dart';
 import '../../widgets/lawyer/lawyer_todo_card.dart';
+import '../../widgets/lawyer/new_lawyer_fee_card.dart';
 import '../../widgets/lawyer/verification_banner.dart';
 import '../../widgets/layout/hero_scaffold.dart';
 import '../../widgets/layout/hero_top_bar.dart';
@@ -42,6 +44,7 @@ class LawyerHomeScreen extends ConsumerWidget {
           ..invalidate(availableNowProvider)
           ..invalidate(lawyerTodoProvider)
           ..invalidate(earningsSummaryProvider)
+          ..invalidate(myLawyerFeeProvider)
           ..invalidate(unreadNotificationsProvider);
       },
       children: [
@@ -65,6 +68,7 @@ class LawyerHomeScreen extends ConsumerWidget {
           ),
           const SizedBox(height: Space.md),
         ],
+        NewLawyerFeeCard(onTap: () => context.push(Routes.lawyerServices)),
         const AvailableNowCard(),
         const SizedBox(height: Space.md),
         const LawyerTodoCard(),

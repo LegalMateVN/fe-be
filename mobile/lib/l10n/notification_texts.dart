@@ -41,6 +41,8 @@ const notificationTextKeys = {
   'new_lawyer_fee_started': 'newLawyerFeeStarted',
   'new_lawyer_fee_ending': 'newLawyerFeeEnding',
   'new_lawyer_fee_ended': 'newLawyerFeeEnded',
+  // A voucher the admin handed out (accountant-voucher.md § B4 step 3).
+  'voucher_granted': 'voucherGranted',
 };
 
 const _vi = {
@@ -101,6 +103,7 @@ const _vi = {
   'newLawyerFeeStarted': 'Chào mừng bạn! Đến {endsAt}, phí nền tảng chỉ {percent}%. Sau thời điểm đó phí là {standardPercent}%.',
   'newLawyerFeeEnding': 'Ưu đãi phí {percent}% kết thúc lúc {endsAt}. Khách thuê trước thời điểm này vẫn tính {percent}%; sau đó phí là {standardPercent}%.',
   'newLawyerFeeEnded': 'Ưu đãi thành viên mới đã kết thúc. Phí nền tảng từ nay là {standardPercent}%.',
+  'voucherGranted': 'Bạn nhận được voucher “{name}”: giảm {discount}, dùng đến {endsAt}. Xem trong Ví voucher.',
 };
 
 const _en = {
@@ -156,6 +159,7 @@ const _en = {
   'newLawyerFeeStarted': 'Welcome! Until {endsAt}, the platform fee is only {percent}%. After that it is {standardPercent}%.',
   'newLawyerFeeEnding': 'Your {percent}% fee ends at {endsAt}. Clients who hire you before then are still charged {percent}%; after that the fee is {standardPercent}%.',
   'newLawyerFeeEnded': 'Your new-member offer has ended. The platform fee is now {standardPercent}%.',
+  'voucherGranted': 'You got the voucher “{name}”: {discount} off, use it by {endsAt}. See My vouchers.',
 };
 
 String notificationTemplate(String key, String languageCode) =>

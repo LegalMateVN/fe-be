@@ -24,6 +24,7 @@ export enum AuditAction {
   REPORT_DISPUTE_REFUNDED = 'report.dispute_refunded',
   REPORT_DISPUTE_DISMISSED = 'report.dispute_dismissed',
   PLATFORM_SETTINGS_UPDATED = 'platform_settings.updated',
+  VOUCHER_CAMPAIGN_GRANTED = 'voucher_campaign.granted',
   // ── Hùng ──
   WITHDRAWAL_PAYOUT_SENT = 'withdrawal.payout_sent',
   WITHDRAWAL_PAYOUT_SUCCEEDED = 'withdrawal.payout_succeeded',

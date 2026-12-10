@@ -31,6 +31,25 @@ export class NotificationService {
     this.push?.nudge();
   }
 
+  // The same notification to many people at once (a voucher handed out to
+  // a whole audience): one INSERT with the ids as a single array parameter,
+  // so no audience size runs into Postgres' bind-parameter limit.
+  async notifyUsers(
+    userIds: readonly number[],
+    type: NotificationType,
+    data: NotificationData = {},
+    manager?: EntityManager,
+  ): Promise<void> {
+    if (userIds.length === 0) return;
+    const em = manager ?? this.repository.manager;
+    await em.query(
+      `INSERT INTO "Notifications" ("userId", "type", "data")
+       SELECT unnest($1::int[]), $2, $3::jsonb`,
+      [userIds, type, JSON.stringify(data)],
+    );
+    this.push?.nudge();
+  }
+
   async notifyAdmins(
     type: NotificationType,
     data: NotificationData = {},

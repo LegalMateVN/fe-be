@@ -2478,6 +2478,102 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get voucherWalletTitle => 'My vouchers';
+
+  @override
+  String get voucherWalletSubtitle =>
+      'Discounts for hiring a lawyer. LegalMateVN pays the discount; the lawyer still gets the full amount. Pick a voucher when you confirm a booking.';
+
+  @override
+  String get voucherCodeLabel => 'Have a voucher code?';
+
+  @override
+  String get voucherCodeHint => 'Enter a code, e.g. LEGAL50K';
+
+  @override
+  String get voucherSaveCode => 'Save code';
+
+  @override
+  String voucherAdded(String name) {
+    return '“$name” was added to your vouchers.';
+  }
+
+  @override
+  String get voucherAddError => 'Could not add the voucher.';
+
+  @override
+  String get voucherTabAvailable => 'Usable';
+
+  @override
+  String get voucherTabUsed => 'Used';
+
+  @override
+  String get voucherTabExpired => 'Expired';
+
+  @override
+  String get voucherEmptyAvailable =>
+      'No usable vouchers yet. Got a code? Enter it above.';
+
+  @override
+  String get voucherEmptyUsed => 'You have not used a voucher yet.';
+
+  @override
+  String get voucherEmptyExpired => 'No expired vouchers.';
+
+  @override
+  String get voucherLoadError => 'Could not load your vouchers.';
+
+  @override
+  String get voucherDiscountWord => 'Save';
+
+  @override
+  String voucherMaxDiscount(String amount) {
+    return 'Up to $amount off';
+  }
+
+  @override
+  String voucherMinPrice(String amount) {
+    return 'Services from $amount';
+  }
+
+  @override
+  String get voucherAppliesScheduled => 'Scheduled';
+
+  @override
+  String get voucherAppliesInstant => 'Instant';
+
+  @override
+  String get voucherFirstBooking => 'First booking';
+
+  @override
+  String voucherExpiresAt(String date) {
+    return 'Use by $date';
+  }
+
+  @override
+  String voucherStartsAt(String date) {
+    return 'Usable from $date';
+  }
+
+  @override
+  String voucherUsedAt(String date) {
+    return 'Used on $date';
+  }
+
+  @override
+  String voucherExpiredAt(String date) {
+    return 'Expired on $date';
+  }
+
+  @override
+  String get voucherSourceGranted => 'A gift from LegalMateVN';
+
+  @override
+  String voucherSourceCode(String code) {
+    return 'Saved with code $code';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

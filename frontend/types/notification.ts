@@ -43,7 +43,9 @@ export type NotificationType =
   // The new-lawyer fee (accountant-voucher.md § B8 L1).
   | "new_lawyer_fee_started"
   | "new_lawyer_fee_ending"
-  | "new_lawyer_fee_ended";
+  | "new_lawyer_fee_ended"
+  // A voucher the admin handed out (accountant-voucher.md § B4 step 3).
+  | "voucher_granted";
 
 export interface AppNotification {
   id: number;

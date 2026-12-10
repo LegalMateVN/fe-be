@@ -119,4 +119,9 @@ export enum NotificationType {
   NEW_LAWYER_FEE_STARTED = 'new_lawyer_fee_started',
   NEW_LAWYER_FEE_ENDING = 'new_lawyer_fee_ending',
   NEW_LAWYER_FEE_ENDED = 'new_lawyer_fee_ended',
+  // ── Client vouchers (accountant-voucher.md § B4 step 3, V2) ──
+  // To each client the admin handed a campaign's voucher to.
+  // data: { campaignId, name, discountType, discountValue, maxDiscount,
+  // endsAt (ISO) }
+  VOUCHER_GRANTED = 'voucher_granted',
 }

@@ -68,6 +68,7 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   new_lawyer_fee_started: "notification.newLawyerFeeStarted",
   new_lawyer_fee_ending: "notification.newLawyerFeeEnding",
   new_lawyer_fee_ended: "notification.newLawyerFeeEnded",
+  voucher_granted: "notification.voucherGranted",
 };
 
 // A review edited without changing the stars reads as a comment edit, not
@@ -108,7 +109,18 @@ function notificationParams(
   if (typeof data.budget === "number") {
     data.budget = formatVnd(data.budget, locale);
   }
-  // The new-lawyer fee's end, "14:00 12/12" like the portal's card.
+  // A handed-out voucher: "50.000 ₫" or "10%".
+  if (notification.type === "voucher_granted") {
+    const { discountType, discountValue } = notification.data;
+    if (typeof discountValue === "number") {
+      data.discount =
+        discountType === "percent"
+          ? `${discountValue}%`
+          : formatVnd(discountValue, locale);
+    }
+  }
+  // The new-lawyer fee's end (and a voucher's), "14:00 12/12" like the
+  // portal's card.
   if (typeof data.endsAt === "string") {
     data.endsAt = formatFeeEnd(data.endsAt, locale);
   }
@@ -166,6 +178,9 @@ function getNotificationLink(
   }
   if (notification.type.startsWith("new_lawyer_fee_")) {
     return "/lawyer/services";
+  }
+  if (notification.type === "voucher_granted") {
+    return "/vouchers";
   }
   switch (notification.type) {
     case "lawyer_verification_submitted":

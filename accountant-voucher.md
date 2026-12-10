@@ -51,7 +51,7 @@ trước chữ ký hàm** (mục 0.3) để Hùng code theo luôn, không phải
 | V1 | **Hùng** | Quỹ khuyến mãi + chiến dịch (§ B2, B3, B4 bước 1–2): ví `PROMOTION`, `PromotionFundings` (PayOS / tay / từ doanh thu), `VoucherCampaigns` (admin tạo, kế toán duyệt / từ chối / kết thúc), bất biến §6 mới, **các hàm ví cho V3** (mục 0.3) | K2 | ✅ fe-be PR #168 (migration 069). Nhật ký đã gắn trong K2 (PR #170).|
 | L1 | Hoàng | Ưu đãi luật sư mới 7% / 3 ngày (§ B8 L1): cài đặt, chốt % lúc thuê, 3 mốc thông báo, thẻ đếm ngược web + app, cột "Bạn nhận được", nhãn trên trang thu nhập | K2 | ✅ fe-be PR #171 (migration 071). Thêm luôn `Consultations.standardFeePercent` cho V4 (xem § B8 "Đã làm (L1)") |
 | K4 | **Hùng** | Chi tay theo lô (§ A4.2): tạo lô → Excel + VietQR → xác nhận từng dòng / huỷ lô, in bảng kê | K3 | ⏳ |
-| V2 | Hoàng | Phát voucher + "Ví voucher" (§ B4 bước 3): `UserVouchers`, nhập mã, phát theo đối tượng, thông báo; web + app | V1 | ⏳ |
+| V2 | Hoàng | Phát voucher + "Ví voucher" (§ B4 bước 3): `UserVouchers`, nhập mã, phát theo đối tượng, thông báo; web + app | V1 | ✅ fe-be PR #172 (migration 072). Xem § B4 "Đã làm (V2)" |
 | V3 | Hoàng | Dùng voucher khi thuê (§ B4 bước 4–5, B5, B6): đặt lịch + tư vấn ngay, trả voucher khi phiên huỷ, hoá đơn có dòng giảm giá; web + app; mở rộng `money-loop.e2e-spec.ts` | V1, V2 | ⏳ |
 | V4 | **Hùng** | Báo cáo voucher + "Phí đã miễn giảm" (§ B7, B8): chi phí theo chiến dịch / tháng, cặp khách–luật sư dùng voucher nhiều, Excel | V3, L1 | ⏳ |
 | L2 | Hoàng | Chương trình phí chọn lọc (§ B8 L2): `LawyerFeePromotions`, lấy % thấp nhất | L1 | ⏳ |
@@ -146,7 +146,7 @@ không có `feePromotionId` là ưu đãi luật sư mới.
 
 ### 0.4. Quy tắc tránh đụng nhau
 
-- **Migration**: số tiếp theo là **072**. Trước khi mở PR, pull `develop` rồi
+- **Migration**: số tiếp theo là **073**. Trước khi mở PR, pull `develop` rồi
   đổi số migration của mình thành số trống kế tiếp.
 - **File chung**:
   - `global/globalEnum.ts`, `i18n/messages.ts`, `app.module.ts`, messages
@@ -532,6 +532,39 @@ Consultations  (+ cột, chép lúc thuê)
    - Mỗi phiên dùng một voucher.
 5. **Kết thúc:** hết hạn / hết lượt / hết ngân sách → `ended` (cron). Kế toán
    kết thúc sớm được. Voucher chưa dùng của khách → `expired`.
+
+**Đã làm (V2, PR #172, migration 072):**
+- Bảng `UserVouchers` (`available` / `used` / `expired`, nguồn `code` /
+  `granted`, khoá duy nhất `(campaignId, userId)`). `consultationId` +
+  `usedAt` để trống cho V3, CHECK: `used` ⇔ có cả hai. Không có trạng thái
+  `revoked` (chưa có chức năng thu hồi).
+- Khách (`/vouchers` web, "Ví voucher" trong tab Tài khoản của app):
+  `GET /vouchers?status=` (3 tab, voucher sắp hết hạn lên đầu),
+  `POST /vouchers/claim` `{ code }` (giới hạn 10 lần/phút,
+  `VOUCHER_CODE_THROTTLE_LIMIT`). Mã của chiến dịch nháp / chờ duyệt trả lời
+  như mã sai; chiến dịch đã hết → "đã kết thúc"; `firstBookingOnly` mà khách
+  đã thuê → từ chối. Chỉ vai khách (luật sư không thuê luật sư).
+- Admin (`/admin/vouchers`, nút **Phát voucher** ở chiến dịch đang chạy):
+  `POST /admin/voucher-campaigns/:id/grant` với `audience` = `all` /
+  `registered_since` (+ `registeredSince`) / `never_hired` / `emails` (tối đa
+  500). Một câu `INSERT … SELECT … ON CONFLICT DO NOTHING`, chỉ tài khoản khách
+  đang hoạt động; trả `{ granted, alreadyHad, skipped, notFound }`. Mỗi người
+  nhận một thông báo `voucher_granted` (chuông + push, nhóm push mới
+  `voucher`); ghi nhật ký `voucher_campaign.granted`. Nút **Người nhận** (admin
+  và kế toán): `GET /admin/voucher-campaigns/:id/vouchers`.
+- "Đã thuê" = có phiên ở `HIRED_CONSULTATION_STATUSES`
+  (`promotion/user-voucher.rules.ts`: mọi trạng thái trừ bị từ chối / hết hạn
+  / huỷ). V3 dùng lại hằng này để chặn `firstBookingOnly` lúc thuê.
+- Hết hạn: cron mỗi phút (`UserVoucherService.expireFinished`) đổi voucher
+  chưa dùng của chiến dịch `ended` hoặc quá `endsAt` thành `expired`; trước
+  khi cron chạy, danh sách đã hiện nó ở tab "Hết hạn".
+- Cho V3: giữ voucher bằng `UPDATE "UserVouchers" SET status='used',
+  "consultationId", "usedAt" … WHERE id = … AND "userId" = … AND
+  status='available'`; hoàn phiên thì trả về `available` (xoá hai cột) nếu
+  chiến dịch còn chạy, không thì `expired`.
+- Lưu mã / phát được cả khi chiến dịch đã duyệt mà chưa tới `startsAt` (ví
+  hiện "Dùng được từ …"), nên V3 phải kiểm `startsAt <= now` lúc thuê
+  (`consumeBudget` cũng chặn).
 
 Cùng một transaction lúc thuê:
 1. Giữ voucher: `UPDATE "UserVouchers" … WHERE status='available'`.

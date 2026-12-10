@@ -547,6 +547,19 @@ const vi = {
   'voucher.fundExhausted': 'Quỹ khuyến mãi tạm hết, voucher chưa dùng được',
   'voucher.campaignUnavailable':
     'Voucher không còn dùng được (chiến dịch đã kết thúc hoặc hết lượt)',
+
+  // client vouchers (accountant-voucher.md V2)
+  'voucher.codeRequired': 'Vui lòng nhập mã voucher',
+  'voucher.codeNotFound': 'Mã voucher không đúng',
+  'voucher.codeOver': 'Chương trình của mã voucher này đã kết thúc',
+  'voucher.alreadyClaimed': 'Bạn đã có voucher này trong Ví voucher',
+  'voucher.firstBookingOnly':
+    'Voucher này chỉ dành cho khách chưa từng thuê luật sư',
+  'voucher.audienceInvalid': 'Vui lòng chọn người nhận voucher',
+  'voucher.registeredSinceRequired': 'Vui lòng chọn ngày đăng ký',
+  'voucher.emailsRequired': 'Vui lòng nhập ít nhất một email',
+  'voucher.emailsTooMany': 'Mỗi lần phát tối đa {max} email',
+  'voucher.emailInvalid': 'Danh sách có email không hợp lệ',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -941,8 +954,7 @@ const en: Record<keyof typeof vi, string> = {
     'Welcome: the platform fee is only {percent}% until {endsAt}',
   'mail.newLawyerFeeStartedBody':
     'Your profile has been approved. Until {endsAt}, your platform fee is only {percent}%: clients who hire you before then are charged {percent}%, even if the consultation takes place later. After that the fee is {standard}%.',
-  'mail.newLawyerFeeEndingSubject':
-    'Your {percent}% fee ends at {endsAt}',
+  'mail.newLawyerFeeEndingSubject': 'Your {percent}% fee ends at {endsAt}',
   'mail.newLawyerFeeEndingBody':
     'Your {percent}% fee ends at {endsAt}. Clients who hire you before then are still charged {percent}%; after that the fee is {standard}%.',
   'mail.newLawyerFeeEndedSubject': 'Your new-member offer has ended',
@@ -1103,6 +1115,19 @@ const en: Record<keyof typeof vi, string> = {
     'The promotion fund is empty for now; the voucher cannot be used',
   'voucher.campaignUnavailable':
     'The voucher can no longer be used (the campaign ended or ran out)',
+
+  // client vouchers (accountant-voucher.md V2)
+  'voucher.codeRequired': 'Please enter a voucher code',
+  'voucher.codeNotFound': 'This voucher code is not valid',
+  'voucher.codeOver': "This voucher code's campaign has ended",
+  'voucher.alreadyClaimed': 'This voucher is already in your vouchers',
+  'voucher.firstBookingOnly':
+    'This voucher is only for clients who have never hired a lawyer',
+  'voucher.audienceInvalid': 'Please choose who gets the voucher',
+  'voucher.registeredSinceRequired': 'Please pick a sign-up date',
+  'voucher.emailsRequired': 'Please enter at least one e-mail address',
+  'voucher.emailsTooMany': 'At most {max} e-mail addresses at a time',
+  'voucher.emailInvalid': 'The list has an invalid e-mail address',
 };
 
 export type MessageKey = keyof typeof vi;

@@ -41,6 +41,7 @@ class NotificationTile extends StatelessWidget {
     'new_lawyer_fee_started' ||
     'new_lawyer_fee_ending' ||
     'new_lawyer_fee_ended' => Icons.percent_rounded,
+    'voucher_granted' => Icons.confirmation_number_outlined,
     _ => Icons.event_note_outlined,
   };
 

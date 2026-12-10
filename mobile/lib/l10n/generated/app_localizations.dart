@@ -4268,6 +4268,162 @@ abstract class AppLocalizations {
   /// **'phí {percent}% · ưu đãi thành viên mới'**
   String newLawyerFeePromoLabel(String percent);
 
+  /// Account menu and the voucher wallet's title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ví voucher'**
+  String get voucherWalletTitle;
+
+  /// Voucher wallet: under the title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Voucher giảm giá khi thuê luật sư. Phần giảm do LegalMateVN chịu, luật sư vẫn nhận đủ. Chọn voucher ở bước xác nhận thuê.'**
+  String get voucherWalletSubtitle;
+
+  /// Voucher wallet: the code field.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có mã voucher?'**
+  String get voucherCodeLabel;
+
+  /// Voucher wallet: the code field's hint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập mã, ví dụ LEGAL50K'**
+  String get voucherCodeHint;
+
+  /// Voucher wallet: saves the typed code.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu mã'**
+  String get voucherSaveCode;
+
+  /// Voucher wallet: a code was saved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã thêm voucher “{name}” vào ví.'**
+  String voucherAdded(String name);
+
+  /// Voucher wallet: saving a code failed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thêm được voucher.'**
+  String get voucherAddError;
+
+  /// Voucher wallet tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng được'**
+  String get voucherTabAvailable;
+
+  /// Voucher wallet tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã dùng'**
+  String get voucherTabUsed;
+
+  /// Voucher wallet tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hết hạn'**
+  String get voucherTabExpired;
+
+  /// Voucher wallet: empty usable tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa có voucher nào dùng được. Có mã thì nhập ở trên.'**
+  String get voucherEmptyAvailable;
+
+  /// Voucher wallet: empty used tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa dùng voucher nào.'**
+  String get voucherEmptyUsed;
+
+  /// Voucher wallet: empty expired tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có voucher nào hết hạn.'**
+  String get voucherEmptyExpired;
+
+  /// Voucher wallet: loading failed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được voucher.'**
+  String get voucherLoadError;
+
+  /// Voucher card: above the discount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm'**
+  String get voucherDiscountWord;
+
+  /// Voucher card: a percent voucher's cap.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm tối đa {amount}'**
+  String voucherMaxDiscount(String amount);
+
+  /// Voucher card: the cheapest service it applies to.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ từ {amount}'**
+  String voucherMinPrice(String amount);
+
+  /// Voucher card: only for scheduled consultations.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lịch'**
+  String get voucherAppliesScheduled;
+
+  /// Voucher card: only for instant consultations.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tư vấn ngay'**
+  String get voucherAppliesInstant;
+
+  /// Voucher card: only for a client's first booking.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lần thuê đầu tiên'**
+  String get voucherFirstBooking;
+
+  /// Voucher card: a usable voucher's end.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hạn dùng: {date}'**
+  String voucherExpiresAt(String date);
+
+  /// Voucher card: a voucher whose campaign has not started.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng được từ {date}'**
+  String voucherStartsAt(String date);
+
+  /// Voucher card: when it was used.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã dùng lúc {date}'**
+  String voucherUsedAt(String date);
+
+  /// Voucher card: when it expired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hết hạn lúc {date}'**
+  String voucherExpiredAt(String date);
+
+  /// Voucher card: handed out by LegalMateVN.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quà tặng từ LegalMateVN'**
+  String get voucherSourceGranted;
+
+  /// Voucher card: saved by typing its code.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu bằng mã {code}'**
+  String voucherSourceCode(String code);
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

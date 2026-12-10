@@ -12,7 +12,8 @@ type Topic =
   | 'review'
   | 'report'
   | 'account'
-  | 'fee';
+  | 'fee'
+  | 'voucher';
 
 const TOPIC_OF: Partial<Record<NotificationType, Topic>> = {
   [NotificationType.NEW_MESSAGE]: 'message',
@@ -35,6 +36,7 @@ const TOPIC_OF: Partial<Record<NotificationType, Topic>> = {
   [NotificationType.NEW_LAWYER_FEE_STARTED]: 'fee',
   [NotificationType.NEW_LAWYER_FEE_ENDING]: 'fee',
   [NotificationType.NEW_LAWYER_FEE_ENDED]: 'fee',
+  [NotificationType.VOUCHER_GRANTED]: 'voucher',
 };
 
 const TEXTS: Record<
@@ -50,6 +52,7 @@ const TEXTS: Record<
     report: 'Báo cáo hoặc khiếu nại của bạn có cập nhật mới.',
     account: 'Hồ sơ của bạn có cập nhật mới.',
     fee: 'Phí nền tảng của bạn có thông tin mới.',
+    voucher: 'Bạn vừa nhận được voucher mới.',
     callIncoming: 'Bạn có cuộc gọi đến.',
   },
   en: {
@@ -61,6 +64,7 @@ const TEXTS: Record<
     report: 'Your report or dispute has an update.',
     account: 'Your profile has an update.',
     fee: 'There is news about your platform fee.',
+    voucher: 'You have a new voucher.',
     callIncoming: 'You have an incoming call.',
   },
 };

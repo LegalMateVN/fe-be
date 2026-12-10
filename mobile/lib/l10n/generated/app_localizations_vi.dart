@@ -2432,6 +2432,102 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get voucherWalletTitle => 'Ví voucher';
+
+  @override
+  String get voucherWalletSubtitle =>
+      'Voucher giảm giá khi thuê luật sư. Phần giảm do LegalMateVN chịu, luật sư vẫn nhận đủ. Chọn voucher ở bước xác nhận thuê.';
+
+  @override
+  String get voucherCodeLabel => 'Có mã voucher?';
+
+  @override
+  String get voucherCodeHint => 'Nhập mã, ví dụ LEGAL50K';
+
+  @override
+  String get voucherSaveCode => 'Lưu mã';
+
+  @override
+  String voucherAdded(String name) {
+    return 'Đã thêm voucher “$name” vào ví.';
+  }
+
+  @override
+  String get voucherAddError => 'Không thêm được voucher.';
+
+  @override
+  String get voucherTabAvailable => 'Dùng được';
+
+  @override
+  String get voucherTabUsed => 'Đã dùng';
+
+  @override
+  String get voucherTabExpired => 'Hết hạn';
+
+  @override
+  String get voucherEmptyAvailable =>
+      'Bạn chưa có voucher nào dùng được. Có mã thì nhập ở trên.';
+
+  @override
+  String get voucherEmptyUsed => 'Bạn chưa dùng voucher nào.';
+
+  @override
+  String get voucherEmptyExpired => 'Không có voucher nào hết hạn.';
+
+  @override
+  String get voucherLoadError => 'Không tải được voucher.';
+
+  @override
+  String get voucherDiscountWord => 'Giảm';
+
+  @override
+  String voucherMaxDiscount(String amount) {
+    return 'Giảm tối đa $amount';
+  }
+
+  @override
+  String voucherMinPrice(String amount) {
+    return 'Dịch vụ từ $amount';
+  }
+
+  @override
+  String get voucherAppliesScheduled => 'Đặt lịch';
+
+  @override
+  String get voucherAppliesInstant => 'Tư vấn ngay';
+
+  @override
+  String get voucherFirstBooking => 'Lần thuê đầu tiên';
+
+  @override
+  String voucherExpiresAt(String date) {
+    return 'Hạn dùng: $date';
+  }
+
+  @override
+  String voucherStartsAt(String date) {
+    return 'Dùng được từ $date';
+  }
+
+  @override
+  String voucherUsedAt(String date) {
+    return 'Đã dùng lúc $date';
+  }
+
+  @override
+  String voucherExpiredAt(String date) {
+    return 'Hết hạn lúc $date';
+  }
+
+  @override
+  String get voucherSourceGranted => 'Quà tặng từ LegalMateVN';
+
+  @override
+  String voucherSourceCode(String code) {
+    return 'Đã lưu bằng mã $code';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

@@ -35,6 +35,7 @@ export const AUDIT_ACTION_LABEL: Record<string, TranslationKey> = {
   "voucher_campaign.rejected": "auditLog.action.campaignRejected",
   "voucher_campaign.ended": "auditLog.action.campaignEnded",
   "voucher_campaign.finished": "auditLog.action.campaignFinished",
+  "voucher_campaign.granted": "auditLog.action.campaignGranted",
 };
 
 export const AUDIT_TARGET_LABEL: Record<string, TranslationKey> = {
@@ -124,6 +125,10 @@ export function auditDetailLines(
       seen.add(label);
       lines.push(`${t(label)}: ${value}`);
     }
+  }
+  // A voucher hand-out: how many clients got one.
+  if (typeof data.granted === "number") {
+    lines.push(`${t("auditLog.detail.granted")}: ${data.granted}`);
   }
   if (Array.isArray(data.withdrawalIds)) {
     lines.push(

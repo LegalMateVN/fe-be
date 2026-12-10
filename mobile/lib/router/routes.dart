@@ -121,6 +121,9 @@ abstract final class Routes {
   static const lawyerServiceEditPattern = '/lawyer/services/:id/edit';
   static String lawyerServiceEdit(int id) => '$lawyerServices/$id/edit';
 
+  // The client's voucher wallet (accountant-voucher.md § B7).
+  static const vouchers = '/vouchers';
+
   // (Hoàng: new paths above this line.)
 
   // ---------------------------------------------------------------------

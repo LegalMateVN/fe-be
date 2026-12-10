@@ -1279,6 +1279,158 @@
       "percent": { "type": "String", "example": "7" }
     }
   },
+  "voucherWalletTitle": "Ví voucher",
+  "@voucherWalletTitle": {
+    "description": "Account menu and the voucher wallet's title."
+  },
+  "voucherWalletSubtitle": "Voucher giảm giá khi thuê luật sư. Phần giảm do LegalMateVN chịu, luật sư vẫn nhận đủ. Chọn voucher ở bước xác nhận thuê.",
+  "@voucherWalletSubtitle": {
+    "description": "Voucher wallet: under the title."
+  },
+  "voucherCodeLabel": "Có mã voucher?",
+  "@voucherCodeLabel": {
+    "description": "Voucher wallet: the code field."
+  },
+  "voucherCodeHint": "Nhập mã, ví dụ LEGAL50K",
+  "@voucherCodeHint": {
+    "description": "Voucher wallet: the code field's hint."
+  },
+  "voucherSaveCode": "Lưu mã",
+  "@voucherSaveCode": {
+    "description": "Voucher wallet: saves the typed code."
+  },
+  "voucherAdded": "Đã thêm voucher “{name}” vào ví.",
+  "@voucherAdded": {
+    "description": "Voucher wallet: a code was saved.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Giảm 50.000đ"
+      }
+    }
+  },
+  "voucherAddError": "Không thêm được voucher.",
+  "@voucherAddError": {
+    "description": "Voucher wallet: saving a code failed."
+  },
+  "voucherTabAvailable": "Dùng được",
+  "@voucherTabAvailable": {
+    "description": "Voucher wallet tab."
+  },
+  "voucherTabUsed": "Đã dùng",
+  "@voucherTabUsed": {
+    "description": "Voucher wallet tab."
+  },
+  "voucherTabExpired": "Hết hạn",
+  "@voucherTabExpired": {
+    "description": "Voucher wallet tab."
+  },
+  "voucherEmptyAvailable": "Bạn chưa có voucher nào dùng được. Có mã thì nhập ở trên.",
+  "@voucherEmptyAvailable": {
+    "description": "Voucher wallet: empty usable tab."
+  },
+  "voucherEmptyUsed": "Bạn chưa dùng voucher nào.",
+  "@voucherEmptyUsed": {
+    "description": "Voucher wallet: empty used tab."
+  },
+  "voucherEmptyExpired": "Không có voucher nào hết hạn.",
+  "@voucherEmptyExpired": {
+    "description": "Voucher wallet: empty expired tab."
+  },
+  "voucherLoadError": "Không tải được voucher.",
+  "@voucherLoadError": {
+    "description": "Voucher wallet: loading failed."
+  },
+  "voucherDiscountWord": "Giảm",
+  "@voucherDiscountWord": {
+    "description": "Voucher card: above the discount."
+  },
+  "voucherMaxDiscount": "Giảm tối đa {amount}",
+  "@voucherMaxDiscount": {
+    "description": "Voucher card: a percent voucher's cap.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "30.000 ₫"
+      }
+    }
+  },
+  "voucherMinPrice": "Dịch vụ từ {amount}",
+  "@voucherMinPrice": {
+    "description": "Voucher card: the cheapest service it applies to.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "200.000 ₫"
+      }
+    }
+  },
+  "voucherAppliesScheduled": "Đặt lịch",
+  "@voucherAppliesScheduled": {
+    "description": "Voucher card: only for scheduled consultations."
+  },
+  "voucherAppliesInstant": "Tư vấn ngay",
+  "@voucherAppliesInstant": {
+    "description": "Voucher card: only for instant consultations."
+  },
+  "voucherFirstBooking": "Lần thuê đầu tiên",
+  "@voucherFirstBooking": {
+    "description": "Voucher card: only for a client's first booking."
+  },
+  "voucherExpiresAt": "Hạn dùng: {date}",
+  "@voucherExpiresAt": {
+    "description": "Voucher card: a usable voucher's end.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "22:10 17/12/2026"
+      }
+    }
+  },
+  "voucherStartsAt": "Dùng được từ {date}",
+  "@voucherStartsAt": {
+    "description": "Voucher card: a voucher whose campaign has not started.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "08:00 20/12/2026"
+      }
+    }
+  },
+  "voucherUsedAt": "Đã dùng lúc {date}",
+  "@voucherUsedAt": {
+    "description": "Voucher card: when it was used.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "09:00 15/12/2026"
+      }
+    }
+  },
+  "voucherExpiredAt": "Hết hạn lúc {date}",
+  "@voucherExpiredAt": {
+    "description": "Voucher card: when it expired.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "22:10 17/12/2026"
+      }
+    }
+  },
+  "voucherSourceGranted": "Quà tặng từ LegalMateVN",
+  "@voucherSourceGranted": {
+    "description": "Voucher card: handed out by LegalMateVN."
+  },
+  "voucherSourceCode": "Đã lưu bằng mã {code}",
+  "@voucherSourceCode": {
+    "description": "Voucher card: saved by typing its code.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "LEGAL50K"
+      }
+    }
+  },
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

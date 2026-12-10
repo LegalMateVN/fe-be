@@ -7,21 +7,27 @@ import { User } from '../user/entities/user.entity';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
 import { WalletModule } from '../wallet/wallet.module';
 import { PromotionFunding } from './entities/promotion-funding.entity';
+import { UserVoucher } from './entities/user-voucher.entity';
 import { VoucherCampaign } from './entities/voucher-campaign.entity';
 import { PromotionFundAdminController } from './promotion-fund-admin.controller';
 import { PromotionFundService } from './promotion-fund.service';
+import { UserVoucherAdminController } from './user-voucher-admin.controller';
+import { UserVoucherService } from './user-voucher.service';
 import { VoucherCampaignAdminController } from './voucher-campaign-admin.controller';
 import { VoucherCampaignService } from './voucher-campaign.service';
+import { VoucherController } from './voucher.controller';
 
 // The promotion fund and voucher campaigns (accountant-voucher.md § B2–B4,
 // step V1). VoucherCampaignService is exported for hiring with a voucher
 // (V3): consumeBudget / releaseBudget, next to WalletService's
-// holdVoucherSubsidy.
+// holdVoucherSubsidy. Vouchers in clients' hands (V2): UserVoucherService,
+// the client's "Ví voucher" and the admin's hand-out.
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       PromotionFunding,
       VoucherCampaign,
+      UserVoucher,
       WalletTransaction,
       User,
     ]),
@@ -31,8 +37,13 @@ import { VoucherCampaignService } from './voucher-campaign.service';
     TopupModule,
     AuditLogModule,
   ],
-  controllers: [PromotionFundAdminController, VoucherCampaignAdminController],
-  providers: [PromotionFundService, VoucherCampaignService],
+  controllers: [
+    PromotionFundAdminController,
+    VoucherCampaignAdminController,
+    UserVoucherAdminController,
+    VoucherController,
+  ],
+  providers: [PromotionFundService, VoucherCampaignService, UserVoucherService],
   exports: [VoucherCampaignService],
 })
 export class PromotionModule {}

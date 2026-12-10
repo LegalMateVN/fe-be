@@ -5,6 +5,7 @@ import '../../models/auth_user.dart';
 import '../../models/booking.dart';
 import '../../screens/booking/booking_screen.dart';
 import '../../screens/consultations/consultation_detail_screen.dart';
+import '../../screens/vouchers/voucher_wallet_screen.dart';
 import '../routes.dart';
 import '../slide_route.dart';
 
@@ -24,6 +25,10 @@ final bookingRoutes = <RouteBase>[
     builder: (_, state) =>
         ConsultationDetailScreen(slug: state.pathParameters['slug']!),
   ),
+  slideRoute(
+    path: Routes.vouchers,
+    builder: (_, _) => const VoucherWalletScreen(),
+  ),
 ];
 
 // Where tapping a booking / consultation / review / report notification
@@ -32,6 +37,8 @@ final bookingRoutes = <RouteBase>[
 // and missed calls are Hùng's (messaging_routes.dart).
 String? bookingNotificationTarget(AppNotification notification, UserRole role) {
   final type = notification.type;
+  // A voucher the admin handed out: the voucher wallet.
+  if (type == 'voucher_granted') return Routes.vouchers;
   final slug = notification.data['consultationSlug'];
   final aboutConsultation =
       type.startsWith('consultation_') ||

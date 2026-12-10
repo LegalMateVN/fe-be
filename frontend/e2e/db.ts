@@ -336,3 +336,44 @@ export async function clearNewLawyerFee(profileId: number): Promise<void> {
     );
   });
 }
+
+// A running voucher campaign (accountant-voucher.md § B3) made straight in
+// the database: approving one through the pages needs money in the
+// promotion fund, which promotion.spec.ts covers. It points at the seeded
+// admin; removeVoucherHandouts + removeVoucherCampaigns take it away.
+export async function makeRunningVoucherCampaign(
+  code: string,
+  name: string,
+): Promise<number> {
+  return withDatabase(async (client) => {
+    const { rows } = (await client.query(
+      `INSERT INTO "VoucherCampaigns"
+         ("name", "code", "discountType", "discountValue", "quota", "budget",
+          "startsAt", "endsAt", "status", "createdById", "approvedAt")
+       SELECT $1, $2, 'fixed', 50000, 10, 500000,
+              now() - interval '1 hour', now() + interval '7 days', 'active',
+              u."id", now()
+         FROM "Users" u
+        WHERE u."role" = 'admin' AND u."isActive"
+        ORDER BY u."id" LIMIT 1
+       RETURNING "id"`,
+      [name, code],
+    )) as unknown as { rows: { id: number }[] };
+    return rows[0].id;
+  });
+}
+
+// The bells of vouchers handed out from campaigns with this code prefix, so
+// the shared client's unread count is as other specs expect. The vouchers
+// themselves go with their campaigns (CASCADE).
+export async function removeVoucherHandouts(codePrefix: string): Promise<void> {
+  await withDatabase(async (client) => {
+    await client.query(
+      `DELETE FROM "Notifications"
+        WHERE "type" = 'voucher_granted'
+          AND ("data"->>'campaignId')::int IN (
+            SELECT "id" FROM "VoucherCampaigns" WHERE "code" LIKE $1)`,
+      [`${codePrefix}%`],
+    );
+  });
+}

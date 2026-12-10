@@ -38,6 +38,13 @@ String notificationText(
   // The new-lawyer fee's end, "14:00 12/12" like the home card.
   final endsAt = DateTime.tryParse('${data['endsAt'] ?? ''}');
   if (endsAt != null) params['endsAt'] = formatFeeEnd(endsAt);
+  // A handed-out voucher: "50.000 ₫" or "10%".
+  final discountValue = data['discountValue'];
+  if (notification.type == 'voucher_granted' && discountValue is num) {
+    params['discount'] = data['discountType'] == 'percent'
+        ? '${discountValue.toInt()}%'
+        : formatVnd(discountValue.toInt(), languageCode);
+  }
   final amount = data['amount'];
   if (amount is num) params['amount'] = formatVnd(amount.toInt(), languageCode);
 

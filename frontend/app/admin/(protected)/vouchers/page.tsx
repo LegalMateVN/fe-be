@@ -10,12 +10,16 @@ import {
   Plus,
   Send,
   Square,
+  Ticket,
+  Users,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { VoucherCampaignForm } from "@/components/promotion/voucher-campaign-form";
+import { CampaignVouchersDialog } from "@/components/voucher/campaign-vouchers-dialog";
+import { GrantVouchersDialog } from "@/components/voucher/grant-vouchers-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -85,6 +89,9 @@ export default function VoucherCampaignsPage() {
   const [decision, setDecision] = useState<Decision>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  // V2: handing a running campaign's voucher out, and who holds one.
+  const [granting, setGranting] = useState<VoucherCampaign | null>(null);
+  const [holders, setHolders] = useState<VoucherCampaign | null>(null);
 
   useEffect(() => {
     promotionService
@@ -301,6 +308,28 @@ export default function VoucherCampaignsPage() {
                               </Button>
                             </>
                           )}
+                        {isAdmin && campaign.status === "active" && (
+                          <Button
+                            className="h-8 text-xs"
+                            onClick={() => setGranting(campaign)}
+                            data-testid={`campaign-grant-${campaign.id}`}
+                          >
+                            <Ticket className="size-3.5" />
+                            {t("vouchers.grant")}
+                          </Button>
+                        )}
+                        {(campaign.status === "active" ||
+                          campaign.status === "ended") && (
+                          <Button
+                            variant="outline"
+                            className="h-8 text-xs"
+                            onClick={() => setHolders(campaign)}
+                            data-testid={`campaign-holders-${campaign.id}`}
+                          >
+                            <Users className="size-3.5" />
+                            {t("vouchers.holders")}
+                          </Button>
+                        )}
                         {isAccountant && campaign.status === "active" && (
                           <Button
                             variant="outline"
@@ -342,6 +371,19 @@ export default function VoucherCampaignsPage() {
             setEditing(null);
             refresh();
           }}
+        />
+      )}
+
+      {granting && (
+        <GrantVouchersDialog
+          campaign={granting}
+          onClose={() => setGranting(null)}
+        />
+      )}
+      {holders && (
+        <CampaignVouchersDialog
+          campaign={holders}
+          onClose={() => setHolders(null)}
         />
       )}
 

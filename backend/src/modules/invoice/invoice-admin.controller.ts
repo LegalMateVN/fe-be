@@ -25,7 +25,7 @@ import { InvoiceService } from './invoice.service';
 @ApiTags('Invoice Admin')
 @Controller('admin/invoices')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.ADMIN)
+@Roles(Role.ADMIN, Role.ACCOUNTANT)
 @ApiBearerAuth()
 export class InvoiceAdminController {
   constructor(private readonly invoiceService: InvoiceService) {}

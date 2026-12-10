@@ -134,7 +134,7 @@ function getNotificationLink(
     const base = role === "lawyer" ? "/lawyer/consultations" : "/consultations";
     return `${base}/${notification.data.consultationSlug}`;
   }
-  // The payout queue: only admins ever get these.
+  // The payout queue: only the admin and the accountant get these.
   if (
     notification.type === "withdrawal_requested" ||
     notification.type === "withdrawal_payout_failed"

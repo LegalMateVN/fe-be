@@ -45,7 +45,8 @@ HTTP; this repo contains no RAG logic itself.
 |---|---|---|
 | **User** (`user`) | Individuals/organisations needing legal help | AI assistant, search & hire lawyers, chat/call in a consultation, wallet (top-up, pay, withdraw), review/report lawyers |
 | **Lawyer** (`lawyer`) | Licensed legal professionals | Register + submit credentials for verification, manage profile & service offerings, accept/reject requests, chat/call clients, track earnings, withdraw |
-| **Admin** (`admin`) | Platform operators | Manage users & lawyers, verify lawyer profiles, manage the legal corpus + AI settings, monitor consultations/disputes, oversee all financial transactions |
+| **Admin** (`admin`) | Platform operators | Manage users & lawyers, verify lawyer profiles, manage the legal corpus + AI settings, monitor consultations/disputes, view (not move) all financial transactions |
+| **Accountant** (`accountant`) | The one person handling money, made with `npm run accountant:create` | Signs in on `/admin/login`, sees only finance, invoices and withdrawals; the only role that adjusts wallets and pays or refuses withdrawals — `phase2-data-model.md` §11 |
 
 ## Feature map
 

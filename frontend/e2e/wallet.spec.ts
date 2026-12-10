@@ -1,30 +1,38 @@
 import { expect, test } from "@playwright/test";
 
-import { adminSession, userSession, useSession } from "./helpers";
+import {
+  accountantSession,
+  adminSession,
+  userSession,
+  useSession,
+} from "./helpers";
 
-// The wallet through the UI: an admin credits and debits the shared user's
-// wallet by hand, and the user sees the balance and both entries in their
-// history. Other specs may have put money in the shared wallet already
-// (topup.spec.ts), so every expectation is relative to the starting balance.
+// The wallet through the UI: the accountant credits and debits the shared
+// user's wallet by hand from the finance page, the admin can only look,
+// and the user sees the balance and both entries in their history. Other
+// specs may have put money in the shared wallet already (topup.spec.ts), so
+// every expectation is relative to the starting balance.
 const vnd = (amount: number) => new Intl.NumberFormat("vi-VN").format(amount);
-test("an admin adjusts a user's wallet and the user sees it in their history", async ({
+test("the accountant adjusts a user's wallet and the user sees it in their history", async ({
   browser,
 }) => {
   const user = userSession();
 
-  const adminPage = await (await browser.newContext()).newPage();
-  await useSession(adminPage, adminSession());
-  await adminPage.goto("/admin/users");
-  await adminPage
-    .getByPlaceholder("Tìm theo tên, email hoặc SĐT...")
-    .fill(user.user.email);
-  const openDialog = () =>
-    adminPage
-      .getByTestId(`user-row-${user.user.email}`)
-      .getByRole("button", { name: "Điều chỉnh ví" })
+  const accountantPage = await (await browser.newContext()).newPage();
+  await useSession(accountantPage, accountantSession());
+  await accountantPage.goto("/admin/finance");
+  // The accountant has no user list: the wallet is found by email.
+  const openDialog = async () => {
+    await accountantPage.getByRole("button", { name: "Điều chỉnh ví" }).click();
+    const picker = accountantPage.getByRole("dialog");
+    await picker.getByLabel("Tên hoặc email").fill(user.user.email);
+    await picker
+      .getByTestId("wallet-owner-results")
+      .getByRole("button", { name: user.user.email })
       .click();
-  const dialog = adminPage.getByRole("dialog");
-  const notice = adminPage.getByTestId("users-notice");
+  };
+  const dialog = accountantPage.getByRole("dialog");
+  const notice = accountantPage.getByTestId("finance-notice");
 
   await openDialog();
   const balanceText = dialog.getByTestId("admin-wallet-balance");
@@ -57,6 +65,25 @@ test("an admin adjusts a user's wallet and the user sees it in their history", a
   await dialog.getByRole("button", { name: "Xác nhận" }).click();
   await expect(dialog).toBeHidden();
   await expect(notice).toContainText(`Số dư mới: ${vnd(start + 300_000)}`);
+  await accountantPage.context().close();
+
+  // The admin sees the same balance but has nothing to change it with.
+  const adminPage = await (await browser.newContext()).newPage();
+  await useSession(adminPage, adminSession());
+  await adminPage.goto("/admin/users");
+  await adminPage
+    .getByPlaceholder("Tìm theo tên, email hoặc SĐT...")
+    .fill(user.user.email);
+  await adminPage
+    .getByTestId(`user-row-${user.user.email}`)
+    .getByRole("button", { name: "Ví của người dùng" })
+    .click();
+  const view = adminPage.getByRole("dialog");
+  await expect(view.getByTestId("admin-wallet-balance")).toContainText(
+    vnd(start + 300_000),
+  );
+  await expect(view.getByLabel("Số tiền (VND)")).toHaveCount(0);
+  await expect(view.getByRole("button", { name: "Xác nhận" })).toHaveCount(0);
   await adminPage.context().close();
 
   // The user reaches the wallet from the account menu.

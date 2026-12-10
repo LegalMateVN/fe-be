@@ -2274,6 +2274,18 @@ export const vi = {
   "adminAssistant.qRevenue": "Doanh thu nền tảng tháng này so với tháng trước thế nào?",
   "adminAssistant.qTopLawyers": "Luật sư nào thu nhập cao nhất 30 ngày qua?",
   "adminAssistant.qAreas": "Lĩnh vực nào đang thiếu luật sư?",
+  // Accountant (phase2-data-model.md, "Kế toán")
+  "profile.roleAccountant": "Kế toán",
+  "adminLayout.accountantHeader": "Khu vực kế toán",
+  "adminWithdrawals.subtitleViewOnly": "Kế toán chuyển tiền và xử lý các yêu cầu này; quản trị viên chỉ theo dõi.",
+  "adminWallet.viewTitle": "Ví của người dùng",
+  "adminWallet.readOnlyHint": "Chỉ kế toán mới điều chỉnh được số dư ví.",
+  "adminWallet.pickOwnerTitle": "Chọn ví cần điều chỉnh",
+  "adminWallet.pickOwnerHint": "Tìm khách hàng hoặc luật sư theo tên hoặc email.",
+  "adminWallet.pickOwnerPlaceholder": "Tên hoặc email",
+  "adminWallet.pickOwnerEmpty": "Không tìm thấy tài khoản nào.",
+  "adminWallet.ownerLoadError": "Không tải được danh sách tài khoản.",
+  "login.passwordSet": "Đã đặt mật khẩu. Mời bạn đăng nhập.",
 } as const;
 
 export const en: Record<keyof typeof vi, string> = {
@@ -4534,6 +4546,18 @@ export const en: Record<keyof typeof vi, string> = {
   "adminAssistant.qRevenue": "How does this month's platform revenue compare with last month?",
   "adminAssistant.qTopLawyers": "Which lawyers earned the most in the last 30 days?",
   "adminAssistant.qAreas": "Which practice areas are short of lawyers?",
+  // Accountant (phase2-data-model.md, "Kế toán")
+  "profile.roleAccountant": "Accountant",
+  "adminLayout.accountantHeader": "Accounting",
+  "adminWithdrawals.subtitleViewOnly": "The accountant transfers the money and handles these requests; admins only follow them.",
+  "adminWallet.viewTitle": "User's wallet",
+  "adminWallet.readOnlyHint": "Only the accountant can adjust a wallet balance.",
+  "adminWallet.pickOwnerTitle": "Choose the wallet to adjust",
+  "adminWallet.pickOwnerHint": "Find a client or lawyer by name or email.",
+  "adminWallet.pickOwnerPlaceholder": "Name or email",
+  "adminWallet.pickOwnerEmpty": "No account found.",
+  "adminWallet.ownerLoadError": "Could not load the accounts.",
+  "login.passwordSet": "Your password is set. Please sign in.",
 };
 
 export type Locale = "vi" | "en";

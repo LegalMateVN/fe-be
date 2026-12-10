@@ -1,6 +1,7 @@
 import { readFileSync } from 'fs';
 import * as path from 'path';
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
+import { renderPdf } from 'src/common/pdf/pdfmake';
 import { InvoiceStatus } from './enums/invoice.enums';
 import {
   formatInvoiceDate,
@@ -12,41 +13,8 @@ import {
 
 // Lays an invoice out the way Vietnamese VAT e-invoices look (title, ký hiệu
 // and số top right, seller then buyer, the goods table, totals, the amount
-// in words, signatures) and renders it with pdfmake. Roboto, shipped with
-// pdfmake, has every Vietnamese letter; pdfmake draws the QR code itself.
-
-type Pdfmake = typeof import('pdfmake');
-let pdfmakeInstance: Pdfmake | null = null;
-
-// Loaded on first use: pdfmake pulls in fontkit, an ES module Node's
-// require() takes but Jest can't, so the specs only test invoiceDocument.
-// pdfmake reads the font files from disk; nothing else may be read, and
-// nothing fetched from the network.
-function loadPdfmake(): Pdfmake {
-  if (pdfmakeInstance) return pdfmakeInstance;
-  // module.exports is a class instance: `import * as` would drop its methods.
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const pdfmake = require('pdfmake') as Pdfmake;
-  const fontDir = path.join(
-    path.dirname(require.resolve('pdfmake/package.json')),
-    'fonts',
-    'Roboto',
-  );
-  pdfmake.setFonts({
-    Roboto: {
-      normal: path.join(fontDir, 'Roboto-Regular.ttf'),
-      bold: path.join(fontDir, 'Roboto-Medium.ttf'),
-      italics: path.join(fontDir, 'Roboto-Italic.ttf'),
-      bolditalics: path.join(fontDir, 'Roboto-MediumItalic.ttf'),
-    },
-  });
-  pdfmake.setLocalAccessPolicy((file) =>
-    path.resolve(file).startsWith(fontDir),
-  );
-  pdfmake.setUrlAccessPolicy(() => false);
-  pdfmakeInstance = pdfmake;
-  return pdfmake;
-}
+// in words, signatures) and renders it with pdfmake (src/common/pdf);
+// pdfmake draws the QR code itself.
 
 export interface InvoicePdfData {
   series: string;
@@ -87,7 +55,7 @@ function logoDataUrl(): string {
 }
 
 export function renderInvoicePdf(data: InvoicePdfData): Promise<Buffer> {
-  return loadPdfmake().createPdf(invoiceDocument(data)).getBuffer();
+  return renderPdf(invoiceDocument(data));
 }
 
 // Exported for the tests, which check what is on it without parsing a PDF.

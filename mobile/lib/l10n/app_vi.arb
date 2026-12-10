@@ -2004,6 +2004,13 @@
   "chatVoiceTapToRecord": "Bấm để ghi âm",
   "chatVoiceTapToSpeak": "Bấm rồi nói để chuyển thành văn bản",
   "chatVoiceTapToStop": "Bấm để dừng",
+  "withdrawRequestCode": "Mã lệnh {code}",
+  "@withdrawRequestCode": {
+    "description": "Withdrawal history: the request's LMW code, which is also the transfer note in the owner's bank SMS (accountant-voucher.md § A4.3).",
+    "placeholders": {
+      "code": { "type": "String", "example": "LMW123" }
+    }
+  },
   "zzBlockHungEnd": "",
   "@zzBlockHungEnd": {
     "description": "Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line."

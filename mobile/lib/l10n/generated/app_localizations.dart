@@ -7160,6 +7160,12 @@ abstract class AppLocalizations {
   /// **'Bấm để dừng'**
   String get chatVoiceTapToStop;
 
+  /// Withdrawal history: the request's LMW code, which is also the transfer note in the owner's bank SMS (accountant-voucher.md § A4.3).
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã lệnh {code}'**
+  String withdrawRequestCode(String code);
+
   /// Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line.
   ///
   /// In vi, this message translates to:

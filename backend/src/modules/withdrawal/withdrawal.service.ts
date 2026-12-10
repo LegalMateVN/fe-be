@@ -24,7 +24,7 @@ import {
 } from './dto/withdrawal.dto';
 import { BankAccount } from './entities/bank-account.entity';
 import { WithdrawalRequest } from './entities/withdrawal-request.entity';
-import { WithdrawalStatus } from './enums/withdrawal.enums';
+import { PayoutMethod, WithdrawalStatus } from './enums/withdrawal.enums';
 import { bankBin } from './gateways/bank-bin';
 import {
   PAYOUT_GATEWAY,
@@ -44,15 +44,20 @@ import {
 } from './withdrawal.mapper';
 import {
   findWithdrawalAmountViolation,
+  payoutDescription,
   remainingDailyAllowance,
   vietnamDayRange,
+  withdrawalCode,
   WithdrawalLimits,
 } from './withdrawal.rules';
 
-// What the owner sees on their bank statement. PayOS allows few characters
-// (9, like DESCRIPTION in payos.gateway.ts — "LegalMateVN" doesn't fit), and
-// the reference the admin needs is payoutId.
-const PAYOUT_DESCRIPTION = 'LegalMate';
+// How a payout is sent beyond the single-request button: as part of a
+// batch the accountant sent together (accountant-voucher.md § A4.1), whose
+// PayOS balance was already checked for all of them at once.
+export interface SendPayoutOptions {
+  batchId?: number | null;
+  balanceChecked?: boolean;
+}
 
 // How long a payout PayOS claims not to have may still turn up. Shorter
 // than this and a slow create could be read as "never sent", which would
@@ -233,6 +238,7 @@ export class WithdrawalService {
     const qb = this.repository
       .createQueryBuilder('request')
       .innerJoinAndSelect('request.user', 'user')
+      .leftJoinAndSelect('request.payoutBatch', 'payoutBatch')
       // Waiting ones first — the queue is the point of this screen. The
       // Postgres enum is declared pending-first, so sorting by the column
       // gives that for free (a raw CASE would break the paginated join).
@@ -260,6 +266,10 @@ export class WithdrawalService {
         payoutReference: dto.payoutReference,
         adminNote: dto.adminNote ?? null,
         processedById: adminId,
+        // Paid at the bank, whatever was tried before: this is the attempt
+        // that moved the money (§ A4.5).
+        payoutMethod: PayoutMethod.MANUAL,
+        payoutBatchId: null,
       },
       async (manager, locked) => {
         await this.walletService.payoutWithdrawal(
@@ -302,15 +312,16 @@ export class WithdrawalService {
   async sendPayout(
     id: number,
     adminId: number,
+    options: SendPayoutOptions = {},
   ): Promise<AdminWithdrawalResponse> {
-    const prepared = await this.preparePayout(id, adminId);
+    const prepared = await this.preparePayout(id, adminId, options);
     let state: PayoutState;
     try {
       state = await this.payouts.send({
-        referenceId: payoutReference(prepared.id),
+        referenceId: withdrawalCode(prepared.id),
         idempotencyKey: prepared.payoutIdempotencyKey!,
         amount: prepared.amount,
-        description: PAYOUT_DESCRIPTION,
+        description: payoutDescription(prepared.id),
         bankBin: bankBin(prepared.bankSnapshot.bankCode)!,
         accountNumber: prepared.bankSnapshot.accountNumber,
       });
@@ -338,15 +349,20 @@ export class WithdrawalService {
   // own transaction and one failure doesn't stop the others.
   async reconcilePayouts(now = new Date()): Promise<void> {
     if (!this.payouts.isConfigured()) return;
+    // Only what went to PayOS: a batch paid by hand is `processing` too
+    // while the accountant makes the transfers (§ A4.2).
     const waiting = await this.repository.find({
-      where: { status: WithdrawalStatus.PROCESSING },
+      where: {
+        status: WithdrawalStatus.PROCESSING,
+        payoutMethod: PayoutMethod.PAYOS,
+      },
       order: { payoutSentAt: 'ASC' },
     });
     for (const request of waiting) {
       try {
         const state = await this.payouts.query({
           payoutId: request.payoutId,
-          referenceId: payoutReference(request.id),
+          referenceId: withdrawalCode(request.id),
         });
         if (state) {
           await this.applyPayoutState(request.id, state);
@@ -373,6 +389,7 @@ export class WithdrawalService {
   private async preparePayout(
     id: number,
     adminId: number,
+    options: SendPayoutOptions,
   ): Promise<WithdrawalRequest> {
     if (!this.payouts.isConfigured()) {
       throw new BadRequestException(t('withdrawal.payoutNotConfigured'));
@@ -381,9 +398,11 @@ export class WithdrawalService {
     if (!bankBin(request.bankSnapshot.bankCode)) {
       throw new BadRequestException(t('withdrawal.payoutBankUnsupported'));
     }
-    const balance = await this.payouts.availableBalance();
-    if (balance !== null && balance < request.amount + request.feeAmount) {
-      throw new BadRequestException(t('withdrawal.payoutBalanceTooLow'));
+    if (!options.balanceChecked) {
+      const balance = await this.payouts.availableBalance();
+      if (balance !== null && balance < request.amount + request.feeAmount) {
+        throw new BadRequestException(t('withdrawal.payoutBalanceTooLow'));
+      }
     }
     return this.dataSource.transaction(async (manager) => {
       const locked = await lockRequest(manager, id);
@@ -396,6 +415,8 @@ export class WithdrawalService {
         payoutSentAt: new Date(),
         payoutError: null,
         processedById: adminId,
+        payoutMethod: PayoutMethod.PAYOS,
+        payoutBatchId: options.batchId ?? null,
       });
       return manager.save(locked);
     });
@@ -595,7 +616,7 @@ export class WithdrawalService {
   ): Promise<AdminWithdrawalResponse> {
     const withUser = await this.repository.findOne({
       where: { id: request.id },
-      relations: { user: true },
+      relations: { user: true, payoutBatch: true },
     });
     return toAdminWithdrawalResponse(withUser ?? request);
   }
@@ -609,12 +630,6 @@ function amountMessage(violation: 'invalid' | 'min' | 'dailyLimit'): string {
   if (violation === 'min') return t('withdrawal.belowMinimum');
   if (violation === 'dailyLimit') return t('withdrawal.dailyLimitReached');
   return t('withdrawal.amountInvalid');
-}
-
-// The reference PayOS knows a withdrawal by, and what a payout is looked
-// up with when sending never returned an id.
-function payoutReference(withdrawalId: number): string {
-  return `LMW${withdrawalId}`;
 }
 
 // Every payout write takes the row's lock first, so the admin's call and

@@ -395,6 +395,9 @@ void main() {
       );
       expect(find.text('Vượt hạn mức'), findsOneWidget);
 
+      // The LMW code the owner also sees in the bank's transfer note.
+      expect(find.textContaining('Request LMW11'), findsOneWidget);
+
       await tester.tap(find.byKey(const Key('withdrawal.11.cancel')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('dialog.confirm')));

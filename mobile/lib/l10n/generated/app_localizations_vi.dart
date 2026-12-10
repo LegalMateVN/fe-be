@@ -4008,5 +4008,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get chatVoiceTapToStop => 'Bấm để dừng';
 
   @override
+  String withdrawRequestCode(String code) {
+    return 'Mã lệnh $code';
+  }
+
+  @override
   String get zzBlockHungEnd => '';
 }

@@ -491,6 +491,15 @@ const vi = {
   'assistantData.badDate': 'Ngày phải có dạng YYYY-MM-DD',
   'assistantData.badRange': 'Ngày bắt đầu phải trước ngày kết thúc',
   'assistantData.rangeTooLong': 'Khoảng thời gian tối đa là 366 ngày',
+
+  // payout batches — chi hàng loạt (accountant-voucher.md § A4)
+  'withdrawal.batchEmpty': 'Vui lòng chọn ít nhất một lệnh rút tiền',
+  'withdrawal.batchTooLarge': 'Mỗi lần chỉ chi được tối đa {max} lệnh',
+  'withdrawal.batchNothingToSend':
+    'Không có lệnh nào trong các lệnh đã chọn chi qua PayOS được',
+  'withdrawal.batchBalanceTooLow':
+    'Số dư PayOS {balance}, cần {needed}. Chưa gửi lệnh nào.',
+  'payoutBatch.notFound': 'Không tìm thấy lô chi',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -988,6 +997,15 @@ const en: Record<keyof typeof vi, string> = {
   'assistantData.badDate': 'Dates must look like YYYY-MM-DD',
   'assistantData.badRange': 'The start date must come before the end date',
   'assistantData.rangeTooLong': 'A range can be at most 366 days',
+
+  // payout batches (accountant-voucher.md § A4)
+  'withdrawal.batchEmpty': 'Please choose at least one withdrawal request',
+  'withdrawal.batchTooLarge': 'At most {max} requests can be paid at once',
+  'withdrawal.batchNothingToSend':
+    'None of the chosen requests can be paid through PayOS',
+  'withdrawal.batchBalanceTooLow':
+    'The PayOS balance is {balance}, {needed} is needed. Nothing was sent.',
+  'payoutBatch.notFound': 'Payout batch not found',
 };
 
 export type MessageKey = keyof typeof vi;

@@ -4070,5 +4070,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatVoiceTapToStop => 'Tap to stop';
 
   @override
+  String withdrawRequestCode(String code) {
+    return 'Request $code';
+  }
+
+  @override
   String get zzBlockHungEnd => '';
 }

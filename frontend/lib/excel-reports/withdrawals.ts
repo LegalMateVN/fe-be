@@ -37,7 +37,7 @@ export async function withdrawalsReport(
         columns: [
           {
             header: t("excelExport.col.code"),
-            value: (r) => r.id,
+            value: (r) => r.code,
             kind: "number",
           },
           {

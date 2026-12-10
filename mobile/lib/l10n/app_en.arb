@@ -1561,5 +1561,6 @@
   "chatVoiceTapToRecord": "Tap to record",
   "chatVoiceTapToSpeak": "Tap and speak, your words become text",
   "chatVoiceTapToStop": "Tap to stop",
+  "withdrawRequestCode": "Request {code}",
   "zzBlockHungEnd": ""
 }

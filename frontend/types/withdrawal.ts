@@ -47,6 +47,9 @@ export interface WithdrawalCodeSent {
 
 export interface Withdrawal {
   id: number;
+  // LMW<id>: also the transfer note on the bank side, so the owner can
+  // match their bank SMS to this request.
+  code: string;
   amount: number;
   feeAmount: number;
   bankSnapshot: BankSnapshot;
@@ -67,6 +70,10 @@ export interface AdminWithdrawal extends Withdrawal {
   payoutError: string | null;
   // False when this bank has no BIN, so it can only be paid by hand.
   payoutSupported: boolean;
+  // How the latest payout attempt went out, and in which batch.
+  payoutMethod: PayoutMethod | null;
+  payoutBatchId: number | null;
+  payoutBatchCode: string | null;
 }
 
 export interface WithdrawalOptions {
@@ -74,4 +81,61 @@ export interface WithdrawalOptions {
   dailyLimit: number;
   remainingToday: number;
   availableBalance: number;
+}
+
+// ── Payout batches (accountant-voucher.md § A4) ─────────────────────────
+
+export type PayoutMethod = "payos" | "manual";
+
+// A PayOS batch is `confirmed` once sent; `open` / `cancelled` are for the
+// batches paid by hand.
+export type PayoutBatchStatus = "open" | "confirmed" | "cancelled";
+
+export interface PayoutBatch {
+  id: number;
+  code: string;
+  method: PayoutMethod;
+  status: PayoutBatchStatus;
+  itemCount: number;
+  totalAmount: number;
+  bankReference: string | null;
+  createdById: number;
+  createdByName: string;
+  confirmedById: number | null;
+  confirmedAt: string | null;
+  createdAt: string;
+}
+
+export interface PayoutBatchDetail extends PayoutBatch {
+  items: AdminWithdrawal[];
+}
+
+export type PayoutSkipReason = "notFound" | "notPending" | "bankUnsupported";
+
+// What "pay them all through PayOS" would do, before anything is sent.
+export interface PayoutBatchPreview {
+  eligible: AdminWithdrawal[];
+  skipped: {
+    id: number;
+    code: string;
+    reason: PayoutSkipReason;
+    request: AdminWithdrawal | null;
+  }[];
+  totalAmount: number;
+  // Null when PayOS would not say.
+  payosBalance: number | null;
+  balanceEnough: boolean;
+}
+
+export type PayoutResultOutcome = "paid" | "processing" | "refused" | "skipped";
+
+export interface PayoutBatchResult {
+  batch: PayoutBatch | null;
+  results: {
+    id: number;
+    code: string;
+    outcome: PayoutResultOutcome;
+    reason: string | null;
+    request: AdminWithdrawal | null;
+  }[];
 }

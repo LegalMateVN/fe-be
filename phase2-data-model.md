@@ -932,6 +932,11 @@ erDiagram
     lần cùng lúc), `payout-batch.rules.spec.ts`,
     `payout-statement-pdf.spec.ts`; Playwright `payout-batch.spec.ts` (stack
     local chạy với `PAYOS_PAYOUT_ENABLED=false`, không gửi tiền thật).
+    Thử thật một lần 10/12 từ Mac: lô 3 × 2.000đ về 3 tài khoản TCB / MB,
+    PayOS nhận nội dung `LMW<id> LEGALMATEVN`, cả 3 `SUCCEEDED` ngay lúc gửi.
+  - Local và server dùng **chung tài khoản PayOS**, còn `LMW<id>` lấy theo id
+    của database đang chạy: thử chi thật từ local thì trước đó tra
+    `payouts.list({ referenceId })` để chắc mã chưa từng dùng.
 - **Phí rút tiền = 0.** Cột `feeAmount` vẫn có và mọi chỗ tính tiền đều cộng nó
   vào, nên sau này thu phí chỉ là đổi một hằng số, không cần migration.
   Tham khảo hệ thống tương tự: cũng để phí 0 ở bản đầu nhưng vẫn giữ cột `FeeAmount`.

@@ -48,7 +48,7 @@ trước chữ ký hàm** (mục 0.3) để Hùng code theo luôn, không phải
 | K1 | Hoàng | Vai kế toán (§ A1, A2) | — | ✅ fe-be PR #164 (migration 067), chờ Hùng xem vì chạm ví / rút tiền |
 | K2 | Hoàng | Nhật ký thao tác `AuditLogs` (§ A3): bảng + trigger chỉ thêm, gắn vào mọi thao tác tiền **đang có** (điều chỉnh ví, chi / từ chối lệnh rút, kết quả PayOS, xoá cưỡng bức ghi hoàn, quyết định khiếu nại, đổi cài đặt nền tảng), trang `/admin/audit-logs`, dòng thời gian trong chi tiết lệnh rút | K1 | ⏳ làm tiếp ngay |
 | K3 | **Hùng** | Chi hàng loạt qua PayOS (§ A4.1, A4.3, A4.4): checkbox + thanh chọn ở `/admin/withdrawals`, `PayoutBatches`, `payoutMethod`, kiểm số dư ví chi PayOS, nội dung `LMW<id> LEGALMATEVN`, in bảng kê PDF | K1 (K2 để ghi nhật ký, xem 0.3) | ✅ fe-be PR #167 (migration 068). **Chưa gọi `auditLog.record`**: K2 chưa vào `develop`, thêm khi K2 merge (gửi PayOS hàng loạt, tạo lô, in bảng kê) |
-| V1 | **Hùng** | Quỹ khuyến mãi + chiến dịch (§ B2, B3, B4 bước 1–2): ví `PROMOTION`, `PromotionFundings` (PayOS / tay / từ doanh thu), `VoucherCampaigns` (admin tạo, kế toán duyệt / từ chối / kết thúc), bất biến §6 mới, **các hàm ví cho V3** (mục 0.3) | K2 | ⏳ |
+| V1 | **Hùng** | Quỹ khuyến mãi + chiến dịch (§ B2, B3, B4 bước 1–2): ví `PROMOTION`, `PromotionFundings` (PayOS / tay / từ doanh thu), `VoucherCampaigns` (admin tạo, kế toán duyệt / từ chối / kết thúc), bất biến §6 mới, **các hàm ví cho V3** (mục 0.3) | K2 | ✅ fe-be PR #168 (migration 069). **Chưa gọi `auditLog.record`** (K2 chưa vào `develop`): nạp quỹ, chuyển quỹ ↔ doanh thu, tạo / sửa / gửi / duyệt / từ chối / kết thúc chiến dịch |
 | L1 | Hoàng | Ưu đãi luật sư mới 7% / 3 ngày (§ B8 L1): cài đặt, chốt % lúc thuê, 3 mốc thông báo, thẻ đếm ngược web + app, cột "Bạn nhận được", nhãn trên trang thu nhập | K2 | ⏳ |
 | K4 | **Hùng** | Chi tay theo lô (§ A4.2): tạo lô → Excel + VietQR → xác nhận từng dòng / huỷ lô, in bảng kê | K3 | ⏳ |
 | V2 | Hoàng | Phát voucher + "Ví voucher" (§ B4 bước 3): `UserVouchers`, nhập mã, phát theo đối tượng, thông báo; web + app | V1 | ⏳ |
@@ -100,16 +100,22 @@ await this.auditLog.record(manager, {
 - Mỗi người thêm `action` / `targetType` mới vào cuối nhóm của mình trong
   enum, như quy tắc i18n.
 
-**V1 → V3: hàm ví cho voucher** (Hùng viết trong V1, có unit test dù V3
-chưa dùng, giống cách Hùng viết `holdForConsultation` trước bước 4):
+**V1 → V3: hàm ví cho voucher** (Hùng viết trong V1, PR #168; test ở
+`backend/test/wallet-voucher.e2e-spec.ts` và `promotion.e2e-spec.ts`):
 
-| Hàm (`wallet.service.ts`) | Việc |
+| Hàm | Việc |
 |---|---|
-| `holdVoucherSubsidy(manager, { consultationId, amount })` | `PROMOTION` → `ESCROW`, loại `voucher_subsidy`, idempotency key theo phiên |
-| `refundConsultation(...)` thêm `subsidy` | Ngoài phần trả khách, trả `subsidy` từ `ESCROW` về `PROMOTION` |
-| `releaseConsultation(...)` | Phần kiểm sổ cái: tổng đã giữ = tiền khách + tiền quỹ bù |
-| `refundDisputedConsultation(...)` thêm `paidAmount`, `discountAmount` | Chia theo § B5 (khách chỉ được hoàn tối đa số đã trả, phần quỹ bù về `PROMOTION`) |
-| `VoucherCampaignService.consumeBudget(manager, campaignId, discount)` | `UPDATE` có điều kiện ở § B2 lớp 2; không cập nhật được dòng nào thì ném lỗi |
+| `WalletService.holdVoucherSubsidy(manager, { consultationId, amount })` | `PROMOTION` → `ESCROW`, loại `voucher_subsidy`, khoá `consultation:<id>:subsidy`. Quỹ không đủ → `BadRequestException` (`voucher.fundExhausted`) |
+| `WalletService.refundConsultation(manager, { consultationId, userId, amount, subsidy })` | `subsidy` (mới, mặc định 0): ngoài `amount` trả khách, trả `subsidy` từ `ESCROW` về `PROMOTION` (`voucher_subsidy_refund`). Kiểm sổ cái: phần quỹ đã giữ phải đúng bằng `subsidy`, nên phiên có voucher mà quên truyền `subsidy` sẽ bị `LedgerMismatchError` |
+| `WalletService.releaseConsultation(...)` | **Chữ ký không đổi.** Kiểm sổ cái: tiền khách + tiền quỹ bù đã giữ = `lawyerEarning + platformFee` |
+| `WalletService.refundDisputedConsultation(manager, { …, paidAmount?, discountAmount? })` | Hai trường mới (không truyền = không voucher, như cũ). Khách được hoàn tối đa `paidAmount`; quỹ nhận lại `r × discountAmount` (`splitVoucherDisputeRefund`, § B5). Trả về thêm `toClient`, `toPromotion` |
+| `VoucherCampaignService.consumeBudget(manager, campaignId, discount)` | `UPDATE` có điều kiện ở § B2 lớp 2; không cập nhật được dòng nào → `BadRequestException` (`voucher.campaignUnavailable`) |
+| `VoucherCampaignService.releaseBudget(manager, campaignId, discount)` | **Mới**: trả lượt và tiền về chiến dịch khi phiên dùng voucher bị hoàn (gọi cùng transaction với `refundConsultation(subsidy)`), bất kể chiến dịch đã kết thúc hay chưa |
+| `computeVoucherDiscount(terms, price, platformFee)` (`promotion/voucher.rules.ts`) | **Mới**, hàm thuần: số tiền giảm backend tính lại lúc thuê (% hoặc cố định, `maxDiscount`, ≤ 50% giá, ≤ phí nếu `capAtPlatformFee`, 0 nếu dưới `minPrice`). L1 truyền phí **sau ưu đãi** |
+
+Thứ tự trong transaction lúc thuê (§ B4): giữ voucher → `consumeBudget` →
+`holdForConsultation(paidAmount)` → `holdVoucherSubsidy(discountAmount)`.
+`VoucherCampaignService` được export từ `PromotionModule`.
 
 Hoàng gọi các hàm này trong `consultation.service.ts` (V3) và không sửa
 `wallet.service.ts`. Hùng không sửa `consultation.service.ts`.
@@ -388,7 +394,26 @@ mãi"):
 - Tiền đã vào quỹ thì không rút ngược ra ngoài (coi như vốn góp cho chi phí
   marketing). Tiền chưa cam kết có thể chuyển về `PLATFORM_REVENUE`.
 - Bất biến §6 sửa thành: tổng mọi ví = tổng nạp ví **+ tổng nạp quỹ** + điều
-  chỉnh ròng − tổng đã chi rút tiền.
+  chỉnh ròng − tổng đã chi rút tiền. "Nạp quỹ" ở đây là tiền **từ ngoài hệ
+  thống** (PayOS, chuyển khoản tay, loại `promotion_funding`); chuyển giữa
+  quỹ và doanh thu (`promotion_transfer`) nằm trong hệ thống nên không tính.
+
+Đã làm (V1, PR #168):
+- Ví hệ thống thứ ba `PROMOTION`; trang `/admin/finance/promotion` (kế toán
+  nạp / chuyển, admin chỉ xem): số dư, đã cam kết, còn trống, đã nạp, đã bù
+  voucher, các lần nạp, lịch sử quỹ.
+- Nạp qua PayOS dùng chung tài khoản và webhook PayOS với nạp ví: webhook đi
+  qua `TopupService`, mã đơn không phải nạp ví thì chuyển cho quỹ
+  (`PaymentNotificationRegistry`). Xác nhận như nạp ví: webhook, trang kết
+  quả hỏi lại 3 giây/lần, cron 5 phút; `paid` thắng mọi trạng thái, số tiền
+  lệch → `failed`.
+- "Chuyển về doanh thu" chỉ được phần còn trống, quyết dưới khoá ví quỹ (cùng
+  khoá với lúc duyệt chiến dịch).
+- Duyệt chiến dịch khoá `PLATFORM_REVENUE` + `PROMOTION` theo id tăng dần
+  (cùng thứ tự với mọi lần chuyển tiền) rồi mới tính phần còn trống: hai
+  chiến dịch duyệt cùng lúc không giành được cùng một khoản (có test).
+- Cron mỗi phút kết thúc chiến dịch hết giờ hoặc hết lượt; phần ngân sách
+  chưa dùng tự quay về "còn trống".
 
 **Duyệt chiến dịch:** kế toán chỉ duyệt được khi **phần quỹ còn trống** đủ.
 - Phần còn trống = số dư `PROMOTION` − Σ phần ngân sách chưa dùng của các

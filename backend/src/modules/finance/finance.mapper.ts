@@ -31,8 +31,9 @@ export interface FinanceSummary {
   // looks, which is what these two are for.
   overdueConsultationCount: number;
   overdueConsultationAmount: number;
-  // §6's invariant: every wallet's money came in through a top-up or an
-  // adjustment and leaves only as a payout or a deletion refund. False
+  // §6's invariant: every wallet's money came in through a top-up, an
+  // adjustment or money put into the promotion fund from outside, and
+  // leaves only as a payout or a deletion refund. False
   // means the ledger and the balances have drifted apart — a bug worth
   // knowing about, so the screen says so instead of hiding it.
   walletsTotal: number;

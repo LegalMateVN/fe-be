@@ -1,10 +1,13 @@
 // Values mirror the Postgres enums created in CreateWalletTables1700000000039
-// (account_deletion_refund added by AddAccountDeletionRefund1700000000043).
+// (account_deletion_refund added by AddAccountDeletionRefund1700000000043,
+// the promotion fund's types by PromotionFund1700000000069).
 
-// The two wallets with no owner: money in transit and the platform's fees.
+// The wallets with no owner: money in transit, the platform's fees, and the
+// promotion fund that pays for client vouchers (accountant-voucher.md § B2).
 export enum SystemWalletCode {
   ESCROW = 'ESCROW',
   PLATFORM_REVENUE = 'PLATFORM_REVENUE',
+  PROMOTION = 'PROMOTION',
 }
 
 export enum TransactionDirection {
@@ -33,4 +36,14 @@ export enum WalletTransactionType {
   // What was left in the wallet of an account an admin deleted by force.
   ACCOUNT_DELETION_REFUND = 'account_deletion_refund',
   ADJUSTMENT = 'adjustment',
+  // ── Promotion fund (accountant-voucher.md § B2) ─────────────────────────
+  // Money put into the fund from outside (PayOS or a bank transfer): one
+  // credit leg, like a top-up.
+  PROMOTION_FUNDING = 'promotion_funding',
+  // Between the fund and PLATFORM_REVENUE, either way.
+  PROMOTION_TRANSFER = 'promotion_transfer',
+  // The fund pays a voucher's discount into ESCROW at hire time (V3) …
+  VOUCHER_SUBSIDY = 'voucher_subsidy',
+  // … and gets it back when the consultation is refunded.
+  VOUCHER_SUBSIDY_REFUND = 'voucher_subsidy_refund',
 }

@@ -500,6 +500,38 @@ const vi = {
   'withdrawal.batchBalanceTooLow':
     'Số dư PayOS {balance}, cần {needed}. Chưa gửi lệnh nào.',
   'payoutBatch.notFound': 'Không tìm thấy lô chi',
+
+  // promotion fund + voucher campaigns (accountant-voucher.md V1)
+  'promotion.amountInvalid': 'Số tiền phải từ 1.000đ tới 1 tỷ đồng',
+  'promotion.bankReferenceRequired': 'Vui lòng nhập mã giao dịch ngân hàng',
+  'promotion.fundingNotFound': 'Không tìm thấy lần nạp quỹ',
+  'promotion.revenueTooLow':
+    'Doanh thu phí hiện không đủ để chuyển số tiền này',
+  'promotion.returnExceedsFree':
+    'Chỉ chuyển về được phần quỹ chưa cam kết cho chiến dịch nào ({free})',
+  'voucher.nameRequired': 'Vui lòng nhập tên chiến dịch',
+  'voucher.discountInvalid': 'Mức giảm không hợp lệ',
+  'voucher.quotaInvalid': 'Số lượt dùng phải từ 1 trở lên',
+  'voucher.budgetInvalid': 'Ngân sách không hợp lệ',
+  'voucher.rejectReasonRequired': 'Vui lòng ghi lý do từ chối',
+  'voucher.codeInvalid': 'Mã voucher gồm 4–20 chữ in hoa hoặc số, không dấu',
+  'voucher.codeTaken': 'Mã voucher này đã được dùng cho chiến dịch khác',
+  'voucher.percentInvalid': 'Mức giảm theo % phải là số nguyên từ 1 tới 50',
+  'voucher.fixedInvalid': 'Mức giảm cố định phải từ 1.000đ',
+  'voucher.maxDiscountFixed': 'Chỉ đặt mức giảm tối đa cho voucher giảm theo %',
+  'voucher.periodInvalid': 'Thời gian kết thúc phải sau thời gian bắt đầu',
+  'voucher.budgetTooSmall': 'Ngân sách phải đủ cho ít nhất một voucher',
+  'voucher.campaignNotFound': 'Không tìm thấy chiến dịch',
+  'voucher.notEditable': 'Chỉ sửa được chiến dịch nháp hoặc bị từ chối',
+  'voucher.notSubmittable': 'Chiến dịch này không gửi duyệt được',
+  'voucher.notPendingApproval': 'Chiến dịch không còn chờ duyệt',
+  'voucher.notActive': 'Chiến dịch không đang chạy',
+  'voucher.alreadyOver': 'Chiến dịch đã hết thời gian',
+  'voucher.fundTooLow':
+    'Quỹ khuyến mãi còn trống {free}, chưa đủ ngân sách {budget}. Nạp thêm quỹ hoặc giảm ngân sách.',
+  'voucher.fundExhausted': 'Quỹ khuyến mãi tạm hết, voucher chưa dùng được',
+  'voucher.campaignUnavailable':
+    'Voucher không còn dùng được (chiến dịch đã kết thúc hoặc hết lượt)',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -1006,6 +1038,42 @@ const en: Record<keyof typeof vi, string> = {
   'withdrawal.batchBalanceTooLow':
     'The PayOS balance is {balance}, {needed} is needed. Nothing was sent.',
   'payoutBatch.notFound': 'Payout batch not found',
+
+  // promotion fund + voucher campaigns (accountant-voucher.md V1)
+  'promotion.amountInvalid':
+    'The amount must be between 1,000đ and 1 billion đ',
+  'promotion.bankReferenceRequired':
+    "Please enter the bank's transaction reference",
+  'promotion.fundingNotFound': 'Funding not found',
+  'promotion.revenueTooLow': 'Fee revenue is too low to move this amount',
+  'promotion.returnExceedsFree':
+    'Only the part of the fund no campaign was promised can go back ({free})',
+  'voucher.nameRequired': 'Please name the campaign',
+  'voucher.discountInvalid': 'Invalid discount',
+  'voucher.quotaInvalid': 'The quota must be at least 1',
+  'voucher.budgetInvalid': 'Invalid budget',
+  'voucher.rejectReasonRequired': 'Please give a reason',
+  'voucher.codeInvalid': 'A voucher code is 4–20 capital letters or digits',
+  'voucher.codeTaken': 'This voucher code is already used by another campaign',
+  'voucher.percentInvalid':
+    'A percent discount must be a whole number from 1 to 50',
+  'voucher.fixedInvalid': 'A fixed discount must be at least 1,000đ',
+  'voucher.maxDiscountFixed': 'Only a percent discount takes a maximum',
+  'voucher.periodInvalid': 'The end must be after the start',
+  'voucher.budgetTooSmall': 'The budget must cover at least one voucher',
+  'voucher.campaignNotFound': 'Campaign not found',
+  'voucher.notEditable': 'Only a draft or a refused campaign can be edited',
+  'voucher.notSubmittable': 'This campaign cannot be submitted',
+  'voucher.notPendingApproval':
+    'The campaign is no longer waiting for approval',
+  'voucher.notActive': 'The campaign is not running',
+  'voucher.alreadyOver': 'The campaign is already over',
+  'voucher.fundTooLow':
+    'The promotion fund has {free} free, short of the {budget} budget. Top up the fund or lower the budget.',
+  'voucher.fundExhausted':
+    'The promotion fund is empty for now; the voucher cannot be used',
+  'voucher.campaignUnavailable':
+    'The voucher can no longer be used (the campaign ended or ran out)',
 };
 
 export type MessageKey = keyof typeof vi;

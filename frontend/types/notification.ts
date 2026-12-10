@@ -34,7 +34,12 @@ export type NotificationType =
   | "withdrawal_payout_failed"
   | "topup_succeeded"
   | "withdrawal_paid"
-  | "withdrawal_rejected";
+  | "withdrawal_rejected"
+  // The promotion fund and voucher campaigns (accountant-voucher.md § B).
+  | "voucher_campaign_submitted"
+  | "voucher_campaign_approved"
+  | "voucher_campaign_rejected"
+  | "promotion_funded";
 
 export interface AppNotification {
   id: number;

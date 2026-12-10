@@ -30,3 +30,59 @@ export function splitDisputeRefund(
     settled: lawyerEarning - fromLawyer,
   };
 }
+
+// A dispute on a consultation hired with a voucher (accountant-voucher.md
+// § B5). The client gets back at most what they paid (`paidAmount`); the
+// fund's subsidy goes back to the fund in the same proportion
+// r = amount / paidAmount. Lawyer and platform give back r × their share
+// of the full price, as for any dispute.
+export interface VoucherDisputeRefundSplit extends DisputeRefundSplit {
+  // To the client: always exactly `amount`.
+  toClient: number;
+  // Back to the PROMOTION fund: r × discountAmount.
+  toPromotion: number;
+  // How the client's and the fund's parts are taken from the lawyer and
+  // the platform; each pair adds up to fromLawyer / fromPlatform.
+  clientFromLawyer: number;
+  clientFromPlatform: number;
+  promotionFromLawyer: number;
+  promotionFromPlatform: number;
+}
+
+export function splitVoucherDisputeRefund(
+  amount: number,
+  paidAmount: number,
+  discountAmount: number,
+  lawyerEarning: number,
+  platformFee: number,
+): VoucherDisputeRefundSplit {
+  // r × discountAmount, to whole VND; all of it on a full refund.
+  const toPromotion =
+    amount === paidAmount
+      ? discountAmount
+      : Number(
+          (BigInt(amount) * BigInt(discountAmount) * 2n + BigInt(paidAmount)) /
+            (2n * BigInt(paidAmount)),
+        );
+  const total = splitDisputeRefund(
+    amount + toPromotion,
+    lawyerEarning,
+    platformFee,
+  );
+  // The fund's part comes out of both in the same proportion; the client's
+  // is the rest, so every pair adds up exactly.
+  const promotionFromLawyer = Math.min(
+    total.fromLawyer,
+    splitDisputeRefund(toPromotion, lawyerEarning, platformFee).fromLawyer,
+  );
+  const promotionFromPlatform = toPromotion - promotionFromLawyer;
+  return {
+    ...total,
+    toClient: amount,
+    toPromotion,
+    clientFromLawyer: total.fromLawyer - promotionFromLawyer,
+    clientFromPlatform: total.fromPlatform - promotionFromPlatform,
+    promotionFromLawyer,
+    promotionFromPlatform,
+  };
+}

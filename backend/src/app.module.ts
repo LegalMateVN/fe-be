@@ -44,6 +44,7 @@ import { TopupModule } from './modules/topup/topup.module';
 import { WithdrawalModule } from './modules/withdrawal/withdrawal.module';
 import { UserModule } from './modules/user/user.module';
 import { WalletModule } from './modules/wallet/wallet.module';
+import { PromotionModule } from './modules/promotion/promotion.module';
 
 @Module({
   imports: [
@@ -126,6 +127,8 @@ import { WalletModule } from './modules/wallet/wallet.module';
     ConsultationMessagesModule,
     ConsultationCallModule,
     AssistantDataModule,
+    // Hùng: promotion fund + voucher campaigns (accountant-voucher.md V1).
+    PromotionModule,
   ],
   controllers: [AppController],
   providers: [

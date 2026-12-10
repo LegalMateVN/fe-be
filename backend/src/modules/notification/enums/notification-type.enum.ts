@@ -100,4 +100,16 @@ export enum NotificationType {
   WITHDRAWAL_PAID = 'withdrawal_paid',
   // To the owner; the money is back in their wallet. data: { amount, reason }
   WITHDRAWAL_REJECTED = 'withdrawal_rejected',
+  // ── Promotion fund and voucher campaigns (accountant-voucher.md § B) ──
+  // To the accountant (and the admin, following): a campaign waits for its
+  // budget to be approved. data: { campaignId, name, budget }
+  VOUCHER_CAMPAIGN_SUBMITTED = 'voucher_campaign_submitted',
+  // To the admins: the accountant approved it, it is running.
+  // data: { campaignId, name, budget }
+  VOUCHER_CAMPAIGN_APPROVED = 'voucher_campaign_approved',
+  // To the admins, with the accountant's reason. data: { campaignId, name, reason }
+  VOUCHER_CAMPAIGN_REJECTED = 'voucher_campaign_rejected',
+  // To the accountant and the admin: money paid in through PayOS reached
+  // the fund. data: { fundingId, amount }
+  PROMOTION_FUNDED = 'promotion_funded',
 }

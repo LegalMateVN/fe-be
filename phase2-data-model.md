@@ -53,6 +53,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Chính sách bảo mật: tìm ngược bằng ảnh (8/12/2026) | ✅ fe-be PR #162. Mục 4 thêm Google Cloud Vision (ai PR #84, `IMAGE_SOURCE_ENABLED`, bật trên server 8/12): ảnh một người/cảnh hỏi về vụ việc trên báo mà không nêu tên ai được gửi đi tìm trang đã đăng; chỉ giữ tiêu đề + địa chỉ trang báo và `.gov.vn`; ảnh giấy tờ, tin nhắn, bài mạng xã hội không gửi. `LEGAL_DOCUMENTS_VERSION` → 2026-12-08 (tài khoản cũ không bị hỏi lại) |
 | — | Vai trò kế toán (9/12/2026) | ✅ fe-be PR #164 (migration 067). Bước K1 của kế hoạch kế toán + voucher: vai `accountant`, đúng một kế toán đang hoạt động, tạo bằng `npm run accountant:create` (kế toán tự đặt mật khẩu từ mail Keycloak), đăng nhập `/admin/login` và chỉ thấy Tài chính / Hóa đơn / Rút tiền. Điều chỉnh ví và xử lý lệnh rút chỉ kế toán làm; admin chỉ xem. Chi tiết ở [§11](#11-kế-toán). Kế hoạch các bước sau và chia việc Hoàng / Hùng ở [`accountant-voucher.md`](./accountant-voucher.md) |
 | — | Chi hàng loạt qua PayOS (10/12/2026) | ✅ fe-be PR #167 (migration 068). Bước K3: kế toán tick các lệnh chờ ở `/admin/withdrawals` → "Chi tất cả qua PayOS" (tối đa 30): xem trước lệnh nào gửi, lệnh nào bỏ qua và vì sao; số dư ví chi PayOS không đủ cho cả lô thì không gửi lệnh nào; gửi lần lượt bằng `sendPayout` sẵn có, mỗi lệnh một idempotency key. Bảng `PayoutBatches` (mã `LMB<yyMMdd>-<nn>`), `WithdrawalRequests.payoutMethod` / `payoutBatchId`; cron đối soát chỉ hỏi PayOS lệnh `payos`. Nội dung chuyển khoản `LMW<id> LEGALMATEVN`, người dùng thấy "Mã lệnh LMW…" trong lịch sử rút (web + app). Trang Lô chi + in bảng kê chi PDF để admin ký. Chi tiết ở [§3.3](#33-ví-và-tiền) "Chi hàng loạt" và [§11](#11-kế-toán). **Chưa ghi nhật ký thao tác**: thêm khi K2 vào `develop` |
+| — | Quỹ khuyến mãi + chiến dịch voucher (10/12/2026) | ✅ fe-be PR #168 (migration 069). Bước V1: ví hệ thống `PROMOTION`; `PromotionFundings` (nạp qua PayOS, ghi chuyển khoản tay, chuyển từ doanh thu) và chuyển phần còn trống về doanh thu, trang `/admin/finance/promotion`; `VoucherCampaigns` (admin tạo / sửa / gửi duyệt, kế toán duyệt theo phần quỹ còn trống / từ chối / kết thúc sớm, cron kết thúc khi hết giờ / hết lượt), trang `/admin/vouchers`; 4 loại sổ cái mới; bất biến §6 cộng tiền nạp quỹ từ ngoài; các hàm ví cho V3 (`holdVoucherSubsidy`, `refundConsultation` + `subsidy`, `refundDisputedConsultation` + `paidAmount` / `discountAmount`, `consumeBudget` / `releaseBudget`, `computeVoucherDiscount`). Chi tiết ở [`accountant-voucher.md`](./accountant-voucher.md) § 0.3, B2. **Chưa ghi nhật ký thao tác**: thêm khi K2 vào `develop` |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
@@ -786,7 +787,13 @@ erDiagram
 - `WalletTransactions.type`: `topup`, `consultation_hold`,
   `consultation_refund`, `consultation_release`, `platform_fee`,
   `earning_settle`, `withdrawal_hold`, `withdrawal_refund`, `withdrawal_payout`,
-  `adjustment`.
+  `adjustment`; quỹ khuyến mãi (migration 069, `accountant-voucher.md` § B2):
+  `promotion_funding` (tiền từ ngoài vào quỹ, một dòng như nạp ví),
+  `promotion_transfer` (giữa quỹ và `PLATFORM_REVENUE`), `voucher_subsidy`
+  (quỹ → `ESCROW` lúc thuê bằng voucher), `voucher_subsidy_refund` (về quỹ).
+- Ví hệ thống thứ ba **`PROMOTION`** (quỹ khuyến mãi, migration 069): chỉ đầy
+  lên từ tiền nạp quỹ hoặc chuyển từ doanh thu; chiến dịch voucher chỉ được
+  duyệt khi phần chưa cam kết của quỹ đủ ngân sách.
 - Mỗi lần chuyển tiền tạo hai dòng (ghi nợ ví nguồn, ghi có ví đích) chung một
   `groupId`. Nạp tiền và chi trả rút tiền chỉ có một dòng vì phía còn lại nằm
   ngoài hệ thống.
@@ -1641,8 +1648,9 @@ không bao giờ phải trừ vào số dư luật sư đã rút được, nên 
   `UPDATE "TopupOrders" SET status = 'paid' WHERE "orderCode" = $1 AND status = 'pending'`
   cập nhật được đúng một dòng.
 - Bất biến kiểm tra được bất cứ lúc nào:
-  tổng (`balance` + `pendingBalance`) của mọi ví = tổng nạp + điều chỉnh ròng
-  − tổng đã chi trả rút tiền; và `balanceAfter` của dòng sổ cái mới nhất của
+  tổng (`balance` + `pendingBalance`) của mọi ví = tổng nạp + **tổng nạp quỹ
+  khuyến mãi từ ngoài** (`promotion_funding`, V1) + điều chỉnh ròng − tổng đã
+  chi trả rút tiền (− hoàn khi xoá cưỡng bức); và `balanceAfter` của dòng sổ cái mới nhất của
   mỗi bucket = số dư hiện tại của bucket đó.
 - **Luật sư xem thu nhập của mình** ở `/lawyer/earnings` (module `earnings`,
   chỉ đọc). Trang tách rõ hai thứ hay bị lẫn: số dư ví (rút được /
@@ -2053,6 +2061,10 @@ vận hành phần còn lại và chỉ **xem** tiền.
   | Đã chuyển / Chi qua PayOS / Từ chối lệnh rút | — | ✅ |
   | Chi tất cả qua PayOS (`POST /admin/withdrawals/payouts`, K3) | — | ✅ |
   | Xem lô chi, in bảng kê chi (`/admin/payout-batches`) | ✅ | ✅ |
+  | Quỹ khuyến mãi: nạp (PayOS / tay / từ doanh thu), chuyển về doanh thu (V1) | — | ✅ |
+  | Xem quỹ khuyến mãi, chiến dịch voucher | ✅ | ✅ |
+  | Chiến dịch voucher: tạo, sửa, gửi duyệt (V1) | ✅ | — |
+  | Chiến dịch voucher: duyệt ngân sách, từ chối, kết thúc sớm (V1) | — | ✅ |
   | Danh sách người dùng, luật sư, phiên tư vấn… | ✅ | — |
 
   Kế toán không có danh sách người dùng: nút **Điều chỉnh ví** ở trang Tài

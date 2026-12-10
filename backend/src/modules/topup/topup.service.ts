@@ -30,6 +30,7 @@ import {
   PAYMENT_GATEWAYS,
   PaymentGateway,
 } from './gateways/payment-gateway';
+import { PaymentNotificationRegistry } from './payment-notification.registry';
 import {
   toTopupOrderResponse,
   TopupOrderResponse,
@@ -66,6 +67,7 @@ export class TopupService {
     private readonly walletService: WalletService,
     private readonly notificationService: NotificationService,
     private readonly configService: ConfigService,
+    private readonly otherPayments: PaymentNotificationRegistry,
   ) {
     this.gateways = new Map(gateways.map((g) => [g.provider, g]));
   }
@@ -195,11 +197,14 @@ export class TopupService {
       return false;
     }
     const order = await this.orderRepository.findOneBy({ orderCode, provider });
-    // e.g. PayOS's test call when the webhook URL is registered.
     if (!order) {
-      this.logger.log(
-        `${provider} notification for unknown order ${orderCode}`,
-      );
+      // A payment link of another kind (the promotion fund), or PayOS's
+      // test call when the webhook URL is registered.
+      if (!(await this.otherPayments.dispatch(provider, orderCode))) {
+        this.logger.log(
+          `${provider} notification for unknown order ${orderCode}`,
+        );
+      }
       return true;
     }
     if (order.status !== TopupStatus.PAID) await this.sync(order);

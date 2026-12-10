@@ -60,6 +60,10 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   topup_succeeded: "notification.topupSucceeded",
   withdrawal_paid: "notification.withdrawalPaid",
   withdrawal_rejected: "notification.withdrawalRejected",
+  voucher_campaign_submitted: "notification.voucherCampaignSubmitted",
+  voucher_campaign_approved: "notification.voucherCampaignApproved",
+  voucher_campaign_rejected: "notification.voucherCampaignRejected",
+  promotion_funded: "notification.promotionFunded",
 };
 
 // A review edited without changing the stars reads as a comment edit, not
@@ -96,6 +100,9 @@ function notificationParams(
   }
   if (typeof data.amount === "number") {
     data.amount = formatVnd(data.amount, locale);
+  }
+  if (typeof data.budget === "number") {
+    data.budget = formatVnd(data.budget, locale);
   }
   return data;
 }
@@ -140,6 +147,14 @@ function getNotificationLink(
     notification.type === "withdrawal_payout_failed"
   ) {
     return "/admin/withdrawals";
+  }
+  // Staff only: campaigns waiting for or back from the accountant, and the
+  // fund receiving money (accountant-voucher.md § B).
+  if (notification.type.startsWith("voucher_campaign_")) {
+    return "/admin/vouchers";
+  }
+  if (notification.type === "promotion_funded") {
+    return "/admin/finance/promotion";
   }
   switch (notification.type) {
     case "lawyer_verification_submitted":

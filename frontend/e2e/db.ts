@@ -299,3 +299,13 @@ export async function removePayoutBatch(batchId: number): Promise<void> {
     ]);
   });
 }
+
+// Voucher campaigns a spec made, by their code prefix (accountant-voucher.md
+// § B3): they point at the seeded admin, so nothing else deletes them.
+export async function removeVoucherCampaigns(codePrefix: string): Promise<void> {
+  await withDatabase(async (client) => {
+    await client.query(`DELETE FROM "VoucherCampaigns" WHERE "code" LIKE $1`, [
+      `${codePrefix}%`,
+    ]);
+  });
+}

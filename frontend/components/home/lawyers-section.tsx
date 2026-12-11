@@ -405,14 +405,14 @@ export function LawyerCard({ lawyer }: { lawyer: LawyerDirectoryItem }) {
               {lawyer.lawFirm}
             </p>
           )}
-          <div className="mt-1.5 flex items-center gap-1 text-sm">
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-1 text-sm">
             {lawyer.reviewCount > 0 ? (
               <>
                 <Star className="size-4 fill-amber-400 text-amber-400" />
                 <span className="font-semibold">
                   {lawyer.avgRating.toFixed(1)}
                 </span>
-                <span className="text-muted-foreground">
+                <span className="whitespace-nowrap text-muted-foreground">
                   ({lawyer.reviewCount} {t("home.lawyerReviews")})
                 </span>
               </>

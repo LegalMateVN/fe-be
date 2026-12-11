@@ -77,7 +77,7 @@ function MyConsultations() {
         </Link>
       </div>
 
-      <div role="tablist" className="inline-flex gap-1 rounded-lg border bg-card p-1">
+      <div role="tablist" className="inline-flex flex-wrap gap-1 rounded-lg border bg-card p-1">
         {TABS.map((item) => (
           <button
             key={item.value}

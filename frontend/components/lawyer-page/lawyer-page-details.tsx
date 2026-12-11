@@ -47,12 +47,12 @@ export function ServiceChannels({
 }) {
   return (
     <>
-      <span className="inline-flex items-center gap-1">
+      <span className="inline-flex items-center gap-1 whitespace-nowrap">
         <MessageSquareText className="size-3.5" />
         {t("lawyerPage.channel.chat")}
       </span>
       {allowsCall && (
-        <span className="inline-flex items-center gap-1">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap">
           <Phone className="size-3.5" />
           {t("lawyerPage.channel.call")}
         </span>
@@ -163,7 +163,7 @@ export function LawyerPageDetails({
                     )}
                     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                       <ServiceChannels allowsCall={service.allowsCall} t={t} />
-                      <span className="inline-flex items-center gap-1">
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
                         <Clock className="size-3.5" />
                         {interpolate(t("lawyerPage.minutes"), { n: service.durationMinutes })}
                       </span>

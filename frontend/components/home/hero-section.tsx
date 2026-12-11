@@ -113,13 +113,15 @@ export function HeroSection({
       {/* Overlaps the bottom of the banner, like the reference design. */}
       <div className="relative z-10 mx-auto -mt-14 max-w-5xl px-4 sm:-mt-16 sm:px-6">
         <div className="grid grid-cols-1 overflow-hidden rounded-2xl shadow-2xl shadow-red-950/25 sm:grid-cols-3">
+          {/* Three tiles share a narrow row between sm and lg: the icon sits
+              above the text there so titles stay on one line. */}
           {tiles.map(({ icon: Icon, title, desc, onClick, className, iconClassName }) => (
             <button
               key={title}
               type="button"
               onClick={onClick}
               className={cn(
-                "group flex items-center gap-4 px-5 py-5 text-left transition-colors focus-visible:ring-3 focus-visible:ring-white/60 focus-visible:outline-none focus-visible:ring-inset sm:py-6 lg:px-7",
+                "group flex items-center gap-4 px-5 py-5 text-left transition-colors focus-visible:ring-3 focus-visible:ring-white/60 focus-visible:outline-none focus-visible:ring-inset sm:py-6 sm:max-lg:flex-col sm:max-lg:items-start sm:max-lg:gap-3 lg:px-7",
                 className,
               )}
             >
@@ -132,10 +134,10 @@ export function HeroSection({
                 <Icon className="size-6" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-lg font-bold">{title}</span>
+                <span className="block text-lg font-bold sm:max-lg:text-base">{title}</span>
                 <span className="block text-sm opacity-80">{desc}</span>
               </span>
-              <ChevronRight className="size-5 shrink-0 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100" />
+              <ChevronRight className="size-5 shrink-0 opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100 sm:max-lg:hidden" />
             </button>
           ))}
         </div>

@@ -269,9 +269,9 @@ export function LawyerBookingPanel({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm leading-snug font-medium">{item.name}</span>
-                      <span className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+                      <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <ServiceChannels allowsCall={item.allowsCall} t={t} />
-                        <span className="inline-flex items-center gap-1">
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap">
                           <Clock className="size-3.5" />
                           {interpolate(t("lawyerPage.minutes"), { n: item.durationMinutes })}
                         </span>

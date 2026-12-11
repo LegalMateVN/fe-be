@@ -192,7 +192,7 @@ export default function LawyerServicesPage() {
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                       <span>{practiceAreaName(service.practiceArea, locale)}</span>
                       <ServiceChannels allowsCall={service.allowsCall} t={t} />
-                      <span className="inline-flex items-center gap-1">
+                      <span className="inline-flex items-center gap-1 whitespace-nowrap">
                         <Clock className="size-3.5" />
                         {interpolate(t("lawyerPage.minutes"), { n: service.durationMinutes })}
                       </span>

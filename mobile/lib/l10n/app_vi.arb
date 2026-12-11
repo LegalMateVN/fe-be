@@ -1499,6 +1499,64 @@
       }
     }
   },
+  "feePromotionLabel": "phí {percent}% · {name}",
+  "@feePromotionLabel": {
+    "description": "Earnings and consultation: the fee of a fee programme, with its name.",
+    "placeholders": {
+      "percent": { "type": "String", "example": "5" },
+      "name": { "type": "String", "example": "Tháng đất đai" }
+    }
+  },
+  "feePromotionYouReceive": "Bạn nhận được {amount} ({keep}) theo chương trình “{name}” đến {endsAt}, sau đó {after} ({afterKeep})",
+  "@feePromotionYouReceive": {
+    "description": "Services: what the lawyer receives while a fee programme runs.",
+    "placeholders": {
+      "amount": { "type": "String", "example": "475.000 ₫" },
+      "keep": { "type": "String", "example": "95%" },
+      "name": { "type": "String", "example": "Tháng đất đai" },
+      "endsAt": { "type": "String", "example": "14:00 31/12" },
+      "after": { "type": "String", "example": "450.000 ₫" },
+      "afterKeep": { "type": "String", "example": "90%" }
+    }
+  },
+  "feePromotionYouReceiveLimited": "Bạn nhận được {amount} ({keep}) theo chương trình “{name}” đến {endsAt} (còn {remaining} phiên), sau đó {after} ({afterKeep})",
+  "@feePromotionYouReceiveLimited": {
+    "description": "Services: the same for a programme with a per-lawyer limit.",
+    "placeholders": {
+      "amount": { "type": "String", "example": "475.000 ₫" },
+      "keep": { "type": "String", "example": "95%" },
+      "name": { "type": "String", "example": "Tháng đất đai" },
+      "endsAt": { "type": "String", "example": "14:00 31/12" },
+      "remaining": { "type": "int", "example": "3" },
+      "after": { "type": "String", "example": "450.000 ₫" },
+      "afterKeep": { "type": "String", "example": "90%" }
+    }
+  },
+  "feePromotionCardTitle": "Chương trình “{name}”: phí nền tảng chỉ {percent}%",
+  "@feePromotionCardTitle": {
+    "description": "Lawyer home: a fee programme the lawyer is in.",
+    "placeholders": {
+      "name": { "type": "String", "example": "Tháng đất đai" },
+      "percent": { "type": "String", "example": "5" }
+    }
+  },
+  "feePromotionCardBody": "Khách thuê bạn trước {endsAt} được tính phí {percent}%, kể cả khi phiên diễn ra sau. Sau đó phí là {standard}%.",
+  "@feePromotionCardBody": {
+    "description": "Lawyer home: the programme's terms.",
+    "placeholders": {
+      "percent": { "type": "String", "example": "5" },
+      "endsAt": { "type": "String", "example": "14:00 31/12" },
+      "standard": { "type": "String", "example": "10" }
+    }
+  },
+  "feePromotionCardLimit": "Áp dụng cho tối đa {max} phiên của bạn, còn {remaining} phiên.",
+  "@feePromotionCardLimit": {
+    "description": "Lawyer home: the programme's per-lawyer limit.",
+    "placeholders": {
+      "max": { "type": "int", "example": "3" },
+      "remaining": { "type": "int", "example": "2" }
+    }
+  },
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

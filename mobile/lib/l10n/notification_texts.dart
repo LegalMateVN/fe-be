@@ -41,6 +41,10 @@ const notificationTextKeys = {
   'new_lawyer_fee_started': 'newLawyerFeeStarted',
   'new_lawyer_fee_ending': 'newLawyerFeeEnding',
   'new_lawyer_fee_ended': 'newLawyerFeeEnded',
+  // Fee programmes (accountant-voucher.md § B8 L2).
+  'fee_promotion_joined': 'feePromotionJoined',
+  'fee_promotion_ending': 'feePromotionEnding',
+  'fee_promotion_ended': 'feePromotionEnded',
   // A voucher the admin handed out (accountant-voucher.md § B4 step 3).
   'voucher_granted': 'voucherGranted',
 };
@@ -103,6 +107,10 @@ const _vi = {
   'newLawyerFeeStarted': 'Chào mừng bạn! Đến {endsAt}, phí nền tảng chỉ {percent}%. Sau thời điểm đó phí là {standardPercent}%.',
   'newLawyerFeeEnding': 'Ưu đãi phí {percent}% kết thúc lúc {endsAt}. Khách thuê trước thời điểm này vẫn tính {percent}%; sau đó phí là {standardPercent}%.',
   'newLawyerFeeEnded': 'Ưu đãi thành viên mới đã kết thúc. Phí nền tảng từ nay là {standardPercent}%.',
+  'feePromotionJoined': 'Bạn được tham gia chương trình “{name}”: đến {endsAt}, phí nền tảng chỉ {percent}%. Sau đó phí là {standardPercent}%.',
+  'feePromotionJoinedLimited': 'Bạn được tham gia chương trình “{name}”: đến {endsAt}, phí nền tảng chỉ {percent}% cho tối đa {maxConsultations} phiên. Sau đó phí là {standardPercent}%.',
+  'feePromotionEnding': 'Chương trình “{name}” (phí {percent}%) kết thúc lúc {endsAt}. Khách thuê trước thời điểm này vẫn tính {percent}%; sau đó phí là {standardPercent}%.',
+  'feePromotionEnded': 'Chương trình “{name}” đã kết thúc sớm. Các phiên khách đã thuê vẫn giữ phí {percent}%.',
   'voucherGranted': 'Bạn nhận được voucher “{name}”: giảm {discount}, dùng đến {endsAt}. Xem trong Ví voucher.',
 };
 
@@ -159,6 +167,10 @@ const _en = {
   'newLawyerFeeStarted': 'Welcome! Until {endsAt}, the platform fee is only {percent}%. After that it is {standardPercent}%.',
   'newLawyerFeeEnding': 'Your {percent}% fee ends at {endsAt}. Clients who hire you before then are still charged {percent}%; after that the fee is {standardPercent}%.',
   'newLawyerFeeEnded': 'Your new-member offer has ended. The platform fee is now {standardPercent}%.',
+  'feePromotionJoined': 'You are in “{name}”: until {endsAt}, the platform fee is only {percent}%. After that it is {standardPercent}%.',
+  'feePromotionJoinedLimited': 'You are in “{name}”: until {endsAt}, the platform fee is only {percent}% for up to {maxConsultations} consultations. After that it is {standardPercent}%.',
+  'feePromotionEnding': '“{name}” ({percent}% fee) ends at {endsAt}. Clients who hire you before then are still charged {percent}%; after that the fee is {standardPercent}%.',
+  'feePromotionEnded': '“{name}” has ended early. Consultations already booked keep their {percent}% fee.',
   'voucherGranted': 'You got the voucher “{name}”: {discount} off, use it by {endsAt}. See My vouchers.',
 };
 

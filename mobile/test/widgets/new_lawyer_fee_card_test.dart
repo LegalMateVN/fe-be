@@ -12,6 +12,8 @@ import 'package:legalmate/widgets/lawyer/new_lawyer_fee_card.dart';
 // The new-lawyer fee (accountant-voucher.md § B8 L1) on the lawyer's home:
 // the card while it runs, with a countdown, and nothing without it; the
 // services page's "you receive" line and the fee label of a consultation.
+// Fee programmes (L2): their cards, the lowest fee in "you receive", and
+// their name on a consultation's fee.
 void main() {
   Future<AppLocalizations> pumpCard(
     WidgetTester tester,
@@ -121,5 +123,110 @@ void main() {
     expect(feeLabel(l10n, 7, 10), '7% fee · new-member offer');
     expect(feeLabel(l10n, 10, 10), '10% fee');
     expect(keepPercent(7.5), '92.5%');
+  });
+
+  testWidgets('shows each running fee programme with its limit', (
+    tester,
+  ) async {
+    final endsAt = DateTime.now().add(const Duration(days: 10));
+    await pumpCard(
+      tester,
+      MyLawyerFee(
+        platformFeePercent: 10,
+        feePromotions: [
+          FeePromotionOffer(
+            id: 4,
+            name: 'Land law month',
+            percent: 5,
+            endsAt: endsAt,
+            maxConsultations: 3,
+            remaining: 2,
+          ),
+        ],
+      ),
+    );
+    expect(find.byKey(const Key('lawyer.newLawyerFee')), findsNothing);
+    expect(find.byKey(const Key('lawyer.feePromotion.4')), findsOneWidget);
+    expect(
+      find.text('“Land law month”: the platform fee is only 5%'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'Clients who hire you before ${formatFeeEnd(endsAt)} are charged a 5% fee, '
+        'even if the consultation takes place later. After that the fee is 10%. '
+        'For up to 3 of your consultations; 2 left.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('says the lowest fee running and what follows it', (
+    tester,
+  ) async {
+    final l10n = await pumpCard(
+      tester,
+      const MyLawyerFee(platformFeePercent: 10),
+    );
+    final soon = DateTime(2026, 12, 12, 14);
+    final later = DateTime(2026, 12, 31, 14);
+    ServiceRules rules({
+      NewLawyerFee? newLawyerFee,
+      List<FeePromotionOffer> feePromotions = const [],
+    }) => ServiceRules(
+      slotStepMinutes: 30,
+      minServicePrice: 50000,
+      maxServicePrice: 10000000,
+      platformFeePercent: 10,
+      newLawyerFee: newLawyerFee,
+      feePromotions: feePromotions,
+    );
+    final programme = FeePromotionOffer(
+      id: 4,
+      name: 'Land law month',
+      percent: 5,
+      endsAt: soon,
+      maxConsultations: 3,
+      remaining: 2,
+    );
+
+    // A programme, then the new-lawyer fee still running after it.
+    expect(
+      youReceiveText(
+        l10n,
+        500000,
+        rules(
+          newLawyerFee: NewLawyerFee(
+            percent: 7,
+            standardPercent: 10,
+            endsAt: later,
+          ),
+          feePromotions: [programme],
+        ),
+      ),
+      'You receive ₫475,000 (95%) under “Land law month” until '
+      '${formatFeeEnd(soon)} (2 consultations left), then ₫465,000 (93%)',
+    );
+    // Its limit used up: the standard fee.
+    expect(
+      youReceiveText(
+        l10n,
+        500000,
+        rules(
+          feePromotions: [
+            FeePromotionOffer(
+              id: 4,
+              name: 'Land law month',
+              percent: 5,
+              endsAt: soon,
+              maxConsultations: 3,
+              remaining: 0,
+            ),
+          ],
+        ),
+      ),
+      'You receive ₫450,000 (90%)',
+    );
+    expect(feeLabel(l10n, 5, 10, 'Land law month'), '5% fee · Land law month');
   });
 }

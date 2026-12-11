@@ -36,6 +36,9 @@ const TOPIC_OF: Partial<Record<NotificationType, Topic>> = {
   [NotificationType.NEW_LAWYER_FEE_STARTED]: 'fee',
   [NotificationType.NEW_LAWYER_FEE_ENDING]: 'fee',
   [NotificationType.NEW_LAWYER_FEE_ENDED]: 'fee',
+  [NotificationType.FEE_PROMOTION_JOINED]: 'fee',
+  [NotificationType.FEE_PROMOTION_ENDING]: 'fee',
+  [NotificationType.FEE_PROMOTION_ENDED]: 'fee',
   [NotificationType.VOUCHER_GRANTED]: 'voucher',
 };
 

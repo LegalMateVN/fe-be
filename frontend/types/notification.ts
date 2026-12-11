@@ -44,6 +44,10 @@ export type NotificationType =
   | "new_lawyer_fee_started"
   | "new_lawyer_fee_ending"
   | "new_lawyer_fee_ended"
+  // Fee programmes (accountant-voucher.md § B8 L2).
+  | "fee_promotion_joined"
+  | "fee_promotion_ending"
+  | "fee_promotion_ended"
   // A voucher the admin handed out (accountant-voucher.md § B4 step 3).
   | "voucher_granted";
 

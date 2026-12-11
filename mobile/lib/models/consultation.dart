@@ -473,6 +473,7 @@ class LawyerConsultation extends ConsultationBase {
       ),
       platformFeePercent = (json['platformFeePercent'] as num?) ?? 0,
       standardFeePercent = (json['standardFeePercent'] as num?) ?? 0,
+      feePromotionName = json['feePromotionName'] as String?,
       platformFee = _int(json['platformFee']),
       lawyerEarning = _int(json['lawyerEarning']),
       settleAt = _date(json['settleAt']),
@@ -484,9 +485,11 @@ class LawyerConsultation extends ConsultationBase {
 
   final ConsultationPerson client;
   // The fee charged and the standard one at hire time: lower while the
-  // new-lawyer fee ran (accountant-voucher.md § B8 L1).
+  // new-lawyer fee (accountant-voucher.md § B8 L1) or a fee programme (L2,
+  // named) ran.
   final num platformFeePercent;
   final num standardFeePercent;
+  final String? feePromotionName;
   final int platformFee;
   // The price minus the fee: what the lawyer gets once it is completed.
   final int lawyerEarning;

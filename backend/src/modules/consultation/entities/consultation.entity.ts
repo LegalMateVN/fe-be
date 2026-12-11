@@ -9,6 +9,7 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Conversation } from '../../conversation/entities/conversation.entity';
+import { LawyerFeePromotion } from '../../fee-promotion/entities/lawyer-fee-promotion.entity';
 import { LawyerProfile } from '../../lawyer/entities/lawyer-profile.entity';
 import { LawyerService } from '../../lawyer/entities/lawyer-service.entity';
 import { ConsultationChannel } from '../enums/consultation.enums';
@@ -106,9 +107,10 @@ export class Consultation {
   })
   platformFeePercent: number;
 
-  // The standard fee when the client hired. Lower than platformFeePercent
+  // The standard fee when the client hired. Higher than platformFeePercent
   // only while a fee promotion applied (accountant-voucher.md § B8: the
-  // new-lawyer fee); the difference is what the platform gave up.
+  // new-lawyer fee or a fee programme); the difference is what the
+  // platform gave up.
   @Column({
     type: 'numeric',
     precision: 5,
@@ -116,6 +118,15 @@ export class Consultation {
     transformer: numericTransformer,
   })
   standardFeePercent: number;
+
+  // The fee programme it was hired at (§ B8 L2), null for the standard fee
+  // or the new-lawyer fee.
+  @Column({ type: 'int', nullable: true })
+  feePromotionId: number | null;
+
+  @ManyToOne(() => LawyerFeePromotion, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'feePromotionId' })
+  feePromotion?: LawyerFeePromotion | null;
 
   @Column({ type: 'bigint', transformer: numericTransformer })
   platformFee: number;

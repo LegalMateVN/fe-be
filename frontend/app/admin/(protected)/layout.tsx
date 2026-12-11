@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
   BadgeCheck,
+  BadgePercent,
   Banknote,
   CalendarClock,
   Flag,
@@ -98,6 +99,7 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/withdrawals/batches", icon: Layers, label: "adminLayout.navPayoutBatches" },
   { href: "/admin/finance/promotion", icon: PiggyBank, label: "adminLayout.navPromotionFund" },
   { href: "/admin/vouchers", icon: Ticket, label: "adminLayout.navVouchers" },
+  { href: "/admin/fee-promotions", icon: BadgePercent, label: "adminLayout.navFeePromotions" },
   { href: "/admin/audit-logs", icon: ScrollText, label: "adminLayout.navAuditLogs", exact: true },
   { href: "/admin/documents", icon: FileText, label: "adminLayout.navDocuments", exact: true },
   { href: "/admin/ai-management", icon: BrainCircuit, label: "adminLayout.navAiManagement", exact: true },

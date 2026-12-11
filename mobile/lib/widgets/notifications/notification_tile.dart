@@ -40,7 +40,10 @@ class NotificationTile extends StatelessWidget {
     'instant_request_incoming' => Icons.bolt_rounded,
     'new_lawyer_fee_started' ||
     'new_lawyer_fee_ending' ||
-    'new_lawyer_fee_ended' => Icons.percent_rounded,
+    'new_lawyer_fee_ended' ||
+    'fee_promotion_joined' ||
+    'fee_promotion_ending' ||
+    'fee_promotion_ended' => Icons.percent_rounded,
     'voucher_granted' => Icons.confirmation_number_outlined,
     _ => Icons.event_note_outlined,
   };

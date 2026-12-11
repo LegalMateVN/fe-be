@@ -28,15 +28,27 @@ import {
   MAX_SERVICES,
   ServiceViolation,
 } from './lawyer-schedule.rules';
-import { ActiveNewLawyerFee, activeNewLawyerFee } from './lawyer-fee.rules';
+import {
+  ActiveNewLawyerFee,
+  activeNewLawyerFee,
+  usableFeePromotions,
+} from './lawyer-fee.rules';
+import { FeePromotionService } from '../fee-promotion/fee-promotion.service';
+import {
+  FeePromotionOfferResponse,
+  toFeePromotionOfferResponse,
+} from '../fee-promotion/fee-promotion.mapper';
 
 export type MyLawyerService = ReturnType<typeof toMyService>;
 
-// The fee a client hiring this lawyer now would be charged, and the new-
-// lawyer fee while it runs (accountant-voucher.md § B8 L1).
+// The standard fee, and what lowers it for this lawyer now
+// (accountant-voucher.md § B8): the new-lawyer fee while it runs, and the
+// fee programmes they are in that still lower it, lowest first. A client
+// hiring them is charged the lowest of all.
 export interface MyFeeResponse {
   platformFeePercent: number;
   newLawyerFee: ActiveNewLawyerFee | null;
+  feePromotions: FeePromotionOfferResponse[];
 }
 
 export interface MyServicesResponse {
@@ -52,6 +64,8 @@ export interface MyServicesResponse {
     platformFeePercent: number;
     // The new-lawyer fee while it runs (§ B8 L1), else null.
     newLawyerFee: ActiveNewLawyerFee | null;
+    // Fee programmes that lower it now (§ B8 L2), lowest first.
+    feePromotions: FeePromotionOfferResponse[];
   };
   // Users only see the services once the profile is approved; until then
   // GET lawyers/me/preview shows how they will look.
@@ -81,7 +95,23 @@ export class LawyerOfferingService {
     @InjectRepository(LawyerProfile)
     private readonly profileRepository: Repository<LawyerProfile>,
     private readonly platformSettingsService: PlatformSettingsService,
+    private readonly feePromotionService: FeePromotionService,
   ) {}
+
+  private async feePromotionsOf(
+    lawyerProfileId: number,
+    standardPercent: number,
+    now: Date,
+  ): Promise<FeePromotionOfferResponse[]> {
+    const offers = await this.feePromotionService.offersFor(
+      this.profileRepository.manager,
+      lawyerProfileId,
+      now,
+    );
+    return usableFeePromotions(offers, standardPercent, now).map(
+      toFeePromotionOfferResponse,
+    );
+  }
 
   async findMine(userId: number): Promise<MyServicesResponse> {
     const profile = await this.findProfileOrThrow(userId);
@@ -108,6 +138,11 @@ export class LawyerOfferingService {
           settings.platformFeePercent,
           new Date(),
         ),
+        feePromotions: await this.feePromotionsOf(
+          profile.id,
+          settings.platformFeePercent,
+          new Date(),
+        ),
       },
       isListed: profile.verificationStatus === VerificationStatus.APPROVED,
     };
@@ -125,6 +160,11 @@ export class LawyerOfferingService {
       platformFeePercent: settings.platformFeePercent,
       newLawyerFee: activeNewLawyerFee(
         profile,
+        settings.platformFeePercent,
+        new Date(),
+      ),
+      feePromotions: await this.feePromotionsOf(
+        profile.id,
         settings.platformFeePercent,
         new Date(),
       ),

@@ -68,6 +68,9 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   new_lawyer_fee_started: "notification.newLawyerFeeStarted",
   new_lawyer_fee_ending: "notification.newLawyerFeeEnding",
   new_lawyer_fee_ended: "notification.newLawyerFeeEnded",
+  fee_promotion_joined: "notification.feePromotionJoined",
+  fee_promotion_ending: "notification.feePromotionEnding",
+  fee_promotion_ended: "notification.feePromotionEnded",
   voucher_granted: "notification.voucherGranted",
 };
 
@@ -89,6 +92,13 @@ function notificationText(
     return role === "lawyer"
       ? "notification.consultationNoShowLawyer"
       : "notification.consultationNoShowClient";
+  }
+  // A fee programme with a limit says how many consultations it covers.
+  if (
+    notification.type === "fee_promotion_joined" &&
+    typeof notification.data.maxConsultations === "number"
+  ) {
+    return "notification.feePromotionJoinedLimited";
   }
   return NOTIFICATION_TEXT[notification.type] ?? "notification.generic";
 }
@@ -176,7 +186,10 @@ function getNotificationLink(
   if (notification.type === "promotion_funded") {
     return "/admin/finance/promotion";
   }
-  if (notification.type.startsWith("new_lawyer_fee_")) {
+  if (
+    notification.type.startsWith("new_lawyer_fee_") ||
+    notification.type.startsWith("fee_promotion_")
+  ) {
     return "/lawyer/services";
   }
   if (notification.type === "voucher_granted") {

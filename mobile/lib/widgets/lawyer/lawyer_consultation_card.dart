@@ -157,7 +157,7 @@ class _LawyerConsultationCardState
             label: l10n.lawyerConsultationPlatformFee,
             value:
                 '−${formatVnd(c.platformFee, money)}'
-                ' (${feeLabel(l10n, c.platformFeePercent, c.standardFeePercent)})',
+                ' (${feeLabel(l10n, c.platformFeePercent, c.standardFeePercent, c.feePromotionName)})',
           ),
           InfoRow(
             key: const Key('lawyerConsultation.earning'),

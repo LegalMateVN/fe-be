@@ -73,7 +73,7 @@ class EarningsRowTile extends StatelessWidget {
           const SizedBox(height: Space.xs),
           Text(
             '${l10n.lawyerEarningsBreakdown(vnd(row.price), vnd(row.platformFee))}'
-            ' (${feeLabel(l10n, row.platformFeePercent, row.standardFeePercent)})',
+            ' (${feeLabel(l10n, row.platformFeePercent, row.standardFeePercent, row.feePromotionName)})',
             key: Key('earnings.row.${row.consultationSlug}.fee'),
             style: theme.textTheme.bodySmall,
           ),

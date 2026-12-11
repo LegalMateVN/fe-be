@@ -46,6 +46,7 @@ import { WithdrawalModule } from './modules/withdrawal/withdrawal.module';
 import { UserModule } from './modules/user/user.module';
 import { WalletModule } from './modules/wallet/wallet.module';
 import { PromotionModule } from './modules/promotion/promotion.module';
+import { FeePromotionModule } from './modules/fee-promotion/fee-promotion.module';
 import { AuditLogModule } from './modules/audit-log/audit-log.module';
 
 @Module({
@@ -131,6 +132,7 @@ import { AuditLogModule } from './modules/audit-log/audit-log.module';
     AssistantDataModule,
     // Hùng: promotion fund + voucher campaigns (accountant-voucher.md V1).
     PromotionModule,
+    FeePromotionModule,
     // Hoàng: who did what with the money (accountant-voucher.md K2).
     AuditLogModule,
   ],

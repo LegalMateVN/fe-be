@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConsultationModule } from '../consultation/consultation.module';
+import { FeePromotionModule } from '../fee-promotion/fee-promotion.module';
 import { MailModule } from '../mail/mail.module';
 import { MinioModule } from '../minio/minio.module';
 import { NotificationModule } from '../notification/notification.module';
@@ -51,6 +52,7 @@ import { NewLawyerFeeNoticeService } from './new-lawyer-fee-notice.service';
     ConsultationModule,
     ReviewModule,
     MailModule,
+    FeePromotionModule,
   ],
   // Order matters: LawyerController's ':slug' must come after the fixed
   // 'lawyers/me' and 'lawyers/documents' paths.

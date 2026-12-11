@@ -2575,6 +2575,51 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String feePromotionLabel(String percent, String name) {
+    return 'phí $percent% · $name';
+  }
+
+  @override
+  String feePromotionYouReceive(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    String after,
+    String afterKeep,
+  ) {
+    return 'Bạn nhận được $amount ($keep) theo chương trình “$name” đến $endsAt, sau đó $after ($afterKeep)';
+  }
+
+  @override
+  String feePromotionYouReceiveLimited(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    int remaining,
+    String after,
+    String afterKeep,
+  ) {
+    return 'Bạn nhận được $amount ($keep) theo chương trình “$name” đến $endsAt (còn $remaining phiên), sau đó $after ($afterKeep)';
+  }
+
+  @override
+  String feePromotionCardTitle(String name, String percent) {
+    return 'Chương trình “$name”: phí nền tảng chỉ $percent%';
+  }
+
+  @override
+  String feePromotionCardBody(String percent, String endsAt, String standard) {
+    return 'Khách thuê bạn trước $endsAt được tính phí $percent%, kể cả khi phiên diễn ra sau. Sau đó phí là $standard%.';
+  }
+
+  @override
+  String feePromotionCardLimit(int max, int remaining) {
+    return 'Áp dụng cho tối đa $max phiên của bạn, còn $remaining phiên.';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

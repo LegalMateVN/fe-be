@@ -124,4 +124,13 @@ export enum NotificationType {
   // data: { campaignId, name, discountType, discountValue, maxDiscount,
   // endsAt (ISO) }
   VOUCHER_GRANTED = 'voucher_granted',
+
+  // ── Fee programmes (accountant-voucher.md § B8 L2) ──
+  // To each lawyer in one, by FeePromotionNoticeService: they are in (once
+  // it runs), it ends in 24 hours, an admin ended it early.
+  // data: { promotionId, name, percent, standardPercent, endsAt (ISO),
+  // maxConsultations }
+  FEE_PROMOTION_JOINED = 'fee_promotion_joined',
+  FEE_PROMOTION_ENDING = 'fee_promotion_ending',
+  FEE_PROMOTION_ENDED = 'fee_promotion_ended',
 }

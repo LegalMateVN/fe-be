@@ -164,6 +164,7 @@ describe('New-lawyer fee (database)', () => {
         standardPercent: 10,
         endsAt: lawyer.profile.newLawyerFeeEndsAt,
       },
+      feePromotions: [],
     });
 
     const during = await hire(lawyer);

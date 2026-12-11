@@ -35,6 +35,8 @@ export interface EarningsRow {
   // new-lawyer fee ran (accountant-voucher.md § B8 L1).
   platformFeePercent: number;
   standardFeePercent: number;
+  // The fee programme it was hired at (§ B8 L2), for "5% · Tháng đất đai".
+  feePromotionName: string | null;
   platformFee: number;
   lawyerEarning: number;
   settlementStatus: SettlementStatus;
@@ -52,6 +54,7 @@ export function toEarningsRow(consultation: Consultation): EarningsRow {
     price: consultation.price,
     platformFeePercent: consultation.platformFeePercent,
     standardFeePercent: consultation.standardFeePercent,
+    feePromotionName: consultation.feePromotion?.name ?? null,
     platformFee: consultation.platformFee,
     lawyerEarning: consultation.lawyerEarning,
     settlementStatus: consultation.settlementStatus,

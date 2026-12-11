@@ -253,7 +253,9 @@ export default function AdminReviewsPage() {
                     {" · "}
                     {review.serviceName}
                     {" · "}
-                    {formatDateTime(review.createdAt, locale)}
+                    <span className="whitespace-nowrap">
+                      {formatDateTime(review.createdAt, locale)}
+                    </span>
                   </p>
                 </div>
                 <div className="shrink-0">

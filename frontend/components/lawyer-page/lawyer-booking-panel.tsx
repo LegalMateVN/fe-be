@@ -267,8 +267,15 @@ export function LawyerBookingPanel({
                     >
                       {selected && <span className="size-2 rounded-full bg-primary" />}
                     </span>
+                    {/* Price sits beside the name only, so the channels and
+                        duration below get the card's full width. */}
                     <span className="min-w-0 flex-1">
-                      <span className="block text-sm leading-snug font-medium">{item.name}</span>
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="min-w-0 text-sm leading-snug font-medium">{item.name}</span>
+                        <span className="text-sm font-semibold whitespace-nowrap text-primary">
+                          {formatVnd(item.price, locale)}
+                        </span>
+                      </span>
                       <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <ServiceChannels allowsCall={item.allowsCall} t={t} />
                         <span className="inline-flex items-center gap-1 whitespace-nowrap">
@@ -276,9 +283,6 @@ export function LawyerBookingPanel({
                           {interpolate(t("lawyerPage.minutes"), { n: item.durationMinutes })}
                         </span>
                       </span>
-                    </span>
-                    <span className="text-sm font-semibold whitespace-nowrap text-primary">
-                      {formatVnd(item.price, locale)}
                     </span>
                   </button>
                 );

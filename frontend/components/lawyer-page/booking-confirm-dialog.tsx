@@ -24,6 +24,9 @@ import { createConsultation, createInstantConsultation } from "@/services/consul
 import { getMyWallet } from "@/services/wallet.service";
 import type { ClientConsultation } from "@/types/consultation";
 import type { ConsultationChannel, LawyerPublicService } from "@/types/lawyer";
+import type { VoucherOption } from "@/types/voucher";
+
+import { BookingVoucherPicker } from "./booking-voucher-picker";
 
 export interface BookingDraft {
   lawyerName: string;
@@ -60,6 +63,8 @@ export function BookingConfirmDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [booked, setBooked] = useState<ClientConsultation | null>(null);
+  // The voucher to hire with (V3); the picker suggests the best one.
+  const [voucher, setVoucher] = useState<VoucherOption | null>(null);
 
   useEffect(() => {
     if (!draft) return;
@@ -75,8 +80,12 @@ export function BookingConfirmDialog({
   if (!draft) return null;
   const { service, startAt } = draft;
   const isInstant = startAt === null;
+  // What leaves the wallet: the price less the voucher's discount (a
+  // preview; booking works the discount out again).
+  const discount = voucher?.discountAmount ?? 0;
+  const toPay = service.price - discount;
   const shortfall =
-    wallet.status === "ready" ? Math.max(0, service.price - wallet.balance) : 0;
+    wallet.status === "ready" ? Math.max(0, toPay - wallet.balance) : 0;
   const dateFormat = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", {
     weekday: "long",
     day: "2-digit",
@@ -92,6 +101,7 @@ export function BookingConfirmDialog({
         const requested = await createInstantConsultation({
           serviceId: service.id,
           problemDescription: draft.problemDescription,
+          userVoucherId: voucher?.id,
         });
         router.push(`/consultations/${requested.slug}`);
         return;
@@ -100,6 +110,7 @@ export function BookingConfirmDialog({
         serviceId: service.id,
         startAt: startAt.toISOString(),
         problemDescription: draft.problemDescription,
+        userVoucherId: voucher?.id,
       });
       setBooked(consultation);
     } catch (err: unknown) {
@@ -111,7 +122,7 @@ export function BookingConfirmDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && !isSubmitting && onClose(booked !== null)}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
         {booked ? (
           <>
             <DialogHeader>
@@ -123,7 +134,7 @@ export function BookingConfirmDialog({
                 {interpolate(t("booking.successBody"), {
                   lawyerName: booked.lawyer.name,
                   respondBy: formatDateTime(booked.respondBy, locale),
-                  amount: formatVnd(booked.price, locale),
+                  amount: formatVnd(booked.paidAmount, locale),
                 })}
               </DialogDescription>
             </DialogHeader>
@@ -172,11 +183,42 @@ export function BookingConfirmDialog({
                   { n: service.durationMinutes },
                 )}`}
               />
+              {discount > 0 && voucher && (
+                <>
+                  <Row label={t("consultationVoucher.price")} value={formatVnd(service.price, locale)} />
+                  <div className="flex justify-between gap-4">
+                    <dt className="shrink-0 text-muted-foreground">
+                      {interpolate(t("bookingVoucher.discount"), { name: voucher.code ?? voucher.name })}
+                    </dt>
+                    <dd
+                      className="text-right font-medium text-emerald-700 dark:text-emerald-400"
+                      data-testid="booking-discount"
+                    >
+                      −{formatVnd(discount, locale)}
+                    </dd>
+                  </div>
+                </>
+              )}
               <div className="flex items-center justify-between border-t border-border pt-2">
-                <dt className="font-medium">{t("lawyerPage.summaryTotal")}</dt>
-                <dd className="text-lg font-bold text-primary">{formatVnd(service.price, locale)}</dd>
+                <dt className="font-medium">
+                  {t(discount > 0 ? "bookingVoucher.toPay" : "lawyerPage.summaryTotal")}
+                </dt>
+                <dd className="text-lg font-bold text-primary" data-testid="booking-total">
+                  {formatVnd(toPay, locale)}
+                </dd>
               </div>
             </dl>
+
+            <BookingVoucherPicker
+              serviceId={service.id}
+              mode={isInstant ? "instant" : "scheduled"}
+              selected={voucher}
+              onChange={(picked) => {
+                setVoucher(picked);
+                setError(null);
+              }}
+              disabled={isSubmitting}
+            />
 
             <div className="grid grid-cols-2 gap-3 rounded-xl border p-3 text-sm">
               <div>
@@ -194,7 +236,7 @@ export function BookingConfirmDialog({
                   )}
                 >
                   {wallet.status === "ready" && shortfall === 0
-                    ? formatVnd(wallet.balance - service.price, locale)
+                    ? formatVnd(wallet.balance - toPay, locale)
                     : "—"}
                 </p>
               </div>

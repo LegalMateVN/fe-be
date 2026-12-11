@@ -6,7 +6,9 @@ import type {
   GrantVouchersResult,
   MyVoucher,
   UserVoucherStatus,
+  VoucherOptions,
 } from "@/types/voucher";
+import type { ConsultationMode } from "@/types/consultation";
 
 // ── The client's "Ví voucher" (accountant-voucher.md § B7) ───────────────
 
@@ -23,6 +25,19 @@ export async function claimVoucher(code: string): Promise<MyVoucher> {
   const response = await apiClient.post<ApiEnvelope<MyVoucher>>(
     "/vouchers/claim",
     { code },
+  );
+  return response.data.data;
+}
+
+// The booking step's vouchers (§ B4 step 4, V3): what each would take off
+// this service hired this way. Only a preview; booking works it out again.
+export async function getVoucherOptions(params: {
+  serviceId: number;
+  mode: ConsultationMode;
+}): Promise<VoucherOptions> {
+  const response = await apiClient.get<ApiEnvelope<VoucherOptions>>(
+    "/consultations/voucher-options",
+    { params },
   );
   return response.data.data;
 }

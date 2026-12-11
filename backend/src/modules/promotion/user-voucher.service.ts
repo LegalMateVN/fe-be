@@ -9,8 +9,10 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
 import { Role } from 'src/global/globalEnum';
+import { ConsultationMode } from '../consultation/enums/consultation.enums';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager } from 'typeorm';
+import { MessageKey } from 'src/i18n/messages';
 import { AuditLogService } from '../audit-log/audit-log.service';
 import {
   AuditAction,
@@ -37,21 +39,58 @@ import {
   MyVoucherResponse,
   toCampaignVoucherResponse,
   toMyVoucherResponse,
+  VoucherOptionResponse,
+  VoucherOptionsResponse,
 } from './user-voucher.mapper';
 import {
   HIRED_CONSULTATION_STATUSES,
   normalizeEmails,
   unmatchedEmails,
+  VoucherHire,
+  voucherCheckout,
+  VoucherUnusableReason,
 } from './user-voucher.rules';
+import { VoucherCampaignService } from './voucher-campaign.service';
 import { normalizeVoucherCode, VOUCHER_CODE_PATTERN } from './voucher.rules';
 
 const { AVAILABLE, USED, EXPIRED } = UserVoucherStatus;
+
+// A voucher picked for a hire, checked and locked (reserve), spent once the
+// consultation exists (spend).
+export interface VoucherReservation {
+  userVoucherId: number;
+  campaignId: number;
+  discountAmount: number;
+}
+
+// The consultation side of giving a voucher back (giveBack).
+export interface VoucherRefund {
+  consultationId: number;
+  userVoucherId: number | null;
+  discountAmount: number;
+}
+
+// What the client is told when a voucher can't be used on the hire.
+const UNUSABLE_MESSAGES: Record<
+  VoucherUnusableReason,
+  (hire: Pick<VoucherHire, 'mode'>) => MessageKey
+> = {
+  over: () => 'voucher.campaignUnavailable',
+  notStarted: () => 'voucher.notStarted',
+  mode: ({ mode }) =>
+    mode === ConsultationMode.INSTANT
+      ? 'voucher.scheduledOnly'
+      : 'voucher.instantOnly',
+  firstBookingOnly: () => 'voucher.firstBookingOnly',
+  minPrice: () => 'voucher.belowMinPrice',
+};
 
 // Vouchers in clients' hands (accountant-voucher.md § B4 step 3, B6, B7,
 // V2): a client adds one by typing a running campaign's code, or the admin
 // hands a running campaign's voucher to an audience (bell + push). One per
 // client per campaign, whichever way it came (the table's unique key).
-// Spending one on a consultation is V3.
+// Spending one on a consultation (V3): reserve → spend, giveBack on a
+// refund.
 @Injectable()
 export class UserVoucherService {
   private readonly logger = new Logger(UserVoucherService.name);
@@ -62,6 +101,7 @@ export class UserVoucherService {
     private readonly dataSource: DataSource,
     private readonly notificationService: NotificationService,
     private readonly auditLog: AuditLogService,
+    private readonly campaignService: VoucherCampaignService,
   ) {}
 
   // ── The client ─────────────────────────────────────────────────────────
@@ -149,6 +189,166 @@ export class UserVoucherService {
       relations: { campaign: true },
     });
     return toMyVoucherResponse(voucher, new Date());
+  }
+
+  // ── Hiring with a voucher (V3, § B4 steps 4–5) ─────────────────────────
+
+  // The booking step's list: every voucher the client could still spend,
+  // with what it would take off this hire (ConsultationBookingService
+  // works out the price and the fee). Usable ones first, the biggest
+  // discount first; a voucher whose campaign hasn't started is listed with
+  // its reason, so the client knows it is there.
+  async optionsFor(
+    userId: number,
+    hire: Omit<VoucherHire, 'hasHired'>,
+  ): Promise<VoucherOptionsResponse> {
+    const vouchers = await this.dataSource.manager
+      .createQueryBuilder(UserVoucher, 'voucher')
+      .innerJoinAndSelect('voucher.campaign', 'campaign')
+      .where('voucher.userId = :userId', { userId })
+      .andWhere('voucher.status = :available', { available: AVAILABLE })
+      .andWhere('campaign.status = :active', {
+        active: VoucherCampaignStatus.ACTIVE,
+      })
+      .andWhere('campaign.endsAt > :now', { now: hire.now })
+      .getMany();
+    const hasHiredBefore =
+      vouchers.some((voucher) => voucher.campaign.firstBookingOnly) &&
+      (await hasHired(this.dataSource.manager, userId));
+    const items: VoucherOptionResponse[] = vouchers.map((voucher) => {
+      const checkout = voucherCheckout(voucher.campaign, {
+        ...hire,
+        hasHired: hasHiredBefore,
+      });
+      return {
+        ...toMyVoucherResponse(voucher, hire.now),
+        discountAmount: checkout.usable ? checkout.discountAmount : 0,
+        unusableReason: checkout.usable ? null : checkout.reason,
+      };
+    });
+    items.sort(
+      (a, b) =>
+        Number(a.unusableReason !== null) - Number(b.unusableReason !== null) ||
+        b.discountAmount - a.discountAmount ||
+        new Date(a.endsAt).getTime() - new Date(b.endsAt).getTime() ||
+        a.id - b.id,
+    );
+    return { price: hire.price, items };
+  }
+
+  // Checks the client's voucher against this hire and locks its row, in
+  // the hire's transaction, before the consultation is saved: what it
+  // takes off is worked out here, never taken from the client. A second
+  // hire spending the same voucher waits for this one and then finds it
+  // used.
+  async reserve(
+    manager: EntityManager,
+    userId: number,
+    userVoucherId: number,
+    hire: Omit<VoucherHire, 'hasHired'>,
+  ): Promise<VoucherReservation> {
+    const voucher = await manager
+      .createQueryBuilder(UserVoucher, 'voucher')
+      .setLock('pessimistic_write', undefined, ['voucher'])
+      .innerJoinAndSelect('voucher.campaign', 'campaign')
+      .where('voucher.id = :userVoucherId', { userVoucherId })
+      .andWhere('voucher.userId = :userId', { userId })
+      .getOne();
+    if (!voucher) throw new NotFoundException(t('voucher.notFound'));
+    if (voucher.status === USED) {
+      throw new BadRequestException(t('voucher.alreadyUsed'));
+    }
+    if (voucher.status !== AVAILABLE) {
+      throw new BadRequestException(t('voucher.campaignUnavailable'));
+    }
+    const checkout = voucherCheckout(voucher.campaign, {
+      ...hire,
+      hasHired:
+        voucher.campaign.firstBookingOnly && (await hasHired(manager, userId)),
+    });
+    if (!checkout.usable) {
+      throw new BadRequestException(
+        t(UNUSABLE_MESSAGES[checkout.reason](hire)),
+      );
+    }
+    return {
+      userVoucherId: voucher.id,
+      campaignId: voucher.campaignId,
+      discountAmount: checkout.discountAmount,
+    };
+  }
+
+  // Marks the reserved voucher used by the consultation just saved and
+  // takes its discount out of the campaign's budget (§ B2 layer 2). The
+  // caller then holds the client's part and the fund's part
+  // (WalletService.holdForConsultation / holdVoucherSubsidy).
+  async spend(
+    manager: EntityManager,
+    reservation: VoucherReservation,
+    consultationId: number,
+  ): Promise<void> {
+    const result: [unknown[], number] = await manager.query(
+      `UPDATE "UserVouchers"
+          SET "status" = $1, "consultationId" = $2, "usedAt" = now(),
+              "updatedAt" = now()
+        WHERE "id" = $3 AND "status" = $4`,
+      [USED, consultationId, reservation.userVoucherId, AVAILABLE],
+    );
+    if (result[1] !== 1) {
+      throw new BadRequestException(t('voucher.alreadyUsed'));
+    }
+    await this.campaignService.consumeBudget(
+      manager,
+      reservation.campaignId,
+      reservation.discountAmount,
+    );
+  }
+
+  // A consultation hired with a voucher was refunded in full (refused,
+  // expired, cancelled, lawyer absent, account deleted): the discount goes
+  // back to its campaign and the voucher back to the client while the
+  // campaign still runs, otherwise it expires (§ B2). Call in the
+  // transaction of WalletService.refundConsultation(subsidy). Not for a
+  // dispute: a voucher spent on a consultation that took place stays used
+  // (§ B5). Does nothing for a consultation hired without one, or a second
+  // time.
+  async giveBack(manager: EntityManager, refund: VoucherRefund): Promise<void> {
+    if (refund.userVoucherId === null || refund.discountAmount <= 0) return;
+    // An UPDATE … RETURNING comes back as [rows, affected].
+    const [rows]: [
+      { campaignId: number; status: UserVoucherStatus }[],
+      number,
+    ] = await manager.query(
+      `UPDATE "UserVouchers" v
+            SET "status" = CASE
+                  WHEN c."status" = $1 AND c."endsAt" > now() THEN $2::"uservouchers_status_enum"
+                  ELSE $3::"uservouchers_status_enum"
+                END,
+                "consultationId" = NULL, "usedAt" = NULL, "updatedAt" = now()
+           FROM "VoucherCampaigns" c
+          WHERE v."campaignId" = c."id"
+            AND v."id" = $4
+            AND v."consultationId" = $5
+            AND v."status" = $6
+          RETURNING v."campaignId", v."status"`,
+      [
+        VoucherCampaignStatus.ACTIVE,
+        AVAILABLE,
+        EXPIRED,
+        refund.userVoucherId,
+        refund.consultationId,
+        USED,
+      ],
+    );
+    if (rows.length === 0) return;
+    await this.campaignService.releaseBudget(
+      manager,
+      rows[0].campaignId,
+      refund.discountAmount,
+    );
+    this.logger.log(
+      `Voucher ${refund.userVoucherId} given back (${rows[0].status}) after consultation id=${refund.consultationId} was refunded`,
+    );
   }
 
   // ── The admin ──────────────────────────────────────────────────────────

@@ -11,6 +11,7 @@ import { ConversationModule } from '../conversation/conversation.module';
 import { MailModule } from '../mail/mail.module';
 import { NotificationModule } from '../notification/notification.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
+import { PromotionModule } from '../promotion/promotion.module';
 import { RealtimeHintModule } from '../realtime/realtime-hint.module';
 import { ReportModule } from '../report/report.module';
 import { ReviewModule } from '../review/review.module';
@@ -58,6 +59,8 @@ import { Consultation } from './entities/consultation.entity';
     MailModule,
     ReviewModule,
     ReportModule,
+    // Hiring with a voucher, and giving it back on a refund (V3).
+    PromotionModule,
   ],
   controllers: [
     ConsultationController,

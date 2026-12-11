@@ -24,6 +24,25 @@ class VoucherService {
     return Paged.fromEnvelope(response.data!, MyVoucher.fromJson);
   });
 
+  // The booking step's vouchers (V3): usable ones first, the biggest
+  // discount first. Only a preview; booking works the discount out again.
+  Future<List<VoucherOption>> options({
+    required int serviceId,
+    required bool instant,
+  }) => guardApi(() async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      '/consultations/voucher-options',
+      queryParameters: {
+        'serviceId': serviceId,
+        'mode': instant ? 'instant' : 'scheduled',
+      },
+    );
+    final data = response.data!['data'] as Map<String, dynamic>;
+    return (data['items'] as List<dynamic>)
+        .map((item) => VoucherOption.fromJson(item as Map<String, dynamic>))
+        .toList();
+  });
+
   // Adds a running campaign's voucher by its code (any case).
   Future<MyVoucher> claim(String code) => guardApi(() async {
     final response = await _dio.post<Map<String, dynamic>>(

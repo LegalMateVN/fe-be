@@ -86,9 +86,23 @@ class ConsultationOverviewCard extends ConsumerWidget {
                 '${c.channel == ConsultationChannel.call ? l10n.channelChatAndCall : l10n.bookingChannelChat}'
                 ' · ${l10n.minutes(minutes)}',
           ),
+          // A voucher (V3): the price, what it took off, what was paid.
+          if (c.discountAmount > 0) ...[
+            InfoRow(
+              label: l10n.voucherServicePrice,
+              value: formatVnd(c.price, l10n.localeName),
+            ),
+            InfoRow(
+              key: const Key('consultation.discount'),
+              label: c.voucherLabel == null
+                  ? l10n.voucherDiscount
+                  : l10n.voucherDiscountNamed(c.voucherLabel!),
+              value: '−${formatVnd(c.discountAmount, l10n.localeName)}',
+            ),
+          ],
           InfoRow(
             label: l10n.consultationPaid,
-            value: formatVnd(c.price, l10n.localeName),
+            value: formatVnd(c.paidAmount, l10n.localeName),
           ),
           if (instant &&
               (c.status == ConsultationStatus.rejected ||

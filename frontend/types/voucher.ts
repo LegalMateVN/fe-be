@@ -32,6 +32,28 @@ export interface MyVoucher {
   createdAt: string;
 }
 
+// Why a voucher can't be spent on this hire (V3).
+export type VoucherUnusableReason =
+  | "over"
+  | "notStarted"
+  | "mode"
+  | "firstBookingOnly"
+  | "minPrice";
+
+// One of the client's vouchers at the booking step (GET
+// /consultations/voucher-options): what it would take off this hire.
+export interface VoucherOption extends MyVoucher {
+  // 0 when it can't be used.
+  discountAmount: number;
+  unusableReason: VoucherUnusableReason | null;
+}
+
+// Usable ones first, biggest discount first: the first is the suggestion.
+export interface VoucherOptions {
+  price: number;
+  items: VoucherOption[];
+}
+
 // One client holding a campaign's voucher (GET
 // /admin/voucher-campaigns/:id/vouchers).
 export interface CampaignVoucher {

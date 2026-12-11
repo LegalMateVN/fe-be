@@ -2528,6 +2528,53 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get bookingVoucherTitle => 'Voucher';
+
+  @override
+  String get bookingVoucherNone => 'Không dùng voucher';
+
+  @override
+  String get bookingVoucherEmpty => 'Bạn chưa có voucher nào dùng được.';
+
+  @override
+  String get bookingVoucherLoadError =>
+      'Không tải được voucher. Bạn vẫn thuê được, không kèm voucher.';
+
+  @override
+  String get bookingVoucherBest => 'Giảm nhiều nhất';
+
+  @override
+  String get bookingVoucherAdd => 'Thêm';
+
+  @override
+  String get bookingVoucherOver => 'Chương trình đã kết thúc hoặc hết lượt';
+
+  @override
+  String get bookingVoucherMode => 'Không áp dụng cho hình thức này';
+
+  @override
+  String get bookingVoucherFirstOnly => 'Chỉ cho lần thuê đầu tiên';
+
+  @override
+  String bookingVoucherMinPrice(String amount) {
+    return 'Dịch vụ từ $amount mới dùng được';
+  }
+
+  @override
+  String get bookingVoucherToPay => 'Cần thanh toán';
+
+  @override
+  String get voucherServicePrice => 'Giá dịch vụ';
+
+  @override
+  String get voucherDiscount => 'Giảm giá (voucher)';
+
+  @override
+  String voucherDiscountNamed(String name) {
+    return 'Giảm giá (voucher $name)';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

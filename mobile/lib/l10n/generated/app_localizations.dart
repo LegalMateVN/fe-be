@@ -4424,6 +4424,90 @@ abstract class AppLocalizations {
   /// **'Đã lưu bằng mã {code}'**
   String voucherSourceCode(String code);
 
+  /// Booking sheet: the voucher section's title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Voucher'**
+  String get bookingVoucherTitle;
+
+  /// Booking sheet: book without a voucher.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không dùng voucher'**
+  String get bookingVoucherNone;
+
+  /// Booking sheet: no usable voucher.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa có voucher nào dùng được.'**
+  String get bookingVoucherEmpty;
+
+  /// Booking sheet: the voucher list failed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được voucher. Bạn vẫn thuê được, không kèm voucher.'**
+  String get bookingVoucherLoadError;
+
+  /// Booking sheet: the voucher with the biggest discount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm nhiều nhất'**
+  String get bookingVoucherBest;
+
+  /// Booking sheet: save a typed voucher code.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm'**
+  String get bookingVoucherAdd;
+
+  /// Booking sheet: a voucher whose campaign ended.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình đã kết thúc hoặc hết lượt'**
+  String get bookingVoucherOver;
+
+  /// Booking sheet: a scheduled-only / instant-only voucher.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không áp dụng cho hình thức này'**
+  String get bookingVoucherMode;
+
+  /// Booking sheet: a first-booking voucher, client already hired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ cho lần thuê đầu tiên'**
+  String get bookingVoucherFirstOnly;
+
+  /// Booking sheet: the service is below the voucher's minimum.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ từ {amount} mới dùng được'**
+  String bookingVoucherMinPrice(String amount);
+
+  /// Booking sheet: total after the voucher.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cần thanh toán'**
+  String get bookingVoucherToPay;
+
+  /// Price before a voucher.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giá dịch vụ'**
+  String get voucherServicePrice;
+
+  /// A voucher's discount line.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm giá (voucher)'**
+  String get voucherDiscount;
+
+  /// A voucher's discount line, with its code.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm giá (voucher {name})'**
+  String voucherDiscountNamed(String name);
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

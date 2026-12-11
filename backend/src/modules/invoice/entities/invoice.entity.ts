@@ -72,8 +72,19 @@ export class Invoice {
   itemName: string;
 
   // VND. amountBeforeTax + vatAmount = totalAmount, what the client paid.
+  // With a voucher amountBeforeTax is after the discount: VAT is worked out
+  // on the price as discounted (accountant-voucher.md § B5).
   @Column({ type: 'bigint', transformer: numericTransformer })
   amountBeforeTax: number;
+
+  // The voucher's discount (chiết khấu thương mại), before VAT; 0 without
+  // one. The service's own line is amountBeforeTax + discountAmount.
+  @Column({ type: 'bigint', default: 0, transformer: numericTransformer })
+  discountAmount: number;
+
+  // The voucher as printed on the discount line, e.g. "LEGAL50K".
+  @Column({ type: 'varchar', length: 160, nullable: true })
+  discountLabel: string | null;
 
   @Column({
     type: 'numeric',

@@ -21,7 +21,8 @@ import { VoucherController } from './voucher.controller';
 // step V1). VoucherCampaignService is exported for hiring with a voucher
 // (V3): consumeBudget / releaseBudget, next to WalletService's
 // holdVoucherSubsidy. Vouchers in clients' hands (V2): UserVoucherService,
-// the client's "Ví voucher" and the admin's hand-out.
+// the client's "Ví voucher" and the admin's hand-out; exported for hiring
+// with one and giving it back on a refund (V3).
 @Module({
   imports: [
     TypeOrmModule.forFeature([
@@ -44,6 +45,6 @@ import { VoucherController } from './voucher.controller';
     VoucherController,
   ],
   providers: [PromotionFundService, VoucherCampaignService, UserVoucherService],
-  exports: [VoucherCampaignService],
+  exports: [VoucherCampaignService, UserVoucherService],
 })
 export class PromotionModule {}

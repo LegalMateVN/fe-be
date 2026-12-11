@@ -9,7 +9,7 @@ import {
   isAwaitingOutcome,
 } from './consultation-lifecycle.rules';
 import { ConsultationEvent } from './entities/consultation-event.entity';
-import { Consultation } from './entities/consultation.entity';
+import { Consultation, paidAmountOf } from './entities/consultation.entity';
 import { ConsultationStatus } from './enums/consultation.enums';
 
 export interface MappingRules {
@@ -91,6 +91,22 @@ function toConsultationBase(consultation: Consultation, lawyerUserId: number) {
   };
 }
 
+// A voucher spent on it (accountant-voucher.md § B4, B7): what it took off,
+// what the client paid and which voucher, as the client's detail page and
+// the admin's show it. The voucher's name needs userVoucher.campaign
+// loaded; without it (just booked, or the voucher gone) it is null.
+function voucherPart(consultation: Consultation) {
+  const campaign = consultation.userVoucher?.campaign;
+  return {
+    discountAmount: consultation.discountAmount,
+    paidAmount: paidAmountOf(consultation),
+    voucher:
+      consultation.discountAmount > 0 && campaign
+        ? { name: campaign.name, code: campaign.code }
+        : null,
+  };
+}
+
 // The client's view: who the lawyer is, and whether they can still cancel.
 export function toClientConsultation(
   consultation: Consultation,
@@ -99,6 +115,7 @@ export function toClientConsultation(
 ) {
   return {
     ...toConsultationBase(consultation, lawyer.userId),
+    ...voucherPart(consultation),
     lawyer: { slug: lawyer.slug, ...person(lawyer.user) },
     actions: {
       canCancel:
@@ -165,6 +182,7 @@ export function toAdminConsultation(consultation: Consultation, now: Date) {
   const lawyer = consultation.lawyerProfile;
   return {
     ...toConsultationBase(consultation, lawyer.userId),
+    ...voucherPart(consultation),
     client: adminPerson(consultation.user),
     lawyer: { slug: lawyer.slug, ...adminPerson(lawyer.user) },
     platformFeePercent: consultation.platformFeePercent,

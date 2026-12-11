@@ -141,7 +141,10 @@ class _ReportSheetState extends ConsumerState<ReportSheet> {
               Text(
                 dispute
                     ? l10n.consultationDisputeDescription(
-                        formatVnd(widget.consultation.price, l10n.localeName),
+                        formatVnd(
+                          widget.consultation.paidAmount,
+                          l10n.localeName,
+                        ),
                       )
                     : l10n.consultationReportDescription,
                 style: theme.textTheme.bodyMedium,

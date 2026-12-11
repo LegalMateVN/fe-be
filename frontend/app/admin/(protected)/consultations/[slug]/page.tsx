@@ -137,6 +137,25 @@ export default function AdminConsultationPage() {
         <h2 className="mb-3 text-lg font-semibold">{t("adminConsultations.money")}</h2>
         <dl className="space-y-2.5 text-sm" data-testid="consultation-money">
           <InfoRow label={t("adminConsultations.price")}>{formatVnd(consultation.price, locale)}</InfoRow>
+          {consultation.discountAmount > 0 && (
+            <>
+              <InfoRow
+                label={
+                  consultation.voucher
+                    ? interpolate(t("consultationVoucher.discountNamed"), {
+                        name: consultation.voucher.code ?? consultation.voucher.name,
+                      })
+                    : t("consultationVoucher.discount")
+                }
+              >
+                −{formatVnd(consultation.discountAmount, locale)}
+                <span className="ml-1.5 text-xs text-muted-foreground">{t("consultationVoucher.fundPaid")}</span>
+              </InfoRow>
+              <InfoRow label={t("consultationVoucher.clientPaid")}>
+                {formatVnd(consultation.paidAmount, locale)}
+              </InfoRow>
+            </>
+          )}
           <InfoRow
             label={interpolate(t("adminConsultations.fee"), {
               percent: consultation.platformFeePercent,

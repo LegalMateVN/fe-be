@@ -2574,6 +2574,53 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get bookingVoucherTitle => 'Voucher';
+
+  @override
+  String get bookingVoucherNone => 'No voucher';
+
+  @override
+  String get bookingVoucherEmpty => 'You have no usable voucher.';
+
+  @override
+  String get bookingVoucherLoadError =>
+      'Could not load your vouchers. You can still book without one.';
+
+  @override
+  String get bookingVoucherBest => 'Best deal';
+
+  @override
+  String get bookingVoucherAdd => 'Add';
+
+  @override
+  String get bookingVoucherOver => 'The offer has ended or run out';
+
+  @override
+  String get bookingVoucherMode => 'Not for this kind of consultation';
+
+  @override
+  String get bookingVoucherFirstOnly => 'First booking only';
+
+  @override
+  String bookingVoucherMinPrice(String amount) {
+    return 'For services from $amount';
+  }
+
+  @override
+  String get bookingVoucherToPay => 'To pay';
+
+  @override
+  String get voucherServicePrice => 'Service price';
+
+  @override
+  String get voucherDiscount => 'Discount (voucher)';
+
+  @override
+  String voucherDiscountNamed(String name) {
+    return 'Discount (voucher $name)';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

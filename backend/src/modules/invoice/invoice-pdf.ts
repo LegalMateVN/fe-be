@@ -30,7 +30,10 @@ export interface InvoicePdfData {
   buyerName: string;
   buyerEmail: string;
   itemName: string;
+  // After a voucher's discount, which has its own line (0 without one).
   amountBeforeTax: number;
+  discountAmount: number;
+  discountLabel: string | null;
   vatPercent: number;
   vatAmount: number;
   totalAmount: number;
@@ -209,6 +212,8 @@ function field(
 }
 
 function itemsTable(data: InvoicePdfData): Content {
+  // The service at its full price, before VAT.
+  const servicePrice = data.amountBeforeTax + data.discountAmount;
   const head = (text: string) => ({
     text,
     bold: true,
@@ -248,9 +253,24 @@ function itemsTable(data: InvoicePdfData): Content {
           data.itemName,
           { text: 'Lượt', alignment: 'center' },
           { text: '1', alignment: 'center' },
-          money(data.amountBeforeTax),
-          money(data.amountBeforeTax),
+          money(servicePrice),
+          money(servicePrice),
         ],
+        // A voucher (accountant-voucher.md § B5): chiết khấu thương mại,
+        // before VAT, so "Cộng tiền hàng" and the VAT are on the price as
+        // discounted.
+        ...(data.discountAmount > 0
+          ? [
+              [
+                { text: '2', alignment: 'center' as const },
+                `Chiết khấu thương mại (${data.discountLabel ?? 'Voucher'})`,
+                '',
+                '',
+                '',
+                money(-data.discountAmount),
+              ],
+            ]
+          : []),
         totalRow('Cộng tiền hàng:', data.amountBeforeTax),
         totalRow(
           `Thuế suất GTGT: ${formatPercent(data.vatPercent)}  —  Tiền thuế GTGT:`,

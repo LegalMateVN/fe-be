@@ -73,3 +73,29 @@ class MyVoucher {
     usedAt: DateTime.tryParse('${json['usedAt'] ?? ''}'),
   );
 }
+
+// One of the client's vouchers at the booking step (GET
+// /consultations/voucher-options, V3): what it would take off this hire,
+// or why it can't be used ('over', 'notStarted', 'mode',
+// 'firstBookingOnly', 'minPrice').
+class VoucherOption {
+  const VoucherOption({
+    required this.voucher,
+    required this.discountAmount,
+    this.unusableReason,
+  });
+
+  final MyVoucher voucher;
+  // 0 when it can't be used.
+  final int discountAmount;
+  final String? unusableReason;
+
+  int get id => voucher.id;
+  bool get usable => unusableReason == null;
+
+  factory VoucherOption.fromJson(Map<String, dynamic> json) => VoucherOption(
+    voucher: MyVoucher.fromJson(json),
+    discountAmount: (json['discountAmount'] as num?)?.toInt() ?? 0,
+    unusableReason: json['unusableReason'] as String?,
+  );
+}

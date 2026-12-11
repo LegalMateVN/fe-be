@@ -48,7 +48,7 @@ class BookingSentView extends StatelessWidget {
           l10n.bookingSuccessBody(
             booked.lawyer.name ?? lawyerName,
             formatDateTime(booked.respondBy),
-            formatVnd(booked.price, l10n.localeName),
+            formatVnd(booked.paidAmount, l10n.localeName),
           ),
           textAlign: TextAlign.center,
           style: theme.textTheme.bodyMedium,

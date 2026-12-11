@@ -74,7 +74,7 @@ class _LawyerAbsenceCardState extends ConsumerState<LawyerAbsenceCard> {
 
   Future<void> _cancel() async {
     final l10n = AppLocalizations.of(context);
-    final amount = formatVnd(widget.consultation.price, l10n.localeName);
+    final amount = formatVnd(widget.consultation.paidAmount, l10n.localeName);
     final confirmed = await showConfirmDialog(
       context,
       title: l10n.consultationAbsenceConfirmTitle,
@@ -103,7 +103,7 @@ class _LawyerAbsenceCardState extends ConsumerState<LawyerAbsenceCard> {
     final l10n = AppLocalizations.of(context);
     final p = context.palette;
     final theme = Theme.of(context);
-    final amount = formatVnd(widget.consultation.price, l10n.localeName);
+    final amount = formatVnd(widget.consultation.paidAmount, l10n.localeName);
     return AppCard(
       key: const Key('consultation.absence'),
       color: p.warningSoft,

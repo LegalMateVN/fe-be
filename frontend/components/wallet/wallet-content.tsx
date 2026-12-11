@@ -223,42 +223,46 @@ function TransactionRow({ transaction }: { transaction: WalletTransaction }) {
           <ArrowUpRight className="size-4" />
         )}
       </span>
+      {/* Two rows — label | amount, then time + badge | balance — so the
+          wide balance never squeezes the label onto extra lines. */}
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="min-w-0 text-sm font-medium">
             {t(WALLET_TRANSACTION_LABEL[transaction.type])}
-          </span>
-          {isPending && (
-            <Badge variant="outline" className="text-[11px]">
-              {t("wallet.pendingBadge")}
-            </Badge>
-          )}
+          </p>
+          <p
+            className={cn(
+              "text-sm font-semibold whitespace-nowrap tabular-nums",
+              isCredit
+                ? "text-emerald-700 dark:text-emerald-300"
+                : "text-foreground",
+            )}
+          >
+            {isCredit ? "+" : "−"}
+            {formatVnd(transaction.amount, locale)}
+          </p>
         </div>
         {transaction.note && (
           <p className="mt-0.5 break-words text-xs text-muted-foreground">
             {transaction.note}
           </p>
         )}
-        <p className="mt-0.5 text-xs text-muted-foreground">
-          {formatDateTime(transaction.createdAt, locale)}
-        </p>
-      </div>
-      <div className="shrink-0 text-right">
-        <p
-          className={cn(
-            "text-sm font-semibold tabular-nums",
-            isCredit
-              ? "text-emerald-700 dark:text-emerald-300"
-              : "text-foreground",
-          )}
-        >
-          {isCredit ? "+" : "−"}
-          {formatVnd(transaction.amount, locale)}
-        </p>
-        <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-          {t(isPending ? "wallet.pendingAfter" : "wallet.balanceAfter")}{" "}
-          {formatVnd(transaction.balanceAfter, locale)}
-        </p>
+        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <span className="flex items-center gap-2">
+            <span className="whitespace-nowrap">
+              {formatDateTime(transaction.createdAt, locale)}
+            </span>
+            {isPending && (
+              <Badge variant="outline" className="text-[11px]">
+                {t("wallet.pendingBadge")}
+              </Badge>
+            )}
+          </span>
+          <span className="ml-auto whitespace-nowrap tabular-nums">
+            {t(isPending ? "wallet.pendingAfter" : "wallet.balanceAfter")}{" "}
+            {formatVnd(transaction.balanceAfter, locale)}
+          </span>
+        </div>
       </div>
     </li>
   );

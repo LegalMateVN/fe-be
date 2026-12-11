@@ -220,7 +220,7 @@ export function LawyersSection({
             }}
           >
             {items === undefined && !failed && (
-              <div className="grid grid-cols-1 gap-5 p-1 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-5 p-1 sm:grid-cols-2 xl:grid-cols-4">
                 {Array.from({ length: 4 }, (_, i) => (
                   <Skeleton key={i} className="h-80 rounded-2xl" />
                 ))}
@@ -251,7 +251,7 @@ export function LawyersSection({
                 data-testid="home-lawyers-page"
                 data-page={page}
                 className={cn(
-                  "grid auto-rows-fr grid-cols-1 gap-5 p-1 duration-300 animate-in fade-in sm:grid-cols-2 lg:grid-cols-4",
+                  "grid auto-rows-fr grid-cols-1 gap-5 p-1 duration-300 animate-in fade-in sm:grid-cols-2 xl:grid-cols-4",
                   direction > 0 ? "slide-in-from-right-8" : "slide-in-from-left-8",
                 )}
               >

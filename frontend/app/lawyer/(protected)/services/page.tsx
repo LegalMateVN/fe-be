@@ -182,7 +182,7 @@ export default function LawyerServicesPage() {
                   !service.isActive && "bg-muted/50",
                 )}
               >
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
                   <div className={cn("min-w-0 flex-1", !service.isActive && "opacity-60")}>
                     <div className="flex flex-wrap items-center gap-2">
                       <h2 className="font-semibold">{service.name}</h2>
@@ -217,13 +217,13 @@ export default function LawyerServicesPage() {
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between gap-3 border-t pt-3 sm:flex-col sm:items-end sm:border-0 sm:pt-0">
-                    <span className="flex flex-col sm:items-end">
+                  <div className="flex items-center justify-between gap-3 border-t pt-3 lg:flex-col lg:items-end lg:border-0 lg:pt-0">
+                    <span className="flex flex-col lg:items-end">
                       <span className="text-lg font-semibold whitespace-nowrap text-primary">
                         {formatVnd(service.price, locale)}
                       </span>
                       <span
-                        className="text-xs text-muted-foreground sm:max-w-64 sm:text-right"
+                        className="text-xs text-muted-foreground lg:max-w-64 lg:text-right"
                         data-testid="service-you-receive"
                       >
                         {youReceiveText(service.price, data.rules, t, locale)}

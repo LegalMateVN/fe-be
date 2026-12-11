@@ -76,7 +76,7 @@ export default function AdminReportsPage() {
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div role="tablist" className="inline-flex gap-1 rounded-lg border bg-card p-1">
+        <div role="tablist" className="inline-flex flex-wrap gap-1 rounded-lg border bg-card p-1">
           {TABS.map((tab) => (
             <button
               key={tab.value}

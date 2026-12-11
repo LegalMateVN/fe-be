@@ -164,9 +164,14 @@ export default function AdminConsultationPage() {
             {formatVnd(consultation.platformFee, locale)}
             {hasNewLawyerFee(consultation) && (
               <span className="ml-1.5 text-xs text-muted-foreground">
-                {interpolate(t("newLawyerFee.adminNote"), {
-                  standard: consultation.standardFeePercent,
-                })}
+                {consultation.feePromotionName
+                  ? interpolate(t("feePromotion.adminNote"), {
+                      name: consultation.feePromotionName,
+                      standard: consultation.standardFeePercent,
+                    })
+                  : interpolate(t("newLawyerFee.adminNote"), {
+                      standard: consultation.standardFeePercent,
+                    })}
               </span>
             )}
           </InfoRow>

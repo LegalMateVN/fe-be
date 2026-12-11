@@ -16,6 +16,7 @@ import {
   AvailabilityStatus,
   VerificationStatus,
 } from '../lawyer/enums/lawyer.enums';
+import { FeePromotionService } from '../fee-promotion/fee-promotion.service';
 import { hireFee } from '../lawyer/lawyer-fee.rules';
 import { isExclusionViolation } from '../lawyer/lawyer.mapper';
 import { NotificationType } from '../notification/enums/notification-type.enum';
@@ -80,6 +81,7 @@ export class ConsultationBookingService {
     private readonly conversationService: ConversationService,
     private readonly hintPublisher: HintPublisherService,
     private readonly userVoucherService: UserVoucherService,
+    private readonly feePromotionService: FeePromotionService,
   ) {}
 
   // The booking step's voucher list (accountant-voucher.md § B4 step 4):
@@ -97,6 +99,11 @@ export class ConsultationBookingService {
       service.lawyerProfile,
       settings.platformFeePercent,
       now,
+      await this.feePromotionService.offersFor(
+        this.dataSource.manager,
+        service.lawyerProfile.id,
+        now,
+      ),
     );
     const { platformFee } = splitPrice(service.price, fee.platformFeePercent);
     return this.userVoucherService.optionsFor(clientId, {
@@ -329,7 +336,21 @@ export class ConsultationBookingService {
   ): Promise<Consultation> {
     const { clientId, service, settings } = request;
     const lawyer = service.lawyerProfile;
-    const fee = hireFee(lawyer, settings.platformFeePercent, request.now);
+    // The lowest fee running for the lawyer (§ B8): a fee programme's
+    // limit is counted under a lock on the lawyer's member rows.
+    const fee = hireFee(
+      lawyer,
+      settings.platformFeePercent,
+      request.now,
+      await this.feePromotionService.offersFor(
+        manager,
+        lawyer.id,
+        request.now,
+        {
+          lock: true,
+        },
+      ),
+    );
     const { platformFee, lawyerEarning } = splitPrice(
       service.price,
       fee.platformFeePercent,
@@ -375,6 +396,7 @@ export class ConsultationBookingService {
         price: service.price,
         platformFeePercent: fee.platformFeePercent,
         standardFeePercent: fee.standardFeePercent,
+        feePromotionId: fee.feePromotionId,
         platformFee,
         lawyerEarning,
         userVoucherId: voucher?.userVoucherId ?? null,

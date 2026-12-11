@@ -13,7 +13,8 @@ import '../ui/app_card.dart';
 
 // The new-lawyer fee while it runs (accountant-voucher.md § B8 L1), the
 // web's new-lawyer-fee-card.tsx: the lower fee, when it stops and a
-// countdown. Gone at the end, never shown to a lawyer without one.
+// countdown. Gone at the end, never shown to a lawyer without one. Under
+// it, each fee programme the lawyer is in that lowers their fee now (L2).
 class NewLawyerFeeCard extends ConsumerWidget {
   const NewLawyerFeeCard({super.key, required this.onTap});
 
@@ -21,9 +22,95 @@ class NewLawyerFeeCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final fee = ref.watch(myLawyerFeeProvider).value?.newLawyerFee;
-    if (fee == null) return const SizedBox.shrink();
-    return _Countdown(fee: fee, onTap: onTap);
+    final myFee = ref.watch(myLawyerFeeProvider).value;
+    if (myFee == null) return const SizedBox.shrink();
+    final fee = myFee.newLawyerFee;
+    final now = DateTime.now();
+    final programmes = [
+      for (final offer in myFee.feePromotions)
+        if (offer.endsAt.isAfter(now)) offer,
+    ];
+    if (fee == null && programmes.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (fee != null) _Countdown(fee: fee, onTap: onTap),
+        for (final offer in programmes)
+          _Programme(
+            offer: offer,
+            standardPercent: myFee.platformFeePercent,
+            onTap: onTap,
+          ),
+      ],
+    );
+  }
+}
+
+class _Programme extends StatelessWidget {
+  const _Programme({
+    required this.offer,
+    required this.standardPercent,
+    required this.onTap,
+  });
+
+  final FeePromotionOffer offer;
+  final num standardPercent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final p = context.palette;
+    final theme = Theme.of(context);
+    final percent = _percent(offer.percent);
+    final max = offer.maxConsultations;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.md),
+      child: AppCard(
+        key: Key('lawyer.feePromotion.${offer.id}'),
+        bordered: false,
+        shadow: true,
+        onTap: onTap,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: p.brand.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(Radii.sm),
+              ),
+              child: Icon(Icons.percent_rounded, color: p.brand, size: 24),
+            ),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.feePromotionCardTitle(offer.name, percent),
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      l10n.feePromotionCardBody(
+                        percent,
+                        formatFeeEnd(offer.endsAt),
+                        _percent(standardPercent),
+                      ),
+                      if (max != null)
+                        l10n.feePromotionCardLimit(max, offer.remaining ?? 0),
+                    ].join(' '),
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

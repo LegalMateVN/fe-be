@@ -35,6 +35,8 @@ const ACCOUNTANT_PAGES = [
   "/admin/vouchers",
   // Who did what with the money (§ A3).
   "/admin/audit-logs",
+  // Lower fees for lawyers lower revenue (§ B8 L2); the admin makes them.
+  "/admin/fee-promotions",
 ];
 
 // The platform's own people, who work in /admin.

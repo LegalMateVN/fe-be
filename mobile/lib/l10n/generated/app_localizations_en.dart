@@ -2621,6 +2621,51 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String feePromotionLabel(String percent, String name) {
+    return '$percent% fee · $name';
+  }
+
+  @override
+  String feePromotionYouReceive(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    String after,
+    String afterKeep,
+  ) {
+    return 'You receive $amount ($keep) under “$name” until $endsAt, then $after ($afterKeep)';
+  }
+
+  @override
+  String feePromotionYouReceiveLimited(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    int remaining,
+    String after,
+    String afterKeep,
+  ) {
+    return 'You receive $amount ($keep) under “$name” until $endsAt ($remaining consultations left), then $after ($afterKeep)';
+  }
+
+  @override
+  String feePromotionCardTitle(String name, String percent) {
+    return '“$name”: the platform fee is only $percent%';
+  }
+
+  @override
+  String feePromotionCardBody(String percent, String endsAt, String standard) {
+    return 'Clients who hire you before $endsAt are charged a $percent% fee, even if the consultation takes place later. After that the fee is $standard%.';
+  }
+
+  @override
+  String feePromotionCardLimit(int max, int remaining) {
+    return 'For up to $max of your consultations; $remaining left.';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override

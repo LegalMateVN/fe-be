@@ -4508,6 +4508,57 @@ abstract class AppLocalizations {
   /// **'Giảm giá (voucher {name})'**
   String voucherDiscountNamed(String name);
 
+  /// Earnings and consultation: the fee of a fee programme, with its name.
+  ///
+  /// In vi, this message translates to:
+  /// **'phí {percent}% · {name}'**
+  String feePromotionLabel(String percent, String name);
+
+  /// Services: what the lawyer receives while a fee programme runs.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn nhận được {amount} ({keep}) theo chương trình “{name}” đến {endsAt}, sau đó {after} ({afterKeep})'**
+  String feePromotionYouReceive(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    String after,
+    String afterKeep,
+  );
+
+  /// Services: the same for a programme with a per-lawyer limit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn nhận được {amount} ({keep}) theo chương trình “{name}” đến {endsAt} (còn {remaining} phiên), sau đó {after} ({afterKeep})'**
+  String feePromotionYouReceiveLimited(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    int remaining,
+    String after,
+    String afterKeep,
+  );
+
+  /// Lawyer home: a fee programme the lawyer is in.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình “{name}”: phí nền tảng chỉ {percent}%'**
+  String feePromotionCardTitle(String name, String percent);
+
+  /// Lawyer home: the programme's terms.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách thuê bạn trước {endsAt} được tính phí {percent}%, kể cả khi phiên diễn ra sau. Sau đó phí là {standard}%.'**
+  String feePromotionCardBody(String percent, String endsAt, String standard);
+
+  /// Lawyer home: the programme's per-lawyer limit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Áp dụng cho tối đa {max} phiên của bạn, còn {remaining} phiên.'**
+  String feePromotionCardLimit(int max, int remaining);
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:

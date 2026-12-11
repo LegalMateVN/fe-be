@@ -84,7 +84,9 @@ String? lawyerAreaNotificationTarget(
   if (_practiceTypes.contains(type)) return Routes.lawyerPractice;
   // The new-lawyer fee's notices open the services, where the lawyer
   // sees what they receive (as the web's bell).
-  if (type.startsWith('new_lawyer_fee_')) return Routes.lawyerServices;
+  if (type.startsWith('new_lawyer_fee_') || type.startsWith('fee_promotion_')) {
+    return Routes.lawyerServices;
+  }
   final data = notification.data;
   final slug = data['consultationSlug'];
   final room = data['conversationSlug'];

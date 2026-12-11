@@ -87,9 +87,10 @@ export interface ClientConsultation extends ConsultationBase, ConsultationVouche
 export interface LawyerConsultation extends ConsultationBase {
   client: ConsultationPerson;
   // The fee charged and the standard one at hire time: lower while the
-  // new-lawyer fee ran.
+  // new-lawyer fee or a fee programme ran (the programme's name then).
   platformFeePercent: number;
   standardFeePercent: number;
+  feePromotionName: string | null;
   platformFee: number;
   lawyerEarning: number;
   // When a released earning becomes withdrawable.
@@ -193,6 +194,7 @@ export interface AdminConsultation
   lawyer: AdminConsultationPerson & { slug: string };
   platformFeePercent: number;
   standardFeePercent: number;
+  feePromotionName: string | null;
   platformFee: number;
   lawyerEarning: number;
   settleAt: string | null;

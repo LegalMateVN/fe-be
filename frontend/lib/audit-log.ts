@@ -36,6 +36,8 @@ export const AUDIT_ACTION_LABEL: Record<string, TranslationKey> = {
   "voucher_campaign.ended": "auditLog.action.campaignEnded",
   "voucher_campaign.finished": "auditLog.action.campaignFinished",
   "voucher_campaign.granted": "auditLog.action.campaignGranted",
+  "lawyer_fee_promotion.created": "auditLog.action.feePromotionCreated",
+  "lawyer_fee_promotion.ended": "auditLog.action.feePromotionEnded",
 };
 
 export const AUDIT_TARGET_LABEL: Record<string, TranslationKey> = {
@@ -48,6 +50,7 @@ export const AUDIT_TARGET_LABEL: Record<string, TranslationKey> = {
   promotion_fund: "auditLog.target.promotionFund",
   promotion_funding: "auditLog.target.promotionFunding",
   voucher_campaign: "auditLog.target.voucherCampaign",
+  lawyer_fee_promotion: "auditLog.target.feePromotion",
 };
 
 const ROLE_LABEL: Record<string, TranslationKey> = {

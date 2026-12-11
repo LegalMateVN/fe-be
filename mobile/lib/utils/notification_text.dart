@@ -25,6 +25,10 @@ String notificationText(
     key = role == UserRole.lawyer
         ? 'consultationNoShowLawyer'
         : 'consultationNoShowClient';
+  } else if (notification.type == 'fee_promotion_joined' &&
+      data['maxConsultations'] is num) {
+    // A fee programme with a limit says how many consultations it covers.
+    key = 'feePromotionJoinedLimited';
   } else {
     key = notificationTextKeys[notification.type] ?? 'generic';
   }

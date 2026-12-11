@@ -357,10 +357,24 @@ export interface NewLawyerFee {
   endsAt: string;
 }
 
-// GET /lawyers/me/fee: what a client hiring the lawyer now is charged.
+// A fee programme the lawyer is in (§ B8 L2) that lowers their fee now.
+export interface FeePromotionOffer {
+  id: number;
+  name: string;
+  percent: number;
+  endsAt: string;
+  // The lawyer's limit at this fee and what is left; null = no limit.
+  maxConsultations: number | null;
+  remaining: number | null;
+}
+
+// GET /lawyers/me/fee: what a client hiring the lawyer now is charged —
+// the lowest of the standard fee, the new-lawyer fee and the programmes.
 export interface MyLawyerFee {
   platformFeePercent: number;
   newLawyerFee: NewLawyerFee | null;
+  // Lowest first.
+  feePromotions: FeePromotionOffer[];
 }
 
 export interface MyServicesResponse {
@@ -374,6 +388,8 @@ export interface MyServicesResponse {
     platformFeePercent: number;
     // The new-lawyer fee while it runs, else null.
     newLawyerFee: NewLawyerFee | null;
+    // Fee programmes that lower it now, lowest first.
+    feePromotions: FeePromotionOffer[];
   };
   // Users only see services and hours once the profile is approved; until
   // then /lawyer/preview shows how they will look.

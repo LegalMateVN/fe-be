@@ -569,6 +569,25 @@ const vi = {
   'voucher.instantOnly': 'Voucher này chỉ dùng cho tư vấn ngay',
   'voucher.belowMinPrice':
     'Gói dịch vụ chưa đủ giá tối thiểu để dùng voucher này',
+
+  // fee programmes for lawyers (accountant-voucher.md § B8 L2)
+  'feePromotion.notFound': 'Không tìm thấy chương trình phí',
+  'feePromotion.nameRequired': 'Vui lòng nhập tên chương trình (3–160 ký tự)',
+  'feePromotion.feeInvalid': 'Phí ưu đãi phải từ 0,01% đến 99,99%',
+  'feePromotion.feeNotLower':
+    'Phí ưu đãi phải thấp hơn phí nền tảng chuẩn hiện tại ({standard}%)',
+  'feePromotion.periodInvalid':
+    'Thời gian kết thúc phải sau thời gian bắt đầu và sau thời điểm hiện tại',
+  'feePromotion.periodTooLong': 'Một chương trình kéo dài tối đa {days} ngày',
+  'feePromotion.audienceInvalid': 'Đối tượng không hợp lệ',
+  'feePromotion.practiceAreasRequired': 'Vui lòng chọn ít nhất một lĩnh vực',
+  'feePromotion.practiceAreaNotFound': 'Có lĩnh vực không tồn tại',
+  'feePromotion.emailsRequired': 'Vui lòng nhập ít nhất một email luật sư',
+  'feePromotion.emailsTooMany': 'Tối đa {max} email mỗi chương trình',
+  'feePromotion.emailInvalid': 'Danh sách có email không hợp lệ',
+  'feePromotion.noLawyerFound': 'Không email nào là của luật sư đã được duyệt',
+  'feePromotion.maxInvalid': 'Số phiên tối đa phải từ 1 đến {max}',
+  'feePromotion.alreadyEnded': 'Chương trình này đã kết thúc',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -1146,6 +1165,25 @@ const en: Record<keyof typeof vi, string> = {
   'voucher.instantOnly': 'This voucher is for instant consultations only',
   'voucher.belowMinPrice':
     "This service's price is below the voucher's minimum",
+
+  // fee programmes for lawyers (accountant-voucher.md § B8 L2)
+  'feePromotion.notFound': 'Fee programme not found',
+  'feePromotion.nameRequired': 'Enter a programme name (3–160 characters)',
+  'feePromotion.feeInvalid': 'The fee must be between 0.01% and 99.99%',
+  'feePromotion.feeNotLower':
+    'The fee must be below the current standard platform fee ({standard}%)',
+  'feePromotion.periodInvalid':
+    'The end must be after the start and in the future',
+  'feePromotion.periodTooLong': 'A programme lasts at most {days} days',
+  'feePromotion.audienceInvalid': 'Invalid audience',
+  'feePromotion.practiceAreasRequired': 'Choose at least one practice area',
+  'feePromotion.practiceAreaNotFound': 'A practice area does not exist',
+  'feePromotion.emailsRequired': "Enter at least one lawyer's email",
+  'feePromotion.emailsTooMany': 'At most {max} emails per programme',
+  'feePromotion.emailInvalid': 'The list has an invalid email',
+  'feePromotion.noLawyerFound': 'None of the emails is an approved lawyer',
+  'feePromotion.maxInvalid': 'The limit must be between 1 and {max}',
+  'feePromotion.alreadyEnded': 'This programme has already ended',
 };
 
 export type MessageKey = keyof typeof vi;

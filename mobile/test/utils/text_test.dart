@@ -69,6 +69,33 @@ void main() {
       notificationText(noShow, languageCode: 'vi', role: UserRole.user),
       contains('luật sư B không vào phòng'),
     );
+    // A fee programme with a limit says how many consultations it covers.
+    final joined = {
+      'name': 'Tháng đất đai',
+      'percent': 5,
+      'standardPercent': 10,
+      'endsAt': '2026-12-12T07:00:00.000Z',
+      'maxConsultations': null,
+    };
+    expect(
+      notificationText(
+        notification('fee_promotion_joined', joined),
+        languageCode: 'vi',
+        role: UserRole.lawyer,
+      ),
+      allOf(contains('chỉ 5%.'), isNot(contains('tối đa'))),
+    );
+    expect(
+      notificationText(
+        notification('fee_promotion_joined', {
+          ...joined,
+          'maxConsultations': 3,
+        }),
+        languageCode: 'vi',
+        role: UserRole.lawyer,
+      ),
+      contains('chỉ 5% cho tối đa 3 phiên.'),
+    );
     expect(
       notificationText(
         notification('something_new', {}),

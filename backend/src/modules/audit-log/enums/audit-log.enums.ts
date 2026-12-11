@@ -9,6 +9,7 @@ export enum AuditTargetType {
   USER = 'user',
   REPORT = 'report',
   PLATFORM_SETTINGS = 'platform_settings',
+  LAWYER_FEE_PROMOTION = 'lawyer_fee_promotion',
   // ── Hùng ──
   WITHDRAWAL = 'withdrawal',
   PAYOUT_BATCH = 'payout_batch',
@@ -25,6 +26,8 @@ export enum AuditAction {
   REPORT_DISPUTE_DISMISSED = 'report.dispute_dismissed',
   PLATFORM_SETTINGS_UPDATED = 'platform_settings.updated',
   VOUCHER_CAMPAIGN_GRANTED = 'voucher_campaign.granted',
+  LAWYER_FEE_PROMOTION_CREATED = 'lawyer_fee_promotion.created',
+  LAWYER_FEE_PROMOTION_ENDED = 'lawyer_fee_promotion.ended',
   // ── Hùng ──
   WITHDRAWAL_PAYOUT_SENT = 'withdrawal.payout_sent',
   WITHDRAWAL_PAYOUT_SUCCEEDED = 'withdrawal.payout_succeeded',

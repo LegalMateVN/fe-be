@@ -54,7 +54,7 @@ trước chữ ký hàm** (mục 0.3) để Hùng code theo luôn, không phải
 | V2 | Hoàng | Phát voucher + "Ví voucher" (§ B4 bước 3): `UserVouchers`, nhập mã, phát theo đối tượng, thông báo; web + app | V1 | ✅ fe-be PR #172 (migration 072). Xem § B4 "Đã làm (V2)" |
 | V3 | Hoàng | Dùng voucher khi thuê (§ B4 bước 4–5, B5, B6): đặt lịch + tư vấn ngay, trả voucher khi phiên huỷ, hoá đơn có dòng giảm giá; web + app; mở rộng `money-loop.e2e-spec.ts` | V1, V2 |✅ fe-be PR #173 (migration 073). Xem § B4 "Đã làm (V3)" |
 | V4 | **Hùng** | Báo cáo voucher + "Phí đã miễn giảm" (§ B7, B8): chi phí theo chiến dịch / tháng, cặp khách–luật sư dùng voucher nhiều, Excel | V3, L1 | ⏳ |
-| L2 | Hoàng | Chương trình phí chọn lọc (§ B8 L2): `LawyerFeePromotions`, lấy % thấp nhất | L1 | ⏳ |
+| L2 | Hoàng | Chương trình phí chọn lọc (§ B8 L2): `LawyerFeePromotions`, lấy % thấp nhất | L1 | ✅ fe-be PR #174 (migration 074). Xem § B8 "Đã làm (L2)" |
 
 Mỗi bước là **một PR vào `develop`**, có migration riêng (nếu cần) và test.
 Mở PR thì đổi ⏳ thành "✅ fe-be PR #N" ở bảng trên.
@@ -141,12 +141,13 @@ khi lưu phiên, nên V3 truyền `platformFee` của chính phiên đó vào
 và `standardFeePercent` (chuẩn lúc thuê, phiên cũ = bằng nhau). Phần nền tảng
 đã miễn của một phiên = `splitPrice(price, standardFeePercent).platformFee −
 platformFee`; `platformFeePercent < standardFeePercent` = phiên có ưu đãi.
-`feePromotionId` (chương trình nào) thêm ở L2; tới lúc đó phiên ưu đãi mà
-không có `feePromotionId` là ưu đãi luật sư mới.
+`feePromotionId` (chương trình nào, có từ L2): phiên ưu đãi mà
+`feePromotionId` null là ưu đãi luật sư mới; khác null thì gom theo
+`LawyerFeePromotions.name`.
 
 ### 0.4. Quy tắc tránh đụng nhau
 
-- **Migration**: số tiếp theo là **074**. Trước khi mở PR, pull `develop` rồi
+- **Migration**: số tiếp theo là **075**. Trước khi mở PR, pull `develop` rồi
   đổi số migration của mình thành số trống kế tiếp.
 - **File chung**:
   - `global/globalEnum.ts`, `i18n/messages.ts`, `app.module.ts`, messages
@@ -735,6 +736,52 @@ luật sư lĩnh vực đất đai"):
 - Điều khoản luật sư: thêm một câu (`{{newLawyerFeeNote}}`, rỗng khi tắt).
 - Playwright `e2e/helpers.ts` `createApprovedLawyer` gỡ ưu đãi của luật sư
   vừa duyệt (trừ `keepNewLawyerFee`), để các spec cũ vẫn tính phí 10%.
+
+**Đã làm (L2, PR #174, migration 074):**
+- Bảng `LawyerFeePromotions` (tên, mô tả, `feePercent` 0,01–99,99 và phải
+  thấp hơn phí chuẩn lúc tạo, `startsAt` / `endsAt` tối đa 366 ngày, đối tượng
+  `all` / `practice_areas` / `lawyers`, `maxConsultationsPerLawyer` null =
+  không giới hạn, `endedAt` khi admin kết thúc sớm) +
+  `LawyerFeePromotionPracticeAreas` + `LawyerFeePromotionMembers` (thành viên
+  + ba cột `…SentAt`). `Consultations.feePromotionId` (SET NULL).
+- Trạng thái (sắp chạy / đang chạy / đã kết thúc) tính từ thời gian, không
+  lưu. Tạo xong **không sửa được**; chỉ kết thúc sớm (`POST /admin/fee-promotions/:id/end`).
+- Thành viên: chương trình theo danh sách email ghi thành viên lúc tạo (chỉ
+  luật sư đã duyệt; email không tìm thấy trả về `notFound`, không có ai thì
+  400). Chương trình "tất cả" / "theo lĩnh vực" do cron mỗi phút
+  (`FeePromotionNoticeService`) kéo luật sư đã duyệt vào khi đang chạy, nên
+  luật sư được duyệt giữa chừng cũng vào.
+- Thông báo `fee_promotion_joined` / `_ending` (24 giờ trước khi hết; còn dưới
+  24 giờ thì gửi cùng lúc vào) / `_ended` (chỉ khi admin kết thúc sớm): chuông
+  + push app theo chuông, **không email**. Chương trình theo danh sách chỉ báo
+  khi bắt đầu chạy.
+- Chọn phí lúc thuê (`hireFee`): lấy % thấp nhất trong phí chuẩn, ưu đãi luật
+  sư mới và các chương trình đang chạy còn suất; bằng nhau thì dùng ưu đãi
+  luật sư mới để không tốn suất. Suất = số phiên có `feePromotionId` ở trạng
+  thái đã thuê (`HIRED_CONSULTATION_STATUSES`); phiên huỷ / từ chối / hết hạn
+  trả suất. `createRequest` khoá dòng thành viên (`FOR UPDATE OF m`) nên hai
+  khách thuê cùng lúc không vượt suất.
+- API admin: `GET /admin/fee-promotions` (lọc trạng thái), `GET /:id`,
+  `GET /:id/lawyers` (đã dùng bao nhiêu suất, đã báo chưa) cho admin + kế toán;
+  `POST` và `POST /:id/end` chỉ admin. Nhật ký thao tác
+  `lawyer_fee_promotion.created` / `.ended`.
+- Luật sư: `GET /lawyers/me/fee` + `rules.feePromotions` (thấp nhất trước);
+  thẻ chương trình dưới thẻ luật sư mới (web `/lawyer` + trang dịch vụ, app);
+  cột "Bạn nhận được" ghi theo phí thấp nhất và phí kế tiếp. Phiên của luật
+  sư / admin và dòng thu nhập có `feePromotionName` ("5% · Tháng đất đai").
+- Web admin `/admin/fee-promotions` (kế toán xem, không tạo / kết thúc). E2E
+  backend `fee-promotion.e2e-spec.ts` không dùng đối tượng "tất cả" để khỏi
+  báo cho luật sư thật trong DB.
+- Đã chấp nhận: chương trình "tất cả" / "theo lĩnh vực" có hiệu lực với một
+  luật sư sau khi cron kéo họ vào (tối đa ~1 phút sau lúc bắt đầu / lúc duyệt /
+  lúc thêm lĩnh vực). Đã là thành viên thì giữ tới khi chương trình hết, kể cả
+  khi luật sư bỏ lĩnh vực đó. Phí xem trước ở bước xác nhận thuê (không khoá)
+  có thể khác lúc thuê thật nếu suất vừa hết / vừa trả (giống mốc hết ưu đãi
+  L1); số khách thật sự trả là `paidAmount` của phiên.
+- Chỉ dòng thành viên của chương trình **có giới hạn** bị khoá lúc thuê, để
+  các lần thuê cùng luật sư không phải xếp hàng khi không cần.
+- V4: "Phí đã miễn giảm" theo chương trình = gom `standardFeePercent −
+  platformFeePercent` theo `feePromotionId`.
 
 ---
 

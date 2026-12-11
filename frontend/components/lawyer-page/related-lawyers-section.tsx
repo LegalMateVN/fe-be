@@ -61,7 +61,7 @@ export function RelatedLawyersSection({ lawyer }: { lawyer: LawyerPublicProfile 
             <ArrowRight className="size-4" />
           </Link>
         </div>
-        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
           {items.map((item) => (
             <LawyerCard key={item.slug} lawyer={item} />
           ))}

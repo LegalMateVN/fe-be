@@ -122,7 +122,7 @@ function MyConsultations() {
                 time={formatConsultationTime(item.startAt, item.endAt, locale)}
                 status={item.status}
                 amountLabel={t("consultations.price")}
-                amount={formatVnd(item.price, locale)}
+                amount={formatVnd(item.paidAmount, locale)}
                 note={
                   item.status === "requested"
                     ? `${t("consultations.waitingUntil")} ${formatDateTime(item.respondBy, locale)}`

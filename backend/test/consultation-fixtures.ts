@@ -6,7 +6,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
 import { Role } from 'src/global/globalEnum';
 import { ConsultationModule } from 'src/modules/consultation/consultation.module';
-import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
+import {
+  Consultation,
+  paidAmountOf,
+} from 'src/modules/consultation/entities/consultation.entity';
 import { Conversation } from 'src/modules/conversation/entities/conversation.entity';
 import { SettlementStatus } from 'src/modules/consultation/enums/consultation.enums';
 import { LawyerAvailability } from 'src/modules/lawyer/entities/lawyer-availability.entity';
@@ -142,7 +145,8 @@ export class ConsultationFixtures {
         await wallets.refundConsultation(manager, {
           consultationId: consultation.id,
           userId: consultation.userId,
-          amount: consultation.price,
+          amount: paidAmountOf(consultation),
+          subsidy: consultation.discountAmount,
         });
       }
       if (consultations.length > 0) {
@@ -163,6 +167,12 @@ export class ConsultationFixtures {
         );
         await manager.query(
           `UPDATE "InvoiceSeries" s SET "lastNumber" = (SELECT max(i."number") FROM "Invoices" i WHERE i."series" = s."series")`,
+        );
+        // Vouchers spent on them point at them (RESTRICT); the spec
+        // deletes its campaigns, and the rest of their vouchers with them.
+        await manager.query(
+          `DELETE FROM "UserVouchers" WHERE "consultationId" = ANY($1)`,
+          [consultationIds],
         );
         await manager.delete(Consultation, {
           id: In(consultations.map((row) => row.id)),

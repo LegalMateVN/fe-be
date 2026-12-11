@@ -130,8 +130,26 @@ function MyConsultation() {
                 endAt={consultation.endAt}
                 channel={consultation.channel}
               />
+              {consultation.discountAmount > 0 && (
+                <>
+                  <InfoRow label={t("consultationVoucher.price")}>{formatVnd(consultation.price, locale)}</InfoRow>
+                  <InfoRow
+                    label={
+                      consultation.voucher
+                        ? interpolate(t("consultationVoucher.discountNamed"), {
+                            name: consultation.voucher.code ?? consultation.voucher.name,
+                          })
+                        : t("consultationVoucher.discount")
+                    }
+                  >
+                    <span className="text-emerald-700 dark:text-emerald-400" data-testid="consultation-discount">
+                      −{formatVnd(consultation.discountAmount, locale)}
+                    </span>
+                  </InfoRow>
+                </>
+              )}
               <InfoRow label={t("consultations.paid")}>
-                <span data-testid="consultation-price">{formatVnd(consultation.price, locale)}</span>
+                <span data-testid="consultation-price">{formatVnd(consultation.paidAmount, locale)}</span>
               </InfoRow>
             </dl>
             {consultation.mode === "instant" &&
@@ -199,7 +217,7 @@ function MyConsultation() {
         <ReasonDialog
           title={t("consultations.cancelTitle")}
           description={interpolate(t("consultations.cancelDescription"), {
-            amount: formatVnd(consultation.price, locale),
+            amount: formatVnd(consultation.paidAmount, locale),
           })}
           confirmLabel={t("consultations.cancelConfirm")}
           onConfirm={async (reason) => {
@@ -284,7 +302,7 @@ function ReportsSection({
           description={
             dialog === "dispute"
               ? interpolate(t("report.disputeDescription"), {
-                  amount: formatVnd(consultation.price, locale),
+                  amount: formatVnd(consultation.paidAmount, locale),
                 })
               : t("report.reportDescription")
           }
@@ -433,7 +451,7 @@ function clientNotice(
   t: (key: TranslationKey) => string,
   locale: Locale,
 ): React.ReactNode {
-  const amount = formatVnd(consultation.price, locale);
+  const amount = formatVnd(consultation.paidAmount, locale);
   const refunded = interpolate(t("consultations.refunded"), { amount });
   const reason = consultation.cancelReason && (
     <p>{interpolate(t("consultations.reason"), { reason: consultation.cancelReason })}</p>

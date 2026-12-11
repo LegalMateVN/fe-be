@@ -71,7 +71,15 @@ interface ConsultationBase {
   createdAt: string;
 }
 
-export interface ClientConsultation extends ConsultationBase {
+// A voucher spent on it (accountant-voucher.md § B4, V3): what it took off
+// and what the client paid. voucher is null without one (or when it is gone).
+export interface ConsultationVoucherPart {
+  discountAmount: number;
+  paidAmount: number;
+  voucher: { name: string; code: string | null } | null;
+}
+
+export interface ClientConsultation extends ConsultationBase, ConsultationVoucherPart {
   lawyer: ConsultationPerson & { slug: string };
   actions: { canCancel: boolean; cancelDeadline: string | null };
 }
@@ -177,7 +185,9 @@ export interface AdminConsultationPerson {
   isDeleted: boolean;
 }
 
-export interface AdminConsultation extends Omit<ConsultationBase, "cancelledBy"> {
+export interface AdminConsultation
+  extends Omit<ConsultationBase, "cancelledBy">,
+    ConsultationVoucherPart {
   cancelledBy: ConsultationActor | null;
   client: AdminConsultationPerson;
   lawyer: AdminConsultationPerson & { slug: string };
@@ -254,10 +264,13 @@ export interface ConsultationOutcomePayload {
 export interface CreateInstantConsultationPayload {
   serviceId: number;
   problemDescription: string;
+  // One of the client's vouchers; the backend works out the discount.
+  userVoucherId?: number;
 }
 
 export interface CreateConsultationPayload {
   serviceId: number;
   startAt: string;
   problemDescription: string;
+  userVoucherId?: number;
 }

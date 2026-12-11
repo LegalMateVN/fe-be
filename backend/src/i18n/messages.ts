@@ -560,6 +560,15 @@ const vi = {
   'voucher.emailsRequired': 'Vui lòng nhập ít nhất một email',
   'voucher.emailsTooMany': 'Mỗi lần phát tối đa {max} email',
   'voucher.emailInvalid': 'Danh sách có email không hợp lệ',
+
+  // hiring with a voucher (accountant-voucher.md V3)
+  'voucher.notFound': 'Không tìm thấy voucher trong Ví voucher của bạn',
+  'voucher.alreadyUsed': 'Voucher này đã được dùng',
+  'voucher.notStarted': 'Voucher chưa tới thời gian sử dụng',
+  'voucher.scheduledOnly': 'Voucher này chỉ dùng cho lịch hẹn đặt trước',
+  'voucher.instantOnly': 'Voucher này chỉ dùng cho tư vấn ngay',
+  'voucher.belowMinPrice':
+    'Gói dịch vụ chưa đủ giá tối thiểu để dùng voucher này',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -1128,6 +1137,15 @@ const en: Record<keyof typeof vi, string> = {
   'voucher.emailsRequired': 'Please enter at least one e-mail address',
   'voucher.emailsTooMany': 'At most {max} e-mail addresses at a time',
   'voucher.emailInvalid': 'The list has an invalid e-mail address',
+
+  // hiring with a voucher (accountant-voucher.md V3)
+  'voucher.notFound': 'This voucher is not in your vouchers',
+  'voucher.alreadyUsed': 'This voucher has already been used',
+  'voucher.notStarted': 'This voucher cannot be used yet',
+  'voucher.scheduledOnly': 'This voucher is for scheduled consultations only',
+  'voucher.instantOnly': 'This voucher is for instant consultations only',
+  'voucher.belowMinPrice':
+    "This service's price is below the voucher's minimum",
 };
 
 export type MessageKey = keyof typeof vi;

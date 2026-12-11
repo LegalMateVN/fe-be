@@ -23,7 +23,7 @@ class ConsultationNotice extends StatelessWidget {
     final style = Theme.of(context).textTheme.bodyMedium
         ?.copyWith(color: p.textPrimary);
     final refunded = l10n.consultationRefunded(
-      formatVnd(c.price, l10n.localeName),
+      formatVnd(c.paidAmount, l10n.localeName),
     );
     final reason = c.cancelReason == null || c.cancelReason!.isEmpty
         ? null

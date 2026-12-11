@@ -2,7 +2,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { t } from 'src/i18n/messages';
 import { EntityManager, Repository } from 'typeorm';
-import { Consultation } from '../consultation/entities/consultation.entity';
+import {
+  Consultation,
+  paidAmountOf,
+} from '../consultation/entities/consultation.entity';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
 import {
   ConsultationEventType,
@@ -11,6 +14,7 @@ import {
 } from '../consultation/enums/consultation.enums';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
+import { UserVoucherService } from '../promotion/user-voucher.service';
 import { WalletService } from '../wallet/wallet.service';
 
 // What a forced deletion cancels: a consultation that hasn't finished, so
@@ -39,6 +43,7 @@ export class AccountDeletionCancellations {
     private readonly consultationRepository: Repository<Consultation>,
     private readonly walletService: WalletService,
     private readonly notificationService: NotificationService,
+    private readonly userVoucherService: UserVoucherService,
   ) {}
 
   // A dispute is money already released and being argued over (step 7), so
@@ -104,7 +109,15 @@ export class AccountDeletionCancellations {
         await this.walletService.refundConsultation(manager, {
           consultationId: consultation.id,
           userId: consultation.userId,
-          amount: consultation.price,
+          amount: paidAmountOf(consultation),
+          subsidy: consultation.discountAmount,
+        });
+        // A voucher goes back to the client like on any refund (the
+        // deleted account's own one only ever expires with its campaign).
+        await this.userVoucherService.giveBack(manager, {
+          consultationId: consultation.id,
+          userVoucherId: consultation.userVoucherId,
+          discountAmount: consultation.discountAmount,
         });
       }
       await this.notifyCounterpart(manager, consultation, userId, reason);
@@ -163,7 +176,7 @@ export class AccountDeletionCancellations {
         reason,
         // So it reads as LegalMateVN's doing, not the other side's.
         byAdmin: 1,
-        ...(clientWasDeleted ? {} : { amount: consultation.price }),
+        ...(clientWasDeleted ? {} : { amount: paidAmountOf(consultation) }),
       },
       manager,
     );

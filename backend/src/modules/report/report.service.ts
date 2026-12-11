@@ -21,7 +21,10 @@ import {
   AuditTargetType,
 } from '../audit-log/enums/audit-log.enums';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
-import { Consultation } from '../consultation/entities/consultation.entity';
+import {
+  Consultation,
+  paidAmountOf,
+} from '../consultation/entities/consultation.entity';
 import {
   ConsultationEventType,
   ConsultationStatus,
@@ -325,6 +328,7 @@ export class ReportService {
           data: {
             consultationId: consultation.id,
             price: consultation.price,
+            paidAmount: paidAmountOf(consultation),
             refundAmount: isRefund ? dto.refundAmount : 0,
             from: report.status,
             to: dto.outcome,
@@ -348,9 +352,12 @@ export class ReportService {
     adminId: number,
   ): Promise<void> {
     const amount = dto.refundAmount;
-    if (amount === undefined || amount > consultation.price) {
+    // At most what the client paid: a voucher's discount was never theirs
+    // (accountant-voucher.md § B5).
+    const paidAmount = paidAmountOf(consultation);
+    if (amount === undefined || amount > paidAmount) {
       throw new BadRequestException(
-        t('report.refundAmountRange', { max: consultation.price }),
+        t('report.refundAmountRange', { max: paidAmount }),
       );
     }
     await this.moveConsultationOrThrow(
@@ -360,24 +367,29 @@ export class ReportService {
       adminId,
       {
         settlementStatus:
-          amount === consultation.price
+          amount === paidAmount
             ? SettlementStatus.REFUNDED
             : SettlementStatus.PARTIALLY_REFUNDED,
       },
     );
-    await this.walletService.refundDisputedConsultation(manager, {
+    const split = await this.walletService.refundDisputedConsultation(manager, {
       consultationId: consultation.id,
       userId: consultation.userId,
       lawyerUserId: consultation.lawyerProfile.userId,
       amount,
       lawyerEarning: consultation.lawyerEarning,
       platformFee: consultation.platformFee,
+      // The fund gets back its share of the discount; the voucher itself
+      // stays used, the consultation having taken place.
+      paidAmount,
+      discountAmount: consultation.discountAmount,
     });
     // The client paid less in the end: cancel or replace their invoice.
     await this.invoiceService.applyDisputeRefund(
       manager,
       consultation.id,
       amount,
+      split.toPromotion,
     );
   }
 

@@ -148,6 +148,18 @@ function InvoiceSummary({ invoice }: { invoice: PublicInvoice }) {
         {invoice.sellerTaxCode && <Row label={t("invoice.taxCode")} value={invoice.sellerTaxCode} />}
         <Row label={t("invoice.buyer")} value={invoice.buyerName} />
         <Row label={t("invoice.item")} value={invoice.itemName} />
+        {invoice.discountAmount > 0 && (
+          <>
+            <Row
+              label={t("invoiceDiscount.service")}
+              value={money(invoice.amountBeforeTax + invoice.discountAmount)}
+            />
+            <Row
+              label={interpolate(t("invoiceDiscount.line"), { label: invoice.discountLabel ?? "Voucher" })}
+              value={`−${money(invoice.discountAmount)}`}
+            />
+          </>
+        )}
         <Row label={t("invoice.amountBeforeTax")} value={money(invoice.amountBeforeTax)} />
         <Row
           label={interpolate(t("invoice.vat"), { percent: invoice.vatPercent })}

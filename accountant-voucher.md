@@ -52,7 +52,7 @@ trước chữ ký hàm** (mục 0.3) để Hùng code theo luôn, không phải
 | L1 | Hoàng | Ưu đãi luật sư mới 7% / 3 ngày (§ B8 L1): cài đặt, chốt % lúc thuê, 3 mốc thông báo, thẻ đếm ngược web + app, cột "Bạn nhận được", nhãn trên trang thu nhập | K2 | ✅ fe-be PR #171 (migration 071). Thêm luôn `Consultations.standardFeePercent` cho V4 (xem § B8 "Đã làm (L1)") |
 | K4 | **Hùng** | Chi tay theo lô (§ A4.2): tạo lô → Excel + VietQR → xác nhận từng dòng / huỷ lô, in bảng kê | K3 | ⏳ |
 | V2 | Hoàng | Phát voucher + "Ví voucher" (§ B4 bước 3): `UserVouchers`, nhập mã, phát theo đối tượng, thông báo; web + app | V1 | ✅ fe-be PR #172 (migration 072). Xem § B4 "Đã làm (V2)" |
-| V3 | Hoàng | Dùng voucher khi thuê (§ B4 bước 4–5, B5, B6): đặt lịch + tư vấn ngay, trả voucher khi phiên huỷ, hoá đơn có dòng giảm giá; web + app; mở rộng `money-loop.e2e-spec.ts` | V1, V2 | ⏳ |
+| V3 | Hoàng | Dùng voucher khi thuê (§ B4 bước 4–5, B5, B6): đặt lịch + tư vấn ngay, trả voucher khi phiên huỷ, hoá đơn có dòng giảm giá; web + app; mở rộng `money-loop.e2e-spec.ts` | V1, V2 |✅ fe-be PR #173 (migration 073). Xem § B4 "Đã làm (V3)" |
 | V4 | **Hùng** | Báo cáo voucher + "Phí đã miễn giảm" (§ B7, B8): chi phí theo chiến dịch / tháng, cặp khách–luật sư dùng voucher nhiều, Excel | V3, L1 | ⏳ |
 | L2 | Hoàng | Chương trình phí chọn lọc (§ B8 L2): `LawyerFeePromotions`, lấy % thấp nhất | L1 | ⏳ |
 
@@ -146,7 +146,7 @@ không có `feePromotionId` là ưu đãi luật sư mới.
 
 ### 0.4. Quy tắc tránh đụng nhau
 
-- **Migration**: số tiếp theo là **073**. Trước khi mở PR, pull `develop` rồi
+- **Migration**: số tiếp theo là **074**. Trước khi mở PR, pull `develop` rồi
   đổi số migration của mình thành số trống kế tiếp.
 - **File chung**:
   - `global/globalEnum.ts`, `i18n/messages.ts`, `app.module.ts`, messages
@@ -573,6 +573,57 @@ Cùng một transaction lúc thuê:
 4. Giữ phần quỹ bù: `holdVoucherSubsidy(discountAmount)`.
 
 Một bước hỏng thì rollback tất cả.
+
+**Đã làm (V3, PR #173, migration 073):**
+- `Consultations` thêm `userVoucherId` (FK `UserVouchers`, `ON DELETE SET
+  NULL`) và `discountAmount` (mặc định 0, CHECK `0 ≤ discountAmount` và
+  `2 × discountAmount ≤ price`). **Không** thêm cột `paidAmount`: số khách trả
+  luôn là `price − discountAmount` (`paidAmountOf()` trong
+  `consultation.entity.ts`), mọi chỗ hoàn tiền / thông báo / hiển thị dùng hàm
+  này. `Invoices` thêm `discountAmount` + `discountLabel`.
+- `GET /consultations/voucher-options?serviceId=&mode=` (vai khách): mọi
+  voucher `available` của khách kèm số giảm tính sẵn theo giá + phí nền tảng
+  của chính lần thuê đó (đã tính ưu đãi luật sư mới L1), hoặc lý do không
+  dùng được (`over` / `notStarted` / `mode` / `firstBookingOnly` /
+  `minPrice`). Dùng được lên trước, giảm nhiều nhất trước; web và app tự chọn
+  sẵn voucher đầu tiên, có "Không dùng voucher" và ô nhập mã ngay trong hộp
+  thoại xác nhận.
+- `POST /consultations` và `POST /consultations/instant` nhận
+  `userVoucherId`. `UserVoucherService.reserve` khoá dòng voucher (`FOR
+  UPDATE`), kiểm lại mọi điều kiện và **tính lại** số giảm; `spend` đổi sang
+  `used` + `consumeBudget`; rồi giữ `paidAmount` của khách và
+  `holdVoucherSubsidy(discountAmount)` từ `PROMOTION`, cùng một transaction.
+  Hai lần thuê cùng lúc với một voucher: lần sau bị từ chối.
+- Hoàn phiên (luật sư từ chối, hết hạn, huỷ, vắng mặt, xoá tài khoản):
+  `refundConsultation` trả khách số đã trả và trả phần bù về `PROMOTION`;
+  `UserVoucherService.giveBack` trả voucher về `available` nếu chiến dịch còn
+  `active` và chưa quá `endsAt`, không thì `expired`, rồi `releaseBudget`.
+- Khiếu nại (`/admin/reports`): hoàn tối đa số **đã trả**, chia theo B5 qua
+  `refundDisputedConsultation(paidAmount, discountAmount)`; voucher không trả
+  lại.
+- Hoá đơn: tổng = số đã trả; PDF ghi dòng dịch vụ theo giá trước giảm và dòng
+  "Chiết khấu thương mại (Voucher <mã>)" số âm, thuế GTGT tính trên giá đã
+  giảm (`splitDiscountedVat`). Trang tra cứu hoá đơn và `/admin/invoices`
+  cũng hiện dòng chiết khấu. Hoàn một phần khi khiếu nại: hoá đơn thay thế
+  chỉ còn phần giảm giá quỹ chưa lấy lại (`discountAmount − toPromotion`),
+  ví dụ giá 500k, voucher 50k, hoàn 225k → tổng 225k, chiết khấu 25k.
+- Danh sách voucher lúc thuê coi chiến dịch đã hết lượt (`usedCount ≥
+  quota`) hoặc không đủ ngân sách cho số giảm này là "đã kết thúc hoặc hết
+  lượt", giống điều kiện của `consumeBudget`, nên không gợi ý voucher sẽ bị
+  từ chối.
+- Chấp nhận: hai lần thuê **đầu tiên** của cùng một khách gửi cùng lúc đều
+  thấy "chưa từng thuê" (không khoá theo khách), nên tối đa thêm một voucher
+  `firstBookingOnly` được dùng. Hiếm và thiệt tối đa một lần giảm.
+- Cho V4: voucher được trả lại rồi dùng lại thì phiên cũ vẫn giữ
+  `userVoucherId` (để tra lịch sử), nên một voucher có thể nối với nhiều
+  phiên. Báo cáo "ai dùng voucher nào" phải lấy theo
+  `UserVouchers.consultationId` (hoặc phiên có `discountAmount > 0` chưa bị
+  hoàn), không đếm mọi phiên có `userVoucherId`.
+- Khách thấy giá dịch vụ / giảm giá / đã trả ở danh sách và chi tiết phiên
+  (web + app); admin thấy ở chi tiết phiên và trang khiếu nại.
+- Test: `voucher-checkout.e2e-spec.ts` (10 ca), `money-loop.e2e-spec.ts` thêm
+  vòng có voucher, Playwright `voucher-checkout.spec.ts`, Flutter
+  `booking_flow_test.dart`.
 
 ### B5. Tranh chấp, hóa đơn, thu nhập luật sư
 

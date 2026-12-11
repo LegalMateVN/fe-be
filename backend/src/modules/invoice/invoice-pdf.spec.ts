@@ -17,6 +17,8 @@ const data: InvoicePdfData = {
   itemName:
     'Dịch vụ tư vấn pháp lý: Tư vấn chia tài sản khi ly hôn — Luật sư Nguyễn Minh Tuấn (lịch hẹn ngày 24/11/2026)',
   amountBeforeTax: 454545,
+  discountAmount: 0,
+  discountLabel: null,
   vatPercent: 10,
   vatAmount: 45455,
   totalAmount: 500000,
@@ -78,6 +80,36 @@ describe('invoiceDocument', () => {
     expect(
       invoiceDocument({ ...data, status: InvoiceStatus.REPLACED }).watermark,
     ).toMatchObject({ text: 'ĐÃ BỊ THAY THẾ' });
+  });
+
+  it('prints a voucher as a discount line before VAT', () => {
+    // 500.000đ less a 50.000đ voucher: VAT on the 450.000đ paid.
+    const printed = texts(
+      invoiceDocument({
+        ...data,
+        amountBeforeTax: 409091,
+        discountAmount: 45454,
+        discountLabel: 'Voucher LEGAL50K',
+        vatAmount: 40909,
+        totalAmount: 450000,
+      }).content,
+    ).join('|');
+    for (const expected of [
+      '454.545',
+      'Chiết khấu thương mại (Voucher LEGAL50K)',
+      '-45.454',
+      '409.091',
+      '40.909',
+      '450.000',
+      'Bốn trăm năm mươi nghìn đồng.',
+    ]) {
+      expect(printed).toContain(expected);
+    }
+  });
+
+  it('has no discount line without a voucher', () => {
+    const printed = texts(invoiceDocument(data).content).join('|');
+    expect(printed).not.toContain('Chiết khấu');
   });
 
   it('names the invoice a replacement replaces', () => {

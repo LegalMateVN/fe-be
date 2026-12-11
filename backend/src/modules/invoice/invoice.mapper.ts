@@ -16,8 +16,11 @@ export interface PublicInvoiceResponse {
   sellerTaxCode: string | null;
   buyerName: string;
   itemName: string;
-  // VND.
+  // VND. amountBeforeTax is after a voucher's discount, which is shown
+  // before VAT (0 and null without one).
   amountBeforeTax: number;
+  discountAmount: number;
+  discountLabel: string | null;
   vatPercent: number;
   vatAmount: number;
   totalAmount: number;
@@ -46,6 +49,8 @@ export function toPublicInvoiceResponse(
     buyerName: invoice.buyerName,
     itemName: invoice.itemName,
     amountBeforeTax: invoice.amountBeforeTax,
+    discountAmount: invoice.discountAmount,
+    discountLabel: invoice.discountLabel,
     vatPercent: invoice.vatPercent,
     vatAmount: invoice.vatAmount,
     totalAmount: invoice.totalAmount,

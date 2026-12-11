@@ -4,7 +4,7 @@ import {
   UserVoucherSource,
   UserVoucherStatus,
 } from './enums/user-voucher.enums';
-import { voucherViewStatus } from './user-voucher.rules';
+import { VoucherUnusableReason, voucherViewStatus } from './user-voucher.rules';
 
 // A voucher in the client's "Ví voucher" (accountant-voucher.md § B7): the
 // campaign's terms the client needs, never its budget or its cap.
@@ -26,6 +26,21 @@ export interface MyVoucherResponse {
   endsAt: Date;
   usedAt: Date | null;
   createdAt: Date;
+}
+
+// One of the client's available vouchers at the booking step (V3, § B4
+// step 4): what it would take off this hire, or why it can't be used.
+export interface VoucherOptionResponse extends MyVoucherResponse {
+  // 0 when it can't be used.
+  discountAmount: number;
+  unusableReason: VoucherUnusableReason | null;
+}
+
+// The booking step's voucher list: usable ones first, biggest discount
+// first, so the first is the one to suggest.
+export interface VoucherOptionsResponse {
+  price: number;
+  items: VoucherOptionResponse[];
 }
 
 // One client holding a campaign's voucher, for the admin and the accountant.

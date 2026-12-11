@@ -49,6 +49,10 @@ export interface AdminReport extends ConsultationReport {
     startAt: string;
     endAt: string;
     price: number;
+    // A voucher's discount and what the client paid: the most a dispute
+    // can give back (accountant-voucher.md § B5).
+    discountAmount: number;
+    paidAmount: number;
     platformFee: number;
     lawyerEarning: number;
     settleAt: string | null;

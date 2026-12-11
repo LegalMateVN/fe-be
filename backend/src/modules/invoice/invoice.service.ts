@@ -11,7 +11,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Paginated, paginate } from 'src/common/pagination';
 import { t } from 'src/i18n/messages';
 import { EntityManager, IsNull, MoreThan, Repository } from 'typeorm';
-import { Consultation } from '../consultation/entities/consultation.entity';
+import {
+  Consultation,
+  paidAmountOf,
+} from '../consultation/entities/consultation.entity';
 import { MailService } from '../mail/mail.service';
 import { Invoice } from './entities/invoice.entity';
 import { InvoiceStatus } from './enums/invoice.enums';
@@ -24,7 +27,7 @@ import {
   isValidSeriesSuffix,
   newLookupCode,
   normalizeLookupCode,
-  splitVat,
+  splitDiscountedVat,
 } from './invoice-format';
 import { renderInvoicePdf } from './invoice-pdf';
 import { QueryAdminInvoicesDto } from './dto/query-admin-invoices.dto';
@@ -92,16 +95,28 @@ export class InvoiceService {
     if (live) return null;
     const consultation = await manager.findOneOrFail(Consultation, {
       where: { id: consultationId },
-      relations: { user: true, lawyerProfile: { user: true } },
+      relations: INVOICE_RELATIONS,
     });
-    return this.issue(manager, consultation, consultation.price, null);
+    // What the client paid: a voucher's discount is on the invoice as its
+    // own line (accountant-voucher.md § B5).
+    return this.issue(
+      manager,
+      consultation,
+      paidAmountOf(consultation),
+      consultation.discountAmount,
+      null,
+    );
   }
 
   // After WalletService.refundDisputedConsultation, in its transaction.
+  // `discountBack` is the part of the voucher's discount that went back to
+  // the promotion fund (its `toPromotion`): what the client and the fund
+  // paid together shrank, so the replacement shows only the discount left.
   async applyDisputeRefund(
     manager: EntityManager,
     consultationId: number,
     refundAmount: number,
+    discountBack = 0,
   ): Promise<void> {
     const live = await manager
       .createQueryBuilder(Invoice, 'invoice')
@@ -131,9 +146,15 @@ export class InvoiceService {
     });
     const consultation = await manager.findOneOrFail(Consultation, {
       where: { id: consultationId },
-      relations: { user: true, lawyerProfile: { user: true } },
+      relations: INVOICE_RELATIONS,
     });
-    const replacement = await this.issue(manager, consultation, paid, live);
+    const replacement = await this.issue(
+      manager,
+      consultation,
+      paid,
+      Math.max(0, consultation.discountAmount - discountBack),
+      live,
+    );
     this.logger.log(
       `Invoice id=${live.id} replaced by id=${replacement.id} (refund ${refundAmount})`,
     );
@@ -339,12 +360,17 @@ export class InvoiceService {
     manager: EntityManager,
     consultation: Consultation,
     total: number,
+    discount: number,
     replaces: Invoice | null,
   ): Promise<Invoice> {
     const issuedAt = new Date();
     const series = invoiceSeries(issuedAt, this.seriesSuffix());
     const vatPercent = this.vatPercent();
-    const { amountBeforeTax, vatAmount } = splitVat(total, vatPercent);
+    const { amountBeforeTax, vatAmount, discountAmount } = splitDiscountedVat(
+      total,
+      discount,
+      vatPercent,
+    );
     const invoice = await manager.save(
       manager.create(Invoice, {
         series,
@@ -358,6 +384,8 @@ export class InvoiceService {
         buyerEmail: consultation.user.email,
         itemName: itemName(consultation),
         amountBeforeTax,
+        discountAmount,
+        discountLabel: discountAmount > 0 ? discountLabel(consultation) : null,
         vatPercent,
         vatAmount,
         totalAmount: total,
@@ -433,6 +461,21 @@ export class InvoiceService {
       ? percent
       : DEFAULT_VAT_PERCENT;
   }
+}
+
+// What issuing needs loaded: the buyer, the lawyer's name for the item,
+// and the voucher's campaign for the discount line.
+const INVOICE_RELATIONS = {
+  user: true,
+  lawyerProfile: { user: true },
+  userVoucher: { campaign: true },
+} as const;
+
+// "Voucher LEGAL50K", or the campaign's name for one only handed out.
+function discountLabel(consultation: Consultation): string {
+  const campaign = consultation.userVoucher?.campaign;
+  if (!campaign) return 'Voucher';
+  return `Voucher ${campaign.code ?? campaign.name}`.slice(0, 160);
 }
 
 // "Dịch vụ tư vấn pháp lý: <service> — Luật sư <name> (lịch hẹn ngày

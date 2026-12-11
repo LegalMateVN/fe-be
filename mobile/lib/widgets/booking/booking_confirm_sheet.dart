@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/consultation.dart';
+import '../../models/voucher.dart';
 import '../../router/routes.dart';
 import '../../state/account_state.dart';
 import '../../state/booking_state.dart';
@@ -14,6 +15,7 @@ import '../ui/app_button.dart';
 import '../ui/form_banner.dart';
 import 'booking_sent_view.dart';
 import 'booking_summary.dart';
+import 'booking_voucher_picker.dart';
 
 // The last step of a booking, as BookingConfirmDialog on the web: what
 // will be paid against the wallet balance, then the request. A scheduled
@@ -60,13 +62,15 @@ class BookingConfirmSheet extends ConsumerStatefulWidget {
 
 class _BookingConfirmSheetState extends ConsumerState<BookingConfirmSheet> {
   ClientConsultation? _booked;
+  // The voucher to hire with (V3); the picker suggests the best one.
+  VoucherOption? _voucher;
 
   bool get _instant => widget.view.slot == null;
 
   Future<void> _confirm() async {
     final booked = await ref
         .read(bookingProvider(widget.bookingKey).notifier)
-        .submit(widget.view);
+        .submit(widget.view, userVoucherId: _voucher?.id);
     if (booked == null || !mounted) return;
     ref.invalidate(walletSummaryProvider);
     if (_instant) {
@@ -100,9 +104,10 @@ class _BookingConfirmSheetState extends ConsumerState<BookingConfirmSheet> {
     final wallet = ref.watch(walletSummaryProvider);
     final service = widget.view.service!;
     final balance = wallet.value?.balance;
-    final shortfall = balance == null
-        ? 0
-        : (service.price - balance).clamp(0, service.price);
+    // What leaves the wallet: the price less the voucher's discount.
+    final discount = _voucher?.discountAmount ?? 0;
+    final toPay = service.price - discount;
+    final shortfall = balance == null ? 0 : (toPay - balance).clamp(0, toPay);
     String money(int amount) => formatVnd(amount, l10n.localeName);
     final error = booking.error;
     return Column(
@@ -122,6 +127,31 @@ class _BookingConfirmSheetState extends ConsumerState<BookingConfirmSheet> {
           startAt: widget.view.slot,
           lawyerName: widget.lawyerName,
         ),
+        if (discount > 0) ...[
+          const SizedBox(height: Space.xs),
+          _Line(
+            label: l10n.voucherDiscountNamed(
+              _voucher!.voucher.code ?? _voucher!.voucher.name,
+            ),
+            value: '−${money(discount)}',
+            color: p.success,
+            valueKey: const Key('booking.discount'),
+          ),
+          _Line(
+            label: l10n.bookingVoucherToPay,
+            value: money(toPay),
+            bold: true,
+            valueKey: const Key('booking.toPay'),
+          ),
+        ],
+        const SizedBox(height: Space.sm),
+        BookingVoucherPicker(
+          serviceId: service.id,
+          instant: _instant,
+          selected: _voucher,
+          enabled: !booking.submitting,
+          onChanged: (voucher) => setState(() => _voucher = voucher),
+        ),
         const SizedBox(height: Space.sm),
         Row(
           children: [
@@ -137,7 +167,7 @@ class _BookingConfirmSheetState extends ConsumerState<BookingConfirmSheet> {
                 label: l10n.bookingBalanceAfter,
                 value: balance == null || shortfall > 0
                     ? '—'
-                    : money(balance - service.price),
+                    : money(balance - toPay),
               ),
             ),
           ],
@@ -207,6 +237,44 @@ class _Figure extends StatelessWidget {
         Text(label, style: theme.textTheme.bodySmall),
         Text(value, key: valueKey, style: theme.textTheme.titleSmall),
       ],
+    );
+  }
+}
+
+// One line under the summary: the voucher's discount, what is left to pay.
+class _Line extends StatelessWidget {
+  const _Line({
+    required this.label,
+    required this.value,
+    this.color,
+    this.bold = false,
+    this.valueKey,
+  });
+
+  final String label;
+  final String value;
+  final Color? color;
+  final bool bold;
+  final Key? valueKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = bold
+        ? theme.textTheme.titleMedium
+        : theme.textTheme.bodyMedium;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
+          Text(
+            value,
+            key: valueKey,
+            style: style?.copyWith(color: color),
+          ),
+        ],
+      ),
     );
   }
 }

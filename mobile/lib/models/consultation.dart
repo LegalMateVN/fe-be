@@ -224,11 +224,27 @@ class ClientConsultation extends ConsultationBase {
       ),
       canCancel = _actions(json)['canCancel'] as bool? ?? false,
       cancelDeadline = _date(_actions(json)['cancelDeadline']),
+      discountAmount = _int(json['discountAmount']),
+      paidAmount = json['paidAmount'] == null
+          ? _int(json['price'])
+          : _int(json['paidAmount']),
+      voucherLabel = _voucherLabel(json['voucher']),
       super.fromJson();
 
   final ConsultationLawyer lawyer;
   final bool canCancel;
   final DateTime? cancelDeadline;
+  // A voucher spent on it (accountant-voucher.md § B4, V3): what it took
+  // off, what the client paid (price − discount) and the voucher's code
+  // or name (null without one).
+  final int discountAmount;
+  final int paidAmount;
+  final String? voucherLabel;
+}
+
+String? _voucherLabel(Object? json) {
+  if (json is! Map<String, dynamic>) return null;
+  return json['code'] as String? ?? json['name'] as String?;
 }
 
 // The client's review of a consultation.

@@ -1431,6 +1431,74 @@
       }
     }
   },
+  "bookingVoucherTitle": "Voucher",
+  "@bookingVoucherTitle": {
+    "description": "Booking sheet: the voucher section's title."
+  },
+  "bookingVoucherNone": "Không dùng voucher",
+  "@bookingVoucherNone": {
+    "description": "Booking sheet: book without a voucher."
+  },
+  "bookingVoucherEmpty": "Bạn chưa có voucher nào dùng được.",
+  "@bookingVoucherEmpty": {
+    "description": "Booking sheet: no usable voucher."
+  },
+  "bookingVoucherLoadError": "Không tải được voucher. Bạn vẫn thuê được, không kèm voucher.",
+  "@bookingVoucherLoadError": {
+    "description": "Booking sheet: the voucher list failed."
+  },
+  "bookingVoucherBest": "Giảm nhiều nhất",
+  "@bookingVoucherBest": {
+    "description": "Booking sheet: the voucher with the biggest discount."
+  },
+  "bookingVoucherAdd": "Thêm",
+  "@bookingVoucherAdd": {
+    "description": "Booking sheet: save a typed voucher code."
+  },
+  "bookingVoucherOver": "Chương trình đã kết thúc hoặc hết lượt",
+  "@bookingVoucherOver": {
+    "description": "Booking sheet: a voucher whose campaign ended."
+  },
+  "bookingVoucherMode": "Không áp dụng cho hình thức này",
+  "@bookingVoucherMode": {
+    "description": "Booking sheet: a scheduled-only / instant-only voucher."
+  },
+  "bookingVoucherFirstOnly": "Chỉ cho lần thuê đầu tiên",
+  "@bookingVoucherFirstOnly": {
+    "description": "Booking sheet: a first-booking voucher, client already hired."
+  },
+  "bookingVoucherMinPrice": "Dịch vụ từ {amount} mới dùng được",
+  "@bookingVoucherMinPrice": {
+    "description": "Booking sheet: the service is below the voucher's minimum.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "500.000 ₫"
+      }
+    }
+  },
+  "bookingVoucherToPay": "Cần thanh toán",
+  "@bookingVoucherToPay": {
+    "description": "Booking sheet: total after the voucher."
+  },
+  "voucherServicePrice": "Giá dịch vụ",
+  "@voucherServicePrice": {
+    "description": "Price before a voucher."
+  },
+  "voucherDiscount": "Giảm giá (voucher)",
+  "@voucherDiscount": {
+    "description": "A voucher's discount line."
+  },
+  "voucherDiscountNamed": "Giảm giá (voucher {name})",
+  "@voucherDiscountNamed": {
+    "description": "A voucher's discount line, with its code.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "LEGAL50K"
+      }
+    }
+  },
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."

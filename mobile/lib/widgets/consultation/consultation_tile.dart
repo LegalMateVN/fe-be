@@ -21,7 +21,7 @@ class ConsultationTile extends StatelessWidget {
     required this.onTap,
   }) : consultation = consultation,
        person = consultation.lawyer,
-       amount = consultation.price,
+       amount = consultation.paidAmount,
        forLawyer = false;
 
   ConsultationTile.lawyer({

@@ -27,3 +27,11 @@ class MyVouchersController extends PagedListController<MyVoucher> {
   Future<Paged<MyVoucher>> fetch(int page) =>
       ref.read(voucherServiceProvider).mine(status: status, page: page);
 }
+
+// The booking step's vouchers for one service hired one way (V3).
+final voucherOptionsProvider = FutureProvider.autoDispose
+    .family<List<VoucherOption>, ({int serviceId, bool instant})>(
+      (ref, key) => ref
+          .watch(voucherServiceProvider)
+          .options(serviceId: key.serviceId, instant: key.instant),
+    );

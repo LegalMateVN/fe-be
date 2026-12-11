@@ -22,7 +22,11 @@ export interface PublicInvoice extends ConsultationInvoice {
   sellerTaxCode: string | null;
   buyerName: string;
   itemName: string;
+  // Before VAT, as amountBeforeTax: a voucher's discount (chiết khấu thương
+  // mại); the service's own line is amountBeforeTax + discountAmount.
   amountBeforeTax: number;
+  discountAmount: number;
+  discountLabel: string | null;
   vatPercent: number;
   vatAmount: number;
 }

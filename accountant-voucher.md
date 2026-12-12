@@ -53,7 +53,7 @@ trước chữ ký hàm** (mục 0.3) để Hùng code theo luôn, không phải
 | K4 | **Hùng** | Chi tay theo lô (§ A4.2): tạo lô → Excel + VietQR → xác nhận từng dòng / huỷ lô, in bảng kê | K3 | ✅ fe-be PR #179 (không migration). Xem § A4.2 "Đã làm (K4)" |
 | V2 | Hoàng | Phát voucher + "Ví voucher" (§ B4 bước 3): `UserVouchers`, nhập mã, phát theo đối tượng, thông báo; web + app | V1 | ✅ fe-be PR #172 (migration 072). Xem § B4 "Đã làm (V2)" |
 | V3 | Hoàng | Dùng voucher khi thuê (§ B4 bước 4–5, B5, B6): đặt lịch + tư vấn ngay, trả voucher khi phiên huỷ, hoá đơn có dòng giảm giá; web + app; mở rộng `money-loop.e2e-spec.ts` | V1, V2 |✅ fe-be PR #173 (migration 073). Xem § B4 "Đã làm (V3)" |
-| V4 | **Hùng** | Báo cáo voucher + "Phí đã miễn giảm" (§ B7, B8): chi phí theo chiến dịch / tháng, cặp khách–luật sư dùng voucher nhiều, Excel | V3, L1 | ✅ fe-be PR #V4PR (không migration). Xem § B7 "Đã làm (V4)" |
+| V4 | **Hùng** | Báo cáo voucher + "Phí đã miễn giảm" (§ B7, B8): chi phí theo chiến dịch / tháng, cặp khách–luật sư dùng voucher nhiều, Excel | V3, L1 | ✅ fe-be PR #181 (không migration). Xem § B7 "Đã làm (V4)" |
 | L2 | Hoàng | Chương trình phí chọn lọc (§ B8 L2): `LawyerFeePromotions`, lấy % thấp nhất | L1 | ✅ fe-be PR #174 (migration 074). Xem § B8 "Đã làm (L2)" |
 
 Mỗi bước là **một PR vào `develop`**, có migration riêng (nếu cần) và test.

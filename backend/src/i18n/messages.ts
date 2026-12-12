@@ -104,7 +104,8 @@ const vi = {
   'user.googleUnlinked': 'Đã huỷ liên kết Google',
   'user.googleUnlinkNeedsPassword':
     'Hãy đặt mật khẩu trước khi huỷ liên kết Google, nếu không bạn sẽ không đăng nhập được nữa',
-  'user.adminCannotBeDeleted': 'Không thể xoá tài khoản quản trị viên',
+  'user.staffCannotBeDeleted':
+    'Không thể xoá tài khoản quản trị viên hoặc kế toán',
   'user.deleteAccountSuccess': 'Tài khoản đã được xoá',
   'user.restoreSuccess': 'Đã khôi phục tài khoản',
   'wallet.insufficientBalance': 'Số dư ví không đủ',
@@ -592,7 +593,8 @@ const en: Record<keyof typeof vi, string> = {
   'user.googleUnlinked': 'Google is no longer linked',
   'user.googleUnlinkNeedsPassword':
     'Set a password before unlinking Google, or you could no longer sign in',
-  'user.adminCannotBeDeleted': 'Admin accounts cannot be deleted',
+  'user.staffCannotBeDeleted':
+    'Admin and accountant accounts cannot be deleted',
   'user.deleteAccountSuccess': 'Account deleted',
   'user.restoreSuccess': 'Account restored',
   'wallet.insufficientBalance': 'Insufficient wallet balance',

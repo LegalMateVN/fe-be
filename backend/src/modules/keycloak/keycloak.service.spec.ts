@@ -282,6 +282,44 @@ describe('KeycloakService', () => {
         KeycloakConflictError,
       );
     });
+
+    it('creates a user with no password when none is given', async () => {
+      fetchMock
+        .mockResolvedValueOnce(serviceToken())
+        .mockResolvedValueOnce(
+          empty(201, { Location: `${ADMIN_URL}/users/abc-123` }),
+        );
+
+      await service().createUser({ ...NEW_USER, password: undefined });
+      const body = JSON.parse(call(1).init.body as string) as {
+        credentials: unknown[];
+      };
+      expect(body.credentials).toEqual([]);
+    });
+  });
+
+  it('mails the owner a link to choose their password', async () => {
+    fetchMock
+      .mockResolvedValueOnce(serviceToken())
+      .mockResolvedValueOnce(empty(204));
+
+    await service().sendSetPasswordEmail(
+      'abc-123',
+      'http://localhost:3001/admin/login',
+      259200,
+    );
+    const { url, init } = call(1);
+    const parsed = new URL(url);
+    expect(parsed.pathname).toBe(
+      '/admin/realms/legalmate/users/abc-123/execute-actions-email',
+    );
+    expect(parsed.searchParams.get('client_id')).toBe('legalmate-backend');
+    expect(parsed.searchParams.get('redirect_uri')).toBe(
+      'http://localhost:3001/admin/login',
+    );
+    expect(parsed.searchParams.get('lifespan')).toBe('259200');
+    expect(init.method).toBe('PUT');
+    expect(JSON.parse(init.body as string)).toEqual(['UPDATE_PASSWORD']);
   });
 
   it('reuses the service-account token until it is about to expire', async () => {

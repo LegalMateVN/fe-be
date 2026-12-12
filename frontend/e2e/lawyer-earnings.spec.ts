@@ -6,6 +6,7 @@ import {
   API_URL,
   apiLogin,
   createApprovedLawyer,
+  creditWallet,
   deleteUserByEmail,
   STRONG_PASSWORD,
   uniqueSuffix,
@@ -77,13 +78,7 @@ test.describe("lawyer earnings", () => {
       },
     });
     const client = await apiLogin(request, clientEmail, STRONG_PASSWORD);
-    await request.post(
-      `${API_URL}/admin/wallets/users/${client.user.id}/adjustments`,
-      {
-        headers: { Authorization: `Bearer ${admin.token}` },
-        data: { amount: 600_000, note: "Nạp tiền thử nghiệm" },
-      },
-    );
+    await creditWallet(request, client.user.id, 600_000);
     const booked = await request.post(`${API_URL}/consultations`, {
       headers: { Authorization: `Bearer ${client.token}` },
       data: {

@@ -6,23 +6,24 @@ import {
 } from "@playwright/test";
 
 import {
-  adminSession,
+  accountantSession,
+  creditWallet,
   userSession,
   useSession,
   withdrawalCode,
 } from "./helpers";
 
 // Withdrawals end to end: the shared user saves a bank account, asks to be
-// paid out, and an admin refuses one request and pays another. Other specs
-// put money in the same wallet, so everything is measured against the
-// balance at the start. The admin credits the wallet first so the spec
+// paid out, and the accountant refuses one request and pays another. Other
+// specs put money in the same wallet, so everything is measured against the
+// balance at the start. The accountant credits the wallet first so the spec
 // stands on its own.
 const vnd = (amount: number) => new Intl.NumberFormat("vi-VN").format(amount);
 const AMOUNT = 100_000;
 const ACCOUNT_NUMBER = "1900123456";
 
 test.describe("wallet withdrawal", () => {
-  test("a user asks to be paid out and an admin refuses, then pays", async ({
+  test("a user asks to be paid out and the accountant refuses, then pays", async ({
     browser,
     request,
   }) => {
@@ -30,9 +31,9 @@ test.describe("wallet withdrawal", () => {
     const user = userSession();
 
     // Make sure there is enough to withdraw twice.
-    const adminPage = await (await browser.newContext()).newPage();
-    await useSession(adminPage, adminSession());
-    await creditWallet(adminPage, user.user.email, AMOUNT * 2);
+    await creditWallet(request, user.user.id, AMOUNT * 2);
+    const accountantPage = await (await browser.newContext()).newPage();
+    await useSession(accountantPage, accountantSession());
 
     const userPage = await (await browser.newContext()).newPage();
     await useSession(userPage, user);
@@ -91,13 +92,13 @@ test.describe("wallet withdrawal", () => {
     await expect(history.first()).toContainText("Chờ duyệt");
     await expect(history.first()).toContainText(vnd(AMOUNT));
 
-    // The admin refuses it: the money is back and the reason is shown.
-    await adminPage.goto("/admin/withdrawals");
-    const queue = adminPage.getByTestId("withdrawal-queue");
+    // The accountant refuses it: the money is back and the reason is shown.
+    await accountantPage.goto("/admin/withdrawals");
+    const queue = accountantPage.getByTestId("withdrawal-queue");
     const row = queue.getByRole("row").filter({ hasText: user.user.email });
     await expect(row.first()).toContainText(ACCOUNT_NUMBER);
     await row.first().getByRole("button", { name: "Từ chối" }).click();
-    const rejectDialog = adminPage.getByRole("dialog");
+    const rejectDialog = accountantPage.getByRole("dialog");
     await rejectDialog
       .getByLabel("Lý do từ chối")
       .fill("Tên chủ tài khoản không khớp");
@@ -108,15 +109,15 @@ test.describe("wallet withdrawal", () => {
     await expect(history.first()).toContainText("Bị từ chối");
     await expect(history.first()).toContainText("Tên chủ tài khoản không khớp");
 
-    // Ask again, and this time the admin pays it.
+    // Ask again, and this time the accountant pays it.
     await amountBox.fill(String(AMOUNT));
     await submit.click();
     await confirmWithCode(userPage, request, user.user.email);
     await expect(userPage.getByRole("status")).toContainText(vnd(AMOUNT));
 
-    await adminPage.goto("/admin/withdrawals");
+    await accountantPage.goto("/admin/withdrawals");
     await row.first().getByRole("button", { name: "Đã chuyển" }).click();
-    const payDialog = adminPage.getByRole("dialog");
+    const payDialog = accountantPage.getByRole("dialog");
     await payDialog.getByLabel("Mã giao dịch ngân hàng").fill("FT-E2E-001");
     await payDialog.getByRole("button", { name: "Đã chuyển" }).click();
     await expect(payDialog).toBeHidden();
@@ -136,7 +137,7 @@ test.describe("wallet withdrawal", () => {
       .click();
     await expect(userPage.getByRole("menu")).toContainText("FT-E2E-001");
 
-    await adminPage.context().close();
+    await accountantPage.context().close();
     await userPage.context().close();
   });
 
@@ -147,10 +148,7 @@ test.describe("wallet withdrawal", () => {
     test.setTimeout(120_000);
     const user = userSession();
 
-    const adminPage = await (await browser.newContext()).newPage();
-    await useSession(adminPage, adminSession());
-    await creditWallet(adminPage, user.user.email, AMOUNT);
-    await adminPage.context().close();
+    await creditWallet(request, user.user.id, AMOUNT);
 
     const userPage = await (await browser.newContext()).newPage();
     await useSession(userPage, user);
@@ -202,22 +200,4 @@ async function readAmount(page: Page, testId: string): Promise<number> {
   const locator = page.getByTestId(testId);
   await expect(locator).toContainText("₫");
   return Number((await locator.innerText()).replace(/\D/g, ""));
-}
-
-// Through the admin's wallet dialog, the only way to put money in a wallet
-// without paying a gateway.
-async function creditWallet(page: Page, email: string, amount: number) {
-  await page.goto("/admin/users");
-  await page.getByPlaceholder("Tìm theo tên, email hoặc SĐT...").fill(email);
-  await page
-    .getByTestId(`user-row-${email}`)
-    .getByRole("button", { name: "Điều chỉnh ví" })
-    .click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Số tiền (VND)").fill(String(amount));
-  await dialog
-    .getByLabel("Lý do (người dùng sẽ thấy)")
-    .fill("Nạp tiền thử nghiệm cho e2e rút tiền");
-  await dialog.getByRole("button", { name: "Xác nhận" }).click();
-  await expect(dialog).toBeHidden();
 }

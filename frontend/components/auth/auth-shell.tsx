@@ -18,7 +18,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { HeaderMenu } from "@/components/header-menu";
 import { useTranslation } from "@/hooks/use-translation";
 import type { TranslationKey } from "@/lib/i18n/translations";
-import type { Role } from "@/lib/portal";
+import type { SignInPortal } from "@/lib/portal";
 
 // Every portal shows the same LM logo; the badge beside it names the portal.
 type PortalLook = {
@@ -31,7 +31,7 @@ type PortalLook = {
   linksHome: boolean;
 };
 
-const LOOKS: Record<Role, PortalLook> = {
+const LOOKS: Record<SignInPortal, PortalLook> = {
   user: {
     image: "/images/hero-consultation.jpg",
     pitchTitle: "userAuth.pitchTitle",
@@ -76,7 +76,7 @@ export function AuthShell({
   subtitle,
   children,
 }: {
-  portal: Role;
+  portal: SignInPortal;
   title: string;
   subtitle: string;
   children: React.ReactNode;

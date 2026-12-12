@@ -1,3 +1,4 @@
+import { User } from '../user/entities/user.entity';
 import { WalletTransaction } from './entities/wallet-transaction.entity';
 import { Wallet } from './entities/wallet.entity';
 
@@ -45,3 +46,6 @@ export function toWalletTransactionResponse(
     createdAt: transaction.createdAt,
   };
 }
+
+// A client or lawyer the accountant can pick to adjust a wallet.
+export type WalletOwnerResponse = Pick<User, 'id' | 'name' | 'email' | 'role'>;

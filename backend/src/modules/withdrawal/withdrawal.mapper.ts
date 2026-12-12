@@ -11,7 +11,7 @@ import {
 } from './enums/withdrawal.enums';
 import { bankBin } from './gateways/bank-bin';
 import { PayoutSkipReason } from './payout-batch.rules';
-import { withdrawalCode } from './withdrawal.rules';
+import { payoutDescription, withdrawalCode } from './withdrawal.rules';
 
 export interface BankAccountResponse {
   id: number;
@@ -64,6 +64,8 @@ export interface AdminWithdrawalResponse extends WithdrawalResponse {
   payoutBatchId: number | null;
   // Needs the `payoutBatch` relation loaded; null without it.
   payoutBatchCode: string | null;
+  // LMW<id> LEGALMATEVN, what the transfer note says (§ A4.3).
+  transferNote: string;
 }
 
 export interface PayoutBatchResponse {
@@ -84,6 +86,20 @@ export interface PayoutBatchResponse {
 export interface PayoutBatchDetailResponse extends PayoutBatchResponse {
   // The requests whose latest payout attempt was in this batch.
   items: AdminWithdrawalResponse[];
+  // A VietQR code (SVG) for each line of an open manual batch still
+  // waiting for its transfer, when its bank has a BIN (§ A4.2).
+  qrCodes: PayoutQrCode[];
+}
+
+export interface PayoutQrCode {
+  withdrawalId: number;
+  svg: string;
+}
+
+// What "pay them by hand as one batch" made, and what it left out.
+export interface ManualBatchResult {
+  batch: PayoutBatchResponse;
+  skipped: PayoutSkipped[];
 }
 
 // What "pay them all through PayOS" would do, shown before it is done.
@@ -168,6 +184,7 @@ export function toAdminWithdrawalResponse(
     payoutMethod: request.payoutMethod,
     payoutBatchId: request.payoutBatchId,
     payoutBatchCode: request.payoutBatch?.code ?? null,
+    transferNote: payoutDescription(request.id),
   };
 }
 

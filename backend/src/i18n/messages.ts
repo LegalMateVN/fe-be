@@ -515,6 +515,18 @@ const vi = {
   'withdrawal.batchBalanceTooLow':
     'Số dư PayOS {balance}, cần {needed}. Chưa gửi lệnh nào.',
   'payoutBatch.notFound': 'Không tìm thấy lô chi',
+  'payoutBatch.nothingToBatch':
+    'Không có lệnh nào trong các lệnh đã chọn còn chờ chi',
+  'payoutBatch.notManual': 'Chỉ lô chi tay mới xác nhận hoặc huỷ được',
+  'payoutBatch.notOpen': 'Lô chi này đã đóng',
+  'payoutBatch.alreadyStarted':
+    'Lô đã có dòng được xác nhận nên không huỷ được nữa. Hãy đánh dấu thất bại các dòng chưa chuyển.',
+  'payoutBatch.lineNotInBatch':
+    'Lệnh {code} không còn chờ xác nhận trong lô này',
+  'payoutBatch.referenceRequired':
+    'Nhập mã giao dịch ngân hàng cho lệnh {code}, hoặc một mã chung cho cả lô',
+  'payoutBatch.failReasonRequired': 'Ghi lý do thất bại cho lệnh {code}',
+  'payoutBatch.duplicateLine': 'Lệnh {code} được gửi hai lần',
 
   // promotion fund + voucher campaigns (accountant-voucher.md V1)
   'promotion.amountInvalid': 'Số tiền phải từ 1.000đ tới 1 tỷ đồng',
@@ -1107,6 +1119,18 @@ const en: Record<keyof typeof vi, string> = {
   'withdrawal.batchBalanceTooLow':
     'The PayOS balance is {balance}, {needed} is needed. Nothing was sent.',
   'payoutBatch.notFound': 'Payout batch not found',
+  'payoutBatch.nothingToBatch': 'None of the chosen requests is still waiting',
+  'payoutBatch.notManual':
+    'Only a batch paid by hand can be confirmed or cancelled',
+  'payoutBatch.notOpen': 'This payout batch is closed',
+  'payoutBatch.alreadyStarted':
+    'Some lines of this batch are already confirmed, so it cannot be cancelled. Mark the lines not transferred as failed instead.',
+  'payoutBatch.lineNotInBatch':
+    'Request {code} is no longer waiting for confirmation in this batch',
+  'payoutBatch.referenceRequired':
+    "Enter the bank's transaction reference for request {code}, or one for the whole batch",
+  'payoutBatch.failReasonRequired': 'Give a reason why request {code} failed',
+  'payoutBatch.duplicateLine': 'Request {code} was sent twice',
 
   // promotion fund + voucher campaigns (accountant-voucher.md V1)
   'promotion.amountInvalid':

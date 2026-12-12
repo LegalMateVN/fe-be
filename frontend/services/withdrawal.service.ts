@@ -4,6 +4,8 @@ import type {
   AdminWithdrawal,
   BankAccount,
   BankAccountPayload,
+  ManualBatchLine,
+  ManualBatchResult,
   PayoutBatch,
   PayoutBatchDetail,
   PayoutBatchPreview,
@@ -175,6 +177,40 @@ export async function sendPayouts(ids: number[]): Promise<PayoutBatchResult> {
   const response = await apiClient.post<ApiEnvelope<PayoutBatchResult>>(
     "/admin/withdrawals/payouts",
     { ids },
+  );
+  return response.data.data;
+}
+
+// Takes the ticked requests out of the queue into a new open batch paid by
+// hand at the bank (§ A4.2).
+export async function createManualBatch(
+  ids: number[],
+): Promise<ManualBatchResult> {
+  const response = await apiClient.post<ApiEnvelope<ManualBatchResult>>(
+    "/admin/payout-batches/manual",
+    { ids },
+  );
+  return response.data.data;
+}
+
+// Settles lines of a manual batch: transferred, or failed with a reason.
+export async function confirmManualBatch(
+  id: number,
+  payload: { bankReference?: string; lines: ManualBatchLine[] },
+): Promise<PayoutBatchDetail> {
+  const response = await apiClient.post<ApiEnvelope<PayoutBatchDetail>>(
+    `/admin/payout-batches/${id}/confirm`,
+    payload,
+  );
+  return response.data.data;
+}
+
+// Nothing was transferred: every line goes back to the queue.
+export async function cancelManualBatch(
+  id: number,
+): Promise<PayoutBatchDetail> {
+  const response = await apiClient.post<ApiEnvelope<PayoutBatchDetail>>(
+    `/admin/payout-batches/${id}/cancel`,
   );
   return response.data.data;
 }

@@ -14,6 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { ManualBatchPanel } from "@/components/wallet/manual-batch-panel";
 import { BankLogo } from "@/components/wallet/payment-logo";
 import { PayoutStatementButton } from "@/components/wallet/payout-statement-button";
 import { useDocumentTitle } from "@/hooks/use-document-title";
@@ -31,12 +32,16 @@ import {
   WITHDRAWAL_STATUS_LABEL,
 } from "@/lib/withdrawal";
 import * as withdrawalService from "@/services/withdrawal.service";
+import { useAuthStore } from "@/store/auth-store";
 import type { PayoutBatchDetail } from "@/types/withdrawal";
 
 // One payout batch and its requests, with the statement the admin signs
-// (accountant-voucher.md § A4.4).
+// (accountant-voucher.md § A4.4). On an open batch paid by hand, the
+// accountant also gets the transfers to make and settles them here
+// (§ A4.2); the admin only follows.
 export default function AdminPayoutBatchPage() {
   const { t, locale } = useTranslation();
+  const canPay = useAuthStore((state) => state.user?.role) === "accountant";
   const { id } = useParams<{ id: string }>();
   const [batch, setBatch] = useState<PayoutBatchDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -106,6 +111,12 @@ export default function AdminPayoutBatchPage() {
                 <span>{formatDateTime(batch.createdAt, locale)}</span>
                 <span>·</span>
                 <span>{batch.createdByName}</span>
+                {batch.bankReference && (
+                  <>
+                    <span>·</span>
+                    <span className="font-mono">{batch.bankReference}</span>
+                  </>
+                )}
               </p>
             </div>
             <PayoutStatementButton
@@ -131,6 +142,15 @@ export default function AdminPayoutBatchPage() {
               </dd>
             </div>
           </dl>
+
+          {canPay &&
+            batch.method === "manual" &&
+            batch.status === "open" && (
+              <ManualBatchPanel
+                batch={batch}
+                onChange={setBatch}
+              />
+            )}
 
           <div>
             <h2 className="text-lg font-semibold">

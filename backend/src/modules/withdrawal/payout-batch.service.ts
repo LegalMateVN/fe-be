@@ -15,7 +15,11 @@ import {
   AuditTargetType,
 } from '../audit-log/enums/audit-log.enums';
 import { formatVnd } from '../invoice/invoice-format';
+import { NotificationType } from '../notification/enums/notification-type.enum';
+import { NotificationService } from '../notification/notification.service';
 import { User } from '../user/entities/user.entity';
+import { WalletService } from '../wallet/wallet.service';
+import { ConfirmManualBatchDto } from './dto/withdrawal.dto';
 import { PayoutBatch } from './entities/payout-batch.entity';
 import { WithdrawalRequest } from './entities/withdrawal-request.entity';
 import {
@@ -41,16 +45,19 @@ import {
 } from './payout-statement-pdf';
 import {
   AdminWithdrawalResponse,
+  ManualBatchResult,
   PayoutBatchDetailResponse,
   PayoutBatchPreview,
   PayoutBatchResponse,
   PayoutBatchResult,
+  PayoutQrCode,
   PayoutResultOutcome,
   toAdminWithdrawalResponse,
   toPayoutBatchResponse,
 } from './withdrawal.mapper';
 import { payoutDescription, withdrawalCode } from './withdrawal.rules';
 import { WithdrawalService } from './withdrawal.service';
+import { vietQrPayload, vietQrSvg } from './vietqr';
 
 type Candidate = PayoutCandidate & { request: WithdrawalRequest };
 
@@ -74,6 +81,8 @@ export class PayoutBatchService {
     @InjectDataSource()
     private readonly dataSource: DataSource,
     private readonly withdrawals: WithdrawalService,
+    private readonly wallets: WalletService,
+    private readonly notifications: NotificationService,
     private readonly auditLog: AuditLogService,
     @Inject(PAYOUT_GATEWAY) private readonly payouts: PayoutGateway,
   ) {}
@@ -231,7 +240,368 @@ export class PayoutBatchService {
     return {
       ...toPayoutBatchResponse(batch),
       items: items.map(toAdminWithdrawalResponse),
+      qrCodes: await this.qrCodes(batch, items),
     };
+  }
+
+  // ── Paid by hand, as one batch (§ A4.2) ───────────────────────────────
+
+  // Takes the ticked requests out of the queue for the accountant to pay
+  // at the bank: `processing`, `manual`, in a new open batch. From here the
+  // owner can no longer cancel them, nobody can pay them a second way, and
+  // the PayOS reconcile pass leaves them alone. All in one transaction:
+  // the batch holds exactly what was still waiting when it was made.
+  async createManualBatch(
+    ids: number[],
+    accountantId: number,
+  ): Promise<ManualBatchResult> {
+    const unique = [...new Set(ids)];
+    const { batchId, skipped } = await this.dataSource.transaction(
+      async (manager) => {
+        const now = new Date();
+        // First, so two batches made at once queue up here rather than
+        // over each other's rows.
+        const code = await nextBatchCode(manager, now);
+        const locked = unique.length
+          ? await manager
+              .createQueryBuilder(WithdrawalRequest, 'request')
+              .setLock('pessimistic_write')
+              .where('request.id IN (:...ids)', { ids: unique })
+              .orderBy('request.id', 'ASC')
+              .getMany()
+          : [];
+        // Any bank will do: the accountant transfers it themselves.
+        const selection = selectForPayout(
+          unique,
+          locked.map((request) => ({
+            id: request.id,
+            status: request.status,
+            amount: request.amount,
+            feeAmount: request.feeAmount,
+            bankSupported: true,
+            request,
+          })),
+        );
+        if (selection.eligible.length === 0) {
+          throw new BadRequestException(t('payoutBatch.nothingToBatch'));
+        }
+        const batch = await manager.save(
+          manager.create(PayoutBatch, {
+            code,
+            method: PayoutMethod.MANUAL,
+            status: PayoutBatchStatus.OPEN,
+            itemCount: selection.eligible.length,
+            totalAmount: selection.totalAmount,
+            createdById: accountantId,
+          }),
+        );
+        await this.auditLog.record(manager, {
+          actor: accountantId,
+          action: AuditAction.PAYOUT_BATCH_CREATED,
+          targetType: AuditTargetType.PAYOUT_BATCH,
+          targetId: batch.id,
+          batchId: batch.id,
+          data: {
+            code,
+            method: PayoutMethod.MANUAL,
+            withdrawalIds: selection.eligible.map((c) => c.id),
+            totalAmount: selection.totalAmount,
+          },
+        });
+        for (const { request } of selection.eligible) {
+          Object.assign(request, {
+            status: WithdrawalStatus.PROCESSING,
+            payoutMethod: PayoutMethod.MANUAL,
+            payoutBatchId: batch.id,
+            payoutSentAt: now,
+            payoutError: null,
+            processedById: accountantId,
+          });
+          await manager.save(request);
+          await this.auditLog.record(manager, {
+            actor: accountantId,
+            action: AuditAction.WITHDRAWAL_BATCHED_MANUAL,
+            targetType: AuditTargetType.WITHDRAWAL,
+            targetId: request.id,
+            batchId: batch.id,
+            data: {
+              amount: request.amount,
+              from: WithdrawalStatus.PENDING,
+              to: WithdrawalStatus.PROCESSING,
+              code,
+              transferNote: payoutDescription(request.id),
+            },
+          });
+        }
+        return {
+          batchId: batch.id,
+          skipped: selection.skipped.map((skip) => ({
+            id: skip.id,
+            code: withdrawalCode(skip.id),
+            reason: skip.reason,
+            request: null,
+          })),
+        };
+      },
+    );
+    this.logger.log(
+      `Manual batch id=${batchId} made by user id=${accountantId}`,
+    );
+    return {
+      batch: toPayoutBatchResponse(await this.findBatchOrThrow(batchId)),
+      skipped,
+    };
+  }
+
+  // The accountant settles lines of an open manual batch: transferred
+  // (the money leaves ESCROW, the owner is told) or not (back in the queue
+  // with the reason). Any number of times, a few lines each, until none is
+  // left waiting; then the batch is confirmed. One transaction per call, so
+  // a line that cannot be settled stops the whole call and nothing moves.
+  async confirmManualBatch(
+    batchId: number,
+    accountantId: number,
+    dto: ConfirmManualBatchDto,
+  ): Promise<PayoutBatchDetailResponse> {
+    const common = dto.bankReference?.trim() || null;
+    await this.dataSource.transaction(async (manager) => {
+      const batch = await lockOpenManualBatch(manager, batchId);
+      const ids = dto.lines.map((line) => line.id);
+      const repeated = ids.find((id, index) => ids.indexOf(id) !== index);
+      if (repeated !== undefined) {
+        throw new BadRequestException(
+          t('payoutBatch.duplicateLine', { code: withdrawalCode(repeated) }),
+        );
+      }
+      const locked = await manager
+        .createQueryBuilder(WithdrawalRequest, 'request')
+        .setLock('pessimistic_write')
+        .where('request.id IN (:...ids)', { ids })
+        .orderBy('request.id', 'ASC')
+        .getMany();
+      const byId = new Map(locked.map((request) => [request.id, request]));
+      const now = new Date();
+
+      for (const line of dto.lines) {
+        const code = withdrawalCode(line.id);
+        const request = byId.get(line.id);
+        if (
+          !request ||
+          request.payoutBatchId !== batch.id ||
+          request.status !== WithdrawalStatus.PROCESSING
+        ) {
+          throw new BadRequestException(
+            t('payoutBatch.lineNotInBatch', { code }),
+          );
+        }
+        if (line.outcome === 'paid') {
+          const reference = line.bankReference?.trim() || common;
+          if (!reference) {
+            throw new BadRequestException(
+              t('payoutBatch.referenceRequired', { code }),
+            );
+          }
+          await this.wallets.payoutWithdrawal(
+            manager,
+            {
+              withdrawalId: request.id,
+              userId: request.userId,
+              amount: request.amount,
+              feeAmount: request.feeAmount,
+            },
+            accountantId,
+          );
+          await this.notifications.create(
+            request.userId,
+            NotificationType.WITHDRAWAL_PAID,
+            { amount: request.amount, reference },
+            manager,
+          );
+          Object.assign(request, {
+            status: WithdrawalStatus.PAID,
+            payoutReference: reference,
+            payoutError: null,
+            processedById: accountantId,
+            processedAt: now,
+          });
+          await this.auditLog.record(manager, {
+            actor: accountantId,
+            action: AuditAction.WITHDRAWAL_PAID_MANUAL,
+            targetType: AuditTargetType.WITHDRAWAL,
+            targetId: request.id,
+            batchId: batch.id,
+            data: {
+              amount: request.amount,
+              feeAmount: request.feeAmount,
+              from: WithdrawalStatus.PROCESSING,
+              to: WithdrawalStatus.PAID,
+              payoutReference: reference,
+              code: batch.code,
+            },
+          });
+        } else {
+          const reason = line.reason?.trim();
+          if (!reason) {
+            throw new BadRequestException(
+              t('payoutBatch.failReasonRequired', { code }),
+            );
+          }
+          // The money never left ESCROW: the request waits again, in the
+          // queue, with the reason. It stays on this batch's list (its
+          // latest attempt) until it is paid some other way.
+          Object.assign(request, {
+            status: WithdrawalStatus.PENDING,
+            payoutError: reason,
+            processedById: accountantId,
+          });
+          await this.auditLog.record(manager, {
+            actor: accountantId,
+            action: AuditAction.WITHDRAWAL_MANUAL_FAILED,
+            targetType: AuditTargetType.WITHDRAWAL,
+            targetId: request.id,
+            batchId: batch.id,
+            data: {
+              amount: request.amount,
+              from: WithdrawalStatus.PROCESSING,
+              to: WithdrawalStatus.PENDING,
+              reason,
+              code: batch.code,
+            },
+          });
+        }
+        await manager.save(request);
+      }
+
+      if (common && !batch.bankReference) batch.bankReference = common;
+      const waiting = await manager.count(WithdrawalRequest, {
+        where: {
+          payoutBatchId: batch.id,
+          status: WithdrawalStatus.PROCESSING,
+        },
+      });
+      if (waiting === 0) {
+        const items = await manager.find(WithdrawalRequest, {
+          where: { payoutBatchId: batch.id },
+        });
+        const paid = items.filter((i) => i.status === WithdrawalStatus.PAID);
+        Object.assign(batch, {
+          status: PayoutBatchStatus.CONFIRMED,
+          confirmedById: accountantId,
+          confirmedAt: now,
+        });
+        await this.auditLog.record(manager, {
+          actor: accountantId,
+          action: AuditAction.PAYOUT_BATCH_CONFIRMED,
+          targetType: AuditTargetType.PAYOUT_BATCH,
+          targetId: batch.id,
+          batchId: batch.id,
+          data: {
+            code: batch.code,
+            paidCount: paid.length,
+            failedCount: items.length - paid.length,
+            totalAmount: paid.reduce((sum, i) => sum + i.amount, 0),
+            bankReference: batch.bankReference,
+          },
+        });
+      }
+      await manager.save(batch);
+    });
+    this.logger.log(
+      `Manual batch id=${batchId}: ${dto.lines.length} line(s) settled by user id=${accountantId}`,
+    );
+    return this.findOne(batchId);
+  }
+
+  // Nothing was transferred after all: every line goes back in the queue
+  // as it was, and the batch is kept, cancelled, so its code is not handed
+  // out twice. Only while no line has been settled: once one has, the
+  // rest are marked failed one by one instead, so the record says which.
+  async cancelManualBatch(
+    batchId: number,
+    accountantId: number,
+  ): Promise<PayoutBatchDetailResponse> {
+    await this.dataSource.transaction(async (manager) => {
+      const batch = await lockOpenManualBatch(manager, batchId);
+      const items = await manager
+        .createQueryBuilder(WithdrawalRequest, 'request')
+        .setLock('pessimistic_write')
+        .where('request.payoutBatchId = :batchId', { batchId })
+        .orderBy('request.id', 'ASC')
+        .getMany();
+      if (items.some((i) => i.status !== WithdrawalStatus.PROCESSING)) {
+        throw new BadRequestException(t('payoutBatch.alreadyStarted'));
+      }
+      for (const request of items) {
+        Object.assign(request, {
+          status: WithdrawalStatus.PENDING,
+          payoutMethod: null,
+          payoutBatchId: null,
+          payoutSentAt: null,
+          processedById: null,
+        });
+        await manager.save(request);
+        await this.auditLog.record(manager, {
+          actor: accountantId,
+          action: AuditAction.WITHDRAWAL_RETURNED_TO_QUEUE,
+          targetType: AuditTargetType.WITHDRAWAL,
+          targetId: request.id,
+          batchId: batch.id,
+          data: {
+            amount: request.amount,
+            from: WithdrawalStatus.PROCESSING,
+            to: WithdrawalStatus.PENDING,
+            code: batch.code,
+          },
+        });
+      }
+      batch.status = PayoutBatchStatus.CANCELLED;
+      await manager.save(batch);
+      await this.auditLog.record(manager, {
+        actor: accountantId,
+        action: AuditAction.PAYOUT_BATCH_CANCELLED,
+        targetType: AuditTargetType.PAYOUT_BATCH,
+        targetId: batch.id,
+        batchId: batch.id,
+        data: {
+          code: batch.code,
+          withdrawalIds: items.map((i) => i.id),
+          totalAmount: items.reduce((sum, i) => sum + i.amount, 0),
+        },
+      });
+    });
+    this.logger.log(
+      `Manual batch id=${batchId} cancelled by user id=${accountantId}`,
+    );
+    return this.findOne(batchId);
+  }
+
+  // One VietQR code per line still waiting in an open manual batch, for
+  // the accountant to scan with the bank's app. A bank without a BIN gets
+  // none: its line is typed in by hand, from the Excel sheet.
+  private async qrCodes(
+    batch: PayoutBatch,
+    items: WithdrawalRequest[],
+  ): Promise<PayoutQrCode[]> {
+    if (
+      batch.method !== PayoutMethod.MANUAL ||
+      batch.status !== PayoutBatchStatus.OPEN
+    ) {
+      return [];
+    }
+    const codes: PayoutQrCode[] = [];
+    for (const request of items) {
+      if (request.status !== WithdrawalStatus.PROCESSING) continue;
+      const bin = bankBin(request.bankSnapshot.bankCode);
+      if (!bin) continue;
+      const payload = vietQrPayload({
+        bankBin: bin,
+        accountNumber: request.bankSnapshot.accountNumber,
+        amount: request.amount,
+        note: payoutDescription(request.id),
+      });
+      codes.push({ withdrawalId: request.id, svg: await vietQrSvg(payload) });
+    }
+    return codes;
   }
 
   // The statement for a whole batch (§ A4.4).
@@ -404,6 +774,27 @@ async function nextBatchCode(
     [`${prefix}%`],
   );
   return payoutBatchCode(now, Number(rows[0]?.max ?? 0) + 1);
+}
+
+// The batch row, locked, when it is a manual batch still open: confirming
+// and cancelling the same batch at once must take turns.
+async function lockOpenManualBatch(
+  manager: EntityManager,
+  id: number,
+): Promise<PayoutBatch> {
+  const batch = await manager
+    .createQueryBuilder(PayoutBatch, 'batch')
+    .setLock('pessimistic_write')
+    .where('batch.id = :id', { id })
+    .getOne();
+  if (!batch) throw new NotFoundException(t('payoutBatch.notFound'));
+  if (batch.method !== PayoutMethod.MANUAL) {
+    throw new BadRequestException(t('payoutBatch.notManual'));
+  }
+  if (batch.status !== PayoutBatchStatus.OPEN) {
+    throw new BadRequestException(t('payoutBatch.notOpen'));
+  }
+  return batch;
 }
 
 // How a request that reached PayOS came out of its call.

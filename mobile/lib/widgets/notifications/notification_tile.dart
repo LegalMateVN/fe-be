@@ -28,7 +28,8 @@ class NotificationTile extends StatelessWidget {
     'review_received' || 'review_updated' => Icons.star_outline_rounded,
     'topup_succeeded' ||
     'withdrawal_paid' ||
-    'withdrawal_rejected' => Icons.account_balance_wallet_outlined,
+    'withdrawal_rejected' ||
+    'withdrawal_transfer_failed' => Icons.account_balance_wallet_outlined,
     'verification_approved' ||
     'verification_rejected' ||
     'credential_update_approved' ||

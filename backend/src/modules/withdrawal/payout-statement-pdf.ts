@@ -7,7 +7,7 @@ import {
   vndInWords,
 } from '../invoice/invoice-format';
 import { PayoutMethod, WithdrawalStatus } from './enums/withdrawal.enums';
-import { maskAccountNumber } from './payout-batch.rules';
+import { countsTowardsBatch, maskAccountNumber } from './payout-batch.rules';
 
 // The payout statement (bảng kê chi) the accountant prints and the admin
 // signs by hand (accountant-voucher.md § A4.4): approval is on paper for
@@ -46,6 +46,25 @@ const METHOD_LABEL: Record<PayoutMethod, string> = {
   [PayoutMethod.MANUAL]: 'Chuyển khoản tay',
 };
 
+const LEFT_OUT = '#94a3b8';
+
+// On a batch, a line back in the queue was not paid by this batch.
+function statusLabel(row: PayoutStatementRow, isBatch: boolean): string {
+  if (isBatch && row.status === WithdrawalStatus.PENDING) {
+    return 'Không chi được';
+  }
+  return STATUS_LABEL[row.status];
+}
+
+// The rows the total adds up: on a batch, only those paid or on their way
+// (countsTowardsBatch); a single request's statement is printed to be
+// paid, so its one row always counts.
+function countedRows(data: PayoutStatementData): PayoutStatementRow[] {
+  return data.isBatch
+    ? data.rows.filter((row) => countsTowardsBatch(row.status))
+    : data.rows;
+}
+
 const STATUS_LABEL: Record<WithdrawalStatus, string> = {
   [WithdrawalStatus.PENDING]: 'Chờ chi',
   [WithdrawalStatus.PROCESSING]: 'Đang chi',
@@ -68,7 +87,9 @@ export function payoutStatementFileName(code: string): string {
 export function payoutStatementDocument(
   data: PayoutStatementData,
 ): TDocumentDefinitions {
-  const total = data.rows.reduce((sum, row) => sum + row.amount, 0);
+  const counted = countedRows(data);
+  const total = counted.reduce((sum, row) => sum + row.amount, 0);
+  const leftOut = data.rows.length - counted.length;
   return {
     pageSize: 'A4',
     pageOrientation: 'landscape',
@@ -78,7 +99,17 @@ export function payoutStatementDocument(
     content: [
       header(data),
       details(data),
-      rowsTable(data.rows, total),
+      rowsTable(data, total),
+      ...(leftOut > 0
+        ? [
+            {
+              text: `${leftOut} lệnh không chi được trong lô này (in màu nhạt) không tính vào tổng.`,
+              italics: true,
+              color: MUTED,
+              margin: [0, 4, 0, 0] as [number, number, number, number],
+            },
+          ]
+        : []),
       {
         text: [
           { text: 'Tổng số tiền bằng chữ: ', bold: true },
@@ -136,14 +167,24 @@ function details(data: PayoutStatementData): Content {
         'Hình thức chi',
         data.method ? METHOD_LABEL[data.method] : 'Chưa chi',
       ),
-      line('Số lệnh', String(data.rows.length)),
+      line('Số lệnh', lineCount(data)),
       line('In lúc', formatDateTime(data.printedAt)),
     ],
     margin: [0, 0, 0, 8],
   };
 }
 
-function rowsTable(rows: PayoutStatementRow[], total: number): Content {
+// "3", or "2 (1 lệnh không chi được)" on a batch where a line failed.
+function lineCount(data: PayoutStatementData): string {
+  const counted = countedRows(data).length;
+  const leftOut = data.rows.length - counted;
+  return leftOut > 0
+    ? `${counted} (${leftOut} lệnh không chi được)`
+    : String(counted);
+}
+
+function rowsTable(data: PayoutStatementData, total: number): Content {
+  const { rows, isBatch } = data;
   const head = (text: string) => ({
     text,
     bold: true,
@@ -165,16 +206,25 @@ function rowsTable(rows: PayoutStatementRow[], total: number): Content {
           head('Nội dung CK'),
           head('Trạng thái'),
         ],
-        ...rows.map((row, index) => [
-          { text: String(index + 1), alignment: 'center' as const },
-          row.code,
-          row.recipient,
-          row.bankName,
-          maskAccountNumber(row.accountNumber),
-          { text: formatVnd(row.amount), alignment: 'right' as const },
-          row.transferNote,
-          STATUS_LABEL[row.status],
-        ]),
+        ...rows.map((row, index) => {
+          const color =
+            isBatch && !countsTowardsBatch(row.status) ? LEFT_OUT : undefined;
+          const cell = (text: string, alignment?: 'center' | 'right') => ({
+            text,
+            ...(alignment ? { alignment } : {}),
+            ...(color ? { color } : {}),
+          });
+          return [
+            cell(String(index + 1), 'center'),
+            cell(row.code),
+            cell(row.recipient),
+            cell(row.bankName),
+            cell(maskAccountNumber(row.accountNumber)),
+            cell(formatVnd(row.amount), 'right'),
+            cell(row.transferNote),
+            cell(statusLabel(row, isBatch)),
+          ];
+        }),
         [
           {
             text: 'Tổng cộng:',

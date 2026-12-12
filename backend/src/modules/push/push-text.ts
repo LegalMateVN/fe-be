@@ -27,6 +27,8 @@ const TOPIC_OF: Partial<Record<NotificationType, Topic>> = {
   [NotificationType.DISPUTE_DISMISSED]: 'report',
   [NotificationType.TOPUP_SUCCEEDED]: 'wallet',
   [NotificationType.WITHDRAWAL_PAID]: 'wallet',
+  [NotificationType.WITHDRAWAL_REJECTED]: 'wallet',
+  [NotificationType.WITHDRAWAL_TRANSFER_FAILED]: 'wallet',
   [NotificationType.WITHDRAWAL_REQUESTED]: 'wallet',
   [NotificationType.WITHDRAWAL_PAYOUT_FAILED]: 'wallet',
   [NotificationType.VERIFICATION_APPROVED]: 'account',

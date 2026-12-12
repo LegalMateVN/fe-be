@@ -267,6 +267,11 @@ describe('PayoutBatchService manual batches (database)', () => {
     });
     expect(first.status).toBe(PayoutBatchStatus.OPEN);
     expect(first.bankReference).toBe('FT-LO-1');
+    // The failed line drops out of what the batch pays out; what it was
+    // made with stays.
+    expect(first.itemCount).toBe(3);
+    expect(first.payoutCount).toBe(2);
+    expect(first.payoutAmount).toBe(2 * AMOUNT);
 
     const paidRow = await load(paid);
     expect(paidRow.status).toBe(WithdrawalStatus.PAID);
@@ -281,6 +286,13 @@ describe('PayoutBatchService manual batches (database)', () => {
     const failedRow = await load(failed);
     expect(failedRow.status).toBe(WithdrawalStatus.PENDING);
     expect(failedRow.payoutError).toBe('Sai số tài khoản');
+    // The owner is told, with the reason: the request waits again.
+    expect(
+      (await notificationsOf(failedRow.userId)).map((n) => [n.type, n.data]),
+    ).toContainEqual([
+      NotificationType.WITHDRAWAL_TRANSFER_FAILED,
+      { amount: AMOUNT, reason: 'Sai số tài khoản' },
+    ]);
     // The staff get the same bell as for a payout PayOS refused.
     const bells = await dataSource.manager.findBy(Notification, {
       type: NotificationType.WITHDRAWAL_PAYOUT_FAILED,

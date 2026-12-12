@@ -107,9 +107,9 @@ export default function AdminPayoutBatchesPage() {
                   <TableCell className="text-sm">
                     {t(PAYOUT_METHOD_LABEL[batch.method])}
                   </TableCell>
-                  <TableCell className="text-right">{batch.itemCount}</TableCell>
+                  <TableCell className="text-right">{batch.payoutCount}</TableCell>
                   <TableCell className="text-right font-medium">
-                    {formatVnd(batch.totalAmount, locale)}
+                    {formatVnd(batch.payoutAmount, locale)}
                   </TableCell>
                   <TableCell className="text-sm">{batch.createdByName}</TableCell>
                   <TableCell>

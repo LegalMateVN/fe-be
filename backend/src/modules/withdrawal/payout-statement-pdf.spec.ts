@@ -72,6 +72,49 @@ describe('payoutStatementDocument', () => {
     expect(printed).toMatch(/Hai triệu đồng/i);
   });
 
+  it("adds up only a batch's lines paid or on their way", () => {
+    const withFailed = texts(
+      payoutStatementDocument({
+        ...data,
+        rows: [
+          ...data.rows,
+          {
+            code: 'LMW18',
+            recipient: 'LE VAN C',
+            bankName: 'MB',
+            accountNumber: '0987654321',
+            amount: 500_000,
+            transferNote: 'LMW18 LEGALMATEVN',
+            // Failed, back in the queue.
+            status: WithdrawalStatus.PENDING,
+          },
+        ],
+      }).content,
+    ).join('\n');
+    // Still listed, marked, but the total stays 2.000.000.
+    expect(withFailed).toContain('LMW18');
+    expect(withFailed).toContain('Không chi được');
+    expect(withFailed).toContain('2.000.000');
+    expect(withFailed).not.toContain('2.500.000');
+    expect(withFailed).toMatch(/Hai triệu đồng/i);
+    expect(withFailed).toContain('2 (1 lệnh không chi được)');
+    expect(withFailed).toContain('không tính vào tổng');
+  });
+
+  it("counts a single request's line, waiting or not", () => {
+    const single = texts(
+      payoutStatementDocument({
+        ...data,
+        code: 'LMW18',
+        isBatch: false,
+        method: null,
+        rows: [{ ...data.rows[0], status: WithdrawalStatus.PENDING }],
+      }).content,
+    ).join('\n');
+    expect(single).toContain('1.250.000');
+    expect(single).toContain('Chờ chi');
+  });
+
   it('leaves room for the accountant and the admin to sign', () => {
     expect(printed).toContain('Người lập (Kế toán)');
     expect(printed).toContain('Người duyệt (Admin)');

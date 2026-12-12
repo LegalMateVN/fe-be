@@ -880,6 +880,7 @@ export const vi = {
   "notification.topupSucceeded": "Nạp {amount} vào ví qua {provider} thành công.",
   "notification.withdrawalPaid": "Đã chuyển {amount} về tài khoản ngân hàng của bạn (mã giao dịch {reference}).",
   "notification.withdrawalRejected": "Yêu cầu rút {amount} bị từ chối: {reason}. Tiền đã được hoàn vào ví.",
+  "notification.withdrawalTransferFailed": "Chưa chuyển được {amount} về tài khoản ngân hàng của bạn: {reason}. Yêu cầu vẫn đang chờ xử lý, tiền vẫn được giữ cho bạn. Nếu thông tin tài khoản sai, bạn có thể huỷ yêu cầu và tạo lại.",
   "profile.deleteAccountError": "Không thể xoá tài khoản.",
 
   // register — account type
@@ -2349,6 +2350,7 @@ export const vi = {
   "payoutBatches.itemsTitle": "Các lệnh trong lô",
   "payoutBatches.itemsHint": "Mỗi lệnh ghi theo lần chi gần nhất: lệnh bị từ chối rồi được chi lại ở lô khác hoặc chi tay sẽ không còn nằm ở đây.",
   "payoutBatches.noItems": "Không còn lệnh nào thuộc lô này.",
+  "payoutBatches.createdWith": "Lúc lập lô: {count} lệnh · {amount}. Lệnh không chi được đã về hàng chờ và không tính vào tổng.",
   "adminWithdrawals.payManualBatch": "Chi tay theo lô",
   "manualBatch.dialogTitle": "Chi tay theo lô",
   "manualBatch.dialogBody": "{count} lệnh · {amount} sẽ vào một lô chi tay mới, trạng thái Đang chi. Từ lúc này người rút không huỷ được và PayOS không chi các lệnh này. Chuyển khoản xong thì xác nhận từng dòng ở trang lô.",
@@ -3633,6 +3635,7 @@ export const en: Record<keyof typeof vi, string> = {
   "notification.topupSucceeded": "Topped up {amount} via {provider}.",
   "notification.withdrawalPaid": "Transferred {amount} to your bank account (reference {reference}).",
   "notification.withdrawalRejected": "Your {amount} withdrawal was refused: {reason}. The money is back in your wallet.",
+  "notification.withdrawalTransferFailed": "We could not transfer {amount} to your bank account yet: {reason}. Your request is still waiting and the money is kept for you. If the account details are wrong, you can cancel the request and make a new one.",
   "profile.deleteAccountError": "Unable to delete the account.",
 
   "register.lawyerHint": "After registering, log in to complete your professional profile and submit it for review.",
@@ -5091,6 +5094,7 @@ export const en: Record<keyof typeof vi, string> = {
   "payoutBatches.itemsTitle": "Requests in this batch",
   "payoutBatches.itemsHint": "Each request shows its latest payout attempt: one refused here and paid later in another batch or by hand no longer appears.",
   "payoutBatches.noItems": "No requests belong to this batch any more.",
+  "payoutBatches.createdWith": "When made: {count} requests · {amount}. Requests that could not be paid went back to the queue and are not in the total.",
   "adminWithdrawals.payManualBatch": "Pay by hand as a batch",
   "manualBatch.dialogTitle": "Pay by hand as a batch",
   "manualBatch.dialogBody": "{count} requests · {amount} go into a new batch paid by hand, marked In progress. From now on their owners cannot cancel them and PayOS does not pay them. Once transferred, confirm each line on the batch page.",

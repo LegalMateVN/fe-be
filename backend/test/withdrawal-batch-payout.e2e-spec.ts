@@ -3,8 +3,10 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
+import { PageOptionsDto } from 'src/common/pagination';
 import { Role } from 'src/global/globalEnum';
 import { Notification } from 'src/modules/notification/entities/notification.entity';
+import { NotificationType } from 'src/modules/notification/enums/notification-type.enum';
 import { User } from 'src/modules/user/entities/user.entity';
 import { WalletTransaction } from 'src/modules/wallet/entities/wallet-transaction.entity';
 import { Wallet } from 'src/modules/wallet/entities/wallet.entity';
@@ -224,9 +226,28 @@ describe('PayoutBatchService (database)', () => {
       expect(request.payoutMethod).toBe(PayoutMethod.PAYOS);
       expect(request.payoutBatchId).toBe(batch.id);
     }
-    expect((await load(refused)).status).toBe(WithdrawalStatus.PENDING);
+    const refusedRow = await load(refused);
+    expect(refusedRow.status).toBe(WithdrawalStatus.PENDING);
+    // Its owner is told why, and that the request waits again.
+    const bells = await dataSource.manager.findBy(Notification, {
+      userId: refusedRow.userId,
+      type: NotificationType.WITHDRAWAL_TRANSFER_FAILED,
+    });
+    expect(bells.map((bell) => bell.data)).toEqual([
+      { amount: AMOUNT, reason: 'Số tài khoản không hợp lệ' },
+    ]);
 
     const detail = await batches.findOne(batch.id);
+    // The refused one drops out of what the batch pays out, here and on
+    // the list.
+    expect(detail.payoutCount).toBe(2);
+    expect(detail.payoutAmount).toBe(2 * AMOUNT);
+    const listed = (
+      await batches.findAll(
+        Object.assign(new PageOptionsDto(), { page: 1, limit: 50 }),
+      )
+    ).items.find((item) => item.id === batch.id)!;
+    expect([listed.payoutCount, listed.payoutAmount]).toEqual([2, 2 * AMOUNT]);
     expect(detail.items.map((item) => item.id)).toEqual(
       [paid, refused, waiting].sort((a, b) => a - b),
     );

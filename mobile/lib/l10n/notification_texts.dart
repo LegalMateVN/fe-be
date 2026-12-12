@@ -37,6 +37,7 @@ const notificationTextKeys = {
   'topup_succeeded': 'topupSucceeded',
   'withdrawal_paid': 'withdrawalPaid',
   'withdrawal_rejected': 'withdrawalRejected',
+  'withdrawal_transfer_failed': 'withdrawalTransferFailed',
   // The new-lawyer fee (accountant-voucher.md § B8 L1).
   'new_lawyer_fee_started': 'newLawyerFeeStarted',
   'new_lawyer_fee_ending': 'newLawyerFeeEnding',
@@ -103,6 +104,7 @@ const _vi = {
   'withdrawalPayoutFailed': 'Lệnh chi {amount} cho {name} không thành công: {reason}. Yêu cầu đã quay lại hàng đợi.',
   'withdrawalRejected':
       'Yêu cầu rút {amount} bị từ chối: {reason}. Tiền đã được hoàn vào ví.',
+  'withdrawalTransferFailed': 'Chưa chuyển được {amount} về tài khoản ngân hàng của bạn: {reason}. Yêu cầu vẫn đang chờ xử lý, tiền vẫn được giữ cho bạn. Nếu thông tin tài khoản sai, bạn có thể huỷ yêu cầu và tạo lại.',
   'withdrawalRequested': '{name} yêu cầu rút {amount}, đang chờ duyệt.',
   'newLawyerFeeStarted': 'Chào mừng bạn! Đến {endsAt}, phí nền tảng chỉ {percent}%. Sau thời điểm đó phí là {standardPercent}%.',
   'newLawyerFeeEnding': 'Ưu đãi phí {percent}% kết thúc lúc {endsAt}. Khách thuê trước thời điểm này vẫn tính {percent}%; sau đó phí là {standardPercent}%.',
@@ -162,6 +164,7 @@ const _en = {
       'Transferred {amount} to your bank account (reference {reference}).',
   'withdrawalPayoutFailed': 'The {amount} payout to {name} failed: {reason}. The request is back in the queue.',
   'withdrawalRejected': 'Your {amount} withdrawal was refused: {reason}. The money is back in your wallet.',
+  'withdrawalTransferFailed': 'We could not transfer {amount} to your bank account yet: {reason}. Your request is still waiting and the money is kept for you. If the account details are wrong, you can cancel the request and make a new one.',
   'withdrawalRequested':
       '{name} asked to withdraw {amount}; it is waiting for approval.',
   'newLawyerFeeStarted': 'Welcome! Until {endsAt}, the platform fee is only {percent}%. After that it is {standardPercent}%.',

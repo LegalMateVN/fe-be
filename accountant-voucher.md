@@ -357,6 +357,20 @@ Nút "Đã chuyển" cho từng lệnh như hiện nay vẫn giữ (chỉ kế t
 - Chưa quét thử mã VietQR bằng app ngân hàng thật (unit test kiểm cấu trúc
   EMVCo và CRC).
 
+Sau K4 (12/12, Hùng chốt):
+- **Báo người rút khi chi thất bại**, cả PayOS từ chối / không ghi nhận lẫn
+  dòng chi tay đánh dấu thất bại: thông báo `withdrawal_transfer_failed`
+  (`{ amount, reason }`, chuông + push nhóm "ví") nói tiền vẫn được giữ,
+  yêu cầu vẫn chờ, sai thông tin tài khoản thì huỷ và tạo lại. Nhân viên vẫn
+  nhận `withdrawal_payout_failed` như trước.
+- **Tổng của lô chỉ cộng dòng đã chi hoặc đang chi** (`countsTowardsBatch`:
+  `paid` / `processing`). Dòng không chi được (về hàng chờ, từ chối, huỷ) vẫn
+  liệt kê trên bảng kê PDF, in nhạt, trạng thái "Không chi được", không vào
+  tổng bằng số / bằng chữ. Áp dụng cho lô PayOS lẫn lô chi tay. API lô trả
+  thêm `payoutCount` / `payoutAmount` (trang danh sách và chi tiết lô hiện
+  số này); `itemCount` / `totalAmount` giữ số lúc lập lô. `processing` vẫn
+  được cộng để bảng kê in trước khi chuyển (để admin ký) không ra tổng 0.
+
 #### A4.3. Nội dung chuyển khoản và mã giao dịch
 
 | | Ai tạo | Giá trị | Dùng để |

@@ -116,6 +116,26 @@ test.describe("manual payout batches", () => {
       "Đã xác nhận 2 dòng.",
     );
     await expect(panel).toContainText("Còn 1 dòng chờ xác nhận");
+    // The failed line drops out of what the batch pays out.
+    await expect(page.getByText(vnd(AMOUNT * 2)).first()).toBeVisible();
+    await expect(page.getByTestId("payout-batch-created-with")).toContainText(
+      `Lúc lập lô: 3 lệnh · ${vnd(AMOUNT * 3)}`,
+    );
+    // Its owner is told, with the reason.
+    const bells = (
+      await (
+        await request.get(`${API_URL}/notifications`, {
+          headers: { Authorization: `Bearer ${userSession().token}` },
+        })
+      ).json()
+    ).data as { type: string; data: { reason?: string } }[];
+    expect(
+      bells.some(
+        (bell) =>
+          bell.type === "withdrawal_transfer_failed" &&
+          bell.data.reason === "Sai số tài khoản",
+      ),
+    ).toBe(true);
 
     // The last one with the batch's common reference closes the batch.
     await page.locator("#common-reference").fill("FT-E2E-LO");

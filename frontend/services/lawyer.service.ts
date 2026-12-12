@@ -9,6 +9,7 @@ import type {
   LawyerServicePayload,
   MyAvailabilityResponse,
   MyLawyerProfile,
+  MyLawyerFee,
   MyServicesResponse,
   TimeRange,
   UpdateCredentialUpdatePayload,
@@ -187,6 +188,13 @@ export async function cancelCredentialUpdate(): Promise<MyLawyerProfile> {
 
 // ---- Services and open hours (backend: LawyerScheduleController). Every
 // mutation returns the whole updated list.
+
+// The fee a client hiring me now is charged, and the new-lawyer fee while
+// it runs (the portal's countdown card).
+export async function getMyFee(): Promise<MyLawyerFee> {
+  const response = await apiClient.get<ApiEnvelope<MyLawyerFee>>("/lawyers/me/fee");
+  return response.data.data;
+}
 
 export async function getMyServices(): Promise<MyServicesResponse> {
   const response =

@@ -255,3 +255,125 @@ export async function removeAiChat(sessionIds: number[]): Promise<void> {
     await collection.deleteMany({ sessionId: { $in: sessionIds } });
   });
 }
+
+// A payout batch holding these requests, as "pay all via PayOS" would leave
+// it, without sending anything to PayOS (accountant-voucher.md § A4). The
+// local stack runs with PayOS payouts off, so this is how the batch pages
+// get something to show. Returns the batch's id.
+export async function makePayoutBatch(
+  code: string,
+  createdByEmail: string,
+  withdrawalIds: number[],
+): Promise<number> {
+  return withDatabase(async (client) => {
+    const inserted = (await client.query(
+      `INSERT INTO "PayoutBatches"
+         ("code", "method", "status", "itemCount", "totalAmount",
+          "createdById", "confirmedById", "confirmedAt")
+       SELECT $1, 'payos', 'confirmed', $3::int,
+              (SELECT COALESCE(SUM("amount"), 0) FROM "WithdrawalRequests" WHERE "id" = ANY($4::int[])),
+              u."id", u."id", now()
+         FROM "Users" u WHERE u."email" = $2
+       RETURNING "id"`,
+      [code, createdByEmail, withdrawalIds.length, withdrawalIds],
+    )) as unknown as { rows: { id: number }[] };
+    const batchId = inserted.rows[0].id;
+    await client.query(
+      `UPDATE "WithdrawalRequests"
+          SET "payoutBatchId" = $1, "payoutMethod" = 'payos'
+        WHERE "id" = ANY($2::int[])`,
+      [batchId, withdrawalIds],
+    );
+    return batchId;
+  });
+}
+
+export async function removePayoutBatch(batchId: number): Promise<void> {
+  await withDatabase(async (client) => {
+    await client.query(
+      `UPDATE "WithdrawalRequests" SET "payoutBatchId" = NULL WHERE "payoutBatchId" = $1`,
+      [batchId],
+    );
+    await client.query(`DELETE FROM "PayoutBatches" WHERE "id" = $1`, [
+      batchId,
+    ]);
+  });
+}
+
+// Voucher campaigns a spec made, by their code prefix (accountant-voucher.md
+// § B3): they point at the seeded admin, so nothing else deletes them.
+export async function removeVoucherCampaigns(codePrefix: string): Promise<void> {
+  await withDatabase(async (client) => {
+    await client.query(`DELETE FROM "VoucherCampaigns" WHERE "code" LIKE $1`, [
+      `${codePrefix}%`,
+    ]);
+  });
+}
+
+// The new-lawyer fee (accountant-voucher.md § B8 L1) taken back from a
+// lawyer the run just approved, so specs that count on the standard fee
+// keep it whatever the local settings say. The welcome notice the cron may
+// already have sent goes too, so it never counts as an unread notification.
+// The UPDATE waits for a cron run that holds the row, so its notice is
+// committed before the DELETE looks.
+export async function clearNewLawyerFee(profileId: number): Promise<void> {
+  await withDatabase(async (client) => {
+    await client.query(
+      `UPDATE "LawyerProfiles"
+       SET "newLawyerFeePercent" = NULL,
+           "newLawyerFeeEndsAt" = NULL,
+           "newLawyerFeeStartedSentAt" = NULL,
+           "newLawyerFeeEndingSentAt" = NULL,
+           "newLawyerFeeEndedSentAt" = NULL
+       WHERE "id" = $1`,
+      [profileId],
+    );
+    await client.query(
+      `DELETE FROM "Notifications"
+       WHERE "userId" = (SELECT "userId" FROM "LawyerProfiles" WHERE "id" = $1)
+         AND "type" LIKE 'new_lawyer_fee_%'`,
+      [profileId],
+    );
+  });
+}
+
+// A running voucher campaign (accountant-voucher.md § B3) made straight in
+// the database: approving one through the pages needs money in the
+// promotion fund, which promotion.spec.ts covers. It points at the seeded
+// admin; removeVoucherHandouts + removeVoucherCampaigns take it away.
+export async function makeRunningVoucherCampaign(
+  code: string,
+  name: string,
+): Promise<number> {
+  return withDatabase(async (client) => {
+    const { rows } = (await client.query(
+      `INSERT INTO "VoucherCampaigns"
+         ("name", "code", "discountType", "discountValue", "quota", "budget",
+          "startsAt", "endsAt", "status", "createdById", "approvedAt")
+       SELECT $1, $2, 'fixed', 50000, 10, 500000,
+              now() - interval '1 hour', now() + interval '7 days', 'active',
+              u."id", now()
+         FROM "Users" u
+        WHERE u."role" = 'admin' AND u."isActive"
+        ORDER BY u."id" LIMIT 1
+       RETURNING "id"`,
+      [name, code],
+    )) as unknown as { rows: { id: number }[] };
+    return rows[0].id;
+  });
+}
+
+// The bells of vouchers handed out from campaigns with this code prefix, so
+// the shared client's unread count is as other specs expect. The vouchers
+// themselves go with their campaigns (CASCADE).
+export async function removeVoucherHandouts(codePrefix: string): Promise<void> {
+  await withDatabase(async (client) => {
+    await client.query(
+      `DELETE FROM "Notifications"
+        WHERE "type" = 'voucher_granted'
+          AND ("data"->>'campaignId')::int IN (
+            SELECT "id" FROM "VoucherCampaigns" WHERE "code" LIKE $1)`,
+      [`${codePrefix}%`],
+    );
+  });
+}

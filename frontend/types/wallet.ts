@@ -11,7 +11,12 @@ export type WalletTransactionType =
   | "withdrawal_refund"
   | "withdrawal_payout"
   | "account_deletion_refund"
-  | "adjustment";
+  | "adjustment"
+  // The promotion fund (accountant-voucher.md § B2).
+  | "promotion_funding"
+  | "promotion_transfer"
+  | "voucher_subsidy"
+  | "voucher_subsidy_refund";
 
 export type TransactionDirection = "debit" | "credit";
 
@@ -41,4 +46,12 @@ export interface WalletAdjustmentPayload {
   // VND: positive credits, negative debits.
   amount: number;
   note: string;
+}
+
+// A client or lawyer the accountant can pick to adjust a wallet.
+export interface WalletOwner {
+  id: number;
+  name: string;
+  email: string;
+  role: "user" | "lawyer";
 }

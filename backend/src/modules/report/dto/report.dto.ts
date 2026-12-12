@@ -99,7 +99,8 @@ export class ResolveReportDto {
   adminNote: string;
 
   @ApiPropertyOptional({
-    description: 'VND back to the client; a resolved dispute only, 1..price',
+    description:
+      "VND back to the client; a resolved dispute only, 1..paidAmount (the price less a voucher's discount)",
   })
   @IsOptional()
   @Type(() => Number)

@@ -27,6 +27,7 @@ import { formatVnd } from "@/lib/booking-slots";
 import { CONSULTATION_ACTOR_LABEL, describeConsultationEvent } from "@/lib/consultation";
 import { interpolate } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
+import { hasNewLawyerFee } from "@/lib/new-lawyer-fee";
 import * as consultationService from "@/services/consultation.service";
 import type { AdminConsultationDetail } from "@/types/consultation";
 
@@ -136,12 +137,43 @@ export default function AdminConsultationPage() {
         <h2 className="mb-3 text-lg font-semibold">{t("adminConsultations.money")}</h2>
         <dl className="space-y-2.5 text-sm" data-testid="consultation-money">
           <InfoRow label={t("adminConsultations.price")}>{formatVnd(consultation.price, locale)}</InfoRow>
+          {consultation.discountAmount > 0 && (
+            <>
+              <InfoRow
+                label={
+                  consultation.voucher
+                    ? interpolate(t("consultationVoucher.discountNamed"), {
+                        name: consultation.voucher.code ?? consultation.voucher.name,
+                      })
+                    : t("consultationVoucher.discount")
+                }
+              >
+                −{formatVnd(consultation.discountAmount, locale)}
+                <span className="ml-1.5 text-xs text-muted-foreground">{t("consultationVoucher.fundPaid")}</span>
+              </InfoRow>
+              <InfoRow label={t("consultationVoucher.clientPaid")}>
+                {formatVnd(consultation.paidAmount, locale)}
+              </InfoRow>
+            </>
+          )}
           <InfoRow
             label={interpolate(t("adminConsultations.fee"), {
               percent: consultation.platformFeePercent,
             })}
           >
             {formatVnd(consultation.platformFee, locale)}
+            {hasNewLawyerFee(consultation) && (
+              <span className="ml-1.5 text-xs text-muted-foreground">
+                {consultation.feePromotionName
+                  ? interpolate(t("feePromotion.adminNote"), {
+                      name: consultation.feePromotionName,
+                      standard: consultation.standardFeePercent,
+                    })
+                  : interpolate(t("newLawyerFee.adminNote"), {
+                      standard: consultation.standardFeePercent,
+                    })}
+              </span>
+            )}
           </InfoRow>
           <InfoRow label={t("adminConsultations.lawyerEarning")}>
             {formatVnd(consultation.lawyerEarning, locale)}

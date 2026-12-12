@@ -6,6 +6,8 @@ import { AppDataSource } from '../../data-source';
 import { User } from '../../modules/user/entities/user.entity';
 import { WalletTransaction } from '../../modules/wallet/entities/wallet-transaction.entity';
 import { Wallet } from '../../modules/wallet/entities/wallet.entity';
+import { AuditLogService } from '../../modules/audit-log/audit-log.service';
+import { AuditLog } from '../../modules/audit-log/entities/audit-log.entity';
 import { WalletService } from '../../modules/wallet/wallet.service';
 
 // Demo data for local development and presentations — NOT a migration, so
@@ -772,6 +774,7 @@ const CONSULTATION_COLUMNS = [
   'serviceName',
   'price',
   'platformFeePercent',
+  'standardFeePercent',
   'platformFee',
   'lawyerEarning',
   'status',
@@ -845,6 +848,8 @@ function toConsultationValues(
     service.name,
     service.price,
     settings.platformFeePercent,
+    // The demo lawyers were approved long before the new-lawyer fee.
+    settings.platformFeePercent,
     platformFee,
     service.price - platformFee,
     row.status,
@@ -902,6 +907,8 @@ function demoWalletService(): WalletService {
     AppDataSource.getRepository(WalletTransaction),
     AppDataSource.getRepository(User),
     AppDataSource,
+    // Only staff actions log; none of the methods used here does.
+    new AuditLogService(AppDataSource.getRepository(AuditLog)),
   );
 }
 

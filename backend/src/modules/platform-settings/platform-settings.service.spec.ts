@@ -1,11 +1,14 @@
 import { ConfigService } from '@nestjs/config';
 import { Repository } from 'typeorm';
+import { AuditLogService } from '../audit-log/audit-log.service';
 import { PlatformSetting } from './entities/platform-setting.entity';
 import { PlatformSettingsService } from './platform-settings.service';
 
 const SETTING: PlatformSetting = {
   id: 1,
   platformFeePercent: 12.5,
+  newLawyerFeePercent: 7,
+  newLawyerPromoHours: 72,
   minServicePrice: 50_000,
   maxServicePrice: 10_000_000,
   requestResponseHours: 12,
@@ -29,7 +32,7 @@ function service(env: Record<string, string> = {}) {
     findOneByOrFail: jest.fn(() => Promise.resolve({ ...SETTING })),
   } as unknown as Repository<PlatformSetting>;
   const config = new ConfigService(env);
-  return new PlatformSettingsService(repository, config);
+  return new PlatformSettingsService(repository, config, {} as AuditLogService);
 }
 
 describe('PlatformSettingsService.getPublicRules', () => {
@@ -40,6 +43,8 @@ describe('PlatformSettingsService.getPublicRules', () => {
 
     expect(rules).toMatchObject({
       platformFeePercent: 12.5,
+      newLawyerFeePercent: 7,
+      newLawyerPromoHours: 72,
       cancelCutoffMinutes: 60,
       instantResponseSeconds: 90,
       earningHoldHours: 48,

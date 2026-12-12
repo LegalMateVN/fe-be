@@ -9,8 +9,9 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { User } from '../../user/entities/user.entity';
-import { WithdrawalStatus } from '../enums/withdrawal.enums';
+import { PayoutMethod, WithdrawalStatus } from '../enums/withdrawal.enums';
 import { BankAccount } from './bank-account.entity';
+import { PayoutBatch } from './payout-batch.entity';
 
 // Money the owner asked to be paid out. While it is pending (or out at
 // PayOS) the amount sits in ESCROW, so it can neither be spent nor
@@ -86,6 +87,24 @@ export class WithdrawalRequest {
 
   @Column({ type: 'timestamptz', nullable: true })
   payoutSentAt: Date | null;
+
+  // How the latest payout attempt went out (accountant-voucher.md § A4.5):
+  // PayOS, or by hand. Null until someone tries to pay it.
+  @Column({
+    type: 'enum',
+    enum: PayoutMethod,
+    enumName: 'withdrawalrequests_payoutmethod_enum',
+    nullable: true,
+  })
+  payoutMethod: PayoutMethod | null;
+
+  // The batch of the latest payout attempt, when it was sent with others.
+  @Column({ type: 'int', nullable: true })
+  payoutBatchId: number | null;
+
+  @ManyToOne(() => PayoutBatch, { onDelete: 'RESTRICT', nullable: true })
+  @JoinColumn({ name: 'payoutBatchId' })
+  payoutBatch: PayoutBatch | null;
 
   // Why it was rejected; shown to the owner.
   @Column({ type: 'text', nullable: true })

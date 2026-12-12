@@ -3,6 +3,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { clearNewLawyerFee } from "./db";
+
 export const API_URL = process.env.E2E_API_URL ?? "http://localhost:3000";
 
 // The local inbox Keycloak sends to (docker compose service "mailpit").
@@ -20,6 +22,21 @@ export const ADMIN_SESSION_FILE = join(__dirname, ".auth", "admin.json");
 
 export function adminSession(): Session {
   return freshSession(ADMIN_SESSION_FILE);
+}
+
+// The platform's one accountant (phase2-data-model.md, "Kế toán"): the only
+// role that moves money by hand (wallet adjustments, paying withdrawals).
+// global-setup.ts makes it with `npm run accountant:create` the first time
+// and signs it in once per run.
+export const ACCOUNTANT = {
+  email: process.env.E2E_ACCOUNTANT_EMAIL ?? "e2e-accountant@example.com",
+  password: process.env.E2E_ACCOUNTANT_PASSWORD ?? "StrongPassword123@",
+};
+
+export const ACCOUNTANT_SESSION_FILE = join(__dirname, ".auth", "accountant.json");
+
+export function accountantSession(): Session {
+  return freshSession(ACCOUNTANT_SESSION_FILE);
 }
 
 // A regular user registered and logged in once per run by global-setup.ts
@@ -236,7 +253,7 @@ export async function deleteUserByEmail(
   const users: { id: number; email: string }[] =
     (await response.json()).data ?? [];
   for (const user of users.filter((u) => u.email === email)) {
-    await drainWallet(request, admin, user.id);
+    await drainWallet(request, user.id);
     const deleted = await request.delete(`${API_URL}/users/${user.id}`, {
       headers,
     });
@@ -250,14 +267,13 @@ export async function deleteUserByEmail(
 }
 
 // An account holding money can't be deleted (phase2-data-model.md §7), and
-// the money specs leave some behind, so take it back the way an admin
-// would before deleting the account.
+// the money specs leave some behind, so take it back the way the
+// accountant would before deleting the account.
 async function drainWallet(
   request: APIRequestContext,
-  admin: Session,
   userId: number,
 ): Promise<void> {
-  const headers = { Authorization: `Bearer ${admin.token}` };
+  const headers = { Authorization: `Bearer ${accountantSession().token}` };
   const response = await request.get(
     `${API_URL}/admin/wallets/users/${userId}`,
     { headers },
@@ -268,6 +284,20 @@ async function drainWallet(
   await request.post(`${API_URL}/admin/wallets/users/${userId}/adjustments`, {
     headers,
     data: { amount: -balance, note: "Thu hồi số dư sau khi chạy test" },
+  });
+}
+
+// Credits a wallet the way the accountant does from /admin/finance, for the
+// specs that need a client with money.
+export async function creditWallet(
+  request: APIRequestContext,
+  userId: number,
+  amount: number,
+  note = "Nạp tiền thử nghiệm",
+): Promise<APIResponse> {
+  return request.post(`${API_URL}/admin/wallets/users/${userId}/adjustments`, {
+    headers: { Authorization: `Bearer ${accountantSession().token}` },
+    data: { amount, note },
   });
 }
 
@@ -296,6 +326,9 @@ export interface ApprovedLawyer {
 // A lawyer account taken through the whole verification flow over the API
 // (register → profile → documents → submit → admin approves), for specs
 // about what an approved lawyer does next. Uses one of the run's logins.
+// The approval gives the new-lawyer fee (accountant-voucher.md § B8 L1);
+// it is taken back unless keepNewLawyerFee, so the standard fee the specs
+// count on applies.
 export async function createApprovedLawyer(
   request: APIRequestContext,
   admin: Session,
@@ -305,6 +338,7 @@ export async function createApprovedLawyer(
     province: string;
     practiceAreaSlugs: string[];
   },
+  options: { keepNewLawyerFee?: boolean } = {},
 ): Promise<ApprovedLawyer> {
   const register = await request.post(`${API_URL}/auth/register-lawyer`, {
     data: {
@@ -373,5 +407,6 @@ export async function createApprovedLawyer(
       headers: { Authorization: `Bearer ${admin.token}` },
     }),
   );
+  if (!options.keepNewLawyerFee) await clearNewLawyerFee(profile.id);
   return { session, profileId: profile.id, slug: profile.slug };
 }

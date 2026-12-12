@@ -739,17 +739,6 @@
       }
     }
   },
-  "lawyerServiceEarningHint": "Bạn nhận khoảng {amount} sau phí nền tảng {fee}%",
-  "@lawyerServiceEarningHint": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "fee": {
-        "type": "String"
-      }
-    }
-  },
   "lawyerServiceModes": "Cách khách đặt",
   "lawyerServiceScheduled": "Đặt lịch hẹn",
   "lawyerServiceScheduledHint": "Khách chọn giờ trong lịch rảnh của bạn",
@@ -1235,6 +1224,339 @@
   "deleteResendCode": "Gửi lại",
   "deleteCodeRequired": "Vui lòng nhập mã xác nhận gồm 6 chữ số.",
   "dialogClose": "Đóng",
+  "newLawyerFeeCardTitle": "Ưu đãi thành viên mới: phí nền tảng chỉ {percent}%",
+  "@newLawyerFeeCardTitle": {
+    "description": "Lawyer home: the new-lawyer fee card while it runs (accountant-voucher.md § B8 L1).",
+    "placeholders": {
+      "percent": { "type": "String", "example": "7" }
+    }
+  },
+  "newLawyerFeeCardBody": "Khách thuê bạn trước {endsAt} được tính phí {percent}%, kể cả khi phiên diễn ra sau. Sau thời điểm đó phí là {standard}%.",
+  "@newLawyerFeeCardBody": {
+    "placeholders": {
+      "percent": { "type": "String", "example": "7" },
+      "endsAt": { "type": "String", "example": "14:00 12/12" },
+      "standard": { "type": "String", "example": "10" }
+    }
+  },
+  "newLawyerFeeDays": "{n} ngày",
+  "@newLawyerFeeDays": {
+    "description": "The new-lawyer fee card's countdown: whole days left, before hh:mm:ss.",
+    "placeholders": {
+      "n": { "type": "int" }
+    }
+  },
+  "newLawyerFeeYouReceive": "Bạn nhận được {amount} ({keep})",
+  "@newLawyerFeeYouReceive": {
+    "description": "Services: what the lawyer keeps of a price after the platform fee.",
+    "placeholders": {
+      "amount": { "type": "String", "example": "450.000 ₫" },
+      "keep": { "type": "String", "example": "90%" }
+    }
+  },
+  "newLawyerFeeYouReceivePromo": "Bạn nhận được {amount} ({keep}) đến {endsAt}, sau đó {after} ({afterKeep})",
+  "@newLawyerFeeYouReceivePromo": {
+    "description": "Services: the same while the new-lawyer fee runs.",
+    "placeholders": {
+      "amount": { "type": "String", "example": "465.000 ₫" },
+      "keep": { "type": "String", "example": "93%" },
+      "endsAt": { "type": "String", "example": "14:00 12/12" },
+      "after": { "type": "String", "example": "450.000 ₫" },
+      "afterKeep": { "type": "String", "example": "90%" }
+    }
+  },
+  "newLawyerFeeLabel": "phí {percent}%",
+  "@newLawyerFeeLabel": {
+    "description": "Earnings and consultation: the fee one consultation was charged.",
+    "placeholders": {
+      "percent": { "type": "String", "example": "10" }
+    }
+  },
+  "newLawyerFeePromoLabel": "phí {percent}% · ưu đãi thành viên mới",
+  "@newLawyerFeePromoLabel": {
+    "description": "Earnings and consultation: a consultation hired while the new-lawyer fee ran.",
+    "placeholders": {
+      "percent": { "type": "String", "example": "7" }
+    }
+  },
+  "voucherWalletTitle": "Ví voucher",
+  "@voucherWalletTitle": {
+    "description": "Account menu and the voucher wallet's title."
+  },
+  "voucherWalletSubtitle": "Voucher giảm giá khi thuê luật sư. Phần giảm do LegalMateVN chịu, luật sư vẫn nhận đủ. Chọn voucher ở bước xác nhận thuê.",
+  "@voucherWalletSubtitle": {
+    "description": "Voucher wallet: under the title."
+  },
+  "voucherCodeLabel": "Có mã voucher?",
+  "@voucherCodeLabel": {
+    "description": "Voucher wallet: the code field."
+  },
+  "voucherCodeHint": "Nhập mã, ví dụ LEGAL50K",
+  "@voucherCodeHint": {
+    "description": "Voucher wallet: the code field's hint."
+  },
+  "voucherSaveCode": "Lưu mã",
+  "@voucherSaveCode": {
+    "description": "Voucher wallet: saves the typed code."
+  },
+  "voucherAdded": "Đã thêm voucher “{name}” vào ví.",
+  "@voucherAdded": {
+    "description": "Voucher wallet: a code was saved.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Giảm 50.000đ"
+      }
+    }
+  },
+  "voucherAddError": "Không thêm được voucher.",
+  "@voucherAddError": {
+    "description": "Voucher wallet: saving a code failed."
+  },
+  "voucherTabAvailable": "Dùng được",
+  "@voucherTabAvailable": {
+    "description": "Voucher wallet tab."
+  },
+  "voucherTabUsed": "Đã dùng",
+  "@voucherTabUsed": {
+    "description": "Voucher wallet tab."
+  },
+  "voucherTabExpired": "Hết hạn",
+  "@voucherTabExpired": {
+    "description": "Voucher wallet tab."
+  },
+  "voucherEmptyAvailable": "Bạn chưa có voucher nào dùng được. Có mã thì nhập ở trên.",
+  "@voucherEmptyAvailable": {
+    "description": "Voucher wallet: empty usable tab."
+  },
+  "voucherEmptyUsed": "Bạn chưa dùng voucher nào.",
+  "@voucherEmptyUsed": {
+    "description": "Voucher wallet: empty used tab."
+  },
+  "voucherEmptyExpired": "Không có voucher nào hết hạn.",
+  "@voucherEmptyExpired": {
+    "description": "Voucher wallet: empty expired tab."
+  },
+  "voucherLoadError": "Không tải được voucher.",
+  "@voucherLoadError": {
+    "description": "Voucher wallet: loading failed."
+  },
+  "voucherDiscountWord": "Giảm",
+  "@voucherDiscountWord": {
+    "description": "Voucher card: above the discount."
+  },
+  "voucherMaxDiscount": "Giảm tối đa {amount}",
+  "@voucherMaxDiscount": {
+    "description": "Voucher card: a percent voucher's cap.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "30.000 ₫"
+      }
+    }
+  },
+  "voucherMinPrice": "Dịch vụ từ {amount}",
+  "@voucherMinPrice": {
+    "description": "Voucher card: the cheapest service it applies to.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "200.000 ₫"
+      }
+    }
+  },
+  "voucherAppliesScheduled": "Đặt lịch",
+  "@voucherAppliesScheduled": {
+    "description": "Voucher card: only for scheduled consultations."
+  },
+  "voucherAppliesInstant": "Tư vấn ngay",
+  "@voucherAppliesInstant": {
+    "description": "Voucher card: only for instant consultations."
+  },
+  "voucherFirstBooking": "Lần thuê đầu tiên",
+  "@voucherFirstBooking": {
+    "description": "Voucher card: only for a client's first booking."
+  },
+  "voucherExpiresAt": "Hạn dùng: {date}",
+  "@voucherExpiresAt": {
+    "description": "Voucher card: a usable voucher's end.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "22:10 17/12/2026"
+      }
+    }
+  },
+  "voucherStartsAt": "Dùng được từ {date}",
+  "@voucherStartsAt": {
+    "description": "Voucher card: a voucher whose campaign has not started.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "08:00 20/12/2026"
+      }
+    }
+  },
+  "voucherUsedAt": "Đã dùng lúc {date}",
+  "@voucherUsedAt": {
+    "description": "Voucher card: when it was used.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "09:00 15/12/2026"
+      }
+    }
+  },
+  "voucherExpiredAt": "Hết hạn lúc {date}",
+  "@voucherExpiredAt": {
+    "description": "Voucher card: when it expired.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "22:10 17/12/2026"
+      }
+    }
+  },
+  "voucherSourceGranted": "Quà tặng từ LegalMateVN",
+  "@voucherSourceGranted": {
+    "description": "Voucher card: handed out by LegalMateVN."
+  },
+  "voucherSourceCode": "Đã lưu bằng mã {code}",
+  "@voucherSourceCode": {
+    "description": "Voucher card: saved by typing its code.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "LEGAL50K"
+      }
+    }
+  },
+  "bookingVoucherTitle": "Voucher",
+  "@bookingVoucherTitle": {
+    "description": "Booking sheet: the voucher section's title."
+  },
+  "bookingVoucherNone": "Không dùng voucher",
+  "@bookingVoucherNone": {
+    "description": "Booking sheet: book without a voucher."
+  },
+  "bookingVoucherEmpty": "Bạn chưa có voucher nào dùng được.",
+  "@bookingVoucherEmpty": {
+    "description": "Booking sheet: no usable voucher."
+  },
+  "bookingVoucherLoadError": "Không tải được voucher. Bạn vẫn thuê được, không kèm voucher.",
+  "@bookingVoucherLoadError": {
+    "description": "Booking sheet: the voucher list failed."
+  },
+  "bookingVoucherBest": "Giảm nhiều nhất",
+  "@bookingVoucherBest": {
+    "description": "Booking sheet: the voucher with the biggest discount."
+  },
+  "bookingVoucherAdd": "Thêm",
+  "@bookingVoucherAdd": {
+    "description": "Booking sheet: save a typed voucher code."
+  },
+  "bookingVoucherOver": "Chương trình đã kết thúc hoặc hết lượt",
+  "@bookingVoucherOver": {
+    "description": "Booking sheet: a voucher whose campaign ended."
+  },
+  "bookingVoucherMode": "Không áp dụng cho hình thức này",
+  "@bookingVoucherMode": {
+    "description": "Booking sheet: a scheduled-only / instant-only voucher."
+  },
+  "bookingVoucherFirstOnly": "Chỉ cho lần thuê đầu tiên",
+  "@bookingVoucherFirstOnly": {
+    "description": "Booking sheet: a first-booking voucher, client already hired."
+  },
+  "bookingVoucherMinPrice": "Dịch vụ từ {amount} mới dùng được",
+  "@bookingVoucherMinPrice": {
+    "description": "Booking sheet: the service is below the voucher's minimum.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "500.000 ₫"
+      }
+    }
+  },
+  "bookingVoucherToPay": "Cần thanh toán",
+  "@bookingVoucherToPay": {
+    "description": "Booking sheet: total after the voucher."
+  },
+  "voucherServicePrice": "Giá dịch vụ",
+  "@voucherServicePrice": {
+    "description": "Price before a voucher."
+  },
+  "voucherDiscount": "Giảm giá (voucher)",
+  "@voucherDiscount": {
+    "description": "A voucher's discount line."
+  },
+  "voucherDiscountNamed": "Giảm giá (voucher {name})",
+  "@voucherDiscountNamed": {
+    "description": "A voucher's discount line, with its code.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "LEGAL50K"
+      }
+    }
+  },
+  "feePromotionLabel": "phí {percent}% · {name}",
+  "@feePromotionLabel": {
+    "description": "Earnings and consultation: the fee of a fee programme, with its name.",
+    "placeholders": {
+      "percent": { "type": "String", "example": "5" },
+      "name": { "type": "String", "example": "Tháng đất đai" }
+    }
+  },
+  "feePromotionYouReceive": "Bạn nhận được {amount} ({keep}) theo chương trình “{name}” đến {endsAt}, sau đó {after} ({afterKeep})",
+  "@feePromotionYouReceive": {
+    "description": "Services: what the lawyer receives while a fee programme runs.",
+    "placeholders": {
+      "amount": { "type": "String", "example": "475.000 ₫" },
+      "keep": { "type": "String", "example": "95%" },
+      "name": { "type": "String", "example": "Tháng đất đai" },
+      "endsAt": { "type": "String", "example": "14:00 31/12" },
+      "after": { "type": "String", "example": "450.000 ₫" },
+      "afterKeep": { "type": "String", "example": "90%" }
+    }
+  },
+  "feePromotionYouReceiveLimited": "Bạn nhận được {amount} ({keep}) theo chương trình “{name}” đến {endsAt} (còn {remaining} phiên), sau đó {after} ({afterKeep})",
+  "@feePromotionYouReceiveLimited": {
+    "description": "Services: the same for a programme with a per-lawyer limit.",
+    "placeholders": {
+      "amount": { "type": "String", "example": "475.000 ₫" },
+      "keep": { "type": "String", "example": "95%" },
+      "name": { "type": "String", "example": "Tháng đất đai" },
+      "endsAt": { "type": "String", "example": "14:00 31/12" },
+      "remaining": { "type": "int", "example": "3" },
+      "after": { "type": "String", "example": "450.000 ₫" },
+      "afterKeep": { "type": "String", "example": "90%" }
+    }
+  },
+  "feePromotionCardTitle": "Chương trình “{name}”: phí nền tảng chỉ {percent}%",
+  "@feePromotionCardTitle": {
+    "description": "Lawyer home: a fee programme the lawyer is in.",
+    "placeholders": {
+      "name": { "type": "String", "example": "Tháng đất đai" },
+      "percent": { "type": "String", "example": "5" }
+    }
+  },
+  "feePromotionCardBody": "Khách thuê bạn trước {endsAt} được tính phí {percent}%, kể cả khi phiên diễn ra sau. Sau đó phí là {standard}%.",
+  "@feePromotionCardBody": {
+    "description": "Lawyer home: the programme's terms.",
+    "placeholders": {
+      "percent": { "type": "String", "example": "5" },
+      "endsAt": { "type": "String", "example": "14:00 31/12" },
+      "standard": { "type": "String", "example": "10" }
+    }
+  },
+  "feePromotionCardLimit": "Áp dụng cho tối đa {max} phiên của bạn, còn {remaining} phiên.",
+  "@feePromotionCardLimit": {
+    "description": "Lawyer home: the programme's per-lawyer limit.",
+    "placeholders": {
+      "max": { "type": "int", "example": "3" },
+      "remaining": { "type": "int", "example": "2" }
+    }
+  },
   "zzBlockHoangEnd": "",
   "@zzBlockHoangEnd": {
     "description": "Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line."
@@ -1608,7 +1930,7 @@
   "walletTypeWithdrawalRefund": "Hoàn tiền yêu cầu rút",
   "walletTypeWithdrawalPayout": "Đã chuyển khoản rút tiền",
   "walletTypeAccountDeletionRefund": "Hoàn số dư khi xoá tài khoản",
-  "walletTypeAdjustment": "Điều chỉnh bởi quản trị viên",
+  "walletTypeAdjustment": "Điều chỉnh bởi LegalMateVN",
   "walletTypeOther": "Giao dịch khác",
   "walletTopupCta": "Nạp tiền",
   "walletWithdrawCta": "Rút tiền",
@@ -2004,6 +2326,13 @@
   "chatVoiceTapToRecord": "Bấm để ghi âm",
   "chatVoiceTapToSpeak": "Bấm rồi nói để chuyển thành văn bản",
   "chatVoiceTapToStop": "Bấm để dừng",
+  "withdrawRequestCode": "Mã lệnh {code}",
+  "@withdrawRequestCode": {
+    "description": "Withdrawal history: the request's LMW code, which is also the transfer note in the owner's bank SMS (accountant-voucher.md § A4.3).",
+    "placeholders": {
+      "code": { "type": "String", "example": "LMW123" }
+    }
+  },
   "zzBlockHungEnd": "",
   "@zzBlockHungEnd": {
     "description": "Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line."

@@ -35,15 +35,19 @@ interface WalletAdjustDialogProps {
   onClose: () => void;
   // Called after a successful adjustment, just before the dialog closes, so
   // the page can confirm it (a second click can't repeat it by mistake).
-  onAdjusted: (user: User, summary: WalletSummary) => void;
+  onAdjusted?: (user: User, summary: WalletSummary) => void;
+  // The admin only looks: moving money by hand is the accountant's job.
+  readOnly?: boolean;
 }
 
-// Admin: credit or debit a user's available balance by hand (demos before
-// top-ups exist, corrections). The note is shown in the user's history.
+// Accountant: credit or debit a user's available balance by hand (demos
+// before top-ups exist, corrections). The note is shown in the user's
+// history. The admin sees the same balances, read-only.
 export function WalletAdjustDialog({
   user,
   onClose,
   onAdjusted,
+  readOnly = false,
 }: WalletAdjustDialogProps) {
   const { t, locale } = useTranslation();
   const [summary, setSummary] = useState<WalletSummary | null>(null);
@@ -102,7 +106,7 @@ export function WalletAdjustDialog({
         amount: signedAmount,
         note: note.trim(),
       });
-      onAdjusted(user, updated);
+      onAdjusted?.(user, updated);
       onClose();
     } catch (err: unknown) {
       setError(getApiErrorMessage(err) || t("adminWallet.saveError"));
@@ -114,7 +118,9 @@ export function WalletAdjustDialog({
     <Dialog open={!!user} onOpenChange={(open) => !open && !isSaving && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("adminWallet.title")}</DialogTitle>
+          <DialogTitle>
+            {t(readOnly ? "adminWallet.viewTitle" : "adminWallet.title")}
+          </DialogTitle>
           <DialogDescription>
             {user?.name || user?.email} · {user?.email}
           </DialogDescription>
@@ -141,65 +147,73 @@ export function WalletAdjustDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-2" role="radiogroup">
-            {(["credit", "debit"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={direction === option}
-                onClick={() => setDirection(option)}
-                disabled={isSaving}
-                className={cn(
-                  "rounded-lg border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60",
-                  direction === option
-                    ? "border-primary bg-primary/5 font-medium text-primary ring-1 ring-primary"
-                    : "border-border hover:border-primary/40 hover:bg-accent/40",
-                )}
-              >
-                {option === "credit" ? t("adminWallet.credit") : t("adminWallet.debit")}
-              </button>
-            ))}
-          </div>
+          {readOnly ? (
+            <p className="text-sm text-muted-foreground">
+              {t("adminWallet.readOnlyHint")}
+            </p>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup">
+                {(["credit", "debit"] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    aria-checked={direction === option}
+                    onClick={() => setDirection(option)}
+                    disabled={isSaving}
+                    className={cn(
+                      "rounded-lg border px-3 py-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                      direction === option
+                        ? "border-primary bg-primary/5 font-medium text-primary ring-1 ring-primary"
+                        : "border-border hover:border-primary/40 hover:bg-accent/40",
+                    )}
+                  >
+                    {option === "credit" ? t("adminWallet.credit") : t("adminWallet.debit")}
+                  </button>
+                ))}
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="wallet-adjust-amount">{t("adminWallet.amountLabel")}</Label>
-            <Input
-              id="wallet-adjust-amount"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={MAX_ADJUSTMENT_AMOUNT}
-              step={1000}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="500000"
-              disabled={isSaving}
-            />
-            {balanceAfter !== null && (
-              <p
-                className={cn(
-                  "text-xs tabular-nums",
-                  balanceAfter < 0 ? "text-destructive" : "text-muted-foreground",
+              <div className="space-y-2">
+                <Label htmlFor="wallet-adjust-amount">{t("adminWallet.amountLabel")}</Label>
+                <Input
+                  id="wallet-adjust-amount"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={MAX_ADJUSTMENT_AMOUNT}
+                  step={1000}
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="500000"
+                  disabled={isSaving}
+                />
+                {balanceAfter !== null && (
+                  <p
+                    className={cn(
+                      "text-xs tabular-nums",
+                      balanceAfter < 0 ? "text-destructive" : "text-muted-foreground",
+                    )}
+                  >
+                    {t("adminWallet.balanceAfter")} {formatVnd(balanceAfter, locale)}
+                  </p>
                 )}
-              >
-                {t("adminWallet.balanceAfter")} {formatVnd(balanceAfter, locale)}
-              </p>
-            )}
-          </div>
+              </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="wallet-adjust-note">{t("adminWallet.noteLabel")}</Label>
-            <Textarea
-              id="wallet-adjust-note"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              maxLength={NOTE_MAX_LENGTH}
-              rows={3}
-              placeholder={t("adminWallet.notePlaceholder")}
-              disabled={isSaving}
-            />
-          </div>
+              <div className="space-y-2">
+                <Label htmlFor="wallet-adjust-note">{t("adminWallet.noteLabel")}</Label>
+                <Textarea
+                  id="wallet-adjust-note"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  maxLength={NOTE_MAX_LENGTH}
+                  rows={3}
+                  placeholder={t("adminWallet.notePlaceholder")}
+                  disabled={isSaving}
+                />
+              </div>
+            </>
+          )}
 
           {error && (
             <p className="flex items-center gap-1.5 text-sm text-destructive">
@@ -213,10 +227,12 @@ export function WalletAdjustDialog({
           <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
             {t("adminWallet.close")}
           </Button>
-          <Button type="submit" form="wallet-adjust-form" disabled={isSaving}>
-            {isSaving && <Loader2 className="mr-2 size-4 animate-spin" />}
-            {t("adminWallet.submit")}
-          </Button>
+          {!readOnly && (
+            <Button type="submit" form="wallet-adjust-form" disabled={isSaving}>
+              {isSaving && <Loader2 className="mr-2 size-4 animate-spin" />}
+              {t("adminWallet.submit")}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

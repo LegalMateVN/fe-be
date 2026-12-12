@@ -56,6 +56,7 @@ Một số nhà cung cấp trên đặt máy chủ ở ngoài Việt Nam, nên d
 - Tin nhắn trong phòng tư vấn: {{messageRetentionDays}} ngày kể từ khi gửi, sau đó nội dung tin nhắn tự động bị xoá.
 - Cuộc trò chuyện với Trợ lý AI: tới khi bạn xoá cuộc trò chuyện hoặc xoá tài khoản.
 - Tài khoản đã xoá: khôi phục được trong {{accountDeletionGraceDays}} ngày; sau đó thông tin cá nhân được ẩn danh hoá. Ghi nhận giao dịch tài chính và phiên tư vấn được giữ ở dạng ẩn danh theo thời hạn pháp luật yêu cầu.
+- Nhật ký thao tác tài chính: mỗi lần nhân viên LegalMateVN (quản trị viên, kế toán) hoặc cổng thanh toán xử lý tiền của bạn (chi hay từ chối lệnh rút, điều chỉnh ví, hoàn tiền khiếu nại) đều được ghi lại: ai làm, lúc nào, số tiền, mã giao dịch, lý do. Đây là chứng từ kế toán nên được giữ ít nhất 10 năm theo Luật Kế toán, không sửa, không xoá và không ẩn danh hoá, kể cả khi tài khoản của bạn đã xoá.
 
 ## 6. Bảo vệ dữ liệu
 

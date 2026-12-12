@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConsultationModule } from '../consultation/consultation.module';
+import { FeePromotionModule } from '../fee-promotion/fee-promotion.module';
+import { MailModule } from '../mail/mail.module';
 import { MinioModule } from '../minio/minio.module';
 import { NotificationModule } from '../notification/notification.module';
 import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
@@ -27,6 +29,7 @@ import { LawyerOfferingService } from './lawyer-offering.service';
 import { LawyerPresenceService } from './lawyer-presence.service';
 import { LawyerProfileService } from './lawyer-profile.service';
 import { LawyerScheduleController } from './lawyer-schedule.controller';
+import { NewLawyerFeeNoticeService } from './new-lawyer-fee-notice.service';
 
 @Module({
   imports: [
@@ -48,6 +51,8 @@ import { LawyerScheduleController } from './lawyer-schedule.controller';
     PlatformSettingsModule,
     ConsultationModule,
     ReviewModule,
+    MailModule,
+    FeePromotionModule,
   ],
   // Order matters: LawyerController's ':slug' must come after the fixed
   // 'lawyers/me' and 'lawyers/documents' paths.
@@ -67,6 +72,7 @@ import { LawyerScheduleController } from './lawyer-schedule.controller';
     LawyerDirectoryService,
     LawyerOfferingService,
     LawyerAvailabilityService,
+    NewLawyerFeeNoticeService,
   ],
   // AuthModule uses LawyerProfileService.registerLawyer; RealtimeModule
   // keeps a lawyer online from their tabs' heartbeat; AssistantDataModule

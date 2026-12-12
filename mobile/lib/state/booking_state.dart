@@ -260,7 +260,10 @@ class BookingController extends Notifier<BookingState> {
 
   // Sends the booking [view] shows. Null when it was refused: the reason
   // is in `error`. Either way the free times are read again.
-  Future<ClientConsultation?> submit(BookingView view) async {
+  Future<ClientConsultation?> submit(
+    BookingView view, {
+    int? userVoucherId,
+  }) async {
     final service = view.service;
     if (state.submitting || service == null) return null;
     final scheduled = state.mode == ConsultationMode.scheduled;
@@ -274,10 +277,12 @@ class BookingController extends Notifier<BookingState> {
               serviceId: service.id,
               startAt: view.slot!,
               problemDescription: problem,
+              userVoucherId: userVoucherId,
             )
           : await consultations.requestInstant(
               serviceId: service.id,
               problemDescription: problem,
+              userVoucherId: userVoucherId,
             );
       if (!ref.mounted) return booked;
       state = state.copyWith(

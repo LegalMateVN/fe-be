@@ -104,7 +104,8 @@ const vi = {
   'user.googleUnlinked': 'Đã huỷ liên kết Google',
   'user.googleUnlinkNeedsPassword':
     'Hãy đặt mật khẩu trước khi huỷ liên kết Google, nếu không bạn sẽ không đăng nhập được nữa',
-  'user.adminCannotBeDeleted': 'Không thể xoá tài khoản quản trị viên',
+  'user.staffCannotBeDeleted':
+    'Không thể xoá tài khoản quản trị viên hoặc kế toán',
   'user.deleteAccountSuccess': 'Tài khoản đã được xoá',
   'user.restoreSuccess': 'Đã khôi phục tài khoản',
   'wallet.insufficientBalance': 'Số dư ví không đủ',
@@ -257,6 +258,8 @@ const vi = {
     'Giá dịch vụ tối thiểu không được lớn hơn giá tối đa',
   'platformSettings.withdrawalRange':
     'Số tiền rút tối thiểu không được lớn hơn hạn mức rút mỗi ngày',
+  'platformSettings.newLawyerFeeRange':
+    'Phí ưu đãi luật sư mới không được lớn hơn phí nền tảng',
 
   // lawyer profile & verification
   'lawyer.profileNotFound': 'Không tìm thấy hồ sơ luật sư',
@@ -378,6 +381,19 @@ const vi = {
   'mail.consultationReminderBody':
     'Buổi tư vấn "{service}" với {counterpart} sẽ bắt đầu sau khoảng {minutes} phút, lúc {startAt}.',
   'mail.consultationReminderCta': 'Xem lịch hẹn',
+  // The new-lawyer fee (accountant-voucher.md § B8 L1).
+  'mail.newLawyerFeeStartedSubject':
+    'Chào mừng bạn: phí nền tảng chỉ {percent}% đến {endsAt}',
+  'mail.newLawyerFeeStartedBody':
+    'Hồ sơ của bạn đã được duyệt. Đến {endsAt}, phí nền tảng của bạn chỉ {percent}%: khách thuê trước thời điểm đó được tính {percent}%, kể cả khi phiên diễn ra sau. Sau thời điểm đó phí là {standard}%.',
+  'mail.newLawyerFeeEndingSubject':
+    'Ưu đãi phí {percent}% kết thúc lúc {endsAt}',
+  'mail.newLawyerFeeEndingBody':
+    'Ưu đãi phí {percent}% kết thúc lúc {endsAt}. Khách thuê trước thời điểm này vẫn tính {percent}%; sau đó phí là {standard}%.',
+  'mail.newLawyerFeeEndedSubject': 'Ưu đãi thành viên mới đã kết thúc',
+  'mail.newLawyerFeeEndedBody':
+    'Ưu đãi thành viên mới đã kết thúc. Phí nền tảng từ nay là {standard}%.',
+  'mail.newLawyerFeeCta': 'Xem dịch vụ của bạn',
   'mail.withdrawalCodeSubject': 'Mã xác nhận rút tiền LegalMateVN: {code}',
   'mail.withdrawalCodeIntro':
     'Bạn đang yêu cầu rút {amount}đ về tài khoản {account}. Mã xác nhận của bạn:',
@@ -490,6 +506,102 @@ const vi = {
   'assistantData.badDate': 'Ngày phải có dạng YYYY-MM-DD',
   'assistantData.badRange': 'Ngày bắt đầu phải trước ngày kết thúc',
   'assistantData.rangeTooLong': 'Khoảng thời gian tối đa là 366 ngày',
+
+  // payout batches — chi hàng loạt (accountant-voucher.md § A4)
+  'withdrawal.batchEmpty': 'Vui lòng chọn ít nhất một lệnh rút tiền',
+  'withdrawal.batchTooLarge': 'Mỗi lần chỉ chi được tối đa {max} lệnh',
+  'withdrawal.batchNothingToSend':
+    'Không có lệnh nào trong các lệnh đã chọn chi qua PayOS được',
+  'withdrawal.batchBalanceTooLow':
+    'Số dư PayOS {balance}, cần {needed}. Chưa gửi lệnh nào.',
+  'payoutBatch.notFound': 'Không tìm thấy lô chi',
+  'payoutBatch.nothingToBatch':
+    'Không có lệnh nào trong các lệnh đã chọn còn chờ chi',
+  'payoutBatch.notManual': 'Chỉ lô chi tay mới xác nhận hoặc huỷ được',
+  'payoutBatch.notOpen': 'Lô chi này đã đóng',
+  'payoutBatch.alreadyStarted':
+    'Lô đã có dòng được xác nhận nên không huỷ được nữa. Hãy đánh dấu thất bại các dòng chưa chuyển.',
+  'payoutBatch.lineNotInBatch':
+    'Lệnh {code} không còn chờ xác nhận trong lô này',
+  'payoutBatch.referenceRequired':
+    'Nhập mã giao dịch ngân hàng cho lệnh {code}, hoặc một mã chung cho cả lô',
+  'payoutBatch.failReasonRequired': 'Ghi lý do thất bại cho lệnh {code}',
+  'payoutBatch.duplicateLine': 'Lệnh {code} được gửi hai lần',
+  'promotionReport.badRange': 'Ngày bắt đầu phải trước ngày kết thúc',
+  'promotionReport.rangeTooLong': 'Mỗi báo cáo tối đa 2 năm',
+
+  // promotion fund + voucher campaigns (accountant-voucher.md V1)
+  'promotion.amountInvalid': 'Số tiền phải từ 1.000đ tới 1 tỷ đồng',
+  'promotion.bankReferenceRequired': 'Vui lòng nhập mã giao dịch ngân hàng',
+  'promotion.fundingNotFound': 'Không tìm thấy lần nạp quỹ',
+  'promotion.revenueTooLow':
+    'Doanh thu phí hiện không đủ để chuyển số tiền này',
+  'promotion.returnExceedsFree':
+    'Chỉ chuyển về được phần quỹ chưa cam kết cho chiến dịch nào ({free})',
+  'voucher.nameRequired': 'Vui lòng nhập tên chiến dịch',
+  'voucher.discountInvalid': 'Mức giảm không hợp lệ',
+  'voucher.quotaInvalid': 'Số lượt dùng phải từ 1 trở lên',
+  'voucher.budgetInvalid': 'Ngân sách không hợp lệ',
+  'voucher.rejectReasonRequired': 'Vui lòng ghi lý do từ chối',
+  'voucher.codeInvalid': 'Mã voucher gồm 4–20 chữ in hoa hoặc số, không dấu',
+  'voucher.codeTaken': 'Mã voucher này đã được dùng cho chiến dịch khác',
+  'voucher.percentInvalid': 'Mức giảm theo % phải là số nguyên từ 1 tới 50',
+  'voucher.fixedInvalid': 'Mức giảm cố định phải từ 1.000đ',
+  'voucher.maxDiscountFixed': 'Chỉ đặt mức giảm tối đa cho voucher giảm theo %',
+  'voucher.periodInvalid': 'Thời gian kết thúc phải sau thời gian bắt đầu',
+  'voucher.budgetTooSmall': 'Ngân sách phải đủ cho ít nhất một voucher',
+  'voucher.campaignNotFound': 'Không tìm thấy chiến dịch',
+  'voucher.notEditable': 'Chỉ sửa được chiến dịch nháp hoặc bị từ chối',
+  'voucher.notSubmittable': 'Chiến dịch này không gửi duyệt được',
+  'voucher.notPendingApproval': 'Chiến dịch không còn chờ duyệt',
+  'voucher.notActive': 'Chiến dịch không đang chạy',
+  'voucher.alreadyOver': 'Chiến dịch đã hết thời gian',
+  'voucher.fundTooLow':
+    'Quỹ khuyến mãi còn trống {free}, chưa đủ ngân sách {budget}. Nạp thêm quỹ hoặc giảm ngân sách.',
+  'voucher.fundExhausted': 'Quỹ khuyến mãi tạm hết, voucher chưa dùng được',
+  'voucher.campaignUnavailable':
+    'Voucher không còn dùng được (chiến dịch đã kết thúc hoặc hết lượt)',
+
+  // client vouchers (accountant-voucher.md V2)
+  'voucher.codeRequired': 'Vui lòng nhập mã voucher',
+  'voucher.codeNotFound': 'Mã voucher không đúng',
+  'voucher.codeOver': 'Chương trình của mã voucher này đã kết thúc',
+  'voucher.alreadyClaimed': 'Bạn đã có voucher này trong Ví voucher',
+  'voucher.firstBookingOnly':
+    'Voucher này chỉ dành cho khách chưa từng thuê luật sư',
+  'voucher.audienceInvalid': 'Vui lòng chọn người nhận voucher',
+  'voucher.registeredSinceRequired': 'Vui lòng chọn ngày đăng ký',
+  'voucher.emailsRequired': 'Vui lòng nhập ít nhất một email',
+  'voucher.emailsTooMany': 'Mỗi lần phát tối đa {max} email',
+  'voucher.emailInvalid': 'Danh sách có email không hợp lệ',
+
+  // hiring with a voucher (accountant-voucher.md V3)
+  'voucher.notFound': 'Không tìm thấy voucher trong Ví voucher của bạn',
+  'voucher.alreadyUsed': 'Voucher này đã được dùng',
+  'voucher.notStarted': 'Voucher chưa tới thời gian sử dụng',
+  'voucher.scheduledOnly': 'Voucher này chỉ dùng cho lịch hẹn đặt trước',
+  'voucher.instantOnly': 'Voucher này chỉ dùng cho tư vấn ngay',
+  'voucher.belowMinPrice':
+    'Gói dịch vụ chưa đủ giá tối thiểu để dùng voucher này',
+
+  // fee programmes for lawyers (accountant-voucher.md § B8 L2)
+  'feePromotion.notFound': 'Không tìm thấy chương trình phí',
+  'feePromotion.nameRequired': 'Vui lòng nhập tên chương trình (3–160 ký tự)',
+  'feePromotion.feeInvalid': 'Phí ưu đãi phải từ 0,01% đến 99,99%',
+  'feePromotion.feeNotLower':
+    'Phí ưu đãi phải thấp hơn phí nền tảng chuẩn hiện tại ({standard}%)',
+  'feePromotion.periodInvalid':
+    'Thời gian kết thúc phải sau thời gian bắt đầu và sau thời điểm hiện tại',
+  'feePromotion.periodTooLong': 'Một chương trình kéo dài tối đa {days} ngày',
+  'feePromotion.audienceInvalid': 'Đối tượng không hợp lệ',
+  'feePromotion.practiceAreasRequired': 'Vui lòng chọn ít nhất một lĩnh vực',
+  'feePromotion.practiceAreaNotFound': 'Có lĩnh vực không tồn tại',
+  'feePromotion.emailsRequired': 'Vui lòng nhập ít nhất một email luật sư',
+  'feePromotion.emailsTooMany': 'Tối đa {max} email mỗi chương trình',
+  'feePromotion.emailInvalid': 'Danh sách có email không hợp lệ',
+  'feePromotion.noLawyerFound': 'Không email nào là của luật sư đã được duyệt',
+  'feePromotion.maxInvalid': 'Số phiên tối đa phải từ 1 đến {max}',
+  'feePromotion.alreadyEnded': 'Chương trình này đã kết thúc',
 } as const;
 
 const en: Record<keyof typeof vi, string> = {
@@ -592,7 +704,8 @@ const en: Record<keyof typeof vi, string> = {
   'user.googleUnlinked': 'Google is no longer linked',
   'user.googleUnlinkNeedsPassword':
     'Set a password before unlinking Google, or you could no longer sign in',
-  'user.adminCannotBeDeleted': 'Admin accounts cannot be deleted',
+  'user.staffCannotBeDeleted':
+    'Admin and accountant accounts cannot be deleted',
   'user.deleteAccountSuccess': 'Account deleted',
   'user.restoreSuccess': 'Account restored',
   'wallet.insufficientBalance': 'Insufficient wallet balance',
@@ -743,6 +856,8 @@ const en: Record<keyof typeof vi, string> = {
     'The minimum service price cannot exceed the maximum',
   'platformSettings.withdrawalRange':
     'The minimum withdrawal cannot exceed the daily withdrawal limit',
+  'platformSettings.newLawyerFeeRange':
+    'The new-lawyer fee cannot exceed the platform fee',
 
   'lawyer.profileNotFound': 'Lawyer profile not found',
   'lawyer.profileLockedPending':
@@ -877,6 +992,17 @@ const en: Record<keyof typeof vi, string> = {
   'mail.consultationReminderBody':
     'Your consultation "{service}" with {counterpart} starts in about {minutes} minutes, at {startAt}.',
   'mail.consultationReminderCta': 'View the consultation',
+  'mail.newLawyerFeeStartedSubject':
+    'Welcome: the platform fee is only {percent}% until {endsAt}',
+  'mail.newLawyerFeeStartedBody':
+    'Your profile has been approved. Until {endsAt}, your platform fee is only {percent}%: clients who hire you before then are charged {percent}%, even if the consultation takes place later. After that the fee is {standard}%.',
+  'mail.newLawyerFeeEndingSubject': 'Your {percent}% fee ends at {endsAt}',
+  'mail.newLawyerFeeEndingBody':
+    'Your {percent}% fee ends at {endsAt}. Clients who hire you before then are still charged {percent}%; after that the fee is {standard}%.',
+  'mail.newLawyerFeeEndedSubject': 'Your new-member offer has ended',
+  'mail.newLawyerFeeEndedBody':
+    'Your new-member offer has ended. The platform fee is now {standard}%.',
+  'mail.newLawyerFeeCta': 'View your services',
   'mail.withdrawalCodeSubject': 'Your LegalMateVN withdrawal code: {code}',
   'mail.withdrawalCodeIntro':
     'You are asking to withdraw {amount} VND to {account}. Your confirmation code:',
@@ -986,6 +1112,106 @@ const en: Record<keyof typeof vi, string> = {
   'assistantData.badDate': 'Dates must look like YYYY-MM-DD',
   'assistantData.badRange': 'The start date must come before the end date',
   'assistantData.rangeTooLong': 'A range can be at most 366 days',
+
+  // payout batches (accountant-voucher.md § A4)
+  'withdrawal.batchEmpty': 'Please choose at least one withdrawal request',
+  'withdrawal.batchTooLarge': 'At most {max} requests can be paid at once',
+  'withdrawal.batchNothingToSend':
+    'None of the chosen requests can be paid through PayOS',
+  'withdrawal.batchBalanceTooLow':
+    'The PayOS balance is {balance}, {needed} is needed. Nothing was sent.',
+  'payoutBatch.notFound': 'Payout batch not found',
+  'payoutBatch.nothingToBatch': 'None of the chosen requests is still waiting',
+  'payoutBatch.notManual':
+    'Only a batch paid by hand can be confirmed or cancelled',
+  'payoutBatch.notOpen': 'This payout batch is closed',
+  'payoutBatch.alreadyStarted':
+    'Some lines of this batch are already confirmed, so it cannot be cancelled. Mark the lines not transferred as failed instead.',
+  'payoutBatch.lineNotInBatch':
+    'Request {code} is no longer waiting for confirmation in this batch',
+  'payoutBatch.referenceRequired':
+    "Enter the bank's transaction reference for request {code}, or one for the whole batch",
+  'payoutBatch.failReasonRequired': 'Give a reason why request {code} failed',
+  'payoutBatch.duplicateLine': 'Request {code} was sent twice',
+  'promotionReport.badRange': 'The start date must come before the end date',
+  'promotionReport.rangeTooLong': 'A report covers at most 2 years',
+
+  // promotion fund + voucher campaigns (accountant-voucher.md V1)
+  'promotion.amountInvalid':
+    'The amount must be between 1,000đ and 1 billion đ',
+  'promotion.bankReferenceRequired':
+    "Please enter the bank's transaction reference",
+  'promotion.fundingNotFound': 'Funding not found',
+  'promotion.revenueTooLow': 'Fee revenue is too low to move this amount',
+  'promotion.returnExceedsFree':
+    'Only the part of the fund no campaign was promised can go back ({free})',
+  'voucher.nameRequired': 'Please name the campaign',
+  'voucher.discountInvalid': 'Invalid discount',
+  'voucher.quotaInvalid': 'The quota must be at least 1',
+  'voucher.budgetInvalid': 'Invalid budget',
+  'voucher.rejectReasonRequired': 'Please give a reason',
+  'voucher.codeInvalid': 'A voucher code is 4–20 capital letters or digits',
+  'voucher.codeTaken': 'This voucher code is already used by another campaign',
+  'voucher.percentInvalid':
+    'A percent discount must be a whole number from 1 to 50',
+  'voucher.fixedInvalid': 'A fixed discount must be at least 1,000đ',
+  'voucher.maxDiscountFixed': 'Only a percent discount takes a maximum',
+  'voucher.periodInvalid': 'The end must be after the start',
+  'voucher.budgetTooSmall': 'The budget must cover at least one voucher',
+  'voucher.campaignNotFound': 'Campaign not found',
+  'voucher.notEditable': 'Only a draft or a refused campaign can be edited',
+  'voucher.notSubmittable': 'This campaign cannot be submitted',
+  'voucher.notPendingApproval':
+    'The campaign is no longer waiting for approval',
+  'voucher.notActive': 'The campaign is not running',
+  'voucher.alreadyOver': 'The campaign is already over',
+  'voucher.fundTooLow':
+    'The promotion fund has {free} free, short of the {budget} budget. Top up the fund or lower the budget.',
+  'voucher.fundExhausted':
+    'The promotion fund is empty for now; the voucher cannot be used',
+  'voucher.campaignUnavailable':
+    'The voucher can no longer be used (the campaign ended or ran out)',
+
+  // client vouchers (accountant-voucher.md V2)
+  'voucher.codeRequired': 'Please enter a voucher code',
+  'voucher.codeNotFound': 'This voucher code is not valid',
+  'voucher.codeOver': "This voucher code's campaign has ended",
+  'voucher.alreadyClaimed': 'This voucher is already in your vouchers',
+  'voucher.firstBookingOnly':
+    'This voucher is only for clients who have never hired a lawyer',
+  'voucher.audienceInvalid': 'Please choose who gets the voucher',
+  'voucher.registeredSinceRequired': 'Please pick a sign-up date',
+  'voucher.emailsRequired': 'Please enter at least one e-mail address',
+  'voucher.emailsTooMany': 'At most {max} e-mail addresses at a time',
+  'voucher.emailInvalid': 'The list has an invalid e-mail address',
+
+  // hiring with a voucher (accountant-voucher.md V3)
+  'voucher.notFound': 'This voucher is not in your vouchers',
+  'voucher.alreadyUsed': 'This voucher has already been used',
+  'voucher.notStarted': 'This voucher cannot be used yet',
+  'voucher.scheduledOnly': 'This voucher is for scheduled consultations only',
+  'voucher.instantOnly': 'This voucher is for instant consultations only',
+  'voucher.belowMinPrice':
+    "This service's price is below the voucher's minimum",
+
+  // fee programmes for lawyers (accountant-voucher.md § B8 L2)
+  'feePromotion.notFound': 'Fee programme not found',
+  'feePromotion.nameRequired': 'Enter a programme name (3–160 characters)',
+  'feePromotion.feeInvalid': 'The fee must be between 0.01% and 99.99%',
+  'feePromotion.feeNotLower':
+    'The fee must be below the current standard platform fee ({standard}%)',
+  'feePromotion.periodInvalid':
+    'The end must be after the start and in the future',
+  'feePromotion.periodTooLong': 'A programme lasts at most {days} days',
+  'feePromotion.audienceInvalid': 'Invalid audience',
+  'feePromotion.practiceAreasRequired': 'Choose at least one practice area',
+  'feePromotion.practiceAreaNotFound': 'A practice area does not exist',
+  'feePromotion.emailsRequired': "Enter at least one lawyer's email",
+  'feePromotion.emailsTooMany': 'At most {max} emails per programme',
+  'feePromotion.emailInvalid': 'The list has an invalid email',
+  'feePromotion.noLawyerFound': 'None of the emails is an approved lawyer',
+  'feePromotion.maxInvalid': 'The limit must be between 1 and {max}',
+  'feePromotion.alreadyEnded': 'This programme has already ended',
 };
 
 export type MessageKey = keyof typeof vi;

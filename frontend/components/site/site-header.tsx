@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpen, Bot, CalendarCheck, ChevronDown, CircleHelp, ListOrdered, LogOut, Menu, MessageSquare, ScrollText, User as UserIcon, UserRoundSearch, Wallet } from "lucide-react";
+import { ArrowRight, BookOpen, Bot, CalendarCheck, ChevronDown, CircleHelp, ListOrdered, LogOut, Menu, MessageSquare, ScrollText, TicketPercent, User as UserIcon, UserRoundSearch, Wallet } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -310,6 +310,13 @@ export function SiteHeader({ compact = false }: { compact?: boolean }) {
                   >
                     <Wallet />
                     {t("wallet.title")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => router.push("/vouchers")}
+                    className="h-9"
+                  >
+                    <TicketPercent />
+                    {t("voucherWallet.title")}
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => router.push(LEGAL_INDEX_HREF)}

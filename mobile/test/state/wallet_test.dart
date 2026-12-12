@@ -96,6 +96,13 @@ void main() {
         walletNotificationTarget(notification('withdrawal_rejected'), role),
         Routes.withdraw,
       );
+      expect(
+        walletNotificationTarget(
+          notification('withdrawal_transfer_failed'),
+          role,
+        ),
+        Routes.withdraw,
+      );
     }
     expect(
       walletNotificationTarget(notification('new_message'), UserRole.user),

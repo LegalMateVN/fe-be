@@ -9,6 +9,7 @@ import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { UserService } from '../user/user.service';
 import { QueryLawyerAdminDto } from './dto/lawyer-admin.dto';
 import { LawyerProfile } from './entities/lawyer-profile.entity';
@@ -18,6 +19,7 @@ import {
   VerificationRequestType,
   VerificationStatus,
 } from './enums/lawyer.enums';
+import { newLawyerFeeAtApproval } from './lawyer-fee.rules';
 import { toAdminDetail, toAdminListItem } from './lawyer.mapper';
 
 export type LawyerAdminListItem = ReturnType<typeof toAdminListItem>;
@@ -40,6 +42,7 @@ export class LawyerAdminService {
     private readonly dataSource: DataSource,
     private readonly userService: UserService,
     private readonly notificationService: NotificationService,
+    private readonly platformSettingsService: PlatformSettingsService,
   ) {}
 
   async findAll(
@@ -182,6 +185,12 @@ export class LawyerAdminService {
   ): Promise<LawyerAdminDetail> {
     const approved = decision.status === VerificationStatus.APPROVED;
     const reason = approved ? null : decision.reason;
+    const newLawyerFee = approved
+      ? newLawyerFeeAtApproval(
+          await this.platformSettingsService.get(),
+          new Date(),
+        )
+      : null;
 
     await this.dataSource.transaction(async (manager) => {
       const result = await manager
@@ -202,6 +211,25 @@ export class LawyerAdminService {
         await this.throwNotReviewable(profileId, manager);
       }
       const { userId } = (result.raw as { userId: number }[])[0];
+
+      // The new-lawyer fee (accountant-voucher.md § B8 L1), only on a
+      // first approval: a profile that already had its days keeps them.
+      // The welcome notice goes out from NewLawyerFeeNoticeService.
+      if (newLawyerFee) {
+        await manager
+          .createQueryBuilder()
+          .update(LawyerProfile)
+          .set({
+            newLawyerFeePercent: newLawyerFee.newLawyerFeePercent,
+            newLawyerFeeEndsAt: newLawyerFee.newLawyerFeeEndsAt,
+            ...(newLawyerFee.endingNoticeNeeded
+              ? {}
+              : { newLawyerFeeEndingSentAt: () => 'now()' }),
+          })
+          .where('id = :id', { id: profileId })
+          .andWhere('"newLawyerFeeEndsAt" IS NULL')
+          .execute();
+      }
 
       await manager.getRepository(LawyerVerificationRequest).update(
         {

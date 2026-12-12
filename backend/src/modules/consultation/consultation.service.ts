@@ -573,6 +573,8 @@ export class ConsultationService {
       .innerJoinAndSelect('consultation.lawyerProfile', 'lawyerProfile')
       .innerJoinAndSelect('lawyerProfile.user', 'lawyerUser')
       .leftJoinAndSelect('consultation.conversation', 'conversation')
+      .leftJoinAndSelect('consultation.userVoucher', 'userVoucher')
+      .leftJoinAndSelect('userVoucher.campaign', 'voucherCampaign')
       .where('consultation.userId = :clientId', { clientId });
   }
 
@@ -583,6 +585,7 @@ export class ConsultationService {
       .innerJoin('consultation.lawyerProfile', 'lawyerProfile')
       .innerJoinAndSelect('consultation.user', 'client')
       .leftJoinAndSelect('consultation.conversation', 'conversation')
+      .leftJoinAndSelect('consultation.feePromotion', 'feePromotion')
       .where('lawyerProfile.userId = :lawyerUserId', { lawyerUserId });
   }
 
@@ -594,7 +597,10 @@ export class ConsultationService {
       .withDeleted()
       .innerJoinAndSelect('consultation.user', 'client')
       .innerJoinAndSelect('consultation.lawyerProfile', 'lawyerProfile')
-      .innerJoinAndSelect('lawyerProfile.user', 'lawyerUser');
+      .innerJoinAndSelect('lawyerProfile.user', 'lawyerUser')
+      .leftJoinAndSelect('consultation.userVoucher', 'userVoucher')
+      .leftJoinAndSelect('userVoucher.campaign', 'voucherCampaign')
+      .leftJoinAndSelect('consultation.feePromotion', 'feePromotion');
   }
 
   private async mappingRules(): Promise<MappingRules> {

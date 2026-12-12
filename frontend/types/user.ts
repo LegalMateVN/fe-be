@@ -1,4 +1,4 @@
-export type UserRole = "user" | "admin" | "lawyer";
+export type UserRole = "user" | "admin" | "lawyer" | "accountant";
 
 export type DeletionReason =
   | "no_longer_needed"

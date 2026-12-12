@@ -26,6 +26,7 @@ void main() {
         settleAt: DateTime(2026, 11, 20, 9),
       ),
       earningsRowJson(slug: 'c-gone', clientName: null),
+      earningsRowJson(slug: 'c-new', feePercent: 7),
     ];
     backend = FakeBackend()
       ..on(
@@ -107,7 +108,15 @@ void main() {
     );
     // Only the released row says when it arrives.
     expect(find.textContaining('Arrives'), findsOneWidget);
-    expect(find.text('Price ₫300,000 · fee ₫30,000'), findsNWidgets(3));
+    expect(
+      find.text('Price ₫300,000 · fee ₫30,000 (10% fee)'),
+      findsNWidgets(3),
+    );
+    // Hired while the new-lawyer fee ran.
+    expect(
+      find.text('Price ₫300,000 · fee ₫21,000 (7% fee · new-member offer)'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Deleted account'), findsOneWidget);
   });
 

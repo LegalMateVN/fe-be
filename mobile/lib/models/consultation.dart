@@ -224,11 +224,27 @@ class ClientConsultation extends ConsultationBase {
       ),
       canCancel = _actions(json)['canCancel'] as bool? ?? false,
       cancelDeadline = _date(_actions(json)['cancelDeadline']),
+      discountAmount = _int(json['discountAmount']),
+      paidAmount = json['paidAmount'] == null
+          ? _int(json['price'])
+          : _int(json['paidAmount']),
+      voucherLabel = _voucherLabel(json['voucher']),
       super.fromJson();
 
   final ConsultationLawyer lawyer;
   final bool canCancel;
   final DateTime? cancelDeadline;
+  // A voucher spent on it (accountant-voucher.md § B4, V3): what it took
+  // off, what the client paid (price − discount) and the voucher's code
+  // or name (null without one).
+  final int discountAmount;
+  final int paidAmount;
+  final String? voucherLabel;
+}
+
+String? _voucherLabel(Object? json) {
+  if (json is! Map<String, dynamic>) return null;
+  return json['code'] as String? ?? json['name'] as String?;
 }
 
 // The client's review of a consultation.
@@ -455,6 +471,9 @@ class LawyerConsultation extends ConsultationBase {
     : client = ConsultationPerson.fromJson(
         json['client'] as Map<String, dynamic>,
       ),
+      platformFeePercent = (json['platformFeePercent'] as num?) ?? 0,
+      standardFeePercent = (json['standardFeePercent'] as num?) ?? 0,
+      feePromotionName = json['feePromotionName'] as String?,
       platformFee = _int(json['platformFee']),
       lawyerEarning = _int(json['lawyerEarning']),
       settleAt = _date(json['settleAt']),
@@ -465,6 +484,12 @@ class LawyerConsultation extends ConsultationBase {
       super.fromJson();
 
   final ConsultationPerson client;
+  // The fee charged and the standard one at hire time: lower while the
+  // new-lawyer fee (accountant-voucher.md § B8 L1) or a fee programme (L2,
+  // named) ran.
+  final num platformFeePercent;
+  final num standardFeePercent;
+  final String? feePromotionName;
   final int platformFee;
   // The price minus the fee: what the lawyer gets once it is completed.
   final int lawyerEarning;

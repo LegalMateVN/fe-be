@@ -16,4 +16,8 @@ export const WALLET_TRANSACTION_LABEL: Record<
   withdrawal_payout: "wallet.typeWithdrawalPayout",
   account_deletion_refund: "wallet.typeAccountDeletionRefund",
   adjustment: "wallet.typeAdjustment",
+  promotion_funding: "wallet.typePromotionFunding",
+  promotion_transfer: "wallet.typePromotionTransfer",
+  voucher_subsidy: "wallet.typeVoucherSubsidy",
+  voucher_subsidy_refund: "wallet.typeVoucherSubsidyRefund",
 };

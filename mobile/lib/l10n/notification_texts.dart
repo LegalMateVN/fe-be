@@ -37,6 +37,17 @@ const notificationTextKeys = {
   'topup_succeeded': 'topupSucceeded',
   'withdrawal_paid': 'withdrawalPaid',
   'withdrawal_rejected': 'withdrawalRejected',
+  'withdrawal_transfer_failed': 'withdrawalTransferFailed',
+  // The new-lawyer fee (accountant-voucher.md § B8 L1).
+  'new_lawyer_fee_started': 'newLawyerFeeStarted',
+  'new_lawyer_fee_ending': 'newLawyerFeeEnding',
+  'new_lawyer_fee_ended': 'newLawyerFeeEnded',
+  // Fee programmes (accountant-voucher.md § B8 L2).
+  'fee_promotion_joined': 'feePromotionJoined',
+  'fee_promotion_ending': 'feePromotionEnding',
+  'fee_promotion_ended': 'feePromotionEnded',
+  // A voucher the admin handed out (accountant-voucher.md § B4 step 3).
+  'voucher_granted': 'voucherGranted',
 };
 
 const _vi = {
@@ -93,7 +104,16 @@ const _vi = {
   'withdrawalPayoutFailed': 'Lệnh chi {amount} cho {name} không thành công: {reason}. Yêu cầu đã quay lại hàng đợi.',
   'withdrawalRejected':
       'Yêu cầu rút {amount} bị từ chối: {reason}. Tiền đã được hoàn vào ví.',
+  'withdrawalTransferFailed': 'Chưa chuyển được {amount} về tài khoản ngân hàng của bạn: {reason}. Yêu cầu vẫn đang chờ xử lý, tiền vẫn được giữ cho bạn. Nếu thông tin tài khoản sai, bạn có thể huỷ yêu cầu và tạo lại.',
   'withdrawalRequested': '{name} yêu cầu rút {amount}, đang chờ duyệt.',
+  'newLawyerFeeStarted': 'Chào mừng bạn! Đến {endsAt}, phí nền tảng chỉ {percent}%. Sau thời điểm đó phí là {standardPercent}%.',
+  'newLawyerFeeEnding': 'Ưu đãi phí {percent}% kết thúc lúc {endsAt}. Khách thuê trước thời điểm này vẫn tính {percent}%; sau đó phí là {standardPercent}%.',
+  'newLawyerFeeEnded': 'Ưu đãi thành viên mới đã kết thúc. Phí nền tảng từ nay là {standardPercent}%.',
+  'feePromotionJoined': 'Bạn được tham gia chương trình “{name}”: đến {endsAt}, phí nền tảng chỉ {percent}%. Sau đó phí là {standardPercent}%.',
+  'feePromotionJoinedLimited': 'Bạn được tham gia chương trình “{name}”: đến {endsAt}, phí nền tảng chỉ {percent}% cho tối đa {maxConsultations} phiên. Sau đó phí là {standardPercent}%.',
+  'feePromotionEnding': 'Chương trình “{name}” (phí {percent}%) kết thúc lúc {endsAt}. Khách thuê trước thời điểm này vẫn tính {percent}%; sau đó phí là {standardPercent}%.',
+  'feePromotionEnded': 'Chương trình “{name}” đã kết thúc sớm. Các phiên khách đã thuê vẫn giữ phí {percent}%.',
+  'voucherGranted': 'Bạn nhận được voucher “{name}”: giảm {discount}, dùng đến {endsAt}. Xem trong Ví voucher.',
 };
 
 const _en = {
@@ -144,8 +164,17 @@ const _en = {
       'Transferred {amount} to your bank account (reference {reference}).',
   'withdrawalPayoutFailed': 'The {amount} payout to {name} failed: {reason}. The request is back in the queue.',
   'withdrawalRejected': 'Your {amount} withdrawal was refused: {reason}. The money is back in your wallet.',
+  'withdrawalTransferFailed': 'We could not transfer {amount} to your bank account yet: {reason}. Your request is still waiting and the money is kept for you. If the account details are wrong, you can cancel the request and make a new one.',
   'withdrawalRequested':
       '{name} asked to withdraw {amount}; it is waiting for approval.',
+  'newLawyerFeeStarted': 'Welcome! Until {endsAt}, the platform fee is only {percent}%. After that it is {standardPercent}%.',
+  'newLawyerFeeEnding': 'Your {percent}% fee ends at {endsAt}. Clients who hire you before then are still charged {percent}%; after that the fee is {standardPercent}%.',
+  'newLawyerFeeEnded': 'Your new-member offer has ended. The platform fee is now {standardPercent}%.',
+  'feePromotionJoined': 'You are in “{name}”: until {endsAt}, the platform fee is only {percent}%. After that it is {standardPercent}%.',
+  'feePromotionJoinedLimited': 'You are in “{name}”: until {endsAt}, the platform fee is only {percent}% for up to {maxConsultations} consultations. After that it is {standardPercent}%.',
+  'feePromotionEnding': '“{name}” ({percent}% fee) ends at {endsAt}. Clients who hire you before then are still charged {percent}%; after that the fee is {standardPercent}%.',
+  'feePromotionEnded': '“{name}” has ended early. Consultations already booked keep their {percent}% fee.',
+  'voucherGranted': 'You got the voucher “{name}”: {discount} off, use it by {endsAt}. See My vouchers.',
 };
 
 String notificationTemplate(String key, String languageCode) =>

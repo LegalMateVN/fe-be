@@ -4,6 +4,12 @@ import type {
   AdminWithdrawal,
   BankAccount,
   BankAccountPayload,
+  ManualBatchLine,
+  ManualBatchResult,
+  PayoutBatch,
+  PayoutBatchDetail,
+  PayoutBatchPreview,
+  PayoutBatchResult,
   Withdrawal,
   WithdrawalCodeSent,
   WithdrawalOptions,
@@ -149,4 +155,103 @@ export async function rejectWithdrawal(
     { adminNote },
   );
   return response.data.data;
+}
+
+// ── Several at once (accountant-voucher.md § A4) ─────────────────────────
+
+// Which of these would go to PayOS, which are left out and why, and whether
+// the PayOS wallet covers them. Moves nothing.
+export async function previewPayouts(
+  ids: number[],
+): Promise<PayoutBatchPreview> {
+  const response = await apiClient.post<ApiEnvelope<PayoutBatchPreview>>(
+    "/admin/withdrawals/payouts/preview",
+    { ids },
+  );
+  return response.data.data;
+}
+
+// Sends each one to PayOS in turn, as one batch. Nothing is sent when the
+// PayOS wallet does not cover them all.
+export async function sendPayouts(ids: number[]): Promise<PayoutBatchResult> {
+  const response = await apiClient.post<ApiEnvelope<PayoutBatchResult>>(
+    "/admin/withdrawals/payouts",
+    { ids },
+  );
+  return response.data.data;
+}
+
+// Takes the ticked requests out of the queue into a new open batch paid by
+// hand at the bank (§ A4.2).
+export async function createManualBatch(
+  ids: number[],
+): Promise<ManualBatchResult> {
+  const response = await apiClient.post<ApiEnvelope<ManualBatchResult>>(
+    "/admin/payout-batches/manual",
+    { ids },
+  );
+  return response.data.data;
+}
+
+// Settles lines of a manual batch: transferred, or failed with a reason.
+export async function confirmManualBatch(
+  id: number,
+  payload: { bankReference?: string; lines: ManualBatchLine[] },
+): Promise<PayoutBatchDetail> {
+  const response = await apiClient.post<ApiEnvelope<PayoutBatchDetail>>(
+    `/admin/payout-batches/${id}/confirm`,
+    payload,
+  );
+  return response.data.data;
+}
+
+// Nothing was transferred: every line goes back to the queue.
+export async function cancelManualBatch(
+  id: number,
+): Promise<PayoutBatchDetail> {
+  const response = await apiClient.post<ApiEnvelope<PayoutBatchDetail>>(
+    `/admin/payout-batches/${id}/cancel`,
+  );
+  return response.data.data;
+}
+
+export async function getPayoutBatches(
+  params: PageQueryParams,
+): Promise<PaginatedResponse<PayoutBatch>> {
+  const response = await apiClient.get<ApiEnvelope<PayoutBatch[]>>(
+    "/admin/payout-batches",
+    { params },
+  );
+  return { items: response.data.data, meta: response.data.meta! };
+}
+
+export async function getPayoutBatch(id: number): Promise<PayoutBatchDetail> {
+  const response = await apiClient.get<ApiEnvelope<PayoutBatchDetail>>(
+    `/admin/payout-batches/${id}`,
+  );
+  return response.data.data;
+}
+
+// The statement the admin signs (§ A4.4), saved as a PDF. Fetched with the
+// session's token, which a plain link could not send.
+export async function downloadPayoutStatement(
+  target: { batchId: number } | { withdrawalId: number },
+  fileName: string,
+): Promise<void> {
+  const url =
+    "batchId" in target
+      ? `/admin/payout-batches/${target.batchId}/statement`
+      : `/admin/withdrawals/${target.withdrawalId}/statement`;
+  const response = await apiClient.get<Blob>(url, {
+    params: { download: 1 },
+    responseType: "blob",
+  });
+  const href = URL.createObjectURL(response.data);
+  const link = document.createElement("a");
+  link.href = href;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(href), 60_000);
 }

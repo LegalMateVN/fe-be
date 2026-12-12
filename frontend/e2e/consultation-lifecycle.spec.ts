@@ -5,6 +5,7 @@ import {
   API_URL,
   apiLogin,
   createApprovedLawyer,
+  creditWallet,
   deleteUserByEmail,
   STRONG_PASSWORD,
   uniqueSuffix,
@@ -88,13 +89,7 @@ test.describe.serial("following a consultation on both sides", () => {
     });
     expect(registered.ok()).toBe(true);
     client = await apiLogin(request, clientEmail, STRONG_PASSWORD);
-    const credited = await request.post(
-      `${API_URL}/admin/wallets/users/${client.user.id}/adjustments`,
-      {
-        headers: { Authorization: `Bearer ${admin.token}` },
-        data: { amount: 1_200_000, note: "Nạp tiền thử nghiệm" },
-      },
-    );
+    const credited = await creditWallet(request, client.user.id, 1_200_000);
     expect(credited.ok()).toBe(true);
 
     for (const [key, hour] of [

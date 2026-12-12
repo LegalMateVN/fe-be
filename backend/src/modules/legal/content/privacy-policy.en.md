@@ -58,6 +58,7 @@ Some of these providers run servers outside Vietnam, so the related data may be 
 - Consultation room messages: {{messageRetentionDays}} days after they are sent; their content is then deleted automatically.
 - AI Assistant conversations: until you delete the conversation or your account.
 - Deleted accounts: can be restored for {{accountDeletionGraceDays}} days; personal data is then anonymised. Records of financial transactions and consultations are kept in anonymised form for as long as the law requires.
+- Financial audit log: every time LegalMateVN staff (admin, accountant) or the payment gateway handles your money (paying or refusing a withdrawal, adjusting a wallet, a dispute refund), it is recorded: who did it, when, the amount, the transaction reference, the reason. It is an accounting record, so it is kept for at least 10 years under the Law on Accounting, never edited, deleted or anonymised, even after your account is deleted.
 
 ## 6. How we protect it
 

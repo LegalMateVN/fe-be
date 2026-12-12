@@ -282,6 +282,11 @@ export default function AdminInvoicesPage() {
                       {interpolate(t("invoice.vat"), { percent: invoice.vatPercent })}:{" "}
                       {formatVnd(invoice.vatAmount, locale)}
                     </span>
+                    {invoice.discountAmount > 0 && (
+                      <span className="block text-xs text-muted-foreground" title={invoice.discountLabel ?? undefined}>
+                        {t("invoiceDiscount.short")}: −{formatVnd(invoice.discountAmount, locale)}
+                      </span>
+                    )}
                   </TableCell>
                   <TableCell className="whitespace-normal">
                     <InvoiceStatusBadge status={invoice.status} />

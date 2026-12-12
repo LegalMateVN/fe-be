@@ -111,6 +111,14 @@ export default function AdminReportPage() {
           <InfoRow label={t("lawyerPage.summaryService")}>{consultation.serviceName}</InfoRow>
           <ScheduleRows startAt={consultation.startAt} endAt={consultation.endAt} channel={consultation.channel} />
           <InfoRow label={t("lawyerConsultations.clientPays")}>{formatVnd(consultation.price, locale)}</InfoRow>
+          {consultation.discountAmount > 0 && (
+            <>
+              <InfoRow label={t("consultationVoucher.discount")}>
+                −{formatVnd(consultation.discountAmount, locale)}
+              </InfoRow>
+              <InfoRow label={t("consultationVoucher.clientPaid")}>{formatVnd(consultation.paidAmount, locale)}</InfoRow>
+            </>
+          )}
           <InfoRow label={t("adminReports.lawyerEarning")}>
             {formatVnd(consultation.lawyerEarning, locale)}
           </InfoRow>
@@ -144,7 +152,8 @@ export default function AdminReportPage() {
 function DecisionForm({ report, onDone }: { report: AdminReport; onDone: (report: AdminReport) => void }) {
   const { t, locale } = useTranslation();
   const isDispute = report.category === "dispute_refund";
-  const { price, lawyerEarning, platformFee } = report.consultation;
+  // At most what the client paid: a voucher's discount was never theirs.
+  const { paidAmount: price, discountAmount, lawyerEarning, platformFee } = report.consultation;
   const [decision, setDecision] = useState<Decision | null>(null);
   const [amount, setAmount] = useState(String(price));
   const [note, setNote] = useState("");
@@ -153,7 +162,10 @@ function DecisionForm({ report, onDone }: { report: AdminReport; onDone: (report
 
   const parsed = Number(amount);
   const amountValid = Number.isInteger(parsed) && parsed >= 1 && parsed <= price;
-  const split = amountValid ? splitRefund(parsed, lawyerEarning, platformFee) : null;
+  // With a voucher the fund gets back r × its discount too, taken from the
+  // lawyer and the platform like the client's part (§ B5).
+  const toPromotion = amountValid ? promotionShare(parsed, price, discountAmount) : 0;
+  const split = amountValid ? splitRefund(parsed + toPromotion, lawyerEarning, platformFee) : null;
   const choices: { value: Decision; label: TranslationKey; hint: TranslationKey }[] = isDispute
     ? [
         { value: "refund", label: "adminReports.decisionRefund", hint: "adminReports.decisionRefundHint" },
@@ -244,6 +256,8 @@ function DecisionForm({ report, onDone }: { report: AdminReport; onDone: (report
                 platform: formatVnd(split.fromPlatform, locale),
                 kept: formatVnd(split.settled, locale),
               })}
+              {toPromotion > 0 &&
+                ` ${interpolate(t("consultationVoucher.refundToFund"), { amount: formatVnd(toPromotion, locale) })}`}
             </p>
           )}
         </div>
@@ -277,6 +291,15 @@ function DecisionForm({ report, onDone }: { report: AdminReport; onDone: (report
 
 // The backend's splitDisputeRefund (wallet-dispute.ts), for the preview
 // only: the lawyer's part rounded to whole VND, the platform the rest.
+// r × discountAmount with r = amount / paid, to whole VND; all of it on a
+// full refund (backend splitVoucherDisputeRefund).
+function promotionShare(amount: number, paid: number, discount: number) {
+  if (discount <= 0) return 0;
+  if (amount === paid) return discount;
+  const two = BigInt(2);
+  return Number((BigInt(amount) * BigInt(discount) * two + BigInt(paid)) / (two * BigInt(paid)));
+}
+
 function splitRefund(amount: number, lawyerEarning: number, platformFee: number) {
   // BigInt(2), not 2n: the frontend targets ES2017.
   const two = BigInt(2);

@@ -116,6 +116,9 @@ export class LegalService {
         this.configService.get<string>('LEGAL_CONTACT_EMAIL')?.trim() ||
         DEFAULT_CONTACT_EMAIL,
       platformFeePercent: String(rules.platformFeePercent),
+      // A sentence of its own, empty while the promotion is off
+      // (accountant-voucher.md § B8 L1).
+      newLawyerFeeNote: newLawyerFeeNote(rules, vi),
       minServicePrice: money(rules.minServicePrice),
       maxServicePrice: money(rules.maxServicePrice),
       requestResponseHours: String(rules.requestResponseHours),
@@ -133,4 +136,29 @@ export class LegalService {
       messageRetentionDays: String(getMessageRetentionDays(this.configService)),
     };
   }
+}
+
+function newLawyerFeeNote(
+  rules: {
+    platformFeePercent: number;
+    newLawyerFeePercent: number;
+    newLawyerPromoHours: number;
+  },
+  vi: boolean,
+): string {
+  const hours = rules.newLawyerPromoHours;
+  if (hours <= 0 || rules.newLawyerFeePercent >= rules.platformFeePercent) {
+    return '';
+  }
+  const days = hours % 24 === 0 ? hours / 24 : null;
+  const span = vi
+    ? days !== null
+      ? `${days} ngày`
+      : `${hours} giờ`
+    : days !== null
+      ? `${days} day${days === 1 ? '' : 's'}`
+      : `${hours} hour${hours === 1 ? '' : 's'}`;
+  return vi
+    ? ` Trong ${span} đầu kể từ khi hồ sơ được duyệt, phí là ${rules.newLawyerFeePercent}% cho mọi phiên khách thuê trong thời gian đó, kể cả khi phiên diễn ra sau.`
+    : ` For the first ${span} after your profile is approved, the fee is ${rules.newLawyerFeePercent}% for every consultation a client hires you for in that time, even if it takes place later.`;
 }

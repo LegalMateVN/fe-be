@@ -28,7 +28,8 @@ class NotificationTile extends StatelessWidget {
     'review_received' || 'review_updated' => Icons.star_outline_rounded,
     'topup_succeeded' ||
     'withdrawal_paid' ||
-    'withdrawal_rejected' => Icons.account_balance_wallet_outlined,
+    'withdrawal_rejected' ||
+    'withdrawal_transfer_failed' => Icons.account_balance_wallet_outlined,
     'verification_approved' ||
     'verification_rejected' ||
     'credential_update_approved' ||
@@ -38,6 +39,13 @@ class NotificationTile extends StatelessWidget {
     'dispute_dismissed' ||
     'report_resolved' => Icons.gavel_rounded,
     'instant_request_incoming' => Icons.bolt_rounded,
+    'new_lawyer_fee_started' ||
+    'new_lawyer_fee_ending' ||
+    'new_lawyer_fee_ended' ||
+    'fee_promotion_joined' ||
+    'fee_promotion_ending' ||
+    'fee_promotion_ended' => Icons.percent_rounded,
+    'voucher_granted' => Icons.confirmation_number_outlined,
     _ => Icons.event_note_outlined,
   };
 

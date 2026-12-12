@@ -51,6 +51,17 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Trợ lý AI biết người hỏi (3/12/2026) | ✅ fe-be PR #147, ai PR #57. Mọi câu hỏi gửi kèm tên và vai trò lấy từ tài khoản (`asker_name`, `persona` cả khi là khách): hỏi "tôi tên gì" trả lời đúng tên; khách tự xưng "tôi là luật sư…" vẫn được trả lời như khách (muốn dùng chức năng luật sư thì đăng nhập tài khoản luật sư). Hướng dẫn của trợ lý ghi rõ chỗ bấm vào trang Hướng dẫn sử dụng (menu Hướng dẫn, menu tài khoản, chân trang; luật sư: ô tên cuối thanh menu trái; app: tab Tài khoản) |
 | — | Xác nhận email khi đăng ký từ app (7/12/2026) | ✅ fe-be PR #160, ai PR #71 (không thêm migration, không cần build lại APK). Hùng thấy lúc demo: đăng ký trên app, bấm link xác nhận trong mail trên điện thoại thì về trang đăng nhập web. Nay đăng ký (hoặc bấm "Gửi lại") từ app (`X-Client: app`) thì link xác nhận mang `&app=1`: trên Android và iPhone trang xác nhận của Keycloak hiện một nút "Mở ứng dụng LegalMateVN" mở app vào màn đăng nhập "Email đã được xác nhận" (Android chưa cài app thì sang web), trên máy tính chỉ nhắc quay lại app; đăng ký trên web giữ nguyên. `deploy.sh` restart Keycloak khi theme đổi. Hướng dẫn của trợ lý AI nói thêm bước này. Chi tiết ở [`keycloak-auth.md`](./keycloak-auth.md) mục "Xác nhận email từ app" |
 | — | Chính sách bảo mật: tìm ngược bằng ảnh (8/12/2026) | ✅ fe-be PR #162. Mục 4 thêm Google Cloud Vision (ai PR #84, `IMAGE_SOURCE_ENABLED`, bật trên server 8/12): ảnh một người/cảnh hỏi về vụ việc trên báo mà không nêu tên ai được gửi đi tìm trang đã đăng; chỉ giữ tiêu đề + địa chỉ trang báo và `.gov.vn`; ảnh giấy tờ, tin nhắn, bài mạng xã hội không gửi. `LEGAL_DOCUMENTS_VERSION` → 2026-12-08 (tài khoản cũ không bị hỏi lại) |
+| — | Vai trò kế toán (9/12/2026) | ✅ fe-be PR #164 (migration 067). Bước K1 của kế hoạch kế toán + voucher: vai `accountant`, đúng một kế toán đang hoạt động, tạo bằng `npm run accountant:create` (kế toán tự đặt mật khẩu từ mail Keycloak), đăng nhập `/admin/login` và chỉ thấy Tài chính / Hóa đơn / Rút tiền. Điều chỉnh ví và xử lý lệnh rút chỉ kế toán làm; admin chỉ xem. Chi tiết ở [§11](#11-kế-toán). Kế hoạch các bước sau và chia việc Hoàng / Hùng ở [`accountant-voucher.md`](./accountant-voucher.md) |
+| — | Chi hàng loạt qua PayOS (10/12/2026) | ✅ fe-be PR #167 (migration 068). Bước K3: kế toán tick các lệnh chờ ở `/admin/withdrawals` → "Chi tất cả qua PayOS" (tối đa 30): xem trước lệnh nào gửi, lệnh nào bỏ qua và vì sao; số dư ví chi PayOS không đủ cho cả lô thì không gửi lệnh nào; gửi lần lượt bằng `sendPayout` sẵn có, mỗi lệnh một idempotency key. Bảng `PayoutBatches` (mã `LMB<yyMMdd>-<nn>`), `WithdrawalRequests.payoutMethod` / `payoutBatchId`; cron đối soát chỉ hỏi PayOS lệnh `payos`. Nội dung chuyển khoản `LMW<id> LEGALMATEVN`, người dùng thấy "Mã lệnh LMW…" trong lịch sử rút (web + app). Trang Lô chi + in bảng kê chi PDF để admin ký. Chi tiết ở [§3.3](#33-ví-và-tiền) "Chi hàng loạt" và [§11](#11-kế-toán). **Chưa ghi nhật ký thao tác**: thêm khi K2 vào `develop` |
+| — | Quỹ khuyến mãi + chiến dịch voucher (10/12/2026) | ✅ fe-be PR #168 (migration 069). Bước V1: ví hệ thống `PROMOTION`; `PromotionFundings` (nạp qua PayOS, ghi chuyển khoản tay, chuyển từ doanh thu) và chuyển phần còn trống về doanh thu, trang `/admin/finance/promotion`; `VoucherCampaigns` (admin tạo / sửa / gửi duyệt, kế toán duyệt theo phần quỹ còn trống / từ chối / kết thúc sớm, cron kết thúc khi hết giờ / hết lượt), trang `/admin/vouchers`; 4 loại sổ cái mới; bất biến §6 cộng tiền nạp quỹ từ ngoài; các hàm ví cho V3 (`holdVoucherSubsidy`, `refundConsultation` + `subsidy`, `refundDisputedConsultation` + `paidAmount` / `discountAmount`, `consumeBudget` / `releaseBudget`, `computeVoucherDiscount`). Chi tiết ở [`accountant-voucher.md`](./accountant-voucher.md) § 0.3, B2. **Chưa ghi nhật ký thao tác**: thêm khi K2 vào `develop` |
+| — | Nhật ký thao tác (10/12/2026) | ✅ fe-be PR #170 (migration 070). Bước K2: bảng `AuditLogs` chỉ ghi thêm (trigger chặn UPDATE / DELETE / TRUNCATE, `actorId` không có khoá ngoại, chụp vai / email / tên lúc thao tác), `AuditLogService.record(manager, …)` ghi trong cùng transaction, IP + user agent lấy qua `RequestOriginMiddleware` (AsyncLocalStorage). Ghi: điều chỉnh ví, xoá cưỡng bức, quyết định khiếu nại, đổi cài đặt nền tảng; lệnh rút (gửi PayOS, PayOS báo thành công / thất bại — vai `system`, chi tay, từ chối, in bảng kê); lô chi (tạo, in bảng kê); quỹ khuyến mãi (QR, huỷ QR, PayOS báo đã nạp, ghi tay, từ doanh thu, trả về doanh thu); chiến dịch voucher (tạo, sửa, gửi duyệt, duyệt, từ chối, kết thúc, tự kết thúc). Trang `/admin/audit-logs` (admin + kế toán; lọc người / thao tác / đối tượng / ngày; xuất Excel), nút **Lịch sử** ở mỗi lệnh rút. Chính sách bảo mật mục 5 thêm dòng nhật ký (giữ ≥ 10 năm, không ẩn danh hoá), `LEGAL_DOCUMENTS_VERSION` → 2026-12-10. Chi tiết § 11 "Nhật ký thao tác" |
+| — | Ưu đãi phí luật sư mới (10/12/2026) | ✅ fe-be PR #171 (migration 071). Bước L1: cài đặt `newLawyerFeePercent` (7) + `newLawyerPromoHours` (72, 0 = tắt) ở `/admin/settings` (mục "Ưu đãi luật sư mới", không lớn hơn phí chuẩn). Lúc admin **duyệt hồ sơ lần đầu**, hồ sơ chép % và `newLawyerFeeEndsAt`; luật sư cũ không được tính lại. Lúc khách thuê (`createRequest`, đặt lịch lẫn tư vấn ngay) phiên chép % thấp hơn trong hai mức (`lawyer-fee.rules.ts`) và thêm `Consultations.standardFeePercent` (% chuẩn lúc thuê); thuê trước giờ hết thì giữ 7% dù phiên diễn ra sau. Ba mốc báo (chuông + push + email): chào mừng, còn 24 giờ (bỏ nếu ưu đãi ≤ 24 giờ), đã kết thúc; `NewLawyerFeeNoticeService` chạy mỗi phút, mỗi mốc một cột `…SentAt`. Web: thẻ đếm ngược trên mọi trang cổng luật sư (`GET /lawyers/me/fee`), "Bạn nhận được 465.000 ₫ (93%) đến 14:00 12/12, sau đó 450.000 ₫ (90%)" ở trang dịch vụ và form, nhãn "Phí 7% · ưu đãi thành viên mới" ở thu nhập và chi tiết phiên, ghi chú ở trang phiên của admin. App: thẻ đếm ngược ở màn Tổng quan, cùng các dòng trên, 3 thông báo. Điều khoản luật sư thêm câu về phí luật sư mới. Chi tiết `accountant-voucher.md` § B8 "Đã làm (L1)" |
+| — | Phát voucher + Ví voucher (10/12/2026) | ✅ fe-be PR #172 (migration 072). Bước V2: bảng `UserVouchers` (mỗi khách tối đa 1 voucher / chiến dịch). Khách lưu mã ở "Ví voucher" (web `/vouchers` trong menu tài khoản, app: tab Tài khoản → Ví voucher), 3 tab Dùng được / Đã dùng / Hết hạn. Admin **phát voucher** cho chiến dịch đang chạy: mọi khách, khách đăng ký từ ngày X, khách chưa từng thuê, hoặc danh sách email; mỗi người nhận một thông báo `voucher_granted` (chuông + push), ghi nhật ký thao tác. Admin và kế toán xem **người nhận** của chiến dịch. Cron mỗi phút đổi voucher chưa dùng của chiến dịch đã hết thành `expired`. Chi tiết `accountant-voucher.md` § B4 "Đã làm (V2)" |
+| — | Dùng voucher khi thuê (11/12/2026) | ✅ fe-be PR #173 (migration 073). Bước V3: `Consultations.userVoucherId` + `discountAmount` (số khách trả = `price − discountAmount`, không thêm cột), `Invoices.discountAmount` + `discountLabel`. Bước xác nhận thuê (web + app, đặt lịch và tư vấn ngay) hiện voucher dùng được kèm số giảm tính sẵn, tự chọn voucher giảm nhiều nhất, nhập mã tại chỗ; `GET /consultations/voucher-options`. Backend khoá voucher và tính lại số giảm, giữ tiền khách + phần quỹ khuyến mãi bù trong cùng transaction. Phiên bị hoàn thì voucher về lại ví (hoặc hết hạn nếu chiến dịch đã hết) và trả ngân sách; khiếu nại hoàn tối đa số đã trả; hoá đơn có dòng chiết khấu. Chi tiết `accountant-voucher.md` § B4 "Đã làm (V3)" |
+| — | Chi tay theo lô (12/12/2026) | ✅ fe-be PR #179 (không migration). Bước K4: kế toán tick các lệnh chờ → "Chi tay theo lô" (`POST /admin/payout-batches/manual`): lệnh vào lô `manual` `open`, trạng thái `processing`, người rút không huỷ được, PayOS không đụng tới. Trang lô có file Excel chuyển khoản (tên IN HOA KHÔNG DẤU, nội dung `LMW<id> LEGALMATEVN`) và mã VietQR từng dòng sinh ở backend (thư viện `qrcode`, không gửi số TK ra ngoài). Kế toán đánh dấu từng dòng Đã chuyển (mã GD riêng hoặc mã chung của lô) / Thất bại (lý do, lệnh về hàng chờ), xác nhận nhiều lần tới khi hết dòng thì lô tự chốt; "Huỷ lô" khi chưa xác nhận dòng nào. Mọi bước ghi nhật ký thao tác. Chi tiết `accountant-voucher.md` § A4.2 "Đã làm (K4)" |
+| — | Báo cáo khuyến mãi (12/12/2026) | ✅ fe-be PR #181 (không migration). Bước V4: trang `/admin/finance/voucher-report` (admin + kế toán) và `GET /admin/promotion-reports`: chi phí voucher (sổ cái quỹ, đã trừ hoàn) theo tháng / chiến dịch, cặp khách–luật sư từ 2 phiên voucher, phí đã miễn giảm theo tháng / chương trình; xuất Excel. Chi tiết `accountant-voucher.md` § B7 "Đã làm (V4)" |
+| — | Báo chi thất bại + tổng lô (12/12/2026) | Người rút nhận thông báo `withdrawal_transfer_failed` (web, app, push) khi PayOS từ chối hoặc kế toán đánh dấu dòng chi tay thất bại. Bảng kê PDF và tổng trên trang lô chỉ cộng dòng đã chi / đang chi (`payoutCount` / `payoutAmount`), dòng không chi được vẫn liệt kê. Chi tiết `accountant-voucher.md` § A4.2 "Sau K4" |
+| — | Chương trình phí cho luật sư (11/12/2026) | ✅ fe-be PR #174 (migration 074). Bước L2: admin tạo chương trình phí nền tảng thấp hơn (`LawyerFeePromotions`) cho tất cả / theo lĩnh vực / danh sách email, có thời gian và số phiên tối đa mỗi luật sư; kế toán chỉ xem. Lúc thuê lấy % thấp nhất (không cộng dồn), chốt `Consultations.feePromotionId`; khoá dòng thành viên để không vượt suất. Luật sư được báo (chuông + push) khi vào, khi còn 24 giờ, khi bị kết thúc sớm; thẻ chương trình web + app. Chi tiết `accountant-voucher.md` § B8 "Đã làm (L2)" |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
 
@@ -333,6 +344,11 @@ erDiagram
     text rejectionReason
     timestamptz submittedAt
     timestamptz approvedAt
+    numeric newLawyerFeePercent "ưu đãi luật sư mới, chép lúc duyệt (L1)"
+    timestamptz newLawyerFeeEndsAt
+    timestamptz newLawyerFeeStartedSentAt
+    timestamptz newLawyerFeeEndingSentAt
+    timestamptz newLawyerFeeEndedSentAt
     enum availabilityStatus "offline / online / available_now / busy"
     timestamptz lastSeenAt
     bool isAcceptingRequests
@@ -520,6 +536,7 @@ erDiagram
     string serviceName "chốt lúc thuê"
     bigint price "chốt lúc thuê"
     numeric platformFeePercent "chốt lúc thuê"
+    numeric standardFeePercent "phí chuẩn lúc thuê (L1)"
     bigint platformFee
     bigint lawyerEarning
     enum status
@@ -784,7 +801,13 @@ erDiagram
 - `WalletTransactions.type`: `topup`, `consultation_hold`,
   `consultation_refund`, `consultation_release`, `platform_fee`,
   `earning_settle`, `withdrawal_hold`, `withdrawal_refund`, `withdrawal_payout`,
-  `adjustment`.
+  `adjustment`; quỹ khuyến mãi (migration 069, `accountant-voucher.md` § B2):
+  `promotion_funding` (tiền từ ngoài vào quỹ, một dòng như nạp ví),
+  `promotion_transfer` (giữa quỹ và `PLATFORM_REVENUE`), `voucher_subsidy`
+  (quỹ → `ESCROW` lúc thuê bằng voucher), `voucher_subsidy_refund` (về quỹ).
+- Ví hệ thống thứ ba **`PROMOTION`** (quỹ khuyến mãi, migration 069): chỉ đầy
+  lên từ tiền nạp quỹ hoặc chuyển từ doanh thu; chiến dịch voucher chỉ được
+  duyệt khi phần chưa cam kết của quỹ đủ ngân sách.
 - Mỗi lần chuyển tiền tạo hai dòng (ghi nợ ví nguồn, ghi có ví đích) chung một
   `groupId`. Nạp tiền và chi trả rút tiền chỉ có một dòng vì phía còn lại nằm
   ngoài hệ thống.
@@ -896,6 +919,77 @@ erDiagram
     báo admin ngay thay vì để lệnh hỏng. Khoá riêng của kênh chuyển tiền
     (`PAYOS_PAYOUT_*`, mặc định dùng lại khoá kênh thu); chưa cấu hình thì màn
     admin không hiện nút và mọi thứ chạy y như trước.
+- **Chi hàng loạt qua PayOS** (K3, `accountant-voucher.md` § A4.1, A4.3,
+  A4.4, A4.5). Kế toán tick các lệnh `pending` rồi "Chi tất cả qua PayOS"
+  (`POST /admin/withdrawals/payouts { ids }`, tối đa 30; `…/payouts/preview`
+  cho hộp xác nhận).
+  - Không dùng API chi theo lô của PayOS: mỗi lệnh vẫn đi qua `sendPayout`,
+    lần lượt, transaction và idempotency key riêng. Lệnh này hỏng không làm
+    dừng lệnh khác; bấm hai lần cùng lúc thì khoá dòng trong `preparePayout`
+    chỉ cho mỗi lệnh đi một lần.
+  - Hỏi số dư ví chi PayOS **một lần cho cả lô**: không đủ thì không gửi lệnh
+    nào và không tạo lô. Các lệnh trong lô không hỏi lại số dư.
+  - `PayoutBatches` (migration 068): `code` `LMB<yyMMdd>-<nn>` (ngày giờ Việt
+    Nam, số thứ tự trong ngày lấy dưới advisory lock), `method` `payos` /
+    `manual`, `status` `open` / `confirmed` / `cancelled`, `itemCount`,
+    `totalAmount`, `bankReference`, `createdById`, `confirmedById`,
+    `confirmedAt`. Lô PayOS là `confirmed` ngay khi gửi; lô không gửi được
+    lệnh nào là `cancelled`. `open` để cho lô chi tay (K4).
+  - `WithdrawalRequests.payoutMethod` (`payos` / `manual`, null khi chưa ai
+    chi) và `payoutBatchId` (lô của **lần chi gần nhất**). `sendPayout` ghi
+    `payos`, "Đã chuyển" ghi `manual` và bỏ lô. Migration điền lệnh cũ: có
+    `payoutIdempotencyKey` → `payos`; `paid` mà PayOS không báo `SUCCEEDED`
+    → `manual`. `reconcilePayouts` chỉ quét lệnh `processing` **và**
+    `payos`, để lô chi tay (K4) dùng được `processing`.
+  - Nội dung chuyển khoản `LMW<id> LEGALMATEVN` (`payoutDescription`), cùng mã
+    `LMW<id>` với `referenceId`. API rút tiền trả thêm `code`; web và app hiện
+    "Mã lệnh LMW…" trong lịch sử rút.
+  - Bảng kê chi PDF (pdfmake, dùng chung `src/common/pdf/pdfmake.ts` với hoá
+    đơn): `GET /admin/payout-batches/:id/statement`,
+    `GET /admin/withdrawals/:id/statement`. Số tài khoản che phần giữa, tổng
+    tiền bằng số và bằng chữ, ô ký "Người lập (Kế toán)" / "Người duyệt
+    (Admin)". Không chặn chi khi chưa ký.
+  - Test: `withdrawal-batch-payout.e2e-spec.ts` (PayOS giả lập, gồm bấm hai
+    lần cùng lúc), `payout-batch.rules.spec.ts`,
+    `payout-statement-pdf.spec.ts`; Playwright `payout-batch.spec.ts` (stack
+    local chạy với `PAYOS_PAYOUT_ENABLED=false`, không gửi tiền thật).
+    Thử thật một lần 10/12 từ Mac: lô 3 × 2.000đ về 3 tài khoản TCB / MB,
+    PayOS nhận nội dung `LMW<id> LEGALMATEVN`, cả 3 `SUCCEEDED` ngay lúc gửi.
+  - Local và server dùng **chung tài khoản PayOS**, còn `LMW<id>` lấy theo id
+    của database đang chạy: thử chi thật từ local thì trước đó tra
+    `payouts.list({ referenceId })` để chắc mã chưa từng dùng.
+- **Chi tay theo lô** (K4, `accountant-voucher.md` § A4.2).
+  - `POST /admin/payout-batches/manual { ids }` (tối đa 30): trong **một**
+    transaction, lấy số lô dưới advisory lock rồi khoá các dòng theo id; lệnh
+    còn `pending` thành `processing`, `payoutMethod = manual`,
+    `payoutBatchId` = lô mới (`open`). Lệnh khác trả về danh sách bỏ qua.
+    Ngân hàng không có BIN vẫn vào lô được (chuyển tay).
+  - Lệnh `processing` + `manual`: người rút không huỷ, "Đã chuyển" / "Chi qua
+    PayOS" / "Từ chối" từng lệnh đều từ chối (chỉ nhận `pending`), cron đối
+    soát bỏ qua.
+  - `GET /admin/payout-batches/:id` trả thêm `qrCodes` (SVG VietQR cho từng
+    dòng còn chờ của lô chi tay đang mở, ngân hàng có BIN). Payload theo
+    EMVCo / NAPAS 247 (`vietqr.ts`: tag 38 `A000000727` + BIN + số TK +
+    `QRIBFTTA`, số tiền, nội dung tag 62-08, CRC-16/CCITT-FALSE). Lệnh rút
+    trả thêm `transferNote`.
+  - `POST /admin/payout-batches/:id/confirm { bankReference?, lines }`: mỗi
+    dòng `paid` (mã GD riêng hoặc mã chung) → `payoutWithdrawal`, báo người
+    rút, `paid`; `failed` (bắt buộc lý do) → về `pending`, `payoutError`, vẫn
+    giữ `payoutBatchId` (lần chi gần nhất). Một transaction cho cả lần gọi,
+    khoá dòng lô trước: dòng nào sai thì không dòng nào đổi. Hết dòng
+    `processing` thì lô `confirmed`.
+  - `POST /admin/payout-batches/:id/cancel`: chỉ khi chưa dòng nào được xác
+    nhận; mọi dòng về `pending`, bỏ `payoutMethod` / `payoutBatchId`, lô
+    `cancelled` (giữ lại để mã lô không cấp hai lần).
+  - Nhật ký: `payout_batch.created` / `confirmed` / `cancelled`,
+    `withdrawal.batched_manual` / `paid_manual` / `manual_failed` /
+    `returned_to_queue`.
+  - Excel chuyển khoản sinh ở trình duyệt (`write-excel-file`), một dòng tiêu
+    đề rồi tới bảng (không có khối thông tin như báo cáo admin) để dán vào
+    mẫu chuyển lô của ngân hàng.
+  - Test: `withdrawal-manual-batch.e2e-spec.ts` (giữ lệnh, xác nhận từng
+    phần, huỷ, bấm xác nhận hai lần cùng lúc), `vietqr.spec.ts`; Playwright
+    `manual-payout-batch.spec.ts`.
 - **Phí rút tiền = 0.** Cột `feeAmount` vẫn có và mọi chỗ tính tiền đều cộng nó
   vào, nên sau này thu phí chỉ là đổi một hằng số, không cần migration.
   Tham khảo hệ thống tương tự: cũng để phí 0 ở bản đầu nhưng vẫn giữ cột `FeeAmount`.
@@ -1600,8 +1694,9 @@ không bao giờ phải trừ vào số dư luật sư đã rút được, nên 
   `UPDATE "TopupOrders" SET status = 'paid' WHERE "orderCode" = $1 AND status = 'pending'`
   cập nhật được đúng một dòng.
 - Bất biến kiểm tra được bất cứ lúc nào:
-  tổng (`balance` + `pendingBalance`) của mọi ví = tổng nạp + điều chỉnh ròng
-  − tổng đã chi trả rút tiền; và `balanceAfter` của dòng sổ cái mới nhất của
+  tổng (`balance` + `pendingBalance`) của mọi ví = tổng nạp + **tổng nạp quỹ
+  khuyến mãi từ ngoài** (`promotion_funding`, V1) + điều chỉnh ròng − tổng đã
+  chi trả rút tiền (− hoàn khi xoá cưỡng bức); và `balanceAfter` của dòng sổ cái mới nhất của
   mỗi bucket = số dư hiện tại của bucket đó.
 - **Luật sư xem thu nhập của mình** ở `/lawyer/earnings` (module `earnings`,
   chỉ đọc). Trang tách rõ hai thứ hay bị lẫn: số dư ví (rút được /
@@ -1978,3 +2073,91 @@ chỉ trang đang mở. Hệ thống tương tự chỉ có bảng trơn một s
   email khi dữ liệu rất lớn; nút lọc dựng sẵn trên hàng tiêu đề (trong Excel
   bấm Ctrl+Shift+L).
 
+## 11. Kế toán
+
+Nền tảng có đúng **một admin và một kế toán** (khoá luận không cần trang quản
+lý nhân viên). Kế toán chịu trách nhiệm về tiền chạy ra/vào bằng tay; admin
+vận hành phần còn lại và chỉ **xem** tiền.
+
+- **Vai `accountant`** (migration 067). Partial unique index
+  `UQ_Users_one_active_accountant` chỉ cho một kế toán chưa khoá, chưa xoá.
+  Admin và kế toán là **nhân viên** (`STAFF_ROLES`): không nằm trong danh sách
+  và số đếm người dùng, không có ví, không xoá được
+  (`user.staffCannotBeDeleted`), không dùng app mobile.
+- **Tạo tài khoản**: `npm run accountant:create -- --email … --name "…"`
+  (server: `deploy.md` §7.8). Không có mật khẩu mặc định: Keycloak gửi mail
+  **Đặt mật khẩu** (`execute-actions-email` `UPDATE_PASSWORD`, link 3 ngày, theme
+  tiếng Việt), kế toán tự chọn mật khẩu rồi về `/admin/login?passwordSet=1`.
+  Admin không biết mật khẩu, nên thao tác ghi tên kế toán là của đúng người.
+  Link hết hạn thì bấm "Quên mật khẩu" ở `/admin/login`.
+- **Đổi người**: thêm `--replace` — tài khoản cũ bị **khoá** (giữ lại, không
+  xoá, vì các thao tác cũ vẫn ghi tên nó) và đăng xuất khỏi mọi phiên, rồi mới
+  tạo tài khoản mới. Không có `--replace` thì script từ chối khi đã có kế toán.
+- **Đăng nhập** ở `/admin/login` (cùng trang với admin, backend nhận cả hai
+  vai ở cổng này; cổng khách/luật sư báo "dùng trang quản trị"), vào
+  `/admin/finance`. Menu chỉ có Tài chính, Hóa đơn, Rút tiền (và trang tài
+  khoản); trang admin khác, trang công khai đều đưa về Tài chính. Không có
+  trợ lý AI và tiến độ upload văn bản của admin.
+- **Phân quyền** (`@Roles` ở controller, method ghi đè class):
+
+  | Việc | Admin | Kế toán |
+  |---|---|---|
+  | Xem tài chính, sổ giao dịch, hoá đơn, lệnh rút, ví một người | ✅ | ✅ |
+  | Điều chỉnh ví (`POST /admin/wallets/users/:id/adjustments`) | — | ✅ |
+  | Đã chuyển / Chi qua PayOS / Từ chối lệnh rút | — | ✅ |
+  | Chi tất cả qua PayOS (`POST /admin/withdrawals/payouts`, K3) | — | ✅ |
+  | Chi tay theo lô: tạo, xác nhận dòng, huỷ lô (`/admin/payout-batches/manual`, `…/:id/confirm`, `…/:id/cancel`, K4) | — | ✅ |
+  | Xem lô chi, in bảng kê chi (`/admin/payout-batches`) | ✅ | ✅ |
+  | Quỹ khuyến mãi: nạp (PayOS / tay / từ doanh thu), chuyển về doanh thu (V1) | — | ✅ |
+  | Xem quỹ khuyến mãi, chiến dịch voucher | ✅ | ✅ |
+  | Chiến dịch voucher: tạo, sửa, gửi duyệt (V1) | ✅ | — |
+  | Chiến dịch voucher: duyệt ngân sách, từ chối, kết thúc sớm (V1) | — | ✅ |
+  | Xem nhật ký thao tác `/admin/audit-logs` (K2) | ✅ | ✅ |
+  | Báo cáo khuyến mãi `/admin/promotion-reports` (V4) | ✅ | ✅ |
+  | Danh sách người dùng, luật sư, phiên tư vấn… | ✅ | — |
+
+  Kế toán không có danh sách người dùng: nút **Điều chỉnh ví** ở trang Tài
+  chính mở hộp tìm ví theo tên/email (`GET /admin/wallets/owners?search=`, tối
+  đa 10 kết quả, chỉ khách và luật sư). Ở trang Người dùng, nút ví của admin
+  chỉ mở số dư để xem.
+- **Thông báo** lệnh rút mới và chi PayOS lỗi gửi cả admin và kế toán
+  (`notifyFinanceStaff`).
+- **Kiểm tra**: jest `login-portal.spec`, `accountant-account.spec`,
+  `keycloak.service.spec`; Playwright `accountant.spec.ts` (menu, cổng đăng
+  nhập, admin chỉ xem), `wallet.spec.ts` (kế toán điều chỉnh từ trang Tài
+  chính), `withdrawal.spec.ts` (kế toán từ chối/chi). `e2e/global-setup.ts` tạo
+  kế toán e2e bằng chính script và link trong Mailpit ở lần chạy đầu.
+- **Nhật ký thao tác** (K2, `accountant-voucher.md` § A3; module
+  `backend/src/modules/audit-log`):
+  - Bảng `AuditLogs` (migration 070): `actorId` (null = hệ thống), `actorRole`
+    / `actorEmail` / `actorName` chụp lúc thao tác, `action`
+    (`<targetType>.<verb>`, enum `AuditAction`), `targetType`, `targetId`,
+    `batchId`, `data` jsonb (số tiền, trạng thái trước → sau, mã giao dịch, lý
+    do), `ip`, `userAgent`, `createdAt`. Trigger `audit_logs_append_only` chặn
+    UPDATE, DELETE, TRUNCATE. `actorId` không có khoá ngoại: test e2e backend
+    xoá user thử của nó, còn tài khoản nhân viên thật không bao giờ bị xoá.
+  - Ghi bằng `AuditLogService.record(manager, { actor, action, targetType,
+    targetId, batchId?, data?, request? })` **trong transaction của thao
+    tác**. `actor` là id nhân viên (tự tra vai / email / tên), `AuditActor`,
+    hoặc `SYSTEM_ACTOR` (cron, PayOS báo kết quả). IP và user agent lấy tự
+    động từ request đang chạy (`common/request-context.ts`, middleware ở
+    `app.module.ts`), cron thì để trống.
+  - Đang ghi: điều chỉnh ví, xoá cưỡng bức (ghi hoàn), quyết định khiếu nại
+    hoàn tiền (cả bác khiếu nại), đổi cài đặt nền tảng (chỉ trường thật sự
+    đổi, cũ → mới), mọi bước của lệnh rút và lô chi, in bảng kê, quỹ khuyến
+    mãi và chiến dịch voucher. Lệnh rút do người dùng tạo / huỷ không ghi
+    (không phải thao tác của nhân viên): dòng thời gian lấy từ chính lệnh.
+  - `GET /admin/audit-logs` (lọc `actorId`, `system=true`, `action`,
+    `targetType`, `targetId`, `from`, `to`, `order=ASC` cho dòng thời gian),
+    `GET /admin/audit-logs/actors`. Không có API sửa / xoá.
+  - Web: `/admin/audit-logs` (menu "Nhật ký thao tác", cả admin và kế toán),
+    xuất Excel theo bộ lọc; nút **Lịch sử** ở mỗi dòng `/admin/withdrawals`
+    mở dòng thời gian: tạo lệnh → gửi PayOS → PayOS báo lỗi → chi tay, mã GD….
+  - Kiểm tra: `backend/test/audit-log.e2e-spec.ts` (trigger, rollback cùng
+    thao tác, IP, từng bước lệnh rút / lô / bảng kê), Playwright
+    `audit-log.spec.ts`.
+- **Bước sau**: kế hoạch đầy đủ (kế toán, voucher, ưu đãi phí luật sư) và
+  chia việc Hoàng / Hùng ở [`accountant-voucher.md`](./accountant-voucher.md):
+  K2 nhật ký thao tác ✅, K3 chi hàng loạt qua PayOS ✅, V1 quỹ khuyến mãi ✅ +
+  chiến dịch, K4 chi tay theo lô ✅, V4 báo cáo ✅, L1 ưu đãi luật sư mới ✅,
+  V2 phát voucher ✅, V3 dùng voucher ✅, L2 chương trình phí ✅.

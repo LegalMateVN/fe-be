@@ -6,7 +6,10 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { join } from 'path';
 import { Role } from 'src/global/globalEnum';
 import { ConsultationModule } from 'src/modules/consultation/consultation.module';
-import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
+import {
+  Consultation,
+  paidAmountOf,
+} from 'src/modules/consultation/entities/consultation.entity';
 import { Conversation } from 'src/modules/conversation/entities/conversation.entity';
 import { SettlementStatus } from 'src/modules/consultation/enums/consultation.enums';
 import { LawyerAvailability } from 'src/modules/lawyer/entities/lawyer-availability.entity';
@@ -16,6 +19,7 @@ import { VerificationStatus } from 'src/modules/lawyer/enums/lawyer.enums';
 import {
   ConsultationReminderMail,
   MailService,
+  NewLawyerFeeMail,
 } from 'src/modules/mail/mail.service';
 import { Notification } from 'src/modules/notification/entities/notification.entity';
 import { PlatformSetting } from 'src/modules/platform-settings/entities/platform-setting.entity';
@@ -59,6 +63,8 @@ export class ConsultationFixtures {
   // local .env may name a real SMTP server, which is slow enough to time
   // a test out and would mail the made-up test addresses.
   readonly reminders: { to: string; mail: ConsultationReminderMail }[] = [];
+  // The same for the new-lawyer fee notices (LawyerModule's job).
+  readonly feeNotices: { to: string; mail: NewLawyerFeeMail }[] = [];
   private practiceAreaId: number;
   private systemWallets: SystemWalletSnapshot;
   private readonly userIds: number[] = [];
@@ -109,6 +115,10 @@ export class ConsultationFixtures {
           this.reminders.push({ to, mail });
           return Promise.resolve();
         },
+        sendNewLawyerFeeNotice: (to: string, mail: NewLawyerFeeMail) => {
+          this.feeNotices.push({ to, mail });
+          return Promise.resolve();
+        },
       });
     this.moduleRef = await (configure ? configure(builder) : builder).compile();
     this.dataSource = this.moduleRef.get(DataSource);
@@ -135,7 +145,8 @@ export class ConsultationFixtures {
         await wallets.refundConsultation(manager, {
           consultationId: consultation.id,
           userId: consultation.userId,
-          amount: consultation.price,
+          amount: paidAmountOf(consultation),
+          subsidy: consultation.discountAmount,
         });
       }
       if (consultations.length > 0) {
@@ -156,6 +167,12 @@ export class ConsultationFixtures {
         );
         await manager.query(
           `UPDATE "InvoiceSeries" s SET "lastNumber" = (SELECT max(i."number") FROM "Invoices" i WHERE i."series" = s."series")`,
+        );
+        // Vouchers spent on them point at them (RESTRICT); the spec
+        // deletes its campaigns, and the rest of their vouchers with them.
+        await manager.query(
+          `DELETE FROM "UserVouchers" WHERE "consultationId" = ANY($1)`,
+          [consultationIds],
         );
         await manager.delete(Consultation, {
           id: In(consultations.map((row) => row.id)),

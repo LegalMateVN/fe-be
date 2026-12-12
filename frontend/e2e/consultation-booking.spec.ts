@@ -5,6 +5,7 @@ import {
   API_URL,
   apiLogin,
   createApprovedLawyer,
+  creditWallet,
   deleteUserByEmail,
   STRONG_PASSWORD,
   uniqueSuffix,
@@ -39,10 +40,7 @@ test.describe.serial("booking a scheduled consultation", () => {
   let page: Page;
 
   const adjustWallet = (request: APIRequestContext, amount: number) =>
-    request.post(`${API_URL}/admin/wallets/users/${client.user.id}/adjustments`, {
-      headers: { Authorization: `Bearer ${admin.token}` },
-      data: { amount, note: "Nạp tiền thử nghiệm đặt lịch" },
-    });
+    creditWallet(request, client.user.id, amount, "Nạp tiền thử nghiệm đặt lịch");
 
   test.beforeAll(async ({ browser, request }) => {
     // Two logins on top of the run's others may wait out the login limit.

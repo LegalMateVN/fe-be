@@ -6,6 +6,7 @@ import {
   API_URL,
   apiLogin,
   createApprovedLawyer,
+  creditWallet,
   deleteUserByEmail,
   STRONG_PASSWORD,
   uniqueSuffix,
@@ -101,13 +102,7 @@ test.describe.serial("removing open hours that have bookings", () => {
     });
     expect(registered.ok()).toBe(true);
     client = await apiLogin(request, clientEmail, STRONG_PASSWORD);
-    const credited = await request.post(
-      `${API_URL}/admin/wallets/users/${client.user.id}/adjustments`,
-      {
-        headers: { Authorization: `Bearer ${admin.token}` },
-        data: { amount: BALANCE, note: "Nạp tiền thử nghiệm" },
-      },
-    );
+    const credited = await creditWallet(request, client.user.id, BALANCE);
     expect(credited.ok()).toBe(true);
 
     for (const [key, hour] of [

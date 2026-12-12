@@ -83,7 +83,7 @@ export function LawyerAbsenceCard({
         <p className="mt-1 text-sm">
           {open
             ? interpolate(t("consultations.absenceCancellable"), {
-                amount: formatVnd(consultation.price, locale),
+                amount: formatVnd(consultation.paidAmount, locale),
               })
             : interpolate(t("consultations.absenceWaiting"), {
                 time: formatDateTime(attendance.cancelFrom, locale),
@@ -107,7 +107,7 @@ export function LawyerAbsenceCard({
             <AlertDialogTitle>{t("consultations.absenceConfirmTitle")}</AlertDialogTitle>
             <AlertDialogDescription>
               {interpolate(t("consultations.absenceConfirmDescription"), {
-                amount: formatVnd(consultation.price, locale),
+                amount: formatVnd(consultation.paidAmount, locale),
               })}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -175,6 +175,34 @@ export class MailService {
     );
   }
 
+  // One of the three new-lawyer fee notices (accountant-voucher.md § B8
+  // L1), sent by the every-minute job, so in the default language (vi) and
+  // with the time in Vietnam time.
+  async sendNewLawyerFeeNotice(
+    to: string,
+    mail: NewLawyerFeeMail,
+  ): Promise<void> {
+    const params = {
+      name: escapeHtml(mail.recipientName),
+      percent: mail.percent,
+      standard: mail.standardPercent,
+      endsAt: formatVietnamTime(mail.endsAt),
+    };
+    const key = NEW_LAWYER_FEE_MAIL[mail.kind];
+    const html = `
+      <p>${t('mail.consultationReminderGreeting', params)}</p>
+      <p>${t(key.body, params)}</p>
+      <p><a href="${mail.link}">${t('mail.newLawyerFeeCta')}</a></p>
+    `;
+    if (!this.transporter) {
+      this.logger.warn(
+        `SMTP chưa được cấu hình — thông báo phí luật sư mới (${mail.kind}) cho ${to}`,
+      );
+      return;
+    }
+    await this.send(this.transporter, to, t(key.subject, params), html);
+  }
+
   private async send(
     transporter: nodemailer.Transporter,
     to: string,
@@ -192,6 +220,48 @@ export class MailService {
       html,
     });
   }
+}
+
+export type NewLawyerFeeNotice = 'started' | 'ending' | 'ended';
+
+export interface NewLawyerFeeMail {
+  kind: NewLawyerFeeNotice;
+  recipientName: string;
+  percent: number;
+  standardPercent: number;
+  endsAt: Date;
+  link: string;
+}
+
+const NEW_LAWYER_FEE_MAIL = {
+  started: {
+    subject: 'mail.newLawyerFeeStartedSubject',
+    body: 'mail.newLawyerFeeStartedBody',
+  },
+  ending: {
+    subject: 'mail.newLawyerFeeEndingSubject',
+    body: 'mail.newLawyerFeeEndingBody',
+  },
+  ended: {
+    subject: 'mail.newLawyerFeeEndedSubject',
+    body: 'mail.newLawyerFeeEndedBody',
+  },
+} as const;
+
+// "14:00 12/12/2026", Vietnam time whatever the server's time zone.
+function formatVietnamTime(at: Date): string {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hourCycle: 'h23',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).formatToParts(at);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? '';
+  return `${part('hour')}:${part('minute')} ${part('day')}/${part('month')}/${part('year')}`;
 }
 
 export interface ConsultationReminderMail {

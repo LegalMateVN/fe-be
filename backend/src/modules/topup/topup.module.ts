@@ -6,6 +6,7 @@ import { TopupOrder } from './entities/topup-order.entity';
 import { MomoGateway } from './gateways/momo.gateway';
 import { PAYMENT_GATEWAYS } from './gateways/payment-gateway';
 import { PayosGateway } from './gateways/payos.gateway';
+import { PaymentNotificationRegistry } from './payment-notification.registry';
 import { PaymentWebhookController } from './payment-webhook.controller';
 import { TopupController } from './topup.controller';
 import { TopupService } from './topup.service';
@@ -27,6 +28,10 @@ import { TopupService } from './topup.service';
       inject: [PayosGateway, MomoGateway],
     },
     TopupService,
+    PaymentNotificationRegistry,
   ],
+  // For the promotion fund (accountant-voucher.md § B2), which takes money
+  // in through the same PayOS account and webhook.
+  exports: [PayosGateway, PaymentNotificationRegistry],
 })
 export class TopupModule {}

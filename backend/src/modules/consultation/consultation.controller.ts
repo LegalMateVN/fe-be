@@ -18,6 +18,7 @@ import { HttpMessage, Role } from 'src/global/globalEnum';
 import { JwtAuthGuard } from 'src/guards/jwt-auth.guard';
 import { RolesGuard } from 'src/guards/roles.guard';
 import { t } from 'src/i18n/messages';
+import { VoucherOptionsResponse } from '../promotion/user-voucher.mapper';
 import { User } from '../user/entities/user.entity';
 import { ConsultationBookingService } from './consultation-booking.service';
 import { ConsultationLifecycleService } from './consultation-lifecycle.service';
@@ -30,6 +31,7 @@ import { OptionalReasonDto } from './dto/consultation-action.dto';
 import {
   CreateConsultationDto,
   CreateInstantConsultationDto,
+  VoucherOptionsQueryDto,
 } from './dto/create-consultation.dto';
 import { QueryClientConsultationsDto } from './dto/query-consultation.dto';
 
@@ -66,6 +68,20 @@ export class ConsultationController {
       query,
     );
     return new ResponseData(items, HttpStatus.OK, HttpMessage.OK, meta);
+  }
+
+  // Before ':slug', which would take "voucher-options" for a slug.
+  @Get('voucher-options')
+  @ApiOperation({
+    summary:
+      "The booking step's vouchers: what each of mine would take off this service, usable ones first, biggest discount first",
+  })
+  async voucherOptions(
+    @CurrentUser() user: User,
+    @Query() query: VoucherOptionsQueryDto,
+  ): Promise<ResponseData<VoucherOptionsResponse>> {
+    const options = await this.bookingService.voucherOptions(user.id, query);
+    return new ResponseData(options, HttpStatus.OK, HttpMessage.OK);
   }
 
   @Get(':slug')

@@ -13,7 +13,7 @@ import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcrypt';
 import { randomUUID } from 'crypto';
 import { extname } from 'path';
-import { Role } from 'src/global/globalEnum';
+import { isStaffRole, Role, STAFF_ROLES } from 'src/global/globalEnum';
 import { getCurrentLocale } from 'src/i18n/locale-context';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
@@ -27,6 +27,11 @@ import {
   GOOGLE_IDP_ALIAS,
   KeycloakService,
 } from '../keycloak/keycloak.service';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import {
+  AuditAction,
+  AuditTargetType,
+} from '../audit-log/enums/audit-log.enums';
 import { AVATAR_OBJECT_PREFIX, MinioService } from '../minio/minio.service';
 import { getDeletionGraceDays, getPurgeDate } from './account-deletion';
 import { ChangePasswordDto } from './dto/changePassword.dto';
@@ -104,6 +109,7 @@ export class UserService {
     private readonly dataSource: DataSource,
     private readonly deletionCodes: AccountDeletionCodeService,
     private readonly userSessions: UserSessionService,
+    private readonly auditLog: AuditLogService,
   ) {}
 
   // Attaches avatarUrl (built from avatarObjectKey) before returning a
@@ -416,12 +422,12 @@ export class UserService {
   }
 
   async findAll(query: QueryUserDto): Promise<Paginated<User>> {
-    // The system is only meant to have a single admin, and the user
-    // management list should only show regular users — filtered right in
-    // the query so pagination/totals come out correct.
+    // The platform's own admin and accountant aren't managed here: the list
+    // only shows clients and lawyers — filtered right in the query so
+    // pagination/totals come out correct.
     const qb = this.userRepository
       .createQueryBuilder('user')
-      .where('user.role != :adminRole', { adminRole: Role.ADMIN });
+      .where('user.role NOT IN (:...staffRoles)', { staffRoles: STAFF_ROLES });
 
     if (query.search?.trim()) {
       const search = `%${query.search.trim()}%`;
@@ -613,8 +619,8 @@ export class UserService {
     if (!user) {
       return false;
     }
-    if (user.role === Role.ADMIN) {
-      throw new ForbiddenException(t('user.adminCannotBeDeleted'));
+    if (isStaffRole(user.role)) {
+      throw new ForbiddenException(t('user.staffCannotBeDeleted'));
     }
     // Money and unfinished consultations come first (§7): deleting blocks
     // the account at once, so whatever is left in the wallet could never be
@@ -660,8 +666,8 @@ export class UserService {
   ): Promise<ForcedDeletion | null> {
     const user = await this.userRepository.findOneBy({ id });
     if (!user) return null;
-    if (user.role === Role.ADMIN) {
-      throw new ForbiddenException(t('user.adminCannotBeDeleted'));
+    if (isStaffRole(user.role)) {
+      throw new ForbiddenException(t('user.staffCannotBeDeleted'));
     }
     if ((await this.cancellations.countDisputes(id)) > 0) {
       throw new BadRequestException(t('user.deletionBlockedByDispute'));
@@ -689,6 +695,19 @@ export class UserService {
         adminId,
         note,
       );
+      await this.auditLog.record(manager, {
+        actor: adminId,
+        action: AuditAction.USER_FORCE_DELETED,
+        targetType: AuditTargetType.USER,
+        targetId: id,
+        // No email: this row is never anonymised, the id is enough.
+        data: {
+          role: user.role,
+          refundedAmount: refunded,
+          cancelledConsultations: cancelled,
+          note,
+        },
+      });
       return { cancelled, refunded };
     });
     if (outcome === null) return null;

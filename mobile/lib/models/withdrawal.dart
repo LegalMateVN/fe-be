@@ -44,6 +44,7 @@ enum WithdrawalStatus {
 class Withdrawal {
   const Withdrawal({
     required this.id,
+    required this.code,
     required this.amount,
     required this.bankCode,
     required this.bankName,
@@ -55,6 +56,9 @@ class Withdrawal {
   });
 
   final int id;
+  // LMW<id>: the same code is the transfer note in the owner's bank SMS
+  // (accountant-voucher.md § A4.3).
+  final String code;
   final int amount;
   // The bank details as they were when asked (bankSnapshot): editing or
   // removing the account later never changes a past request.
@@ -69,8 +73,11 @@ class Withdrawal {
 
   factory Withdrawal.fromJson(Map<String, dynamic> json) {
     final bank = (json['bankSnapshot'] as Map?)?.cast<String, dynamic>() ?? {};
+    final id = (json['id'] as num).toInt();
     return Withdrawal(
-      id: (json['id'] as num).toInt(),
+      id: id,
+      // Older backends do not send it; the code is the id either way.
+      code: json['code'] as String? ?? 'LMW$id',
       amount: (json['amount'] as num?)?.toInt() ?? 0,
       bankCode: bank['bankCode'] as String? ?? '',
       bankName: bank['bankName'] as String? ?? '',

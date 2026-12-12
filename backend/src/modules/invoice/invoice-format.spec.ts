@@ -4,6 +4,7 @@ import {
   invoiceSeries,
   LOOKUP_CODE_LENGTH,
   newLookupCode,
+  splitDiscountedVat,
   splitVat,
   vndInWords,
 } from './invoice-format';
@@ -47,6 +48,38 @@ describe('splitVat', () => {
     expect(splitVat(300000, 0)).toEqual({
       amountBeforeTax: 300000,
       vatAmount: 0,
+    });
+  });
+});
+
+describe('splitDiscountedVat', () => {
+  it('works VAT out on the price as discounted', () => {
+    // 500.000đ with a 50.000đ voucher: the client paid 450.000đ.
+    expect(splitDiscountedVat(450000, 50000, 10)).toEqual({
+      amountBeforeTax: 409091,
+      vatAmount: 40909,
+      discountAmount: 45454,
+    });
+  });
+
+  it('puts the full pre-VAT price back together', () => {
+    for (const [total, discount] of [
+      [450000, 50000],
+      [123457, 4321],
+      [99999, 1],
+    ]) {
+      const split = splitDiscountedVat(total, discount, 8);
+      expect(split.amountBeforeTax + split.vatAmount).toBe(total);
+      expect(split.amountBeforeTax + split.discountAmount).toBe(
+        splitVat(total + discount, 8).amountBeforeTax,
+      );
+    }
+  });
+
+  it('is splitVat without a voucher', () => {
+    expect(splitDiscountedVat(500000, 0, 10)).toEqual({
+      ...splitVat(500000, 10),
+      discountAmount: 0,
     });
   });
 });

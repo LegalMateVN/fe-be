@@ -100,4 +100,41 @@ export enum NotificationType {
   WITHDRAWAL_PAID = 'withdrawal_paid',
   // To the owner; the money is back in their wallet. data: { amount, reason }
   WITHDRAWAL_REJECTED = 'withdrawal_rejected',
+  // To the owner, when a transfer failed (PayOS refused it, or the
+  // accountant marked a line of a manual batch failed) and the request
+  // went back to waiting; the money is still held. data: { amount, reason }
+  WITHDRAWAL_TRANSFER_FAILED = 'withdrawal_transfer_failed',
+  // ── Promotion fund and voucher campaigns (accountant-voucher.md § B) ──
+  // To the accountant (and the admin, following): a campaign waits for its
+  // budget to be approved. data: { campaignId, name, budget }
+  VOUCHER_CAMPAIGN_SUBMITTED = 'voucher_campaign_submitted',
+  // To the admins: the accountant approved it, it is running.
+  // data: { campaignId, name, budget }
+  VOUCHER_CAMPAIGN_APPROVED = 'voucher_campaign_approved',
+  // To the admins, with the accountant's reason. data: { campaignId, name, reason }
+  VOUCHER_CAMPAIGN_REJECTED = 'voucher_campaign_rejected',
+  // To the accountant and the admin: money paid in through PayOS reached
+  // the fund. data: { fundingId, amount }
+  PROMOTION_FUNDED = 'promotion_funded',
+  // ── New-lawyer fee (accountant-voucher.md § B8 L1) ──
+  // To the lawyer, each once, by NewLawyerFeeNoticeService: the lower fee
+  // started (just after approval), ends in 24 hours, has ended.
+  // data: { percent, standardPercent, endsAt (ISO) }
+  NEW_LAWYER_FEE_STARTED = 'new_lawyer_fee_started',
+  NEW_LAWYER_FEE_ENDING = 'new_lawyer_fee_ending',
+  NEW_LAWYER_FEE_ENDED = 'new_lawyer_fee_ended',
+  // ── Client vouchers (accountant-voucher.md § B4 step 3, V2) ──
+  // To each client the admin handed a campaign's voucher to.
+  // data: { campaignId, name, discountType, discountValue, maxDiscount,
+  // endsAt (ISO) }
+  VOUCHER_GRANTED = 'voucher_granted',
+
+  // ── Fee programmes (accountant-voucher.md § B8 L2) ──
+  // To each lawyer in one, by FeePromotionNoticeService: they are in (once
+  // it runs), it ends in 24 hours, an admin ended it early.
+  // data: { promotionId, name, percent, standardPercent, endsAt (ISO),
+  // maxConsultations }
+  FEE_PROMOTION_JOINED = 'fee_promotion_joined',
+  FEE_PROMOTION_ENDING = 'fee_promotion_ending',
+  FEE_PROMOTION_ENDED = 'fee_promotion_ended',
 }

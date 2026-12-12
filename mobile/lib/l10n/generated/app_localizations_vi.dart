@@ -1369,11 +1369,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String lawyerServiceEarningHint(String amount, String fee) {
-    return 'Bạn nhận khoảng $amount sau phí nền tảng $fee%';
-  }
-
-  @override
   String get lawyerServiceModes => 'Cách khách đặt';
 
   @override
@@ -2396,6 +2391,235 @@ class AppLocalizationsVi extends AppLocalizations {
   String get dialogClose => 'Đóng';
 
   @override
+  String newLawyerFeeCardTitle(String percent) {
+    return 'Ưu đãi thành viên mới: phí nền tảng chỉ $percent%';
+  }
+
+  @override
+  String newLawyerFeeCardBody(String percent, String endsAt, String standard) {
+    return 'Khách thuê bạn trước $endsAt được tính phí $percent%, kể cả khi phiên diễn ra sau. Sau thời điểm đó phí là $standard%.';
+  }
+
+  @override
+  String newLawyerFeeDays(int n) {
+    return '$n ngày';
+  }
+
+  @override
+  String newLawyerFeeYouReceive(String amount, String keep) {
+    return 'Bạn nhận được $amount ($keep)';
+  }
+
+  @override
+  String newLawyerFeeYouReceivePromo(
+    String amount,
+    String keep,
+    String endsAt,
+    String after,
+    String afterKeep,
+  ) {
+    return 'Bạn nhận được $amount ($keep) đến $endsAt, sau đó $after ($afterKeep)';
+  }
+
+  @override
+  String newLawyerFeeLabel(String percent) {
+    return 'phí $percent%';
+  }
+
+  @override
+  String newLawyerFeePromoLabel(String percent) {
+    return 'phí $percent% · ưu đãi thành viên mới';
+  }
+
+  @override
+  String get voucherWalletTitle => 'Ví voucher';
+
+  @override
+  String get voucherWalletSubtitle =>
+      'Voucher giảm giá khi thuê luật sư. Phần giảm do LegalMateVN chịu, luật sư vẫn nhận đủ. Chọn voucher ở bước xác nhận thuê.';
+
+  @override
+  String get voucherCodeLabel => 'Có mã voucher?';
+
+  @override
+  String get voucherCodeHint => 'Nhập mã, ví dụ LEGAL50K';
+
+  @override
+  String get voucherSaveCode => 'Lưu mã';
+
+  @override
+  String voucherAdded(String name) {
+    return 'Đã thêm voucher “$name” vào ví.';
+  }
+
+  @override
+  String get voucherAddError => 'Không thêm được voucher.';
+
+  @override
+  String get voucherTabAvailable => 'Dùng được';
+
+  @override
+  String get voucherTabUsed => 'Đã dùng';
+
+  @override
+  String get voucherTabExpired => 'Hết hạn';
+
+  @override
+  String get voucherEmptyAvailable =>
+      'Bạn chưa có voucher nào dùng được. Có mã thì nhập ở trên.';
+
+  @override
+  String get voucherEmptyUsed => 'Bạn chưa dùng voucher nào.';
+
+  @override
+  String get voucherEmptyExpired => 'Không có voucher nào hết hạn.';
+
+  @override
+  String get voucherLoadError => 'Không tải được voucher.';
+
+  @override
+  String get voucherDiscountWord => 'Giảm';
+
+  @override
+  String voucherMaxDiscount(String amount) {
+    return 'Giảm tối đa $amount';
+  }
+
+  @override
+  String voucherMinPrice(String amount) {
+    return 'Dịch vụ từ $amount';
+  }
+
+  @override
+  String get voucherAppliesScheduled => 'Đặt lịch';
+
+  @override
+  String get voucherAppliesInstant => 'Tư vấn ngay';
+
+  @override
+  String get voucherFirstBooking => 'Lần thuê đầu tiên';
+
+  @override
+  String voucherExpiresAt(String date) {
+    return 'Hạn dùng: $date';
+  }
+
+  @override
+  String voucherStartsAt(String date) {
+    return 'Dùng được từ $date';
+  }
+
+  @override
+  String voucherUsedAt(String date) {
+    return 'Đã dùng lúc $date';
+  }
+
+  @override
+  String voucherExpiredAt(String date) {
+    return 'Hết hạn lúc $date';
+  }
+
+  @override
+  String get voucherSourceGranted => 'Quà tặng từ LegalMateVN';
+
+  @override
+  String voucherSourceCode(String code) {
+    return 'Đã lưu bằng mã $code';
+  }
+
+  @override
+  String get bookingVoucherTitle => 'Voucher';
+
+  @override
+  String get bookingVoucherNone => 'Không dùng voucher';
+
+  @override
+  String get bookingVoucherEmpty => 'Bạn chưa có voucher nào dùng được.';
+
+  @override
+  String get bookingVoucherLoadError =>
+      'Không tải được voucher. Bạn vẫn thuê được, không kèm voucher.';
+
+  @override
+  String get bookingVoucherBest => 'Giảm nhiều nhất';
+
+  @override
+  String get bookingVoucherAdd => 'Thêm';
+
+  @override
+  String get bookingVoucherOver => 'Chương trình đã kết thúc hoặc hết lượt';
+
+  @override
+  String get bookingVoucherMode => 'Không áp dụng cho hình thức này';
+
+  @override
+  String get bookingVoucherFirstOnly => 'Chỉ cho lần thuê đầu tiên';
+
+  @override
+  String bookingVoucherMinPrice(String amount) {
+    return 'Dịch vụ từ $amount mới dùng được';
+  }
+
+  @override
+  String get bookingVoucherToPay => 'Cần thanh toán';
+
+  @override
+  String get voucherServicePrice => 'Giá dịch vụ';
+
+  @override
+  String get voucherDiscount => 'Giảm giá (voucher)';
+
+  @override
+  String voucherDiscountNamed(String name) {
+    return 'Giảm giá (voucher $name)';
+  }
+
+  @override
+  String feePromotionLabel(String percent, String name) {
+    return 'phí $percent% · $name';
+  }
+
+  @override
+  String feePromotionYouReceive(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    String after,
+    String afterKeep,
+  ) {
+    return 'Bạn nhận được $amount ($keep) theo chương trình “$name” đến $endsAt, sau đó $after ($afterKeep)';
+  }
+
+  @override
+  String feePromotionYouReceiveLimited(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    int remaining,
+    String after,
+    String afterKeep,
+  ) {
+    return 'Bạn nhận được $amount ($keep) theo chương trình “$name” đến $endsAt (còn $remaining phiên), sau đó $after ($afterKeep)';
+  }
+
+  @override
+  String feePromotionCardTitle(String name, String percent) {
+    return 'Chương trình “$name”: phí nền tảng chỉ $percent%';
+  }
+
+  @override
+  String feePromotionCardBody(String percent, String endsAt, String standard) {
+    return 'Khách thuê bạn trước $endsAt được tính phí $percent%, kể cả khi phiên diễn ra sau. Sau đó phí là $standard%.';
+  }
+
+  @override
+  String feePromotionCardLimit(int max, int remaining) {
+    return 'Áp dụng cho tối đa $max phiên của bạn, còn $remaining phiên.';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override
@@ -3207,7 +3431,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get walletTypeAccountDeletionRefund => 'Hoàn số dư khi xoá tài khoản';
 
   @override
-  String get walletTypeAdjustment => 'Điều chỉnh bởi quản trị viên';
+  String get walletTypeAdjustment => 'Điều chỉnh bởi LegalMateVN';
 
   @override
   String get walletTypeOther => 'Giao dịch khác';
@@ -4006,6 +4230,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get chatVoiceTapToStop => 'Bấm để dừng';
+
+  @override
+  String withdrawRequestCode(String code) {
+    return 'Mã lệnh $code';
+  }
 
   @override
   String get zzBlockHungEnd => '';

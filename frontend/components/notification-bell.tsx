@@ -16,6 +16,7 @@ import { logStoreError } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate, type Locale, type TranslationKey } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
+import { formatFeeEnd } from "@/lib/new-lawyer-fee";
 import { cn } from "@/lib/utils";
 import * as notificationService from "@/services/notification.service";
 import { useAuthStore } from "@/store/auth-store";
@@ -60,6 +61,18 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   topup_succeeded: "notification.topupSucceeded",
   withdrawal_paid: "notification.withdrawalPaid",
   withdrawal_rejected: "notification.withdrawalRejected",
+  withdrawal_transfer_failed: "notification.withdrawalTransferFailed",
+  voucher_campaign_submitted: "notification.voucherCampaignSubmitted",
+  voucher_campaign_approved: "notification.voucherCampaignApproved",
+  voucher_campaign_rejected: "notification.voucherCampaignRejected",
+  promotion_funded: "notification.promotionFunded",
+  new_lawyer_fee_started: "notification.newLawyerFeeStarted",
+  new_lawyer_fee_ending: "notification.newLawyerFeeEnding",
+  new_lawyer_fee_ended: "notification.newLawyerFeeEnded",
+  fee_promotion_joined: "notification.feePromotionJoined",
+  fee_promotion_ending: "notification.feePromotionEnding",
+  fee_promotion_ended: "notification.feePromotionEnded",
+  voucher_granted: "notification.voucherGranted",
 };
 
 // A review edited without changing the stars reads as a comment edit, not
@@ -81,6 +94,13 @@ function notificationText(
       ? "notification.consultationNoShowLawyer"
       : "notification.consultationNoShowClient";
   }
+  // A fee programme with a limit says how many consultations it covers.
+  if (
+    notification.type === "fee_promotion_joined" &&
+    typeof notification.data.maxConsultations === "number"
+  ) {
+    return "notification.feePromotionJoinedLimited";
+  }
   return NOTIFICATION_TEXT[notification.type] ?? "notification.generic";
 }
 
@@ -96,6 +116,24 @@ function notificationParams(
   }
   if (typeof data.amount === "number") {
     data.amount = formatVnd(data.amount, locale);
+  }
+  if (typeof data.budget === "number") {
+    data.budget = formatVnd(data.budget, locale);
+  }
+  // A handed-out voucher: "50.000 ₫" or "10%".
+  if (notification.type === "voucher_granted") {
+    const { discountType, discountValue } = notification.data;
+    if (typeof discountValue === "number") {
+      data.discount =
+        discountType === "percent"
+          ? `${discountValue}%`
+          : formatVnd(discountValue, locale);
+    }
+  }
+  // The new-lawyer fee's end (and a voucher's), "14:00 12/12" like the
+  // portal's card.
+  if (typeof data.endsAt === "string") {
+    data.endsAt = formatFeeEnd(data.endsAt, locale);
   }
   return data;
 }
@@ -134,12 +172,29 @@ function getNotificationLink(
     const base = role === "lawyer" ? "/lawyer/consultations" : "/consultations";
     return `${base}/${notification.data.consultationSlug}`;
   }
-  // The payout queue: only admins ever get these.
+  // The payout queue: only the admin and the accountant get these.
   if (
     notification.type === "withdrawal_requested" ||
     notification.type === "withdrawal_payout_failed"
   ) {
     return "/admin/withdrawals";
+  }
+  // Staff only: campaigns waiting for or back from the accountant, and the
+  // fund receiving money (accountant-voucher.md § B).
+  if (notification.type.startsWith("voucher_campaign_")) {
+    return "/admin/vouchers";
+  }
+  if (notification.type === "promotion_funded") {
+    return "/admin/finance/promotion";
+  }
+  if (
+    notification.type.startsWith("new_lawyer_fee_") ||
+    notification.type.startsWith("fee_promotion_")
+  ) {
+    return "/lawyer/services";
+  }
+  if (notification.type === "voucher_granted") {
+    return "/vouchers";
   }
   switch (notification.type) {
     case "lawyer_verification_submitted":
@@ -153,6 +208,7 @@ function getNotificationLink(
     case "topup_succeeded":
     case "withdrawal_paid":
     case "withdrawal_rejected":
+    case "withdrawal_transfer_failed":
       // A lawyer's wallet lives in their own portal (§2); /wallet is the
       // client's page and turns them away.
       return role === "lawyer" ? "/lawyer/wallet" : "/wallet";

@@ -41,6 +41,7 @@ import { useExcelExport } from "@/hooks/use-excel-export";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
 import { BulkPayoutDialog } from "@/components/wallet/bulk-payout-dialog";
+import { ManualBatchDialog } from "@/components/wallet/manual-batch-dialog";
 import { BankLogo } from "@/components/wallet/payment-logo";
 import { PayoutStatementButton } from "@/components/wallet/payout-statement-button";
 import { WithdrawalTimelineButton } from "@/components/wallet/withdrawal-timeline-button";
@@ -71,8 +72,9 @@ type Decision = {
 // Only the accountant pays or refuses; the admin follows the same queue.
 //
 // The accountant can also tick waiting requests and pay them all through
-// PayOS at once (accountant-voucher.md § A4.1); the ticks live on this
-// page only and are cleared whenever the list changes under them.
+// PayOS at once (accountant-voucher.md § A4.1), or take them into a batch
+// paid by hand at the bank (§ A4.2); the ticks live on this page only and
+// are cleared whenever the list changes under them.
 export default function AdminWithdrawalsPage() {
   const { t, locale } = useTranslation();
   useDocumentTitle(`${t("adminWithdrawals.title")} · LegalMateVN`);
@@ -107,6 +109,9 @@ export default function AdminWithdrawalsPage() {
   // starts over.
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [bulkIds, setBulkIds] = useState<number[] | null>(null);
+  const [manualBatch, setManualBatch] = useState<AdminWithdrawal[] | null>(
+    null,
+  );
 
   const selected = useMemo(
     () =>
@@ -436,6 +441,14 @@ export default function AdminWithdrawalsPage() {
               {t("adminWithdrawals.clearSelection")}
             </Button>
             <Button
+              variant="outline"
+              onClick={() => setManualBatch(selected)}
+              data-testid="pay-manual-batch"
+            >
+              <Layers className="size-4" />
+              {t("adminWithdrawals.payManualBatch")}
+            </Button>
+            <Button
               disabled={!payoutsAvailable}
               onClick={() => setBulkIds(selected.map((request) => request.id))}
               data-testid="pay-all-payos"
@@ -452,6 +465,20 @@ export default function AdminWithdrawalsPage() {
         ids={bulkIds}
         onClose={() => setBulkIds(null)}
         onSent={() => {
+          setSelectedIds([]);
+          void refetch();
+        }}
+      />
+
+      <ManualBatchDialog
+        key={
+          manualBatch
+            ? `manual-${manualBatch.map((request) => request.id).join(",")}`
+            : "manual-closed"
+        }
+        requests={manualBatch}
+        onClose={() => setManualBatch(null)}
+        onCreated={() => {
           setSelectedIds([]);
           void refetch();
         }}

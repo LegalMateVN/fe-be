@@ -50,7 +50,7 @@ trước chữ ký hàm** (mục 0.3) để Hùng code theo luôn, không phải
 | K3 | **Hùng** | Chi hàng loạt qua PayOS (§ A4.1, A4.3, A4.4): checkbox + thanh chọn ở `/admin/withdrawals`, `PayoutBatches`, `payoutMethod`, kiểm số dư ví chi PayOS, nội dung `LMW<id> LEGALMATEVN`, in bảng kê PDF | K1 (K2 để ghi nhật ký, xem 0.3) | ✅ fe-be PR #167 (migration 068). Nhật ký đã gắn trong K2 (PR #170).|
 | V1 | **Hùng** | Quỹ khuyến mãi + chiến dịch (§ B2, B3, B4 bước 1–2): ví `PROMOTION`, `PromotionFundings` (PayOS / tay / từ doanh thu), `VoucherCampaigns` (admin tạo, kế toán duyệt / từ chối / kết thúc), bất biến §6 mới, **các hàm ví cho V3** (mục 0.3) | K2 | ✅ fe-be PR #168 (migration 069). Nhật ký đã gắn trong K2 (PR #170).|
 | L1 | Hoàng | Ưu đãi luật sư mới 7% / 3 ngày (§ B8 L1): cài đặt, chốt % lúc thuê, 3 mốc thông báo, thẻ đếm ngược web + app, cột "Bạn nhận được", nhãn trên trang thu nhập | K2 | ✅ fe-be PR #171 (migration 071). Thêm luôn `Consultations.standardFeePercent` cho V4 (xem § B8 "Đã làm (L1)") |
-| K4 | **Hùng** | Chi tay theo lô (§ A4.2): tạo lô → Excel + VietQR → xác nhận từng dòng / huỷ lô, in bảng kê | K3 | ⏳ |
+| K4 | **Hùng** | Chi tay theo lô (§ A4.2): tạo lô → Excel + VietQR → xác nhận từng dòng / huỷ lô, in bảng kê | K3 | ✅ fe-be PR #179 (không migration). Xem § A4.2 "Đã làm (K4)" |
 | V2 | Hoàng | Phát voucher + "Ví voucher" (§ B4 bước 3): `UserVouchers`, nhập mã, phát theo đối tượng, thông báo; web + app | V1 | ✅ fe-be PR #172 (migration 072). Xem § B4 "Đã làm (V2)" |
 | V3 | Hoàng | Dùng voucher khi thuê (§ B4 bước 4–5, B5, B6): đặt lịch + tư vấn ngay, trả voucher khi phiên huỷ, hoá đơn có dòng giảm giá; web + app; mở rộng `money-loop.e2e-spec.ts` | V1, V2 |✅ fe-be PR #173 (migration 073). Xem § B4 "Đã làm (V3)" |
 | V4 | **Hùng** | Báo cáo voucher + "Phí đã miễn giảm" (§ B7, B8): chi phí theo chiến dịch / tháng, cặp khách–luật sư dùng voucher nhiều, Excel | V3, L1 | ⏳ |
@@ -63,7 +63,7 @@ Mở PR thì đổi ⏳ thành "✅ fe-be PR #N" ở bảng trên.
 
 ```
 Hoàng:  K1 ✅ → K2 → L1 ───────→ V2 → V3 → L2
-Hùng:   xem PR #164 → K3 → V1 ──↑ → K4 → V4
+Hùng:   xem PR #164 → K3 → V1 ──↑ → K4 ✅ → V4
                               (V2 cần V1 đã merge)
 ```
 
@@ -336,6 +336,26 @@ test, và bấm đúp vẫn an toàn nhờ khoá dòng trong `moveOutOfPending`.
    - "Huỷ lô" khi chưa chuyển gì → mọi lệnh về `pending`.
 
 Nút "Đã chuyển" cho từng lệnh như hiện nay vẫn giữ (chỉ kế toán).
+
+Đã làm (K4):
+- Thanh chọn ở `/admin/withdrawals` có thêm **[Chi tay theo lô]**; hộp xác
+  nhận nói rõ lệnh sẽ bị giữ. Tạo xong thì mở thẳng trang lô (có lệnh không
+  còn chờ thì liệt kê trước).
+- Không cần migration: `PayoutBatches` (068) đã có `open`, `bankReference`,
+  `confirmedById`, `confirmedAt`.
+- Xác nhận làm được **nhiều lần**, mỗi lần vài dòng (chuyển xong tới đâu xác
+  nhận tới đó); lô tự chốt khi không còn dòng `processing`. Mã giao dịch
+  chung của lô lưu ở `PayoutBatches.bankReference`, dòng có mã riêng thì
+  dùng mã riêng.
+- Dòng **thất bại** về hàng chờ nhưng vẫn nằm trong danh sách của lô (lần
+  chi gần nhất), như lệnh PayOS từ chối ở K3.
+- **Huỷ lô** chỉ khi chưa xác nhận dòng nào; đã xác nhận một phần thì đánh
+  dấu thất bại các dòng chưa chuyển, để nhật ký ghi đúng từng dòng.
+- VietQR sinh ở backend bằng thư viện `qrcode` (MIT), trả SVG trong chi tiết
+  lô; trang hiện dưới dạng ảnh. Ngân hàng chưa có BIN thì không có mã, nhập
+  tay theo Excel.
+- Chưa quét thử mã VietQR bằng app ngân hàng thật (unit test kiểm cấu trúc
+  EMVCo và CRC).
 
 #### A4.3. Nội dung chuyển khoản và mã giao dịch
 

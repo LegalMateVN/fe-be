@@ -74,6 +74,8 @@ export interface AdminWithdrawal extends Withdrawal {
   payoutMethod: PayoutMethod | null;
   payoutBatchId: number | null;
   payoutBatchCode: string | null;
+  // LMW<id> LEGALMATEVN, the transfer note (§ A4.3).
+  transferNote: string;
 }
 
 export interface WithdrawalOptions {
@@ -108,6 +110,23 @@ export interface PayoutBatch {
 
 export interface PayoutBatchDetail extends PayoutBatch {
   items: AdminWithdrawal[];
+  // VietQR codes (SVG) for the lines of an open manual batch still waiting
+  // for their transfer, when the bank has a BIN (§ A4.2).
+  qrCodes: { withdrawalId: number; svg: string }[];
+}
+
+// What "pay by hand as a batch" made, and what it left out.
+export interface ManualBatchResult {
+  batch: PayoutBatch;
+  skipped: { id: number; code: string; reason: PayoutSkipReason }[];
+}
+
+// One line the accountant settles in a manual batch.
+export interface ManualBatchLine {
+  id: number;
+  outcome: "paid" | "failed";
+  bankReference?: string;
+  reason?: string;
 }
 
 export type PayoutSkipReason = "notFound" | "notPending" | "bankUnsupported";

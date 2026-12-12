@@ -58,6 +58,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Ưu đãi phí luật sư mới (10/12/2026) | ✅ fe-be PR #171 (migration 071). Bước L1: cài đặt `newLawyerFeePercent` (7) + `newLawyerPromoHours` (72, 0 = tắt) ở `/admin/settings` (mục "Ưu đãi luật sư mới", không lớn hơn phí chuẩn). Lúc admin **duyệt hồ sơ lần đầu**, hồ sơ chép % và `newLawyerFeeEndsAt`; luật sư cũ không được tính lại. Lúc khách thuê (`createRequest`, đặt lịch lẫn tư vấn ngay) phiên chép % thấp hơn trong hai mức (`lawyer-fee.rules.ts`) và thêm `Consultations.standardFeePercent` (% chuẩn lúc thuê); thuê trước giờ hết thì giữ 7% dù phiên diễn ra sau. Ba mốc báo (chuông + push + email): chào mừng, còn 24 giờ (bỏ nếu ưu đãi ≤ 24 giờ), đã kết thúc; `NewLawyerFeeNoticeService` chạy mỗi phút, mỗi mốc một cột `…SentAt`. Web: thẻ đếm ngược trên mọi trang cổng luật sư (`GET /lawyers/me/fee`), "Bạn nhận được 465.000 ₫ (93%) đến 14:00 12/12, sau đó 450.000 ₫ (90%)" ở trang dịch vụ và form, nhãn "Phí 7% · ưu đãi thành viên mới" ở thu nhập và chi tiết phiên, ghi chú ở trang phiên của admin. App: thẻ đếm ngược ở màn Tổng quan, cùng các dòng trên, 3 thông báo. Điều khoản luật sư thêm câu về phí luật sư mới. Chi tiết `accountant-voucher.md` § B8 "Đã làm (L1)" |
 | — | Phát voucher + Ví voucher (10/12/2026) | ✅ fe-be PR #172 (migration 072). Bước V2: bảng `UserVouchers` (mỗi khách tối đa 1 voucher / chiến dịch). Khách lưu mã ở "Ví voucher" (web `/vouchers` trong menu tài khoản, app: tab Tài khoản → Ví voucher), 3 tab Dùng được / Đã dùng / Hết hạn. Admin **phát voucher** cho chiến dịch đang chạy: mọi khách, khách đăng ký từ ngày X, khách chưa từng thuê, hoặc danh sách email; mỗi người nhận một thông báo `voucher_granted` (chuông + push), ghi nhật ký thao tác. Admin và kế toán xem **người nhận** của chiến dịch. Cron mỗi phút đổi voucher chưa dùng của chiến dịch đã hết thành `expired`. Chi tiết `accountant-voucher.md` § B4 "Đã làm (V2)" |
 | — | Dùng voucher khi thuê (11/12/2026) | ✅ fe-be PR #173 (migration 073). Bước V3: `Consultations.userVoucherId` + `discountAmount` (số khách trả = `price − discountAmount`, không thêm cột), `Invoices.discountAmount` + `discountLabel`. Bước xác nhận thuê (web + app, đặt lịch và tư vấn ngay) hiện voucher dùng được kèm số giảm tính sẵn, tự chọn voucher giảm nhiều nhất, nhập mã tại chỗ; `GET /consultations/voucher-options`. Backend khoá voucher và tính lại số giảm, giữ tiền khách + phần quỹ khuyến mãi bù trong cùng transaction. Phiên bị hoàn thì voucher về lại ví (hoặc hết hạn nếu chiến dịch đã hết) và trả ngân sách; khiếu nại hoàn tối đa số đã trả; hoá đơn có dòng chiết khấu. Chi tiết `accountant-voucher.md` § B4 "Đã làm (V3)" |
+| — | Chi tay theo lô (12/12/2026) | ✅ fe-be PR #179 (không migration). Bước K4: kế toán tick các lệnh chờ → "Chi tay theo lô" (`POST /admin/payout-batches/manual`): lệnh vào lô `manual` `open`, trạng thái `processing`, người rút không huỷ được, PayOS không đụng tới. Trang lô có file Excel chuyển khoản (tên IN HOA KHÔNG DẤU, nội dung `LMW<id> LEGALMATEVN`) và mã VietQR từng dòng sinh ở backend (thư viện `qrcode`, không gửi số TK ra ngoài). Kế toán đánh dấu từng dòng Đã chuyển (mã GD riêng hoặc mã chung của lô) / Thất bại (lý do, lệnh về hàng chờ), xác nhận nhiều lần tới khi hết dòng thì lô tự chốt; "Huỷ lô" khi chưa xác nhận dòng nào. Mọi bước ghi nhật ký thao tác. Chi tiết `accountant-voucher.md` § A4.2 "Đã làm (K4)" |
 | — | Chương trình phí cho luật sư (11/12/2026) | ✅ fe-be PR #174 (migration 074). Bước L2: admin tạo chương trình phí nền tảng thấp hơn (`LawyerFeePromotions`) cho tất cả / theo lĩnh vực / danh sách email, có thời gian và số phiên tối đa mỗi luật sư; kế toán chỉ xem. Lúc thuê lấy % thấp nhất (không cộng dồn), chốt `Consultations.feePromotionId`; khoá dòng thành viên để không vượt suất. Luật sư được báo (chuông + push) khi vào, khi còn 24 giờ, khi bị kết thúc sớm; thẻ chương trình web + app. Chi tiết `accountant-voucher.md` § B8 "Đã làm (L2)" |
 
 Việc đã hẹn cho các bước sau (chi tiết ở mục được dẫn):
@@ -955,6 +956,38 @@ erDiagram
   - Local và server dùng **chung tài khoản PayOS**, còn `LMW<id>` lấy theo id
     của database đang chạy: thử chi thật từ local thì trước đó tra
     `payouts.list({ referenceId })` để chắc mã chưa từng dùng.
+- **Chi tay theo lô** (K4, `accountant-voucher.md` § A4.2).
+  - `POST /admin/payout-batches/manual { ids }` (tối đa 30): trong **một**
+    transaction, lấy số lô dưới advisory lock rồi khoá các dòng theo id; lệnh
+    còn `pending` thành `processing`, `payoutMethod = manual`,
+    `payoutBatchId` = lô mới (`open`). Lệnh khác trả về danh sách bỏ qua.
+    Ngân hàng không có BIN vẫn vào lô được (chuyển tay).
+  - Lệnh `processing` + `manual`: người rút không huỷ, "Đã chuyển" / "Chi qua
+    PayOS" / "Từ chối" từng lệnh đều từ chối (chỉ nhận `pending`), cron đối
+    soát bỏ qua.
+  - `GET /admin/payout-batches/:id` trả thêm `qrCodes` (SVG VietQR cho từng
+    dòng còn chờ của lô chi tay đang mở, ngân hàng có BIN). Payload theo
+    EMVCo / NAPAS 247 (`vietqr.ts`: tag 38 `A000000727` + BIN + số TK +
+    `QRIBFTTA`, số tiền, nội dung tag 62-08, CRC-16/CCITT-FALSE). Lệnh rút
+    trả thêm `transferNote`.
+  - `POST /admin/payout-batches/:id/confirm { bankReference?, lines }`: mỗi
+    dòng `paid` (mã GD riêng hoặc mã chung) → `payoutWithdrawal`, báo người
+    rút, `paid`; `failed` (bắt buộc lý do) → về `pending`, `payoutError`, vẫn
+    giữ `payoutBatchId` (lần chi gần nhất). Một transaction cho cả lần gọi,
+    khoá dòng lô trước: dòng nào sai thì không dòng nào đổi. Hết dòng
+    `processing` thì lô `confirmed`.
+  - `POST /admin/payout-batches/:id/cancel`: chỉ khi chưa dòng nào được xác
+    nhận; mọi dòng về `pending`, bỏ `payoutMethod` / `payoutBatchId`, lô
+    `cancelled` (giữ lại để mã lô không cấp hai lần).
+  - Nhật ký: `payout_batch.created` / `confirmed` / `cancelled`,
+    `withdrawal.batched_manual` / `paid_manual` / `manual_failed` /
+    `returned_to_queue`.
+  - Excel chuyển khoản sinh ở trình duyệt (`write-excel-file`), một dòng tiêu
+    đề rồi tới bảng (không có khối thông tin như báo cáo admin) để dán vào
+    mẫu chuyển lô của ngân hàng.
+  - Test: `withdrawal-manual-batch.e2e-spec.ts` (giữ lệnh, xác nhận từng
+    phần, huỷ, bấm xác nhận hai lần cùng lúc), `vietqr.spec.ts`; Playwright
+    `manual-payout-batch.spec.ts`.
 - **Phí rút tiền = 0.** Cột `feeAmount` vẫn có và mọi chỗ tính tiền đều cộng nó
   vào, nên sau này thu phí chỉ là đổi một hằng số, không cần migration.
   Tham khảo hệ thống tương tự: cũng để phí 0 ở bản đầu nhưng vẫn giữ cột `FeeAmount`.
@@ -2071,6 +2104,7 @@ vận hành phần còn lại và chỉ **xem** tiền.
   | Điều chỉnh ví (`POST /admin/wallets/users/:id/adjustments`) | — | ✅ |
   | Đã chuyển / Chi qua PayOS / Từ chối lệnh rút | — | ✅ |
   | Chi tất cả qua PayOS (`POST /admin/withdrawals/payouts`, K3) | — | ✅ |
+  | Chi tay theo lô: tạo, xác nhận dòng, huỷ lô (`/admin/payout-batches/manual`, `…/:id/confirm`, `…/:id/cancel`, K4) | — | ✅ |
   | Xem lô chi, in bảng kê chi (`/admin/payout-batches`) | ✅ | ✅ |
   | Quỹ khuyến mãi: nạp (PayOS / tay / từ doanh thu), chuyển về doanh thu (V1) | — | ✅ |
   | Xem quỹ khuyến mãi, chiến dịch voucher | ✅ | ✅ |
@@ -2122,5 +2156,5 @@ vận hành phần còn lại và chỉ **xem** tiền.
 - **Bước sau**: kế hoạch đầy đủ (kế toán, voucher, ưu đãi phí luật sư) và
   chia việc Hoàng / Hùng ở [`accountant-voucher.md`](./accountant-voucher.md):
   K2 nhật ký thao tác ✅, K3 chi hàng loạt qua PayOS ✅, V1 quỹ khuyến mãi ✅ +
-  chiến dịch, K4 chi tay theo lô, V4 báo cáo (Hùng), L1 ưu đãi luật sư mới ✅,
+  chiến dịch, K4 chi tay theo lô ✅, V4 báo cáo (Hùng), L1 ưu đãi luật sư mới ✅,
   V2 phát voucher ✅, V3 dùng voucher ✅, L2 chương trình phí ✅.

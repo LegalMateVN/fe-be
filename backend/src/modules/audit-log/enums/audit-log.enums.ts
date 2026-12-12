@@ -51,6 +51,12 @@ export enum AuditAction {
   VOUCHER_CAMPAIGN_REJECTED = 'voucher_campaign.rejected',
   VOUCHER_CAMPAIGN_ENDED = 'voucher_campaign.ended',
   VOUCHER_CAMPAIGN_FINISHED = 'voucher_campaign.finished',
+  // K4, manual payout batches (§ A4.2)
+  WITHDRAWAL_BATCHED_MANUAL = 'withdrawal.batched_manual',
+  WITHDRAWAL_MANUAL_FAILED = 'withdrawal.manual_failed',
+  WITHDRAWAL_RETURNED_TO_QUEUE = 'withdrawal.returned_to_queue',
+  PAYOUT_BATCH_CONFIRMED = 'payout_batch.confirmed',
+  PAYOUT_BATCH_CANCELLED = 'payout_batch.cancelled',
 }
 
 // Who acted. `system` is the cron or PayOS reporting back.

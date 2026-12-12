@@ -42,6 +42,11 @@ export function promotionReportDraft(
         label: t("promotionReport.range"),
         value: `${range.from} – ${range.to}`,
       },
+      // How the figures are counted, so the file reads right on its own.
+      {
+        label: t("promotionReport.note"),
+        value: `${t("promotionReport.voucherHint")} ${t("promotionReport.feeHint")}`,
+      },
     ],
     sheets: [
       excelSheet({

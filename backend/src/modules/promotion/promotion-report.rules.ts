@@ -194,7 +194,10 @@ export interface FeeWaivedProgramme extends FeeWaived {
 
 // What the platform gave up on one consultation (accountant-voucher.md
 // § 0.3, "L1 → V4"): the fee the standard percentage would have taken from
-// the same price, less what was charged. Never below zero.
+// the same price, less what was charged. Never below zero. On the price
+// and fee the consultation was hired at: a dispute refunded in part later
+// moves money in the wallets but not these columns, so it still counts in
+// full (said on the page and in the plan).
 export function waivedFee(row: FeeWaiverRow): number {
   const standard = splitPrice(row.price, row.standardFeePercent).platformFee;
   return Math.max(0, standard - row.platformFee);

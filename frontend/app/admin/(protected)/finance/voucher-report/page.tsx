@@ -195,7 +195,10 @@ export default function PromotionReportPage() {
             />
           </dl>
 
-          <Section title={t("promotionReport.voucherByMonth")}>
+          <Section
+            title={t("promotionReport.voucherByMonth")}
+            hint={t("promotionReport.voucherHint")}
+          >
             <ReportTable
               head={[
                 t("promotionReport.month"),

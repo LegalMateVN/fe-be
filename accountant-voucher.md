@@ -720,6 +720,13 @@ Một bước hỏng thì rollback tất cả.
   `settled` / `partially_refunded`); phần miễn = `splitPrice(price,
   standardFeePercent).platformFee − platformFee`. Gom theo tháng và theo
   chương trình (`feePromotionId` null = ưu đãi luật sư mới).
+- Đã chấp nhận (review #181): phiên khiếu nại **hoàn một phần** vẫn tính phí
+  đã miễn trên giá gốc (`price` / `platformFee` của phiên không đổi khi
+  `refundDisputedConsultation` chia lại tiền ở ví). Chi phí voucher và số
+  phiên tính theo các bút toán nằm **trong** khoảng ngày: phiên được bù trong
+  khoảng nhưng hoàn sau khoảng vẫn được đếm; phiên bù trước khoảng mà hoàn
+  trong khoảng làm chi phí tháng hoàn tiền âm. Trang và file Excel đều ghi
+  hai điều này.
 
 ### B8. Ưu đãi phí cho luật sư
 

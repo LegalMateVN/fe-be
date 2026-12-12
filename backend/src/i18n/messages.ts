@@ -527,6 +527,8 @@ const vi = {
     'Nhập mã giao dịch ngân hàng cho lệnh {code}, hoặc một mã chung cho cả lô',
   'payoutBatch.failReasonRequired': 'Ghi lý do thất bại cho lệnh {code}',
   'payoutBatch.duplicateLine': 'Lệnh {code} được gửi hai lần',
+  'promotionReport.badRange': 'Ngày bắt đầu phải trước ngày kết thúc',
+  'promotionReport.rangeTooLong': 'Mỗi báo cáo tối đa 2 năm',
 
   // promotion fund + voucher campaigns (accountant-voucher.md V1)
   'promotion.amountInvalid': 'Số tiền phải từ 1.000đ tới 1 tỷ đồng',
@@ -1131,6 +1133,8 @@ const en: Record<keyof typeof vi, string> = {
     "Enter the bank's transaction reference for request {code}, or one for the whole batch",
   'payoutBatch.failReasonRequired': 'Give a reason why request {code} failed',
   'payoutBatch.duplicateLine': 'Request {code} was sent twice',
+  'promotionReport.badRange': 'The start date must come before the end date',
+  'promotionReport.rangeTooLong': 'A report covers at most 2 years',
 
   // promotion fund + voucher campaigns (accountant-voucher.md V1)
   'promotion.amountInvalid':

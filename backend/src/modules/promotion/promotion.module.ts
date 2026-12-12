@@ -11,6 +11,8 @@ import { UserVoucher } from './entities/user-voucher.entity';
 import { VoucherCampaign } from './entities/voucher-campaign.entity';
 import { PromotionFundAdminController } from './promotion-fund-admin.controller';
 import { PromotionFundService } from './promotion-fund.service';
+import { PromotionReportAdminController } from './promotion-report-admin.controller';
+import { PromotionReportService } from './promotion-report.service';
 import { UserVoucherAdminController } from './user-voucher-admin.controller';
 import { UserVoucherService } from './user-voucher.service';
 import { VoucherCampaignAdminController } from './voucher-campaign-admin.controller';
@@ -43,8 +45,14 @@ import { VoucherController } from './voucher.controller';
     VoucherCampaignAdminController,
     UserVoucherAdminController,
     VoucherController,
+    PromotionReportAdminController,
   ],
-  providers: [PromotionFundService, VoucherCampaignService, UserVoucherService],
+  providers: [
+    PromotionFundService,
+    VoucherCampaignService,
+    UserVoucherService,
+    PromotionReportService,
+  ],
   exports: [VoucherCampaignService, UserVoucherService],
 })
 export class PromotionModule {}

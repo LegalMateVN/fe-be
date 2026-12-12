@@ -1,5 +1,6 @@
 import { apiClient, type ApiEnvelope } from "./api-client";
 import type { PageQueryParams, PaginatedResponse } from "@/types/pagination";
+import type { PromotionReport } from "@/types/promotion-report";
 import type {
   PromotionFunding,
   PromotionFundSummary,
@@ -155,6 +156,21 @@ export async function rejectVoucherCampaign(
   const response = await apiClient.post<ApiEnvelope<VoucherCampaign>>(
     `/admin/voucher-campaigns/${id}/reject`,
     { reason },
+  );
+  return response.data.data;
+}
+
+// ── Reports (accountant-voucher.md V4) ───────────────────────────────────
+
+// Voucher costs, pairs using vouchers often and the fees given up, over
+// [from, to) as ISO instants.
+export async function getPromotionReport(
+  from: string,
+  to: string,
+): Promise<PromotionReport> {
+  const response = await apiClient.get<ApiEnvelope<PromotionReport>>(
+    "/admin/promotion-reports",
+    { params: { from, to } },
   );
   return response.data.data;
 }

@@ -59,6 +59,7 @@ Cập nhật mục này trong cùng PR mỗi khi xong một bước hoặc chố
 | — | Phát voucher + Ví voucher (10/12/2026) | ✅ fe-be PR #172 (migration 072). Bước V2: bảng `UserVouchers` (mỗi khách tối đa 1 voucher / chiến dịch). Khách lưu mã ở "Ví voucher" (web `/vouchers` trong menu tài khoản, app: tab Tài khoản → Ví voucher), 3 tab Dùng được / Đã dùng / Hết hạn. Admin **phát voucher** cho chiến dịch đang chạy: mọi khách, khách đăng ký từ ngày X, khách chưa từng thuê, hoặc danh sách email; mỗi người nhận một thông báo `voucher_granted` (chuông + push), ghi nhật ký thao tác. Admin và kế toán xem **người nhận** của chiến dịch. Cron mỗi phút đổi voucher chưa dùng của chiến dịch đã hết thành `expired`. Chi tiết `accountant-voucher.md` § B4 "Đã làm (V2)" |
 | — | Dùng voucher khi thuê (11/12/2026) | ✅ fe-be PR #173 (migration 073). Bước V3: `Consultations.userVoucherId` + `discountAmount` (số khách trả = `price − discountAmount`, không thêm cột), `Invoices.discountAmount` + `discountLabel`. Bước xác nhận thuê (web + app, đặt lịch và tư vấn ngay) hiện voucher dùng được kèm số giảm tính sẵn, tự chọn voucher giảm nhiều nhất, nhập mã tại chỗ; `GET /consultations/voucher-options`. Backend khoá voucher và tính lại số giảm, giữ tiền khách + phần quỹ khuyến mãi bù trong cùng transaction. Phiên bị hoàn thì voucher về lại ví (hoặc hết hạn nếu chiến dịch đã hết) và trả ngân sách; khiếu nại hoàn tối đa số đã trả; hoá đơn có dòng chiết khấu. Chi tiết `accountant-voucher.md` § B4 "Đã làm (V3)" |
 | — | Chi tay theo lô (12/12/2026) | ✅ fe-be PR #179 (không migration). Bước K4: kế toán tick các lệnh chờ → "Chi tay theo lô" (`POST /admin/payout-batches/manual`): lệnh vào lô `manual` `open`, trạng thái `processing`, người rút không huỷ được, PayOS không đụng tới. Trang lô có file Excel chuyển khoản (tên IN HOA KHÔNG DẤU, nội dung `LMW<id> LEGALMATEVN`) và mã VietQR từng dòng sinh ở backend (thư viện `qrcode`, không gửi số TK ra ngoài). Kế toán đánh dấu từng dòng Đã chuyển (mã GD riêng hoặc mã chung của lô) / Thất bại (lý do, lệnh về hàng chờ), xác nhận nhiều lần tới khi hết dòng thì lô tự chốt; "Huỷ lô" khi chưa xác nhận dòng nào. Mọi bước ghi nhật ký thao tác. Chi tiết `accountant-voucher.md` § A4.2 "Đã làm (K4)" |
+| — | Báo cáo khuyến mãi (12/12/2026) | ✅ fe-be PR #181 (không migration). Bước V4: trang `/admin/finance/voucher-report` (admin + kế toán) và `GET /admin/promotion-reports`: chi phí voucher (sổ cái quỹ, đã trừ hoàn) theo tháng / chiến dịch, cặp khách–luật sư từ 2 phiên voucher, phí đã miễn giảm theo tháng / chương trình; xuất Excel. Chi tiết `accountant-voucher.md` § B7 "Đã làm (V4)" |
 | — | Báo chi thất bại + tổng lô (12/12/2026) | Người rút nhận thông báo `withdrawal_transfer_failed` (web, app, push) khi PayOS từ chối hoặc kế toán đánh dấu dòng chi tay thất bại. Bảng kê PDF và tổng trên trang lô chỉ cộng dòng đã chi / đang chi (`payoutCount` / `payoutAmount`), dòng không chi được vẫn liệt kê. Chi tiết `accountant-voucher.md` § A4.2 "Sau K4" |
 | — | Chương trình phí cho luật sư (11/12/2026) | ✅ fe-be PR #174 (migration 074). Bước L2: admin tạo chương trình phí nền tảng thấp hơn (`LawyerFeePromotions`) cho tất cả / theo lĩnh vực / danh sách email, có thời gian và số phiên tối đa mỗi luật sư; kế toán chỉ xem. Lúc thuê lấy % thấp nhất (không cộng dồn), chốt `Consultations.feePromotionId`; khoá dòng thành viên để không vượt suất. Luật sư được báo (chuông + push) khi vào, khi còn 24 giờ, khi bị kết thúc sớm; thẻ chương trình web + app. Chi tiết `accountant-voucher.md` § B8 "Đã làm (L2)" |
 
@@ -2112,6 +2113,7 @@ vận hành phần còn lại và chỉ **xem** tiền.
   | Chiến dịch voucher: tạo, sửa, gửi duyệt (V1) | ✅ | — |
   | Chiến dịch voucher: duyệt ngân sách, từ chối, kết thúc sớm (V1) | — | ✅ |
   | Xem nhật ký thao tác `/admin/audit-logs` (K2) | ✅ | ✅ |
+  | Báo cáo khuyến mãi `/admin/promotion-reports` (V4) | ✅ | ✅ |
   | Danh sách người dùng, luật sư, phiên tư vấn… | ✅ | — |
 
   Kế toán không có danh sách người dùng: nút **Điều chỉnh ví** ở trang Tài
@@ -2157,5 +2159,5 @@ vận hành phần còn lại và chỉ **xem** tiền.
 - **Bước sau**: kế hoạch đầy đủ (kế toán, voucher, ưu đãi phí luật sư) và
   chia việc Hoàng / Hùng ở [`accountant-voucher.md`](./accountant-voucher.md):
   K2 nhật ký thao tác ✅, K3 chi hàng loạt qua PayOS ✅, V1 quỹ khuyến mãi ✅ +
-  chiến dịch, K4 chi tay theo lô ✅, V4 báo cáo (Hùng), L1 ưu đãi luật sư mới ✅,
+  chiến dịch, K4 chi tay theo lô ✅, V4 báo cáo ✅, L1 ưu đãi luật sư mới ✅,
   V2 phát voucher ✅, V3 dùng voucher ✅, L2 chương trình phí ✅.

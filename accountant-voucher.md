@@ -53,7 +53,7 @@ trước chữ ký hàm** (mục 0.3) để Hùng code theo luôn, không phải
 | K4 | **Hùng** | Chi tay theo lô (§ A4.2): tạo lô → Excel + VietQR → xác nhận từng dòng / huỷ lô, in bảng kê | K3 | ✅ fe-be PR #179 (không migration). Xem § A4.2 "Đã làm (K4)" |
 | V2 | Hoàng | Phát voucher + "Ví voucher" (§ B4 bước 3): `UserVouchers`, nhập mã, phát theo đối tượng, thông báo; web + app | V1 | ✅ fe-be PR #172 (migration 072). Xem § B4 "Đã làm (V2)" |
 | V3 | Hoàng | Dùng voucher khi thuê (§ B4 bước 4–5, B5, B6): đặt lịch + tư vấn ngay, trả voucher khi phiên huỷ, hoá đơn có dòng giảm giá; web + app; mở rộng `money-loop.e2e-spec.ts` | V1, V2 |✅ fe-be PR #173 (migration 073). Xem § B4 "Đã làm (V3)" |
-| V4 | **Hùng** | Báo cáo voucher + "Phí đã miễn giảm" (§ B7, B8): chi phí theo chiến dịch / tháng, cặp khách–luật sư dùng voucher nhiều, Excel | V3, L1 | ⏳ |
+| V4 | **Hùng** | Báo cáo voucher + "Phí đã miễn giảm" (§ B7, B8): chi phí theo chiến dịch / tháng, cặp khách–luật sư dùng voucher nhiều, Excel | V3, L1 | ✅ fe-be PR #181 (không migration). Xem § B7 "Đã làm (V4)" |
 | L2 | Hoàng | Chương trình phí chọn lọc (§ B8 L2): `LawyerFeePromotions`, lấy % thấp nhất | L1 | ✅ fe-be PR #174 (migration 074). Xem § B8 "Đã làm (L2)" |
 
 Mỗi bước là **một PR vào `develop`**, có migration riêng (nếu cần) và test.
@@ -63,7 +63,7 @@ Mở PR thì đổi ⏳ thành "✅ fe-be PR #N" ở bảng trên.
 
 ```
 Hoàng:  K1 ✅ → K2 → L1 ───────→ V2 → V3 → L2
-Hùng:   xem PR #164 → K3 → V1 ──↑ → K4 ✅ → V4
+Hùng:   xem PR #164 → K3 → V1 ──↑ → K4 ✅ → V4 ✅
                               (V2 cần V1 đã merge)
 ```
 
@@ -699,6 +699,34 @@ Một bước hỏng thì rollback tất cả.
 | Admin | `/admin/vouchers` | Tạo/sửa nháp, gửi duyệt, phát tận tay, xem ai đã dùng; xem quỹ (chỉ xem) |
 | Kế toán | `/admin/vouchers` (hàng chờ duyệt) + `/admin/finance` → Quỹ khuyến mãi | Duyệt/từ chối/kết thúc chiến dịch. Nạp quỹ (PayOS QR hoặc ghi tay), chuyển từ doanh thu. Xem số dư, đã chi, đang cam kết, còn trống, chi phí theo tháng; xuất Excel |
 | Khách (web + app) | "Ví voucher" + bước xác nhận thuê + chi tiết phiên | Voucher còn dùng / đã dùng / hết hạn; nhập mã; chọn voucher; dòng "Giảm giá" |
+
+Đã làm (V4):
+- Trang **`/admin/finance/voucher-report`** "Báo cáo khuyến mãi" (admin + kế
+  toán, menu ngay dưới "Quỹ khuyến mãi"), chọn khoảng ngày (mặc định 12
+  tháng gần nhất, tối đa 2 năm), xuất Excel 5 sheet.
+  `GET /admin/promotion-reports?from&to` (`PromotionReportService`, phần tính
+  thuần ở `promotion-report.rules.ts`).
+- **Chi phí voucher** lấy từ sổ cái ví `PROMOTION` (`voucher_subsidy` trừ
+  `voucher_subsidy_refund`, kể cả phần quỹ lấy lại khi khiếu nại), theo
+  **tháng của từng bút toán** (giờ Việt Nam: hoàn tiền tháng sau làm giảm chi
+  phí tháng sau) và theo chiến dịch (qua `Consultations.userVoucherId` →
+  `UserVouchers.campaignId`). Một phiên được đếm khi quỹ còn chịu phần giảm
+  của nó (bị hoàn hết thì không đếm). Chiến dịch đã tắt trần theo phí có nhãn
+  riêng.
+- **Cặp khách–luật sư**: từ 2 phiên dùng voucher (quỹ còn chịu) trở lên trong
+  khoảng ngày, nhiều nhất trước, kèm tổng giảm và mã chiến dịch (§ B6).
+- **Phí đã miễn giảm**: phiên `platformFeePercent < standardFeePercent` đã
+  hoàn thành trong khoảng (`completedAt`) và tiền đã chia (`released` /
+  `settled` / `partially_refunded`); phần miễn = `splitPrice(price,
+  standardFeePercent).platformFee − platformFee`. Gom theo tháng và theo
+  chương trình (`feePromotionId` null = ưu đãi luật sư mới).
+- Đã chấp nhận (review #181): phiên khiếu nại **hoàn một phần** vẫn tính phí
+  đã miễn trên giá gốc (`price` / `platformFee` của phiên không đổi khi
+  `refundDisputedConsultation` chia lại tiền ở ví). Chi phí voucher và số
+  phiên tính theo các bút toán nằm **trong** khoảng ngày: phiên được bù trong
+  khoảng nhưng hoàn sau khoảng vẫn được đếm; phiên bù trước khoảng mà hoàn
+  trong khoảng làm chi phí tháng hoàn tiền âm. Trang và file Excel đều ghi
+  hai điều này.
 
 ### B8. Ưu đãi phí cho luật sư
 

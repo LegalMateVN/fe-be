@@ -189,7 +189,7 @@ platformFee`; `platformFeePercent < standardFeePercent` = phiên có ưu đãi.
 |---|---|
 | Sau khi deploy K1: tạo kế toán thật trên server (`deploy.md` §7.8, `npm run accountant:create -- --email … --name "…"`) | Hoàng |
 | Đối chiếu luật trước V3: trần giảm 50% (NĐ 81/2018 sửa bởi NĐ 128/2024, xem NĐ 239/2026 có đổi không); thuế GTGT tính trên giá đã giảm (TT 219/2013 Điều 7 so với hướng dẫn Luật Thuế GTGT 2024); thời hạn lưu chứng từ (Luật Kế toán 2015, NĐ 174/2016) | Hoàng |
-| Thêm một dòng về nhật ký thao tác vào chính sách quyền riêng tư (cùng PR K2) | Hoàng |
+| Thêm một dòng về nhật ký thao tác vào chính sách quyền riêng tư (cùng PR K2) | Hoàng: ✅ fe-be PR #170. Chính sách quyền riêng tư mục 5 "Thời hạn lưu trữ" (`backend/src/modules/legal/content/privacy-policy.vi.md` / `.en.md`) có dòng "Nhật ký thao tác tài chính": ai làm, lúc nào, số tiền, mã giao dịch, lý do; giữ ít nhất 10 năm, không sửa / xoá / ẩn danh hoá. `LEGAL_DOCUMENTS_VERSION` = 2026-12-10. Chi tay theo lô (K4) nằm trong "chi lệnh rút" nên không cần sửa thêm |
 | Chọn chữ hiện cho người dùng ở dòng điều chỉnh ví trong lịch sử ví: giữ "Điều chỉnh bởi quản trị viên" hay đổi "Điều chỉnh bởi LegalMateVN" (giờ kế toán điều chỉnh) | Hoàng + Hùng |
 | Kiểm giới hạn ký tự mô tả lệnh chi của PayOS cho `LMW<id> LEGALMATEVN` | Hùng (K3): tài liệu API PayOS (`POST /v1/payouts`) không ghi giới hạn cho `description` (giới hạn 9 ký tự chỉ áp cho link thanh toán). Đã dùng `LMW<id> LEGALMATEVN` và **đã thử thật 10/12** (chi hàng loạt 3 × 2.000đ từ stack local: PayOS nhận nguyên nội dung, cả 3 `SUCCEEDED`, không tính phí) |
 

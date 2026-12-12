@@ -1930,7 +1930,7 @@
   "walletTypeWithdrawalRefund": "Hoàn tiền yêu cầu rút",
   "walletTypeWithdrawalPayout": "Đã chuyển khoản rút tiền",
   "walletTypeAccountDeletionRefund": "Hoàn số dư khi xoá tài khoản",
-  "walletTypeAdjustment": "Điều chỉnh bởi quản trị viên",
+  "walletTypeAdjustment": "Điều chỉnh bởi LegalMateVN",
   "walletTypeOther": "Giao dịch khác",
   "walletTopupCta": "Nạp tiền",
   "walletWithdrawCta": "Rút tiền",

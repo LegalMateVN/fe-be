@@ -3491,7 +3491,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Balance written out on deletion';
 
   @override
-  String get walletTypeAdjustment => 'Adjusted by an admin';
+  String get walletTypeAdjustment => 'Adjusted by LegalMateVN';
 
   @override
   String get walletTypeOther => 'Other transaction';

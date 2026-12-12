@@ -3431,7 +3431,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get walletTypeAccountDeletionRefund => 'Hoàn số dư khi xoá tài khoản';
 
   @override
-  String get walletTypeAdjustment => 'Điều chỉnh bởi quản trị viên';
+  String get walletTypeAdjustment => 'Điều chỉnh bởi LegalMateVN';
 
   @override
   String get walletTypeOther => 'Giao dịch khác';

@@ -98,7 +98,7 @@ test("the accountant adjusts a user's wallet and the user sees it in their histo
     vnd(start + 300_000),
   );
   const history = userPage.getByTestId("wallet-history").getByRole("listitem");
-  await expect(history.nth(0)).toContainText("Điều chỉnh bởi quản trị viên");
+  await expect(history.nth(0)).toContainText("Điều chỉnh bởi LegalMateVN");
   await expect(history.nth(0)).toContainText("Thu hồi");
   await expect(history.nth(0)).toContainText("−200.000");
   await expect(history.nth(1)).toContainText("Nạp tiền thử nghiệm");

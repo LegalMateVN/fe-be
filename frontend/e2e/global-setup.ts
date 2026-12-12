@@ -42,7 +42,9 @@ export default async function globalSetup() {
       },
     });
     if (!registered.ok()) {
-      throw new Error(`Register failed for ${email}: HTTP ${registered.status()}`);
+      throw new Error(
+        `Register failed for ${email}: HTTP ${registered.status()}`,
+      );
     }
     const user = await apiLogin(context, email, STRONG_PASSWORD);
     writeFileSync(USER_SESSION_FILE, JSON.stringify(user));
@@ -66,8 +68,10 @@ async function accountantLogin(context: APIRequestContext): Promise<Session> {
   if (tried.status() !== 401) {
     throw new Error(`Accountant login failed: HTTP ${tried.status()}`);
   }
+  // npm is npm.cmd on Windows, which Node only starts through a shell.
+  const windows = process.platform === "win32";
   execFileSync(
-    "npm",
+    windows ? "npm.cmd" : "npm",
     [
       "run",
       "--silent",
@@ -76,10 +80,15 @@ async function accountantLogin(context: APIRequestContext): Promise<Session> {
       "--email",
       ACCOUNTANT.email,
       "--name",
-      "Kế Toán E2E",
+      // A shell splits on spaces: quote the name there.
+      windows ? '"Kế Toán E2E"' : "Kế Toán E2E",
       "--replace",
     ],
-    { cwd: join(__dirname, "..", "..", "backend"), stdio: "inherit" },
+    {
+      cwd: join(__dirname, "..", "..", "backend"),
+      stdio: "inherit",
+      shell: windows,
+    },
   );
   await setPasswordFromEmail(context, ACCOUNTANT.email, ACCOUNTANT.password);
   return apiLogin(context, ACCOUNTANT.email, ACCOUNTANT.password);
@@ -108,6 +117,8 @@ async function setPasswordFromEmail(
     form: { "password-new": password, "password-confirm": password },
   });
   if (!done.ok()) {
-    throw new Error(`Setting the password of ${email} failed: HTTP ${done.status()}`);
+    throw new Error(
+      `Setting the password of ${email} failed: HTTP ${done.status()}`,
+    );
   }
 }

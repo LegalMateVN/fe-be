@@ -24,6 +24,11 @@ export interface EarningsRow {
   startAt: string;
   completedAt: string | null;
   price: number;
+  // Lower than standardFeePercent while the new-lawyer fee or a fee
+  // programme ran (the programme's name then).
+  platformFeePercent: number;
+  standardFeePercent: number;
+  feePromotionName: string | null;
   platformFee: number;
   lawyerEarning: number;
   settlementStatus: SettlementStatus;

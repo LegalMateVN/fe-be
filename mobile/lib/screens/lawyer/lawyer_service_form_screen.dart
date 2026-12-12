@@ -7,6 +7,7 @@ import '../../services/core/api_exception.dart';
 import '../../state/lawyer_service_state.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../utils/format.dart';
+import '../../utils/new_lawyer_fee.dart';
 import '../../widgets/lawyer/switch_row.dart';
 import '../../widgets/layout/detail_scaffold.dart';
 import '../../widgets/layout/form_scaffold.dart';
@@ -255,10 +256,7 @@ class _ServiceFormState extends ConsumerState<_ServiceForm> {
         const SizedBox(height: Space.xxs),
         Text(
           price != null && price > 0
-              ? l10n.lawyerServiceEarningHint(
-                  formatVnd(rules.earning(price), money),
-                  '${rules.platformFeePercent}',
-                )
+              ? youReceiveText(l10n, price, rules)
               : l10n.lawyerServicePriceHint(
                   formatVnd(rules.minServicePrice, money),
                   formatVnd(rules.maxServicePrice, money),

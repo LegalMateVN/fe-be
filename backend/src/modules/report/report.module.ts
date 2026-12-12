@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConsultationEvent } from '../consultation/entities/consultation-event.entity';
 import { Consultation } from '../consultation/entities/consultation.entity';
+import { AuditLogModule } from '../audit-log/audit-log.module';
 import { NotificationModule } from '../notification/notification.module';
 import { WalletModule } from '../wallet/wallet.module';
 import { InvoiceModule } from '../invoice/invoice.module';
@@ -19,6 +20,7 @@ import { ReportService } from './report.service';
     WalletModule,
     InvoiceModule,
     NotificationModule,
+    AuditLogModule,
   ],
   controllers: [ReportController, ReportAdminController],
   providers: [ReportService],

@@ -49,3 +49,19 @@ export function remainingDailyAllowance(
 ): number {
   return Math.max(0, limits.dailyWithdrawalLimit - requestedToday);
 }
+
+// The code a withdrawal is known by everywhere: the owner's history, the
+// accountant's queue, the statement, and PayOS's referenceId. Short and
+// ASCII, so every bank keeps it in the transfer note.
+export function withdrawalCode(withdrawalId: number): string {
+  return `LMW${withdrawalId}`;
+}
+
+// The transfer note the owner reads in their bank's SMS and statement
+// (accountant-voucher.md § A4.3). PayOS documents no length limit for a
+// payout's description (the 9-character one is for payment links only);
+// should it refuse one anyway, the request goes back to the queue with
+// PayOS's reason and no money moves.
+export function payoutDescription(withdrawalId: number): string {
+  return `${withdrawalCode(withdrawalId)} LEGALMATEVN`;
+}

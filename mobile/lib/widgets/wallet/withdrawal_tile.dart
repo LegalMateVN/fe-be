@@ -9,8 +9,9 @@ import '../ui/app_button.dart';
 import 'bank_logo.dart';
 import 'withdrawal_status_pill.dart';
 
-// One withdrawal request: amount and bank as sent, when, the transfer
-// reference or the admin's note, its status, and "cancel" while waiting.
+// One withdrawal request: amount and bank as sent, its LMW code, when, the
+// transfer reference or the admin's note, its status, and "cancel" while
+// waiting.
 class WithdrawalTile extends StatelessWidget {
   const WithdrawalTile({super.key, required this.withdrawal, this.onCancel});
 
@@ -47,7 +48,11 @@ class WithdrawalTile extends StatelessWidget {
                   style: theme.textTheme.bodySmall,
                 ),
                 Text(
-                  [formatDateTime(w.createdAt), ?w.payoutReference].join(' · '),
+                  [
+                    l10n.withdrawRequestCode(w.code),
+                    formatDateTime(w.createdAt),
+                    ?w.payoutReference,
+                  ].join(' · '),
                   style: theme.textTheme.bodySmall,
                 ),
                 if (w.adminNote != null && w.adminNote!.isNotEmpty)

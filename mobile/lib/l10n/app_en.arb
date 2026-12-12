@@ -635,17 +635,6 @@
       }
     }
   },
-  "lawyerServiceEarningHint": "You receive about {amount} after the {fee}% platform fee",
-  "@lawyerServiceEarningHint": {
-    "placeholders": {
-      "amount": {
-        "type": "String"
-      },
-      "fee": {
-        "type": "String"
-      }
-    }
-  },
   "lawyerServiceModes": "How clients book",
   "lawyerServiceScheduled": "Scheduled",
   "lawyerServiceScheduledHint": "Clients pick a time within your open hours",
@@ -1058,6 +1047,185 @@
   "deleteResendCode": "Send again",
   "deleteCodeRequired": "Please enter the 6-digit code.",
   "dialogClose": "Close",
+  "newLawyerFeeCardTitle": "New-member offer: the platform fee is only {percent}%",
+  "newLawyerFeeCardBody": "Clients who hire you before {endsAt} are charged a {percent}% fee, even if the consultation takes place later. After that the fee is {standard}%.",
+  "newLawyerFeeDays": "{n}d",
+  "newLawyerFeeYouReceive": "You receive {amount} ({keep})",
+  "newLawyerFeeYouReceivePromo": "You receive {amount} ({keep}) until {endsAt}, then {after} ({afterKeep})",
+  "newLawyerFeeLabel": "{percent}% fee",
+  "newLawyerFeePromoLabel": "{percent}% fee · new-member offer",
+  "voucherWalletTitle": "My vouchers",
+  "@voucherWalletTitle": {
+    "description": "Account menu and the voucher wallet's title."
+  },
+  "voucherWalletSubtitle": "Discounts for hiring a lawyer. LegalMateVN pays the discount; the lawyer still gets the full amount. Pick a voucher when you confirm a booking.",
+  "@voucherWalletSubtitle": {
+    "description": "Voucher wallet: under the title."
+  },
+  "voucherCodeLabel": "Have a voucher code?",
+  "@voucherCodeLabel": {
+    "description": "Voucher wallet: the code field."
+  },
+  "voucherCodeHint": "Enter a code, e.g. LEGAL50K",
+  "@voucherCodeHint": {
+    "description": "Voucher wallet: the code field's hint."
+  },
+  "voucherSaveCode": "Save code",
+  "@voucherSaveCode": {
+    "description": "Voucher wallet: saves the typed code."
+  },
+  "voucherAdded": "“{name}” was added to your vouchers.",
+  "@voucherAdded": {
+    "description": "Voucher wallet: a code was saved.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Giảm 50.000đ"
+      }
+    }
+  },
+  "voucherAddError": "Could not add the voucher.",
+  "@voucherAddError": {
+    "description": "Voucher wallet: saving a code failed."
+  },
+  "voucherTabAvailable": "Usable",
+  "@voucherTabAvailable": {
+    "description": "Voucher wallet tab."
+  },
+  "voucherTabUsed": "Used",
+  "@voucherTabUsed": {
+    "description": "Voucher wallet tab."
+  },
+  "voucherTabExpired": "Expired",
+  "@voucherTabExpired": {
+    "description": "Voucher wallet tab."
+  },
+  "voucherEmptyAvailable": "No usable vouchers yet. Got a code? Enter it above.",
+  "@voucherEmptyAvailable": {
+    "description": "Voucher wallet: empty usable tab."
+  },
+  "voucherEmptyUsed": "You have not used a voucher yet.",
+  "@voucherEmptyUsed": {
+    "description": "Voucher wallet: empty used tab."
+  },
+  "voucherEmptyExpired": "No expired vouchers.",
+  "@voucherEmptyExpired": {
+    "description": "Voucher wallet: empty expired tab."
+  },
+  "voucherLoadError": "Could not load your vouchers.",
+  "@voucherLoadError": {
+    "description": "Voucher wallet: loading failed."
+  },
+  "voucherDiscountWord": "Save",
+  "@voucherDiscountWord": {
+    "description": "Voucher card: above the discount."
+  },
+  "voucherMaxDiscount": "Up to {amount} off",
+  "@voucherMaxDiscount": {
+    "description": "Voucher card: a percent voucher's cap.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "30.000 ₫"
+      }
+    }
+  },
+  "voucherMinPrice": "Services from {amount}",
+  "@voucherMinPrice": {
+    "description": "Voucher card: the cheapest service it applies to.",
+    "placeholders": {
+      "amount": {
+        "type": "String",
+        "example": "200.000 ₫"
+      }
+    }
+  },
+  "voucherAppliesScheduled": "Scheduled",
+  "@voucherAppliesScheduled": {
+    "description": "Voucher card: only for scheduled consultations."
+  },
+  "voucherAppliesInstant": "Instant",
+  "@voucherAppliesInstant": {
+    "description": "Voucher card: only for instant consultations."
+  },
+  "voucherFirstBooking": "First booking",
+  "@voucherFirstBooking": {
+    "description": "Voucher card: only for a client's first booking."
+  },
+  "voucherExpiresAt": "Use by {date}",
+  "@voucherExpiresAt": {
+    "description": "Voucher card: a usable voucher's end.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "22:10 17/12/2026"
+      }
+    }
+  },
+  "voucherStartsAt": "Usable from {date}",
+  "@voucherStartsAt": {
+    "description": "Voucher card: a voucher whose campaign has not started.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "08:00 20/12/2026"
+      }
+    }
+  },
+  "voucherUsedAt": "Used on {date}",
+  "@voucherUsedAt": {
+    "description": "Voucher card: when it was used.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "09:00 15/12/2026"
+      }
+    }
+  },
+  "voucherExpiredAt": "Expired on {date}",
+  "@voucherExpiredAt": {
+    "description": "Voucher card: when it expired.",
+    "placeholders": {
+      "date": {
+        "type": "String",
+        "example": "22:10 17/12/2026"
+      }
+    }
+  },
+  "voucherSourceGranted": "A gift from LegalMateVN",
+  "@voucherSourceGranted": {
+    "description": "Voucher card: handed out by LegalMateVN."
+  },
+  "voucherSourceCode": "Saved with code {code}",
+  "@voucherSourceCode": {
+    "description": "Voucher card: saved by typing its code.",
+    "placeholders": {
+      "code": {
+        "type": "String",
+        "example": "LEGAL50K"
+      }
+    }
+  },
+  "bookingVoucherTitle": "Voucher",
+  "bookingVoucherNone": "No voucher",
+  "bookingVoucherEmpty": "You have no usable voucher.",
+  "bookingVoucherLoadError": "Could not load your vouchers. You can still book without one.",
+  "bookingVoucherBest": "Best deal",
+  "bookingVoucherAdd": "Add",
+  "bookingVoucherOver": "The offer has ended or run out",
+  "bookingVoucherMode": "Not for this kind of consultation",
+  "bookingVoucherFirstOnly": "First booking only",
+  "bookingVoucherMinPrice": "For services from {amount}",
+  "bookingVoucherToPay": "To pay",
+  "voucherServicePrice": "Service price",
+  "voucherDiscount": "Discount (voucher)",
+  "voucherDiscountNamed": "Discount (voucher {name})",
+  "feePromotionLabel": "{percent}% fee · {name}",
+  "feePromotionYouReceive": "You receive {amount} ({keep}) under “{name}” until {endsAt}, then {after} ({afterKeep})",
+  "feePromotionYouReceiveLimited": "You receive {amount} ({keep}) under “{name}” until {endsAt} ({remaining} consultations left), then {after} ({afterKeep})",
+  "feePromotionCardTitle": "“{name}”: the platform fee is only {percent}%",
+  "feePromotionCardBody": "Clients who hire you before {endsAt} are charged a {percent}% fee, even if the consultation takes place later. After that the fee is {standard}%.",
+  "feePromotionCardLimit": "For up to {max} of your consultations; {remaining} left.",
   "zzBlockHoangEnd": "",
   "minutes": "{n} min",
   "channelChatOnly": "Chat only",
@@ -1309,7 +1477,7 @@
   "walletTypeWithdrawalRefund": "Withdrawal refund",
   "walletTypeWithdrawalPayout": "Withdrawal paid out",
   "walletTypeAccountDeletionRefund": "Balance written out on deletion",
-  "walletTypeAdjustment": "Adjusted by an admin",
+  "walletTypeAdjustment": "Adjusted by LegalMateVN",
   "walletTypeOther": "Other transaction",
   "walletTopupCta": "Top up",
   "walletWithdrawCta": "Withdraw",
@@ -1561,5 +1729,6 @@
   "chatVoiceTapToRecord": "Tap to record",
   "chatVoiceTapToSpeak": "Tap and speak, your words become text",
   "chatVoiceTapToStop": "Tap to stop",
+  "withdrawRequestCode": "Request {code}",
   "zzBlockHungEnd": ""
 }

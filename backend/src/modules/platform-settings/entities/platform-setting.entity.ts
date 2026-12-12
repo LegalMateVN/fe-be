@@ -20,6 +20,20 @@ export class PlatformSetting {
   })
   platformFeePercent: number;
 
+  // A new lawyer's fee for their first newLawyerPromoHours after approval
+  // (accountant-voucher.md § B8 L1). Both are copied onto the profile when
+  // it is approved; 0 hours turns the promotion off for later approvals.
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    transformer: numericTransformer,
+  })
+  newLawyerFeePercent: number;
+
+  @Column({ type: 'int' })
+  newLawyerPromoHours: number;
+
   @Column({ type: 'bigint', transformer: numericTransformer })
   minServicePrice: number;
 

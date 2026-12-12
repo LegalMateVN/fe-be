@@ -10,6 +10,11 @@ import { Paginated, PageOptionsDto, paginate } from 'src/common/pagination';
 import { isStaffRole, STAFF_ROLES } from 'src/global/globalEnum';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, In, Repository } from 'typeorm';
+import { AuditLogService } from '../audit-log/audit-log.service';
+import {
+  AuditAction,
+  AuditTargetType,
+} from '../audit-log/enums/audit-log.enums';
 import { User } from '../user/entities/user.entity';
 import { CreateWalletAdjustmentDto } from './dto/wallet.dto';
 import { WalletTransaction } from './entities/wallet-transaction.entity';
@@ -29,7 +34,10 @@ import {
   transferLegs,
   WalletBalances,
 } from './wallet-ledger';
-import { DisputeRefundSplit, splitDisputeRefund } from './wallet-dispute';
+import {
+  splitVoucherDisputeRefund,
+  VoucherDisputeRefundSplit,
+} from './wallet-dispute';
 import {
   toWalletSummary,
   toWalletTransactionResponse,
@@ -69,6 +77,17 @@ export interface ConsultationPayment {
   consultationId: number;
   userId: number;
   amount: number;
+  // refundConsultation only: the voucher discount the PROMOTION fund paid
+  // in at hire time (holdVoucherSubsidy), given back to the fund. 0 or left
+  // out for a consultation hired without a voucher.
+  subsidy?: number;
+}
+
+// The part of a price the PROMOTION fund pays for a client's voucher
+// (accountant-voucher.md § B2), held in ESCROW next to what the client paid.
+export interface VoucherSubsidy {
+  consultationId: number;
+  amount: number;
 }
 
 export interface ConsultationRelease {
@@ -87,6 +106,22 @@ export interface DisputeRefund {
   amount: number;
   lawyerEarning: number;
   platformFee: number;
+  // With a voucher (accountant-voucher.md § B5): what the client actually
+  // paid and the discount the fund paid. The client gets back at most
+  // paidAmount; the fund gets back its share. Left out: no voucher, and
+  // paidAmount is the whole price.
+  paidAmount?: number;
+  discountAmount?: number;
+}
+
+// Money put into the PROMOTION fund (PromotionFundings): from outside the
+// system (PayOS, a bank transfer) or from PLATFORM_REVENUE.
+export interface PromotionFundingMove {
+  fundingId: number;
+  amount: number;
+  note: string | null;
+  // Null when PayOS confirmed it later and nobody was in the request.
+  createdById: number | null;
 }
 
 export interface EarningSettlement {
@@ -126,6 +161,7 @@ export class WalletService {
     private readonly userRepository: Repository<User>,
     @InjectDataSource()
     private readonly dataSource: DataSource,
+    private readonly auditLog: AuditLogService,
   ) {}
 
   // ── Reads ──────────────────────────────────────────────────────────────
@@ -215,6 +251,13 @@ export class WalletService {
         ],
         { note: dto.note, createdById: adminId },
       );
+      await this.auditLog.record(manager, {
+        actor: adminId,
+        action: AuditAction.WALLET_ADJUSTED,
+        targetType: AuditTargetType.WALLET,
+        targetId: userId,
+        data: { walletId, amount: dto.amount, note: dto.note },
+      });
     });
     this.logger.log(
       `Admin id=${adminId} adjusted wallet of user id=${userId} by ${dto.amount}`,
@@ -258,17 +301,68 @@ export class WalletService {
     );
   }
 
+  // Hire with a voucher (accountant-voucher.md § B2, B4): the PROMOTION
+  // fund pays the discount into ESCROW, so ESCROW still holds the full
+  // price and release, settle and the lawyer's earning don't change. Called
+  // in the same transaction as holdForConsultation(paidAmount) and
+  // VoucherCampaignService.consumeBudget, which already capped the discount
+  // at what the campaign may spend.
+  async holdVoucherSubsidy(
+    manager: EntityManager,
+    subsidy: VoucherSubsidy,
+  ): Promise<boolean> {
+    const promotionId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.PROMOTION,
+    );
+    const escrowId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.ESCROW,
+    );
+    try {
+      return await this.post(
+        manager,
+        [
+          {
+            idempotencyKey: consultationKey(subsidy.consultationId, 'subsidy'),
+            type: WalletTransactionType.VOUCHER_SUBSIDY,
+            legs: transferLegs(
+              { walletId: promotionId, bucket: AVAILABLE },
+              { walletId: escrowId, bucket: AVAILABLE },
+              subsidy.amount,
+            ),
+          },
+        ],
+        consultationRef(subsidy.consultationId),
+      );
+    } catch (error) {
+      // Campaigns are only approved against money the fund holds, so this
+      // means the fund was emptied some other way: the voucher can't be
+      // used, but nothing is wrong with the client's request.
+      if (error instanceof InsufficientBalanceError) {
+        throw new BadRequestException(t('voucher.fundExhausted'));
+      }
+      throw error;
+    }
+  }
+
   // Rejected / expired / cancelled / lawyer no-show: ESCROW pays the user
-  // back in full. Only for a held consultation that wasn't released.
+  // back in full, and a voucher's subsidy goes back to the PROMOTION fund.
+  // Only for a held consultation that wasn't released.
   async refundConsultation(
     manager: EntityManager,
     payment: ConsultationPayment,
   ): Promise<boolean> {
     const { consultationId, amount } = payment;
+    const subsidy = payment.subsidy ?? 0;
     const userWalletId = await this.userWalletId(manager, payment.userId);
     const escrowId = await this.systemWalletId(
       manager,
       SystemWalletCode.ESCROW,
+    );
+    const promotionId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.PROMOTION,
     );
     return this.post(
       manager,
@@ -282,10 +376,22 @@ export class WalletService {
             amount,
           ),
         },
+        {
+          idempotencyKey: consultationKey(consultationId, 'subsidy_refund'),
+          type: WalletTransactionType.VOUCHER_SUBSIDY_REFUND,
+          legs: transferLegs(
+            { walletId: escrowId, bucket: AVAILABLE },
+            { walletId: promotionId, bucket: AVAILABLE },
+            subsidy,
+          ),
+        },
       ],
       consultationRef(consultationId),
       async (locked) => {
         await this.expectMoved(locked, consultationId, 'hold', amount);
+        // Also when there is no voucher (0): a subsidy held but not given
+        // back would stay in ESCROW for good.
+        await this.expectMoved(locked, consultationId, 'subsidy', subsidy);
         await this.expectNotMoved(locked, consultationId, ['release', 'fee']);
       },
     );
@@ -335,13 +441,20 @@ export class WalletService {
       ],
       consultationRef(consultationId),
       async (locked) => {
-        await this.expectMoved(
-          locked,
-          consultationId,
-          'hold',
-          lawyerEarning + platformFee,
-        );
-        await this.expectNotMoved(locked, consultationId, ['refund']);
+        // What ESCROW holds for it: the client's part plus, with a voucher,
+        // the fund's part (holdVoucherSubsidy).
+        const held =
+          (await this.movedAmount(locked, consultationId, 'hold')) +
+          (await this.movedAmount(locked, consultationId, 'subsidy'));
+        if (held !== lawyerEarning + platformFee) {
+          throw new LedgerMismatchError(
+            `Consultation ${consultationId}: expected ${lawyerEarning + platformFee} held, the ledger has ${held}`,
+          );
+        }
+        await this.expectNotMoved(locked, consultationId, [
+          'refund',
+          'subsidy_refund',
+        ]);
       },
     );
   }
@@ -375,21 +488,41 @@ export class WalletService {
   }
 
   // A dispute decided for the client (phase2-data-model.md §6, step 7b):
-  // `amount` (up to the price) goes back to the client from where the
-  // release put it — the lawyer's pending earning and PLATFORM_REVENUE, in
-  // the hire-time proportion (splitDisputeRefund) — and what the lawyer
-  // keeps is settled at once, the dispute being over. Only for a released
-  // consultation that wasn't settled or refunded yet; the caller checks the
-  // consultation's status, the ledger check below catches the rest.
+  // `amount` (up to what the client paid) goes back to the client from
+  // where the release put it — the lawyer's pending earning and
+  // PLATFORM_REVENUE, in the hire-time proportion (splitDisputeRefund) — and
+  // what the lawyer keeps is settled at once, the dispute being over.
+  //
+  // With a voucher (paidAmount / discountAmount, accountant-voucher.md
+  // § B5) the client gets back at most what they paid, and the PROMOTION
+  // fund gets back its subsidy in the same proportion
+  // (splitVoucherDisputeRefund); without one this is exactly the old split.
+  //
+  // Only for a released consultation that wasn't settled or refunded yet;
+  // the caller checks the consultation's status, the ledger check below
+  // catches the rest.
   async refundDisputedConsultation(
     manager: EntityManager,
     refund: DisputeRefund,
-  ): Promise<DisputeRefundSplit> {
+  ): Promise<VoucherDisputeRefundSplit> {
     const { consultationId, amount, lawyerEarning, platformFee } = refund;
-    if (!isValidAmount(amount) || amount > lawyerEarning + platformFee) {
+    const discountAmount = refund.discountAmount ?? 0;
+    const paidAmount =
+      refund.paidAmount ?? lawyerEarning + platformFee - discountAmount;
+    if (
+      !isValidAmount(amount) ||
+      amount > paidAmount ||
+      paidAmount + discountAmount !== lawyerEarning + platformFee
+    ) {
       throw new BadRequestException(t('wallet.invalidAmount'));
     }
-    const split = splitDisputeRefund(amount, lawyerEarning, platformFee);
+    const split = splitVoucherDisputeRefund(
+      amount,
+      paidAmount,
+      discountAmount,
+      lawyerEarning,
+      platformFee,
+    );
     const userWalletId = await this.userWalletId(manager, refund.userId);
     const lawyerWalletId = await this.userWalletId(
       manager,
@@ -398,6 +531,10 @@ export class WalletService {
     const revenueId = await this.systemWalletId(
       manager,
       SystemWalletCode.PLATFORM_REVENUE,
+    );
+    const promotionId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.PROMOTION,
     );
     await this.post(
       manager,
@@ -408,7 +545,7 @@ export class WalletService {
           legs: transferLegs(
             { walletId: lawyerWalletId, bucket: PENDING },
             { walletId: userWalletId, bucket: AVAILABLE },
-            split.fromLawyer,
+            split.clientFromLawyer,
           ),
         },
         {
@@ -417,7 +554,31 @@ export class WalletService {
           legs: transferLegs(
             { walletId: revenueId, bucket: AVAILABLE },
             { walletId: userWalletId, bucket: AVAILABLE },
-            split.fromPlatform,
+            split.clientFromPlatform,
+          ),
+        },
+        {
+          idempotencyKey: consultationKey(
+            consultationId,
+            'dispute_subsidy_lawyer',
+          ),
+          type: WalletTransactionType.VOUCHER_SUBSIDY_REFUND,
+          legs: transferLegs(
+            { walletId: lawyerWalletId, bucket: PENDING },
+            { walletId: promotionId, bucket: AVAILABLE },
+            split.promotionFromLawyer,
+          ),
+        },
+        {
+          idempotencyKey: consultationKey(
+            consultationId,
+            'dispute_subsidy_platform',
+          ),
+          type: WalletTransactionType.VOUCHER_SUBSIDY_REFUND,
+          legs: transferLegs(
+            { walletId: revenueId, bucket: AVAILABLE },
+            { walletId: promotionId, bucket: AVAILABLE },
+            split.promotionFromPlatform,
           ),
         },
         {
@@ -439,10 +600,18 @@ export class WalletService {
           lawyerEarning,
         );
         await this.expectMoved(locked, consultationId, 'fee', platformFee);
+        await this.expectMoved(
+          locked,
+          consultationId,
+          'subsidy',
+          discountAmount,
+        );
         await this.expectNotMoved(locked, consultationId, [
           'settle',
           'dispute_lawyer',
           'dispute_platform',
+          'dispute_subsidy_lawyer',
+          'dispute_subsidy_platform',
         ]);
       },
     );
@@ -609,6 +778,142 @@ export class WalletService {
           amount + feeAmount,
         );
         await this.expectWithdrawalNotMoved(locked, withdrawalId, ['refund']);
+      },
+    );
+  }
+
+  // ── Promotion fund (accountant-voucher.md § B2) ────────────────────────
+
+  // Locks PLATFORM_REVENUE and the PROMOTION fund (ascending id, like every
+  // movement) and returns the fund's balance, for a caller that decides on
+  // it before anything else may touch the fund: approving a campaign
+  // against the money not yet promised, moving money back to revenue. Two
+  // such decisions can then never both count on the same money.
+  async lockPromotionFund(manager: EntityManager): Promise<number> {
+    const wallets = await manager
+      .createQueryBuilder(Wallet, 'wallet')
+      .setLock('pessimistic_write')
+      .where('wallet.code IN (:...codes)', {
+        codes: [SystemWalletCode.PLATFORM_REVENUE, SystemWalletCode.PROMOTION],
+      })
+      .orderBy('wallet.id', 'ASC')
+      .getMany();
+    const fund = wallets.find(
+      (wallet) => wallet.code === SystemWalletCode.PROMOTION,
+    );
+    if (!fund) throw new Error('The PROMOTION wallet is missing');
+    return fund.balance;
+  }
+
+  async promotionFundBalance(): Promise<number> {
+    const fund = await this.walletRepository.findOneByOrFail({
+      code: SystemWalletCode.PROMOTION,
+    });
+    return fund.balance;
+  }
+
+  // Money the platform's owners put into the fund from outside the system
+  // (PayOS, or a transfer recorded by the accountant): one credit, like a
+  // top-up. Idempotent per funding.
+  async creditPromotionFunding(
+    manager: EntityManager,
+    funding: PromotionFundingMove,
+  ): Promise<boolean> {
+    const promotionId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.PROMOTION,
+    );
+    return this.post(
+      manager,
+      [
+        {
+          idempotencyKey: `promotion_funding:${funding.fundingId}`,
+          type: WalletTransactionType.PROMOTION_FUNDING,
+          legs: [
+            {
+              walletId: promotionId,
+              bucket: AVAILABLE,
+              direction: TransactionDirection.CREDIT,
+              amount: funding.amount,
+            },
+          ],
+        },
+      ],
+      promotionRef(funding),
+    );
+  }
+
+  // Fees already earned, moved into the fund. Refused when
+  // PLATFORM_REVENUE doesn't hold that much.
+  async transferRevenueToPromotion(
+    manager: EntityManager,
+    funding: PromotionFundingMove,
+  ): Promise<boolean> {
+    const revenueId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.PLATFORM_REVENUE,
+    );
+    const promotionId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.PROMOTION,
+    );
+    return this.post(
+      manager,
+      [
+        {
+          idempotencyKey: `promotion_funding:${funding.fundingId}`,
+          type: WalletTransactionType.PROMOTION_TRANSFER,
+          legs: transferLegs(
+            { walletId: revenueId, bucket: AVAILABLE },
+            { walletId: promotionId, bucket: AVAILABLE },
+            funding.amount,
+          ),
+        },
+      ],
+      promotionRef(funding),
+      async (locked) => {
+        const revenue = await locked.findOneByOrFail(Wallet, {
+          id: revenueId,
+        });
+        if (revenue.balance < funding.amount) {
+          throw new BadRequestException(t('promotion.revenueTooLow'));
+        }
+      },
+    );
+  }
+
+  // Money in the fund that no campaign has been promised, back to
+  // PLATFORM_REVENUE. The caller checks "not promised" under
+  // lockPromotionFund in the same transaction.
+  async transferPromotionToRevenue(
+    manager: EntityManager,
+    move: { amount: number; note: string | null; createdById: number },
+  ): Promise<boolean> {
+    const revenueId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.PLATFORM_REVENUE,
+    );
+    const promotionId = await this.systemWalletId(
+      manager,
+      SystemWalletCode.PROMOTION,
+    );
+    return this.post(
+      manager,
+      [
+        {
+          idempotencyKey: `promotion_return:${randomUUID()}`,
+          type: WalletTransactionType.PROMOTION_TRANSFER,
+          legs: transferLegs(
+            { walletId: promotionId, bucket: AVAILABLE },
+            { walletId: revenueId, bucket: AVAILABLE },
+            move.amount,
+          ),
+        },
+      ],
+      {
+        refType: 'promotion_return',
+        note: move.note ?? undefined,
+        createdById: move.createdById,
       },
     );
   }
@@ -868,7 +1173,12 @@ type ConsultationStep =
   | 'fee'
   | 'settle'
   | 'dispute_lawyer'
-  | 'dispute_platform';
+  | 'dispute_platform'
+  // A voucher's part (accountant-voucher.md § B2, B5).
+  | 'subsidy'
+  | 'subsidy_refund'
+  | 'dispute_subsidy_lawyer'
+  | 'dispute_subsidy_platform';
 
 // The caller asked for a move that doesn't match what the ledger holds for
 // the consultation (see the consultation money flow above).
@@ -893,4 +1203,13 @@ function withdrawalKey(withdrawalId: number, step: WithdrawalStep): string {
 
 function withdrawalRef(withdrawalId: number): MovementContext {
   return { refType: 'withdrawal', refId: withdrawalId };
+}
+
+function promotionRef(funding: PromotionFundingMove): MovementContext {
+  return {
+    refType: 'promotion_funding',
+    refId: funding.fundingId,
+    note: funding.note ?? undefined,
+    createdById: funding.createdById,
+  };
 }

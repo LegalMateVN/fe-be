@@ -103,6 +103,7 @@ Map<String, dynamic> withdrawalJson({
   String? reference,
 }) => {
   'id': id,
+  'code': 'LMW$id',
   'amount': amount,
   'feeAmount': 0,
   'bankSnapshot': {

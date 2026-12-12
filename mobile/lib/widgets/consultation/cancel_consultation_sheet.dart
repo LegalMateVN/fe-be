@@ -22,7 +22,7 @@ abstract final class CancelConsultationSheet {
           ? l10n.consultationWithdrawTitle
           : l10n.consultationCancelTitle,
       description: l10n.consultationCancelDescription(
-        formatVnd(consultation.price, l10n.localeName),
+        formatVnd(consultation.paidAmount, l10n.localeName),
       ),
       reasonLabel: l10n.consultationReasonLabel,
       confirmLabel: instant

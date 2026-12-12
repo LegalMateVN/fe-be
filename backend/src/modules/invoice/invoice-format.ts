@@ -43,6 +43,27 @@ export function splitVat(
   return { amountBeforeTax, vatAmount: total - amountBeforeTax };
 }
 
+// A total paid after a voucher's discount (accountant-voucher.md § B5):
+// VAT is worked out on the price as discounted (Thông tư 219/2013, Điều 7),
+// and the discount is printed before VAT, as a line of its own (chiết khấu
+// thương mại), between the service at its full price and "Cộng tiền hàng".
+// amountBeforeTax is after the discount; the service's line is
+// amountBeforeTax + discountAmount, the pre-VAT part of the full price.
+export function splitDiscountedVat(
+  total: number,
+  discount: number,
+  vatPercent: number,
+): { amountBeforeTax: number; vatAmount: number; discountAmount: number } {
+  const { amountBeforeTax, vatAmount } = splitVat(total, vatPercent);
+  if (discount <= 0) return { amountBeforeTax, vatAmount, discountAmount: 0 };
+  const fullBeforeTax = splitVat(total + discount, vatPercent).amountBeforeTax;
+  return {
+    amountBeforeTax,
+    vatAmount,
+    discountAmount: fullBeforeTax - amountBeforeTax,
+  };
+}
+
 // 1234567 → "1.234.567".
 export function formatVnd(amount: number): string {
   return new Intl.NumberFormat('vi-VN').format(amount);

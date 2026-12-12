@@ -12,6 +12,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
 import { interpolate, type TranslationKey } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
+import { feeLabel, hasNewLawyerFee } from "@/lib/new-lawyer-fee";
 import { cn } from "@/lib/utils";
 import * as earningsService from "@/services/earnings.service";
 import type { SettlementStatus } from "@/types/consultation";
@@ -215,6 +216,17 @@ export default function LawyerEarningsPage() {
                     <p className="truncate font-medium">{row.serviceName}</p>
                     <p className="mt-0.5 truncate text-sm text-muted-foreground">
                       {row.clientName} · {formatDateTime(row.startAt, locale)}
+                    </p>
+                    <p
+                      className={cn(
+                        "mt-0.5 text-xs",
+                        hasNewLawyerFee(row)
+                          ? "font-medium text-emerald-700 dark:text-emerald-300"
+                          : "text-muted-foreground",
+                      )}
+                      data-testid="earnings-fee-label"
+                    >
+                      {feeLabel(row, t)}
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-3 sm:flex-col sm:items-end sm:gap-1">

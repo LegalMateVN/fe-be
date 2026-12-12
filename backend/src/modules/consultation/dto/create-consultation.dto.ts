@@ -10,7 +10,10 @@ import {
   MaxLength,
   Min,
 } from 'class-validator';
-import { ConsultationChannel } from '../enums/consultation.enums';
+import {
+  ConsultationChannel,
+  ConsultationMode,
+} from '../enums/consultation.enums';
 import { t } from 'src/i18n/messages';
 
 // Same limit as the booking panel's textarea.
@@ -53,6 +56,18 @@ export class CreateConsultationDto {
       t('consultation.problemTooLong', { max: MAX_PROBLEM_LENGTH }),
   })
   problemDescription: string;
+
+  // One of the client's vouchers (accountant-voucher.md § B4 step 4). The
+  // backend works out what it takes off; the client never sends an amount.
+  @ApiPropertyOptional({
+    example: 7,
+    description: "One of the client's available vouchers (GET /vouchers)",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  userVoucherId?: number;
 }
 
 // An instant consultation: no time to pick, it runs from the moment the
@@ -87,4 +102,30 @@ export class CreateInstantConsultationDto {
       t('consultation.problemTooLong', { max: MAX_PROBLEM_LENGTH }),
   })
   problemDescription: string;
+
+  // One of the client's vouchers (accountant-voucher.md § B4 step 4). The
+  // backend works out what it takes off; the client never sends an amount.
+  @ApiPropertyOptional({
+    example: 7,
+    description: "One of the client's available vouchers (GET /vouchers)",
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  userVoucherId?: number;
+}
+
+// The booking step's voucher list (V3): what each of the client's vouchers
+// would take off this service, hired this way.
+export class VoucherOptionsQueryDto {
+  @ApiProperty({ example: 12 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  serviceId: number;
+
+  @ApiProperty({ enum: ConsultationMode })
+  @IsEnum(ConsultationMode)
+  mode: ConsultationMode;
 }

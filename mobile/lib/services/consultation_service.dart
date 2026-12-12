@@ -29,6 +29,8 @@ class ConsultationService {
     required int serviceId,
     required DateTime startAt,
     required String problemDescription,
+    // One of the client's vouchers (V3); the backend works out the discount.
+    int? userVoucherId,
   }) => guardApi(() async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/consultations',
@@ -36,6 +38,7 @@ class ConsultationService {
         'serviceId': serviceId,
         'startAt': startAt.toUtc().toIso8601String(),
         'problemDescription': problemDescription,
+        'userVoucherId': ?userVoucherId,
       },
     );
     return ClientConsultation.fromJson(_data(response));
@@ -46,10 +49,15 @@ class ConsultationService {
   Future<ClientConsultation> requestInstant({
     required int serviceId,
     required String problemDescription,
+    int? userVoucherId,
   }) => guardApi(() async {
     final response = await _dio.post<Map<String, dynamic>>(
       '/consultations/instant',
-      data: {'serviceId': serviceId, 'problemDescription': problemDescription},
+      data: {
+        'serviceId': serviceId,
+        'problemDescription': problemDescription,
+        'userVoucherId': ?userVoucherId,
+      },
     );
     return ClientConsultation.fromJson(_data(response));
   });

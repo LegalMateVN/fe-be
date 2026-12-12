@@ -5,6 +5,15 @@ import { ConsultationLifecycleService } from 'src/modules/consultation/consultat
 import { Consultation } from 'src/modules/consultation/entities/consultation.entity';
 import { FinanceModule } from 'src/modules/finance/finance.module';
 import { FinanceService } from 'src/modules/finance/finance.service';
+import { PromotionFunding } from 'src/modules/promotion/entities/promotion-funding.entity';
+import { UserVoucher } from 'src/modules/promotion/entities/user-voucher.entity';
+import { VoucherCampaign } from 'src/modules/promotion/entities/voucher-campaign.entity';
+import {
+  VoucherCampaignStatus,
+  VoucherDiscountType,
+} from 'src/modules/promotion/enums/promotion.enums';
+import { UserVoucherSource } from 'src/modules/promotion/enums/user-voucher.enums';
+import { PromotionFundService } from 'src/modules/promotion/promotion-fund.service';
 import { TopupOrder } from 'src/modules/topup/entities/topup-order.entity';
 import {
   PaymentProvider,
@@ -58,6 +67,7 @@ describe('The money loop (database)', () => {
   let withdrawals: WithdrawalService;
   let bankAccounts: BankAccountService;
   let finance: FinanceService;
+  let promotionFund: PromotionFundService;
   const ownIds: number[] = [];
 
   beforeAll(async () => {
@@ -71,6 +81,7 @@ describe('The money loop (database)', () => {
     withdrawals = fixtures.moduleRef.get(WithdrawalService);
     bankAccounts = fixtures.moduleRef.get(BankAccountService);
     finance = fixtures.moduleRef.get(FinanceService);
+    promotionFund = fixtures.moduleRef.get(PromotionFundService);
   });
 
   // The rows the fixtures don't know about, before they delete the users.
@@ -92,6 +103,19 @@ describe('The money loop (database)', () => {
           refId: In(orders.map((order) => order.id)),
         });
       }
+      // The voucher test's campaign (its vouchers go with it) and the
+      // fund's funding row, which point at the test admin.
+      await manager.delete(VoucherCampaign, { createdById: In(ownIds) });
+      const fundings = await manager.findBy(PromotionFunding, {
+        createdById: In(ownIds),
+      });
+      if (fundings.length > 0) {
+        await manager.delete(WalletTransaction, {
+          refType: 'promotion_funding',
+          refId: In(fundings.map((funding) => funding.id)),
+        });
+      }
+      await manager.delete(PromotionFunding, { createdById: In(ownIds) });
       await manager.delete(WithdrawalRequest, { userId: In(ownIds) });
       await manager.delete(BankAccount, { userId: In(ownIds) });
       await manager.delete(TopupOrder, { userId: In(ownIds) });
@@ -251,6 +275,76 @@ describe('The money loop (database)', () => {
     );
     expect(after.totalPlatformFee).toBe(before.totalPlatformFee + FEE);
     expect((await fixtures.balanceOf(client.id)) + EARNING + FEE).toBe(TOPUP);
+    expect(await drift()).toBe(driftBefore);
+  });
+
+  it('carries a voucher hire through to a payout, the fund paying the discount', async () => {
+    // accountant-voucher.md § B2: the owners put money into the fund, a
+    // 20.000đ voucher takes that much off the client's price, and the
+    // lawyer still earns on the full price.
+    const discount = 20_000;
+    const admin = await fixtures.createUser(Role.ADMIN);
+    ownIds.push(admin.id);
+    await promotionFund.recordManualFunding(admin.id, {
+      amount: discount,
+      bankReference: `FT-LOOP-${Date.now()}`,
+    });
+    const driftBefore = await drift();
+    const before = await finance.getSummary();
+    const lawyer = await fixtures.createLawyer();
+    const client = await fixtures.createUser(Role.USER);
+    ownIds.push(lawyer.user.id, client.id);
+    await topUp(client.id);
+    const campaign = await dataSource.manager.save(VoucherCampaign, {
+      name: 'Vòng tiền có voucher (kiểm thử)',
+      discountType: VoucherDiscountType.FIXED,
+      discountValue: discount,
+      quota: 1,
+      budget: discount,
+      startsAt: new Date(Date.now() - MINUTE_MS),
+      endsAt: new Date(Date.now() + 86_400_000),
+      status: VoucherCampaignStatus.ACTIVE,
+      createdById: admin.id,
+    });
+    const voucher = await dataSource.manager.save(UserVoucher, {
+      campaignId: campaign.id,
+      userId: client.id,
+      source: UserVoucherSource.GRANTED,
+    });
+
+    const { slug } = await booking.bookScheduled(client.id, {
+      serviceId: lawyer.service.id,
+      startAt: lawyer.startAt.toISOString(),
+      problemDescription: 'Tôi cần tư vấn về hợp đồng thuê nhà.',
+      userVoucherId: voucher.id,
+    });
+    const { id } = await dataSource.manager.findOneByOrFail(Consultation, {
+      slug,
+    });
+    expect(await fixtures.balanceOf(client.id)).toBe(TOPUP - PRICE + discount);
+
+    await earn(lawyer.user.id, slug, id);
+    await dataSource.manager.update(Consultation, id, {
+      settleAt: new Date(Date.now() - MINUTE_MS),
+    });
+    expect(await lifecycle.settle(id)).toBe(true);
+    expect(await fixtures.balanceOf(lawyer.user.id)).toBe(EARNING);
+
+    const request = await withdrawals.create(lawyer.user.id, {
+      bankAccountId: await bankAccountFor(lawyer.user.id),
+      amount: EARNING,
+    });
+    await withdrawals.pay(request.id, admin.id, {
+      payoutReference: 'FT26121100123456',
+    });
+
+    // The client's top-up and the fund's money together became the
+    // lawyer's payout and the platform's full fee.
+    const after = await finance.getSummary();
+    expect(after.totalPlatformFee).toBe(before.totalPlatformFee + FEE);
+    expect((await fixtures.balanceOf(client.id)) + EARNING + FEE).toBe(
+      TOPUP + discount,
+    );
     expect(await drift()).toBe(driftBefore);
   });
 

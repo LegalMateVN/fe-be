@@ -35,6 +35,7 @@ import { useDocumentTitle } from "@/hooks/use-document-title";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
+import { youReceiveText } from "@/lib/new-lawyer-fee";
 import { interpolate } from "@/lib/i18n/translations";
 import { cn } from "@/lib/utils";
 import * as lawyerService from "@/services/lawyer.service";
@@ -217,8 +218,16 @@ export default function LawyerServicesPage() {
                   </div>
 
                   <div className="flex items-center justify-between gap-3 border-t pt-3 lg:flex-col lg:items-end lg:border-0 lg:pt-0">
-                    <span className="text-lg font-semibold whitespace-nowrap text-primary">
-                      {formatVnd(service.price, locale)}
+                    <span className="flex flex-col lg:items-end">
+                      <span className="text-lg font-semibold whitespace-nowrap text-primary">
+                        {formatVnd(service.price, locale)}
+                      </span>
+                      <span
+                        className="text-xs text-muted-foreground lg:max-w-64 lg:text-right"
+                        data-testid="service-you-receive"
+                      >
+                        {youReceiveText(service.price, data.rules, t, locale)}
+                      </span>
                     </span>
                     <div className="flex items-center gap-1">
                       <label className="mr-2 flex items-center gap-2 text-xs text-muted-foreground">

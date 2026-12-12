@@ -65,9 +65,17 @@ export class FinanceService {
       moved(WalletTransactionType.ADJUSTMENT, TransactionDirection.CREDIT) -
       moved(WalletTransactionType.ADJUSTMENT, TransactionDirection.DEBIT);
 
+    // Money put into the promotion fund from outside the system (PayOS or a
+    // recorded bank transfer, accountant-voucher.md § B2) enters like a
+    // top-up; moves between the fund and revenue stay inside.
+    const totalPromotionFunding = moved(
+      WalletTransactionType.PROMOTION_FUNDING,
+      TransactionDirection.CREDIT,
+    );
     const walletsTotal = wallets.total;
     const expectedTotal =
       totalTopup +
+      totalPromotionFunding +
       netAdjustment -
       totalWithdrawalPayout -
       totalAccountDeletionRefund;

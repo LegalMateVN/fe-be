@@ -1,3 +1,4 @@
+import { paidAmountOf } from '../consultation/entities/consultation.entity';
 import { Report } from './entities/report.entity';
 
 // A report as its reporter sees it on the consultation, and a dispute as
@@ -47,6 +48,10 @@ export function toAdminReport(report: Report) {
       startAt: consultation.startAt,
       endAt: consultation.endAt,
       price: consultation.price,
+      // A voucher's discount, and what the client paid: the most a
+      // dispute can give back (accountant-voucher.md § B5).
+      discountAmount: consultation.discountAmount,
+      paidAmount: paidAmountOf(consultation),
       platformFee: consultation.platformFee,
       lawyerEarning: consultation.lawyerEarning,
       settleAt: consultation.settleAt,

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import {
   BadgeCheck,
+  BadgePercent,
   Banknote,
   CalendarClock,
   Flag,
@@ -22,6 +23,11 @@ import {
   LogOut,
   User as UserIcon,
   Receipt,
+  Layers,
+  PiggyBank,
+  ChartColumn,
+  Ticket,
+  ScrollText,
   type LucideIcon,
 } from "lucide-react";
 
@@ -91,6 +97,12 @@ const ADMIN_NAV: NavItem[] = [
   { href: "/admin/finance", icon: TrendingUp, label: "adminLayout.navFinance", exact: true },
   { href: "/admin/invoices", icon: Receipt, label: "adminLayout.navInvoices", exact: true },
   { href: "/admin/withdrawals", icon: Banknote, label: "adminLayout.navWithdrawals", exact: true },
+  { href: "/admin/withdrawals/batches", icon: Layers, label: "adminLayout.navPayoutBatches" },
+  { href: "/admin/finance/promotion", icon: PiggyBank, label: "adminLayout.navPromotionFund" },
+  { href: "/admin/finance/voucher-report", icon: ChartColumn, label: "adminLayout.navPromotionReport" },
+  { href: "/admin/vouchers", icon: Ticket, label: "adminLayout.navVouchers" },
+  { href: "/admin/fee-promotions", icon: BadgePercent, label: "adminLayout.navFeePromotions" },
+  { href: "/admin/audit-logs", icon: ScrollText, label: "adminLayout.navAuditLogs", exact: true },
   { href: "/admin/documents", icon: FileText, label: "adminLayout.navDocuments", exact: true },
   { href: "/admin/ai-management", icon: BrainCircuit, label: "adminLayout.navAiManagement", exact: true },
   { href: "/admin/questions", icon: HelpCircle, label: "adminLayout.navQuestions", exact: true },

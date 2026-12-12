@@ -30,6 +30,8 @@ import { formatVnd } from "@/lib/booking-slots";
 import { personName } from "@/lib/consultation";
 import { interpolate, type Locale, type TranslationKey } from "@/lib/i18n/translations";
 import { formatDateTime } from "@/lib/lawyer";
+import { feeLabel, hasNewLawyerFee } from "@/lib/new-lawyer-fee";
+import { cn } from "@/lib/utils";
 import * as consultationService from "@/services/consultation.service";
 import type { LawyerConsultation, LawyerConsultationDetail } from "@/types/consultation";
 
@@ -124,6 +126,17 @@ export default function LawyerConsultationPage() {
               </InfoRow>
               <InfoRow label={t("lawyerConsultations.platformFee")}>
                 −{formatVnd(consultation.platformFee, locale)}
+                <span
+                  className={cn(
+                    "ml-1.5 text-xs",
+                    hasNewLawyerFee(consultation)
+                      ? "font-medium text-emerald-700 dark:text-emerald-300"
+                      : "text-muted-foreground",
+                  )}
+                  data-testid="consultation-fee-label"
+                >
+                  ({feeLabel(consultation, t)})
+                </span>
               </InfoRow>
               <InfoRow label={t("lawyerConsultations.earning")}>
                 <span className="text-primary" data-testid="consultation-earning">

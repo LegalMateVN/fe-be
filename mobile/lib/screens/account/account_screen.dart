@@ -124,6 +124,13 @@ class AccountScreen extends ConsumerWidget {
         gap,
         if (user.role != UserRole.lawyer) ...[
           MenuTile(
+            key: const Key('account.vouchers'),
+            icon: Icons.confirmation_number_outlined,
+            title: l10n.voucherWalletTitle,
+            onTap: () => context.push(Routes.vouchers),
+          ),
+          gap,
+          MenuTile(
             key: const Key('account.messages'),
             icon: Icons.chat_bubble_outline_rounded,
             title: l10n.tabMessages,

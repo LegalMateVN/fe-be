@@ -164,6 +164,133 @@ void main() {
     expect(backend.requestsTo('POST /consultations'), isEmpty);
   });
 
+  Map<String, dynamic> option(int id, int discount, {String? reason}) => {
+    'id': id,
+    'status': 'available',
+    'source': 'granted',
+    'campaignId': id,
+    'name': 'Voucher $id',
+    'description': null,
+    'code': 'LEGAL$id',
+    'discountType': 'fixed',
+    'discountValue': discount,
+    'maxDiscount': null,
+    'minPrice': 0,
+    'appliesTo': 'all',
+    'firstBookingOnly': false,
+    'startsAt': today.toUtc().toIso8601String(),
+    'endsAt': today.add(const Duration(days: 7)).toUtc().toIso8601String(),
+    'usedAt': null,
+    'createdAt': today.toUtc().toIso8601String(),
+    'discountAmount': discount,
+    'unusableReason': reason,
+  };
+
+  testWidgets('a voucher takes its discount off what the wallet pays', (
+    tester,
+  ) async {
+    // 300.000đ service, 280.000đ in the wallet: short without the voucher.
+    stubWallet(280000);
+    backend
+      ..on(
+        'GET /consultations/voucher-options',
+        (_) => FakeResponse.ok({
+          'price': 300000,
+          'items': [
+            option(7, 20000),
+            option(8, 10000),
+            option(9, 0, reason: 'mode'),
+          ],
+        }),
+      )
+      ..on(
+        'POST /consultations',
+        (_) => FakeResponse.ok(consultationJson(startAt: tomorrowAt(9))),
+      );
+    await open(tester, Routes.booking('lawyer-a'));
+
+    await tapKey(tester, 'booking.slot.09:00');
+    await tester.enterText(find.byKey(const Key('booking.problem')), 'Help');
+    await tester.pump();
+    await tapKey(tester, 'booking.submit');
+
+    // The biggest discount is picked for the client.
+    expect(
+      tester.widget<Text>(find.byKey(const Key('booking.discount'))).data,
+      '−₫20,000',
+    );
+    expect(
+      tester.widget<Text>(find.byKey(const Key('booking.toPay'))).data,
+      '₫280,000',
+    );
+    expect(find.text('Best deal'), findsOneWidget);
+    expect(enabled(tester, 'booking.confirm'), isTrue);
+
+    // Without one the wallet is short again.
+    await tapKey(tester, 'booking.voucher.none');
+    expect(find.byKey(const Key('booking.discount')), findsNothing);
+    expect(enabled(tester, 'booking.confirm'), isFalse);
+    await tapKey(tester, 'booking.voucher.7');
+
+    await tapKey(tester, 'booking.confirm');
+    expect(
+      backend.requestsTo('POST /consultations').single.data,
+      containsPair('userVoucherId', 7),
+    );
+  });
+
+  testWidgets('a code added in the sheet is picked once the list reloads', (
+    tester,
+  ) async {
+    stubWallet(1000000);
+    var claimed = false;
+    backend
+      ..on(
+        'GET /consultations/voucher-options',
+        (_) => FakeResponse.ok({
+          'price': 300000,
+          'items': [option(7, 20000), if (claimed) option(12, 15000)],
+        }),
+      )
+      ..on('POST /vouchers/claim', (_) {
+        claimed = true;
+        return FakeResponse.ok(option(12, 15000));
+      })
+      ..on(
+        'POST /consultations',
+        (_) => FakeResponse.ok(consultationJson(startAt: tomorrowAt(9))),
+      );
+    await open(tester, Routes.booking('lawyer-a'));
+
+    await tapKey(tester, 'booking.slot.09:00');
+    await tester.enterText(find.byKey(const Key('booking.problem')), 'Help');
+    await tester.pump();
+    await tapKey(tester, 'booking.submit');
+    expect(
+      tester.widget<Text>(find.byKey(const Key('booking.discount'))).data,
+      '−₫20,000',
+    );
+
+    // Not the best deal, but the client just added it: it is the one used.
+    await tester.enterText(
+      find.byKey(const Key('booking.voucherCode')),
+      'LEGAL12',
+    );
+    await tester.pump();
+    await tapKey(tester, 'booking.voucherAdd');
+    expect(find.byKey(const Key('booking.voucher.12')), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('booking.discount'))).data,
+      '−₫15,000',
+    );
+
+    await tapKey(tester, 'booking.confirm');
+    expect(
+      backend.requestsTo('POST /consultations').single.data,
+      containsPair('userVoucherId', 12),
+    );
+  });
+
   testWidgets('a refused booking keeps the form and says why', (tester) async {
     backend.on(
       'POST /consultations',

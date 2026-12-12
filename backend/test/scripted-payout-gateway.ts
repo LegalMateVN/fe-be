@@ -12,6 +12,9 @@ export class ScriptedPayoutGateway implements PayoutGateway {
   balance: number | null = 10_000_000;
   // What send() does: a state to return, or an error to throw.
   sendResult: PayoutState | Error = pendingState();
+  // The same per referenceId, ahead of sendResult, for a batch whose
+  // requests come back differently.
+  sendResults = new Map<string, PayoutState | Error>();
   // What query() answers per referenceId; null means "PayOS has no such
   // payout", which is what an order that never arrived looks like.
   states = new Map<string, PayoutState | null>();
@@ -28,10 +31,9 @@ export class ScriptedPayoutGateway implements PayoutGateway {
 
   send(request: PayoutRequest): Promise<PayoutState> {
     this.sent.push(request);
-    if (this.sendResult instanceof Error) {
-      return Promise.reject(this.sendResult);
-    }
-    return Promise.resolve(this.sendResult);
+    const result = this.sendResults.get(request.referenceId) ?? this.sendResult;
+    if (result instanceof Error) return Promise.reject(result);
+    return Promise.resolve(result);
   }
 
   query(payout: {

@@ -90,6 +90,34 @@ export class LawyerProfile {
   @Column({ default: true })
   isAcceptingRequests: boolean;
 
+  // The new-lawyer fee (accountant-voucher.md § B8 L1), copied from
+  // PlatformSettings when the profile is approved: clients who hire before
+  // newLawyerFeeEndsAt are charged this percent. Both null = no promotion
+  // (approved before it existed, or while it was off). See
+  // lawyer-fee.rules.ts.
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    nullable: true,
+    transformer: numericTransformer,
+  })
+  newLawyerFeePercent: number | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  newLawyerFeeEndsAt: Date | null;
+
+  // When each notice went out (welcome, 24 hours left, ended), so the
+  // every-minute job (NewLawyerFeeNoticeService) sends each one once.
+  @Column({ type: 'timestamptz', nullable: true })
+  newLawyerFeeStartedSentAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  newLawyerFeeEndingSentAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  newLawyerFeeEndedSentAt: Date | null;
+
   // Denormalized counters, maintained by later steps (reviews, consultations)
   // so the lawyer list doesn't aggregate on every query.
   @Column({

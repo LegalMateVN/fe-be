@@ -10,6 +10,11 @@ import { randomUUID } from 'crypto';
 import { Paginated, PageOptionsDto, paginate } from 'src/common/pagination';
 import { t } from 'src/i18n/messages';
 import { DataSource, EntityManager, Repository } from 'typeorm';
+import { AuditLogService, SYSTEM_ACTOR } from '../audit-log/audit-log.service';
+import {
+  AuditAction,
+  AuditTargetType,
+} from '../audit-log/enums/audit-log.enums';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
@@ -24,7 +29,7 @@ import {
 } from './dto/withdrawal.dto';
 import { BankAccount } from './entities/bank-account.entity';
 import { WithdrawalRequest } from './entities/withdrawal-request.entity';
-import { WithdrawalStatus } from './enums/withdrawal.enums';
+import { PayoutMethod, WithdrawalStatus } from './enums/withdrawal.enums';
 import { bankBin } from './gateways/bank-bin';
 import {
   PAYOUT_GATEWAY,
@@ -44,15 +49,20 @@ import {
 } from './withdrawal.mapper';
 import {
   findWithdrawalAmountViolation,
+  payoutDescription,
   remainingDailyAllowance,
   vietnamDayRange,
+  withdrawalCode,
   WithdrawalLimits,
 } from './withdrawal.rules';
 
-// What the owner sees on their bank statement. PayOS allows few characters
-// (9, like DESCRIPTION in payos.gateway.ts — "LegalMateVN" doesn't fit), and
-// the reference the admin needs is payoutId.
-const PAYOUT_DESCRIPTION = 'LegalMate';
+// How a payout is sent beyond the single-request button: as part of a
+// batch the accountant sent together (accountant-voucher.md § A4.1), whose
+// PayOS balance was already checked for all of them at once.
+export interface SendPayoutOptions {
+  batchId?: number | null;
+  balanceChecked?: boolean;
+}
 
 // How long a payout PayOS claims not to have may still turn up. Shorter
 // than this and a slow create could be read as "never sent", which would
@@ -79,6 +89,7 @@ export class WithdrawalService {
     private readonly walletService: WalletService,
     private readonly notificationService: NotificationService,
     private readonly platformSettingsService: PlatformSettingsService,
+    private readonly auditLog: AuditLogService,
     @Inject(PAYOUT_GATEWAY) private readonly payouts: PayoutGateway,
   ) {}
 
@@ -233,6 +244,7 @@ export class WithdrawalService {
     const qb = this.repository
       .createQueryBuilder('request')
       .innerJoinAndSelect('request.user', 'user')
+      .leftJoinAndSelect('request.payoutBatch', 'payoutBatch')
       // Waiting ones first — the queue is the point of this screen. The
       // Postgres enum is declared pending-first, so sorting by the column
       // gives that for free (a raw CASE would break the paginated join).
@@ -260,6 +272,10 @@ export class WithdrawalService {
         payoutReference: dto.payoutReference,
         adminNote: dto.adminNote ?? null,
         processedById: adminId,
+        // Paid at the bank, whatever was tried before: this is the attempt
+        // that moved the money (§ A4.5).
+        payoutMethod: PayoutMethod.MANUAL,
+        payoutBatchId: null,
       },
       async (manager, locked) => {
         await this.walletService.payoutWithdrawal(
@@ -278,6 +294,20 @@ export class WithdrawalService {
           { amount: locked.amount, reference: dto.payoutReference },
           manager,
         );
+        await this.auditLog.record(manager, {
+          actor: adminId,
+          action: AuditAction.WITHDRAWAL_PAID_MANUAL,
+          targetType: AuditTargetType.WITHDRAWAL,
+          targetId: locked.id,
+          data: {
+            amount: locked.amount,
+            feeAmount: locked.feeAmount,
+            from: locked.status,
+            to: WithdrawalStatus.PAID,
+            payoutReference: dto.payoutReference,
+            note: dto.adminNote ?? null,
+          },
+        });
       },
     );
     this.logger.log(
@@ -302,15 +332,16 @@ export class WithdrawalService {
   async sendPayout(
     id: number,
     adminId: number,
+    options: SendPayoutOptions = {},
   ): Promise<AdminWithdrawalResponse> {
-    const prepared = await this.preparePayout(id, adminId);
+    const prepared = await this.preparePayout(id, adminId, options);
     let state: PayoutState;
     try {
       state = await this.payouts.send({
-        referenceId: payoutReference(prepared.id),
+        referenceId: withdrawalCode(prepared.id),
         idempotencyKey: prepared.payoutIdempotencyKey!,
         amount: prepared.amount,
-        description: PAYOUT_DESCRIPTION,
+        description: payoutDescription(prepared.id),
         bankBin: bankBin(prepared.bankSnapshot.bankCode)!,
         accountNumber: prepared.bankSnapshot.accountNumber,
       });
@@ -338,15 +369,20 @@ export class WithdrawalService {
   // own transaction and one failure doesn't stop the others.
   async reconcilePayouts(now = new Date()): Promise<void> {
     if (!this.payouts.isConfigured()) return;
+    // Only what went to PayOS: a batch paid by hand is `processing` too
+    // while the accountant makes the transfers (§ A4.2).
     const waiting = await this.repository.find({
-      where: { status: WithdrawalStatus.PROCESSING },
+      where: {
+        status: WithdrawalStatus.PROCESSING,
+        payoutMethod: PayoutMethod.PAYOS,
+      },
       order: { payoutSentAt: 'ASC' },
     });
     for (const request of waiting) {
       try {
         const state = await this.payouts.query({
           payoutId: request.payoutId,
-          referenceId: payoutReference(request.id),
+          referenceId: withdrawalCode(request.id),
         });
         if (state) {
           await this.applyPayoutState(request.id, state);
@@ -373,6 +409,7 @@ export class WithdrawalService {
   private async preparePayout(
     id: number,
     adminId: number,
+    options: SendPayoutOptions,
   ): Promise<WithdrawalRequest> {
     if (!this.payouts.isConfigured()) {
       throw new BadRequestException(t('withdrawal.payoutNotConfigured'));
@@ -381,9 +418,11 @@ export class WithdrawalService {
     if (!bankBin(request.bankSnapshot.bankCode)) {
       throw new BadRequestException(t('withdrawal.payoutBankUnsupported'));
     }
-    const balance = await this.payouts.availableBalance();
-    if (balance !== null && balance < request.amount + request.feeAmount) {
-      throw new BadRequestException(t('withdrawal.payoutBalanceTooLow'));
+    if (!options.balanceChecked) {
+      const balance = await this.payouts.availableBalance();
+      if (balance !== null && balance < request.amount + request.feeAmount) {
+        throw new BadRequestException(t('withdrawal.payoutBalanceTooLow'));
+      }
     }
     return this.dataSource.transaction(async (manager) => {
       const locked = await lockRequest(manager, id);
@@ -396,6 +435,22 @@ export class WithdrawalService {
         payoutSentAt: new Date(),
         payoutError: null,
         processedById: adminId,
+        payoutMethod: PayoutMethod.PAYOS,
+        payoutBatchId: options.batchId ?? null,
+      });
+      await this.auditLog.record(manager, {
+        actor: adminId,
+        action: AuditAction.WITHDRAWAL_PAYOUT_SENT,
+        targetType: AuditTargetType.WITHDRAWAL,
+        targetId: locked.id,
+        batchId: locked.payoutBatchId,
+        data: {
+          amount: locked.amount,
+          feeAmount: locked.feeAmount,
+          from: WithdrawalStatus.PENDING,
+          to: WithdrawalStatus.PROCESSING,
+          transferNote: payoutDescription(locked.id),
+        },
       });
       return manager.save(locked);
     });
@@ -427,6 +482,7 @@ export class WithdrawalService {
           payoutError: reason,
         });
         await this.notifyPayoutFailed(manager, locked, reason);
+        await this.recordPayoutFailed(manager, locked, reason);
         return manager.save(locked);
       }
 
@@ -453,6 +509,21 @@ export class WithdrawalService {
         payoutError: null,
         processedAt: new Date(),
       });
+      await this.auditLog.record(manager, {
+        actor: SYSTEM_ACTOR,
+        action: AuditAction.WITHDRAWAL_PAYOUT_SUCCEEDED,
+        targetType: AuditTargetType.WITHDRAWAL,
+        targetId: locked.id,
+        batchId: locked.payoutBatchId,
+        data: {
+          amount: locked.amount,
+          from: WithdrawalStatus.PROCESSING,
+          to: WithdrawalStatus.PAID,
+          payoutReference: reference,
+          payoutId: locked.payoutId,
+          providerState: state.providerState ?? null,
+        },
+      });
       this.logger.log(`Withdrawal ${locked.id} paid by PayOS: ${reference}`);
       return manager.save(locked);
     });
@@ -471,18 +542,50 @@ export class WithdrawalService {
         payoutError: reason,
       });
       await this.notifyPayoutFailed(manager, locked, reason);
+      await this.recordPayoutFailed(manager, locked, reason);
       return manager.save(locked);
+    });
+  }
+
+  // PayOS refused the order or never got it: logged as the system's doing,
+  // since no person decided it (accountant-voucher.md § A3).
+  private async recordPayoutFailed(
+    manager: EntityManager,
+    request: WithdrawalRequest,
+    reason: string,
+  ): Promise<void> {
+    await this.auditLog.record(manager, {
+      actor: SYSTEM_ACTOR,
+      action: AuditAction.WITHDRAWAL_PAYOUT_FAILED,
+      targetType: AuditTargetType.WITHDRAWAL,
+      targetId: request.id,
+      batchId: request.payoutBatchId,
+      data: {
+        amount: request.amount,
+        from: WithdrawalStatus.PROCESSING,
+        to: WithdrawalStatus.PENDING,
+        reason,
+        payoutId: request.payoutId ?? null,
+        providerState: request.payoutState ?? null,
+      },
     });
   }
 
   // One bell per failed payout, to the accountant and the admin: the
   // request is back in the queue and only a person can decide whether to
-  // try again.
+  // try again. The owner is told too, with the reason: their request waits
+  // again, and a wrong account number is theirs to fix.
   private async notifyPayoutFailed(
     manager: EntityManager,
     request: WithdrawalRequest,
     reason: string,
   ): Promise<void> {
+    await this.notificationService.create(
+      request.userId,
+      NotificationType.WITHDRAWAL_TRANSFER_FAILED,
+      { amount: request.amount, reason },
+      manager,
+    );
     await this.notificationService.notifyFinanceStaff(
       NotificationType.WITHDRAWAL_PAYOUT_FAILED,
       {
@@ -524,6 +627,19 @@ export class WithdrawalService {
           { amount: locked.amount, reason: dto.adminNote },
           manager,
         );
+        await this.auditLog.record(manager, {
+          actor: adminId,
+          action: AuditAction.WITHDRAWAL_REJECTED,
+          targetType: AuditTargetType.WITHDRAWAL,
+          targetId: locked.id,
+          data: {
+            amount: locked.amount,
+            feeAmount: locked.feeAmount,
+            from: locked.status,
+            to: WithdrawalStatus.REJECTED,
+            reason: dto.adminNote,
+          },
+        });
       },
     );
     this.logger.log(`Withdrawal ${id} rejected by admin id=${adminId}`);
@@ -595,7 +711,7 @@ export class WithdrawalService {
   ): Promise<AdminWithdrawalResponse> {
     const withUser = await this.repository.findOne({
       where: { id: request.id },
-      relations: { user: true },
+      relations: { user: true, payoutBatch: true },
     });
     return toAdminWithdrawalResponse(withUser ?? request);
   }
@@ -609,12 +725,6 @@ function amountMessage(violation: 'invalid' | 'min' | 'dailyLimit'): string {
   if (violation === 'min') return t('withdrawal.belowMinimum');
   if (violation === 'dailyLimit') return t('withdrawal.dailyLimitReached');
   return t('withdrawal.amountInvalid');
-}
-
-// The reference PayOS knows a withdrawal by, and what a payout is looked
-// up with when sending never returned an id.
-function payoutReference(withdrawalId: number): string {
-  return `LMW${withdrawalId}`;
 }
 
 // Every payout write takes the row's lock first, so the admin's call and

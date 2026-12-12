@@ -34,7 +34,23 @@ export type NotificationType =
   | "withdrawal_payout_failed"
   | "topup_succeeded"
   | "withdrawal_paid"
-  | "withdrawal_rejected";
+  | "withdrawal_rejected"
+  | "withdrawal_transfer_failed"
+  // The promotion fund and voucher campaigns (accountant-voucher.md § B).
+  | "voucher_campaign_submitted"
+  | "voucher_campaign_approved"
+  | "voucher_campaign_rejected"
+  | "promotion_funded"
+  // The new-lawyer fee (accountant-voucher.md § B8 L1).
+  | "new_lawyer_fee_started"
+  | "new_lawyer_fee_ending"
+  | "new_lawyer_fee_ended"
+  // Fee programmes (accountant-voucher.md § B8 L2).
+  | "fee_promotion_joined"
+  | "fee_promotion_ending"
+  | "fee_promotion_ended"
+  // A voucher the admin handed out (accountant-voucher.md § B4 step 3).
+  | "voucher_granted";
 
 export interface AppNotification {
   id: number;

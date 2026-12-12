@@ -51,11 +51,11 @@ test.describe("admin finance", () => {
     await expect(ledger.getByRole("row")).not.toHaveCount(0);
     await page.getByRole("combobox").click();
     await page
-      .getByRole("option", { name: "Điều chỉnh bởi quản trị viên" })
+      .getByRole("option", { name: "Điều chỉnh bởi LegalMateVN" })
       .click();
     const rows = page.getByTestId("finance-ledger").getByRole("row");
     await expect(rows).not.toHaveCount(0);
-    await expect(rows.nth(1)).toContainText("Điều chỉnh bởi quản trị viên");
+    await expect(rows.nth(1)).toContainText("Điều chỉnh bởi LegalMateVN");
   });
 
   test("deletes an account that still holds money and records the refund", async ({

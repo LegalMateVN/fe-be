@@ -2450,12 +2450,6 @@ abstract class AppLocalizations {
   /// **'Từ {min} đến {max}'**
   String lawyerServicePriceHint(String min, String max);
 
-  /// No description provided for @lawyerServiceEarningHint.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bạn nhận khoảng {amount} sau phí nền tảng {fee}%'**
-  String lawyerServiceEarningHint(String amount, String fee);
-
   /// No description provided for @lawyerServiceModes.
   ///
   /// In vi, this message translates to:
@@ -4226,6 +4220,345 @@ abstract class AppLocalizations {
   /// **'Đóng'**
   String get dialogClose;
 
+  /// Lawyer home: the new-lawyer fee card while it runs (accountant-voucher.md § B8 L1).
+  ///
+  /// In vi, this message translates to:
+  /// **'Ưu đãi thành viên mới: phí nền tảng chỉ {percent}%'**
+  String newLawyerFeeCardTitle(String percent);
+
+  /// No description provided for @newLawyerFeeCardBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách thuê bạn trước {endsAt} được tính phí {percent}%, kể cả khi phiên diễn ra sau. Sau thời điểm đó phí là {standard}%.'**
+  String newLawyerFeeCardBody(String percent, String endsAt, String standard);
+
+  /// The new-lawyer fee card's countdown: whole days left, before hh:mm:ss.
+  ///
+  /// In vi, this message translates to:
+  /// **'{n} ngày'**
+  String newLawyerFeeDays(int n);
+
+  /// Services: what the lawyer keeps of a price after the platform fee.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn nhận được {amount} ({keep})'**
+  String newLawyerFeeYouReceive(String amount, String keep);
+
+  /// Services: the same while the new-lawyer fee runs.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn nhận được {amount} ({keep}) đến {endsAt}, sau đó {after} ({afterKeep})'**
+  String newLawyerFeeYouReceivePromo(
+    String amount,
+    String keep,
+    String endsAt,
+    String after,
+    String afterKeep,
+  );
+
+  /// Earnings and consultation: the fee one consultation was charged.
+  ///
+  /// In vi, this message translates to:
+  /// **'phí {percent}%'**
+  String newLawyerFeeLabel(String percent);
+
+  /// Earnings and consultation: a consultation hired while the new-lawyer fee ran.
+  ///
+  /// In vi, this message translates to:
+  /// **'phí {percent}% · ưu đãi thành viên mới'**
+  String newLawyerFeePromoLabel(String percent);
+
+  /// Account menu and the voucher wallet's title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ví voucher'**
+  String get voucherWalletTitle;
+
+  /// Voucher wallet: under the title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Voucher giảm giá khi thuê luật sư. Phần giảm do LegalMateVN chịu, luật sư vẫn nhận đủ. Chọn voucher ở bước xác nhận thuê.'**
+  String get voucherWalletSubtitle;
+
+  /// Voucher wallet: the code field.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có mã voucher?'**
+  String get voucherCodeLabel;
+
+  /// Voucher wallet: the code field's hint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập mã, ví dụ LEGAL50K'**
+  String get voucherCodeHint;
+
+  /// Voucher wallet: saves the typed code.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu mã'**
+  String get voucherSaveCode;
+
+  /// Voucher wallet: a code was saved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã thêm voucher “{name}” vào ví.'**
+  String voucherAdded(String name);
+
+  /// Voucher wallet: saving a code failed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không thêm được voucher.'**
+  String get voucherAddError;
+
+  /// Voucher wallet tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng được'**
+  String get voucherTabAvailable;
+
+  /// Voucher wallet tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã dùng'**
+  String get voucherTabUsed;
+
+  /// Voucher wallet tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hết hạn'**
+  String get voucherTabExpired;
+
+  /// Voucher wallet: empty usable tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa có voucher nào dùng được. Có mã thì nhập ở trên.'**
+  String get voucherEmptyAvailable;
+
+  /// Voucher wallet: empty used tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa dùng voucher nào.'**
+  String get voucherEmptyUsed;
+
+  /// Voucher wallet: empty expired tab.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có voucher nào hết hạn.'**
+  String get voucherEmptyExpired;
+
+  /// Voucher wallet: loading failed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được voucher.'**
+  String get voucherLoadError;
+
+  /// Voucher card: above the discount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm'**
+  String get voucherDiscountWord;
+
+  /// Voucher card: a percent voucher's cap.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm tối đa {amount}'**
+  String voucherMaxDiscount(String amount);
+
+  /// Voucher card: the cheapest service it applies to.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ từ {amount}'**
+  String voucherMinPrice(String amount);
+
+  /// Voucher card: only for scheduled consultations.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt lịch'**
+  String get voucherAppliesScheduled;
+
+  /// Voucher card: only for instant consultations.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tư vấn ngay'**
+  String get voucherAppliesInstant;
+
+  /// Voucher card: only for a client's first booking.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lần thuê đầu tiên'**
+  String get voucherFirstBooking;
+
+  /// Voucher card: a usable voucher's end.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hạn dùng: {date}'**
+  String voucherExpiresAt(String date);
+
+  /// Voucher card: a voucher whose campaign has not started.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng được từ {date}'**
+  String voucherStartsAt(String date);
+
+  /// Voucher card: when it was used.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã dùng lúc {date}'**
+  String voucherUsedAt(String date);
+
+  /// Voucher card: when it expired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hết hạn lúc {date}'**
+  String voucherExpiredAt(String date);
+
+  /// Voucher card: handed out by LegalMateVN.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quà tặng từ LegalMateVN'**
+  String get voucherSourceGranted;
+
+  /// Voucher card: saved by typing its code.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu bằng mã {code}'**
+  String voucherSourceCode(String code);
+
+  /// Booking sheet: the voucher section's title.
+  ///
+  /// In vi, this message translates to:
+  /// **'Voucher'**
+  String get bookingVoucherTitle;
+
+  /// Booking sheet: book without a voucher.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không dùng voucher'**
+  String get bookingVoucherNone;
+
+  /// Booking sheet: no usable voucher.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa có voucher nào dùng được.'**
+  String get bookingVoucherEmpty;
+
+  /// Booking sheet: the voucher list failed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được voucher. Bạn vẫn thuê được, không kèm voucher.'**
+  String get bookingVoucherLoadError;
+
+  /// Booking sheet: the voucher with the biggest discount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm nhiều nhất'**
+  String get bookingVoucherBest;
+
+  /// Booking sheet: save a typed voucher code.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm'**
+  String get bookingVoucherAdd;
+
+  /// Booking sheet: a voucher whose campaign ended.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình đã kết thúc hoặc hết lượt'**
+  String get bookingVoucherOver;
+
+  /// Booking sheet: a scheduled-only / instant-only voucher.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không áp dụng cho hình thức này'**
+  String get bookingVoucherMode;
+
+  /// Booking sheet: a first-booking voucher, client already hired.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ cho lần thuê đầu tiên'**
+  String get bookingVoucherFirstOnly;
+
+  /// Booking sheet: the service is below the voucher's minimum.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ từ {amount} mới dùng được'**
+  String bookingVoucherMinPrice(String amount);
+
+  /// Booking sheet: total after the voucher.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cần thanh toán'**
+  String get bookingVoucherToPay;
+
+  /// Price before a voucher.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giá dịch vụ'**
+  String get voucherServicePrice;
+
+  /// A voucher's discount line.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm giá (voucher)'**
+  String get voucherDiscount;
+
+  /// A voucher's discount line, with its code.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm giá (voucher {name})'**
+  String voucherDiscountNamed(String name);
+
+  /// Earnings and consultation: the fee of a fee programme, with its name.
+  ///
+  /// In vi, this message translates to:
+  /// **'phí {percent}% · {name}'**
+  String feePromotionLabel(String percent, String name);
+
+  /// Services: what the lawyer receives while a fee programme runs.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn nhận được {amount} ({keep}) theo chương trình “{name}” đến {endsAt}, sau đó {after} ({afterKeep})'**
+  String feePromotionYouReceive(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    String after,
+    String afterKeep,
+  );
+
+  /// Services: the same for a programme with a per-lawyer limit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn nhận được {amount} ({keep}) theo chương trình “{name}” đến {endsAt} (còn {remaining} phiên), sau đó {after} ({afterKeep})'**
+  String feePromotionYouReceiveLimited(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    int remaining,
+    String after,
+    String afterKeep,
+  );
+
+  /// Lawyer home: a fee programme the lawyer is in.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chương trình “{name}”: phí nền tảng chỉ {percent}%'**
+  String feePromotionCardTitle(String name, String percent);
+
+  /// Lawyer home: the programme's terms.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách thuê bạn trước {endsAt} được tính phí {percent}%, kể cả khi phiên diễn ra sau. Sau đó phí là {standard}%.'**
+  String feePromotionCardBody(String percent, String endsAt, String standard);
+
+  /// Lawyer home: the programme's per-lawyer limit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Áp dụng cho tối đa {max} phiên của bạn, còn {remaining} phiên.'**
+  String feePromotionCardLimit(int max, int remaining);
+
   /// Anchor, never shown. Hoàng (mobile-app.md §11): add new keys right above the zzBlockHoangEnd line.
   ///
   /// In vi, this message translates to:
@@ -5735,7 +6068,7 @@ abstract class AppLocalizations {
   /// No description provided for @walletTypeAdjustment.
   ///
   /// In vi, this message translates to:
-  /// **'Điều chỉnh bởi quản trị viên'**
+  /// **'Điều chỉnh bởi LegalMateVN'**
   String get walletTypeAdjustment;
 
   /// No description provided for @walletTypeOther.
@@ -7159,6 +7492,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Bấm để dừng'**
   String get chatVoiceTapToStop;
+
+  /// Withdrawal history: the request's LMW code, which is also the transfer note in the owner's bank SMS (accountant-voucher.md § A4.3).
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã lệnh {code}'**
+  String withdrawRequestCode(String code);
 
   /// Anchor, never shown. Hùng (mobile-app.md §11): add new keys right above the zzBlockHungEnd line.
   ///

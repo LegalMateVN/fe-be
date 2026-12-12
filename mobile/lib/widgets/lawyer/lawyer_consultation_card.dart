@@ -9,6 +9,7 @@ import '../../theme/tokens/colors.dart';
 import '../../theme/tokens/dimens.dart';
 import '../../utils/booking_slots.dart';
 import '../../utils/format.dart';
+import '../../utils/new_lawyer_fee.dart';
 import '../consultation/consultation_status_pill.dart';
 import '../consultation/reason_sheet.dart';
 import '../ui/app_avatar.dart';
@@ -152,8 +153,11 @@ class _LawyerConsultationCardState
             value: formatVnd(c.price, money),
           ),
           InfoRow(
+            key: const Key('lawyerConsultation.fee'),
             label: l10n.lawyerConsultationPlatformFee,
-            value: '−${formatVnd(c.platformFee, money)}',
+            value:
+                '−${formatVnd(c.platformFee, money)}'
+                ' (${feeLabel(l10n, c.platformFeePercent, c.standardFeePercent, c.feePromotionName)})',
           ),
           InfoRow(
             key: const Key('lawyerConsultation.earning'),

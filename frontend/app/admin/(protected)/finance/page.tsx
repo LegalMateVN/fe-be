@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Clock,
   Loader2,
+  PiggyBank,
   TrendingUp,
   Wallet,
 } from "lucide-react";
@@ -17,7 +18,7 @@ import { useEffect, useState } from "react";
 
 import { ExportExcelButton } from "@/components/export/export-excel-button";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { WalletAdjustDialog } from "@/components/wallet/wallet-adjust-dialog";
 import { WalletOwnerPicker } from "@/components/wallet/wallet-owner-picker";
 import { FilterSelect } from "@/components/ui/filter-select";
@@ -141,6 +142,13 @@ export default function AdminFinancePage() {
           <ExportExcelButton
             onExport={async () => exportExcel(await financeReport(t, type))}
           />
+          <Link
+            href="/admin/finance/promotion"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            <PiggyBank className="size-4" />
+            {t("adminFinance.promotionFundLink")}
+          </Link>
         </div>
       </div>
 

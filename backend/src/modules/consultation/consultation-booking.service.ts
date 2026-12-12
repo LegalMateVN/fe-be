@@ -16,12 +16,19 @@ import {
   AvailabilityStatus,
   VerificationStatus,
 } from '../lawyer/enums/lawyer.enums';
+import { FeePromotionService } from '../fee-promotion/fee-promotion.service';
+import { hireFee } from '../lawyer/lawyer-fee.rules';
 import { isExclusionViolation } from '../lawyer/lawyer.mapper';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { ConversationService } from '../conversation/conversation.service';
 import { NotificationService } from '../notification/notification.service';
 import { PlatformSetting } from '../platform-settings/entities/platform-setting.entity';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { VoucherOptionsResponse } from '../promotion/user-voucher.mapper';
+import {
+  UserVoucherService,
+  VoucherReservation,
+} from '../promotion/user-voucher.service';
 import { HintPublisherService } from '../realtime/hint-publisher.service';
 import { User } from '../user/entities/user.entity';
 import { WalletService } from '../wallet/wallet.service';
@@ -41,9 +48,10 @@ import {
 import {
   CreateConsultationDto,
   CreateInstantConsultationDto,
+  VoucherOptionsQueryDto,
 } from './dto/create-consultation.dto';
 import { ConsultationEvent } from './entities/consultation-event.entity';
-import { Consultation } from './entities/consultation.entity';
+import { Consultation, paidAmountOf } from './entities/consultation.entity';
 import {
   ConsultationChannel,
   ConsultationEventType,
@@ -72,7 +80,39 @@ export class ConsultationBookingService {
     private readonly platformSettingsService: PlatformSettingsService,
     private readonly conversationService: ConversationService,
     private readonly hintPublisher: HintPublisherService,
+    private readonly userVoucherService: UserVoucherService,
+    private readonly feePromotionService: FeePromotionService,
   ) {}
+
+  // The booking step's voucher list (accountant-voucher.md § B4 step 4):
+  // what each of the client's vouchers would take off this service hired
+  // now, with the fee the hire would carry (a new lawyer's lower fee
+  // caps the discount lower). Only a preview: hiring works it out again.
+  async voucherOptions(
+    clientId: number,
+    query: VoucherOptionsQueryDto,
+  ): Promise<VoucherOptionsResponse> {
+    const service = await this.findBookableServiceOrThrow(query.serviceId);
+    const settings = await this.platformSettingsService.get();
+    const now = new Date();
+    const fee = hireFee(
+      service.lawyerProfile,
+      settings.platformFeePercent,
+      now,
+      await this.feePromotionService.offersFor(
+        this.dataSource.manager,
+        service.lawyerProfile.id,
+        now,
+      ),
+    );
+    const { platformFee } = splitPrice(service.price, fee.platformFeePercent);
+    return this.userVoucherService.optionsFor(clientId, {
+      mode: query.mode,
+      price: service.price,
+      platformFee,
+      now,
+    });
+  }
 
   // A scheduled booking: the start must be one the booking panel offers —
   // inside an open window of the lawyer and free for both sides. Double
@@ -126,6 +166,7 @@ export class ConsultationBookingService {
         clientId,
         service,
         settings,
+        now,
         mode: ConsultationMode.SCHEDULED,
         channel: channelOf(service),
         startAt,
@@ -136,6 +177,7 @@ export class ConsultationBookingService {
           settings.requestResponseHours,
         ),
         problemDescription: dto.problemDescription,
+        userVoucherId: dto.userVoucherId,
         lawyerTakenMessage: t('consultation.slotTaken'),
       });
       const client = await manager.findOneByOrFail(User, { id: clientId });
@@ -206,12 +248,14 @@ export class ConsultationBookingService {
         clientId,
         service,
         settings,
+        now,
         mode: ConsultationMode.INSTANT,
         channel: channelOf(service),
         startAt: now,
         endAt: bookingEnd(now, service.durationMinutes),
         respondBy: instantRespondBy(now, settings.instantResponseSeconds),
         problemDescription: dto.problemDescription,
+        userVoucherId: dto.userVoucherId,
         // Another request ringing, or a booking starting within the span.
         lawyerTakenMessage: t('consultation.lawyerBusy'),
       });
@@ -275,22 +319,58 @@ export class ConsultationBookingService {
       clientId: number;
       service: LawyerService & { lawyerProfile: LawyerProfile };
       settings: PlatformSetting;
+      // Hire time: a new lawyer's lower fee applies if it is still running
+      // now, whenever the consultation itself takes place.
+      now: Date;
       mode: ConsultationMode;
       channel: ConsultationChannel;
       startAt: Date;
       endAt: Date;
       respondBy: Date;
       problemDescription: string;
+      // The client's voucher, if they picked one.
+      userVoucherId?: number;
       // What the client is told when the lawyer's time is taken.
       lawyerTakenMessage: string;
     },
   ): Promise<Consultation> {
     const { clientId, service, settings } = request;
     const lawyer = service.lawyerProfile;
+    // The lowest fee running for the lawyer (§ B8): a fee programme's
+    // limit is counted under a lock on the lawyer's member rows.
+    const fee = hireFee(
+      lawyer,
+      settings.platformFeePercent,
+      request.now,
+      await this.feePromotionService.offersFor(
+        manager,
+        lawyer.id,
+        request.now,
+        {
+          lock: true,
+        },
+      ),
+    );
     const { platformFee, lawyerEarning } = splitPrice(
       service.price,
-      settings.platformFeePercent,
+      fee.platformFeePercent,
     );
+    // Checked and locked before anything is written; what it takes off is
+    // capped at this hire's own fee (L1's lower fee included).
+    const voucher: VoucherReservation | null = request.userVoucherId
+      ? await this.userVoucherService.reserve(
+          manager,
+          clientId,
+          request.userVoucherId,
+          {
+            mode: request.mode,
+            price: service.price,
+            platformFee,
+            now: request.now,
+          },
+        )
+      : null;
+    const discountAmount = voucher?.discountAmount ?? 0;
     // The pair's chat thread, created on their first booking and kept
     // from then on (phase2-data-model.md §3.2).
     const conversation = await this.conversationService.ensureForPair(
@@ -314,9 +394,13 @@ export class ConsultationBookingService {
         problemDescription: request.problemDescription,
         serviceName: service.name,
         price: service.price,
-        platformFeePercent: settings.platformFeePercent,
+        platformFeePercent: fee.platformFeePercent,
+        standardFeePercent: fee.standardFeePercent,
+        feePromotionId: fee.feePromotionId,
         platformFee,
         lawyerEarning,
+        userVoucherId: voucher?.userVoucherId ?? null,
+        discountAmount,
         status: ConsultationStatus.REQUESTED,
         settlementStatus: SettlementStatus.HELD,
       });
@@ -330,11 +414,24 @@ export class ConsultationBookingService {
       throw error;
     }
 
+    // With a voucher (§ B4): the voucher is spent and the campaign's budget
+    // used, the client pays the rest of the price and the PROMOTION fund
+    // the discount, so ESCROW still holds the full price. Any step failing
+    // rolls the whole hire back.
+    if (voucher) {
+      await this.userVoucherService.spend(manager, voucher, created.id);
+    }
     await this.walletService.holdForConsultation(manager, {
       consultationId: created.id,
       userId: clientId,
-      amount: created.price,
+      amount: paidAmountOf(created),
     });
+    if (voucher) {
+      await this.walletService.holdVoucherSubsidy(manager, {
+        consultationId: created.id,
+        amount: discountAmount,
+      });
+    }
     await manager.insert(ConsultationEvent, {
       consultationId: created.id,
       type: ConsultationEventType.STATUS_CHANGED,

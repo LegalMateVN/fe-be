@@ -26,6 +26,7 @@ import { NotificationData } from '../notification/entities/notification.entity';
 import { NotificationType } from '../notification/enums/notification-type.enum';
 import { NotificationService } from '../notification/notification.service';
 import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
+import { UserVoucherService } from '../promotion/user-voucher.service';
 import { User } from '../user/entities/user.entity';
 import { WalletService } from '../wallet/wallet.service';
 import { InvoiceService } from '../invoice/invoice.service';
@@ -45,7 +46,7 @@ import {
 } from './consultation-lifecycle.rules';
 import { SubmitSummaryDto } from './dto/consultation-action.dto';
 import { ConsultationEvent } from './entities/consultation-event.entity';
-import { Consultation } from './entities/consultation.entity';
+import { Consultation, paidAmountOf } from './entities/consultation.entity';
 import {
   ConsultationEventType,
   ConsultationMode,
@@ -98,6 +99,7 @@ export class ConsultationLifecycleService {
     private readonly platformSettingsService: PlatformSettingsService,
     private readonly mailService: MailService,
     private readonly configService: ConfigService,
+    private readonly userVoucherService: UserVoucherService,
   ) {}
 
   // ── The lawyer ─────────────────────────────────────────────────────────
@@ -385,7 +387,7 @@ export class ConsultationLifecycleService {
         NotificationType.CONSULTATION_EXPIRED,
         consultation,
         consultation.lawyerProfile.user,
-        { amount: consultation.price },
+        { amount: paidAmountOf(consultation) },
       );
       return true;
     });
@@ -432,7 +434,7 @@ export class ConsultationLifecycleService {
         NotificationType.CONSULTATION_CANCELLED,
         consultation,
         consultation.lawyerProfile.user,
-        { amount: consultation.price, reason, byAdmin: 1 },
+        { amount: paidAmountOf(consultation), reason, byAdmin: 1 },
       );
       await this.notify(
         manager,
@@ -555,7 +557,7 @@ export class ConsultationLifecycleService {
       NotificationType.CONSULTATION_CANCELLED,
       consultation,
       consultation.lawyerProfile.user,
-      { amount: consultation.price, reason: null, noShow: 1 },
+      { amount: paidAmountOf(consultation), reason: null, noShow: 1 },
     );
     await this.notify(
       manager,
@@ -844,7 +846,7 @@ export class ConsultationLifecycleService {
       NotificationType.CONSULTATION_REJECTED,
       consultation,
       consultation.lawyerProfile.user,
-      { amount: consultation.price, reason },
+      { amount: paidAmountOf(consultation), reason },
     );
   }
 
@@ -891,7 +893,7 @@ export class ConsultationLifecycleService {
         NotificationType.CONSULTATION_CANCELLED,
         consultation,
         consultation.lawyerProfile.user,
-        { amount: consultation.price, reason },
+        { amount: paidAmountOf(consultation), reason },
       );
     } else {
       await this.notify(
@@ -905,6 +907,8 @@ export class ConsultationLifecycleService {
     }
   }
 
+  // The client gets back what they paid; with a voucher, the fund gets
+  // back its part and the client the voucher (accountant-voucher.md § B2).
   private async refund(
     manager: EntityManager,
     consultation: Consultation,
@@ -912,7 +916,13 @@ export class ConsultationLifecycleService {
     await this.walletService.refundConsultation(manager, {
       consultationId: consultation.id,
       userId: consultation.userId,
-      amount: consultation.price,
+      amount: paidAmountOf(consultation),
+      subsidy: consultation.discountAmount,
+    });
+    await this.userVoucherService.giveBack(manager, {
+      consultationId: consultation.id,
+      userVoucherId: consultation.userVoucherId,
+      discountAmount: consultation.discountAmount,
     });
   }
 

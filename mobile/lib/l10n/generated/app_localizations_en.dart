@@ -1407,11 +1407,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String lawyerServiceEarningHint(String amount, String fee) {
-    return 'You receive about $amount after the $fee% platform fee';
-  }
-
-  @override
   String get lawyerServiceModes => 'How clients book';
 
   @override
@@ -2442,6 +2437,235 @@ class AppLocalizationsEn extends AppLocalizations {
   String get dialogClose => 'Close';
 
   @override
+  String newLawyerFeeCardTitle(String percent) {
+    return 'New-member offer: the platform fee is only $percent%';
+  }
+
+  @override
+  String newLawyerFeeCardBody(String percent, String endsAt, String standard) {
+    return 'Clients who hire you before $endsAt are charged a $percent% fee, even if the consultation takes place later. After that the fee is $standard%.';
+  }
+
+  @override
+  String newLawyerFeeDays(int n) {
+    return '${n}d';
+  }
+
+  @override
+  String newLawyerFeeYouReceive(String amount, String keep) {
+    return 'You receive $amount ($keep)';
+  }
+
+  @override
+  String newLawyerFeeYouReceivePromo(
+    String amount,
+    String keep,
+    String endsAt,
+    String after,
+    String afterKeep,
+  ) {
+    return 'You receive $amount ($keep) until $endsAt, then $after ($afterKeep)';
+  }
+
+  @override
+  String newLawyerFeeLabel(String percent) {
+    return '$percent% fee';
+  }
+
+  @override
+  String newLawyerFeePromoLabel(String percent) {
+    return '$percent% fee · new-member offer';
+  }
+
+  @override
+  String get voucherWalletTitle => 'My vouchers';
+
+  @override
+  String get voucherWalletSubtitle =>
+      'Discounts for hiring a lawyer. LegalMateVN pays the discount; the lawyer still gets the full amount. Pick a voucher when you confirm a booking.';
+
+  @override
+  String get voucherCodeLabel => 'Have a voucher code?';
+
+  @override
+  String get voucherCodeHint => 'Enter a code, e.g. LEGAL50K';
+
+  @override
+  String get voucherSaveCode => 'Save code';
+
+  @override
+  String voucherAdded(String name) {
+    return '“$name” was added to your vouchers.';
+  }
+
+  @override
+  String get voucherAddError => 'Could not add the voucher.';
+
+  @override
+  String get voucherTabAvailable => 'Usable';
+
+  @override
+  String get voucherTabUsed => 'Used';
+
+  @override
+  String get voucherTabExpired => 'Expired';
+
+  @override
+  String get voucherEmptyAvailable =>
+      'No usable vouchers yet. Got a code? Enter it above.';
+
+  @override
+  String get voucherEmptyUsed => 'You have not used a voucher yet.';
+
+  @override
+  String get voucherEmptyExpired => 'No expired vouchers.';
+
+  @override
+  String get voucherLoadError => 'Could not load your vouchers.';
+
+  @override
+  String get voucherDiscountWord => 'Save';
+
+  @override
+  String voucherMaxDiscount(String amount) {
+    return 'Up to $amount off';
+  }
+
+  @override
+  String voucherMinPrice(String amount) {
+    return 'Services from $amount';
+  }
+
+  @override
+  String get voucherAppliesScheduled => 'Scheduled';
+
+  @override
+  String get voucherAppliesInstant => 'Instant';
+
+  @override
+  String get voucherFirstBooking => 'First booking';
+
+  @override
+  String voucherExpiresAt(String date) {
+    return 'Use by $date';
+  }
+
+  @override
+  String voucherStartsAt(String date) {
+    return 'Usable from $date';
+  }
+
+  @override
+  String voucherUsedAt(String date) {
+    return 'Used on $date';
+  }
+
+  @override
+  String voucherExpiredAt(String date) {
+    return 'Expired on $date';
+  }
+
+  @override
+  String get voucherSourceGranted => 'A gift from LegalMateVN';
+
+  @override
+  String voucherSourceCode(String code) {
+    return 'Saved with code $code';
+  }
+
+  @override
+  String get bookingVoucherTitle => 'Voucher';
+
+  @override
+  String get bookingVoucherNone => 'No voucher';
+
+  @override
+  String get bookingVoucherEmpty => 'You have no usable voucher.';
+
+  @override
+  String get bookingVoucherLoadError =>
+      'Could not load your vouchers. You can still book without one.';
+
+  @override
+  String get bookingVoucherBest => 'Best deal';
+
+  @override
+  String get bookingVoucherAdd => 'Add';
+
+  @override
+  String get bookingVoucherOver => 'The offer has ended or run out';
+
+  @override
+  String get bookingVoucherMode => 'Not for this kind of consultation';
+
+  @override
+  String get bookingVoucherFirstOnly => 'First booking only';
+
+  @override
+  String bookingVoucherMinPrice(String amount) {
+    return 'For services from $amount';
+  }
+
+  @override
+  String get bookingVoucherToPay => 'To pay';
+
+  @override
+  String get voucherServicePrice => 'Service price';
+
+  @override
+  String get voucherDiscount => 'Discount (voucher)';
+
+  @override
+  String voucherDiscountNamed(String name) {
+    return 'Discount (voucher $name)';
+  }
+
+  @override
+  String feePromotionLabel(String percent, String name) {
+    return '$percent% fee · $name';
+  }
+
+  @override
+  String feePromotionYouReceive(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    String after,
+    String afterKeep,
+  ) {
+    return 'You receive $amount ($keep) under “$name” until $endsAt, then $after ($afterKeep)';
+  }
+
+  @override
+  String feePromotionYouReceiveLimited(
+    String amount,
+    String keep,
+    String name,
+    String endsAt,
+    int remaining,
+    String after,
+    String afterKeep,
+  ) {
+    return 'You receive $amount ($keep) under “$name” until $endsAt ($remaining consultations left), then $after ($afterKeep)';
+  }
+
+  @override
+  String feePromotionCardTitle(String name, String percent) {
+    return '“$name”: the platform fee is only $percent%';
+  }
+
+  @override
+  String feePromotionCardBody(String percent, String endsAt, String standard) {
+    return 'Clients who hire you before $endsAt are charged a $percent% fee, even if the consultation takes place later. After that the fee is $standard%.';
+  }
+
+  @override
+  String feePromotionCardLimit(int max, int remaining) {
+    return 'For up to $max of your consultations; $remaining left.';
+  }
+
+  @override
   String get zzBlockHoangEnd => '';
 
   @override
@@ -3267,7 +3491,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Balance written out on deletion';
 
   @override
-  String get walletTypeAdjustment => 'Adjusted by an admin';
+  String get walletTypeAdjustment => 'Adjusted by LegalMateVN';
 
   @override
   String get walletTypeOther => 'Other transaction';
@@ -4068,6 +4292,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatVoiceTapToStop => 'Tap to stop';
+
+  @override
+  String withdrawRequestCode(String code) {
+    return 'Request $code';
+  }
 
   @override
   String get zzBlockHungEnd => '';

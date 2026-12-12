@@ -9,9 +9,11 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 import { Conversation } from '../../conversation/entities/conversation.entity';
+import { LawyerFeePromotion } from '../../fee-promotion/entities/lawyer-fee-promotion.entity';
 import { LawyerProfile } from '../../lawyer/entities/lawyer-profile.entity';
 import { LawyerService } from '../../lawyer/entities/lawyer-service.entity';
 import { ConsultationChannel } from '../enums/consultation.enums';
+import { UserVoucher } from '../../promotion/entities/user-voucher.entity';
 import { User } from '../../user/entities/user.entity';
 import {
   ConsultationMode,
@@ -105,11 +107,47 @@ export class Consultation {
   })
   platformFeePercent: number;
 
+  // The standard fee when the client hired. Higher than platformFeePercent
+  // only while a fee promotion applied (accountant-voucher.md § B8: the
+  // new-lawyer fee or a fee programme); the difference is what the
+  // platform gave up.
+  @Column({
+    type: 'numeric',
+    precision: 5,
+    scale: 2,
+    transformer: numericTransformer,
+  })
+  standardFeePercent: number;
+
+  // The fee programme it was hired at (§ B8 L2), null for the standard fee
+  // or the new-lawyer fee.
+  @Column({ type: 'int', nullable: true })
+  feePromotionId: number | null;
+
+  @ManyToOne(() => LawyerFeePromotion, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'feePromotionId' })
+  feePromotion?: LawyerFeePromotion | null;
+
   @Column({ type: 'bigint', transformer: numericTransformer })
   platformFee: number;
 
   @Column({ type: 'bigint', transformer: numericTransformer })
   lawyerEarning: number;
+
+  // The client's voucher spent on it (accountant-voucher.md § B4, V3).
+  // Kept as a record after a refund gives the voucher back.
+  @Column({ type: 'int', nullable: true })
+  userVoucherId: number | null;
+
+  @ManyToOne(() => UserVoucher, { onDelete: 'SET NULL', nullable: true })
+  @JoinColumn({ name: 'userVoucherId' })
+  userVoucher?: UserVoucher | null;
+
+  // VND the voucher took off, worked out at hire time; the PROMOTION fund
+  // paid it into ESCROW. The client paid price − discountAmount
+  // (paidAmountOf), and the fee split above is still on the full price.
+  @Column({ type: 'bigint', default: 0, transformer: numericTransformer })
+  discountAmount: number;
 
   @Column({
     type: 'enum',
@@ -167,4 +205,11 @@ export class Consultation {
 
   @UpdateDateColumn({ type: 'timestamptz' })
   updatedAt: Date;
+}
+
+// What the client paid for it: the price, less a voucher's discount.
+export function paidAmountOf(
+  consultation: Pick<Consultation, 'price' | 'discountAmount'>,
+): number {
+  return consultation.price - (consultation.discountAmount ?? 0);
 }

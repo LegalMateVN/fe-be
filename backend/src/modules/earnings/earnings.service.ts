@@ -82,6 +82,7 @@ export class EarningsService {
       // the lawyer still keeps the record of what they earned (§7).
       .withDeleted()
       .innerJoinAndSelect('consultation.user', 'client')
+      .leftJoinAndSelect('consultation.feePromotion', 'feePromotion')
       .andWhere('consultation.settlementStatus IN (:...statuses)', {
         statuses: query.settlementStatus ? [query.settlementStatus] : LISTED,
       })

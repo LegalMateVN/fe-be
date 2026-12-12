@@ -743,7 +743,7 @@ export const vi = {
   "wallet.typeWithdrawalHold": "Yêu cầu rút tiền",
   "wallet.typeWithdrawalRefund": "Hoàn tiền yêu cầu rút",
   "wallet.typeWithdrawalPayout": "Đã chuyển khoản rút tiền",
-  "wallet.typeAdjustment": "Điều chỉnh bởi quản trị viên",
+  "wallet.typeAdjustment": "Điều chỉnh bởi LegalMateVN",
 
   // admin wallet adjustment
   "adminWallet.actionTitle": "Điều chỉnh ví",
@@ -3543,7 +3543,7 @@ export const en: Record<keyof typeof vi, string> = {
   "wallet.typeWithdrawalHold": "Withdrawal request",
   "wallet.typeWithdrawalRefund": "Withdrawal refund",
   "wallet.typeWithdrawalPayout": "Withdrawal paid out",
-  "wallet.typeAdjustment": "Adjusted by an admin",
+  "wallet.typeAdjustment": "Adjusted by LegalMateVN",
 
   "adminWallet.actionTitle": "Adjust wallet",
   "adminWallet.title": "Adjust wallet",

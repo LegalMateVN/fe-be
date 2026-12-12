@@ -1477,7 +1477,7 @@
   "walletTypeWithdrawalRefund": "Withdrawal refund",
   "walletTypeWithdrawalPayout": "Withdrawal paid out",
   "walletTypeAccountDeletionRefund": "Balance written out on deletion",
-  "walletTypeAdjustment": "Adjusted by an admin",
+  "walletTypeAdjustment": "Adjusted by LegalMateVN",
   "walletTypeOther": "Other transaction",
   "walletTopupCta": "Top up",
   "walletWithdrawCta": "Withdraw",

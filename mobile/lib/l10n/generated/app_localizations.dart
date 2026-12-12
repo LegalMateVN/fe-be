@@ -6068,7 +6068,7 @@ abstract class AppLocalizations {
   /// No description provided for @walletTypeAdjustment.
   ///
   /// In vi, this message translates to:
-  /// **'Điều chỉnh bởi quản trị viên'**
+  /// **'Điều chỉnh bởi LegalMateVN'**
   String get walletTypeAdjustment;
 
   /// No description provided for @walletTypeOther.

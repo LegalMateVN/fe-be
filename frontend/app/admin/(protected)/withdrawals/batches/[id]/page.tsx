@@ -131,17 +131,30 @@ export default function AdminPayoutBatchPage() {
               <dt className="text-xs text-muted-foreground">
                 {t("payoutBatches.colItems")}
               </dt>
-              <dd className="mt-1 text-xl font-semibold">{batch.itemCount}</dd>
+              <dd className="mt-1 text-xl font-semibold">
+                {batch.payoutCount}
+              </dd>
             </div>
             <div className="rounded-lg border bg-card p-4">
               <dt className="text-xs text-muted-foreground">
                 {t("payoutBatches.colTotal")}
               </dt>
               <dd className="mt-1 text-xl font-semibold">
-                {formatVnd(batch.totalAmount, locale)}
+                {formatVnd(batch.payoutAmount, locale)}
               </dd>
             </div>
           </dl>
+          {batch.payoutCount !== batch.itemCount && (
+            <p
+              className="-mt-2 text-xs text-muted-foreground"
+              data-testid="payout-batch-created-with"
+            >
+              {interpolate(t("payoutBatches.createdWith"), {
+                count: batch.itemCount,
+                amount: formatVnd(batch.totalAmount, locale),
+              })}
+            </p>
+          )}
 
           {canPay &&
             batch.method === "manual" &&

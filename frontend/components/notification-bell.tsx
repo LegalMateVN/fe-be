@@ -61,6 +61,7 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   topup_succeeded: "notification.topupSucceeded",
   withdrawal_paid: "notification.withdrawalPaid",
   withdrawal_rejected: "notification.withdrawalRejected",
+  withdrawal_transfer_failed: "notification.withdrawalTransferFailed",
   voucher_campaign_submitted: "notification.voucherCampaignSubmitted",
   voucher_campaign_approved: "notification.voucherCampaignApproved",
   voucher_campaign_rejected: "notification.voucherCampaignRejected",
@@ -207,6 +208,7 @@ function getNotificationLink(
     case "topup_succeeded":
     case "withdrawal_paid":
     case "withdrawal_rejected":
+    case "withdrawal_transfer_failed":
       // A lawyer's wallet lives in their own portal (§2); /wallet is the
       // client's page and turns them away.
       return role === "lawyer" ? "/lawyer/wallet" : "/wallet";

@@ -34,6 +34,8 @@ final walletRoutes = <RouteBase>[
 String? walletNotificationTarget(AppNotification notification, UserRole role) =>
     switch (notification.type) {
       'topup_succeeded' => Routes.wallet,
-      'withdrawal_paid' || 'withdrawal_rejected' => Routes.withdraw,
+      'withdrawal_paid' ||
+      'withdrawal_rejected' ||
+      'withdrawal_transfer_failed' => Routes.withdraw,
       _ => null,
     };

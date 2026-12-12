@@ -63,6 +63,16 @@ export function selectForPayout<T extends PayoutCandidate>(
   return selection;
 }
 
+// Whether a line of a batch counts in what the batch pays out: paid, or
+// on its way (out at PayOS, or waiting for the accountant's transfer). A
+// line that failed and went back to the queue, or was refused or
+// cancelled since, is still listed with its status but not added up.
+export function countsTowardsBatch(status: WithdrawalStatus): boolean {
+  return (
+    status === WithdrawalStatus.PAID || status === WithdrawalStatus.PROCESSING
+  );
+}
+
 // LMB<yyMMdd>-<nn>: the day the batch was made, in Vietnam time, and its
 // place among that day's batches (from 1, at least two digits).
 export function payoutBatchCode(createdAt: Date, sequence: number): string {

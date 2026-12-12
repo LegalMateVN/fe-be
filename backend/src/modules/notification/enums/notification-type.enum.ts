@@ -100,6 +100,10 @@ export enum NotificationType {
   WITHDRAWAL_PAID = 'withdrawal_paid',
   // To the owner; the money is back in their wallet. data: { amount, reason }
   WITHDRAWAL_REJECTED = 'withdrawal_rejected',
+  // To the owner, when a transfer failed (PayOS refused it, or the
+  // accountant marked a line of a manual batch failed) and the request
+  // went back to waiting; the money is still held. data: { amount, reason }
+  WITHDRAWAL_TRANSFER_FAILED = 'withdrawal_transfer_failed',
   // ── Promotion fund and voucher campaigns (accountant-voucher.md § B) ──
   // To the accountant (and the admin, following): a campaign waits for its
   // budget to be approved. data: { campaignId, name, budget }

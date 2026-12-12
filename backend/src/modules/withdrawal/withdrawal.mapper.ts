@@ -73,8 +73,14 @@ export interface PayoutBatchResponse {
   code: string;
   method: PayoutMethod;
   status: PayoutBatchStatus;
+  // What was put in the batch when it was made.
   itemCount: number;
   totalAmount: number;
+  // What the batch pays out now: its lines paid or on their way
+  // (countsTowardsBatch). A line that failed and went back to the queue
+  // drops out of these, as it drops out of the statement's total.
+  payoutCount: number;
+  payoutAmount: number;
   bankReference: string | null;
   createdById: number;
   createdByName: string;
@@ -188,8 +194,17 @@ export function toAdminWithdrawalResponse(
   };
 }
 
+// What a batch pays out now (PayoutBatchResponse.payoutCount / Amount).
+export interface PayoutTotals {
+  count: number;
+  amount: number;
+}
+
 // Needs the batch loaded with its `createdBy` relation for the name.
-export function toPayoutBatchResponse(batch: PayoutBatch): PayoutBatchResponse {
+export function toPayoutBatchResponse(
+  batch: PayoutBatch,
+  totals: PayoutTotals,
+): PayoutBatchResponse {
   return {
     id: batch.id,
     code: batch.code,
@@ -197,6 +212,8 @@ export function toPayoutBatchResponse(batch: PayoutBatch): PayoutBatchResponse {
     status: batch.status,
     itemCount: batch.itemCount,
     totalAmount: batch.totalAmount,
+    payoutCount: totals.count,
+    payoutAmount: totals.amount,
     bankReference: batch.bankReference,
     createdById: batch.createdById,
     createdByName: batch.createdBy?.name ?? '',

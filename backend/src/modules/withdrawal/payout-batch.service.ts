@@ -33,6 +33,7 @@ import { PAYOUT_GATEWAY } from './gateways/payout-gateway';
 // as values while isolatedModules and emitDecoratorMetadata are on.
 import type { PayoutGateway } from './gateways/payout-gateway';
 import {
+  countsTowardsBatch,
   payoutBatchCode,
   payoutBatchCodePrefix,
   PayoutCandidate,
@@ -52,6 +53,7 @@ import {
   PayoutBatchResult,
   PayoutQrCode,
   PayoutResultOutcome,
+  PayoutTotals,
   toAdminWithdrawalResponse,
   toPayoutBatchResponse,
 } from './withdrawal.mapper';
@@ -217,7 +219,7 @@ export class PayoutBatchService {
       `Batch ${batch.code} sent to PayOS by user id=${accountantId}: ${itemCount} request(s), ${totalAmount}`,
     );
     return {
-      batch: await this.findBatchOrThrow(batch.id).then(toPayoutBatchResponse),
+      batch: await this.batchResponse(batch.id),
       results,
     };
   }
@@ -231,14 +233,20 @@ export class PayoutBatchService {
       .orderBy('batch.createdAt', 'DESC')
       .addOrderBy('batch.id', 'DESC');
     const { items, meta } = await paginate(qb, pageOptions);
-    return { items: items.map(toPayoutBatchResponse), meta };
+    const totals = await this.payoutTotals(items.map((batch) => batch.id));
+    return {
+      items: items.map((batch) =>
+        toPayoutBatchResponse(batch, totals.get(batch.id) ?? NO_PAYOUT),
+      ),
+      meta,
+    };
   }
 
   async findOne(id: number): Promise<PayoutBatchDetailResponse> {
     const batch = await this.findBatchOrThrow(id);
     const items = await this.batchItems(id);
     return {
-      ...toPayoutBatchResponse(batch),
+      ...toPayoutBatchResponse(batch, payoutTotalsOf(items)),
       items: items.map(toAdminWithdrawalResponse),
       qrCodes: await this.qrCodes(batch, items),
     };
@@ -348,7 +356,7 @@ export class PayoutBatchService {
       `Manual batch id=${batchId} made by user id=${accountantId}`,
     );
     return {
-      batch: toPayoutBatchResponse(await this.findBatchOrThrow(batchId)),
+      batch: await this.batchResponse(batchId),
       skipped,
     };
   }
@@ -454,8 +462,14 @@ export class PayoutBatchService {
             payoutError: reason,
             processedById: accountantId,
           });
-          // The same bell as a payout PayOS refused: the admin follows
-          // what goes back in the queue.
+          // The same bells as a payout PayOS refused: the owner, whose
+          // request waits again, and the staff following the queue.
+          await this.notifications.create(
+            request.userId,
+            NotificationType.WITHDRAWAL_TRANSFER_FAILED,
+            { amount: request.amount, reason },
+            manager,
+          );
           await this.notifications.notifyFinanceStaff(
             NotificationType.WITHDRAWAL_PAYOUT_FAILED,
             {
@@ -651,10 +665,13 @@ export class PayoutBatchService {
       targetType: AuditTargetType.PAYOUT_BATCH,
       targetId: batch.id,
       batchId: batch.id,
+      // What the statement adds up: the lines paid or on their way.
       data: {
         code: batch.code,
-        itemCount: items.length,
-        totalAmount: items.reduce((sum, item) => sum + item.amount, 0),
+        itemCount: items.filter((i) => countsTowardsBatch(i.status)).length,
+        totalAmount: items
+          .filter((i) => countsTowardsBatch(i.status))
+          .reduce((sum, item) => sum + item.amount, 0),
       },
     });
     return statement;
@@ -763,6 +780,42 @@ export class PayoutBatchService {
     });
   }
 
+  private async batchResponse(id: number): Promise<PayoutBatchResponse> {
+    const batch = await this.findBatchOrThrow(id);
+    return toPayoutBatchResponse(
+      batch,
+      payoutTotalsOf(await this.batchItems(id)),
+    );
+  }
+
+  // What each of these batches pays out now, in one query for a page.
+  private async payoutTotals(
+    batchIds: number[],
+  ): Promise<Map<number, PayoutTotals>> {
+    if (batchIds.length === 0) return new Map();
+    const rows: { batchId: number; count: string; amount: string }[] =
+      await this.requests
+        .createQueryBuilder('request')
+        .select('request.payoutBatchId', 'batchId')
+        .addSelect('COUNT(*)', 'count')
+        .addSelect(
+          'COALESCE(SUM(request.amount + request.feeAmount), 0)',
+          'amount',
+        )
+        .where('request.payoutBatchId IN (:...batchIds)', { batchIds })
+        .andWhere('request.status IN (:...statuses)', {
+          statuses: COUNTED_STATUSES,
+        })
+        .groupBy('request.payoutBatchId')
+        .getRawMany();
+    return new Map(
+      rows.map((row) => [
+        Number(row.batchId),
+        { count: Number(row.count), amount: Number(row.amount) },
+      ]),
+    );
+  }
+
   private async findBatchOrThrow(id: number): Promise<PayoutBatch> {
     const batch = await this.batches.findOne({
       where: { id },
@@ -810,6 +863,23 @@ async function ownerName(
     select: ['id', 'name'],
   });
   return owner?.name ?? '';
+}
+
+const NO_PAYOUT: PayoutTotals = { count: 0, amount: 0 };
+
+// The statuses countsTowardsBatch keeps, for the page query.
+const COUNTED_STATUSES =
+  Object.values(WithdrawalStatus).filter(countsTowardsBatch);
+
+function payoutTotalsOf(items: WithdrawalRequest[]): PayoutTotals {
+  const counted = items.filter((item) => countsTowardsBatch(item.status));
+  return {
+    count: counted.length,
+    amount: counted.reduce(
+      (sum, item) => sum + item.amount + item.feeAmount,
+      0,
+    ),
+  };
 }
 
 // The batch row, locked, when it is a manual batch still open: confirming

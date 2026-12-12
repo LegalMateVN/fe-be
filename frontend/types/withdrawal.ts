@@ -98,8 +98,13 @@ export interface PayoutBatch {
   code: string;
   method: PayoutMethod;
   status: PayoutBatchStatus;
+  // What was put in the batch when it was made.
   itemCount: number;
   totalAmount: number;
+  // What it pays out now: lines paid or on their way. A line that failed
+  // and went back to the queue drops out (as from the statement's total).
+  payoutCount: number;
+  payoutAmount: number;
   bankReference: string | null;
   createdById: number;
   createdByName: string;

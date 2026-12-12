@@ -573,12 +573,19 @@ export class WithdrawalService {
 
   // One bell per failed payout, to the accountant and the admin: the
   // request is back in the queue and only a person can decide whether to
-  // try again.
+  // try again. The owner is told too, with the reason: their request waits
+  // again, and a wrong account number is theirs to fix.
   private async notifyPayoutFailed(
     manager: EntityManager,
     request: WithdrawalRequest,
     reason: string,
   ): Promise<void> {
+    await this.notificationService.create(
+      request.userId,
+      NotificationType.WITHDRAWAL_TRANSFER_FAILED,
+      { amount: request.amount, reason },
+      manager,
+    );
     await this.notificationService.notifyFinanceStaff(
       NotificationType.WITHDRAWAL_PAYOUT_FAILED,
       {

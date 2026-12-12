@@ -281,6 +281,11 @@ describe('PayoutBatchService manual batches (database)', () => {
     const failedRow = await load(failed);
     expect(failedRow.status).toBe(WithdrawalStatus.PENDING);
     expect(failedRow.payoutError).toBe('Sai số tài khoản');
+    // The staff get the same bell as for a payout PayOS refused.
+    const bells = await dataSource.manager.findBy(Notification, {
+      type: NotificationType.WITHDRAWAL_PAYOUT_FAILED,
+    });
+    expect(bells.some((bell) => bell.data?.withdrawalId === failed)).toBe(true);
     expect(await payoutRows(failed)).toHaveLength(0);
 
     // Settled lines cannot be settled again.
@@ -340,6 +345,25 @@ describe('PayoutBatchService manual batches (database)', () => {
     // The owner may cancel again, now it waits.
     await withdrawals.cancel((await load(a)).userId, a);
     expect((await load(a)).status).toBe(WithdrawalStatus.CANCELLED);
+  });
+
+  it('still shows the batch when a line cannot carry a VietQR code', async () => {
+    const fine = await newRequest();
+    const odd = await newRequest();
+    const { batch } = await batches.createManualBatch(
+      [fine, odd],
+      accountantId,
+    );
+    // An account number too long for the code's 99-character field.
+    const request = await load(odd);
+    await dataSource.manager.update(WithdrawalRequest, odd, {
+      bankSnapshot: { ...request.bankSnapshot, accountNumber: '9'.repeat(120) },
+    });
+
+    const detail = await batches.findOne(batch.id);
+    expect(detail.items).toHaveLength(2);
+    expect(detail.qrCodes.map((q) => q.withdrawalId)).toEqual([fine]);
+    await batches.cancelManualBatch(batch.id, accountantId);
   });
 
   it('refuses to confirm or cancel a PayOS batch', async () => {

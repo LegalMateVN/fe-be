@@ -454,6 +454,18 @@ export class PayoutBatchService {
             payoutError: reason,
             processedById: accountantId,
           });
+          // The same bell as a payout PayOS refused: the admin follows
+          // what goes back in the queue.
+          await this.notifications.notifyFinanceStaff(
+            NotificationType.WITHDRAWAL_PAYOUT_FAILED,
+            {
+              withdrawalId: request.id,
+              amount: request.amount,
+              name: await ownerName(manager, request.userId),
+              reason,
+            },
+            manager,
+          );
           await this.auditLog.record(manager, {
             actor: accountantId,
             action: AuditAction.WITHDRAWAL_MANUAL_FAILED,
@@ -593,13 +605,25 @@ export class PayoutBatchService {
       if (request.status !== WithdrawalStatus.PROCESSING) continue;
       const bin = bankBin(request.bankSnapshot.bankCode);
       if (!bin) continue;
-      const payload = vietQrPayload({
-        bankBin: bin,
-        accountNumber: request.bankSnapshot.accountNumber,
-        amount: request.amount,
-        note: payoutDescription(request.id),
-      });
-      codes.push({ withdrawalId: request.id, svg: await vietQrSvg(payload) });
+      // A line the code cannot carry (an odd account number) goes without
+      // one, typed in from the Excel file, rather than taking the whole
+      // batch page down.
+      try {
+        const payload = vietQrPayload({
+          bankBin: bin,
+          accountNumber: request.bankSnapshot.accountNumber,
+          amount: request.amount,
+          note: payoutDescription(request.id),
+        });
+        codes.push({
+          withdrawalId: request.id,
+          svg: await vietQrSvg(payload),
+        });
+      } catch (error) {
+        this.logger.warn(
+          `No VietQR for withdrawal ${request.id}: ${String(error)}`,
+        );
+      }
     }
     return codes;
   }
@@ -774,6 +798,18 @@ async function nextBatchCode(
     [`${prefix}%`],
   );
   return payoutBatchCode(now, Number(rows[0]?.max ?? 0) + 1);
+}
+
+// Who asked to be paid out, for the staff's bell.
+async function ownerName(
+  manager: EntityManager,
+  userId: number,
+): Promise<string> {
+  const owner = await manager.getRepository(User).findOne({
+    where: { id: userId },
+    select: ['id', 'name'],
+  });
+  return owner?.name ?? '';
 }
 
 // The batch row, locked, when it is a manual batch still open: confirming

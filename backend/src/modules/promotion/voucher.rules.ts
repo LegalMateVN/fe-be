@@ -85,12 +85,31 @@ export interface CampaignDraft extends VoucherTerms {
 }
 
 export type CampaignViolation =
-  'code' | 'percent' | 'fixed' | 'maxDiscount' | 'period' | 'budget';
+  | 'code'
+  | 'percent'
+  | 'percentAboveFee'
+  | 'fixed'
+  | 'maxDiscount'
+  | 'maxDiscountInvalid'
+  | 'period'
+  | 'periodOver'
+  | 'budget';
+
+export interface CampaignContext {
+  // The platform's standard fee, %. A campaign capped at the platform fee
+  // can never take off more than that, so promising a higher percent would
+  // show the client a discount they never get.
+  platformFeePercent?: number;
+  // Leave out to skip the "already over" check (pure tests).
+  now?: Date;
+}
 
 // What is wrong with a campaign as the admin wrote it, or null. The
-// database repeats the hard limits as CHECK constraints.
+// database repeats the hard limits as CHECK constraints. The web form
+// (frontend/lib/voucher-campaign-form.ts) checks the same, field by field.
 export function findCampaignViolation(
   draft: CampaignDraft,
+  context: CampaignContext = {},
 ): CampaignViolation | null {
   if (draft.code !== null && !VOUCHER_CODE_PATTERN.test(draft.code)) {
     return 'code';
@@ -103,6 +122,20 @@ export function findCampaignViolation(
     ) {
       return 'percent';
     }
+    if (
+      draft.capAtPlatformFee &&
+      context.platformFeePercent !== undefined &&
+      draft.discountValue > context.platformFeePercent
+    ) {
+      return 'percentAboveFee';
+    }
+    if (
+      draft.maxDiscount !== null &&
+      (!Number.isSafeInteger(draft.maxDiscount) ||
+        draft.maxDiscount < VOUCHER_MIN_FIXED)
+    ) {
+      return 'maxDiscountInvalid';
+    }
   } else {
     if (
       !Number.isSafeInteger(draft.discountValue) ||
@@ -112,7 +145,16 @@ export function findCampaignViolation(
     }
     if (draft.maxDiscount !== null) return 'maxDiscount';
   }
-  if (draft.startsAt.getTime() >= draft.endsAt.getTime()) return 'period';
+  if (
+    Number.isNaN(draft.startsAt.getTime()) ||
+    Number.isNaN(draft.endsAt.getTime()) ||
+    draft.startsAt.getTime() >= draft.endsAt.getTime()
+  ) {
+    return 'period';
+  }
+  if (context.now && draft.endsAt.getTime() <= context.now.getTime()) {
+    return 'periodOver';
+  }
   // At least one voucher must fit in the budget.
   const smallest =
     draft.discountType === VoucherDiscountType.FIXED ? draft.discountValue : 1;

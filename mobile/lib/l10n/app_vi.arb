@@ -55,14 +55,7 @@
       }
     }
   },
-  "adminUseWeb": "Tài khoản quản trị không dùng được trên app. Vui lòng đăng nhập trang quản trị trên web: {url}",
-  "@adminUseWeb": {
-    "placeholders": {
-      "url": {
-        "type": "String"
-      }
-    }
-  },
+  "loginInvalidCredentials": "Tài khoản hoặc mật khẩu không chính xác",
   "validationEmailRequired": "Email là bắt buộc",
   "validationEmailInvalid": "Email không đúng định dạng",
   "validationPasswordRequired": "Mật khẩu là bắt buộc",
@@ -1194,7 +1187,6 @@
   "continueWithGoogle": "Tiếp tục với Google",
   "googleTermsPrefix": "Tiếp tục với Google là bạn đồng ý với",
   "googleSignInFailed": "Đăng nhập bằng Google không thành công, vui lòng thử lại.",
-  "googleLawyerUsePassword": "Tài khoản luật sư đăng nhập bằng email và mật khẩu.",
   "googleSectionTitle": "Đăng nhập bằng Google",
   "googleLinked": "Đã liên kết",
   "googleNotLinked": "Chưa liên kết",

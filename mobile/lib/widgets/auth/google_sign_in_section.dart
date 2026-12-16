@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../config/env.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../models/legal.dart';
 import '../../router/routes.dart';
@@ -73,13 +72,8 @@ class _GoogleSignInSectionState extends ConsumerState<GoogleSignInSection> {
     } on GoogleSignInFailed {
       _error = l10n.googleSignInFailed;
     } on ApiException catch (error) {
-      final data = error.data;
-      _error = switch (data is Map ? data['accountRole'] : null) {
-        'lawyer' => l10n.googleLawyerUsePassword,
-        'admin' ||
-        'accountant' => l10n.adminUseWeb('${Env.webBaseUrl}/admin/login'),
-        _ => error.message ?? l10n.connectionError,
-      };
+      // A lawyer's or admin's account is refused like a wrong password.
+      _error = error.message ?? l10n.connectionError;
     } finally {
       if (mounted) setState(() => _busy = false);
     }

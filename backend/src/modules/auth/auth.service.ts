@@ -36,7 +36,7 @@ import {
 } from '../user-session/entities/user-session.entity';
 import { UserSessionService } from '../user-session/user-session.service';
 import { PasswordResetToken } from './entities/password-reset-token.entity';
-import { findPortalMismatch } from './login-portal';
+import { isWrongPortal } from './login-portal';
 import { sessionEndedError } from './session-ended';
 
 const RESET_TOKEN_TTL_MINUTES = 15;
@@ -136,7 +136,11 @@ export class AuthService {
         // itself locks accounts in this table.
         throw new UnauthorizedException(t('auth.accountLocked'));
       }
-      // Keycloak asks for the email only after the password matched.
+      // Keycloak asks for the email only after the password matched. An
+      // account on the wrong sign-in page learns nothing more.
+      if (isWrongPortal(user.role, portal)) {
+        throw new UnauthorizedException(t('auth.invalidCredentials'));
+      }
       this.assertMaySignIn(user);
       throw new ForbiddenException(
         new ResponseData(
@@ -148,19 +152,12 @@ export class AuthService {
     }
 
     try {
-      this.assertMaySignIn(user);
-      const mismatch = findPortalMismatch(user.role, portal);
-      if (mismatch) {
-        // No session for the wrong sign-in page; accountRole lets the page
-        // link to the right one.
-        throw new ForbiddenException(
-          new ResponseData(
-            { accountRole: user.role },
-            HttpStatus.FORBIDDEN,
-            mismatch,
-          ),
-        );
+      // No session for the wrong sign-in page, and the same answer as a
+      // wrong password: the page never says whose account it is.
+      if (isWrongPortal(user.role, portal)) {
+        throw new UnauthorizedException(t('auth.invalidCredentials'));
       }
+      this.assertMaySignIn(user);
       await this.openSession(user, tokens, kind);
     } catch (error) {
       await this.endSession(tokens.refreshToken);
@@ -251,9 +248,7 @@ export class AuthService {
         (await this.userService.findByKeycloakIdIncludingDeleted(claims.sub)) ??
         (await this.createGoogleAccount(claims));
 
-      this.assertMaySignIn(user);
-      const mismatch = findPortalMismatch(user.role, Role.USER);
-      if (mismatch) {
+      if (isWrongPortal(user.role, Role.USER)) {
         // A lawyer or admin who just linked Google on Keycloak's page: their
         // sign-in pages have no Google button, so the link goes again.
         await this.keycloakService
@@ -261,14 +256,9 @@ export class AuthService {
           .catch((unlinkError) =>
             this.logger.warn(`Failed to unlink Google: ${unlinkError}`),
           );
-        throw new ForbiddenException(
-          new ResponseData(
-            { accountRole: user.role },
-            HttpStatus.FORBIDDEN,
-            mismatch,
-          ),
-        );
+        throw new UnauthorizedException(t('auth.invalidCredentials'));
       }
+      this.assertMaySignIn(user);
       await this.openSession(user, tokens, kind);
       return this.toLoginResult(tokens, user);
     } catch (error) {

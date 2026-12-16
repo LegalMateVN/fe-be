@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -350,11 +347,11 @@ abstract class AppLocalizations {
   /// **'Gửi lại sau {seconds} giây'**
   String verifyResendIn(int seconds);
 
-  /// No description provided for @adminUseWeb.
+  /// No description provided for @loginInvalidCredentials.
   ///
   /// In vi, this message translates to:
-  /// **'Tài khoản quản trị không dùng được trên app. Vui lòng đăng nhập trang quản trị trên web: {url}'**
-  String adminUseWeb(String url);
+  /// **'Tài khoản hoặc mật khẩu không chính xác'**
+  String get loginInvalidCredentials;
 
   /// No description provided for @validationEmailRequired.
   ///
@@ -4099,12 +4096,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đăng nhập bằng Google không thành công, vui lòng thử lại.'**
   String get googleSignInFailed;
-
-  /// No description provided for @googleLawyerUsePassword.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tài khoản luật sư đăng nhập bằng email và mật khẩu.'**
-  String get googleLawyerUsePassword;
 
   /// No description provided for @googleSectionTitle.
   ///

@@ -80,7 +80,7 @@ test.describe("email confirmation at sign-up", () => {
     });
     expect(response.status()).toBe(401);
     expect((await response.json()).message).toBe(
-      "Email hoặc mật khẩu không chính xác",
+      "Tài khoản hoặc mật khẩu không chính xác",
     );
   });
 });

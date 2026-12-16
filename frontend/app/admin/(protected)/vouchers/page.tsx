@@ -43,6 +43,7 @@ import {
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
 import { useDocumentTitle } from "@/hooks/use-document-title";
+import { useLiveRefresh } from "@/hooks/use-live-refresh";
 import { usePaginatedQuery } from "@/hooks/use-paginated-query";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -93,14 +94,17 @@ export default function VoucherCampaignsPage() {
   const [granting, setGranting] = useState<VoucherCampaign | null>(null);
   const [holders, setHolders] = useState<VoucherCampaign | null>(null);
 
-  useEffect(() => {
+  const loadFund = () =>
     promotionService
       .getPromotionFund()
       .then(setFund)
       .catch(() => setFund(null));
+
+  useEffect(() => {
+    void loadFund();
   }, [version]);
 
-  const { items, meta, page, limit, setPage, isLoading, error } =
+  const { items, meta, page, limit, setPage, isLoading, error, refetch } =
     usePaginatedQuery<VoucherCampaign>({
       queryFn: (params) =>
         promotionService.getVoucherCampaigns({
@@ -111,6 +115,15 @@ export default function VoucherCampaignsPage() {
     });
 
   const refresh = () => setVersion((value) => value + 1);
+
+  // What the other role just did shows without a reload: the accountant
+  // sees Approve as soon as the admin submits, the admin sees the campaign
+  // running or refused, and opening a notification while here reloads it.
+  // Same page, no spinner.
+  useLiveRefresh(() => {
+    void refetch();
+    void loadFund();
+  });
 
   const submit = async (campaign: VoucherCampaign) => {
     setActionError(null);

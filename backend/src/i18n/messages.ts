@@ -17,7 +17,7 @@ const vi = {
   'common.payloadTooLarge': 'File tải lên vượt quá dung lượng cho phép',
 
   // auth
-  'auth.invalidCredentials': 'Email hoặc mật khẩu không chính xác',
+  'auth.invalidCredentials': 'Tài khoản hoặc mật khẩu không chính xác',
   'auth.accountLocked': 'Tài khoản của bạn đã bị khóa',
   'auth.accountDeleted':
     'Tài khoản này đã bị xoá. Vui lòng liên hệ quản trị viên nếu bạn muốn khôi phục',
@@ -548,6 +548,10 @@ const vi = {
   'voucher.percentInvalid': 'Mức giảm theo % phải là số nguyên từ 1 tới 50',
   'voucher.fixedInvalid': 'Mức giảm cố định phải từ 1.000đ',
   'voucher.maxDiscountFixed': 'Chỉ đặt mức giảm tối đa cho voucher giảm theo %',
+  'voucher.maxDiscountInvalid': 'Mức giảm tối đa phải từ 1.000đ',
+  'voucher.percentAboveFee':
+    'Mức giảm không được vượt phí nền tảng ({fee}%) khi bật "Không giảm quá phí nền tảng của phiên". Hạ mức giảm hoặc tắt giới hạn (kế toán sẽ được cảnh báo)',
+  'voucher.periodOver': 'Thời gian kết thúc phải ở tương lai',
   'voucher.periodInvalid': 'Thời gian kết thúc phải sau thời gian bắt đầu',
   'voucher.budgetTooSmall': 'Ngân sách phải đủ cho ít nhất một voucher',
   'voucher.campaignNotFound': 'Không tìm thấy chiến dịch',
@@ -618,7 +622,7 @@ const en: Record<keyof typeof vi, string> = {
     'You do not have permission to perform this action!',
   'common.payloadTooLarge': 'The uploaded file is larger than allowed',
 
-  'auth.invalidCredentials': 'Invalid email or password',
+  'auth.invalidCredentials': 'Incorrect account or password',
   'auth.accountLocked': 'Your account has been locked',
   'auth.accountDeleted':
     'This account has been deleted. Contact an administrator to restore it',
@@ -1156,6 +1160,10 @@ const en: Record<keyof typeof vi, string> = {
     'A percent discount must be a whole number from 1 to 50',
   'voucher.fixedInvalid': 'A fixed discount must be at least 1,000đ',
   'voucher.maxDiscountFixed': 'Only a percent discount takes a maximum',
+  'voucher.maxDiscountInvalid': 'The maximum discount must be at least 1,000đ',
+  'voucher.percentAboveFee':
+    'The discount can\'t exceed the platform fee ({fee}%) while "Never more than the session\'s platform fee" is on. Lower it or turn the cap off (the accountant is warned)',
+  'voucher.periodOver': 'The end must be in the future',
   'voucher.periodInvalid': 'The end must be after the start',
   'voucher.budgetTooSmall': 'The budget must cover at least one voucher',
   'voucher.campaignNotFound': 'Campaign not found',

@@ -146,6 +146,45 @@ describe('findCampaignViolation', () => {
     ).toBe('period');
   });
 
+  it('refuses a percent above the platform fee while capped at it', () => {
+    const fee = { platformFeePercent: 15 };
+    expect(findCampaignViolation(draft(percent(15)), fee)).toBeNull();
+    expect(findCampaignViolation(draft(percent(16)), fee)).toBe(
+      'percentAboveFee',
+    );
+    // Uncapped: allowed, the accountant is warned when approving.
+    expect(
+      findCampaignViolation(
+        draft(percent(30, { capAtPlatformFee: false })),
+        fee,
+      ),
+    ).toBeNull();
+    // A fixed amount depends on the price, so only the form hints at it.
+    expect(findCampaignViolation(draft(fixed(500_000)), fee)).toBeNull();
+  });
+
+  it('refuses a maximum under 1.000đ on a percent discount', () => {
+    expect(
+      findCampaignViolation(draft({ ...percent(10), maxDiscount: 999 })),
+    ).toBe('maxDiscountInvalid');
+  });
+
+  it('refuses a period already over, or a date that is not one', () => {
+    expect(
+      findCampaignViolation(draft(), {
+        now: new Date('2026-12-31T00:00:00Z'),
+      }),
+    ).toBe('periodOver');
+    expect(
+      findCampaignViolation(draft(), {
+        now: new Date('2026-12-15T00:00:00Z'),
+      }),
+    ).toBeNull();
+    expect(findCampaignViolation(draft({ endsAt: new Date('nope') }))).toBe(
+      'period',
+    );
+  });
+
   it('refuses a budget that does not fit a single voucher', () => {
     expect(findCampaignViolation(draft({ budget: 49_999 }))).toBe('budget');
   });

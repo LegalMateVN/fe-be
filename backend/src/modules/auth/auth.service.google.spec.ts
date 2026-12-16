@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   ConflictException,
-  ForbiddenException,
   HttpException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -201,16 +200,14 @@ describe('AuthService — Google', () => {
       },
     );
 
-    it('sends a lawyer back to their own page and unlinks Google again', async () => {
+    it('refuses a lawyer like a wrong password and unlinks Google again', async () => {
       users.findByKeycloakIdIncludingDeleted.mockResolvedValue(
         account({ role: Role.LAWYER }),
       );
 
       const error = await signInError();
-      expect(error).toBeInstanceOf(ForbiddenException);
-      expect(error.getResponse()).toMatchObject({
-        data: { accountRole: Role.LAWYER },
-      });
+      expect(error).toBeInstanceOf(UnauthorizedException);
+      expect(error.message).toBe('Tài khoản hoặc mật khẩu không chính xác');
       expect(keycloak.unlinkIdentityProvider).toHaveBeenCalledWith(
         'kc-g',
         'google',

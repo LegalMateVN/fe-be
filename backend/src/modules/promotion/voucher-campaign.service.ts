@@ -28,6 +28,7 @@ import {
   VoucherCampaignStatus,
   VoucherDiscountType,
 } from './enums/promotion.enums';
+import { PlatformSettingsService } from '../platform-settings/platform-settings.service';
 import { PromotionFundService } from './promotion-fund.service';
 import {
   toVoucherCampaignResponse,
@@ -66,6 +67,7 @@ export class VoucherCampaignService {
     private readonly fund: PromotionFundService,
     private readonly notificationService: NotificationService,
     private readonly auditLog: AuditLogService,
+    private readonly platformSettings: PlatformSettingsService,
   ) {}
 
   async findAll(
@@ -324,6 +326,12 @@ export class VoucherCampaignService {
             usedCount: campaign.usedCount,
           },
         });
+        // The admin who runs the campaign learns it stopped.
+        await this.notificationService.notifyAdmins(
+          NotificationType.VOUCHER_CAMPAIGN_ENDED,
+          endedNotice(campaign, 'manual'),
+          manager,
+        );
       }
       return result;
     });
@@ -350,16 +358,28 @@ export class VoucherCampaignService {
           .set({ status: ENDED, endedAt: now })
           .where('status = :active', { active: ACTIVE })
           .andWhere('("endsAt" <= :now OR "usedCount" >= "quota")', { now })
-          .returning(['id', 'budget', 'usedCount', 'quota', 'endsAt'])
+          .returning([
+            'id',
+            'name',
+            'budget',
+            'spentAmount',
+            'usedCount',
+            'quota',
+            'endsAt',
+          ])
           .execute();
         const rows = (result.raw ?? []) as {
           id: number;
+          name: string;
           budget: string | number;
+          spentAmount: string | number;
           usedCount: number;
           quota: number;
           endsAt: Date;
         }[];
         for (const row of rows) {
+          const reason =
+            row.usedCount >= row.quota ? 'quota_used_up' : 'period_over';
           await this.auditLog.record(manager, {
             actor: SYSTEM_ACTOR,
             action: AuditAction.VOUCHER_CAMPAIGN_FINISHED,
@@ -368,12 +388,26 @@ export class VoucherCampaignService {
             data: {
               from: ACTIVE,
               to: ENDED,
-              reason:
-                row.usedCount >= row.quota ? 'quota_used_up' : 'period_over',
+              reason,
               budget: Number(row.budget),
               usedCount: row.usedCount,
             },
           });
+          await this.notificationService.notifyAdmins(
+            NotificationType.VOUCHER_CAMPAIGN_ENDED,
+            endedNotice(
+              {
+                id: row.id,
+                name: row.name,
+                budget: Number(row.budget),
+                spentAmount: Number(row.spentAmount),
+                usedCount: row.usedCount,
+                quota: row.quota,
+              },
+              reason,
+            ),
+            manager,
+          );
         }
         return rows.length;
       });
@@ -467,9 +501,15 @@ export class VoucherCampaignService {
       startsAt: dto.startsAt,
       endsAt: dto.endsAt,
     };
-    const violation = findCampaignViolation(fields);
+    const { platformFeePercent } = await this.platformSettings.get();
+    const violation = findCampaignViolation(fields, {
+      platformFeePercent,
+      now: new Date(),
+    });
     if (violation) {
-      throw new BadRequestException(t(VIOLATION_MESSAGE[violation]));
+      throw new BadRequestException(
+        t(VIOLATION_MESSAGE[violation], { fee: platformFeePercent }),
+      );
     }
     if (
       code &&
@@ -496,9 +536,12 @@ export class VoucherCampaignService {
 const VIOLATION_MESSAGE: Record<CampaignViolation, MessageKey> = {
   code: 'voucher.codeInvalid',
   percent: 'voucher.percentInvalid',
+  percentAboveFee: 'voucher.percentAboveFee',
   fixed: 'voucher.fixedInvalid',
   maxDiscount: 'voucher.maxDiscountFixed',
+  maxDiscountInvalid: 'voucher.maxDiscountInvalid',
   period: 'voucher.periodInvalid',
+  periodOver: 'voucher.periodOver',
   budget: 'voucher.budgetTooSmall',
 };
 
@@ -513,6 +556,25 @@ async function lockCampaign(
     .getOne();
   if (!campaign) throw new NotFoundException(t('voucher.campaignNotFound'));
   return campaign;
+}
+
+// What the admins are told when a running campaign stops.
+function endedNotice(
+  campaign: Pick<
+    VoucherCampaign,
+    'id' | 'name' | 'budget' | 'spentAmount' | 'usedCount' | 'quota'
+  >,
+  reason: 'manual' | 'period_over' | 'quota_used_up',
+) {
+  return {
+    campaignId: campaign.id,
+    name: campaign.name,
+    reason,
+    usedCount: campaign.usedCount,
+    quota: campaign.quota,
+    amount: campaign.spentAmount,
+    budget: campaign.budget,
+  };
 }
 
 function vnd(amount: number): string {

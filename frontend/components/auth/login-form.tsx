@@ -2,7 +2,6 @@
 
 import {
   AlertCircle,
-  ArrowRight,
   CheckCircle2,
   Loader2,
   Lock,
@@ -19,40 +18,21 @@ import { useRedirectSignedIn } from "@/hooks/use-redirect-signed-in";
 import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { startSession } from "@/lib/auth-session";
-import type { TranslationKey } from "@/lib/i18n/translations";
-import {
-  homePathFor,
-  loginPathFor,
-  type Role,
-  type SignInPortal,
-} from "@/lib/portal";
+import { homePathFor, type SignInPortal } from "@/lib/portal";
 import { getEmailError, getRequiredError } from "@/lib/validation";
 import { login as loginRequest } from "@/services/auth.service";
 import type { AuthUser } from "@/types/auth";
 
-const GO_TO_PORTAL: Record<Role, TranslationKey> = {
-  user: "login.goToUserPortal",
-  lawyer: "login.goToLawyerPortal",
-  admin: "login.goToAdminPortal",
-  accountant: "login.goToAdminPortal",
-};
-
 type ForbiddenLogin = {
   response?: {
     status?: number;
-    data?: { data?: { accountRole?: Role; reason?: string } };
+    data?: { data?: { reason?: string } };
   };
 };
 
 function forbiddenData(err: unknown) {
   const response = (err as ForbiddenLogin)?.response;
   return response?.status === 403 ? response.data?.data : undefined;
-}
-
-// The backend answers an account of another role with 403 and its role, so
-// the form can link to the page that account belongs on.
-function getAccountRole(err: unknown): Role | null {
-  return forbiddenData(err)?.accountRole ?? null;
 }
 
 // The password was right but the email was never confirmed (Keycloak,
@@ -91,7 +71,6 @@ export function LoginForm({
   const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [otherPortal, setOtherPortal] = useState<Role | null>(null);
   // The email to offer the confirmation link again for, after a sign-in
   // refused because it isn't confirmed yet.
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
@@ -104,7 +83,6 @@ export function LoginForm({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setOtherPortal(null);
     setUnverifiedEmail(null);
 
     const nextEmailError =
@@ -135,7 +113,6 @@ export function LoginForm({
       }
     } catch (err: unknown) {
       setError(getApiErrorMessage(err) || t("common.connectionError"));
-      setOtherPortal(getAccountRole(err));
       setUnverifiedEmail(isEmailNotVerified(err) ? email.trim() : null);
     } finally {
       setIsLoading(false);
@@ -158,15 +135,6 @@ export function LoginForm({
           <AlertCircle className="size-5 shrink-0" />
           <div className="space-y-1.5">
             <p>{error}</p>
-            {otherPortal && (
-              <Link
-                href={loginPathFor(otherPortal)}
-                className="inline-flex items-center gap-1 font-medium underline underline-offset-2"
-              >
-                {t(GO_TO_PORTAL[otherPortal])}
-                <ArrowRight className="size-3.5" />
-              </Link>
-            )}
             {unverifiedEmail && (
               <ResendVerificationButton
                 email={unverifiedEmail}

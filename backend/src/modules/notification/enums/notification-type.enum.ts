@@ -113,6 +113,10 @@ export enum NotificationType {
   VOUCHER_CAMPAIGN_APPROVED = 'voucher_campaign_approved',
   // To the admins, with the accountant's reason. data: { campaignId, name, reason }
   VOUCHER_CAMPAIGN_REJECTED = 'voucher_campaign_rejected',
+  // To the admins: a running campaign ended, the accountant ending it
+  // (reason "manual") or on its own (reason "period_over" / "quota_used_up").
+  // data: { campaignId, name, reason, usedCount, quota, amount (spent), budget }
+  VOUCHER_CAMPAIGN_ENDED = 'voucher_campaign_ended',
   // To the accountant and the admin: money paid in through PayOS reached
   // the fund. data: { fundingId, amount }
   PROMOTION_FUNDED = 'promotion_funded',

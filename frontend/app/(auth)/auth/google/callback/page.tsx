@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
+import { AlertCircle, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
@@ -11,8 +11,8 @@ import { useTranslation } from "@/hooks/use-translation";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { startSession } from "@/lib/auth-session";
 import { googleRedirectUri, takeGoogleSignIn } from "@/lib/google-sign-in";
-import { translate, type TranslationKey } from "@/lib/i18n/translations";
-import { loginPathFor, safeNextPath, type Role } from "@/lib/portal";
+import { translate } from "@/lib/i18n/translations";
+import { safeNextPath } from "@/lib/portal";
 import { googleSignIn } from "@/services/auth.service";
 import { useAuthStore } from "@/store/auth-store";
 import { useChatStore } from "@/store/chat-store";
@@ -27,7 +27,7 @@ export default function GoogleCallbackPage() {
   );
 }
 
-type Failure = { message: string; accountRole?: Role };
+type Failure = { message: string };
 
 type Outcome =
   | { home: true }
@@ -66,25 +66,16 @@ async function settle(params: URLSearchParams): Promise<Outcome> {
     });
     return { result, next: pending.next };
   } catch (err: unknown) {
-    const data = (
-      err as { response?: { data?: { data?: { accountRole?: Role } } } }
-    )?.response?.data?.data;
+    // A lawyer's or admin's account is refused like a wrong password:
+    // the page doesn't say whose account it is.
     return {
       failure: {
         message:
           getApiErrorMessage(err) || translate(lang, "common.connectionError"),
-        accountRole: data?.accountRole,
       },
     };
   }
 }
-
-const GO_TO_PORTAL: Record<Role, TranslationKey> = {
-  user: "login.goToUserPortal",
-  lawyer: "login.goToLawyerPortal",
-  admin: "login.goToAdminPortal",
-  accountant: "login.goToAdminPortal",
-};
 
 // Where Keycloak sends the browser back after Google (keycloak-auth.md,
 // "Đăng nhập bằng Google"): ?code=&state= on success, ?error= otherwise.
@@ -130,18 +121,7 @@ function GoogleCallback() {
             className="flex items-start gap-2 rounded-lg border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive"
           >
             <AlertCircle className="size-5 shrink-0" />
-            <div className="space-y-1.5">
-              <p>{failure.message}</p>
-              {failure.accountRole && failure.accountRole !== "user" && (
-                <Link
-                  href={loginPathFor(failure.accountRole)}
-                  className="inline-flex items-center gap-1 font-medium underline underline-offset-2"
-                >
-                  {t(GO_TO_PORTAL[failure.accountRole])}
-                  <ArrowRight className="size-3.5" />
-                </Link>
-              )}
-            </div>
+            <p>{failure.message}</p>
           </div>
           <Link
             href="/login"

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuditLogModule } from '../audit-log/audit-log.module';
 import { NotificationModule } from '../notification/notification.module';
+import { PlatformSettingsModule } from '../platform-settings/platform-settings.module';
 import { TopupModule } from '../topup/topup.module';
 import { User } from '../user/entities/user.entity';
 import { WalletTransaction } from '../wallet/entities/wallet-transaction.entity';
@@ -39,6 +40,7 @@ import { VoucherController } from './voucher.controller';
     // PayOS for paying into the fund, and its webhook.
     TopupModule,
     AuditLogModule,
+    PlatformSettingsModule,
   ],
   controllers: [
     PromotionFundAdminController,

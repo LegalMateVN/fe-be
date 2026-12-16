@@ -132,7 +132,7 @@ export class AuthController {
   @ApiResponse({
     status: HttpStatus.FORBIDDEN,
     description:
-      'The email is not confirmed yet (data.reason = "emailNotVerified"), or the account belongs on another sign-in page (data.accountRole, see portal).',
+      'The email is not confirmed yet (data.reason = "emailNotVerified"). An account on another sign-in page (see portal) gets the same 401 as a wrong password.',
   })
   @ApiResponse({
     status: HttpStatus.SERVICE_UNAVAILABLE,
@@ -190,9 +190,9 @@ export class AuthController {
       'The email has an account that is not in Keycloak yet (sign in with the password once), or one waiting to be purged.',
   })
   @ApiResponse({
-    status: HttpStatus.FORBIDDEN,
+    status: HttpStatus.UNAUTHORIZED,
     description:
-      'The account is a lawyer or admin (data.accountRole): Google is unlinked again.',
+      'The account is a lawyer or admin: Google is unlinked again, and the answer is the same as a wrong password.',
   })
   async googleSignIn(
     @Body() dto: GoogleSignInDto,

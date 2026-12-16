@@ -100,23 +100,18 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
     });
 
-    testWidgets("a lawyer's account is told to use the password", (
+    testWidgets("a lawyer's account gets the wrong-password answer", (
       tester,
     ) async {
       backend.on(
         'POST /auth/google',
-        (_) => FakeResponse.error(403, 'Use the lawyer sign-in page', {
-          'accountRole': 'lawyer',
-        }),
+        (_) => FakeResponse.error(401, 'Incorrect account or password'),
       );
       await pumpApp(tester);
       await openLogin(tester);
       await tapGoogle(tester);
 
-      expect(
-        find.text('Lawyer accounts sign in with email and password.'),
-        findsOneWidget,
-      );
+      expect(find.text('Incorrect account or password'), findsOneWidget);
       expect(store.session, isNull);
     });
 

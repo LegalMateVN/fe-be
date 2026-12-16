@@ -40,6 +40,7 @@ export type NotificationType =
   | "voucher_campaign_submitted"
   | "voucher_campaign_approved"
   | "voucher_campaign_rejected"
+  | "voucher_campaign_ended"
   | "promotion_funded"
   // The new-lawyer fee (accountant-voucher.md § B8 L1).
   | "new_lawyer_fee_started"

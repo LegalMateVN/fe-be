@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../config/env.dart';
 import '../../l10n/generated/app_localizations.dart';
 import '../../l10n/validation_messages.dart';
 import '../../router/routes.dart';
@@ -73,7 +72,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       // router then sends a lawyer on to the lawyer area.
       if (mounted) context.go(Routes.home);
     } on AdminNotSupported {
-      _error = l10n.adminUseWeb('${Env.webBaseUrl}/admin/login');
+      // Like a wrong password: the screen never says whose account it is.
+      _error = l10n.loginInvalidCredentials;
     } on ApiException catch (error) {
       _error = error.message ?? l10n.connectionError;
       _emailNotVerified = error.reason == 'emailNotVerified';

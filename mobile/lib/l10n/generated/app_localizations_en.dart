@@ -147,9 +147,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String adminUseWeb(String url) {
-    return 'Admin accounts can\'t be used in the app. Please sign in to the admin area on the web: $url';
-  }
+  String get loginInvalidCredentials => 'Incorrect account or password';
 
   @override
   String get validationEmailRequired => 'Email is required';
@@ -2366,10 +2364,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get googleSignInFailed =>
       'Signing in with Google failed, please try again.';
-
-  @override
-  String get googleLawyerUsePassword =>
-      'Lawyer accounts sign in with email and password.';
 
   @override
   String get googleSectionTitle => 'Sign in with Google';

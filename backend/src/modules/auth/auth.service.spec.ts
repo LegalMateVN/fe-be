@@ -260,17 +260,33 @@ describe('AuthService', () => {
       },
     );
 
-    it('sends an account to its own sign-in page and ends the session', async () => {
+    it.each([
+      [Role.LAWYER, Role.USER],
+      [Role.ADMIN, Role.USER],
+      [Role.USER, Role.LAWYER],
+      [Role.USER, Role.ADMIN],
+    ])(
+      'answers a %s account on the %s page like a wrong password and ends the session',
+      async (role, portal) => {
+        users.findByEmailWithPassword.mockResolvedValue(account({ role }));
+
+        const error = await loginError(portal);
+        expect(error).toBeInstanceOf(UnauthorizedException);
+        expect(error.message).toBe('Tài khoản hoặc mật khẩu không chính xác');
+        expect(JSON.stringify(error.getResponse())).not.toContain(
+          'accountRole',
+        );
+        expect(keycloak.logout).toHaveBeenCalledWith('refresh');
+      },
+    );
+
+    it('says nothing about a locked account on the wrong page', async () => {
       users.findByEmailWithPassword.mockResolvedValue(
-        account({ role: Role.LAWYER }),
+        account({ role: Role.LAWYER, isActive: false }),
       );
 
       const error = await loginError(Role.USER);
-      expect(error).toBeInstanceOf(ForbiddenException);
-      expect(error.getResponse()).toMatchObject({
-        data: { accountRole: Role.LAWYER },
-      });
-      expect(keycloak.logout).toHaveBeenCalledWith('refresh');
+      expect(error.message).toBe('Tài khoản hoặc mật khẩu không chính xác');
     });
   });
 

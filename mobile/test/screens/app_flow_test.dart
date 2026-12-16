@@ -124,21 +124,20 @@ void main() {
     expect(find.text('LUAT SU B'), findsOneWidget);
   });
 
-  testWidgets('an admin is told to use the web and gets no session', (
-    tester,
-  ) async {
-    loginAnswers(userJson(role: 'admin'));
-    await pumpApp(tester);
+  testWidgets(
+    'an admin is told the account or password is wrong and gets no session',
+    (tester) async {
+      loginAnswers(userJson(role: 'admin'));
+      await pumpApp(tester);
 
-    await signIn(tester, 'admin@gmail.com');
+      await signIn(tester, 'admin@gmail.com');
 
-    expect(
-      find.textContaining("Admin accounts can't be used in the app"),
-      findsOneWidget,
-    );
-    expect(backend.requestsTo('POST /auth/logout'), hasLength(1));
-    expect(store.session, isNull);
-  });
+      expect(find.text('Incorrect account or password'), findsOneWidget);
+      expect(find.textContaining('/admin/login'), findsNothing);
+      expect(backend.requestsTo('POST /auth/logout'), hasLength(1));
+      expect(store.session, isNull);
+    },
+  );
 
   testWidgets('email not confirmed: offers to send the email again', (
     tester,

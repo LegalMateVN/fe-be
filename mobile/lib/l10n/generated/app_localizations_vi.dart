@@ -146,9 +146,8 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String adminUseWeb(String url) {
-    return 'Tài khoản quản trị không dùng được trên app. Vui lòng đăng nhập trang quản trị trên web: $url';
-  }
+  String get loginInvalidCredentials =>
+      'Tài khoản hoặc mật khẩu không chính xác';
 
   @override
   String get validationEmailRequired => 'Email là bắt buộc';
@@ -2319,10 +2318,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get googleSignInFailed =>
       'Đăng nhập bằng Google không thành công, vui lòng thử lại.';
-
-  @override
-  String get googleLawyerUsePassword =>
-      'Tài khoản luật sư đăng nhập bằng email và mật khẩu.';
 
   @override
   String get googleSectionTitle => 'Đăng nhập bằng Google';

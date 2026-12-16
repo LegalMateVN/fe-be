@@ -2,7 +2,7 @@
 
 import { Bell, CheckCheck, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { requestPageRefresh } from "@/hooks/use-live-refresh";
 import { useTranslation } from "@/hooks/use-translation";
 import { logStoreError } from "@/lib/api-error";
 import { formatVnd } from "@/lib/booking-slots";
@@ -65,6 +66,7 @@ const NOTIFICATION_TEXT: Record<NotificationType, TranslationKey> = {
   voucher_campaign_submitted: "notification.voucherCampaignSubmitted",
   voucher_campaign_approved: "notification.voucherCampaignApproved",
   voucher_campaign_rejected: "notification.voucherCampaignRejected",
+  voucher_campaign_ended: "notification.voucherCampaignEnded",
   promotion_funded: "notification.promotionFunded",
   new_lawyer_fee_started: "notification.newLawyerFeeStarted",
   new_lawyer_fee_ending: "notification.newLawyerFeeEnding",
@@ -100,6 +102,15 @@ function notificationText(
     typeof notification.data.maxConsultations === "number"
   ) {
     return "notification.feePromotionJoinedLimited";
+  }
+  // A campaign ended by the accountant, by its end date or its quota.
+  if (notification.type === "voucher_campaign_ended") {
+    if (notification.data.reason === "period_over") {
+      return "notification.voucherCampaignExpired";
+    }
+    if (notification.data.reason === "quota_used_up") {
+      return "notification.voucherCampaignQuotaUsed";
+    }
   }
   return NOTIFICATION_TEXT[notification.type] ?? "notification.generic";
 }
@@ -230,9 +241,16 @@ export function NotificationBell({
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [isLoadingList, setIsLoadingList] = useState(false);
 
+  const lastUnread = useRef<number | null>(null);
   const refreshUnreadCount = useCallback(async () => {
     try {
-      setUnreadCount(await notificationService.getUnreadCount());
+      const count = await notificationService.getUnreadCount();
+      // Something new happened: the page on screen catches up too.
+      if (lastUnread.current !== null && count > lastUnread.current) {
+        requestPageRefresh();
+      }
+      lastUnread.current = count;
+      setUnreadCount(count);
     } catch (err) {
       logStoreError("Failed to load unread notification count", err);
     }
@@ -288,12 +306,18 @@ export function NotificationBell({
         ),
       );
       setUnreadCount((count) => Math.max(0, count - 1));
+      if (lastUnread.current) lastUnread.current -= 1;
       notificationService
         .markRead(notification.id)
         .catch((err) => logStoreError("Failed to mark notification read", err));
     }
     const link = getNotificationLink(notification, role);
-    if (link) router.push(link);
+    if (link) {
+      router.push(link);
+      // Already on that page, router.push changes nothing: the page
+      // loads its data again instead (useLiveRefresh).
+      requestPageRefresh();
+    }
   };
 
   const handleMarkAllRead = async () => {
@@ -304,6 +328,7 @@ export function NotificationBell({
         current.map((item) => ({ ...item, readAt: item.readAt ?? now })),
       );
       setUnreadCount(0);
+      lastUnread.current = 0;
     } catch (err) {
       logStoreError("Failed to mark all notifications read", err);
     }

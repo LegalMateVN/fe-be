@@ -37,6 +37,7 @@ import {
   Send,
   Square,
   SquarePen,
+  TextCursorInput,
   Trash2,
   X,
   Zap,
@@ -1181,6 +1182,7 @@ export default function ChatInterface({
   useEffect(() => {
     setInputValue(useChatStore.getState().drafts[draftKey] ?? "");
     setAttachments(useChatStore.getState().draftAttachments[draftKey] ?? []);
+    setPasteNotice(null);
     // The cursor defaults to jumping to the start of the text when React
     // sets `value` programmatically (unlike typing by hand, where the
     // browser keeps the cursor position correctly) — waits one animation
@@ -1203,6 +1205,7 @@ export default function ChatInterface({
         : value;
     setInputValue(capped);
     setDraft(draftKey, capped);
+    setPasteNotice(null);
   };
 
   // Uploads + resolves (reads/OCRs) RIGHT WHEN a file is selected (doesn't
@@ -1233,6 +1236,13 @@ export default function ChatInterface({
   // off automatically on the next action (adding/removing a file), no
   // separate timer needed.
   const [attachmentLimitHit, setAttachmentLimitHit] = useState(false);
+  // What the last "convert to text" of a pasted file left to say (see
+  // convertPasteToText); gone on the next keystroke or send.
+  const [pasteNotice, setPasteNotice] = useState<
+    | { kind: "noRoom" }
+    | { kind: "trimmed"; dropped: number; previousText: string; file: File }
+    | null
+  >(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
@@ -1962,6 +1972,7 @@ export default function ChatInterface({
     setDraft(draftKey, "");
     setAttachments(() => []);
     setAttachmentLimitHit(false);
+    setPasteNotice(null);
     await sendAndFollow(textToSend, attachmentsToSend);
   };
 
@@ -2000,7 +2011,7 @@ export default function ChatInterface({
   // AI service exactly like any normally picked file, with no special
   // casing anywhere else (composer chip UI, onSubmit's attachmentsToSend
   // mapping, etc. all just see another ComposerAttachment).
-  const addFilesAsAttachments = (files: File[]) => {
+  const addFilesAsAttachments = (files: File[], fromPaste = false) => {
     if (files.length === 0) return;
 
     const room = Math.max(MAX_ATTACHMENTS_PER_MESSAGE - attachments.length, 0);
@@ -2015,6 +2026,7 @@ export default function ChatInterface({
       file,
       status: "uploading",
       abortController: new AbortController(),
+      fromPaste: fromPaste || undefined,
     }));
 
     setAttachments((prev) => [...prev, ...newEntries]);
@@ -2072,7 +2084,60 @@ export default function ChatInterface({
     const file = new File([text], `${t("chat.pastedTextFileName")}.txt`, {
       type: "text/plain",
     });
-    addFilesAsAttachments([file]);
+    addFilesAsAttachments([file], true);
+  };
+
+  // Puts a pasted-text attachment back into the textarea, where the cursor
+  // was. The textarea keeps its MAX_INPUT_WORDS cap: what doesn't fit is
+  // cut from the end of the pasted text (never from what the user typed),
+  // and the cut can be undone while nothing else has been typed.
+  const convertPasteToText = async (localId: string) => {
+    const entry = attachments.find((a) => a.localId === localId);
+    if (!entry) return;
+    const pasted = await entry.file.text();
+    const el = textareaRef.current;
+    const start = el?.selectionStart ?? inputValue.length;
+    const end = el?.selectionEnd ?? start;
+    const before = inputValue.slice(0, start);
+    const after = inputValue.slice(end);
+    const room = MAX_INPUT_WORDS - countWords(before) - countWords(after);
+    const kept = truncateToWordLimit(pasted.trim(), Math.max(room, 0));
+    if (!kept) {
+      setPasteNotice({ kind: "noRoom" });
+      return;
+    }
+    const head = before && !/\s$/.test(before) ? `${before}\n` : before;
+    const tail = after && !/^\s/.test(after) ? `\n${after}` : after;
+    const value = head + kept + tail;
+    setInputValue(value);
+    setDraft(draftKey, value);
+    removeAttachment(localId);
+    const dropped = countWords(pasted) - countWords(kept);
+    setPasteNotice(
+      dropped > 0
+        ? {
+            kind: "trimmed",
+            dropped,
+            previousText: inputValue,
+            file: entry.file,
+          }
+        : null,
+    );
+    requestAnimationFrame(() => {
+      const box = textareaRef.current;
+      if (!box) return;
+      box.focus();
+      const caret = head.length + kept.length;
+      box.setSelectionRange(caret, caret);
+    });
+  };
+
+  const undoPasteToText = () => {
+    if (pasteNotice?.kind !== "trimmed") return;
+    setInputValue(pasteNotice.previousText);
+    setDraft(draftKey, pasteNotice.previousText);
+    addFilesAsAttachments([pasteNotice.file], true);
+    setPasteNotice(null);
   };
 
   const removeAttachment = (localId: string) => {
@@ -2334,22 +2399,37 @@ export default function ChatInterface({
                   <span className="block truncate text-sm font-medium text-foreground">
                     {file.name}
                   </span>
-                  <span
-                    className={`flex items-center gap-1 truncate text-xs ${
-                      hasWarning ? "text-destructive" : "text-muted-foreground"
-                    }`}
-                  >
-                    {hasWarning && (
-                      <AlertCircle className="h-3 w-3 shrink-0" />
-                    )}
-                    <span className="truncate">
-                      {hasWarning
-                        ? errorMessage ?? contentWarning
-                        : status === "uploading"
-                          ? t("chat.attachmentUploading")
-                          : t("chat.attachmentTypeDocument")}
+                  {attachment.fromPaste && !hasWarning ? (
+                    <button
+                      type="button"
+                      onClick={() => void convertPasteToText(localId)}
+                      title={t("chat.pasteToTextHint").replace(
+                        "{max}",
+                        String(MAX_INPUT_WORDS),
+                      )}
+                      className="flex items-center gap-1 truncate text-xs font-medium text-primary hover:underline"
+                    >
+                      <TextCursorInput className="h-3 w-3 shrink-0" />
+                      <span className="truncate">{t("chat.pasteToText")}</span>
+                    </button>
+                  ) : (
+                    <span
+                      className={`flex items-center gap-1 truncate text-xs ${
+                        hasWarning ? "text-destructive" : "text-muted-foreground"
+                      }`}
+                    >
+                      {hasWarning && (
+                        <AlertCircle className="h-3 w-3 shrink-0" />
+                      )}
+                      <span className="truncate">
+                        {hasWarning
+                          ? errorMessage ?? contentWarning
+                          : status === "uploading"
+                            ? t("chat.attachmentUploading")
+                            : t("chat.attachmentTypeDocument")}
+                      </span>
                     </span>
-                  </span>
+                  )}
                 </span>
                 {status === "error" && (
                   <button
@@ -2386,6 +2466,25 @@ export default function ChatInterface({
 
       {voiceError && (
         <p className="px-2 text-xs text-destructive">{voiceError}</p>
+      )}
+
+      {pasteNotice && (
+        <p className="px-2 text-xs text-muted-foreground">
+          {pasteNotice.kind === "noRoom"
+            ? t("chat.pasteNoRoom").replace("{max}", String(MAX_INPUT_WORDS))
+            : t("chat.pasteTrimmed")
+                .replace("{count}", String(pasteNotice.dropped))
+                .replace("{max}", String(MAX_INPUT_WORDS))}
+          {pasteNotice.kind === "trimmed" && (
+            <button
+              type="button"
+              onClick={undoPasteToText}
+              className="ml-1 font-medium text-primary hover:underline"
+            >
+              {t("chat.pasteUndo")}
+            </button>
+          )}
+        </p>
       )}
 
       <input

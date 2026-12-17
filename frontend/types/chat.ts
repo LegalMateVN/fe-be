@@ -131,6 +131,9 @@ export interface ComposerAttachment {
   // (result.error, still treated as "ready").
   errorMessage?: string;
   abortController?: AbortController;
+  // Made from a long text paste (handleComposerPaste), so it can be put
+  // back into the textarea as text.
+  fromPaste?: boolean;
 }
 
 // A booking the AI assistant pre-filled (step 9c) — ChatBookingDraft on the
